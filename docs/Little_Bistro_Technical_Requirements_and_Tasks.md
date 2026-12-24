@@ -1,7 +1,22 @@
 # Little Bistro — Technical Requirements & Tasks
 
-**v1.0 · 25.12.2026 · Implementation contract for coding agents**  
+**v1.1 · 25.12.2026 · Implementation contract for coding agents**  
 Супутні: [GDD](Little_Bistro_GDD.md) · [Roadmap](Little_Bistro_Roadmap.md). GDD визначає поведінку гри; цей документ — як її реалізувати, перевірити й розбити на невеликі задачі. Числа — початкові engineering budgets та acceptance targets, не факти вже виконаного тестування.
+
+## Зміст
+
+- [1. Scope, пріоритети та заборонений overengineering](#1-scope-пріоритети-та-заборонений-overengineering)
+- [2. Стек та вибір рендерера](#2-стек-та-вибір-рендерера)
+- [3. Архітектура й мінімальні контракти](#3-архітектура-й-мінімальні-контракти)
+- [4. Lifecycle, pause/resume і збереження (P0)](#4-lifecycle-pauseresume-і-збереження-p0)
+- [5. Mobile shell, rendering, audio, offline](#5-mobile-shell-rendering-audio-offline)
+- [6. Performance, energy & thermal: вимірювані вимоги](#6-performance-energy--thermal-вимірювані-вимоги)
+- [7. Тестування: одразу з розробкою, без окремого QA-монстра](#7-тестування-одразу-з-розробкою-без-окремого-qa-монстра)
+- [8. Обов'язкова матриця приймання (QA IDs)](#8-обовязкова-матриця-приймання-qa-ids)
+- [9. Implementation backlog (ordered, executable tickets)](#9-implementation-backlog-ordered-executable-tickets)
+- [10. Sample task brief for agents (copy into issue/PR)](#10-sample-task-brief-for-agents-copy-into-issuepr)
+- [11. Sources / verification notes](#11-sources--verification-notes)
+- [12. Final decision register / limitations](#12-final-decision-register--limitations)
 
 ## 1. Scope, пріоритети та заборонений overengineering
 
@@ -26,7 +41,14 @@
 | Testing | Vitest, Playwright | Core unit/integration, браузерний E2E, реальні hardware checks |
 | Deploy | Статичний HTTPS hosting | GitHub Pages / Cloudflare Pages як приклади; провайдер поки не фіксується |
 
-Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в AUTO за невдалого створення WebGL [S01–S03]. Не припускати, що v4 або Canvas автоматично економніші. У R0 порівняти WebGL і Canvas однаковим fixture; pin перевірену версію. Не використовувати v4-only shaders, lighting, 3D чи filters, щоб залишити 2D fallback простим. Зафіксувати renderer mode після фізичних вимірів; в build залишити підтриманий варіант fallback лише якщо він справді проходить функціональні тести. Залежності версіонувати lockfile; `npm ci` в CI. Не копіювати налаштування `resolution` із Phaser 3 у Phaser 4: у v4 інша модель sizing [S04]. Агенти читають документацію pinned версії; optional vendor skills у package `node_modules/phaser/skills`, не встановлювати необмежений набір зовнішніх агентних правил.
+Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в AUTO за невдалого створення WebGL [S01–S03].
+
+- **Порівняння.** Не припускати, що v4 або Canvas автоматично економніші. У R0 порівняти WebGL і Canvas однаковим fixture; pin перевірену версію.
+- **Сумісність.** Не використовувати v4-only shaders, lighting, 3D чи filters, щоб залишити 2D fallback простим.
+- **Вибір.** Зафіксувати renderer mode після фізичних вимірів; в build залишити підтриманий варіант fallback лише якщо він справді проходить функціональні тести.
+- **Залежності** версіонувати lockfile; `npm ci` в CI.
+- **Sizing.** Не копіювати налаштування `resolution` із Phaser 3 у Phaser 4: у v4 інша модель sizing [S04].
+- **Документація.** Агенти читають документацію pinned версії; optional vendor skills у package `node_modules/phaser/skills`, не встановлювати необмежений набір зовнішніх агентних правил.
 
 ## 3. Архітектура й мінімальні контракти
 
@@ -50,7 +72,13 @@ Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в 
 /scripts/                      # content validation, headless simulation (when useful)
 ```
 
-Це карта відповідальності, не вимога створити всі файли в R0. Геймплейний core не імпортує Phaser, React, DOM, IndexedDB або `Date.now()`. Єдиний власник state — core; UI і scene лише читають/надсилають команди. Функція `step` може змінювати внутрішній state у контрольованому місці (не deep clone кожного тіка); UI отримує компактні immutable view snapshots за зміною. Відсутня потреба в event bus бібліотеці — список подій поточного тіка/команди для UI, audio, save. Не зберігати в state Phaser objects, функції, Promise, DOM references або timers.
+Це карта відповідальності, не вимога створити всі файли в R0.
+
+- **Ізоляція core.** Геймплейний core не імпортує Phaser, React, DOM, IndexedDB або `Date.now()`.
+- **Власник state.** Єдиний власник state — core; UI і scene лише читають/надсилають команди.
+- **Оновлення.** Функція `step` може змінювати внутрішній state у контрольованому місці (не deep clone кожного тіка); UI отримує компактні immutable view snapshots за зміною.
+- **Події.** Відсутня потреба в event bus бібліотеці — список подій поточного тіка/команди для UI, audio, save.
+- **Заборонено у state.** Не зберігати в state Phaser objects, функції, Promise, DOM references або timers.
 
 ```ts
 // Contract sketch, не вимога копіювати дослівно
@@ -81,13 +109,33 @@ interface TickResult { events: DomainEvent[]; changed: boolean; }
 // dispatch(state, command): validate, apply atomically, return events/result
 ```
 
-`RestaurantState` має stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere, reputation. У 1.0 один restaurant, не `Restaurant[]` або generic multi-tenant модель без потреби. Ізоляція домену достатня для 2.0. Не дублювати загальну касу в різних store. `TaskState`: id, actorId, targetId, taskType, stage (walking/working/done/cancelled), mode (manual/passive), progress, startedTick, duration, path/segment, resource reservations. `StationState`: occupancy/reservation, process type, readiness/burn tick, output items. `OrderState`: guestId, recipeId, phase, price snapshot, reserved inputs, output ID, quality, paid flag. Inventory batches: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay, reservedQty; `expiresDay` починає діяти з T25 (0.2). Ресурси віднімаються/резервуються тільки в core.
+`RestaurantState` має stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere, reputation.
 
-Дії — прості typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_PROGRESS`, `SET_PASSIVE`, `CANCEL_TASK`, `PLACE_ORDER`, `SERVE_ORDER`, `PAY_ORDER`, `BUY_ITEM`, `ALLOCATE_SKILL`, `NEXT_PHASE` тощо). Ідентичні тапи на один ресурс у межах тіка не можуть створити дві задачі/дві оплати. Валідація current phase, actor, target, prerequisites, funds, reservation. Відхилена команда не змінює state й повертає конкретну причину. RNG seed зберігається; random choice тільки в core, renderer/audio можуть мати окремий декоративний RNG, який не впливає на результат.
+- **Один ресторан.** У 1.0 один restaurant, не `Restaurant[]` або generic multi-tenant модель без потреби. Ізоляція домену достатня для 2.0.
+- **Каса.** Не дублювати загальну касу в різних store.
+- `TaskState`: id, actorId, targetId, taskType, stage (walking/working/done/cancelled), mode (manual/passive), progress, startedTick, duration, path/segment, resource reservations.
+- `StationState`: occupancy/reservation, process type, readiness/burn tick, output items.
+- `OrderState`: guestId, recipeId, phase, price snapshot, reserved inputs, output ID, quality, paid flag.
+- **Inventory batches**: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay, reservedQty; `expiresDay` починає діяти з T25 (0.2).
+- **Мутації.** Ресурси віднімаються/резервуються тільки в core.
+
+Дії — прості typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_PROGRESS`, `SET_PASSIVE`, `CANCEL_TASK`, `PLACE_ORDER`, `SERVE_ORDER`, `PAY_ORDER`, `BUY_ITEM`, `ALLOCATE_SKILL`, `NEXT_PHASE` тощо).
+
+- **Дублікати.** Ідентичні тапи на один ресурс у межах тіка не можуть створити дві задачі/дві оплати.
+- **Валідація** current phase, actor, target, prerequisites, funds, reservation.
+- **Відхилення.** Відхилена команда не змінює state й повертає конкретну причину.
+- **RNG** seed зберігається; random choice тільки в core, renderer/audio можуть мати окремий декоративний RNG, який не впливає на результат.
 
 ### 3.2 Tick та час
 
-Один driver у foreground. `step` кожні 100 мс логічного активного часу (10 Hz); 1 tick = 3 ігрові секунди, 20 ticks = 1 ігрова хвилина. Візуальні 60 або 30 FPS незалежні, інтерполяція позиції за accumulator. 6 ігрових годин = 7200 ticks, 10 годин = 12000, 15 годин = 18000; 5 годин = 6000. Ранок 30 ігрових хв = 600 ticks; закриття — не більше 600 ticks. Перевірити integer conversion у тестах. Ніч/вечір не тікають. Одне джерело time, без `setInterval` у кожній системі, без таймерів браузера в core. Навіть якщо rAF викликається 120 Hz, render cap має бути реальним, а не просто `fps.target`.
+Один driver у foreground. `step` кожні 100 мс логічного активного часу (10 Hz); 1 tick = 3 ігрові секунди, 20 ticks = 1 ігрова хвилина.
+
+- **Рендер.** Візуальні 60 або 30 FPS незалежні, інтерполяція позиції за accumulator.
+- **Конверсія.** 6 ігрових годин = 7200 ticks, 10 годин = 12000, 15 годин = 18000; 5 годин = 6000. Ранок 30 ігрових хв = 600 ticks; закриття — не більше 600 ticks.
+- **Перевірка.** Перевірити integer conversion у тестах.
+- **Ніч і вечір.** Ніч/вечір не тікають.
+- **Джерело часу.** Одне джерело time, без `setInterval` у кожній системі, без таймерів браузера в core.
+- **Render cap.** Навіть якщо rAF викликається 120 Hz, render cap має бути реальним, а не просто `fps.target`.
 
 ```text
 on frame: if paused/hidden/not timed phase -> no step
@@ -100,59 +148,183 @@ on frame: if paused/hidden/not timed phase -> no step
   emit UI updates only when meaningful values changed
 ```
 
-Це baseline для перевірки, не другий цикл поверх Phaser. Використати його existing loop або один зовнішній driver, не обидва. При overload — не намагатися відпрацювати весь втрачений час; UI може сповільнити симуляцію при стійкому frame drop, але не пропускати інваріанти. Установити `accumulator=0` та свіжий monotonic baseline після resume. Заплановані події виконуються за `dueTick` та стабільним порядком ID. Порядок тіка: прийняти валідні input commands → завершити рух/дії → процеси станцій → гості/замовлення → auto staff → phase transitions → emit/save hooks. Для граничного тіка успішна подача, виконана до перевірки patience expiry, зараховується; за відсутності подачі — departure. Тест на race. Вечірня статистика і закриття дня ідемпотентні.
+Це baseline для перевірки, не другий цикл поверх Phaser.
+
+- **Один loop.** Використати його existing loop або один зовнішній driver, не обидва.
+- **Overload.** При overload — не намагатися відпрацювати весь втрачений час; UI може сповільнити симуляцію при стійкому frame drop, але не пропускати інваріанти.
+- **Resume.** Установити `accumulator=0` та свіжий monotonic baseline після resume.
+- **Заплановані події** виконуються за `dueTick` та стабільним порядком ID.
+- **Порядок тіка**: прийняти валідні input commands → завершити рух/дії → процеси станцій → гості/замовлення → auto staff → phase transitions → emit/save hooks.
+- **Граничний тік.** Для граничного тіка успішна подача, виконана до перевірки patience expiry, зараховується; за відсутності подачі — departure. Тест на race.
+- **Ідемпотентність.** Вечірня статистика і закриття дня ідемпотентні.
 
 ### 3.3 Ізометрія та керування
 
-Логічні world coords — ортогональна сітка або прості точки; проєкція ізометрії `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, плюс camera offset і zoom. Depth sort за `x+y`/foot position, stable tie ID. Підлога/стіни precomposed; спрайт персонажа має foot anchor. Не сортувати все кожен кадр, тільки рухомі об'єкти/зміни. Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка. Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів. Рух займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
+Логічні world coords — ортогональна сітка або прості точки; проєкція ізометрії `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, плюс camera offset і zoom.
 
-Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table. В overview не можна тихо призначити задачу іншому герою. Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого. На resize не робити recreate game instance. Перемикання активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input. Ручна мінігра доступна лише поточному actor на правильній станції. Pointer events + capture при необхідності, `pointercancel` / `lostpointercapture` / blur припиняють жест без double action. `touch-action: none` лише на ігровій зоні/жестовому контролі; стратегічні панелі підтримують scroll/pinch, не глобально забороняти zoom [S19]. Tap fallback для swipe/drag. DOM overlays не пропускають taps у світ. Кожна команда має immediate feedback (обводка, іконка чи animation) незалежно від часу переміщення.
+- **Depth sort** за `x+y`/foot position, stable tie ID.
+- **Статика.** Підлога/стіни precomposed; спрайт персонажа має foot anchor.
+- **Сортування.** Не сортувати все кожен кадр, тільки рухомі об'єкти/зміни.
+- **Шляхи.** Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка.
+- **Актори.** Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів.
+- **Рух** займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
+
+Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
+
+- **Overview.** В overview не можна тихо призначити задачу іншому герою.
+- **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
+- **Resize.** На resize не робити recreate game instance.
+- **Перемикання** активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input.
+- **Мінігра.** Ручна мінігра доступна лише поточному actor на правильній станції.
+- **Pointer events** + capture при необхідності, `pointercancel` / `lostpointercapture` / blur припиняють жест без double action.
+- **Touch policy.** `touch-action: none` лише на ігровій зоні/жестовому контролі; стратегічні панелі підтримують scroll/pinch, не глобально забороняти zoom [S19].
+- **Fallback.** Tap fallback для swipe/drag.
+- **Overlays.** DOM overlays не пропускають taps у світ.
+- **Feedback.** Кожна команда має immediate feedback (обводка, іконка чи animation) незалежно від часу переміщення.
 
 ### 3.4 Моделі контенту й симуляції
 
-Typed data arrays / JSON, стабільні string IDs, ніякого власного DSL. Рецепти — ordered steps зі stationType, operationType, durationTicks, ingredient amounts, readiness window. Skills — id, owner (father/daughter/joint), coordinates, prerequisiteIds, costs, level/event condition, typed effects (`unlock`, `modifier`, `grantAction`, `staffPermission`). Effects розраховуються звичайними функціями на зміну skill/item/стану; не `eval`, не dynamic scripts. Одне місце для balance config: rates, starting funds, pressure, prices, caps, thresholds. Валідація на build/test: unique IDs, існування refs, ациклічні prereqs, reachable mandatory nodes, positive durations, valid slots, no negative costs, кожен advertised unlock працює. Виконані/майбутні nodes не плутати.
+Typed data arrays / JSON, стабільні string IDs, ніякого власного DSL.
 
-Клієнти — state machines, відвідувачі генеруються на основі seed та day plan. Не тікати у стратегічній фазі. Order price snapshot при прийнятті; гість, якому відмовлено до входу, не дає негативний відгук; відмова після прийняття записується. Посуд — окремий bounded resource (clean, in-use, dirty); сума постійна окрім покупки/списання. Робочі ресурси атомарно переходять між станами. При відході гостя: release table/reservations, якщо страва вже готова — повернення у допустимий запас або списання; ніколи не дублювати.
+- **Рецепти** — ordered steps зі stationType, operationType, durationTicks, ingredient amounts, readiness window.
+- **Skills** — id, owner (father/daughter/joint), coordinates, prerequisiteIds, costs, level/event condition, typed effects (`unlock`, `modifier`, `grantAction`, `staffPermission`).
+- **Effects** розраховуються звичайними функціями на зміну skill/item/стану; не `eval`, не dynamic scripts.
+- **Balance config.** Одне місце для balance config: rates, starting funds, pressure, prices, caps, thresholds.
+- **Валідація** на build/test: unique IDs, існування refs, ациклічні prereqs, reachable mandatory nodes, positive durations, valid slots, no negative costs, кожен advertised unlock працює.
+- **Статус вузла.** Виконані/майбутні nodes не плутати.
 
-Економіка — integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`; один валідований mutation на операцію. COGS і waste тільки за спожитими ресурсами, закупівля cash flow; purchase обладнання не COGS. Зберегти ledger дня та агрегати попередніх днів; raw events не накопичувати безмежно. `closeDay` перевіряє `closedDayId`, нараховує витрати/XP/репутацію/зарплати один раз, transition атомарний. Нічні покупки додаються до cash ledger дня. `startNextDay` один раз aging, construction/day counter. Тестові інваріанти: inventory >=0, reserved<=available, один payment на order, один day report, staff task capability, valid graph, reconciliation, skill costs не від'ємні.
+Клієнти — state machines, відвідувачі генеруються на основі seed та day plan.
+
+- **Час.** Не тікати у стратегічній фазі.
+- **Замовлення.** Order price snapshot при прийнятті; гість, якому відмовлено до входу, не дає негативний відгук; відмова після прийняття записується.
+- **Посуд** — окремий bounded resource (clean, in-use, dirty); сума постійна окрім покупки/списання.
+- **Атомарність.** Робочі ресурси атомарно переходять між станами.
+- **Відхід гостя.** При відході гостя: release table/reservations, якщо страва вже готова — повернення у допустимий запас або списання; ніколи не дублювати.
+
+Економіка — integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`; один валідований mutation на операцію.
+
+- **Витрати.** COGS і waste тільки за спожитими ресурсами, закупівля cash flow; purchase обладнання не COGS.
+- **Ledger.** Зберегти ledger дня та агрегати попередніх днів; raw events не накопичувати безмежно.
+- **Закриття дня.** `closeDay` перевіряє `closedDayId`, нараховує витрати/XP/репутацію/зарплати один раз, transition атомарний.
+- **Нічні покупки** додаються до cash ledger дня.
+- **Новий день.** `startNextDay` один раз aging, construction/day counter.
+- **Інваріанти.** Тестові інваріанти: inventory >=0, reserved<=available, один payment на order, один day report, staff task capability, valid graph, reconciliation, skill costs не від'ємні.
 
 ## 4. Lifecycle, pause/resume і збереження (P0)
 
 ### 4.1 Pause controller
 
-Централізований набір причин `manual`, `hidden`, `blur`, `portrait`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (останні 2 за потреби). Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save. `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch. Продовжити дозволено тільки після user action і коли foreground/landscape. У нічній фазі не створювати окремий таймер. Системні діалоги, блокування телефона, вхідний дзвінок, multitasking, reload мають пройти реальну перевірку. `blur` може не означати hidden, але тут conservative pause — явна вимога. Не обіцяти, що всі OS overlays дають однакові події; gap detection як додатковий захист. Ніколи не додавати offline catch-up.
+Централізований набір причин `manual`, `hidden`, `blur`, `portrait`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (останні 2 за потреби).
+
+- **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
+- **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
+- **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
+- **Ніч.** У нічній фазі не створювати окремий таймер.
+- **Реальні переривання.** Системні діалоги, блокування телефона, вхідний дзвінок, multitasking, reload мають пройти реальну перевірку.
+- **Blur.** `blur` може не означати hidden, але тут conservative pause — явна вимога.
+- **Захист.** Не обіцяти, що всі OS overlays дають однакові події; gap detection як додатковий захист.
+- **Catch-up.** Ніколи не додавати offline catch-up.
 
 MDN прямо застерігає, що `pagehide` / `beforeunload` не гарантовані на мобільних [S05–S07]. Тому lifecycle save best effort, основа — часті checkpoints під час гри. Не покладатися на `beforeunload`, не блокувати закриття вкладки.
 
 ### 4.2 Save contract
 
-IndexedDB з одним active slot і одним попереднім валідним snapshot, окремо settings лише якщо потрібно. `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові. `savedAt` лише для UI, не для часу. Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events. Не зберігати поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input. Відновити камеру за activeCharacter/overview, не raw tween. Збереження навіть у ранку/закритті.
+IndexedDB з одним active slot і одним попереднім валідним snapshot, окремо settings лише якщо потрібно.
 
-**Проста стратегія замість event sourcing:** один atomic transaction переносить попередній snapshot у backup та записує новий. Один writer з чергою останнього запиту; при паралельних save requests не перезаписувати новішу revision старою. Знімок immutable/structured clone на межі commit. Autosave: кожні 2 секунди активної гри при dirty state + одразу після важливих транзакцій (оплата, покупка, XP/skill, transition, build start, inventory commit) + pause/hidden. Дії пов'язані з коштами/ресурсами мають persisted commit перед показом як завершених або rollback/повтор із тим самим ID; не показувати успішний «saved» до transaction complete. Для частих taps не робити disk write на кожний raw pointermove; serialize тільки milestones/через 2s. Не зберігати snapshot кожні 100 ms. Не створювати журнал подій поверх snapshots без відтвореної необхідності.
+- **Метадані.** `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові.
+- `savedAt` лише для UI, не для часу.
+- **Вміст snapshot.** Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events.
+- **Не зберігати** поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input.
+- **Камера.** Відновити камеру за activeCharacter/overview, не raw tween.
+- **Фази.** Збереження навіть у ранку/закритті.
 
-Restore: load primary → validate schema + invariants → migrate old versions sequentially → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично). Після restore pause. `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export. При unexpected kill можливий rollback до останньої committed revision; ціль R1/R6 — не більше 2–3 секунд звичайного gameplay за нормальних умов, не абсолютна гарантія ОС. Критичні committed транзакції не дублюються. Запит `navigator.storage.persist()` лише якщо підтримується, обробити false/exception; не вважати його гарантією [S08–S09]. Сейв прив'язаний до origin/browser context; Safari tab та Home Screen app можуть мати різні storage contexts — перевірити; експорт/імпорт як міст. Ніякого автоматичного sync між телефонами. Private mode або очищення site data може знищити прогрес. UI пояснює це один раз і в Settings.
+**Проста стратегія замість event sourcing:** один atomic transaction переносить попередній snapshot у backup та записує новий.
 
-Export JSON: human-readable envelope з версією, дата UI, state; import перевіряє schema/refs/ranges і migrations, показує summary day/cash, потребує підтвердження заміни; backup поточного перед імпортом. Немає зовнішніх завантажень. Два одночасні tabs не повинні беззвучно перезаписати прогрес: мінімально — перевірка persisted revision у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service. Залишити поточний сейв доступним через export, запропонувати перезавантаження свіжого. Регресії: нормальний reload, kill, migration, backup fallback, import invalid, stale revision, tab visibility, offline.
+- **Writer.** Один writer з чергою останнього запиту; при паралельних save requests не перезаписувати новішу revision старою.
+- **Snapshot.** Знімок immutable/structured clone на межі commit.
+- **Autosave**: кожні 2 секунди активної гри при dirty state + одразу після важливих транзакцій (оплата, покупка, XP/skill, transition, build start, inventory commit) + pause/hidden.
+- **Критичні дії.** Дії пов'язані з коштами/ресурсами мають persisted commit перед показом як завершених або rollback/повтор із тим самим ID; не показувати успішний «saved» до transaction complete.
+- **Частота.** Для частих taps не робити disk write на кожний raw pointermove; serialize тільки milestones/через 2s.
+- Не зберігати snapshot кожні 100 ms.
+- **Без журналу.** Не створювати журнал подій поверх snapshots без відтвореної необхідності.
+
+Restore: load primary → validate schema + invariants → migrate old versions sequentially → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично).
+
+- **Після restore** pause.
+- **Помилка сховища.** `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export.
+- **Rollback.** При unexpected kill можливий rollback до останньої committed revision; ціль R1/R6 — не більше 2–3 секунд звичайного gameplay за нормальних умов, не абсолютна гарантія ОС.
+- Критичні committed транзакції не дублюються.
+- **Persist.** Запит `navigator.storage.persist()` лише якщо підтримується, обробити false/exception; не вважати його гарантією [S08–S09].
+- **Контексти.** Сейв прив'язаний до origin/browser context; Safari tab та Home Screen app можуть мати різні storage contexts — перевірити; експорт/імпорт як міст.
+- **Sync.** Ніякого автоматичного sync між телефонами.
+- **Ризик втрати.** Private mode або очищення site data може знищити прогрес. UI пояснює це один раз і в Settings.
+
+Export JSON: human-readable envelope з версією, дата UI, state; import перевіряє schema/refs/ranges і migrations, показує summary day/cash, потребує підтвердження заміни; backup поточного перед імпортом.
+
+- **Мережа.** Немає зовнішніх завантажень.
+- **Дві вкладки.** Два одночасні tabs не повинні беззвучно перезаписати прогрес: мінімально — перевірка persisted revision у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service.
+- **Конфлікт.** Залишити поточний сейв доступним через export, запропонувати перезавантаження свіжого.
+- **Регресії**: нормальний reload, kill, migration, backup fallback, import invalid, stale revision, tab visibility, offline.
 
 ## 5. Mobile shell, rendering, audio, offline
 
 ### 5.1 Viewport та fullscreen
 
-`viewport-fit=cover`, CSS safe areas (`env(safe-area-inset-*)`), `100dvh` із fallback, layout based on actual visual viewport/resize, HUD у safe bounds. Landscape в обох напрямках; portrait = pause + rotate hint. Start button викликає `requestFullscreen` лише при support і user gesture; orientation lock після fullscreen, обидва promise handled. Якщо API не підтримує або відмовляє — не блокувати гру, показати доступну область й optional Home Screen PWA. На iPhone не припускати generic element fullscreen, підтримка обмежена [S10–S12]. Browser toolbar, dynamic viewport, system edge gestures не повинні обрізати кнопки. PWA manifest `display: standalone`, `orientation: landscape` як hint, stable scope/start URL; не обіцяти примусовий lock. Landscape viewport tests 667×320, 844×390, 926×428, 915×412 CSS px (synthetic, не твердження про конкретні фізичні viewport). Врахувати меншу фактичну область. У DOM текст/контроли crisp незалежно від canvas resolution.
+`viewport-fit=cover`, CSS safe areas (`env(safe-area-inset-*)`), `100dvh` із fallback, layout based on actual visual viewport/resize, HUD у safe bounds.
+
+- **Орієнтація.** Landscape в обох напрямках; portrait = pause + rotate hint.
+- **Start** button викликає `requestFullscreen` лише при support і user gesture; orientation lock після fullscreen, обидва promise handled.
+- **Відмова API.** Якщо API не підтримує або відмовляє — не блокувати гру, показати доступну область й optional Home Screen PWA.
+- **iPhone.** На iPhone не припускати generic element fullscreen, підтримка обмежена [S10–S12].
+- **Toolbar.** Browser toolbar, dynamic viewport, system edge gestures не повинні обрізати кнопки.
+- **PWA** manifest `display: standalone`, `orientation: landscape` як hint, stable scope/start URL; не обіцяти примусовий lock.
+- **Тестові viewport.** Landscape viewport tests 667×320, 844×390, 926×428, 915×412 CSS px (synthetic, не твердження про конкретні фізичні viewport). Врахувати меншу фактичну область.
+- **Текст.** У DOM текст/контроли crisp незалежно від canvas resolution.
 
 ### 5.2 Renderer та UX budget
 
-Єдина scene, camera views, offscreen culling, no offscreen rendering of NPC; логіка продовжується лише поки foreground. Atlas textures; статичні підлоги/стіни pre-rendered; sprite animation only when visible, не створювати DOM element per sprite. Статичні тіні, мінімум particles, без dynamic light/shader/blur/refraction, без full-screen transparent layers, без 3D. Не робити `getImageData`/canvas screenshots в game loop; не завантажувати текстури кожну зміну. Початковий atlas 1024/2048 px, підбирати після профілювання. Не використовувати нативний DPR 3×/4× без обмежень: Canvas 960×540 baseline, 1280×720 quality candidate, logical viewport scales; maintain aspect and safe layout. `FIT`/еквівалент або controlled sizing із cap, не створювати GPU buffer на всю physical resolution [S04]. Якість спрайтів має бути достатньою, тексти HUD DOM. 60/30 FPS modes: explicit cap, не перерисовувати world у нічній фазі, при pause зупинити loop після static frame; DOM transitions лише за потреби. Liquid Glass-inspired CSS: opacity, borders, gradients, transform; не постійний `backdrop-filter` над активною сценою [S20]. Reduce motion / opaque mode. Стратегічні панелі використовують звичайний DOM; skill map може SVG або Canvas після вимірів, не імпортувати графову бібліотеку без потреби.
+Єдина scene, camera views, offscreen culling, no offscreen rendering of NPC; логіка продовжується лише поки foreground.
 
-UI update budget: clock раз на 0.5–1с або зміну показаної хвилини, гроші/репутація/статуси за подією, progress у canvas, React selectors не ререндерять весь app 10/60 разів на секунду. Макс 5 груп HUD, 2 видимі репліки, 1 critical signal, 1 contextual panel, 1 manual gesture. Interactive target 44 CSS px мінімум де можливо; якщо у загальному огляді неможливо — збільшити камеру/відкрити зону, а не робити 16 px кнопки. Art/audio resources lazy load лише після core-ready, без runtime external dependencies.
+- **Assets.** Atlas textures; статичні підлоги/стіни pre-rendered; sprite animation only when visible, не створювати DOM element per sprite.
+- **Ефекти.** Статичні тіні, мінімум particles, без dynamic light/shader/blur/refraction, без full-screen transparent layers, без 3D.
+- **Заборонено в loop.** Не робити `getImageData`/canvas screenshots в game loop; не завантажувати текстури кожну зміну.
+- **Atlas.** Початковий atlas 1024/2048 px, підбирати після профілювання.
+- **Роздільність.** Не використовувати нативний DPR 3×/4× без обмежень: Canvas 960×540 baseline, 1280×720 quality candidate, logical viewport scales; maintain aspect and safe layout.
+- **Sizing.** `FIT`/еквівалент або controlled sizing із cap, не створювати GPU buffer на всю physical resolution [S04].
+- **Якість** спрайтів має бути достатньою, тексти HUD DOM.
+- **FPS modes.** 60/30 FPS modes: explicit cap, не перерисовувати world у нічній фазі, при pause зупинити loop після static frame; DOM transitions лише за потреби.
+- **Скло.** Liquid Glass-inspired CSS: opacity, borders, gradients, transform; не постійний `backdrop-filter` над активною сценою [S20].
+- **Режими.** Reduce motion / opaque mode.
+- **Панелі.** Стратегічні панелі використовують звичайний DOM; skill map може SVG або Canvas після вимірів, не імпортувати графову бібліотеку без потреби.
+
+UI update budget: clock раз на 0.5–1с або зміну показаної хвилини, гроші/репутація/статуси за подією, progress у canvas, React selectors не ререндерять весь app 10/60 разів на секунду.
+
+- **Ліміти HUD.** Макс 5 груп HUD, 2 видимі репліки, 1 critical signal, 1 contextual panel, 1 manual gesture.
+- **Дотик.** Interactive target 44 CSS px мінімум де можливо; якщо у загальному огляді неможливо — збільшити камеру/відкрити зону, а не робити 16 px кнопки.
+- **Завантаження.** Art/audio resources lazy load лише після core-ready, без runtime external dependencies.
 
 ### 5.3 Audio
 
-User gesture на Start/Resume unlock/suspend/resume одного audio context; обробляти відмову autoplay, гра завжди функціонує без звуку. SFX короткі, locally bundled, compressed; максимум 6–8 одночасно, не створювати тисячі audio nodes/instances. Ambient loop і voice barks не повинні перекривати критичні сигнали. Pause/hidden → suspend/mute і cancel активні loops, resume не програє backlog звуків; context interruption iOS — відновити після жесту. Незалежні гучності, mute persist; reduced sound не забирає візуальну інформацію. У тестах перевірити, що фоновий звук реально припинився, не тільки `isPaused=true`.
+User gesture на Start/Resume unlock/suspend/resume одного audio context; обробляти відмову autoplay, гра завжди функціонує без звуку.
+
+- **SFX** короткі, locally bundled, compressed; максимум 6–8 одночасно, не створювати тисячі audio nodes/instances.
+- **Пріоритет.** Ambient loop і voice barks не повинні перекривати критичні сигнали.
+- **Pause/hidden** → suspend/mute і cancel активні loops, resume не програє backlog звуків; context interruption iOS — відновити після жесту.
+- **Налаштування.** Незалежні гучності, mute persist; reduced sound не забирає візуальну інформацію.
+- **Перевірка.** У тестах перевірити, що фоновий звук реально припинився, не тільки `isPaused=true`.
 
 ### 5.4 Offline / static hosting
 
-Manifest + service worker precache core shell, fonts, initial sprites/audio, versioned assets; HTTPS або localhost для dev. First load requires network, status «Офлайн готово» тільки після перевіреного cache completion. Offline reload і новий/наявний save працюють без зовнішніх requests. Service worker не оновлює активну зміну насильно: new version pending, пропозиція після safe save у вечір/ніч, activate/reload, migrations, без змішаних build assets. Не чистити потрібний cache старої активної версії до безпечного переходу. Виявити failure/partial download, показати зрозуміле повідомлення; відновлення після повернення мережі. Немає фонового синхронізування, background service logic, push notifications. Static host SPA path і asset base перевірити на фактичному origin. У nightly offline cache tests і old-save update fixtures.
+Manifest + service worker precache core shell, fonts, initial sprites/audio, versioned assets; HTTPS або localhost для dev.
+
+- **Перше завантаження.** First load requires network, status «Офлайн готово» тільки після перевіреного cache completion.
+- **Offline reload** і новий/наявний save працюють без зовнішніх requests.
+- **Оновлення.** Service worker не оновлює активну зміну насильно: new version pending, пропозиція після safe save у вечір/ніч, activate/reload, migrations, без змішаних build assets.
+- **Cache.** Не чистити потрібний cache старої активної версії до безпечного переходу.
+- **Помилки.** Виявити failure/partial download, показати зрозуміле повідомлення; відновлення після повернення мережі.
+- **Поза scope.** Немає фонового синхронізування, background service logic, push notifications.
+- **Хостинг.** Static host SPA path і asset base перевірити на фактичному origin.
+- **Nightly.** У nightly offline cache tests і old-save update fixtures.
 
 ## 6. Performance, energy & thermal: вимірювані вимоги
 
@@ -175,13 +347,29 @@ Manifest + service worker precache core shell, fonts, initial sprites/audio, ver
 | Hidden | 0 gameplay ticks, 0 active render frames після паузи, 0 game audio; не постійний polling, worker або offline catch-up |
 | Thermal | Не більше помірного тепла; quantitative protocol §6.3, без OS warnings/throttling/dimming attributable to game |
 
-16.7 ms — весь 60 FPS frame budget, не лише JavaScript [S13]. Це внутрішні targets, не універсальні стандарти. Якщо пристрій не підтримує measurement API, позначити N/A та надати альтернативний evidence; не імітувати metrics. Default mode обрати за фізичними результатами. 60 FPS є бажаною ціллю, не абсолютною умовою якщо 30 FPS objectively smoother/colder й погоджений власником. Зменшення FPS не повинно змінювати ігровий час або робити ручні задачі повільнішими. На Pixel 120 Hz cap 60/30; не припускати, що `fps.target` фактично обмежує render, перевірити лічильник.
+16.7 ms — весь 60 FPS frame budget, не лише JavaScript [S13]. Це внутрішні targets, не універсальні стандарти.
+
+- **Немає API.** Якщо пристрій не підтримує measurement API, позначити N/A та надати альтернативний evidence; не імітувати metrics.
+- **Default mode** обрати за фізичними результатами. 60 FPS є бажаною ціллю, не абсолютною умовою якщо 30 FPS objectively smoother/colder й погоджений власником.
+- **FPS і час.** Зменшення FPS не повинно змінювати ігровий час або робити ручні задачі повільнішими.
+- **Pixel 120 Hz.** На Pixel 120 Hz cap 60/30; не припускати, що `fps.target` фактично обмежує render, перевірити лічильник.
 
 ### 6.2 Діагностика (dev-only / optional local debug)
 
-Мінімальна dev панель: current mode/resolution, rendered frames vs rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, input latency estimate, save latency, live objects/textures/active tasks, audio active count, phase/tick. Bounded sample window (напр. 600–1800 samples), не записувати весь день у memory. Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії). Вимір rendered frame interval, а не просто `requestAnimationFrame` count. Input metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково. Dev overlay disabled у normal build; профілювання окремо від thermal run. Memory API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
+Мінімальна dev панель: current mode/resolution, rendered frames vs rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, input latency estimate, save latency, live objects/textures/active tasks, audio active count, phase/tick.
 
-**Авто-тюнінг тільки якщо потрібен:** спочатку ручний режим 60/30 + resolution profiles. Якщо 60 стабільно падає нижче target >10 s, можлива пропозиція перейти в Saver або auto downgrade з hysteresis; не міняти безперервно якість, не використовувати вигадану температуру з JS. Спочатку виміряти bottleneck: GPU fill rate → знизити resolution/overdraw; CPU → profiling, зменшити allocations/update rate; input → hit test / UI; save → smaller snapshot. Не починати з workers, custom renderer, OffscreenCanvas або складного adaptive algorithm.
+- **Вибірка.** Bounded sample window (напр. 600–1800 samples), не записувати весь день у memory.
+- **Export.** Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії).
+- **Frame interval.** Вимір rendered frame interval, а не просто `requestAnimationFrame` count.
+- **Input** metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково.
+- **Normal build.** Dev overlay disabled у normal build; профілювання окремо від thermal run.
+- **Memory** API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
+
+**Авто-тюнінг тільки якщо потрібен:** спочатку ручний режим 60/30 + resolution profiles.
+
+- **Saver.** Якщо 60 стабільно падає нижче target >10 s, можлива пропозиція перейти в Saver або auto downgrade з hysteresis; не міняти безперервно якість, не використовувати вигадану температуру з JS.
+- **Bottleneck.** Спочатку виміряти bottleneck: GPU fill rate → знизити resolution/overdraw; CPU → profiling, зменшити allocations/update rate; input → hit test / UI; save → smaller snapshot.
+- **Не починати з** workers, custom renderer, OffscreenCanvas або складного adaptive algorithm.
 
 ### 6.3 Реальні пристрої: thermal / battery protocol (обов'язковий)
 
@@ -221,11 +409,25 @@ Result PASS/FAIL/BLOCKED:  Changes / retest required:
 | Device | Safari Web Inspector / Chrome DevTools, ручні сценарії | Hardware input, Safari toolbar/fullscreen, audio, lifecycle, actual FPS/thermal |
 | Balance | Headless runner on core | Fixed seeds, 30/100 days, family vs staff, invariants; без renderer |
 
-Playwright emulation задає viewport, UA, touch; WebKit build не є справжнім iOS Safari [S17–S18]. Не називати browser test «iPhone пройшов». Реальний iPhone інспектувати з Mac через Web Inspector, Pixel через Chrome remote debugging [S14–S15]. Якщо нема Mac/phone access, браузерні тести все одно виконувати, hardware gate лишається відкритий. Не ставити Appium/device farm як обов'язкову залежність: ручний hardware run з evidence достатній, автоматизація якщо доступна й окупається. Не робити відсоток coverage головним KPI; всі P0 paths мають tests, які справді перевіряють результат.
+Playwright emulation задає viewport, UA, touch; WebKit build не є справжнім iOS Safari [S17–S18]. Не називати browser test «iPhone пройшов».
+
+- **Реальні пристрої.** Реальний iPhone інспектувати з Mac через Web Inspector, Pixel через Chrome remote debugging [S14–S15].
+- **Без доступу.** Якщо нема Mac/phone access, браузерні тести все одно виконувати, hardware gate лишається відкритий.
+- **Device farm.** Не ставити Appium/device farm як обов'язкову залежність: ручний hardware run з evidence достатній, автоматизація якщо доступна й окупається.
+- **Coverage.** Не робити відсоток coverage головним KPI; всі P0 paths мають tests, які справді перевіряють результат.
 
 ### 7.2 Commands / CI / fixtures
 
-Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2. Exact commands можуть змінюватись, README обов'язково оновити. CI: `npm ci`, `npm run check`, Playwright install pinned browsers, `npm run test:e2e`; у PR невеликі smoke cases, extended tests перед milestones. Vite preview production build для E2E, не тільки dev/HMR. Test fixtures: empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day2/5, stress 20 NPC, late-game skill graph. Stable seeds і deterministic clock. Test-only controls можуть завантажити fixture або step time; не використовувати їх для підміни користувацьких дій. У production не доступні debug mutations. Playwright traces/screenshots лише при failure або конкретній перевірці, bounded artifacts. Для canvas E2E tap за реальним transform на відому fixture point; не лише викликати `dispatch()` напряму. Один smoke test має повністю провести guest cycle через UI.
+Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2.
+
+- **README.** Exact commands можуть змінюватись, README обов'язково оновити.
+- **CI**: `npm ci`, `npm run check`, Playwright install pinned browsers, `npm run test:e2e`; у PR невеликі smoke cases, extended tests перед milestones.
+- **Production build.** Vite preview production build для E2E, не тільки dev/HMR.
+- **Fixtures.** Test fixtures: empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day2/5, stress 20 NPC, late-game skill graph. Stable seeds і deterministic clock.
+- **Test-only controls** можуть завантажити fixture або step time; не використовувати їх для підміни користувацьких дій. У production не доступні debug mutations.
+- **Artifacts.** Playwright traces/screenshots лише при failure або конкретній перевірці, bounded artifacts.
+- **Canvas E2E.** Для canvas E2E tap за реальним transform на відому fixture point; не лише викликати `dispatch()` напряму.
+- **Smoke.** Один smoke test має повністю провести guest cycle через UI.
 
 ### 7.3 Definition of Done (для кожного ticket)
 
@@ -412,4 +614,9 @@ Checked 25.12.2026. Official docs and primary sources below inform engineering d
 
 ## 12. Final decision register / limitations
 
-Confirmed product decisions: client only, mobile landscape, 2D iso, character switch, hybrid camera, manual faster / passive autonomous, staff passive only, minimal HUD, day/night cycle, save/reload, priority thermal/stability, no enterprise security or overengineering. Author-selected engineering baseline: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol. Not tested yet: there is no implementation or connected target phone in this document preparation task, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified. The roadmap intentionally treats those checks as blockers before release, not as facts already established. Update these requirements only with concrete evidence and a recorded rationale.
+Confirmed product decisions: client only, mobile landscape, 2D iso, character switch, hybrid camera, manual faster / passive autonomous, staff passive only, minimal HUD, day/night cycle, save/reload, priority thermal/stability, no enterprise security or overengineering.
+
+- **Engineering baseline.** Author-selected engineering baseline: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol.
+- **Not tested yet**: there is no implementation or connected target phone in this document preparation task, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified.
+- **Release blockers.** The roadmap intentionally treats those checks as blockers before release, not as facts already established.
+- **Changes.** Update these requirements only with concrete evidence and a recorded rationale.
