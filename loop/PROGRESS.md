@@ -6,7 +6,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 ## R0 + R1: playground
 
 - [ ] T01 Repo, Vite, scripts, tests
-  - [ ] [worker] Scaffold the app: npm project with lockfile, TypeScript 7 strict, Vite 8, React 19, Vitest 5, ES modules, `engines.node` >=22.12. A React shell in Ukrainian shows the game title and a «Грати» button that opens an empty game screen. Scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `check` (typecheck + test + build). No linter, no Phaser yet, no `validate:content` yet (T02 adds it with the first content). Vite `base` is relative so any static host path works. Files: package.json, vite.config.ts, tsconfig.json, index.html, src/main.tsx, src/app/App.tsx, src/styles/, tests/unit/. Done when: `npm ci && npm run check` pass from a clean clone and a unit test covers a real function (e.g. the title/game screen switch), not `expect(true)`.
+  - [x] [worker] Scaffold the app: npm project with lockfile, TypeScript 7 strict, Vite 8, React 19, Vitest 5, ES modules, `engines.node` >=22.12. A React shell in Ukrainian shows the game title and a «Грати» button that opens an empty game screen. Scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `check` (typecheck + test + build). No linter, no Phaser yet, no `validate:content` yet (T02 adds it with the first content). Vite `base` is relative so any static host path works. Files: package.json, vite.config.ts, tsconfig.json, index.html, src/main.tsx, src/app/App.tsx, src/styles/, tests/unit/. Done when: `npm ci && npm run check` pass from a clean clone and a unit test covers a real function (e.g. the title/game screen switch), not `expect(true)`.
   - [ ] [worker] Add `@playwright/test` 1.66.1 (its Chromium 1260 and WebKit 2413 are already installed here and launch) and the `test:e2e` script: Playwright `webServer` builds and previews the production bundle on a fixed port with `reuseExistingServer: false`; Chromium and WebKit projects with touch and an 844x390 landscape viewport; trace and screenshot only on failure; ignore the report folders in .gitignore. Add a shared `test` fixture that fails any test on console errors, page errors or requests to another origin. Update README.md (Ukrainian): status line and the exact commands. Files: playwright.config.ts, tests/e2e/fixtures.ts, tests/e2e/smoke.spec.ts, README.md. Done when: the smoke test taps «Грати» with a real touch tap in both browsers.
 - [ ] T30 Test harness/fixtures
   - [ ] [worker] Add the harness build from TR §7.2: `build:harness` runs Vite in mode `harness` into `dist-harness/` (ignored by git) with a compile-time constant `__HARNESS__` = true; it is false in the normal build, so that code is removed. In harness only, expose `window.__bistro` with `{ commit, mode }` (commit read from git at build time, `unknown` if git is missing); later slices add read-only state and fixture loading there. `test:e2e` serves both builds on two ports: the smoke test uses `dist`, other specs use `dist-harness`. Files: vite.config.ts, src/app/harness.ts, playwright.config.ts, tests/e2e/harness.spec.ts, README.md. Done when: E2E shows `__bistro` present in the harness build and absent in the normal one, and a test finds no `__bistro` text in the files of `dist/`.
@@ -77,9 +77,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- No code yet. T01, T30, T02, T03, T31 and T08 are sliced; start with the scaffold.
-- Checked on this machine: Node 24, npm 12; Playwright 1.66.1 launches Chromium and WebKit, both with WebGL.
-- Two builds: normal (`dist`) and harness (`dist-harness`, test hooks and dev panel). See TR §7.2.
-- typescript-eslint does not support TypeScript 7 yet, so there is no linter.
+- T01 scaffold is complete; the next slice adds the committed Playwright harness and README commands.
+- `npm ci --offline && npm run check` passed; temporary Chromium and WebKit touch checks passed on the production preview.
+- The renderer remains provisional pending the owner’s physical device tests.
 - Planner: slice T05 and T09 next. T30 can be ticked once CI and the first canvas tap test exist.
 - Planner: T04 is only phone runs; when T31 is done, tick it and leave the runs under "Needs owner".

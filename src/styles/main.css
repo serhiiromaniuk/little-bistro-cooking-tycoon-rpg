@@ -1,0 +1,17 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #3e3028;
+  background: #f4ead8;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.title-screen, .game-screen { min-height: 100vh; }
+.title-screen { display: grid; place-items: center; padding: 2rem; }
+.title-card { text-align: center; }
+.eyebrow { color: #805b42; letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; font-weight: 700; }
+h1 { margin: .4rem 0 2rem; font-family: Georgia, serif; font-size: clamp(3rem, 10vw, 5rem); }
+button { min-width: 10rem; min-height: 3rem; border: 0; border-radius: .6rem; background: #855038; color: #fffaf0; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover { background: #6f402e; }
+button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }

@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+import { screenReducer } from '../../src/app/App';
+
+describe('screen navigation', () => {
+  it('opens the game when play is selected', () => {
+    expect(screenReducer('title', { type: 'play' })).toBe('game');
+  });
+
+  it('keeps the game open if play is selected again', () => {
+    expect(screenReducer('game', { type: 'play' })).toBe('game');
+  });
+});
