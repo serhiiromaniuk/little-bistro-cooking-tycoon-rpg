@@ -353,6 +353,7 @@ Manifest + service worker precache core shell, fonts, initial sprites/audio, ver
 - **Default mode** обрати за фізичними результатами. 60 FPS є бажаною ціллю, не абсолютною умовою якщо 30 FPS objectively smoother/colder й погоджений власником.
 - **FPS і час.** Зменшення FPS не повинно змінювати ігровий час або робити ручні задачі повільнішими.
 - **Pixel 120 Hz.** На Pixel 120 Hz cap 60/30; не припускати, що `fps.target` фактично обмежує render, перевірити лічильник.
+- **Лічильник Phaser.** У 4.3.0 `fps.limit` справді пропускає step і render, але `game.loop.actualFps` рахує rAF callbacks. Фактичні кадри рахувати за подією `POST_RENDER`.
 
 ### 6.2 Діагностика (dev-only / optional local debug)
 
@@ -424,6 +425,7 @@ Playwright emulation задає viewport, UA, touch; WebKit build не є спр
 - **CI**: `npm ci`, `npm run check`, Playwright install pinned browsers, `npm run test:e2e`; у PR невеликі smoke cases, extended tests перед milestones.
 - **Production build.** Vite preview production build для E2E, не тільки dev/HMR.
 - **Fixtures.** Test fixtures: empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day2/5, stress 20 NPC, late-game skill graph. Stable seeds і deterministic clock.
+- **Harness build.** Окрема збірка `build:harness` (production-режим Vite плюс compile-time прапорець) містить test hooks, вибір профілю та dev панель; її використовують E2E і прогони на телефонах. Звичайна збірка цього коду не містить, її перевіряє smoke test.
 - **Test-only controls** можуть завантажити fixture або step time; не використовувати їх для підміни користувацьких дій. У production не доступні debug mutations.
 - **Artifacts.** Playwright traces/screenshots лише при failure або конкретній перевірці, bounded artifacts.
 - **Canvas E2E.** Для canvas E2E tap за реальним transform на відому fixture point; не лише викликати `dispatch()` напряму.
