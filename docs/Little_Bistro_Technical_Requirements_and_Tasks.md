@@ -506,7 +506,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 |---|---|---|---|
 | T13 P0 | T05,T07 | Table/customer/order state machines; seeded spawn; two guest types | Q07/Q08/Q09; departure cleans reservations, clear order lifecycle |
 | T14 P0 | T11,T12,T13 | Recipe steps, inventory reservations, station outputs, plates and serving | Q05/Q06/Q07/Q10; no phantom food; 3 recipes, correct dish/guest matching |
-| T15 P0 | T13,T14,T06 | Cash ledger, COGS/waste, payment, purchase, basic day costs | Q07/Q15/Q19; integer money; duplicate pay rejected; recoverable state |
+| T15 P0 | T13,T14,T06 | Cash ledger, FIFO batch cost, COGS/waste, payment, purchase, basic day costs | Q07/Q15/Q19; integer money; duplicate pay rejected; recoverable state |
 | T16 P0 | T05,T13,T15 | Morning/service/closing/evening/night transitions; daily report; day counter | Q01/Q15/Q16(partial); full real-time Day 1, report once, next day explicit |
 | T17 P1 | T13,T14,T15 | Menu/stock, shop basics, chalkboard/stop-list/availability | Q08/Q19; informed guest refusal no reputation hit; buy item persist |
 | T18 P1 | T13,T15,T17 | Reputation dimensions/weights, actionable feedback, demand baseline | Q08/Q09/Q15; no rating on absent factors; bounded demand |
@@ -527,7 +527,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
-| T25 P1 | T14,T20,T22 | Mise en place, expiry/FIFO, recipe mastery, prep containers, reports | Q17/Q19/Q26; first waste opens perk, batch usage correct, cost not duplicated |
+| T25 P1 | T14,T20,T22 | Mise en place, expiry on existing FIFO batches, recipe mastery, prep containers, reports | Q17/Q19/Q26; first waste opens perk, batch usage correct, cost not duplicated |
 | T26 P1 | T16,T18,T20,T23,T25 | Guest management tools, early close, staff learning/priority, shifts up to 10 h, work budget | Q08/Q18, Q29 partial; work coverage, actual effect, no endless patience exploit |
 | T27 P1 | T16,T17,T25 | Fixed-slot renovation and construction, 5 days/−25% | Q16/Q19/Q26; valid connected layout, clear cost/duration, single completion after reload |
 | T36 P1 | T16,T17,T18 | District news, local events, weather, several suppliers, station breakdowns, demand forecast data (GDD §11) | Q08/Q19/Q26; at most one major negative event per day, 3-day cooldown, forecast before effect; no external APIs |
