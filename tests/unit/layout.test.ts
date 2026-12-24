@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { validateLayout } from '../../scripts/validate-content';
+import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
+
+function withStove(change: Partial<LayoutEntry>): Layout {
+  return { ...startLayout, entries: startLayout.entries.map((entry) => (entry.id === 'stove' ? { ...entry, ...change } : entry)) };
+}
+
+describe('start layout', () => {
+  it('passes validation', () => {
+    expect(validateLayout(startLayout)).toEqual([]);
+  });
+
+  it('has the GDD §4 stations in their zones', () => {
+    const ids = (zone: string) => startLayout.entries.filter((entry) => entry.zone === zone).map((entry) => entry.id);
+
+    expect(ids('kitchen')).toEqual(['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']);
+    expect(ids('dining')).toEqual(['table-1', 'table-2', 'entrance', 'cash-desk', 'dish-return']);
+  });
+
+  it('lets both sides reach the pass', () => {
+    const { anchors } = startLayout.entries.find((entry) => entry.id === 'pass')!;
+    const { kitchen, dining } = startLayout.zones;
+
+    expect(anchors.some((anchor) => anchor.x < kitchen.x + kitchen.w)).toBe(true);
+    expect(anchors.some((anchor) => anchor.x >= dining.x)).toBe(true);
+  });
+});
+
+describe('layout validator', () => {
+  it.each<[string, Partial<LayoutEntry>, string]>([
+    ['a repeated ID', { id: 'fridge' }, 'fridge: duplicate ID'],
+    ['a position off the grid', { position: { x: -1, y: 0 } }, 'out of bounds'],
+    ['a position in the other zone', { position: { x: 7, y: 0 } }, 'out of bounds'],
+    ['a footprint crossing the edge', { footprint: { w: 1, h: 9 } }, 'out of bounds'],
+    ['an empty footprint', { footprint: { w: 0, h: 1 } }, 'out of bounds'],
+    ['a fractional position', { position: { x: 3.5, y: 0 } }, 'out of bounds'],
+    ['overlapping footprints', { position: { x: 2, y: 0 } }, 'stove: footprint overlaps cutting-board at 2,0'],
+    ['a partial overlap', { position: { x: 0, y: 5 } }, 'counter: footprint overlaps stove at 0,5'],
+    ['no anchor', { anchors: [] }, 'stove: no anchor'],
+    ['an anchor off the grid', { anchors: [{ x: 3, y: -1 }] }, 'anchor 3,-1 is off the grid'],
+    ['an anchor on another station', { anchors: [{ x: 2, y: 0 }] }, 'anchor 2,0 is on cutting-board'],
+    ['an anchor on its own station', { anchors: [{ x: 3, y: 0 }] }, 'anchor 3,0 is on stove'],
+  ])('rejects %s', (_rule, change, message) => {
+    expect(validateLayout(withStove(change))).toEqual([expect.stringContaining(message)]);
+  });
+});

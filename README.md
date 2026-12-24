@@ -6,7 +6,7 @@
 
 ## Команди
 
-Потрібен Node.js >= 22.12.
+Потрібен Node.js >= 22.18 (`validate:content` запускає TypeScript напряму).
 
 ```bash
 npm ci                                     # залежності за lockfile
@@ -17,7 +17,8 @@ npm run build:harness                      # тестова збірка в dist
 npm run preview                            # переглянути зібране
 npm run typecheck                          # перевірка типів
 npm test                                   # unit-тести (Vitest), без watch
-npm run check                              # typecheck + test + build
+npm run validate:content                   # перевірка контенту (розкладка ресторану)
+npm run check                              # typecheck + test + validate:content + build
 npm run test:e2e                           # Playwright: Chromium і WebKit, touch, 844x390
 ```
 
