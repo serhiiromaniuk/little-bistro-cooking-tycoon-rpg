@@ -6,6 +6,8 @@ test('harness exposes build metadata', async ({ page }) => {
   expect(await page.evaluate(() => window.__bistro)).toEqual({
     commit: gitCommit(),
     mode: 'harness',
+    renderer: null,
+    games: 0,
   });
 });
 
