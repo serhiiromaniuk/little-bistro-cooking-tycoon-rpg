@@ -3,7 +3,7 @@
 # The first open slice in PROGRESS.md picks the tier; with no open slice a planner
 # reviews finished work and plans more.
 # 50/50 rule: each finished turn is recorded in git notes (refs/notes/loop), and the next
-# one goes to the agent with fewer in that tier. A failed or limited agent keeps its turn.
+# one goes to the agent with fewer in total, then fewer in that tier. A failed or limited agent keeps its turn.
 #
 #   loop/run.sh                 10 turns, automatic permission review
 #   loop/run.sh 40              40 turns
@@ -31,9 +31,9 @@ split() {
   local t
   echo ">> finished turns, claude/codex: $(count ' claude$')/$(count ' codex$')$(for t in plan hard worker simple; do printf ', %s %s/%s' "$t" "$(count "^$t claude$")" "$(count "^$t codex$")"; done)"
 }
-next_agent() { # next_agent <tier>: fewer finished turns in the tier, then fewer overall
-  local d=$(($(count "^$1 claude$") - $(count "^$1 codex$")))
-  ((d == 0)) && d=$(($(count ' claude$') - $(count ' codex$')))
+next_agent() { # next_agent <tier>: fewer finished turns in total, then fewer in the tier
+  local d=$(($(count ' claude$') - $(count ' codex$')))
+  ((d == 0)) && d=$(($(count "^$1 claude$") - $(count "^$1 codex$")))
   ((d > 0)) && echo codex || echo claude
 }
 
@@ -99,6 +99,8 @@ for ((i = 1; i <= turns; i++)); do
   echo ">> [$(date +%H:%M)] turn $i/$turns: $tier, $agent ${model[$tier-$agent]} (log: $base.log)"
   if [[ $tier == plan ]]; then cat loop/PLAN.md loop/PROMPT.md
   else cat loop/BUILD.md; printf '\nYour slice:\n\n%s\n\n' "$slice"; cat loop/PROMPT.md; fi >"$base.prompt"
+  # Claude Code adds its own co-author line; Codex has to be told.
+  [[ $agent == codex ]] && printf '\n## Commit trailer\n\nEnd every commit message with a blank line and exactly this one co-author line:\n\nCo-Authored-By: Codex %s <noreply@openai.com>\n' "${model[$tier-codex]}" >>"$base.prompt"
   : >"$base.final"
   why="" failed=""
   run_agent "$agent" "$tier" "$base.prompt" "$base.log" "$base.final"

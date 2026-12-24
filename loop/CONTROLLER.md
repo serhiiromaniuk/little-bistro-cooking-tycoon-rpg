@@ -14,4 +14,4 @@ You start the loop, handle its errors and talk to the owner. You do not plan or 
 
 Keep your context small: state is in `loop/PROGRESS.md` and git, so read logs only after a failure and only the part you need. Never weaken a check to get past it.
 
-**50/50 is a hard rule.** The loop gives each turn to the agent with fewer finished turns in that tier. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.
+**50/50 is a hard rule.** The loop gives each turn to the agent with fewer finished turns in total, then in that tier, so the totals stay within one turn of each other. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.

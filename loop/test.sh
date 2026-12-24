@@ -40,7 +40,7 @@ slices() { # slices <tag>...  resets PROGRESS.md to one open ticket with these s
 }
 t() { # t <name> <exit code> <models called> <claude mode> <codex mode> [args...]
   local name=$1 rc=$2 want=$3 got=0; echo "$4" >"$T/mode-claude"; echo "$5" >"$T/mode-codex"; shift 5
-  : >"$T/calls"
+  : >"$T/calls"; rm -f loop/logs/*
   loop/run.sh --no-push "$@" >"$T/out" 2>&1 || got=$?
   local calls; calls="$(xargs <"$T/calls")"
   [[ $got == "$rc" && $calls == "$want" ]] || { echo "FAIL $name: exit $got, calls: $calls"; cat "$T/out"; exit 1; }
@@ -57,10 +57,13 @@ t "resumes with the agent that is behind" 0 "sonnet" ok ok 1
 history; slices simple worker simple hard worker hard
 t "tag picks the tier, every tier splits evenly" 0 "haiku $W $L opus sonnet $S" ok ok 6
 grep -q 'claude/codex: 3/3, plan 0/0, hard 1/1, worker 1/1, simple 1/1' "$T/out" || { echo "FAIL split"; cat "$T/out"; exit 1; }
+history "plan claude" "worker codex" "worker claude" "worker codex" "simple claude"; slices worker
+t "the total comes before the tier" 0 "$W" ok ok 1
 history "worker claude" "worker claude" "worker claude"; slices worker worker worker worker
 t "an agent that is behind catches up" 0 "$W $W $W sonnet" ok ok 4
 history "plan claude"; slices
 t "plans, builds, reviews, stops when done" 0 "$S sonnet $S" ok ok 9
+grep -lq 'Co-Authored-By: Codex gpt' loop/logs/*-codex.prompt && ! grep -lq 'Co-Authored-By: Codex' loop/logs/*-claude.prompt || { echo "FAIL codex trailer"; exit 1; }
 t "nothing left to do" 0 "" ok ok 5
 history "worker claude"; slices worker
 t "blocked stops" 3 "$W" ok blocked 5
