@@ -20,9 +20,21 @@
 
 ## Agent loop
 
-Claude і Codex по черзі виконують задачі з [loop/PROGRESS.md](loop/PROGRESS.md), по одному кроку за хід:
+Claude і Codex по черзі виконують роботу з [loop/PROGRESS.md](loop/PROGRESS.md), по одному кроку за хід. Завершені ходи діляться 50/50 на кожному рівні: наступний отримує той, хто зробив менше. Якщо агент вичерпав ліміт, цикл чекає на нього. Планувальник ділить задачі на кроки й перевіряє зроблене, виконавці будують.
+
+| Рівень | Claude | Codex |
+|---|---|---|
+| Планування, перевірка, `[hard]` | Opus | Sol |
+| `[worker]` | Sonnet | Terra |
+| `[simple]` | Haiku | Luna |
+
+Циклом керує одна інтерактивна сесія Claude Code на Opus. Запуск — сказати їй: «Follow loop/CONTROLLER.md».
 
 ```bash
-loop/run.sh 20      # 20 ходів; Ctrl-C зупиняє
+loop/run.sh 20      # 20 ходів вручну; Ctrl-C зупиняє
 loop/run.sh --help  # решта опцій
+loop/run.sh --split # скільки ходів завершив кожен
+loop/test.sh        # тести самого циклу
 ```
+
+Моделі задано на початку [loop/run.sh](loop/run.sh).

@@ -4,19 +4,27 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/repo/loop"
-cp "$src/run.sh" "$src/PROMPT.md" "$tmp/repo/loop/"
+cp "$src"/{run.sh,PROMPT.md,BUILD.md,PLAN.md} "$tmp/repo/loop/"
 cat >"$tmp/bin/claude" <<'F'
 #!/usr/bin/env bash
-me="$(basename "$0")"; final=/dev/stdout
-while (($#)); do [[ $1 == -o ]] && final="$2"; shift; done
-cat >/dev/null
-echo "$me" >>"$T/calls"
-case "$(cat "$T/mode-$me" 2>/dev/null || echo ok)" in
-  ok) echo x >>work; git add work; git commit -qm "$me"; echo '<<LOOP:CONTINUE>>' >"$final" ;;
-  done) echo '<<LOOP:DONE>>' >"$final" ;;
+me="$(basename "$0")"; final=/dev/stdout p=loop/PROGRESS.md
+while (($#)); do case "$1" in -o) final="$2" ;; -m | --model) model="$2" ;; esac; shift; done
+prompt="$(cat)"
+echo "$model" >>"$T/calls"
+commit() { echo x >>work; git add .; git commit -qm "$me"; echo '<<LOOP:CONTINUE>>' >"$final"; }
+case "$(cat "$T/mode-$me")" in
+  ok)
+    if [[ $prompt == "# Planning turn"* ]]; then
+      if grep -q 'x\] \[' $p; then sed -i 's/^- \[ \]/- [x]/' $p; else echo '  - [ ] [worker] planned' >>$p; fi
+    else
+      [[ $prompt == *"Your slice:"*"- [ ] ["* ]] || exit 9
+      sed -i '0,/- \[ \] \[/s//- [x] [/' $p
+    fi
+    commit ;;
+  same) commit ;;
   blocked) echo '<<LOOP:BLOCKED>>' >"$final" ;;
   idle) echo '<<LOOP:CONTINUE>>' >"$final" ;;
-  dirty) echo junk >junk; echo '<<LOOP:DONE>>' >"$final" ;;
+  dirty) echo junk >junk; echo '<<LOOP:BLOCKED>>' >"$final" ;;
   limit) echo 'ERROR: usage limit reached' >&2; exit 1 ;;
 esac
 F
@@ -24,21 +32,44 @@ chmod +x "$tmp/bin/claude"; cp "$tmp/bin/claude" "$tmp/bin/codex"
 export PATH="$tmp/bin:$PATH" T="$tmp" LIMIT_WAIT=0
 cd "$tmp/repo"
 git init -q -b main; git config user.name t; git config user.email t@example.invalid
-echo loop/logs/ >.gitignore; git add .; git commit -qm init
-t() { # t <name> <exit code> <calls> <claude mode> <codex mode> [args...]
+echo loop/logs/ >.gitignore
+slices() { # slices <tag>...  resets PROGRESS.md to one open ticket with these slices
+  echo '- [ ] T01 ticket' >loop/PROGRESS.md
+  local s; for s; do echo "  - [ ] [$s] slice" >>loop/PROGRESS.md; done
+  rm -f junk; git add .; git commit -qm reset --allow-empty
+}
+t() { # t <name> <exit code> <models called> <claude mode> <codex mode> [args...]
   local name=$1 rc=$2 want=$3 got=0; echo "$4" >"$T/mode-claude"; echo "$5" >"$T/mode-codex"; shift 5
-  rm -f "$T/calls" junk
+  : >"$T/calls"
   loop/run.sh --no-push "$@" >"$T/out" 2>&1 || got=$?
-  local calls; calls="$(tr '\n' ' ' <"$T/calls")"
-  [[ $got == "$rc" && $calls == "$want " ]] || { echo "FAIL $name: exit $got, calls: $calls"; cat "$T/out"; exit 1; }
+  local calls; calls="$(xargs <"$T/calls")"
+  [[ $got == "$rc" && $calls == "$want" ]] || { echo "FAIL $name: exit $got, calls: $calls"; cat "$T/out"; exit 1; }
   echo "ok   $name"
 }
-t alternates 0 "claude codex claude" ok ok 3
-t "resumes with the next agent" 0 "codex claude" ok ok 2
-t "done stops" 0 "claude" done ok 5 --start claude
-t "blocked stops" 3 "codex" ok blocked 5 --start codex
-t "a turn without a commit fails" 1 "claude codex claude" idle idle 5 --start claude
-t "a dirty tree fails" 1 "claude codex claude" dirty dirty 5 --start claude
-t "a limited agent is replaced" 0 "claude codex claude codex" limit ok 2 --start claude
-echo '{"scripts":{"check":"false"}}' >package.json; git add .; git commit -qm red
-t "a red check fails" 1 "claude codex claude" ok ok 5 --start claude
+history() { # history <"tier agent">...  replaces the recorded finished turns
+  git update-ref -d refs/notes/loop
+  local h; for h; do git commit -qm past --allow-empty; git notes --ref=loop add -m "$h" HEAD; done
+}
+S=gpt-6.2-sol W=gpt-6.1-terra L=gpt-6-luna
+slices worker worker worker
+t "alternates" 0 "sonnet $W" ok ok 2
+t "resumes with the agent that is behind" 0 "sonnet" ok ok 1
+history; slices simple worker simple hard worker hard
+t "tag picks the tier, every tier splits evenly" 0 "haiku $W $L opus sonnet $S" ok ok 6
+grep -q 'claude/codex: 3/3, plan 0/0, hard 1/1, worker 1/1, simple 1/1' "$T/out" || { echo "FAIL split"; cat "$T/out"; exit 1; }
+history "worker claude" "worker claude" "worker claude"; slices worker worker worker worker
+t "an agent that is behind catches up" 0 "$W $W $W sonnet" ok ok 4
+history "plan claude"; slices
+t "plans, builds, reviews, stops when done" 0 "$S sonnet $S" ok ok 9
+t "nothing left to do" 0 "" ok ok 5
+history "worker claude"; slices worker
+t "blocked stops" 3 "$W" ok blocked 5
+t "a turn without a commit fails, same agent retries" 1 "$W $W" ok idle 5
+t "a commit without progress fails" 1 "$W $W" ok same 5
+t "a dirty tree fails" 1 "$W $W" ok dirty 5
+history; slices worker worker
+t "a limited agent keeps its turn" 1 "$(printf 'sonnet %.0s' {1..12} | xargs)" limit ok 2
+for s in check test:e2e; do
+  echo "{\"scripts\":{\"$s\":\"false\"}}" >package.json; slices worker worker worker
+  t "a red $s fails" 1 "sonnet sonnet" ok ok 5
+done

@@ -1,6 +1,7 @@
 # Progress
 
 Tickets in build order. Details: `docs/Little_Bistro_Technical_Requirements_and_Tasks.md` §9.
+Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. Builders tick slices; only planners tick tickets.
 
 ## R0 + R1: playground
 
@@ -58,6 +59,10 @@ Tickets in build order. Details: `docs/Little_Bistro_Technical_Requirements_and_
 - T04: run the preview on iPhone 14 Plus and Pixel 10 Pro, then confirm the renderer.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
+## Later
+
+- Sound effects and music (parts of T12 and T28): postponed by the owner.
+
 ## Handoff
 
-No code yet. Start with T01.
+No code yet, nothing sliced. The first turn plans T01.
