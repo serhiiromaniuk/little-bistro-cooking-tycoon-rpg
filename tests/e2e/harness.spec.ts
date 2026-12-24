@@ -8,6 +8,8 @@ test('harness exposes build metadata', async ({ page }) => {
     mode: 'harness',
     renderer: null,
     games: 0,
+    selected: null,
+    actorCount: 0,
   });
 });
 

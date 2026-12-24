@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react';
+import { Hud } from '../ui/Hud';
 
 let previousDestruction: Promise<void> = Promise.resolve();
 
@@ -46,7 +47,7 @@ function GameScreen({ leave }: { leave: () => void }) {
       }
     };
   }, []);
-  return <main className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><button className="back-button" onClick={leave}>Назад</button></main>;
+  return <main className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud /><button className="back-button" onClick={leave}>Назад</button></main>;
 }
 
 export function App() {

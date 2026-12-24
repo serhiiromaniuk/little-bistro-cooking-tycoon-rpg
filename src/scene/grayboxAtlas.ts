@@ -44,5 +44,14 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     ctx.fillText(entry.id, x + 48, y + 31, 68);
     texture.add(entry.id, 0, x, y, 96, 76);
   });
+  for (const [i, frame] of ['hero', 'npc'].entries()) {
+    const x = 960 + i * 48, y = 100;
+    ctx.fillStyle = i === 0 ? '#d58b5e' : '#829f80';
+    ctx.beginPath(); ctx.arc(x + 24, y + 12, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = i === 0 ? '#f0d4a2' : '#c7d5be';
+    ctx.fillRect(x + 12, y + 23, 24, 23);
+    ctx.fillStyle = '#455451'; ctx.fillRect(x + 13, y + 46, 8, 8); ctx.fillRect(x + 27, y + 46, 8, 8);
+    texture.add(frame, 0, x, y, 48, 54);
+  }
   texture.refresh();
 }
