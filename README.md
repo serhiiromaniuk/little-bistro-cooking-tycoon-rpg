@@ -2,7 +2,25 @@
 
 Затишна single-player restaurant RPG / tycoon для мобільного вебу. Батько-шеф і донька-рестораторка ведуть маленьке сімейне бістро: вдень — активний сервіс, вночі — стратегія й розвиток.
 
-**Статус:** документація. Коду ще немає; перший етап — R0.
+**Статус:** етап R0. Є каркас застосунку: титульний екран і порожній ігровий екран, unit- та E2E-тести. Ігрового процесу ще немає; на реальних телефонах не перевірено.
+
+## Команди
+
+Потрібен Node.js >= 22.12.
+
+```bash
+npm ci                                     # залежності за lockfile
+npx playwright install chromium webkit     # браузери для E2E, один раз на машині
+npm run dev                                # dev-сервер
+npm run build                              # production-збірка в dist/
+npm run preview                            # переглянути зібране
+npm run typecheck                          # перевірка типів
+npm test                                   # unit-тести (Vitest), без watch
+npm run check                              # typecheck + test + build
+npm run test:e2e                           # Playwright: Chromium і WebKit, touch, 844x390
+```
+
+`test:e2e` сам збирає production-збірку й піднімає preview на `127.0.0.1:4317`; цей порт має бути вільним. Trace і screenshot упалого тесту лежать у `test-results/`. Тести в браузерах на комп'ютері не замінюють перевірку на iPhone чи Pixel.
 
 ## Документи
 
