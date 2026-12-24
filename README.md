@@ -13,6 +13,7 @@ npm ci                                     # залежності за lockfile
 npx playwright install chromium webkit     # браузери для E2E, один раз на машині
 npm run dev                                # dev-сервер
 npm run build                              # production-збірка в dist/
+npm run build:harness                      # тестова збірка в dist-harness/
 npm run preview                            # переглянути зібране
 npm run typecheck                          # перевірка типів
 npm test                                   # unit-тести (Vitest), без watch
@@ -20,7 +21,7 @@ npm run check                              # typecheck + test + build
 npm run test:e2e                           # Playwright: Chromium і WebKit, touch, 844x390
 ```
 
-`test:e2e` сам збирає production-збірку й піднімає preview на `127.0.0.1:4317`; цей порт має бути вільним. Trace і screenshot упалого тесту лежать у `test-results/`. Тести в браузерах на комп'ютері не замінюють перевірку на iPhone чи Pixel.
+`test:e2e` збирає обидві версії та піднімає preview на `127.0.0.1:4317` (звичайна збірка для smoke) і `127.0.0.1:4318` (harness для інших тестів); обидва порти мають бути вільними. Лише harness відкриває `window.__bistro` з режимом і commit збірки (або `unknown`, якщо git недоступний). Trace і screenshot упалого тесту лежать у `test-results/`. Тести в браузерах на комп'ютері не замінюють перевірку на iPhone чи Pixel.
 
 ## Документи
 

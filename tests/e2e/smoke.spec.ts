@@ -1,7 +1,10 @@
 import { expect, test } from './fixtures';
 
+test.use({ baseURL: 'http://127.0.0.1:4317' });
+
 test('a touch tap on «Грати» opens the game screen', async ({ page }) => {
   await page.goto('/');
+  expect(await page.evaluate(() => '__bistro' in window)).toBe(false);
   const play = page.getByRole('button', { name: 'Грати' });
 
   await play.tap();
