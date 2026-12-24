@@ -65,13 +65,14 @@ interface GameState {
   rngState: number;
   activeCharacterId: string;
   restaurant: RestaurantState;
-  characters: CharacterState[];
+  characters: CharacterState[]; // heroes and staff
   customers: CustomerState[];
   orders: OrderState[];
   tasks: TaskState[];
   inventory: InventoryState;
   finances: FinanceState;
-  progression: ProgressionState;
+  progression: ProgressionState; // XP, SP, nodes, recipe mastery, story flags
+  guestBook: GuestBookState;
   dayEvents: DomainEvent[]; // bounded history, summarized at close
   settings: SettingsState;
 }
@@ -80,13 +81,13 @@ interface TickResult { events: DomainEvent[]; changed: boolean; }
 // dispatch(state, command): validate, apply atomically, return events/result
 ```
 
-`RestaurantState` має stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere, reputation. У 1.0 один restaurant, не `Restaurant[]` або generic multi-tenant модель без потреби. Ізоляція домену достатня для 2.0. Не дублювати загальну касу в різних store. `TaskState`: id, actorId, targetId, taskType, stage (walking/working/done/cancelled), mode (manual/passive), progress, startedTick, duration, path/segment, resource reservations. `StationState`: occupancy/reservation, process type, readiness/burn tick, output items. `OrderState`: guestId, recipeId, phase, price snapshot, reserved inputs, output ID, quality, paid flag. Inventory batches: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay, reservedQty. Ресурси віднімаються/резервуються тільки в core.
+`RestaurantState` має stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere, reputation. У 1.0 один restaurant, не `Restaurant[]` або generic multi-tenant модель без потреби. Ізоляція домену достатня для 2.0. Не дублювати загальну касу в різних store. `TaskState`: id, actorId, targetId, taskType, stage (walking/working/done/cancelled), mode (manual/passive), progress, startedTick, duration, path/segment, resource reservations. `StationState`: occupancy/reservation, process type, readiness/burn tick, output items. `OrderState`: guestId, recipeId, phase, price snapshot, reserved inputs, output ID, quality, paid flag. Inventory batches: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay, reservedQty; `expiresDay` починає діяти з T25 (0.2). Ресурси віднімаються/резервуються тільки в core.
 
 Дії — прості typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_PROGRESS`, `SET_PASSIVE`, `CANCEL_TASK`, `PLACE_ORDER`, `SERVE_ORDER`, `PAY_ORDER`, `BUY_ITEM`, `ALLOCATE_SKILL`, `NEXT_PHASE` тощо). Ідентичні тапи на один ресурс у межах тіка не можуть створити дві задачі/дві оплати. Валідація current phase, actor, target, prerequisites, funds, reservation. Відхилена команда не змінює state й повертає конкретну причину. RNG seed зберігається; random choice тільки в core, renderer/audio можуть мати окремий декоративний RNG, який не впливає на результат.
 
 ### 3.2 Tick та час
 
-Один driver у foreground. `step` кожні 100 мс логічного активного часу (10 Hz); 1 tick = 3 ігрові секунди, 20 ticks = 1 ігрова хвилина. Візуальні 60 або 30 FPS незалежні, інтерполяція позиції за accumulator. 6 ігрових годин = 7200 ticks, 10 годин = 12000, 15 годин = 18000; 5 годин = 6000. Ранок 30 ігрових хв = 600 ticks. Перевірити integer conversion у тестах. Ніч/вечір не тікають. Одне джерело time, без `setInterval` у кожній системі, без таймерів браузера в core. Навіть якщо rAF викликається 120 Hz, render cap має бути реальним, а не просто `fps.target`.
+Один driver у foreground. `step` кожні 100 мс логічного активного часу (10 Hz); 1 tick = 3 ігрові секунди, 20 ticks = 1 ігрова хвилина. Візуальні 60 або 30 FPS незалежні, інтерполяція позиції за accumulator. 6 ігрових годин = 7200 ticks, 10 годин = 12000, 15 годин = 18000; 5 годин = 6000. Ранок 30 ігрових хв = 600 ticks; закриття — не більше 600 ticks. Перевірити integer conversion у тестах. Ніч/вечір не тікають. Одне джерело time, без `setInterval` у кожній системі, без таймерів браузера в core. Навіть якщо rAF викликається 120 Hz, render cap має бути реальним, а не просто `fps.target`.
 
 ```text
 on frame: if paused/hidden/not timed phase -> no step
@@ -105,7 +106,7 @@ on frame: if paused/hidden/not timed phase -> no step
 
 Логічні world coords — ортогональна сітка або прості точки; проєкція ізометрії `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, плюс camera offset і zoom. Depth sort за `x+y`/foot position, stable tie ID. Підлога/стіни precomposed; спрайт персонажа має foot anchor. Не сортувати все кожен кадр, тільки рухомі об'єкти/зміни. Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка. Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів. Рух займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
 
-Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table. В overview не можна тихо призначити задачу іншому герою. Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого. На resize не робити recreate game instance. Перемикання активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input. Ручна мінігра доступна лише поточному actor на правильній станції. Pointer events + capture при необхідності, `pointercancel` / `lostpointercapture` / blur припиняють жест без double action. `touch-action: none` лише на ігровій зоні/жестовому контролі; стратегічні панелі підтримують scroll/pinch, не глобально забороняти zoom. Tap fallback для swipe/drag. DOM overlays не пропускають taps у світ. Кожна команда має immediate feedback (обводка, іконка чи animation) незалежно від часу переміщення.
+Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table. В overview не можна тихо призначити задачу іншому герою. Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого. На resize не робити recreate game instance. Перемикання активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input. Ручна мінігра доступна лише поточному actor на правильній станції. Pointer events + capture при необхідності, `pointercancel` / `lostpointercapture` / blur припиняють жест без double action. `touch-action: none` лише на ігровій зоні/жестовому контролі; стратегічні панелі підтримують scroll/pinch, не глобально забороняти zoom [S19]. Tap fallback для swipe/drag. DOM overlays не пропускають taps у світ. Кожна команда має immediate feedback (обводка, іконка чи animation) незалежно від часу переміщення.
 
 ### 3.4 Моделі контенту й симуляції
 
@@ -113,7 +114,7 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 
 Клієнти — state machines, відвідувачі генеруються на основі seed та day plan. Не тікати у стратегічній фазі. Order price snapshot при прийнятті; гість, якому відмовлено до входу, не дає негативний відгук; відмова після прийняття записується. Посуд — окремий bounded resource (clean, in-use, dirty); сума постійна окрім покупки/списання. Робочі ресурси атомарно переходять між станами. При відході гостя: release table/reservations, якщо страва вже готова — повернення у допустимий запас або списання; ніколи не дублювати.
 
-Економіка — integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`; один валідований mutation на операцію. COGS і waste тільки за спожитими ресурсами, закупівля cash flow; purchase обладнання не COGS. Зберегти ledger дня та агрегати попередніх днів, не рости безмежно raw events. `closeDay` перевіряє `closedDayId`, нараховує витрати/XP/репутацію/зарплати один раз, transition атомарний. Нічні покупки додаються до cash ledger дня. `startNextDay` один раз aging, construction/day counter. Тестові інваріанти: inventory >=0, reserved<=available, один payment на order, один day report, staff task capability, valid graph, reconciliation, skill costs не від'ємні.
+Економіка — integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`; один валідований mutation на операцію. COGS і waste тільки за спожитими ресурсами, закупівля cash flow; purchase обладнання не COGS. Зберегти ledger дня та агрегати попередніх днів; raw events не накопичувати безмежно. `closeDay` перевіряє `closedDayId`, нараховує витрати/XP/репутацію/зарплати один раз, transition атомарний. Нічні покупки додаються до cash ledger дня. `startNextDay` один раз aging, construction/day counter. Тестові інваріанти: inventory >=0, reserved<=available, один payment на order, один day report, staff task capability, valid graph, reconciliation, skill costs не від'ємні.
 
 ## 4. Lifecycle, pause/resume і збереження (P0)
 
@@ -125,7 +126,7 @@ MDN прямо застерігає, що `pagehide` / `beforeunload` не га�
 
 ### 4.2 Save contract
 
-IndexedDB з одним active slot і одним попереднім валідним snapshot, окремо settings лише якщо потрібно. `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові. `savedAt` лише для UI, не для часу. Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, construction та pending day events. Не зберігати поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input. Відновити камеру за activeCharacter/overview, не raw tween. Збереження навіть у ранку/закритті.
+IndexedDB з одним active slot і одним попереднім валідним snapshot, окремо settings лише якщо потрібно. `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові. `savedAt` лише для UI, не для часу. Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events. Не зберігати поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input. Відновити камеру за activeCharacter/overview, не raw tween. Збереження навіть у ранку/закритті.
 
 **Проста стратегія замість event sourcing:** один atomic transaction переносить попередній snapshot у backup та записує новий. Один writer з чергою останнього запиту; при паралельних save requests не перезаписувати новішу revision старою. Знімок immutable/structured clone на межі commit. Autosave: кожні 2 секунди активної гри при dirty state + одразу після важливих транзакцій (оплата, покупка, XP/skill, transition, build start, inventory commit) + pause/hidden. Дії пов'язані з коштами/ресурсами мають persisted commit перед показом як завершених або rollback/повтор із тим самим ID; не показувати успішний «saved» до transaction complete. Для частих taps не робити disk write на кожний raw pointermove; serialize тільки milestones/через 2s. Не зберігати snapshot кожні 100 ms. Не створювати журнал подій поверх snapshots без відтвореної необхідності.
 
@@ -141,7 +142,7 @@ Export JSON: human-readable envelope з версією, дата UI, state; impo
 
 ### 5.2 Renderer та UX budget
 
-Єдина scene, camera views, offscreen culling, no offscreen rendering of NPC; логіка продовжується лише поки foreground. Atlas textures; статичні підлоги/стіни pre-rendered; sprite animation only when visible, не створювати DOM element per sprite. Статичні тіні, мінімум particles, без dynamic light/shader/blur/refraction, без full-screen transparent layers, без 3D. Не робити `getImageData`/canvas screenshots в game loop; не завантажувати текстури кожну зміну. Початковий atlas 1024/2048 px, підбирати після профілювання. Не використовувати нативний DPR 3×/4× без обмежень: Canvas 960×540 baseline, 1280×720 quality candidate, logical viewport scales; maintain aspect and safe layout. `FIT`/еквівалент або controlled sizing із cap, не створювати GPU buffer на всю physical resolution [S04]. Якість спрайтів має бути достатньою, тексти HUD DOM. 60/30 FPS modes: explicit cap, не перерисовувати world у нічній фазі, при pause зупинити loop після static frame; DOM transitions лише за потреби. Liquid Glass-inspired CSS: opacity, borders, gradients, transform; не постійний `backdrop-filter` над активною сценою. Reduce motion / opaque mode. Стратегічні панелі використовують звичайний DOM; skill map може SVG або Canvas після вимірів, не імпортувати графову бібліотеку без потреби.
+Єдина scene, camera views, offscreen culling, no offscreen rendering of NPC; логіка продовжується лише поки foreground. Atlas textures; статичні підлоги/стіни pre-rendered; sprite animation only when visible, не створювати DOM element per sprite. Статичні тіні, мінімум particles, без dynamic light/shader/blur/refraction, без full-screen transparent layers, без 3D. Не робити `getImageData`/canvas screenshots в game loop; не завантажувати текстури кожну зміну. Початковий atlas 1024/2048 px, підбирати після профілювання. Не використовувати нативний DPR 3×/4× без обмежень: Canvas 960×540 baseline, 1280×720 quality candidate, logical viewport scales; maintain aspect and safe layout. `FIT`/еквівалент або controlled sizing із cap, не створювати GPU buffer на всю physical resolution [S04]. Якість спрайтів має бути достатньою, тексти HUD DOM. 60/30 FPS modes: explicit cap, не перерисовувати world у нічній фазі, при pause зупинити loop після static frame; DOM transitions лише за потреби. Liquid Glass-inspired CSS: opacity, borders, gradients, transform; не постійний `backdrop-filter` над активною сценою [S20]. Reduce motion / opaque mode. Стратегічні панелі використовують звичайний DOM; skill map може SVG або Canvas після вимірів, не імпортувати графову бібліотеку без потреби.
 
 UI update budget: clock раз на 0.5–1с або зміну показаної хвилини, гроші/репутація/статуси за подією, progress у canvas, React selectors не ререндерять весь app 10/60 разів на секунду. Макс 5 груп HUD, 2 видимі репліки, 1 critical signal, 1 contextual panel, 1 manual gesture. Interactive target 44 CSS px мінімум де можливо; якщо у загальному огляді неможливо — збільшити камеру/відкрити зону, а не робити 16 px кнопки. Art/audio resources lazy load лише після core-ready, без runtime external dependencies.
 
@@ -178,7 +179,7 @@ Manifest + service worker precache core shell, fonts, initial sprites/audio, ver
 
 ### 6.2 Діагностика (dev-only / optional local debug)
 
-Мінімальна dev панель: current mode/resolution, rendered frames vs rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, input latency estimate, save latency, live objects/textures/active tasks, audio active count, phase/tick. Бounded sample window (напр. 600–1800 samples), не записувати весь день у memory. Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії). Вимір rendered frame interval, а не просто `requestAnimationFrame` count. Input metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково. Dev overlay disabled у normal build; профілювання окремо від thermal run. Memory API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
+Мінімальна dev панель: current mode/resolution, rendered frames vs rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, input latency estimate, save latency, live objects/textures/active tasks, audio active count, phase/tick. Bounded sample window (напр. 600–1800 samples), не записувати весь день у memory. Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії). Вимір rendered frame interval, а не просто `requestAnimationFrame` count. Input metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково. Dev overlay disabled у normal build; профілювання окремо від thermal run. Memory API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
 
 **Авто-тюнінг тільки якщо потрібен:** спочатку ручний режим 60/30 + resolution profiles. Якщо 60 стабільно падає нижче target >10 s, можлива пропозиція перейти в Saver або auto downgrade з hysteresis; не міняти безперервно якість, не використовувати вигадану температуру з JS. Спочатку виміряти bottleneck: GPU fill rate → знизити resolution/overdraw; CPU → profiling, зменшити allocations/update rate; input → hit test / UI; save → smaller snapshot. Не починати з workers, custom renderer, OffscreenCanvas або складного adaptive algorithm.
 
@@ -189,7 +190,7 @@ Manifest + service worker precache core shell, fonts, initial sprites/audio, ver
 1. Середовище: 20–24°C ambient, без сонця, телефон без чохла, не заряджається, приблизно 50% brightness, auto-brightness off за можливості, battery saver OS off для baseline, однакові мережа/звук, рівень заряду 40–80%. Зафіксувати реальні умови, battery health (якщо доступно), OS/browser, mode, commit. Перед кожним тестом дати охолонути до близького baseline. Не тестувати в холодильнику, під зарядкою або штучно форсувати перегрів.
 2. Control: 30 хв статичного екрана тієї ж гри/порожньої сторінки при тій самій яскравості, записати battery delta, температуру/відчуття. За відсутності точного вимірювача — позначити qualitative only; відтворювати умови. Контроль не є точним відніманням енергії, лише порівняння.
 3. Candidate runs: R0 10 хв кожного профілю на обох phones, потім 30 хв обраного; R3/R6 30 хв стандартний gameplay (2 герої, зміни, жести, HUD, звук) і stress fixture (20 NPC або верхня реально підтримана кількість, та ж логіка). Без USB charging/DevTools screencasting під час thermal measurement; performance traces зібрати окремо. Не ганяти stress simulation у 10× speed як доказ нагрівання.
-4. Запис на 0/5/10/20/30 хв: батарея %, температура поверхні в одному й тому самому місці задньої панелі (IR thermometer/contact sensor якщо є, з однаковим методом), ambient, субъективно cool/slightly warm/warm/hot, screen dimming, stutter, OS warning. Android `adb` diagnostics можуть давати battery/thermal readings, якщо доступні; це не температура корпусу і USB може спотворювати результат. iPhone external measurement/manual assessment; не вигадувати внутрішню температуру.
+4. Запис на 0/5/10/20/30 хв: батарея %, температура поверхні в одному й тому самому місці задньої панелі (IR thermometer/contact sensor якщо є, з однаковим методом), ambient, суб'єктивно cool/slightly warm/warm/hot, screen dimming, stutter, OS warning. Android `adb` diagnostics можуть давати battery/thermal readings, якщо доступні; це не температура корпусу і USB може спотворювати результат. iPhone external measurement/manual assessment; не вигадувати внутрішню температуру.
 5. Initial acceptance targets для стандартизованого 30-хв run: без OS thermal warning, раптового dimming або стійкого FPS degradation; комфортно тримати, не «hot»; з вимірювачем **Δ surface ≤6°C та surface ≤38°C** при ambient 20–24°C як консервативна проєктна ціль, не медична/офіційна норма; battery drop ≤5 percentage points/30 min як орієнтир, різниця до static control ≤3 pp. Батарея % груба, повторити спірний результат двічі. Якщо даних приладу немає — qualitative gate може пройти лише з явно позначеною відсутністю quantitative evidence і погодженням власника; не стверджувати «пристрій не гріється». Якщо перевищення — профілювати, зменшити render cap/resolution/effects, повторити. За OS warning або discomfort негайно зупинити тест.
 6. Hidden test: 5 хв після згортання під час active day; повернутись, tick і логічний state незмінні, game audio відсутнє, frame count не збільшився (після завершення pause overlay), progress не наздоганяє wall time. Додатково 20 lock/foreground cycles без memory leak, unexpected audio чи stuck input.
 
@@ -273,7 +274,7 @@ Hardware checks Q02/Q03/Q04/Q11/Q12/Q20/Q21/Q22/Q24/Q27 repeat at R1/R3/R6 as ap
 
 ## 9. Implementation backlog (ordered, executable tickets)
 
-Legend: P0 foundational, P1 needed for release, P2 deferred content. Dependencies refer to ticket IDs, partial means scoped slice from earlier release. QA IDs reference §8. Each ticket inherits Definition of Done. Deliverable is actual working code + tests, not a second design proposal. Agents may split ticket into smaller changesets without changing scope. No task requires the entire game to be implemented in one shot.
+Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). These are task priorities, not the defect severities of Roadmap §11. Dependencies refer to ticket IDs, partial means scoped slice from earlier release. QA IDs reference §8. Each ticket inherits Definition of Done. Deliverable is actual working code + tests, not a second design proposal. Agents may split ticket into smaller changesets without changing scope. No task requires the entire game to be implemented in one shot.
 
 ### R0 / bootstrap
 
@@ -308,15 +309,15 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content. Dependencie
 | T17 P1 | T13,T14,T15 | Menu/stock, shop basics, chalkboard/stop-list/availability | Q08/Q19; informed guest refusal no reputation hit; buy item persist |
 | T18 P1 | T13,T15,T17 | Reputation dimensions/weights, actionable feedback, demand baseline | Q08/Q09/Q15; no rating on absent factors; bounded demand |
 | T19 P1 | T16,T18 | Tutorial story, first guest, first upgrade, XP/SP initial | Q25 partial; first 1–2 min meaningful; narrative not blocking indefinitely |
-| T20 P1 | T19 | Minimal skills graph + guest book, stable IDs, locked prereq display | Q17/Q28; 3–5 working nodes, D01 first day; no fake advertised unlock |
+| T20 P1 | T19 | Minimal skills graph + guest book, stable IDs, locked prereq display | Q17/Q28; F01, F03, D01, D03 work; D01 purchasable on the night of Day 1; no fake advertised unlock |
 | T21 P1 | T08,T06 | Offline cache/manifest, initial safe update, loading state | Q22/Q23 partial; no runtime external fetch; production HTTPS fixture |
 
 ### R3 / MVP
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
-| T22 P1 | T13–T20 | 6–8 recipes, 12–20 ingredients, 4–5 types, 10–15 items, ≥12 working nodes, seven-day content | Q17/Q25/Q26; content validation, recipes playable, observation facts reflect events |
-| T23 P1 | T15,T20,T22 | First passive worker, task capability, wage, hire/assign | Q18/Q19; worker frees manual time, daily report wages, no duplicated resource |
+| T22 P1 | T13–T20 | 6–8 recipes, 12–20 ingredients, 4–5 types, 10–15 items, the 13 nodes marked 0.0.2/0.1 in GDD §8, seven-day content, non-fatal recovery (loan, recovery menu, equipment sale) | Q17/Q25/Q26, Q29 partial; content validation, recipes playable, observation facts reflect events |
+| T23 P1 | T15,T20,T22 | First passive worker (cleaner/dishwasher via D11), task capability, wage, hire/assign | Q18/Q19; worker frees manual time, daily report wages, no duplicated resource |
 | T24 P0 | T06,T21 | Save hardening, export/import, migration fixtures, stale tab conflict, safe SW updates | Q11–Q14/Q22/Q23; all critical paths restored, no silent resets |
 | T28 P1 | T10,T12,T22 | Art/audio pass, Liquid Glass-inspired controls, safe-area and accessibility polish, settings | Q20/Q21/Q24/Q28; original assets; input & visual hierarchy; no expensive effects |
 
@@ -325,11 +326,19 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content. Dependencie
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
 | T25 P1 | T14,T20,T22 | Mise en place, expiry/FIFO, recipe mastery, prep containers, reports | Q17/Q19/Q26; first waste opens perk, batch usage correct, cost not duplicated |
-| T26 P1 | T16,T18,T20,T23 | Guest management tools, early close, staff learning/priority, shifts, demand news | Q08/Q18/Q29; work coverage, actual effect, no endless patience exploit |
+| T26 P1 | T16,T18,T20,T23,T25 | Guest management tools, early close, staff learning/priority, shifts up to 10 h, work budget | Q08/Q18, Q29 partial; work coverage, actual effect, no endless patience exploit |
 | T27 P1 | T16,T17,T25 | Fixed-slot renovation and construction, 5 days/−25% | Q16/Q19/Q26; valid connected layout, clear cost/duration, single completion after reload |
-| T29 P1 | T20,T22,T25,T26 | Full graph, hidden perks, joint nodes, respec safe checks; laboratory in R5 | Q17/Q28/Q30; ≥28 useful nodes, no orphan prereqs; two currencies, joint atomic costs; lab not advertised before implemented |
+| T36 P1 | T16,T17,T18 | District news, local events, weather, several suppliers, station breakdowns, demand forecast data (GDD §11) | Q08/Q19/Q26; at most one major negative event per day, 3-day cooldown, forecast before effect; no external APIs |
+| T29 P1 | T20,T22,T25,T26,T27,T36 | Full seed graph except J01, hidden perks, joint node J02, respec safe checks; laboratory in R5 (T34) | Q17/Q28; 27 useful seed nodes, no orphan prereqs; two currencies, joint atomic costs; lab not advertised before implemented |
 
-### R5–R6 / depth, validation, release
+### R5–R6 / depth, release
+
+| ID / priority | Dependencies | Implement | Acceptance / evidence |
+|---|---|---|---|
+| T34 P1 | T22,T25–T29,T33 | Content expansion, family lab, 15h shifts, original art/story, graph navigation | Q25/Q28–Q30; different restaurant builds, no new performance regression; split by feature |
+| T35 P0 | T24,T28,T32,T33,T34 | Release candidate checks, physical thermal runs, migrations, offline/upgrade, README | Full Q matrix applicable; all P0/P1 pass, no unresolved hardware gate, explicit known limitations |
+
+### Cross-cutting (R0 onward)
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
@@ -337,10 +346,25 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content. Dependencie
 | T31 P0 | T02,T03 | Hardware test harness, device manual scripts, perf/thermal log template | §6 evidence; runnable on iPhone Safari and Pixel Chrome; no device available = BLOCKED |
 | T32 P0 | T06,T09,T11,T30,T31 | Lifecycle/save stress suite | Q02–Q06/Q11–Q14/Q20/Q21/Q27; regression after each relevant change |
 | T33 P1 | T15,T16,T18,T22,T30 | Headless 30/100-day simulations, strategy scenarios, data/invariant validation | Q19/Q26/Q29; deterministic seeds; summarize economy, no deadlock, no inflated XP |
-| T34 P1 | T22,T25–T29,T33 | Content expansion, family lab, 15h shifts, original art/story, graph navigation | Q25/Q28–Q30; different restaurant builds, no new performance regression; split by feature |
-| T35 P0 | T24,T28,T32,T33,T34 | Release candidate checks, physical thermal runs, migrations, offline/upgrade, README | Full Q matrix applicable; all P0/P1 pass, no unresolved hardware gate, explicit known limitations |
 
-T28 and T30–T33 are cross-cutting; work starts at indicated earliest stage and is repeated as content grows. T04 intentionally depends on partial mobile shell before full core. Avoid dependency cycles by implementing T08/T09 as thin shell hooks first; T09 full integration follows T05. T34 scope is not mandatory to finish all potential content: GDD defines feature minimum, no hard node-count release target. Additional R5 tickets should follow same schema, not bundle hundreds of changes. R7 is out-of-scope for these implementation tasks.
+Earliest start: T30 and T31 in R0, T32 in R1, T33 in R3. T28 starts in R3. All are repeated as content grows. T04 intentionally depends on partial mobile shell before full core. Avoid dependency cycles by implementing T08/T09 as thin shell hooks first; T09 full integration follows T05. T36 was added after T35; IDs are stable and never renumbered. T34 scope is not mandatory to finish all potential content: GDD defines feature minimum, no hard node-count release target. Additional R5 tickets should follow same schema, not bundle hundreds of changes. R7 is out-of-scope for these implementation tasks.
+
+### Traceability: GDD → tickets → QA
+
+| GDD | Topic | Tickets | QA |
+|---|---|---|---|
+| GD-01, §3 | Time and day cycle | T05, T09, T16, T26 | Q01, Q02, Q15, Q16 |
+| GD-02, §4 | Space, camera, controls | T07, T08, T10 | Q03, Q04, Q06, Q20 |
+| GD-03, §5 | Cooking, dishes, recipes | T11, T12, T14, T25, T34 | Q05, Q10, Q30 |
+| GD-04, §6 | Guests, guest book | T13, T20, T22 | Q07, Q08, Q09 |
+| GD-05, §7 | Communication, reputation, demand | T17, T18, T22, T26 | Q08, Q29 |
+| GD-06, §8 | Heroes and skill tree | T19, T20, T22, T29 | Q17, Q28 |
+| GD-07, §9 | Items and modifiers | T17, T22 | Q19 |
+| GD-08, §9 | Staff | T23, T26 | Q18 |
+| GD-09, §10 | Economy and reports | T15, T16, T25, T33 | Q15, Q19, Q26 |
+| GD-10, §3 and §10 | Construction | T27 | Q16 |
+| GD-11, §11 | Onboarding, events | T19, T22, T36 | Q25 |
+| GD-12, §12 | UX, art, audio | T10, T12, T28 | Q20, Q21, Q28 |
 
 ## 10. Sample task brief for agents (copy into issue/PR)
 
@@ -359,7 +383,7 @@ Acceptance: real swipe/tap and portrait switch in preview, no lost progress,
 Deliver: changeset, test commands/results, evidence, known limitations.
 ```
 
-First coding agent: T01–T04. Do not start writing all gameplay systems at once. If renderer/hardware gate is blocked, implement pure T05/T06 with fixtures, but keep renderer decision provisional. Subsequent agent: T07–T12. Read GDD first, use the already chosen rules, do not replace them with another generic restaurant game. Never manufacture tests/reports from a design document.
+First coding agent: R0, meaning T01–T04 with the minimal slices of T08/T09, plus T30 and T31. Do not start writing all gameplay systems at once. If renderer/hardware gate is blocked, implement pure T05/T06 with fixtures, but keep renderer decision provisional. Subsequent agent: the rest of T05–T12. Read GDD first, use the already chosen rules, do not replace them with another generic restaurant game. Never manufacture tests/reports from a design document.
 
 ## 11. Sources / verification notes
 
@@ -388,4 +412,4 @@ Checked 25.12.2026. Official docs and primary sources below inform engineering d
 
 ## 12. Final decision register / limitations
 
-Confirmed product decisions: client only, mobile landscape, 2D iso, character switch, hybrid camera, manual faster / passive autonomous, staff passive only, minimal HUD, day/night cycle, save/reload, priority thermal/stability, no enterprise security or overengineering. Author-selected engineering baseline: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol. Not tested yet: there is no implementation or connected target phone in this document preparation task, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified. No claim of model/work-mode switch or hardware tests. The roadmap intentionally treats those checks as blockers before release, not as facts already established. Update these requirements only with concrete evidence and a recorded rationale.
+Confirmed product decisions: client only, mobile landscape, 2D iso, character switch, hybrid camera, manual faster / passive autonomous, staff passive only, minimal HUD, day/night cycle, save/reload, priority thermal/stability, no enterprise security or overengineering. Author-selected engineering baseline: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol. Not tested yet: there is no implementation or connected target phone in this document preparation task, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified. The roadmap intentionally treats those checks as blockers before release, not as facts already established. Update these requirements only with concrete evidence and a recorded rationale.
