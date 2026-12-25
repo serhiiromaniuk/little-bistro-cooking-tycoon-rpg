@@ -13,6 +13,8 @@ import { layoutWith, projects, type Project } from '../src/content/projects.ts';
 import { createPaths } from '../src/core/paths.ts';
 import { districtEvents, MAX_DEMAND_PERCENT, MIN_DEMAND_PERCENT, QUIET_WEATHER, weathers, type DistrictEvent, type Weather } from '../src/content/district.ts';
 import { demandPercent } from '../src/core/district.ts';
+import { suppliers } from '../src/content/suppliers.ts';
+import { faults } from '../src/content/breakdowns.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -292,6 +294,9 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...guestTypes.flatMap(({ id, name, line, factLines }): [string, string][] => [name, line, ...Object.values(factLines)].map(value => [id, value])),
     ...Object.values(tagNames).map((value): [string, string] => ['tags', value]),
     ...[...weathers, ...districtEvents].flatMap(({ id, headline, forecast }): [string, string][] => [[id, headline], [id, forecast]]),
+    ...suppliers.flatMap(({ id, name, about }): [string, string][] => [[id, name], [id, about]]),
+    ...faults.flatMap(({ id, headline, forecast, standIn, slowText }): [string, string][] =>
+      [headline, forecast, standIn?.text, slowText].flatMap((text): [string, string][] => text === undefined ? [] : [[id, text]])),
     ...masteryStages.map(({ name }): [string, string] => ['mastery', name]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];

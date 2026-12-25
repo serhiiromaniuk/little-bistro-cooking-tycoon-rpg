@@ -21,9 +21,11 @@ const majors = districtEvents.filter(({ major }) => major);
 const minors = districtEvents.filter(({ major }) => !major);
 const weatherTotal = weathers.reduce((sum, { weight }) => sum + weight, 0);
 
-/** A random stream of the district's own for one day, apart from `state.rngState`. */
-function dayStream(seed: number, day: number): { rngState: number } {
-  const stream = { rngState: (seed ^ 0x5b1c7a3d) >>> 0 };
+const STREAM = 0x5b1c7a3d;
+
+/** A random stream for one day and one purpose, apart from `state.rngState`. */
+export function dayStream(seed: number, day: number, purpose: number): { rngState: number } {
+  const stream = { rngState: (seed ^ purpose) >>> 0 };
   stream.rngState = (drawInt(stream, 2 ** 32) + Math.imul(day, 0x9e3779b1)) >>> 0;
   stream.rngState = drawInt(stream, 2 ** 32);
   return stream;
@@ -31,11 +33,16 @@ function dayStream(seed: number, day: number): { rngState: number } {
 
 /** Tomorrow's forecast is `districtOf(seed, day + 1)`. */
 export function districtOf(seed: number, day: number): District {
-  let today: District = { weather: quiet, event: null };
+  return districtDays(seed, day)[day - 1] ?? { weather: quiet, event: null };
+}
+
+/** Every day from the first to `lastDay`, in order. */
+export function districtDays(seed: number, lastDay: number): District[] {
+  const days: District[] = Array.from({ length: Math.min(lastDay, DISTRICT_FROM_DAY - 1) }, () => ({ weather: quiet, event: null }));
   let lastMajor = -Infinity;
   // Every earlier day is replayed, because what may happen depends on what already has.
-  for (let current = DISTRICT_FROM_DAY; current <= day; current++) {
-    const stream = dayStream(seed, current);
+  for (let current = DISTRICT_FROM_DAY; current <= lastDay; current++) {
+    const stream = dayStream(seed, current, STREAM);
     let roll = drawInt(stream, weatherTotal);
     const weather = weathers.find(({ weight }) => (roll -= weight) < 0)!;
     const news = drawInt(stream, 100);
@@ -48,12 +55,12 @@ export function districtOf(seed: number, day: number): District {
       }
     } else if (news < MAJOR_CHANCE + MINOR_CHANCE) {
       // The paper does not print yesterday's news again.
-      const fresh = minors.filter(({ id }) => id !== today.event?.id);
+      const fresh = minors.filter(({ id }) => id !== days.at(-1)!.event?.id);
       event = fresh[drawInt(stream, fresh.length)]!;
     }
-    today = { weather, event };
+    days.push({ weather, event });
   }
-  return today;
+  return days;
 }
 
 /** Demand of a guest type at a minute of the day, in percent of an ordinary one. */
