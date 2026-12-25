@@ -167,17 +167,14 @@ describe('view choice', () => {
     dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-2' });
     expect(focusedZone(state)).toBe('dining');
 
-    // A walk from the kitchen to a table crosses the zone border.
+    // No walk takes a hero, and so the camera, into the other zone.
     dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-1' });
-    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' });
-    const zones: string[] = [];
+    expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' })).toMatchObject({ accepted: false, reason: 'other-hero' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'pass' });
     while (state.characters[0]!.walk) {
       step(state, pause);
-      expect(focusedZone(state)).toBe(state.characters[0]!.cell.x < 6 ? 'kitchen' : 'dining');
-      zones.push(focusedZone(state));
+      expect(focusedZone(state)).toBe('kitchen');
     }
-    expect(zones[0]).toBe('kitchen');
-    expect(zones.at(-1)).toBe('dining');
   });
 });
 
@@ -193,13 +190,13 @@ describe('stove orders', () => {
     return { state, pause };
   }
 
-  it('rejects a tap on a dish still heating and changes nothing, from either hero', () => {
+  it('rejects a tap on a dish still heating, and any tap of the daughter, changing nothing', () => {
     const { state, pause } = cooking();
     dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     const before = structuredClone(state);
 
-    for (const characterId of ['hero-1', 'hero-2']) {
-      expect(dispatch(state, pause, tap(characterId))).toEqual({ accepted: false, reason: 'not-ready', changed: false, events: [] });
+    for (const [characterId, reason] of [['hero-1', 'not-ready'], ['hero-2', 'other-hero']] as const) {
+      expect(dispatch(state, pause, tap(characterId))).toEqual({ accepted: false, reason, changed: false, events: [] });
     }
     expect(state).toEqual(before);
   });

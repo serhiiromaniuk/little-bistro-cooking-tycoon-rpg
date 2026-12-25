@@ -82,7 +82,6 @@ describe('using the stove', () => {
 
     expect(state.stations.stove).toEqual(before);
     expect(dishEvents()).toEqual([loaded]);
-    expect(walk('stove', 'hero-2').accepted).toBe(true);
   });
 
   it.each([
@@ -130,16 +129,14 @@ describe('using the stove', () => {
     expect(dishEvents()).toEqual([loaded, expected(arrived)]);
   });
 
-  it('lets the other hero take the pan off', () => {
-    const { state, walk, arrive, until, dishEvents } = cooking();
-    walk('sink');
-    arrive();
+  it('leaves the pan to the cook', () => {
+    const { state, walk, until, dishEvents } = cooking();
     until(120);
+    const before = structuredClone(state);
 
-    walk('stove', 'hero-2');
-    arrive('hero-2');
+    expect(walk('stove', 'hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
 
-    expect(state.stations.stove).toBeNull();
-    expect(dishEvents()).toEqual([loaded, taken(100, 'hero-2')]);
+    expect(state).toEqual(before);
+    expect(dishEvents()).toEqual([loaded]);
   });
 });

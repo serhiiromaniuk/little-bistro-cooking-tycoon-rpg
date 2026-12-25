@@ -132,9 +132,9 @@ describe('wares in use', () => {
     const { state, walk } = game;
     state.phase = 'service';
     Object.assign(state.guests[0]!, { returnsDishes });
-    state.characters[0]!.carrying = plated();
+    state.characters[1]!.carrying = plated();
     takeWares(state);
-    walk('hero-1', 'table-1');
+    walk('hero-2', 'table-1');
     expect(state.guests[0]).toMatchObject({ phase: 'eating', ware: 'plate' });
     expect(state.wares.plate).toEqual({ clean: 5, dirty: 0 });
     return game;
@@ -163,11 +163,12 @@ describe('wares in use', () => {
     state.arrivals.push({ id: 'g1-5', tick: state.tick + 1, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 });
     const next = () => state.guests.find(({ id }) => id === 'g1-5');
     run(() => next()?.phase === 'queue' && !next()!.path.length);
-    // Hands full of food that cannot be put down do not stop the clearing.
-    state.characters[0]!.carrying = cooked();
-    work('hero-1', 'clear', 'table-1');
+    // Full hands do not stop the clearing.
+    state.characters[1]!.carrying = plated();
+    state.wares.plate.clean--;
+    work('hero-2', 'clear', 'table-1');
     expect(state.tableWares['table-1']).toBeNull();
-    expect(state.wares.plate).toEqual({ clean: 4, dirty: 1 });
+    expect(state.wares.plate).toEqual({ clean: 3, dirty: 1 });
     run(() => next()!.tableId !== null);
     expect(next()!.tableId).toBe('table-1');
   });
@@ -202,22 +203,21 @@ describe('clearing a table', () => {
   it('moves no ware when cancelled', () => {
     const { state, send, assign, run } = dirty();
     const before = structuredClone(state.wares);
-    assign('hero-1', 'clear', 'table-1');
-    run(() => (state.characters[0]!.task?.progress ?? 0) > 100);
-    send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
+    assign('hero-2', 'clear', 'table-1');
+    run(() => (state.characters[1]!.task?.progress ?? 0) > 100);
+    send({ type: 'CANCEL_TASK', characterId: 'hero-2' });
     expect([state.wares, state.tableWares['table-1']]).toEqual([before, 'plate']);
   });
 
-  it('belongs to one hero, and each table can have its own', () => {
-    const { state, assign, walk, work, send } = dirty();
-    assign('hero-1', 'clear', 'table-1');
-    expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+  it('is the daughter\'s work, one table at a time', () => {
+    const { state, assign, walk, work } = dirty();
+    expect(assign('hero-1', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    expect(assign('hero-2', 'clear', 'table-1').accepted).toBe(true);
     expect(assign('hero-2', 'clear', 'table-2').accepted).toBe(true);
-    expect(state.characters.map(hero => hero.task?.targetId)).toEqual(['table-1', 'table-2']);
-    send({ type: 'CANCEL_TASK', characterId: 'hero-2' });
-    // A walk to the table is still allowed, and it clears nothing.
+    expect(state.characters.map(hero => hero.task?.targetId)).toEqual([undefined, 'table-2']);
+    // A walk to the table drops the task, and clears nothing.
     walk('hero-2', 'table-1');
-    expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(state.tableWares).toEqual({ 'table-1': 'plate', 'table-2': 'cup' });
     work('hero-2', 'clear', 'table-2');
     expect(assign('hero-2', 'clear', 'table-2')).toMatchObject({ accepted: false, reason: 'nothing-to-clear' });
     expect(assign('hero-2', 'clear', 'sink')).toMatchObject({ accepted: false, reason: 'unknown-target' });
@@ -225,31 +225,34 @@ describe('clearing a table', () => {
 
   it('is not taken for a tap on the table when the hero walking there arrives', () => {
     const { state, pause, assign } = dirty();
-    assign('hero-1', 'clear', 'table-1');
+    state.activeCharacterId = 'hero-2';
+    assign('hero-2', 'clear', 'table-1');
     const events: StepEvent[] = [];
-    while (state.characters[0]!.walk) step(state, pause, events);
+    while (state.characters[1]!.walk) step(state, pause, events);
     expect(events.map(({ type }) => type)).toEqual(['TASK_MODE_CHANGED']);
   });
 });
 
 it('recovers from no clean plate with both heroes holding food (Q10)', () => {
-  const { state, assign, work, walk } = kitchen();
+  const { state, send, assign, work, walk } = kitchen();
   state.characters[0]!.carrying = cooked();
-  state.characters[1]!.carrying = cooked();
+  state.characters[1]!.carrying = plated();
   state.pass = [plated(), plated(), plated()];
   state.tableWares['table-1'] = 'plate';
   state.tableWares['table-2'] = 'plate';
-  state.wares.plate = { clean: 0, dirty: 1 };
+  state.wares.plate = { clean: 0, dirty: 0 };
   expect(total(state)).toEqual(WARE_SUPPLY);
   expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-ware' });
   work('hero-2', 'clear', 'table-1');
-  work('hero-2', 'wash');
+  work('hero-1', 'wash');
   work('hero-1', 'assemble');
   expect(state.characters[0]!.carrying!.platedTick).not.toBeNull();
-  // And the second hero's food follows, once the first hero is out of the way.
-  work('hero-2', 'wash');
-  walk('hero-1', 'fridge');
-  work('hero-2', 'assemble');
-  expect(state.characters[1]!.carrying!.platedTick).not.toBeNull();
-  expect(state.wares.plate).toEqual({ clean: 0, dirty: 0 });
+  // The full pass takes the cook's plate once the daughter has made room.
+  expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'pass' })).toMatchObject({ accepted: false, reason: 'pass-full' });
+  send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
+  walk('hero-2', 'pass');
+  walk('hero-1', 'pass');
+  expect(state.pass).toHaveLength(3);
+  expect(state.characters[0]!.carrying).toBeNull();
+  expect(state.wares.plate).toEqual({ clean: 0, dirty: 1 });
 });

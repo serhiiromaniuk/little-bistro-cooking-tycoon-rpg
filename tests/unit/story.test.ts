@@ -4,7 +4,7 @@ import { lessons, type LessonId } from '../../src/content/story';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { createGameState, inHomeZone, type GameState, type HeroId } from '../../src/core/state';
 import { hintOf, type Hint } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -84,23 +84,27 @@ describe('the first order', () => {
     expect(hintOf(state)).toBeNull();
   });
 
-  it('teaches the same when done in another order, and waits for none of the hints', () => {
+  it('teaches the same when the player wanders off the hints, and waits for none of them', () => {
     const state = seated();
-    // The father takes the order himself and carries the tea straight to the table, past the pass.
-    walk(state, 'hero-1', 'table-1');
+    walk(state, 'hero-2', 'table-1');
+    // She goes to the till with nobody to charge, while he cooks and then strolls with the tea.
+    walk(state, 'hero-2', 'cash-desk');
     walk(state, 'hero-1', 'stove');
     ready(state);
     walk(state, 'hero-1', 'stove');
     counter(state);
+    walk(state, 'hero-1', 'fridge');
     expect(hintOf(state)).toMatchObject({ lessonId: 'pass', characterId: 'hero-1', targetId: 'pass' });
-    walk(state, 'hero-1', 'table-1');
+    walk(state, 'hero-1', 'pass');
+    walk(state, 'hero-2', 'pass');
+    walk(state, 'hero-2', 'table-1');
     expect(hintOf(state)).toBeNull();
     until(state, () => state.guests[0]!.phase === 'paying');
     // Washing before the payment, although the card asks for the money.
     expect(hintOf(state)!.lessonId).toBe('pay');
     go(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
-    walk(state, 'hero-1', 'cash-desk');
-    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'serve', 'wash', 'pay']);
+    walk(state, 'hero-2', 'cash-desk');
+    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
     expect(state.cashMinor).toBe(93_000);
   });
 
@@ -121,7 +125,7 @@ describe('the first order', () => {
 
   it('keeps quiet about a station somebody is already seeing to', () => {
     const state = seated();
-    send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' });
+    send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
     expect(hintOf(state)).toBeNull();
   });
 });
@@ -188,7 +192,7 @@ function check(state: GameState, hint: Hint): void {
   const hero = there.characters.find(({ id }) => id === hint.characterId);
   if (hero) {
     const { anchors } = startLayout.entries.find(({ id }) => id === hint.targetId)!;
-    hero.cell = { ...anchors[0]! };
+    hero.cell = { ...anchors.find(anchor => inHomeZone(hero.id, anchor))! };
     hero.walk = null;
   }
   const types = dispatch(there, createPauseController(), moveOf(hint)).events.map(event => event.type);

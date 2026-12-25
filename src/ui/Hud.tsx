@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { findDish } from '../content/dishes';
+import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
 import { START_REPUTATION } from '../core/reviews';
-import { PASS_PLACES } from '../core/state';
+import { PASS_PLACES, type HeroId } from '../core/state';
 import type { Kitchen } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
 import { OrderTickets } from './OrderTickets';
@@ -11,7 +12,7 @@ import { TaskPanel, type ManualTask } from './TaskPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 
-export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, discardFood = () => {}, hintCard }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: 'kitchen' | 'dining' | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void; hintCard?: ReactNode }) {
+export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, discardFood = () => {}, hintCard }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void; hintCard?: ReactNode }) {
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
@@ -40,7 +41,7 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
     {kitchen.tickets.length === 0 && hintCard}
     <div className="toasts">
       {(rejection || message) && <div className={rejection ? "order-rejection" : "order-message"} role="status">{rejection || message}</div>}
-      {switchPrompt && <div className="switch-prompt" role="status">Це {switchPrompt === 'kitchen' ? 'кухня' : 'зал'}. Торкнися портрета, щоб перемкнути героя.</div>}
+      {switchPrompt && <div className="switch-prompt" role="status">Це робота {heroRoles[switchPrompt].genitive}.<button type="button" onClick={() => selectHero(switchPrompt)}>Перемкнути</button></div>}
     </div>
   </div>;
 }

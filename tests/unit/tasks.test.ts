@@ -257,38 +257,16 @@ describe('manual and passive', () => {
   });
 });
 
-describe('station owner (Q06)', () => {
-  it('rejects a second hero until the task is cancelled', () => {
+describe('the other hero\'s station (TR «T19 roles»)', () => {
+  it.each([['idle', false], ['taken', true]])('is refused to the daughter while %s, changing nothing', (_, taken) => {
     const { hero, assign, send, arrive } = game();
-    assign('hero-1');
-
-    expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    expect(send(walkTo('cutting-board', 'hero-2'))).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    arrive();
-    expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    expect(send(walkTo('cutting-board', 'hero-2'))).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    if (taken) {
+      assign('hero-1');
+      arrive();
+    }
+    expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    expect(send(walkTo('cutting-board', 'hero-2'))).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(hero('hero-2')).toMatchObject({ walk: null, task: null });
-
-    expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' })).toEqual({
-      accepted: true, changed: true, events: [{ type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'chop' }],
-    });
-    expect(assign('hero-2').accepted).toBe(true);
-  });
-
-  it('counts another hero\'s plain walk to the board', () => {
-    const { send, assign } = game();
-    send(walkTo('cutting-board', 'hero-2'));
-
-    expect(assign('hero-1')).toMatchObject({ accepted: false, reason: 'target-reserved' });
-  });
-
-  it('releases the board when the task is done', () => {
-    const { assign, tick, arrive } = game();
-    assign('hero-1');
-    arrive();
-    tick(80);
-
-    expect(assign('hero-2').accepted).toBe(true);
   });
 });
 
@@ -328,12 +306,11 @@ describe('ending a task early', () => {
 
   it('keeps the task when the new order is rejected or aims at the board itself', () => {
     const { hero, assign, tick, send, arrive } = game();
-    send(walkTo('fridge', 'hero-2'));
     assign();
     arrive();
     tick(5);
 
-    expect(send(walkTo('fridge')).accepted).toBe(false);
+    expect(send(walkTo('table-1')).accepted).toBe(false);
     expect(send(walkTo('cutting-board'))).toEqual({ accepted: true, changed: false, events: [] });
     expect(send({ type: 'CANCEL_WALK', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'not-walking' });
     expect(hero().task!.progress).toBe(15);

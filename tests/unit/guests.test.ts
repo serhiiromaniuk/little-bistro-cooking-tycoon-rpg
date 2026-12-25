@@ -184,13 +184,14 @@ describe('greeting', () => {
     return events;
   }
 
-  it.each([['hero-1', []], ['hero-2', ['g1-1']]] as const)('happens when %s takes an order only if that is the daughter', (characterId, expected) => {
+  it('happens when the daughter takes an order, and the father cannot even go to the table', () => {
     const state = crowded();
-    dispatch(state, pause, { type: 'WALK', characterId, targetId: 'table-1' });
+    expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' })).toMatchObject({ accepted: false, reason: 'other-hero' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
     const events = arrive(state);
     expect(events).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN', guestId: 'g1-1' }));
-    expect(greeted(state)).toEqual(expected);
-    expect(hellos(events)).toHaveLength(expected.length);
+    expect(greeted(state)).toEqual(['g1-1']);
+    expect(hellos(events)).toHaveLength(1);
   });
 
   it('reaches the whole queue when the daughter arrives at the entrance, once per guest', () => {

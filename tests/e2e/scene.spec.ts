@@ -105,11 +105,11 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   await test.info().attach('walking-scene', { path: screenshot, contentType: 'image/png' });
 });
 
-test('overview prompts a switch for the other zone and orders only the active hero', async ({ page }) => {
+test('a tap on the other hero\'s work names whose it is and orders nobody, also in overview', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
   const overview = page.getByRole('button', { name: 'Огляд' });
-  const prompt = page.getByRole('status');
+  const prompt = page.locator('.switch-prompt');
   const tap = async (id: string) => {
     const point = await targetPoint(page, id);
     await page.touchscreen.tap(point.x, point.y);
@@ -118,7 +118,7 @@ test('overview prompts a switch for the other zone and orders only the active he
   await cameraSettled(page);
   const before = await heroes(page);
   await tap('table-2');
-  await expect(prompt).toContainText('Це зал');
+  await expect(prompt).toContainText('Це робота Міри');
   expect(await heroes(page)).toEqual(before);
   await expect(page.getByRole('button', { name: 'Герой 1, готовий' })).toHaveAttribute('aria-pressed', 'true');
   await expect(overview).toHaveAttribute('aria-pressed', 'true');
@@ -128,7 +128,7 @@ test('overview prompts a switch for the other zone and orders only the active he
   await expect(prompt).toHaveCount(0);
   await overview.tap();
   await tap('fridge');
-  await expect(prompt).toContainText('Це кухня');
+  await expect(prompt).toContainText('Це робота Лева');
   expect(await heroes(page)).toEqual(before);
   await tap('table-2');
   await expect(prompt).toHaveCount(0);

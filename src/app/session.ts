@@ -2,7 +2,7 @@ import { clockMinutes } from '../core/clock';
 import { eveningReport } from '../core/day';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
-import { startLayout, type ZoneId } from '../content/layout';
+import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
@@ -13,11 +13,11 @@ import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { createGameState, focusedZone, heroZone } from '../core/state';
+import { createGameState, focusedZone } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
-import type { GameState } from '../core/state';
+import type { GameState, HeroId } from '../core/state';
 import type { Cell } from '../content/layout';
 import { createCheckpoints } from './checkpoints';
 import { guestNotices } from '../ui/notices';
@@ -28,6 +28,8 @@ export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 const BOARD_ID = 'cutting-board';
 /** How long a greeted guest is seen smiling. */
 export const SMILE_TICKS = 20;
+/** How long the notice about the other hero's work offers the switch. */
+export const SWITCH_PROMPT_TICKS = 80;
 
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
@@ -66,13 +68,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     previousStage = stage;
     if (message && state.tick >= messageUntil) message = null;
     if (rejection && state.tick >= rejectionUntil) rejection = null;
+    if (foreignHero && (phaseChanged || state.tick >= foreignUntil)) setPrompt(null);
   });
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
   let announced = isPaused(pause);
   let announcedFailure = false;
-  // The zone of the last overview tap that needs another hero; a hint only, never saved.
-  let foreignZone: ZoneId | null = null;
+  // Whose work the last tap asked the other hero to do; an offer to switch, never saved.
+  let foreignHero: HeroId | null = null;
+  let foreignUntil = 0;
   let rejection: string | null = null;
   let rejectionUntil = 0;
   let message: string | null = null;
@@ -117,7 +121,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
-    'daughter-writes': 'Дошку пише донька', 'no-board': 'Немає дошки меню',
+    'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
     'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
@@ -261,7 +265,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (isPaused(pause) !== announced || failed !== announcedFailure) {
       announced = isPaused(pause);
       announcedFailure = failed;
-      if (isPaused(pause)) foreignZone = null;
+      if (isPaused(pause)) foreignHero = null;
       for (const listener of listeners) listener();
     }
     for (const reason of added) {
@@ -269,9 +273,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       for (const listener of pauseListeners) listener(reason);
     }
   };
-  const setPrompt = (zone: ZoneId | null) => {
-    if (zone === foreignZone) return;
-    foreignZone = zone;
+  const setPrompt = (heroId: HeroId | null) => {
+    if (heroId) foreignUntil = state.tick + SWITCH_PROMPT_TICKS;
+    if (heroId === foreignHero) return;
+    foreignHero = heroId;
     for (const listener of listeners) listener();
   };
   // Freezes the game. The checkpoint for this new reason queues the frozen state for the retry.
@@ -288,7 +293,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
-    if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    // The other hero's work is named with an offer to switch instead of a plain refusal.
+    const foreign = order && !result.accepted && result.reason === 'other-hero';
+    if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
+    if (foreign) rejection = null;
+    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;
@@ -347,23 +356,17 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
     framing,
-    /** Orders the active hero. In overview a target in the other hero's zone only asks for a portrait switch. */
+    /** Orders the active hero. A tap on the other hero's work moves nobody and offers the switch. */
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;
-      const zone = startLayout.entries.find((entry) => entry.id === targetId)?.zone;
-      // The pass stands on the border and is used from both sides.
-      // With both heroes in one zone a switch would not help, so the active hero goes.
-      const foreign = state.view === 'overview' && targetId !== 'pass' && zone !== undefined && zone !== focusedZone(state)
-        && state.characters.some((hero) => heroZone(hero) === zone);
-      setPrompt(foreign ? zone : null);
-      if (!foreign) {
-        const operation = targetId === BOARD_ID || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
-        // A tap on a table clears it only when a dish was left there.
-        if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
-        else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
-      }
+      setPrompt(null);
+      const operation = targetId === BOARD_ID || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+      // A tap on a table clears it only when a dish was left there.
+      if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
+      else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
     },
-    switchPrompt: () => foreignZone,
+    /** The hero whose work was just asked of the other one, or null. */
+    switchPrompt: () => foreignHero,
     manualProgress,
     /** The panel's controls. Only the active hero can be at work by hand. */
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),

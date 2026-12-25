@@ -149,7 +149,7 @@ describe('stock in the kitchen', () => {
     setStock(state, 1, 'eggs', 'butter', 'tea', 'water');
     setStock(state, 0, 'bread');
     ordering(state, 'table-2');
-    expect(go(state, 'table-2')).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN' }));
+    expect(go(state, 'table-2', 'hero-2')).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN' }));
     expect(state.orders.at(-1)).toMatchObject({ dishId: 'tea', priceMinor: 3000 });
   });
 
@@ -158,7 +158,7 @@ describe('stock in the kitchen', () => {
     setStock(state, 1, 'tea');
     setStock(state, 0, 'bread');
     ordering(state, 'table-2', 6000);
-    expect(go(state, 'table-2')).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-8', reason: 'stockout' });
+    expect(go(state, 'table-2', 'hero-2')).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-8', reason: 'stockout' });
     expect(state.orders).toHaveLength(1);
     expect(state.guests.at(-1)?.substituted).toBe(true);
     expect(reload(state).guests.at(-1)).toMatchObject({ phase: 'leaving', tableId: null });
@@ -170,7 +170,7 @@ describe('stock in the kitchen', () => {
     state.pass = [plated(100, 'toast')];
     takeWares(state);
     ordering(state, 'table-1');
-    go(state, 'table-1');
+    go(state, 'table-1', 'hero-2');
     expect(state.orders).toMatchObject([{ dishId: 'toast' }]);
   });
 });
@@ -259,7 +259,7 @@ describe('unavailable dishes', () => {
     ordering(state, 'table-1', 7000);
     const guest = state.guests[0]!;
     const before = guest.patience;
-    const events = go(state, 'table-1');
+    const events = go(state, 'table-1', 'hero-2');
     expect(events).toContainEqual({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: 'toast' });
     expect(state.orders[0]?.dishId).toBe('tea');
     // Walk time also costs patience; compare to the state at arrival in a direct invocation below.
@@ -275,7 +275,7 @@ describe('unavailable dishes', () => {
     setStock(state, 0, 'bread');
     ordering(state, 'table-1');
     const guest = state.guests[0]!;
-    const hero = state.characters[0]!;
+    const hero = state.characters[1]!;
     expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: 'toast' });
     expect(guest.patience).toBe(2025);
     expect(guest.phase).toBe('leaving');

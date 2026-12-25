@@ -38,6 +38,8 @@ export class BistroScene extends Phaser.Scene {
   /** The numbers on the ware signs. */
   private wareCounts: { state: 'clean' | 'dirty'; kind: WareKind; text: Phaser.GameObjects.Text }[] = [];
   private selected: Target | undefined;
+  /** The last tap asked for the other hero's work, so its frame says no. */
+  private refused = false;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
   private cameraSize = '';
@@ -102,9 +104,10 @@ export class BistroScene extends Phaser.Scene {
       // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const target = this.hit(p.x, p.y);
-      this.select(target);
       if (target?.id.startsWith('hero-')) this.session.selectHero(target.id);
       else if (target) this.session.walkTo(target.id);
+      this.refused = this.session.switchPrompt() !== null;
+      this.select(target);
     });
     if (__HARNESS__ && window.__bistro) {
       window.__bistro.targetPoint = (id) => {
@@ -337,7 +340,7 @@ export class BistroScene extends Phaser.Scene {
     this.outline.clear();
     if (!this.selected) return;
     const b = this.bounds(this.selected);
-    this.outline.lineStyle(3, 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
+    this.outline.lineStyle(3, this.refused ? 0xff7d70 : 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
   }
   /** A second frame, unlike the one of a tap, around the station the hint is about, with an arrow over it. */
   private drawHintMark() {

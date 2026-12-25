@@ -1,4 +1,4 @@
-import { startLayout, type Cell, type Layout } from '../content/layout';
+import { startLayout, type Cell, type Layout, type ZoneId } from '../content/layout';
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const copy = (path: readonly Cell[]) => path.map(({ x, y }) => ({ x, y }));
@@ -6,7 +6,7 @@ const copy = (path: readonly Cell[]) => path.map(({ x, y }) => ({ x, y }));
 /** A graph and route cache for one layout snapshot. Recreate it when the layout changes. */
 export function createPaths(layout: Layout = startLayout) {
   const { w, h } = layout.size;
-  const zones = Object.values(layout.zones).map((zone) => ({ ...zone }));
+  const zones = structuredClone(layout.zones);
   const entries = layout.entries.map((entry) => ({ ...entry, anchors: copy(entry.anchors) }));
   const blocked = new Set<string>();
   for (const { position, footprint } of layout.entries) {
@@ -18,10 +18,14 @@ export function createPaths(layout: Layout = startLayout) {
     && x >= 0 && y >= 0 && x < w && y < h && !blocked.has(key({ x, y }));
   const cache = new Map<string, Cell[] | null>();
 
-  /** Includes both endpoints; null means either endpoint is invalid or unreachable. */
-  function findPath(from: Cell, to: Cell): Cell[] | null {
-    if (!free(from) || !free(to)) return null;
-    const routeKey = `${key(from)}:${key(to)}`;
+  const contains = (cell: Cell, zone: Cell & { w: number; h: number }) =>
+    cell.x >= zone.x && cell.x < zone.x + zone.w && cell.y >= zone.y && cell.y < zone.y + zone.h;
+
+  /** Includes both endpoints; null means either endpoint is invalid or unreachable. `within` keeps the route in one zone. */
+  function findPath(from: Cell, to: Cell, within?: ZoneId): Cell[] | null {
+    const open = (cell: Cell) => free(cell) && (!within || contains(cell, zones[within]));
+    if (!open(from) || !open(to)) return null;
+    const routeKey = `${key(from)}:${key(to)}:${within ?? ''}`;
     if (cache.has(routeKey)) {
       const cached = cache.get(routeKey)!;
       return cached ? copy(cached) : null;
@@ -34,7 +38,7 @@ export function createPaths(layout: Layout = startLayout) {
       const current = queue[i];
       for (const direction of directions) {
         const next = { x: current.x + direction.x, y: current.y + direction.y };
-        if (free(next) && !previous.has(key(next))) {
+        if (open(next) && !previous.has(key(next))) {
           previous.set(key(next), current);
           queue.push(next);
         }
@@ -50,18 +54,16 @@ export function createPaths(layout: Layout = startLayout) {
     return path ? copy(path) : null;
   }
 
-  /** Pick the shortest reachable anchor; for the pass, stay on the actor's zone side. */
-  function pathToEntry(from: Cell, entryId: string): Cell[] | null {
+  /** Pick the shortest reachable anchor; for the pass, stay on the side of `within`, or else of the actor's zone. */
+  function pathToEntry(from: Cell, entryId: string, within?: ZoneId): Cell[] | null {
     const entry = entries.find((candidate) => candidate.id === entryId);
     if (!entry) return null;
-    const contains = (cell: Cell, zone: Cell & { w: number; h: number }) =>
-      cell.x >= zone.x && cell.x < zone.x + zone.w && cell.y >= zone.y && cell.y < zone.y + zone.h;
-    const actorZone = zones.find((zone) => contains(from, zone));
-    if (entryId === 'pass' && !actorZone) return null;
-    const anchors = entryId === 'pass' ? entry.anchors.filter((anchor) => contains(anchor, actorZone!)) : entry.anchors;
+    const side = within ? zones[within] : Object.values(zones).find((zone) => contains(from, zone));
+    if (entryId === 'pass' && !side) return null;
+    const anchors = entryId === 'pass' ? entry.anchors.filter((anchor) => contains(anchor, side!)) : entry.anchors;
     let best: Cell[] | null = null;
     for (const anchor of anchors) {
-      const path = findPath(from, anchor);
+      const path = findPath(from, anchor, within);
       if (path && (!best || path.length < best.length)) best = path;
     }
     return best;

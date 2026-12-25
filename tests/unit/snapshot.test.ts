@@ -5,13 +5,14 @@ import { createPauseController } from '../../src/core/pause';
 import { heatOf } from '../../src/core/heat';
 import { drawInt } from '../../src/core/rng';
 import type { TaskEvent } from '../../src/core/tasks';
-import { createGameState, type Food, type GameState } from '../../src/core/state';
+import { createGameState, WARE_SUPPLY, type Food, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
 import { closeBooks } from '../../src/core/ledger';
 import { buyStock } from '../../src/core/stock';
 import { startGrowth } from '../../src/core/growth';
 import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
 
+import { waresInUse } from '../../src/core/wares';
 import v1Save from '../fixtures/save-v1.json';
 import v2Save from '../fixtures/save-v2.json';
 import v3Save from '../fixtures/save-v3.json';
@@ -27,6 +28,7 @@ import v15Save from '../fixtures/save-v15.json';
 import v17Save from '../fixtures/save-v17.json';
 import v18Save from '../fixtures/save-v18.json';
 import v19Save from '../fixtures/save-v19.json';
+import v20Save from '../fixtures/save-v20.json';
 import v12Save from '../fixtures/save-v12.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
@@ -376,18 +378,14 @@ describe('saved stove', () => {
 });
 
 describe('migration from v4', () => {
-  it('finds the stove empty and keeps walks and tasks', () => {
+  it('finds the stove empty, keeps the task and brings the daughter out of the kitchen', () => {
     const original = structuredClone(v4Save);
     const snapshot = accepted(freeze(structuredClone(v4Save)));
+    const [cook, daughter] = emptyHanded(original.state.characters);
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, characters: emptyHanded(original.state.characters), ...emptyStove, ...noService } });
+    // She was on her way to the stove, which is the father's now.
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, characters: [cook, { ...daughter!, cell: { x: 9, y: 3 }, walk: null }], ...emptyStove, ...noService } });
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
-
-    // The saved walk to the stove still ends at it, where there is now nothing to cook without an order.
-    const events: StepEvent[] = [];
-    for (let i = 0; i < 2; i += 1) step(snapshot.state, createPauseController(), events);
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'stove', reason: 'nothing-to-cook' });
-    expect(snapshot.state.stations.stove).toBeNull();
   });
 
   it.each([1, 2, 3, 4])('rejects a v%i save that already has stations', (schemaVersion) => {
@@ -440,7 +438,7 @@ describe('saved tasks', () => {
     const restored = accepted(stored(state)).state;
 
     expect(restored).toStrictEqual(state);
-    expect(dispatch(restored, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(dispatch(restored, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'other-hero' });
   });
 
   it.each<[string, (data: any, first: any, second: any) => void]>([
@@ -587,12 +585,12 @@ describe('migration from v7', () => {
 });
 
 describe('migration from v8', () => {
-  it('leaves held and pan food to be plated, takes the pass as plated and names the station of the task', () => {
+  it('leaves pan food to be plated, takes the pass as plated and wastes what the daughter held unplated', () => {
     const { state } = accepted(freeze(structuredClone(v8Save)));
     const [first, second] = state.characters;
 
     expect(first!.task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 50, boostTicks: 4, boosted: 0, dishId: null });
-    expect(second!.carrying).toEqual(free(cooked(85)));
+    expect(second!.carrying).toBeNull();
     expect(state.stations.stove).toEqual(freePan(pan(750)));
     expect(state.pass).toEqual([free({ ...plated(), platedTick: 900 })]);
     expect(state.guests[0]).toMatchObject({ phase: 'eating', quality: null, ware: 'plate' });
@@ -615,13 +613,14 @@ describe('migration from v8', () => {
 });
 
 describe('saved recipes', () => {
-  /** Hero 1 plates eggs by hand, hero 2 holds an assembled toast, tea is on the stove. */
+  /** Hero 1 plates eggs by hand, hero 2 holds a plated toast, tea is on the stove. */
   function cookingAll(): { state: GameState; pause: ReturnType<typeof createPauseController> } {
     const state = awaitEggs(createGameState(1), 2);
     const pause = createPauseController();
     state.characters[0]!.carrying = cooked(90);
-    state.characters[1]!.carrying = { ...plated(100, 'toast'), stepsDone: 1, worked: 210, doneness: null, platedTick: null };
+    state.characters[1]!.carrying = plated(100, 'toast');
     state.stations.stove = pan(0, 'tea');
+    takeWares(state);
     dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
     while (state.characters[0]!.walk) step(state, pause);
     dispatch(state, pause, { type: 'GESTURE_PROGRESS', characterId: 'hero-1' });
@@ -629,6 +628,8 @@ describe('saved recipes', () => {
     return { state, pause };
   }
   const stored = (): any => JSON.parse(JSON.stringify(createSnapshot(cookingAll().state, 1, savedAt)));
+  /** The father with an assembled toast instead of his work, to damage. */
+  const heldToast = (state: any) => Object.assign(state.characters[0], { task: null, carrying: { ...plated(100, 'toast'), stepsDone: 1, worked: 210, doneness: null, platedTick: null } }).carrying;
 
   it('round trips mid-plating and finishes with the same food', () => {
     const { state, pause } = cookingAll();
@@ -643,13 +644,13 @@ describe('saved recipes', () => {
 
   it.each<[string, (state: any) => void]>([
     ['unplated food on the pass', (state) => { state.pass = [state.characters[0].carrying]; }],
-    ['food with no step done in hands', (state) => { Object.assign(state.characters[1].carrying, { stepsDone: 0, worked: 0 }); }],
+    ['food with no step done in hands', (state) => { Object.assign(heldToast(state), { stepsDone: 0, worked: 0 }); }],
     ['more steps than the recipe has', (state) => { state.characters[0].carrying.stepsDone = 3; }],
-    ['doneness before the heat', (state) => { state.characters[1].carrying.doneness = 100; }],
+    ['doneness before the heat', (state) => { heldToast(state).doneness = 100; }],
     ['heated food without doneness', (state) => { state.characters[0].carrying.doneness = null; }],
     ['a plating time before the last step', (state) => { state.characters[0].carrying.platedTick = 1; }],
     ['counter work that never happened', (state) => { state.stations.stove.food.worked = 210; }],
-    ['more boost than work', (state) => { state.characters[1].carrying.boosted = 211; }],
+    ['more boost than work', (state) => { heldToast(state).boosted = 211; }],
     ['a task for another dish than the one held', (state) => { state.characters[0].task.dishId = 'tea'; }],
     ['assembly of a dish that starts on the stove', (state) => { state.characters[0].carrying = null; }],
     ['a quality before serving', (state) => { state.guests[0].quality = 79; }],
@@ -754,19 +755,19 @@ describe('ware counts in saves', () => {
     expect(state.characters[0]).toMatchObject({ task: null, carrying: free(cooked()) });
   });
 
-  /** A meal at table 1, a dirty table 2 that hero 1 clears, and a plate on the pass. */
+  /** A meal at table 1, a dirty table 2 that hero 2 clears, and a plate on the pass. */
   function inUse(): any {
     const state = awaitEggs(createGameState(1));
     Object.assign(state, { tick: 50, pass: [plated()] });
     Object.assign(state.guests[0]!, { phase: 'eating', sinceTick: 10, ware: 'plate' });
     state.tableWares['table-2'] = 'cup';
-    dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'clear', targetId: 'table-2' });
+    dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: 'table-2' });
     return JSON.parse(JSON.stringify(createSnapshot(takeWares(state), 1, savedAt)));
   }
 
   it('round trips wares under food, with a guest and on a table being cleared', () => {
     const data = inUse();
-    expect(data.state.characters[0].task).toMatchObject({ operationId: 'clear', targetId: 'table-2' });
+    expect(data.state.characters[1].task).toMatchObject({ operationId: 'clear', targetId: 'table-2' });
     expect(accepted(data).state).toStrictEqual(data.state);
   });
 
@@ -781,7 +782,7 @@ describe('ware counts in saves', () => {
     ['an unknown table', (state) => { state.tableWares['table-3'] = null; }],
     ['a dirty table with a guest', (state) => { state.tableWares['table-1'] = 'plate'; state.wares.plate.clean--; }],
     ['clearing a clean table', (state) => { state.tableWares['table-2'] = null; state.wares.cup.clean++; }],
-    ['two heroes clearing one table', (state) => { Object.assign(state.characters[1], { cell: state.characters[0].cell, walk: state.characters[0].walk, task: state.characters[0].task }); }],
+    ['two heroes clearing one table', (state) => { Object.assign(state.characters[0], { cell: state.characters[1].cell, walk: state.characters[1].walk, task: state.characters[1].task }); }],
   ])('rejects %s', (_, damage) => {
     const data = inUse();
     damage(data.state);
@@ -799,7 +800,9 @@ describe('food costs in saves', () => {
   it('migrates v12, keeping its stock and giving the food it holds no cost', () => {
     const { state } = accepted(freeze(structuredClone(v12Save)));
     expect(state.batches).toEqual(v12Save.state.batches);
-    expect(state.characters[1]!.carrying).toEqual(free(v12Save.state.characters[1]!.carrying));
+    // The daughter's eggs were still to be plated; they had cost nothing, so nothing is booked.
+    expect(state.characters[1]!.carrying).toBeNull();
+    expect(state.ledger.entries).toEqual([]);
     expect(state.stations.stove).toEqual(freePan(v12Save.state.stations.stove));
     expect(state.pass).toEqual(v12Save.state.pass.map(free));
     expect(accepted(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).state).toStrictEqual(state);
@@ -848,20 +851,22 @@ describe('food costs in saves', () => {
 
  it('migrates v13 cash and food costs into an opening ledger', () => {
   const state = accepted(v13Save).state;
-  expect(state.ledger).toEqual({ openingMinor: 97000, entries: [] });
-  expect(state.characters[1]!.carrying!.costMinor).toBe(2400);
+  // The eggs the daughter held unplated are booked as waste; the till is as it was.
+  expect(state.ledger).toEqual({ openingMinor: 97000, entries: [{ id: '1-1', day: 1, kind: 'waste', amountMinor: 2400, entityId: 'fried-eggs' }] });
+  expect(state.cashMinor).toBe(97000);
+  expect(state.characters[1]!.carrying).toBeNull();
   expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
 });
 
 it('rejects ledger corruption and a sale on an unpaid order', () => {
   expectRejected(data => { data.state.cashMinor++; });
   const data = accepted(v13Save);
-  const entry = { id: '1-1', day: 1, kind: 'sale' as const, amountMinor: 7000, entityId: 'g1-1' };
+  const entry = { id: '1-2', day: 1, kind: 'sale' as const, amountMinor: 7000, entityId: 'g1-1' };
   data.state.ledger.entries.push(entry);
   data.state.cashMinor += 7000;
   expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
   entry.entityId = 'g1-2';
-  data.state.ledger.entries.push({ ...entry });
+  data.state.ledger.entries.push({ ...entry, id: '1-3' });
   data.state.cashMinor += 7000;
   expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
 });
@@ -1114,4 +1119,87 @@ describe('schema 20 story', () => {
     ['a hole among the lessons', state => { state.story.learned = [null]; }],
     ['an unknown field', state => { state.story.scenes = []; }],
   ])('rejects %s', (_, damage) => expectRejected(data => damage(data.state)));
+});
+
+describe('schema 21 split of work', () => {
+  const [eggsOnPlate, eggsOffStove] = v20Save.state.characters.map(({ carrying }) => carrying);
+  /** The v20 save with these heroes changed. */
+  const old = (change: (state: any, father: any, daughter: any) => void): any => {
+    const data: any = structuredClone(v20Save);
+    change(data.state, data.state.characters[0], data.state.characters[1]);
+    return data;
+  };
+  const platesOwned = (state: GameState) => state.wares.plate.clean + state.wares.plate.dirty + waresInUse(state).plate;
+
+  it('brings both heroes home, passes on the served dish and wastes the unplated one, losing no order, ware or money', () => {
+    const { state } = accepted(freeze(structuredClone(v20Save)));
+    expect(state.characters).toEqual([
+      { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null, carrying: null },
+      { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null },
+    ]);
+    expect(state.pass).toEqual([eggsOnPlate]);
+    expect(state.ledger.entries).toEqual([{ id: '1-1', day: 1, kind: 'waste', amountMinor: eggsOffStove!.costMinor, entityId: 'fried-eggs' }]);
+    expect(state).toMatchObject({ cashMinor: v20Save.state.cashMinor, orders: v20Save.state.orders, guests: v20Save.state.guests,
+      tableWares: v20Save.state.tableWares, wares: v20Save.state.wares, batches: v20Save.state.batches, story: v20Save.state.story });
+    expect(platesOwned(state)).toBe(WARE_SUPPLY.plate);
+    expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
+
+    // The order is still there to be finished, by the two of them.
+    const pause = createPauseController();
+    const go = (targetId: string) => {
+      expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId }).accepted).toBe(true);
+      while (state.characters[1]!.walk) step(state, pause);
+    };
+    go('pass');
+    go('table-1');
+    for (let i = 0; i < 200 && state.guests[0]!.phase !== 'paying'; i++) step(state, pause);
+    go('cash-desk');
+    expect(state.cashMinor).toBe(97_000);
+  });
+
+  it('keeps the cook\'s plate in his hands when the pass is full', () => {
+    const { state } = accepted(old(state => {
+      state.pass = [1, 2, 3].map(() => structuredClone(eggsOnPlate));
+      state.wares.plate.clean -= 3;
+    }));
+    expect(state.pass).toHaveLength(3);
+    expect(state.characters[0]).toMatchObject({ cell: { x: 2, y: 3 }, carrying: eggsOnPlate });
+    expect(platesOwned(state)).toBe(WARE_SUPPLY.plate);
+  });
+
+  it('ends a walk into the other zone where the hero stands, and keeps what is their own', () => {
+    const wash = { operationId: 'wash', targetId: 'sink', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+    const { state } = accepted(old((state, father, daughter) => {
+      Object.assign(father, { cell: { x: 2, y: 3 }, carrying: null, task: wash, walk: { targetId: 'sink', path: [{ x: 1, y: 3 }, { x: 1, y: 2 }], stepTicks: 1 } });
+      // On the way to the stove with a plate to serve: the walk goes, the plate stays with her.
+      Object.assign(daughter, { cell: { x: 6, y: 1 }, carrying: structuredClone(eggsOnPlate), task: null, walk: { targetId: 'stove', path: [{ x: 5, y: 1 }, { x: 4, y: 1 }, { x: 3, y: 1 }], stepTicks: 2 } });
+    }));
+    expect(state.characters[0]).toMatchObject({ cell: { x: 2, y: 3 }, task: wash, walk: { targetId: 'sink', stepTicks: 1 } });
+    expect(state.characters[1]).toEqual({ id: 'hero-2', cell: { x: 6, y: 1 }, walk: null, task: null, carrying: eggsOnPlate });
+    expect(state.ledger.entries).toEqual([]);
+  });
+
+  it('drops a task on the way to the other zone together with its walk', () => {
+    const { state } = accepted(old((state, father) => {
+      const path = [{ x: 5, y: 4 }, { x: 5, y: 5 }, { x: 6, y: 5 }, { x: 7, y: 5 }, { x: 7, y: 4 }, { x: 8, y: 4 }];
+      Object.assign(father, { cell: { x: 4, y: 4 }, carrying: null, walk: { targetId: 'table-2', path, stepTicks: 0 } });
+      father.task = { operationId: 'clear', targetId: 'table-2', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+      state.wares.plate.clean += 1;
+    }));
+    expect(state.characters[0]).toEqual({ id: 'hero-1', cell: { x: 4, y: 4 }, walk: null, task: null, carrying: null });
+    expect(state.tableWares['table-2']).toBe('plate');
+  });
+
+  it.each<[string, (state: any, father: any, daughter: any) => void]>([
+    ['a hero in the other zone', (_, father) => { father.cell = { x: 7, y: 4 }; }],
+    ['a walk to the other zone', (_, father) => { father.walk = { targetId: 'entrance', path: [{ x: 3, y: 3 }], stepTicks: 0 }; }],
+    ['a step into the other zone', (_, father) => { Object.assign(father, { cell: { x: 5, y: 4 }, walk: { targetId: null, path: [{ x: 6, y: 4 }], stepTicks: 1 } }); }],
+    ['a task of the other hero', (_, father) => { Object.assign(father, { cell: { x: 8, y: 4 }, task: structuredClone(v20Save.state.characters[0]!.task) }); }],
+    ['unplated food in the hall', (state, _, daughter) => { daughter.carrying = structuredClone(eggsOffStove); }],
+  ])('rejects a current save with %s', (_, damage) => {
+    const current: any = JSON.parse(JSON.stringify(createSnapshot(accepted(structuredClone(v20Save)).state, 2)));
+    expect(readSnapshot(current).ok).toBe(true);
+    damage(current.state, current.state.characters[0], current.state.characters[1]);
+    expect(readSnapshot(freeze(current))).toEqual({ ok: false, reason: 'corrupt' });
+  });
 });

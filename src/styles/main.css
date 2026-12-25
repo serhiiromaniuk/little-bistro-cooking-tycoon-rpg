@@ -58,7 +58,7 @@ button:disabled { opacity: .6; cursor: default; }
 .toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 13rem); right: calc(var(--safe-right) + 11.5rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
 /* In the morning «Відкрити» takes that place, so they go below it. */
 .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4rem); }
-.switch-prompt { padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
+.switch-prompt { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 .order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
 .order-message { border-color: #d6f3c8; }
 

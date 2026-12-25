@@ -118,8 +118,11 @@ describe('the counter', () => {
     const before = structuredClone(state);
     expect(walk('pass')).toMatchObject({ accepted: false, reason: 'not-plated' });
     expect(state).toEqual(before);
-    go('table-1');
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'table-1', reason: 'not-plated' });
+    // No save or play puts unplated food in the hall, and a table would refuse it all the same.
+    state.characters[1]!.carrying = state.characters[0]!.carrying;
+    state.characters[0]!.carrying = null;
+    go('table-1', 'hero-2');
+    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'table-1', reason: 'not-plated' });
     expect(state.guests[0]).toMatchObject({ phase: 'waiting-food', quality: null });
   });
 
@@ -164,13 +167,13 @@ describe('the counter', () => {
     expect(hero()).toMatchObject({ walk: null, task: null });
   });
 
-  it('keeps one hero at a time, and counts the dish being assembled', () => {
+  it('is the father\'s alone, and counts the dish being assembled', () => {
     const state = service(2);
     for (const order of state.orders) order.dishId = 'toast';
     const { assemble, walk } = kitchen(state);
     expect(assemble().accepted).toBe(true);
-    expect(assemble('hero-2')).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    expect(walk('stove', 'hero-2')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(assemble('hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    expect(walk('stove', 'hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(orderTickets(state).map(ticket => ticket.state)).toEqual(['cooking', 'waiting']);
   });
 
@@ -249,8 +252,8 @@ describe('the choice of a guest', () => {
       state.rngState = budgetMinor;
       const guest: Guest = state.guests[0]!;
       guest.budgetMinor = budgetMinor;
-      state.characters[0]!.cell = { x: 7, y: 2 };
-      kitchen(state).walk('table-1');
+      state.characters[1]!.cell = { x: 7, y: 2 };
+      kitchen(state).walk('table-1', 'hero-2');
       expect(state.orders[0]!.priceMinor).toBeLessThanOrEqual(budgetMinor);
       chosen.add(state.orders[0]!.dishId);
     }

@@ -1,5 +1,7 @@
 import { items } from '../content/items.ts';
 import { dishes } from '../content/dishes.ts';
+import { heroRoles } from '../content/heroes.ts';
+import { writeOff } from '../core/ledger.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, type DaySums, type Ledger, type LedgerKind } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
@@ -17,10 +19,10 @@ import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
-import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
+import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned and the hint switch. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 20;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned and the hint switch, 21 the split of work between the heroes. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 21;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -210,6 +212,42 @@ function readHeroes(value: unknown, schemaVersion: number, tick: number): Charac
   return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length ? heroes : null;
 }
 
+/** Whether a hero stands in their own zone and is on the way to, and at work on, nothing outside it. */
+function atHome({ id, cell, walk, task }: CharacterState): boolean {
+  return inHomeZone(id, cell)
+    && (!walk || (walk.path.every(step => inHomeZone(id, step)) && (walk.targetId === null || worksAt(id, walk.targetId))))
+    && (!task || worksAt(id, task.targetId));
+}
+
+/** Food in the hall that would still have to be cooked or plated, which nobody there can do. */
+const holdsKitchenWork = ({ id, carrying }: CharacterState) => heroRoles[id].zone === 'dining' && carrying !== null && !isPlated(carrying);
+
+/**
+ * Before schema 21 either hero did everything. Each one is brought to their own zone and drops what
+ * is not theirs; orders, wares and money stay. Food goes on to the pass if it is plated and the cook
+ * was out serving it, and to waste if it is still to be cooked or plated in the hall.
+ */
+function splitWork(state: GameState): void {
+  for (const hero of state.characters) {
+    const { id, carrying } = hero;
+    if (!atHome(hero)) {
+      if (!inHomeZone(id, hero.cell)) hero.cell = { ...heroStartCells[id] };
+      hero.walk = null;
+      // A task still on its way had done nothing yet.
+      if (hero.task && (hero.task.stage === 'walking' || !worksAt(id, hero.task.targetId))) hero.task = null;
+      // With the pass full the cook keeps it and can put it there later.
+      if (heroRoles[id].zone === 'kitchen' && carrying && isPlated(carrying) && state.pass.length < PASS_PLACES) {
+        state.pass.push(carrying);
+        hero.carrying = null;
+      }
+    }
+    if (holdsKitchenWork(hero)) {
+      writeOff(state, hero.carrying!);
+      hero.carrying = null;
+    }
+  }
+}
+
 /** The pan went on at a tick already played, with a food whose next step is the stove. */
 function readStations(value: unknown, tick: number, schemaVersion: number): Stations | null {
   if (!isRecord(value, ['stove'])) return null;
@@ -318,6 +356,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
   const heroes = readHeroes(characters, schemaVersion, tick);
   if (!heroes || !isHeroId(activeCharacterId)) return null;
+  if (schemaVersion >= 21 && !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
   const stations = schemaVersion < 5 ? { stove: null } : readStations(value.stations, tick, schemaVersion);
@@ -437,6 +476,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     state.history = history;
   }
   if (schemaVersion < 11) bringIntoUse(state);
+  if (schemaVersion < 21) splitWork(state);
   return waresAddUp(state, schemaVersion) ? state : null;
 }
 

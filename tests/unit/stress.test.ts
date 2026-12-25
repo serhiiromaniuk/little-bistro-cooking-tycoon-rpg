@@ -6,10 +6,12 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { levelCost } from '../../src/core/growth';
+import { heatOf } from '../../src/core/heat';
+import { uncoveredOrders } from '../../src/core/orders';
 import { isPlated, nextStep } from '../../src/core/recipes';
 import { startingBatches } from '../../src/core/stock';
-import { createGameState, WARE_SUPPLY, type GameState, type HeroId } from '../../src/core/state';
-import { waresInUse } from '../../src/core/wares';
+import { createGameState, inHomeZone, WARE_SUPPLY, worksAt, type GameState, type HeroId } from '../../src/core/state';
+import { wareOf, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { costOf } from './waiting';
 
@@ -25,8 +27,8 @@ function random(seed: number) {
   };
 }
 
-// Where the guests are served; aimed at more often than the rest of the room.
-const serviceTargets = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk'];
+// Where the guests are served; each hero aims at their own more often than at the rest of the room.
+const serviceTargets: Record<HeroId, string[]> = { 'hero-1': ['stove', 'pass'], 'hero-2': ['pass', 'table-1', 'table-2', 'cash-desk'] };
 
 function command(next: (limit: number) => number, state: GameState): Command {
   // After closing there is little to do but to move on, sometimes by the wrong button.
@@ -35,29 +37,32 @@ function command(next: (limit: number) => number, state: GameState): Command {
     return { type: next(4) ? onward : onward === 'GO_TO_NIGHT' ? 'START_NEXT_DAY' : 'GO_TO_NIGHT' };
   }
   const characterId = heroes[next(2)];
-  // Pure chance rarely takes a dish through every step, so half of the time the hero moves it on.
+  // Pure chance rarely takes a dish through every step, so mostly the hero moves it on.
   const hero = state.characters.find(({ id }) => id === characterId)!;
   const { carrying } = hero;
-  if (carrying && next(2)) {
+  if (carrying && next(4)) {
     const step = nextStep(carrying);
     if (step === 'plate') return { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' };
     if (step === 'heat') return { type: 'WALK', characterId, targetId: 'stove' };
+    if (characterId === 'hero-1') return { type: 'WALK', characterId, targetId: 'pass' };
     const order = state.orders.find(({ dishId }) => dishId === carrying.dishId);
     const tableId = state.guests.find(({ id }) => id === order?.guestId)?.tableId;
     if (tableId) return { type: 'WALK', characterId, targetId: tableId };
   }
+  // A dish crosses to the hall only if the daughter goes for it.
+  if (!carrying && characterId === 'hero-2' && state.pass.length && next(4)) return { type: 'WALK', characterId, targetId: 'pass' };
   // And mostly lets the counter finish.
   if (hero.task?.operationId === 'assemble' && next(4)) return { type: 'SELECT_CHARACTER', characterId };
   const dirtyTable = Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]);
-  if (dirtyTable && next(4) === 0) return { type: 'ASSIGN_TASK', characterId, operationId: 'clear', targetId: dirtyTable };
+  if (dirtyTable && next(4) === 0) return { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: dirtyTable };
   switch (next(19)) {
-    case 18: return { type: 'ASSIGN_TASK', characterId, operationId: 'wash' };
+    case 18: return { type: 'ASSIGN_TASK', characterId: next(4) ? 'hero-1' : characterId, operationId: 'wash' };
     case 0: case 1: return { type: 'WALK', characterId, targetId: targets[next(targets.length)] };
-    case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[next(serviceTargets.length)] };
+    case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[characterId][next(serviceTargets[characterId].length)]! };
     case 14: return { type: 'DISCARD_FOOD', characterId };
     case 15: return { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' };
     case 3: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
-    case 16: return { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' };
+    case 16: return { type: 'ASSIGN_TASK', characterId: next(4) ? 'hero-1' : characterId, operationId: 'assemble' };
     case 4: case 17: return { type: 'GESTURE_PROGRESS', characterId };
     case 5: return { type: 'SELECT_CHARACTER', characterId };
     case 6: return { type: 'TOGGLE_OVERVIEW' };
@@ -66,6 +71,13 @@ function command(next: (limit: number) => number, state: GameState): Command {
     case 9: return { type: 'SET_PASSIVE', characterId };
     default: return { type: next(2) ? 'PAUSE' : 'RESUME' };
   }
+}
+
+/** A cook who forgets the pan until it is burnt: only the cook can take it off, so chance rarely lets it burn. */
+function forgetful(input: Command, state: GameState): Command {
+  const pan = state.stations.stove;
+  if (state.seed % 4 !== 1 || !pan || input.type !== 'WALK' || input.targetId !== 'stove' || heatOf(pan, state.tick).stage === 'burnt') return input;
+  return { ...input, targetId: 'fridge' };
 }
 
 /** Portions begun: each must have taken its ingredients, and nothing else may take any. */
@@ -101,6 +113,10 @@ function invariants(state: GameState, seed: number, tick: number) {
   const owners = new Set<string>();
   for (const hero of state.characters) {
     const task = hero.task;
+    // Nobody leaves their zone, works or heads outside it, or holds in the hall what only the kitchen can finish.
+    const foreign = !inHomeZone(hero.id, hero.cell) || hero.walk?.path.some(cell => !inHomeZone(hero.id, cell))
+      || [hero.walk?.targetId, task?.targetId].some(target => target && !worksAt(hero.id, target));
+    if (foreign || (hero.id === 'hero-2' && hero.carrying && !isPlated(hero.carrying))) throw Error(`foreign work of ${hero.id}: seed ${seed}, tick ${tick}`);
     if (task) {
       if (task.progress < 0 || task.progress >= findOperation(task.operationId)!.work || !Number.isInteger(task.progress)) throw Error(`progress: seed ${seed}, tick ${tick}`);
       if (task.mode === 'manual') manual++;
@@ -129,11 +145,75 @@ function invariants(state: GameState, seed: number, tick: number) {
   if (state.pass.length > 3 || !state.pass.every(isPlated)) throw Error(`pass: seed ${seed}, tick ${tick}`);
 }
 
+/** What the father can do now to move the kitchen on. */
+function fatherMove(state: GameState): Command | null {
+  const father = state.characters[0]!, characterId = father.id;
+  const { carrying } = father, pan = state.stations.stove;
+  const walkTo = (targetId: string): Command => ({ type: 'WALK', characterId, targetId });
+  const work = (operationId: string): Command => ({ type: 'ASSIGN_TASK', characterId, operationId });
+  if (carrying && isPlated(carrying)) return state.pass.length < 3 ? walkTo('pass') : { type: 'DISCARD_FOOD', characterId };
+  if (carrying && nextStep(carrying) === 'plate') return state.wares[wareOf(carrying.dishId)].clean ? work('assemble') : work('wash');
+  if (pan && heatOf(pan, state.tick).stage !== 'heating') return carrying && heatOf(pan, state.tick).stage !== 'burnt' ? { type: 'DISCARD_FOOD', characterId } : walkTo('stove');
+  if (carrying) return pan ? null : walkTo('stove');
+  if (state.wares.plate.dirty + state.wares.cup.dirty) return work('wash');
+  const dish = uncoveredOrders(state)[0]?.dishId;
+  if (!dish) return null;
+  return findDish(dish)!.steps[0] === 'assemble' ? work('assemble') : pan ? null : walkTo('stove');
+}
+
+/** What the daughter can do now to move the hall on. */
+function daughterMove(state: GameState): Command | null {
+  const daughter = state.characters[1]!, characterId = daughter.id;
+  const walkTo = (targetId: string): Command => ({ type: 'WALK', characterId, targetId });
+  const waiting = (dishId: string) => state.guests.find(guest => guest.phase === 'waiting-food' && state.orders.some(order => order.guestId === guest.id && order.dishId === dishId));
+  if (daughter.carrying) {
+    const guest = waiting(daughter.carrying.dishId);
+    return guest ? walkTo(guest.tableId!) : { type: 'DISCARD_FOOD', characterId };
+  }
+  if (state.guests.some(guest => guest.phase === 'paying')) return walkTo('cash-desk');
+  const ordering = state.guests.find(guest => guest.phase === 'ordering');
+  if (ordering) return walkTo(ordering.tableId!);
+  if (state.pass.length) return walkTo('pass');
+  const tableId = Object.keys(state.tableWares).find(id => state.tableWares[id]);
+  return tableId ? { type: 'ASSIGN_TASK', characterId, operationId: 'clear', targetId: tableId } : null;
+}
+
+/**
+ * No dead end (TR §3.3 «T19 roles»): with patient guests and nobody new, the two of them empty the
+ * room, the pass, the pan and the sink from wherever random play left them.
+ */
+function drain(state: GameState): boolean {
+  const pause = createPauseController();
+  state.arrivals = [];
+  // Closing would end the day at the last guest, with the dishes still to wash.
+  state.phase = 'service';
+  const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.task)
+    && !Object.values(state.tableWares).some(Boolean) && !(state.wares.plate.dirty + state.wares.cup.dirty);
+  for (let tick = 0; tick < 4000; tick++) {
+    if (clean()) return true;
+    // Neither patience nor the end of the shift may do the heroes' work for them.
+    for (const guest of state.guests) if (guest.phase !== 'leaving') guest.patience = 1000;
+    state.phaseStartTick = state.tick;
+    for (const [index, move] of [fatherMove, daughterMove].entries()) {
+      const hero = state.characters[index]!;
+      if (hero.walk?.targetId || hero.task) continue;
+      const command = move(state);
+      if (!command) continue;
+      const result = dispatch(state, pause, command);
+      // Food that used up the stock leaves an order nobody can cook: it is refused from its ticket.
+      if (!result.accepted && result.reason === 'no-stock') dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: uncoveredOrders(state)[0]!.id });
+    }
+    step(state, pause);
+  }
+  return false;
+}
+
 it('preserves random sessions across saves without breaking task and station invariants', () => {
   const start = performance.now();
   const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0, closing: 0, evening: 0, night: 0, nextDay: 0 };
   const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
+  const reached: GameState[] = [];
   for (let seed = 1; seed <= 200; seed++) {
     const next = random(seed);
     const uninterrupted = createGameState(seed);
@@ -165,7 +245,7 @@ it('preserves random sessions across saves without breaking task and station inv
     };
     for (let tick = 0; tick < 3000; tick++) {
       if (next(10) === 0) {
-        const input = command(next, uninterrupted);
+        const input = forgetful(command(next, uninterrupted), uninterrupted);
         const a = dispatch(uninterrupted, pauseA, input);
         const b = dispatch(reloaded, pauseB, input);
         if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`command mismatch: seed ${seed}, tick ${tick}`);
@@ -186,12 +266,16 @@ it('preserves random sessions across saves without breaking task and station inv
       stockInvariants(reloaded, supply, begun, seed, tick);
       invariants(uninterrupted, seed, tick);
       invariants(reloaded, seed, tick);
-      if (next(100) === 0) {
+      // A guest on the way to the hatch is too short a moment to leave to chance.
+      const unseen = !counts.returning && reloaded.guests.some(({ phase, ware }) => phase === 'to-desk' && ware);
+      if (next(100) === 0 || unseen) {
         const saved = createSnapshot(reloaded, 1, '2026-01-01T00:00:00.000Z');
         const result = readSnapshot(JSON.parse(JSON.stringify(saved)));
         if (!result.ok) throw Error(`invalid save: seed ${seed}, tick ${tick}: ${JSON.stringify(saved.state)}`);
         reloaded = result.snapshot.state;
         counts.saves++;
+        const busy = reloaded.phase === 'service' || reloaded.phase === 'closing';
+        if (busy && counts.saves % 7 === 0) reached.push(structuredClone(reloaded));
         if (reloaded.characters.some(({ walk }) => walk)) counts.walking++;
         if (reloaded.characters.some(({ task }) => task?.stage === 'working')) counts.working++;
         if (reloaded.characters.some(({ task }) => task && task.boostTicks > 0)) counts.boosted++;
@@ -223,4 +307,9 @@ it('preserves random sessions across saves without breaking task and station inv
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(performance.now() - start).toBeLessThan(5000);
-}, 10000);
+  expect(reached.length).toBeGreaterThan(100);
+  for (const state of reached) {
+    const before = JSON.stringify(state);
+    if (!drain(state)) throw Error(`stuck from ${before}`);
+  }
+}, 20000);

@@ -279,8 +279,8 @@ describe('evening, night and the next day', () => {
     state.pass = [plated()];
     cook.carrying = plated(100, 'tea');
     cook.walk = { targetId: 'fridge', path: [{ x: 2, y: 2 }, { x: 1, y: 2 }, { x: 1, y: 1 }], stepTicks: 0 };
-    server.task = { operationId: 'wash', targetId: 'sink', stage: 'working', mode: 'passive', progress: 5, boostTicks: 0, boosted: 0, dishId: null };
-    server.cell = { x: 1, y: 2 };
+    server.task = { operationId: 'clear', targetId: 'table-2', stage: 'working', mode: 'passive', progress: 5, boostTicks: 0, boosted: 0, dishId: null };
+    server.cell = { x: 8, y: 4 };
     state.tableWares['table-2'] = 'plate';
     state.wares.plate.dirty = 1;
     takeWares(Object.assign(state, { wares: { plate: { clean: 5, dirty: 1 }, cup: { clean: 2, dirty: 0 } } }));

@@ -1,0 +1,20 @@
+// Who works where (TR §3.3 «T19 roles», GDD §2 LOCK): one hero cannot do everything.
+// Node may run content files directly, so keep this one free of runtime imports.
+import type { HeroId } from '../core/state.ts';
+import type { ZoneId } from './layout.ts';
+
+export interface HeroRole {
+  name: string;
+  /** For «Це робота …». */
+  genitive: string;
+  /** The only zone this hero walks and works in. */
+  zone: ZoneId;
+}
+
+export const heroRoles: Readonly<Record<HeroId, HeroRole>> = {
+  'hero-1': { name: 'Лев', genitive: 'Лева', zone: 'kitchen' },
+  'hero-2': { name: 'Міра', genitive: 'Міри', zone: 'dining' },
+};
+
+/** The one layout entry both heroes use, each from their own side: food crosses here. */
+export const SHARED_ENTRY_ID = 'pass';

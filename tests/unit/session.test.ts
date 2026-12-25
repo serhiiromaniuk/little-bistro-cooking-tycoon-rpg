@@ -247,9 +247,9 @@ test('the scene is told the ware counts and what lies on each table', () => {
 
 test('rejected orders explain the reason until the next accepted order', () => {
   const session = createSession(() => {});
-  session.walkTo('cutting-board');
+  session.walkTo('pass');
   session.selectHero('hero-2');
-  session.walkTo('cutting-board');
+  session.walkTo('pass');
   expect(session.rejection()).toBe('Станція зайнята');
   session.walkTo('table-2');
   expect(session.rejection()).toBeNull();
@@ -272,9 +272,9 @@ test('a refusal gives way to news and goes away by itself', () => {
   expect(session.rejection()).toBeNull();
   expect(shown).toEqual(['Яєчня ще готується', null]);
 
-  session.walkTo('cutting-board');
+  session.walkTo('pass');
   session.selectHero('hero-2');
-  session.walkTo('cutting-board');
+  session.walkTo('pass');
   expect(session.rejection()).toBe('Станція зайнята');
   for (let i = 0; i < 39; i++) session.frame(now += 100);
   expect(session.rejection()).toBe('Станція зайнята');
@@ -377,7 +377,8 @@ test('a new game takes the seed it is given, and the harness reads it from the a
 
 test('order events show messages and request checkpoints', () => {
   const state = createGameState(1); state.phase = 'service';
-  state.characters[0].cell = { x: 7, y: 2 };
+  state.activeCharacterId = 'hero-2';
+  state.characters[1].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 1000,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: ReturnType<typeof createGameState>[] = [];
@@ -560,6 +561,7 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   expect(states()).toEqual(['pass', 'waiting']);
   expect(kitchen()).toMatchObject({ hands: [null, null], pass: ['fried-eggs'] });
 
+  session.selectHero('hero-2');
   go('pass');
   go('table-1');
   expect(states()).toEqual(['eating', 'waiting']);
@@ -656,15 +658,16 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
 
   session.walkTo('counter');
   expect(session.rejection()).toBe('Немає чистого посуду');
+  session.selectHero('hero-2');
   session.walkTo('table-1');
-  expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
+  expect(session.heroes()[1]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
   run(() => session.manualWork() !== null);
   expect(session.manualWork()).toBe('clear:');
-  expect(session.status()).toBe('hero-1:clear,hero-2:idle');
-  run(() => session.heroes()[0]!.task === null);
+  expect(session.status()).toBe('hero-1:idle,hero-2:clear');
+  run(() => session.heroes()[1]!.task === null);
   // A clean table takes a plain walk.
   session.walkTo('table-2');
-  expect(session.heroes()[0]!).toMatchObject({ task: null, walk: { targetId: 'table-2' } });
+  expect(session.heroes()[1]!).toMatchObject({ task: null, walk: { targetId: 'table-2' } });
 });
 
 test('says when the kitchen is out of stock, and when a guest leaves over it', () => {
@@ -678,7 +681,8 @@ test('says when the kitchen is out of stock, and when a guest leaves over it', (
   state.orders = [];
   // Not the scripted first guest, who asks for tea.
   Object.assign(state.guests[0]!, { id: 'g1-2', phase: 'ordering' });
-  state.characters[0]!.cell = { x: 9, y: 1 };
+  state.activeCharacterId = 'hero-2';
+  state.characters[1]!.cell = { x: 9, y: 1 };
   const next = createSession(() => {}, { state });
   let now = 0;
   next.frame(now);
@@ -866,7 +870,8 @@ test('entrance taps walk without a chalkboard and reserve the task for the daugh
   expect(withBoard.heroes()[1]!.task?.operationId).toBe('board');
   withBoard.selectHero('hero-1');
   withBoard.walkTo('entrance');
-  expect(withBoard.rejection()).toBe('Дошку пише донька');
+  expect(withBoard.switchPrompt()).toBe('hero-2');
+  expect(withBoard.heroes()[0]).toMatchObject({ walk: null, task: null });
 });
 
 test('a greeted guest smiles for a moment', () => {

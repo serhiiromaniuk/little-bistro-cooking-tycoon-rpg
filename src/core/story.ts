@@ -53,13 +53,10 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   load: state => {
-    if (!state.stations.stove && free(state, STOVE_ID)) {
-      // Assembled food in somebody's hands goes on first; the father starts the rest.
-      const holder = state.characters.find(hero => idle(hero) && hero.carrying && nextStep(hero.carrying) === 'heat');
-      if (holder) return walk(holder, STOVE_ID);
-    }
     const cook = heroOf(state, 'hero-1');
-    if (!idle(cook) || cook.carrying) return null;
+    if (!idle(cook)) return null;
+    // Assembled food in his hands goes on first.
+    if (cook.carrying) return !state.stations.stove && free(state, STOVE_ID) && nextStep(cook.carrying) === 'heat' ? walk(cook, STOVE_ID) : null;
     if (!state.stations.stove && free(state, STOVE_ID) && !stoveRejection(state, cook)) return walk(cook, STOVE_ID);
     return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },
@@ -72,9 +69,8 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   plate: state => {
-    if (!free(state, 'counter')) return null;
-    const holder = state.characters.find(hero => idle(hero) && hero.carrying && nextStep(hero.carrying) === 'plate' && !assembleRejection(state, hero));
-    return holder ? work(holder, 'counter', 'assemble') : null;
+    const cook = heroOf(state, 'hero-1');
+    return free(state, 'counter') && idle(cook) && cook.carrying && nextStep(cook.carrying) === 'plate' && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },
 
   pass: state => {
@@ -87,11 +83,10 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
       const guest = state.guests.find(g => g.id === order.guestId && g.phase === 'waiting-food');
       return guest ? [{ dishId: order.dishId, tableId: guest.tableId! }] : [];
     });
-    for (const { dishId, tableId } of waiting) {
-      const holder = state.characters.find(hero => idle(hero) && hero.carrying?.dishId === dishId && isPlated(hero.carrying));
-      if (holder && free(state, tableId)) return walk(holder, tableId);
-    }
     const daughter = heroOf(state, 'hero-2');
+    const held = idle(daughter) && daughter.carrying && isPlated(daughter.carrying) ? daughter.carrying.dishId : null;
+    const table = waiting.find(({ dishId, tableId }) => dishId === held && free(state, tableId));
+    if (table) return walk(daughter, table.tableId);
     const onPass = state.pass.some(food => waiting.some(order => order.dishId === food.dishId));
     return onPass && idle(daughter) && !daughter.carrying && free(state, PASS_ID) ? walk(daughter, PASS_ID) : null;
   },

@@ -89,10 +89,10 @@ describe('the review of each way of leaving', () => {
   it('judges a guest for whom there was nothing to cook', () => {
     const state = house(guest('ordering', 2700, { type: 'grandma' }));
     state.batches = [];
-    useTarget(state, state.characters[0]!, 'table-1');
+    useTarget(state, state.characters[1]!, 'table-1');
     // The unavailable dish costs a quarter of the full patience: 2700 - 900 = 1800 of 3600.
-    // (5*100 + 30*70 + 15*50 + 10*0) / 60 = 55.8
-    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'grandma', scores: { speed: 100, hospitality: 70, atmosphere: 50, reliability: 0 }, score: 56 }]);
+    // The daughter greets whoever she asks: (5*100 + 30*85 + 15*50 + 10*0) / 60 = 63.3
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'grandma', scores: { speed: 100, hospitality: 85, atmosphere: 50, reliability: 0 }, score: 63 }]);
   });
 
   it('judges an order that closing cancelled', () => {

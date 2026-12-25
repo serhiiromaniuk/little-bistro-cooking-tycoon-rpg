@@ -61,16 +61,6 @@ describe('stove notices', () => {
     expect(seen).toEqual(['warning', 'critical', 'info']);
   });
 
-  it('the session tells the HUD when a walk takes the camera to the other zone', () => {
-    const session = createSession(() => {});
-    const framings: string[] = [];
-    session.subscribe(() => { if (framings.at(-1) !== session.framing()) framings.push(session.framing()); });
-    let now = 0;
-    session.frame(now);
-    session.walkTo('cash-desk');
-    while (session.heroes()[0]!.walk) session.frame(now += 100);
-    expect(framings).toEqual(['kitchen', 'dining']);
-  });
 });
 
 

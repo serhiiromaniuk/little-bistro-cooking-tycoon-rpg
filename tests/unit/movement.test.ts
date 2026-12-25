@@ -4,7 +4,7 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command, type CommandResult } from '../../src/core/commands';
 import { paths, TICKS_PER_CELL } from '../../src/core/movement';
 import { addPauseReason, createPauseController } from '../../src/core/pause';
-import { createGameState, type GameState, type HeroId, type Phase } from '../../src/core/state';
+import { createGameState, inHomeZone, worksAt, type GameState, type HeroId, type Phase } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs } from './waiting';
 
@@ -59,13 +59,16 @@ describe('tick-based walks', () => {
     expect(hero().walk).toBeNull();
   });
 
-  it('can send a hero to every target of the layout', () => {
-    for (const { id, anchors } of startLayout.entries) {
+  it.each<HeroId>(['hero-1', 'hero-2'])('can send %s to every target of their zone, never leaving it', (id) => {
+    for (const { id: targetId, anchors } of startLayout.entries.filter(entry => worksAt(id, entry.id))) {
       const { hero, walk, run } = game();
-      expect(walk('hero-1', id).accepted).toBe(true);
-      run(TICKS_PER_CELL * 100);
-      expect(hero().walk).toBeNull();
-      expect(anchors).toContainEqual(hero().cell);
+      expect(walk(id, targetId).accepted, targetId).toBe(true);
+      for (let i = 0; i < TICKS_PER_CELL * 100; i += 1) {
+        run(1);
+        expect(inHomeZone(id, hero(id).cell), targetId).toBe(true);
+      }
+      expect(hero(id).walk).toBeNull();
+      expect(anchors).toContainEqual(hero(id).cell);
     }
   });
 
@@ -108,16 +111,17 @@ describe('tick-based walks', () => {
 });
 
 describe('target reservations (Q06)', () => {
+  // The pass is the one place both heroes go to, so it is where a claim can be refused.
   it('rejects a second claimant until the owner arrives', () => {
     const { state, hero, walk, run } = game();
-    walk('hero-1', 'cutting-board');
-    expectRejected(state, () => walk('hero-2', 'cutting-board'), 'target-reserved');
-    run(TICKS_PER_CELL * 2 - 1);
-    expectRejected(state, () => walk('hero-2', 'cutting-board'), 'target-reserved');
+    walk('hero-1', 'pass');
+    expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
+    run(TICKS_PER_CELL * 3 - 1);
+    expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
 
     run(1);
-    expect(walk('hero-2', 'cutting-board').accepted).toBe(true);
-    expect(hero('hero-2').walk!.targetId).toBe('cutting-board');
+    expect(walk('hero-2', 'pass').accepted).toBe(true);
+    expect(hero('hero-2').walk!.targetId).toBe('pass');
   });
 
   it('rejects a duplicate tap, in the same tick and later', () => {
@@ -130,24 +134,24 @@ describe('target reservations (Q06)', () => {
 
   it('releases on cancel at a cell, stopping the hero there', () => {
     const { hero, walk, cancel, run } = game();
-    walk('hero-1', 'stove');
+    walk('hero-1', 'pass');
     run(TICKS_PER_CELL);
 
     expect(cancel('hero-1')).toEqual({
-      accepted: true, changed: true, events: [{ type: 'WALK_CANCELLED', characterId: 'hero-1', targetId: 'stove' }],
+      accepted: true, changed: true, events: [{ type: 'WALK_CANCELLED', characterId: 'hero-1', targetId: 'pass' }],
     });
     expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null, carrying: null });
-    expect(walk('hero-2', 'stove').accepted).toBe(true);
+    expect(walk('hero-2', 'pass').accepted).toBe(true);
   });
 
   it('releases on cancel at once, while the hero finishes the begun step', () => {
     const { state, hero, walk, cancel, run } = game();
-    walk('hero-1', 'stove');
+    walk('hero-1', 'pass');
     run(1);
     cancel('hero-1');
     expect(hero().walk).toEqual({ targetId: null, path: [at(3, 3)], stepTicks: 1 });
     expectRejected(state, () => cancel('hero-1'), 'not-walking');
-    expect(walk('hero-2', 'stove').accepted).toBe(true);
+    expect(walk('hero-2', 'pass').accepted).toBe(true);
 
     run(TICKS_PER_CELL - 1);
     expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null, carrying: null });
@@ -155,11 +159,11 @@ describe('target reservations (Q06)', () => {
 
   it('redirects in one change, releasing the old target and claiming the new one', () => {
     const { hero, walk, run } = game();
-    walk('hero-1', 'stove');
+    walk('hero-1', 'pass');
 
     expect(walk('hero-1', 'sink').accepted).toBe(true);
     expect(hero().walk).toEqual({ targetId: 'sink', path: [at(1, 3), at(1, 2)], stepTicks: 0 });
-    expect(walk('hero-2', 'stove').accepted).toBe(true);
+    expect(walk('hero-2', 'pass').accepted).toBe(true);
     run(TICKS_PER_CELL * 2);
     expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
   });
@@ -167,10 +171,10 @@ describe('target reservations (Q06)', () => {
   it('keeps the old walk and reservation when the redirect is rejected', () => {
     const { state, walk, run } = game();
     walk('hero-1', 'stove');
-    walk('hero-2', 'sink');
+    walk('hero-2', 'pass');
     run(1);
-    expectRejected(state, () => walk('hero-1', 'sink'), 'target-reserved');
-    expectRejected(state, () => walk('hero-2', 'stove'), 'target-reserved');
+    expectRejected(state, () => walk('hero-1', 'pass'), 'target-reserved');
+    expectRejected(state, () => walk('hero-2', 'stove'), 'other-hero');
   });
 
   it('finishes the begun step before turning, without losing its ticks', () => {
@@ -192,38 +196,17 @@ describe('target reservations (Q06)', () => {
     const { hero, walk, run } = game();
     walk('hero-1', 'stove');
     run(TICKS_PER_CELL * 2 + 1); // on the last step, from (3,2) to the stove's anchor
-    walk('hero-1', 'table-1');
+    walk('hero-1', 'sink');
     expect(hero().walk!.path[0]).toEqual(at(3, 1));
     run(TICKS_PER_CELL * 100);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(7, 2), walk: null, task: null, carrying: null });
-  });
-
-  it('lets heroes cross each other', () => {
-    const { state, hero, walk, run } = game();
-    hero('hero-1').cell = at(1, 3);
-    hero('hero-2').cell = at(4, 3);
-    // Head on along the same row.
-    hero('hero-1').walk = { targetId: null, path: [at(2, 3)], stepTicks: 1 };
-    hero('hero-2').walk = { targetId: null, path: [at(3, 3)], stepTicks: 1 };
-    run(TICKS_PER_CELL - 1);
-    expect(walk('hero-1', 'pass').accepted).toBe(true);
-    expect(walk('hero-2', 'sink').accepted).toBe(true);
-
-    let crossed = false;
-    for (let i = 0; i < TICKS_PER_CELL * 4; i += 1) {
-      step(state, createPauseController());
-      crossed ||= hero('hero-1').cell.x > hero('hero-2').cell.x;
-    }
-    expect(crossed).toBe(true);
-    expect(hero('hero-1')).toEqual({ id: 'hero-1', cell: at(4, 2), walk: null, task: null, carrying: null });
-    expect(hero('hero-2')).toEqual({ id: 'hero-2', cell: at(1, 2), walk: null, task: null, carrying: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
   });
 });
 
 describe('saved mid-walk (Q11)', () => {
   const commands: [string, Command[]][] = [
-    ['walking', [{ type: 'WALK', characterId: 'hero-1', targetId: 'table-2' }, { type: 'WALK', characterId: 'hero-2', targetId: 'fridge' }]],
-    ['cancelled', [{ type: 'WALK', characterId: 'hero-1', targetId: 'table-2' }, { type: 'CANCEL_WALK', characterId: 'hero-1' }]],
+    ['walking', [{ type: 'WALK', characterId: 'hero-1', targetId: 'counter' }, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' }]],
+    ['cancelled', [{ type: 'WALK', characterId: 'hero-1', targetId: 'counter' }, { type: 'CANCEL_WALK', characterId: 'hero-1' }]],
   ];
 
   it.each(commands)('restores a %s hero to the same cells on the same ticks', (name, orders) => {

@@ -8,6 +8,7 @@ import { START_REPUTATION, type Review } from './reviews.ts';
 import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
 import { dishes, type WareKind } from '../content/dishes.ts';
+import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
@@ -177,10 +178,24 @@ export function createGameState(seed: number): GameState {
   };
 }
 
+const within = ({ x, y }: Cell, zone: ZoneId) => {
+  const { x: left, y: top, w, h } = startLayout.zones[zone];
+  return x >= left && x < left + w && y >= top && y < top + h;
+};
+
+export function inHomeZone(heroId: HeroId, cell: Cell): boolean {
+  return within(cell, heroRoles[heroId].zone);
+}
+
+/** Whether work at this layout entry is this hero's (TR §3.3 «T19 roles»). An unknown target is nobody's to refuse. */
+export function worksAt(heroId: HeroId, targetId: string): boolean {
+  const entry = startLayout.entries.find(({ id }) => id === targetId);
+  return !entry || targetId === SHARED_ENTRY_ID || entry.zone === heroRoles[heroId].zone;
+}
+
 /** Where a hero last arrived, not where it is heading. */
-export function heroZone({ cell: { x, y } }: CharacterState): ZoneId {
-  const { kitchen: zone } = startLayout.zones;
-  return x >= zone.x && x < zone.x + zone.w && y >= zone.y && y < zone.y + zone.h ? 'kitchen' : 'dining';
+export function heroZone({ cell }: CharacterState): ZoneId {
+  return within(cell, 'kitchen') ? 'kitchen' : 'dining';
 }
 
 /** The zone a focused view frames: the active hero's. */

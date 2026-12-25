@@ -1,10 +1,11 @@
 // Hero walks and target reservations (TR §3.3). A walk is plain saved data that ticks advance.
 // A hero's walk and task are its reservations, so ending them releases the target. Heroes do not
 // block each other.
+import { heroRoles } from '../content/heroes.ts';
 import { startLayout } from '../content/layout.ts';
 import { isTable } from './orders.ts';
 import { createPaths } from './paths.ts';
-import type { CharacterState, GameState } from './state.ts';
+import { worksAt, type CharacterState, type GameState } from './state.ts';
 
 /** TUNE: one cell in 0.3 s. */
 export const TICKS_PER_CELL = 3;
@@ -12,7 +13,7 @@ export const TICKS_PER_CELL = 3;
 /** Routes over the start layout, the only one so far. */
 export const paths = createPaths();
 
-export type WalkRejection = 'unknown-target' | 'target-reserved' | 'already-walking' | 'unreachable';
+export type WalkRejection = 'unknown-target' | 'other-hero' | 'target-reserved' | 'already-walking' | 'unreachable';
 
 /** The hero whose walk or task holds the target. */
 export function ownerOf(state: GameState, targetId: string): CharacterState | undefined {
@@ -25,12 +26,13 @@ export function ownerOf(state: GameState, targetId: string): CharacterState | un
  */
 export function orderWalk(state: GameState, character: CharacterState, targetId: string): boolean | WalkRejection {
   if (!startLayout.entries.some(({ id }) => id === targetId)) return 'unknown-target';
+  if (!worksAt(character.id, targetId)) return 'other-hero';
   const owner = ownerOf(state, targetId);
   if (owner && owner !== character && !isTable(targetId)) return 'target-reserved';
   // A hero who owns the target without walking there is already at work on it.
   if (owner === character) return character.walk?.targetId === targetId ? 'already-walking' : false;
   const begun = character.walk && character.walk.stepTicks > 0 ? character.walk : null;
-  const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId);
+  const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId, heroRoles[character.id].zone);
   if (!route) return 'unreachable';
   const path = begun ? route : route.slice(1);
   // Already standing where the target is used: there is nothing to walk or reserve.

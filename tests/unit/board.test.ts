@@ -12,14 +12,14 @@ const pause = createPauseController();
 const arrival = { id: 'g1-1', tick: 1, type: 'student' as const, budgetMinor: 3000, returnsDishes: true, patience: 2700 };
 
 describe('chalkboard', () => {
-  it('refuses hero 1 and does not create a task without the item', () => {
+  it('refuses the father, and creates no task without the item', () => {
     const state = createGameState(1);
     const assign = (characterId: string) => dispatch(state, pause, { type: 'ASSIGN_TASK', characterId, operationId: 'board' });
     expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'no-board' });
     expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'entrance' }).accepted).toBe(true);
     expect(state.characters[1]!.task).toBeNull();
     state.items.push('chalkboard');
-    expect(assign('hero-1')).toMatchObject({ accepted: false, reason: 'daughter-writes' });
+    expect(assign('hero-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
   });
 
   it('writes current availability on completion and preserves a stale board through reload', () => {

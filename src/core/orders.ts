@@ -11,15 +11,16 @@ import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
-import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
+import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
+import { PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
 
-export const PASS_ID = 'pass';
+export const PASS_ID = SHARED_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
 export const ENTRANCE_ID = 'entrance';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
 
-export type UseRejection = HeatRejection | 'pass-full' | 'not-plated';
+export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-plated';
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
@@ -125,8 +126,9 @@ export function orderTickets(state: GameState): Ticket[] {
   });
 }
 
-/** Why a hero can do nothing at the target now, or null. Only the stove and the pass refuse. */
+/** Why a hero can do nothing at the target now, or null. Besides another hero's work, only the stove and the pass refuse. */
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
+  if (!worksAt(hero.id, targetId)) return 'other-hero';
   if (targetId === STOVE_ID) return stoveRejection(state, hero);
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';
@@ -135,19 +137,20 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
 
 /** What a hero does on arriving at a target, judged at this tick. */
 export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent)[] {
-  if (!isUsedOnArrival(targetId)) return [];
+  // Work of the other hero is refused also where arriving does nothing.
+  if (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId)) return [];
   const reason = useRejection(state, hero, targetId);
   if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
   if (targetId === STOVE_ID) return useStove(state, hero);
   if (targetId === PASS_ID) return usePass(state, hero);
   if (targetId === DESK_ID) return useDesk(state, hero);
-  if (targetId === ENTRANCE_ID) return greetQueue(state, hero);
+  if (targetId === ENTRANCE_ID) return greetQueue(state);
   return useTable(state, hero, targetId);
 }
 
 /** The daughter at the door says hello to everyone who is queueing. */
-function greetQueue(state: GameState, hero: CharacterState): GuestEvent[] {
-  return hero.id === 'hero-2' ? state.guests.filter(guest => guest.phase === 'queue').flatMap(greet) : [];
+function greetQueue(state: GameState): GuestEvent[] {
+  return state.guests.filter(guest => guest.phase === 'queue').flatMap(greet);
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
@@ -157,7 +160,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
     // Also when it turns out that there is nothing for them.
-    const events: (OrderEvent | GuestEvent)[] = characterId === 'hero-2' ? greet(guest) : [];
+    const events: (OrderEvent | GuestEvent)[] = greet(guest);
     // The scripted first guest draws like anyone, from a menu of one.
     let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
     if (dish && !canOrder(state, dish)) {
@@ -187,11 +190,11 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   hero.carrying = null;
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
-  // The cook earns it, whoever carried the dish.
+  // The cook earns it, though the daughter carried the dish.
   return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality }, ...gainXp(state, 'hero-1', servedXp(quality))];
 }
 
-/** Puts down what the hero holds, or takes the oldest food somebody waits for, else the oldest. */
+/** Puts down what the hero holds. The hall side also takes: the oldest food somebody waits for, else the oldest. */
 function usePass(state: GameState, hero: CharacterState): OrderEvent[] {
   const characterId = hero.id;
   if (hero.carrying) {
@@ -200,7 +203,7 @@ function usePass(state: GameState, hero: CharacterState): OrderEvent[] {
     hero.carrying = null;
     return [{ type: 'FOOD_PASSED', characterId, dishId }];
   }
-  if (!state.pass.length) return [];
+  if (!state.pass.length || heroRoles[characterId].zone !== 'dining') return [];
   const wanted = (food: Food) => state.orders.some(order => order.dishId === food.dishId && waitsForFood(state, order));
   const [food] = state.pass.splice(Math.max(0, state.pass.findIndex(wanted)), 1);
   hero.carrying = food!;

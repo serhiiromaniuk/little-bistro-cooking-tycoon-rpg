@@ -76,7 +76,17 @@ test('toast combines manual and passive assembly, then its plate is washed and a
   await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 10_000 }).toBe(3);
   await tapTarget(page, 'pass');
   await expect(ticket(page)).toHaveAttribute('aria-label', /На видачі/, { timeout: 10_000 });
-  await hero(page, 2).tap();
+  // The table is not the cook's to serve: nobody moves, and the notice offers the daughter.
+  await expect.poll(async () => (await heroes(page))[0]!.walk).toBeNull();
+  const standing = await heroes(page);
+  await tapTarget(page, 'table-1');
+  const prompt = page.locator('.switch-prompt');
+  await expect(prompt).toContainText('Це робота Міри');
+  expect(await heroes(page)).toEqual(standing);
+  await page.screenshot({ path: test.info().outputPath('other-hero.png') });
+  await prompt.getByRole('button', { name: 'Перемкнути' }).tap();
+  await expect(hero(page, 2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(prompt).toHaveCount(0);
   await tapTarget(page, 'pass');
   await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe('toast');
   await tapTarget(page, 'table-1');

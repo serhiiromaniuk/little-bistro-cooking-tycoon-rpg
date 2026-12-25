@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSession } from '../../src/app/session';
+import { createSession, SWITCH_PROMPT_TICKS } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 
 describe('session walking', () => {
@@ -45,17 +45,28 @@ describe('session walking', () => {
     expect(session.snapshot().tick).toBe(6600);
   });
 
-  it('asks for a portrait switch instead of ordering across zones in overview, except at the pass', () => {
+  it.each([false, true])('names whose work a foreign tap is and offers the switch, moving nobody (overview %s)', (overview) => {
     const session = createSession(() => {});
-    session.toggleOverview();
-    session.walkTo('table-2');
-    expect(session.switchPrompt()).toBe('dining');
-    expect(session.heroes().map(({ walk }) => walk)).toEqual([null, null]);
+    if (overview) session.toggleOverview();
+    for (const target of ['table-2', 'entrance', 'cash-desk', 'dish-return']) {
+      session.walkTo(target);
+      expect(session.switchPrompt(), target).toBe('hero-2');
+    }
+    expect(session.rejection()).toBeNull();
+    expect(session.heroes().map(({ walk, task }) => walk ?? task)).toEqual([null, null]);
     expect(session.activeHero()).toBe('hero-1');
-    expect(session.overview()).toBe(true);
+    expect(session.overview()).toBe(overview);
     session.walkTo('pass');
     expect(session.switchPrompt()).toBeNull();
     expect(session.heroes().map(({ walk }) => walk?.targetId ?? null)).toEqual(['pass', null]);
+    session.selectHero('hero-2');
+    for (const target of ['fridge', 'cutting-board', 'stove', 'sink', 'counter']) {
+      session.walkTo(target);
+      expect(session.switchPrompt(), target).toBe('hero-1');
+    }
+    expect(session.heroes()[1]!.walk).toBeNull();
+    session.selectHero('hero-1');
+    expect(session.switchPrompt()).toBeNull();
     session.walkTo('table-2');
     session.pause();
     expect(session.switchPrompt()).toBeNull();
@@ -63,13 +74,16 @@ describe('session walking', () => {
     expect(session.switchPrompt()).toBeNull();
   });
 
-  it('orders the active hero across zones in overview when no hero is there to switch to', () => {
-    const state = createGameState(0);
-    state.view = 'overview';
-    state.characters[0]!.cell = { x: 7, y: 4 };
-    const session = createSession(() => {}, { state });
-    session.walkTo('fridge');
-    expect(session.switchPrompt()).toBeNull();
-    expect(session.heroes().map(({ walk }) => walk?.targetId ?? null)).toEqual(['fridge', null]);
+  it('takes the offer back after a while, and tells the HUD', () => {
+    const session = createSession(() => {});
+    const shown: (string | null)[] = [];
+    session.subscribe(() => { if (shown.at(-1) !== session.switchPrompt()) shown.push(session.switchPrompt()); });
+    let now = 0;
+    session.frame(now);
+    session.walkTo('table-1');
+    for (let i = 0; i < SWITCH_PROMPT_TICKS - 1; i++) session.frame(now += 100);
+    expect(session.switchPrompt()).toBe('hero-2');
+    session.frame(now += 100);
+    expect(shown).toEqual(['hero-2', null]);
   });
 });

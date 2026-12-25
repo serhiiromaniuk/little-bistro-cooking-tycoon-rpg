@@ -6,7 +6,7 @@ import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.t
 import type { OrderEvent } from './orders.ts';
 import { ASSEMBLE_ID, assembleDish, assembleRejection, finishAssemble, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
-import type { CharacterState, GameState, HeroId, TaskMode } from './state.ts';
+import { worksAt, type CharacterState, type GameState, type HeroId, type TaskMode } from './state.ts';
 
 export type TaskEvent =
   | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
@@ -15,7 +15,7 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'daughter-writes' | 'no-board';
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board';
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -38,10 +38,10 @@ function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
 export function assignTask(state: GameState, character: CharacterState, operationId: string, targetId?: string): TaskEvent[] | TaskRejection {
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
-  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
-  if (operationId === 'board' && character.id !== 'hero-2') return 'daughter-writes';
   const stationId = targetId ?? operation.stationIds[0]!;
   if (!operation.stationIds.includes(stationId)) return 'unknown-target';
+  if (!worksAt(character.id, stationId)) return 'other-hero';
+  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
   const { task } = character;
   if (task?.operationId === operationId && task.targetId === stationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';

@@ -23,8 +23,10 @@ function advance(state: ReturnType<typeof setup>, count = 100) {
   const events: StepEvent[] = []; for (let i = 0; i < count; i++) step(state, pause, events); return events;
 }
 describe('orders', () => {
-  it.each(['hero-1', 'hero-2'])('%s takes exactly one fixed price order', hero => {
-    const state = setup(); expect(walk(state, hero).accepted).toBe(true);
+  it('only the daughter takes an order, exactly one at a fixed price', () => {
+    const state = setup();
+    expect(walk(state, 'hero-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    expect(walk(state, 'hero-2').accepted).toBe(true);
     const events = advance(state, 30);
     expect(events.filter(e => e.type === 'ORDER_TAKEN')).toHaveLength(1);
     const [order] = state.orders;
@@ -41,17 +43,9 @@ describe('orders', () => {
     const missing = createSnapshot(state, 1); missing.state.orders = []; expect(readSnapshot(missing).ok).toBe(false);
   });
   it('skips a table when the guest leaves before arrival', () => {
-    const state = setup(2); walk(state, 'hero-1'); const events = advance(state, 30);
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'table-1', reason: 'nothing-to-serve' });
+    const state = setup(2); walk(state, 'hero-2'); const events = advance(state, 30);
+    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'table-1', reason: 'nothing-to-serve' });
     expect(state.orders).toEqual([]);
-  });
-  it('lets both heroes approach and only takes the order once', () => {
-    const state = setup(); expect(walk(state, 'hero-1').accepted).toBe(true); expect(walk(state, 'hero-2').accepted).toBe(true);
-    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
-    const events = advance(state, 30);
-    expect(events.filter(e => e.type === 'ORDER_TAKEN')).toHaveLength(1);
-    expect(events.filter(e => e.type === 'ACTION_SKIPPED')).toHaveLength(1);
-    expect(state.orders).toHaveLength(1);
   });
   it('refuses once and drops an order when patience runs out', () => {
     const state = setup(); walk(state, 'hero-2'); advance(state, 30);
@@ -163,16 +157,16 @@ describe('from the door to the money', () => {
   ])('with $patience patience left a dish 3 ticks away finds the guest $phase (Q09)', ({ patience, phase }) => {
     const state = service();
     state.guests[0]!.patience = patience;
-    state.characters[0]!.cell = { x: 7, y: 1 };
-    state.characters[0]!.carrying = { ...egg };
+    state.characters[1]!.cell = { x: 7, y: 1 };
+    state.characters[1]!.carrying = { ...egg };
 
-    const events = go(state, 'hero-1', 'table-1');
+    const events = go(state, 'hero-2', 'table-1');
 
     expect(state.guests[0]!.phase).toBe(phase);
     const outcomes = events.map(event => event.type).filter(type => type === 'FOOD_SERVED' || type === 'GUEST_LEFT' || type === 'ACTION_SKIPPED');
     expect(outcomes).toEqual(phase === 'eating' ? ['FOOD_SERVED'] : ['GUEST_LEFT', 'ACTION_SKIPPED']);
     expect(state.orders).toHaveLength(phase === 'eating' ? 1 : 0);
-    expect(state.characters[0]!.carrying).toEqual(phase === 'eating' ? null : egg);
+    expect(state.characters[1]!.carrying).toEqual(phase === 'eating' ? null : egg);
   });
 
   it('keeps the food of a guest who went for the next order of that dish', () => {
@@ -185,9 +179,11 @@ describe('from the door to the money', () => {
     // The pan now covers the remaining order.
     expect(uncoveredOrders(state)).toEqual([]);
     go(state, 'hero-1', 'stove');
-    expect(send(state, 'hero-2', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
     plateUp(state, 'hero-1');
-    expect(go(state, 'hero-1', 'table-2')).toContainEqual(expect.objectContaining({ type: 'FOOD_SERVED', guestId: 'g1-2' }));
+    go(state, 'hero-1', 'pass');
+    go(state, 'hero-2', 'pass');
+    expect(go(state, 'hero-2', 'table-2')).toContainEqual(expect.objectContaining({ type: 'FOOD_SERVED', guestId: 'g1-2' }));
   });
 
   it('cooks nothing without an order, and skips on arrival if the last one has gone', () => {
@@ -202,16 +198,16 @@ describe('from the door to the money', () => {
 
   it.each([[false], [true]])('pays once for a repeated tap, reloaded before and after: %s', (reloaded) => {
     let state = service();
-    state.characters[0]!.carrying = { ...egg };
+    state.characters[1]!.carrying = { ...egg };
     takeWares(state);
-    go(state, 'hero-1', 'table-1');
+    go(state, 'hero-2', 'table-1');
     until(state, () => state.guests[0]!.phase === 'paying');
     if (reloaded) state = reload(state);
     go(state, 'hero-2', 'cash-desk');
     expect(state.cashMinor).toBe(97_000);
     if (reloaded) state = reload(state);
     expect(send(state, 'hero-2', 'cash-desk')).toEqual({ accepted: true, changed: false, events: [] });
-    go(state, 'hero-1', 'cash-desk');
+    expect(send(state, 'hero-1', 'cash-desk')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(state.cashMinor).toBe(97_000);
   });
 
@@ -242,23 +238,26 @@ describe('from the door to the money', () => {
     expect(state.characters[0]!.carrying).toEqual(egg);
   });
 
-  it('takes the oldest wanted dish from the pass, otherwise the oldest', () => {
+  it('gives the daughter the oldest wanted dish from the pass, otherwise the oldest, and the father none', () => {
     const state = service();
     state.pass = [plated(90, 'toast'), { ...egg, doneness: 80 }, { ...egg, doneness: 70 }];
     go(state, 'hero-1', 'pass');
-    expect(state.characters[0]!.carrying).toEqual({ ...egg, doneness: 80 });
+    expect(state.characters[0]!.carrying).toBeNull();
+    expect(state.pass).toHaveLength(3);
+    go(state, 'hero-2', 'pass');
+    expect(state.characters[1]!.carrying).toEqual({ ...egg, doneness: 80 });
+    dispatch(state, pause, { type: 'DISCARD_FOOD', characterId: 'hero-2' });
     state.orders = [];
-    state.characters[1]!.cell = { x: 6, y: 2 };
     go(state, 'hero-2', 'pass');
     expect(state.characters[1]!.carrying).toEqual(plated(90, 'toast'));
   });
 
   it('says why a table takes nothing from the hands', () => {
     const state = service();
-    state.characters[0]!.carrying = plated(90, 'toast');
-    expect(go(state, 'hero-1', 'table-1')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'table-1', reason: 'wrong-dish' });
+    state.characters[1]!.carrying = plated(90, 'toast');
+    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'table-1', reason: 'wrong-dish' });
     expect(go(state, 'hero-2', 'table-2')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'table-2', reason: 'nothing-to-serve' });
-    expect(state.characters[0]!.carrying).not.toBeNull();
+    expect(state.characters[1]!.carrying).not.toBeNull();
   });
 
   it('throws away what a hero holds, anywhere, once', () => {
