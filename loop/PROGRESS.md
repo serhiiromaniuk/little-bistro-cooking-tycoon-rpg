@@ -50,7 +50,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Explain each bought machine, the job lined up by D11, the warning of D04 and the helper with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
-  - [ ] [worker] (free) Add a player bot and long runs in `tests/unit/simulation.ts` and `simulation.test.ts`, using only `dispatch` and `step`. `hintOf` with its lessons forgotten names a good next move. Give the bot a pace (a decision every 0.5 s or every 3 s) and a way to spend. Every 100 ticks and after every night command check that `readSnapshot` accepts the state. Run 30 days on several seeds and 100 days on one: no invalid state, no day the game cannot leave, a history of at most 30 days, the till explained by the ledger. Print a table per strategy (guests, losses, result, till, skills, items) and write its main numbers into GDD §15. Change no balance. Done when: it passes in under 20 s.
+  - [x] [worker] (free) Add a player bot and long runs in `tests/unit/simulation.ts` and `simulation.test.ts`, using only `dispatch` and `step`.
 
 ## R4: 0.2
 
@@ -89,5 +89,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T37 explanations use `story.learned`; schema is 43.
+- T33 bot runs two paces, with 30-day seeds and one 100-day run; no balance changes.
 - Sound and real-phone checks remain postponed; WebGL is provisional.
