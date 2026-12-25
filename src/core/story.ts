@@ -7,6 +7,7 @@ import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
 import { CONTAINERS_ID, goodOn } from './stock.ts';
+import { BREAK_ID, breakLeftTicks, isSpent, shiftAllowed } from './shift.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { staff } from '../content/staff.ts';
@@ -51,6 +52,8 @@ const work = (hero: CharacterState, targetId: string, operationId: string): Move
 
 /** A hero on the way somewhere or at work is left to finish. */
 const idle = (hero: CharacterState) => !hero.task && !hero.walk?.targetId;
+/** Лев at rest is asked nothing. */
+const cookOf = (state: GameState) => breakLeftTicks(state) ? null : heroOf(state, 'hero-1');
 
 /** A station somebody is heading to or working at is already seen to. */
 const free = (state: GameState, targetId: string) => !ownerOf(state, targetId);
@@ -100,7 +103,8 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   load: state => {
-    const cook = heroOf(state, 'hero-1');
+    const cook = cookOf(state);
+    if (!cook) return null;
     if (!idle(cook)) return null;
     const slots = stoveSlots(state.items).filter(slot => free(state, slot));
     const empty = slots.find(slot => !state.stations[slot]);
@@ -117,12 +121,14 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   chop: state => {
-    const cook = heroOf(state, 'hero-1');
+    const cook = cookOf(state);
+    if (!cook) return null;
     return idle(cook) && free(state, 'cutting-board') && !chopRejection(state, cook) ? work(cook, 'cutting-board', 'chop') : null;
   },
 
   take: state => {
-    const cook = heroOf(state, 'hero-1');
+    const cook = cookOf(state);
+    if (!cook) return null;
     if (!idle(cook)) return null;
     // Food that goes on next is swapped for the dish, when no other burner is free for it.
     if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || stoveSlots(state.items).some(slot => !state.stations[slot]))) return null;
@@ -136,12 +142,14 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   plate: state => {
-    const cook = heroOf(state, 'hero-1');
+    const cook = cookOf(state);
+    if (!cook) return null;
     return free(state, 'counter') && idle(cook) && cook.carrying && nextStep(cook.carrying) === 'plate' && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },
 
   pass: state => {
-    const cook = heroOf(state, 'hero-1');
+    const cook = cookOf(state);
+    if (!cook) return null;
     return idle(cook) && cook.carrying && isPlated(cook.carrying) && free(state, PASS_ID) && !useRejection(state, cook, PASS_ID) ? walk(cook, PASS_ID) : null;
   },
 
@@ -165,7 +173,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
       && state.guests.some(guest => guest.id === order.guestId && guest.phase === 'waiting-food'));
     // What the hall can still serve off the pass makes room, unless the stuck one is who serves.
     const clears = state.pass.some(food => waited(food.dishId));
-    const hero = state.characters.find(hero => idle(hero) && hero.carrying && isPlated(hero.carrying) && !waited(hero.carrying.dishId)
+    const hero = state.characters.find(hero => (hero.id !== 'hero-1' || cookOf(state)) && idle(hero) && hero.carrying && isPlated(hero.carrying) && !waited(hero.carrying.dishId)
       && (heroRoles[hero.id].zone === 'dining' || !clears));
     return hero ? { characterId: hero.id, targetId: null, operationId: null } : null;
   },
@@ -182,8 +190,9 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   wash: state => {
-    const cook = heroOf(state, 'hero-1');
-    return hasDirtyWare(state) && idle(cook) && free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
+    const cook = cookOf(state);
+    if (!cook) return null;
+    return !isSpent(state) && hasDirtyWare(state) && idle(cook) && free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
   },
 };
 
@@ -220,10 +229,13 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['machine-queue', state.items.includes('e-queue')],
     ['queued-job', state.skills.includes('D11') && state.characters.some(hero => hero.id === 'hero-2' && !!hero.task)],
     ['delay-warning', orderTickets(state).some(ticket => ticket.warning === 'offer')],
+    ['spent', isSpent(state)],
+    ['break', state.skills.includes(BREAK_ID) && state.phase === 'service' && state.breakTick === null],
     ['early-close', state.skills.includes('D05') && state.phase === 'service'],
     ['helper', state.staff.length > 0],
     ['prices', state.phase === 'night'],
     ['rating', state.phase === 'night'],
+    ['shift-length', state.phase === 'night' && shiftAllowed(state, 8)],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }
@@ -257,7 +269,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff';
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift';
 export interface Choice {
   tab: NightTab;
   label: string;

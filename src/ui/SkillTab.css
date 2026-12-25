@@ -39,5 +39,6 @@
 .skill-mark, .skill-canvas .skill-node .skill-mark { position: static; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .skill-details { color: #3e3126; background: #f6e9c9; border: 3px solid #745039; font-size: .85rem; }
 .skill-details h3 { color: #354c35; }
+.skill-toll { display: block; font-size: .85em; font-weight: 400; }
 .skill-legend { display: grid; gap: .25rem; margin-top: .5rem; }
 .skill-legend span { display: flex; align-items: center; gap: .35rem; }

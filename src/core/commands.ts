@@ -11,6 +11,7 @@ import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
+import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
 import { dismissWorker, hireWorker, setShift, type StaffEvent, type StaffRejection } from './staff.ts';
 import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
@@ -54,6 +55,10 @@ export type Command =
   | { type: 'DISMISS_WORKER'; workerId: string }
   /** Whether a hired worker is on the next shift. */
   | { type: 'SET_SHIFT'; workerId: string; works: boolean }
+  /** The length of the days that follow, chosen at night. */
+  | { type: 'SET_SHIFT_HOURS'; hours: number }
+  /** F11: Лев's one break of the shift. */
+  | { type: 'TAKE_BREAK' }
   | { type: 'OPEN_BISTRO' }
   /** D05: «Повна посадка» on or off. */
   | { type: 'SET_SEATING'; stopped: boolean }
@@ -83,7 +88,7 @@ export type DomainEvent =
   | { type: 'DISHWASHER_STARTED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | SkillEvent | TaskEvent | ShiftEvent
+  | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
   | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
@@ -96,10 +101,12 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | ShiftRejection | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
+  | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
+/** Лев takes no work while he rests. */
+const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
@@ -140,6 +147,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (!isTimedPhase(state.phase)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
+      if (resting(state, character.id)) return rejected('on-break');
       // The walk to a station is the tap on it, so a tap that could do nothing moves nobody.
       const unusable = useRejection(state, character, command.targetId);
       if (unusable) return rejected(unusable);
@@ -249,6 +257,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if ((command.type === 'ASSIGN_TASK' || command.type === 'PREP' || command.type === 'QUEUE_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
+      if ((command.type === 'ASSIGN_TASK' || command.type === 'PREP') && resting(state, character.id)) return rejected('on-break');
       if (command.type !== 'ASSIGN_TASK' && command.type !== 'PREP' && command.type !== 'QUEUE_TASK' && !character.task) return rejected('no-task');
       const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
         : command.type === 'PREP' ? assignPrep(state, character, command.dishId, command.portions)
@@ -266,6 +275,16 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
       return startDishwasher(state) ? accepted([{ type: 'DISHWASHER_STARTED' }]) : rejected('dishwasher-unavailable');
+    }
+    case 'SET_SHIFT_HOURS': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setShiftHours(state, command.hours);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'TAKE_BREAK': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = takeBreak(state);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'OPEN_BISTRO': {
       if (isPaused(pause)) return rejected('paused');

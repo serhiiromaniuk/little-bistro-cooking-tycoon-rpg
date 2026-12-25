@@ -2,6 +2,7 @@
 import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
+import type { ShiftHours } from './shift.ts';
 import type { WorkerJob } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
@@ -157,6 +158,12 @@ export interface GameState {
   seatingStopped: boolean;
   /** Ticks of service played when today was closed early (D05); null when it was not. */
   earlyCloseTicks: number | null;
+  /** The length of the days after the first, as chosen at night (T26). */
+  shiftHours: ShiftHours;
+  /** Tick at which Лев began today's break (F11); null when he has had none. */
+  breakTick: number | null;
+  /** Shifts in which he had a break, which F12 waits for. */
+  breaks: number;
   guests: Guest[];
   orders: Order[];
   /** Food on the pass, oldest first. */
@@ -225,6 +232,9 @@ export function createGameState(seed: number): GameState {
     arrivals: [],
     seatingStopped: false,
     earlyCloseTicks: null,
+    shiftHours: 6,
+    breakTick: null,
+    breaks: 0,
     guests: [],
     orders: [],
     pass: [],

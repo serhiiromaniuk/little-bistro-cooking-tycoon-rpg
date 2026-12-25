@@ -4,6 +4,7 @@ import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { cancelWalk, paths, TICKS_PER_CELL } from './movement.ts';
 import { demandOffsets } from './demand.ts';
+import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
 import { observe } from './book.ts';
 import type { GrowthEvent } from './growth.ts';
@@ -49,8 +50,13 @@ export function fullPatience(type: GuestTypeId, day: number): number {
   return guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (day === 1 ? 1.5 : 1);
 }
 
+/** When the guests of a day this long are expected, after Day 1 (TR §3.3 «T16 day»). */
+export function demandPlan({ reputation, menu }: Pick<GameState, 'reputation' | 'menu'>, duration: number): number[] {
+  return demandOffsets(reputation / 100, menu.length, Object.keys(startLayout.guestCells.seats).length, duration);
+}
+
 export function planDay(state: GameState): void {
-  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandOffsets(state.reputation / 100, state.menu.length, Object.keys(startLayout.guestCells.seats).length, 7200);
+  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandPlan(state, serviceTicks(state));
   let previous = 0;
   state.arrivals = offsets.map((offset, i) => {
     const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));

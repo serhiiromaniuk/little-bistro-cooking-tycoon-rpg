@@ -1,0 +1,295 @@
+// The length of the day and Лев's budget in it (TR §3.3 «T26 shifts»).
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { createSession } from '../../src/app/session';
+import { clockMinutes, step, type StepEvent } from '../../src/core/clock';
+import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { flow } from '../../src/core/demand';
+import { demandPlan, planDay } from '../../src/core/guests';
+import { createPauseController } from '../../src/core/pause';
+import { budgetLeftTicks, isSpent, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
+import { createGameState, type GameState } from '../../src/core/state';
+import { explanationOf, hintOf } from '../../src/core/story';
+import { lessons } from '../../src/content/story';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { ShiftTab } from '../../src/ui/ShiftTab';
+import { toll } from '../../src/ui/SkillTab';
+import { findSkill } from '../../src/content/skills';
+import { awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
+
+const pause = createPauseController();
+const HOUR = 1200;
+
+/** A save and a load; the loaded state must be the saved one. */
+function reload(state: GameState): GameState {
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  if (!result.ok) throw Error(`${result.reason} at tick ${state.tick} in ${state.phase}`);
+  expect(result.snapshot.state).toEqual(state);
+  return result.snapshot.state;
+}
+
+function run(state: GameState, until: (state: GameState) => boolean): StepEvent[] {
+  const events: StepEvent[] = [];
+  for (let i = 0; i < 15_000 && !until(state); i++) expect(step(state, pause, events)).toBe(true);
+  expect(until(state)).toBe(true);
+  return events;
+}
+
+/** The command's refusal, or null once it is taken. */
+function order(state: GameState, command: Command): string | null {
+  const result = dispatch(state, pause, command);
+  return result.accepted ? null : result.reason;
+}
+
+const stove: Command = { type: 'WALK', characterId: 'hero-1', targetId: 'stove' };
+const wash: Command = { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' };
+const assemble: Command = { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' };
+const skipped = (events: readonly (StepEvent | DomainEvent)[]) => events.flatMap(event => event.type === 'ACTION_SKIPPED' ? [event.reason] : []);
+
+/** Day 5 in service on an eight-hour shift, this far into it, with F11 and F12 learned. */
+function longDay(elapsed: number): GameState {
+  const state = createGameState(1);
+  Object.assign(state, { day: 5, phase: 'service', tick: elapsed, shiftHours: 8, breaks: 3, skills: ['F11', 'F12'] });
+  return state;
+}
+
+describe('the length of the day', () => {
+  it.each([[4, 4800, 13], [6, 7200, 15], [8, 9600, 17], [10, 12_000, 19]] as const)('closes a %i-hour shift after %i ticks, at %i:00', (hours, ticks, closes) => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 5, shiftHours: hours, breaks: 3, skills: ['F11', 'F12', 'F13'] });
+    expect(serviceTicks(state)).toBe(ticks);
+    dispatch(state, pause, { type: 'OPEN_BISTRO' });
+    expect(state.arrivals).toHaveLength(demandPlan(state, ticks).length);
+    // The last one may be a little late, as any guest.
+    expect(state.arrivals.at(-1)!.tick).toBeLessThan(ticks + 200);
+    // With somebody waiting, closing has a clock to show.
+    state.arrivals = [];
+    awaitEggs(state);
+    state.tick = ticks - 1;
+    expect(clockMinutes(state)).toBe(closes * 60 - 1);
+    step(state, pause);
+    expect(state.phase).toBe('closing');
+    expect(clockMinutes(reload(state))).toBe(closes * 60);
+  });
+
+  it('keeps Day 1 at its five hours, whatever is chosen', () => {
+    const state = createGameState(1);
+    Object.assign(state, { shiftHours: 4 });
+    expect(serviceTicks(state)).toBe(5 * HOUR);
+  });
+
+  it('brings the guests of the evening wave to a long day', () => {
+    const offsets = demandPlan(createGameState(1), 10 * HOUR);
+    const between = (from: number, to: number) => offsets.filter(tick => tick > from * HOUR && tick <= to * HOUR).length;
+    // 18:00–19:00 against 16:00–18:00: twice the flow in half the time.
+    expect(flow(65, 3, 2, 18 * 60)).toBe(2 * flow(65, 3, 2, 17 * 60));
+    expect(between(9, 10)).toBeGreaterThan(between(8, 9));
+    expect(offsets.slice(0, demandPlan(createGameState(1), 6 * HOUR).length)).toEqual(demandPlan(createGameState(1), 6 * HOUR));
+  });
+
+  it('is chosen at night from what Лев can last, the break counted', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 4, phase: 'night' });
+    const choose = (hours: number) => order(state, { type: 'SET_SHIFT_HOURS', hours });
+    expect([4, 8, 10, 5].map(choose)).toEqual([null, 'shift-too-long', 'shift-too-long', 'unknown-shift']);
+    state.skills = ['F11'];
+    expect(choose(8)).toBe('shift-too-long');
+    Object.assign(state, { skills: ['F11', 'F12'], breaks: 3 });
+    expect([8, 10].map(choose)).toEqual([null, 'shift-too-long']);
+    state.skills.push('F13');
+    expect(choose(10)).toBeNull();
+    expect(reload(state).shiftHours).toBe(10);
+    expect(order({ ...state, phase: 'service' }, { type: 'SET_SHIFT_HOURS', hours: 4 })).toBe('wrong-phase');
+  });
+
+  it('falls to the longest allowed while the chosen one is out of reach', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 4, phase: 'night', shiftHours: 10 as ShiftHours });
+    expect(shiftOf(state)).toBe(6);
+    Object.assign(state, { skills: ['F11', 'F12'], breaks: 3 });
+    expect(serviceTicks(reload(state))).toBe(8 * HOUR);
+    const data = { ...createGameState(1), day: 4, shiftHours: 10 as const, skills: ['F11', 'F12'], pending: false };
+    const html = renderToStaticMarkup(createElement(ShiftTab, { data: data as never, session: {} as never }));
+    expect(html).toContain('Обрано 10 год, але зараз Лев стільки не витягне: зміна триватиме 8 год.');
+    expect(html).toContain('Потрібна навичка «Здоровий темп».');
+    expect(html).toContain('Лев відпрацює о 16:00, з перервою — о 16:45.');
+  });
+});
+
+describe('Лев’s budget', () => {
+  it('leaves a six-hour day as it was, to its last tick', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 2, phase: 'service', tick: 6 * HOUR - 1 });
+    awaitEggs(state);
+    expect(isSpent(state)).toBe(false);
+    expect(order(state, stove)).toBeNull();
+  });
+
+  it('lets what is begun be finished and passed, and begins nothing new', () => {
+    const state = longDay(7 * HOUR - 20);
+    awaitToast(state);
+    state.wares.cup = { clean: 1, dirty: 1 };
+    state.wares.plate = { clean: 6, dirty: 0 };
+    expect(order(state, assemble)).toBeNull();
+    // The budget runs out with the toast half assembled.
+    run(state, isSpent);
+    expect(state.characters[0]!.task).toMatchObject({ operationId: 'assemble' });
+    const cook = state.characters[0]!;
+    const loaded = reload(state);
+    run(loaded, ({ characters }) => !characters[0]!.task);
+    expect(loaded.characters[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 1 });
+    expect(order(loaded, stove)).toBeNull();
+    run(loaded, ({ characters, stations }) => !characters[0]!.walk && stations.stove !== null);
+    run(loaded, current => order(structuredClone(current), stove) === null);
+    expect(order(loaded, stove)).toBeNull();
+    run(loaded, ({ characters }) => characters[0]!.carrying !== null);
+    expect(order(loaded, assemble)).toBeNull();
+    run(loaded, ({ characters }) => characters[0]!.carrying?.platedTick !== null && !characters[0]!.task);
+    expect(order(loaded, { type: 'WALK', characterId: 'hero-1', targetId: 'pass' })).toBeNull();
+    run(loaded, ({ pass }) => pass.length === 1);
+    expect(isSpent(reload(loaded))).toBe(true);
+    expect(cook.id).toBe('hero-1');
+  });
+
+  it('refuses a new dish, the dishes and a prep, and takes them again in closing', () => {
+    const state = longDay(7 * HOUR);
+    awaitEggs(state);
+    state.wares.plate = { clean: 4, dirty: 2 };
+    Object.assign(state, { items: ['containers'], menu: ['tea', 'fried-eggs', 'salad', 'omelette'] });
+    expect(order(state, stove)).toBe('spent');
+    expect(order(state, wash)).toBe('spent');
+    awaitToast(state);
+    expect(order(state, assemble)).toBe('spent');
+    expect(order(state, { type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 })).toBe('spent');
+    expect(state.characters[0]).toMatchObject({ walk: null, task: null });
+    state.story.learned = [];
+    expect(hintOf(state)?.characterId).not.toBe('hero-1');
+    state.story.learned = ['containers', ...lessons.map(({ id }) => id)];
+    expect(explanationOf(state)).toBe('spent');
+    state.tick = 8 * HOUR - 1;
+    step(state, pause);
+    expect(state.phase).toBe('closing');
+    expect(order(state, stove)).toBeNull();
+  });
+
+  it('judges a walk for a new dish or to the sink on arrival', () => {
+    for (const [command, station] of [[stove, 'stove'], [wash, 'sink']] as const) {
+      const state = longDay(7 * HOUR - 2);
+      awaitEggs(state);
+      state.wares.plate = { clean: 4, dirty: 2 };
+      expect(order(state, command)).toBeNull();
+      const events = run(state, ({ characters }) => !characters[0]!.walk && !characters[0]!.task);
+      expect(skipped(events), station).toEqual(['spent']);
+      expect(state.stations.stove).toBeNull();
+    }
+  });
+});
+
+describe('the break (F11)', () => {
+  it('rests Лев once a shift, across a reload, while the pan goes on heating', () => {
+    const state = longDay(2 * HOUR);
+    awaitEggs(state, 2);
+    state.breaks = 0;
+    state.skills = ['F11'];
+    state.stations.stove = pan(state.tick);
+    const before = budgetLeftTicks(state);
+    expect(order(state, { type: 'TAKE_BREAK' })).toBeNull();
+    expect(state.breaks).toBe(1);
+    expect(budgetLeftTicks(state)).toBe(before + 900);
+    for (const command of [stove, wash, assemble, { type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 1 } as const]) {
+      expect(order(state, command)).toBe('on-break');
+    }
+    expect(order(state, { type: 'TAKE_BREAK' })).toBe('break-taken');
+    expect(order(state, { type: 'WALK', characterId: 'hero-2', targetId: 'entrance' })).toBeNull();
+
+    const loaded = reload(state);
+    run(loaded, ({ tick }) => tick === 2 * HOUR + 299);
+    expect(order(loaded, stove)).toBe('on-break');
+    step(loaded, pause);
+    // The eggs were heating all along.
+    expect(order(loaded, stove)).toBeNull();
+    expect(order(loaded, { type: 'TAKE_BREAK' })).toBe('break-taken');
+
+    // Another day, another break.
+    loaded.tick = loaded.phaseStartTick + 6 * HOUR;
+    loaded.guests = [];
+    loaded.orders = [];
+    run(loaded, ({ phase }) => phase === 'evening');
+    order(loaded, { type: 'GO_TO_NIGHT' });
+    order(loaded, { type: 'START_NEXT_DAY' });
+    expect(reload(loaded)).toMatchObject({ breakTick: null, breaks: 1 });
+    expect(order(loaded, { type: 'TAKE_BREAK' })).toBe('wrong-phase');
+    order(loaded, { type: 'OPEN_BISTRO' });
+    expect(order(loaded, { type: 'TAKE_BREAK' })).toBeNull();
+    expect(loaded.breaks).toBe(2);
+  });
+
+  it('gives its 45 minutes from the moment he sits down when the budget is already gone', () => {
+    const state = longDay(7 * HOUR + 300);
+    expect(isSpent(state)).toBe(true);
+    order(state, { type: 'TAKE_BREAK' });
+    expect(budgetLeftTicks(state)).toBe(900);
+    expect(isSpent(state)).toBe(false);
+  });
+
+  it('gives an hour with F13', () => {
+    const state = longDay(HOUR);
+    state.skills.push('F13');
+    const before = budgetLeftTicks(state);
+    order(state, { type: 'TAKE_BREAK' });
+    expect(budgetLeftTicks(state)).toBe(before + HOUR);
+  });
+
+  it('waits for empty hands of work and for F11', () => {
+    const state = longDay(HOUR);
+    state.breaks = 3;
+    awaitEggs(state);
+    order(state, stove);
+    expect(order(state, { type: 'TAKE_BREAK' })).toBe('hero-busy');
+    expect(order({ ...state, skills: [] }, { type: 'TAKE_BREAK' })).toBe('skill-locked');
+  });
+
+  it('shows on the portrait, and only where the budget can matter', () => {
+    const cook = (state: GameState) => JSON.parse(createSession(() => {}, { state }).cookSnapshot()) as unknown;
+    const six = createGameState(1);
+    Object.assign(six, { day: 2, phase: 'service' });
+    expect(cook(six)).toBeNull();
+    expect(cook(longDay(HOUR))).toEqual({ left: 360, resting: 0, offer: true, busy: false });
+    const rested = longDay(HOUR);
+    order(rested, { type: 'TAKE_BREAK' });
+    expect(cook(rested)).toEqual({ left: 405, resting: 15, offer: false, busy: false });
+    const food = longDay(7 * HOUR);
+    food.characters[1]!.carrying = plated();
+    takeWares(food);
+    expect(cook(food)).toMatchObject({ left: 0 });
+  });
+});
+
+describe('F12', () => {
+  it('asks for three shifts with a break and 500 ₴, paid once as equipment', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 4, phase: 'night', skills: ['F11'], breaks: 2, cashMinor: 40_000, ledger: { openingMinor: 40_000, entries: [] } });
+    state.growth['hero-1'] = { level: 4, xp: 0, sp: 2, today: 0 };
+    const learn = () => order(state, { type: 'ALLOCATE_SKILL', skillId: 'F12' });
+    expect(toll(findSkill('F12')!, state.skills, state.breaks)).toBe('500 ₴ · перерв 2/3');
+    expect(learn()).toBe('skill-locked');
+    state.breaks = 3;
+    expect(learn()).toBe('not-enough-money');
+    expect(state).toMatchObject({ skills: ['F11'], cashMinor: 40_000 });
+    Object.assign(state, { cashMinor: 60_000, ledger: { openingMinor: 60_000, entries: [] } });
+    expect(learn()).toBeNull();
+    expect(state.cashMinor).toBe(10_000);
+    expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: 50_000, entityId: 'F12' }]);
+    expect(reload(state).skills).toEqual(['F11', 'F12']);
+    expect(learn()).toBe('already-owned');
+    expect(readSnapshot(createSnapshot({ ...state, breaks: 2 }, 1)).ok).toBe(false);
+  });
+});
+
+it('keeps the chosen length for the day that is played', () => {
+  const state = createGameState(1);
+  Object.assign(state, { day: 2, shiftHours: 4 });
+  planDay(state);
+  expect(state.arrivals.at(-1)!.tick).toBeLessThan(4 * HOUR + 200);
+});

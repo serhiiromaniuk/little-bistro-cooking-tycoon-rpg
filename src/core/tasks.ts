@@ -8,6 +8,7 @@ import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
+import { isSpent } from './shift.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
 
 export type TaskEvent =
@@ -20,7 +21,7 @@ export type TaskEvent =
 
 export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
+export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
 /** What can be lined up behind another task: clearing a table and writing the board. */
@@ -67,6 +68,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const { task } = character;
   if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
+  if (operationId === 'wash' && isSpent(state)) return 'spent';
   if (operationId === 'clear') {
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
     // A walk to a table reserves nothing, but two heroes cannot clear one.
@@ -92,7 +94,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
     const reason = chopRejection(state, character);
     if (!reason) dishId = firstWanted(state, 'chop')!;
-    else if (firstWanted(state, 'chop') || reason === 'no-stock') return reason;
+    else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
   }
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== stationId) {
@@ -221,6 +223,10 @@ export function followFocus(state: GameState): TaskEvent[] {
 function arrive(state: GameState, character: CharacterState): OrderEvent | null {
   const task = character.task!;
   task.stage = 'working';
+  if (task.operationId === 'wash' && isSpent(state)) {
+    character.task = null;
+    return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason: 'spent' };
+  }
   if (task.dishId === null) return null;
   const chops = task.operationId === CHOP_ID;
   // Its own dish would otherwise count as already being made.

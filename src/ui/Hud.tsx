@@ -5,7 +5,7 @@ import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
 import { START_REPUTATION } from '../core/reviews';
 import { PASS_PLACES, type HeroId, type QueuedTask } from '../core/state';
-import type { Kitchen, Queue } from '../app/session';
+import type { CookState, Kitchen, Queue } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
 import { OrderTickets } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
@@ -20,7 +20,15 @@ const job = ({ operationId, targetId }: QueuedTask) => {
   return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : { short: table, full: `прибрати ${table}` };
 };
 
-export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, prep = null, shift = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
+/** What is left of Лев's budget, or of his break: short beside his name, in full for a screen reader. */
+const strengthText = ({ left, resting }: CookState) => {
+  if (resting) return { short: `☕ ${resting} хв`, full: `перерва ще ${resting} хв` };
+  if (left === null) return null;
+  const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return { short: `⏳ ${time}`, full: left ? `сил лишилося на ${time}` : 'відпрацював своє' };
+};
+
+export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
@@ -38,8 +46,10 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
       const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
       const held = kitchen.hands[index] ? findDish(kitchen.hands[index])!.name : null;
       const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? ready;
+      const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}`}>{hero.name}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small></button>
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}`}>{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small></button>
+        {id === 'hero-1' && cook?.offer && <button type="button" className="break" disabled={paused || cook.busy} onClick={takeBreak}>Перерва</button>}
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
       </div>;
     })}<button type="button" onClick={toggleOverview} aria-pressed={overview}>Огляд</button>

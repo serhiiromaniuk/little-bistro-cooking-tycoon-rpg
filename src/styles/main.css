@@ -48,6 +48,9 @@ button:disabled { opacity: .6; cursor: default; }
 .hud .queue-button.queued { border-style: solid; }
 .hero { display: flex; gap: .25rem; }
 .hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
+.hud .hero .break { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }
+.hero-strength { font-size: .75rem; color: #d6f3c8; white-space: nowrap; }
+.hero-strength[data-spent] { color: #ffb4a2; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
 .open-bistro { margin-right: 6rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
@@ -221,11 +224,16 @@ p.prep-count { justify-content: center; }
 .night-title button { margin: 0; min-width: 0; }
 /* Keep the morning transition clear of the opening button underneath it on a second tap. */
 .night-title > button { margin-right: 8rem; }
-.night-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .4rem; }
+.night-tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin-top: .4rem; }
 /* Six tabs keep to one row down to 667x320. */
-.strategy-content .night-tabs button { padding-inline: .5rem; }
+.strategy-content .night-tabs button { padding-inline: .3rem; }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
 .night-panel { margin-top: .5rem; }
+.shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+.shift-option { display: flex; flex-direction: column; gap: .2rem; }
+.night-content .shift-option p { margin: 0; font-size: .85rem; line-height: 1.25; }
+.night-content .shift-option button { margin: auto 0 0; min-width: 0; }
+.night-content .shift-option button[aria-pressed="true"] { outline: 2px solid #efc997; }
 .night-spending { margin-top: .5rem; border: 1px solid #586463; border-radius: .5rem; padding: 0 .6rem; font-size: .85rem; }
 .night-loan { display: flex; align-items: center; gap: .6rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .25rem .25rem .25rem .6rem; font-size: .8rem; line-height: 1.25; }
 .night-loan p { flex: 1; margin: 0; }

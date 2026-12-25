@@ -1,5 +1,6 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
 import { advanceDishwasher } from './wares.ts';
+import { serviceTicks } from './shift.ts';
 import { beginClosing, beginEvening, CLOSING_TICKS, countEvents, lastCall, type DayEvent } from './day.ts';
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
@@ -18,11 +19,6 @@ export const TICK_MS = 100;
 export const GAME_SECONDS_PER_TICK = 3;
 export const TICKS_PER_GAME_MINUTE = 20;
 export const MORNING_TICKS = 600;
-
-/** Day 1 is shorter (TR §3.3 «T16 day»). */
-export function serviceTicks(day: number): number {
-  return day === 1 ? 6000 : 7200;
-}
 
 /** What can happen during a tick. */
 export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent | GrowthEvent | StaffEvent;
@@ -44,12 +40,12 @@ export function ticksToGameMinutes(ticks: number): number {
 }
 
 /** Display time is tied to the phase, including when service starts early. */
-export function clockMinutes(state: Pick<GameState, 'day' | 'phase' | 'tick' | 'phaseStartTick' | 'earlyCloseTicks'>): number | null {
+export function clockMinutes(state: Pick<GameState, 'day' | 'phase' | 'tick' | 'phaseStartTick' | 'earlyCloseTicks' | 'skills' | 'shiftHours'>): number | null {
   const elapsed = ticksToGameMinutes(state.tick - state.phaseStartTick);
   if (state.phase === 'morning') return 8 * 60 + 30 + elapsed;
   if (state.phase === 'service') return 9 * 60 + elapsed;
   // Closing goes on from where service ended, early or on time.
-  if (state.phase === 'closing') return 9 * 60 + ticksToGameMinutes(state.earlyCloseTicks ?? serviceTicks(state.day)) + elapsed;
+  if (state.phase === 'closing') return 9 * 60 + ticksToGameMinutes(state.earlyCloseTicks ?? serviceTicks(state)) + elapsed;
   return null;
 }
 
@@ -70,7 +66,7 @@ export function openBistro(state: GameState): boolean {
 function advancePhase(state: GameState, events: StepEvent[]): void {
   const elapsed = () => state.tick - state.phaseStartTick;
   if (state.phase === 'morning' && elapsed() >= MORNING_TICKS) openBistro(state);
-  if (state.phase === 'service' && elapsed() >= serviceTicks(state.day)) beginClosing(state, events);
+  if (state.phase === 'service' && elapsed() >= serviceTicks(state)) beginClosing(state, events);
   if (state.phase !== 'closing') return;
   if (elapsed() >= CLOSING_TICKS) lastCall(state, events);
   if (!state.guests.length) beginEvening(state, events);

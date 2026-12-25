@@ -1,7 +1,8 @@
 import './SkillTab.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { heroRoles } from '../content/heroes';
-import { findSkill, skills, type Skill } from '../content/skills';
+import { BREAKS_NEEDED, findSkill, skills, type Skill } from '../content/skills';
+import { money } from '../content/money';
 import type { Session } from '../app/session';
 import type { HeroId } from '../core/state';
 import type { NightData } from './NightScreen';
@@ -19,9 +20,17 @@ const rows = Math.max(...skills.map(skill => skill.position.y)) + 1;
 const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 1.5) * CELL.width, y: (y + 0.5) * CELL.height });
 
 export type SkillState = 'owned' | 'available' | 'locked';
-/** `wroteOff` is whether anything was ever written off, which F07 waits for. */
-export const skillState = (skill: Skill, owned: readonly string[], wroteOff: boolean): SkillState => owned.includes(skill.id) ? 'owned'
-  : skill.prerequisites.every(id => owned.includes(id)) && (skill.unlock !== 'write-off' || wroteOff) ? 'available' : 'locked';
+/** What of the run a skill may wait for: a write-off for F07, shifts with a break for F12. */
+export type Unlocks = Pick<NightData, 'wroteOff' | 'breaks'>;
+const unlocked = ({ unlock }: Skill, { wroteOff, breaks }: Unlocks) =>
+  unlock === 'write-off' ? wroteOff : unlock === 'breaks' ? breaks >= BREAKS_NEEDED : true;
+export const skillState = (skill: Skill, owned: readonly string[], unlocks: Unlocks): SkillState => owned.includes(skill.id) ? 'owned'
+  : skill.prerequisites.every(id => owned.includes(id)) && unlocked(skill, unlocks) ? 'available' : 'locked';
+/** What the map says on the node itself of a skill that asks for more than SP. */
+export function toll(skill: Skill, owned: readonly string[], breaks: number): string {
+  if (owned.includes(skill.id)) return '';
+  return [skill.costMinor && money(skill.costMinor), skill.unlock === 'breaks' && `перерв ${Math.min(breaks, BREAKS_NEEDED)}/${BREAKS_NEEDED}`].filter(Boolean).join(' · ');
+}
 function StateMark({ state }: { state: SkillState }) {
   return <svg className="skill-mark" viewBox="0 0 24 24" aria-hidden="true">
     {state === 'owned' ? <><circle cx="12" cy="12" r="10" /><path d="m7 12 3 3 7-7" /></>
@@ -32,18 +41,20 @@ function StateMark({ state }: { state: SkillState }) {
 const states: Record<SkillState, string> = { owned: 'вивчено', available: 'доступно', locked: 'замкнено' };
 
 /** Why the skill cannot be taken yet, one line for each reason. */
-export function missing(skill: Skill, owned: readonly string[], sp: number, wroteOff: boolean): string[] {
+export function missing(skill: Skill, owned: readonly string[], sp: number, { wroteOff, breaks }: Unlocks, cash: number): string[] {
   if (owned.includes(skill.id)) return [];
   const lines = skill.prerequisites.filter(id => !owned.includes(id)).map(id => `Спершу вивчи «${findSkill(id)!.name}».`);
   if (skill.unlock === 'write-off' && !wroteOff) lines.push('Відкриється після першого списання продуктів або страви.');
+  if (skill.unlock === 'breaks' && breaks < BREAKS_NEEDED) lines.push(`Потрібні ${BREAKS_NEEDED} зміни з перервою, було: ${breaks}.`);
+  if (skill.costMinor && cash < skill.costMinor) lines.push(`Ще бракує ${money(skill.costMinor - cash)}.`);
   if (sp < skill.costSp) lines.push(`Бракує очок навичок: ${skill.costSp - sp}. Нове очко дає новий рівень.`);
   return lines;
 }
 
-export function SkillDetails({ skill, data, hinted, learn, close }: { skill: Skill; data: NightData; hinted: boolean; learn: () => void; close: () => void }) {
+export function SkillDetails({ skill, data, cash, hinted, learn, close }: { skill: Skill; data: NightData; cash: number; hinted: boolean; learn: () => void; close: () => void }) {
   const { name } = heroRoles[skill.owner];
-  const state = skillState(skill, data.skills, data.wroteOff);
-  const lacks = missing(skill, data.skills, data.sp[skill.owner], data.wroteOff);
+  const state = skillState(skill, data.skills, data);
+  const lacks = missing(skill, data.skills, data.sp[skill.owner], data, cash);
   // The buttons stay at the top, where they are whatever the length of the text below.
   return <aside className="skill-details" aria-label={skill.name}>
     <div className="skill-actions">
@@ -55,13 +66,14 @@ export function SkillDetails({ skill, data, hinted, learn, close }: { skill: Ski
       <h3>{skill.name}</h3>
       <p>{skill.text}</p>
       <p>{name} · ціна в очках навичок: {skill.costSp} · є: {data.sp[skill.owner]}</p>
+      {skill.costMinor !== undefined && <p>І ще {money(skill.costMinor)} з каси.</p>}
       {state === 'owned' ? <p><strong>✓ Вивчено</strong></p> : lacks.map(line => <p key={line}><strong>{line}</strong></p>)}
     </div>
   </aside>;
 }
 
 /** `open` is the node whose details show at the start. */
-export function SkillTab({ data, session, hinted, open = null }: { data: NightData; session: Session; hinted: string | null; open?: string | null }) {
+export function SkillTab({ data, cash, session, hinted, open = null }: { data: NightData; cash: number; session: Session; hinted: string | null; open?: string | null }) {
   const [zoom, setZoom] = useState(1);
   const [selected, setSelected] = useState<string | null>(open);
   const map = useRef<HTMLDivElement>(null);
@@ -88,10 +100,10 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
         {(Object.keys(starts) as HeroId[]).map(id => { const { x, y } = at(starts[id]); const size = NODE.height * scale * 1.2; return <div className="skill-start" key={id} style={{ left: x, top: y, width: size, height: size, ...font }}>
           {heroRoles[id].name}<small>очок: {data.sp[id]}</small>
         </div>; })}
-        {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data.wroteOff); return <button type="button" className="skill-node" key={node.id}
+        {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
-          aria-label={`${node.name}, ${states[state]}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
-          <StateMark state={state} /><span>{node.name}</span>
+          aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
+          <StateMark state={state} /><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>
         </button>; })}
       </div>
     </div>
@@ -99,7 +111,7 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
       <button type="button" aria-label="Збільшити" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>+</button>
       <button type="button" aria-label="Зменшити" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
     </div>
-    {skill ? <SkillDetails skill={skill} data={data} hinted={hinted === skill.id} learn={() => session.learnSkill(skill.id)} close={() => setSelected(null)} />
+    {skill ? <SkillDetails skill={skill} data={data} cash={cash} hinted={hinted === skill.id} learn={() => session.learnSkill(skill.id)} close={() => setSelected(null)} />
       : <aside className="skill-details"><div className="skill-text"><p>Торкнися вузла, щоб побачити, що він дає.</p><div className="skill-legend">{(['owned', 'available', 'locked'] as const).map(state => <span key={state}><StateMark state={state} /> {states[state]}</span>)}</div></div></aside>}
   </div>;
 }

@@ -11,6 +11,7 @@ import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type G
 import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf, type PrepRejection } from './recipes.ts';
 import { wareOf } from './wares.ts';
+import { isSpent } from './shift.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
@@ -145,7 +146,7 @@ export function orderTickets(state: GameState): Ticket[] {
       if (!hasIngredients(state.batches, [...spoken, ...ingredients])) next = 'Немає продуктів';
       else {
         spoken.push(...ingredients);
-        next = startAt[findDish(order.dishId)!.steps[0]!];
+        next = isSpent(state) ? 'Лев відпрацював своє' : startAt[findDish(order.dishId)!.steps[0]!];
       }
     } else if (ticketState === 'eating') next = 'Гість їсть';
     else if (ticketState === 'paying') next = 'Прийняти оплату';

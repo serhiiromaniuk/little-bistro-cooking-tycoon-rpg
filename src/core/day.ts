@@ -351,6 +351,7 @@ export function startNextDay(state: GameState): boolean {
   state.stopList = [];
   state.reviews = [];
   state.earlyCloseTicks = null;
+  state.breakTick = null;
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
   const expiredMinor = removeExpired(state);

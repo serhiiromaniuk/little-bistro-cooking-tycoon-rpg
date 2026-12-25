@@ -15,10 +15,11 @@ import { MenuTab } from './MenuTab';
 import { SkillTab } from './SkillTab';
 import { BookTab } from './BookTab';
 import { StaffTab } from './StaffTab';
+import { ShiftTab } from './ShiftTab';
 import { UpdateNote } from './UpdateNote';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works'>[] };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
@@ -53,7 +54,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
-      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('shift', 'Зміна')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
@@ -73,7 +74,8 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'menu' && <MenuTab data={data} session={session} />}
       {tab === 'book' && <BookTab data={data} />}
       {tab === 'staff' && <StaffTab data={data} cash={cash} session={session} showSkill={(skillId) => { setWanted(skillId); setTab('skills'); }} />}
-      {tab === 'skills' && <SkillTab data={data} session={session} hinted={hinted('skills')} open={wanted} />}
+      {tab === 'shift' && <ShiftTab data={data} session={session} />}
+      {tab === 'skills' && <SkillTab data={data} cash={cash} session={session} hinted={hinted('skills')} open={wanted} />}
     </div>
   </section>;
 }

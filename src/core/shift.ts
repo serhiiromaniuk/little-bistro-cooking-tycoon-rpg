@@ -1,0 +1,110 @@
+// The length of the day and Лев's budget of work in it (TR §3.3 «T26 shifts»). Only the chosen
+// hours, the break and the count of shifts with one are saved; the rest is derived.
+import type { GameState } from './state.ts';
+
+export const SHIFT_HOURS = [4, 6, 8, 10] as const;
+export type ShiftHours = typeof SHIFT_HOURS[number];
+/** 20 ticks a game minute. */
+export const TICKS_PER_GAME_HOUR = 1200;
+/** Day 1 is the short shift of the story. */
+export const FIRST_DAY_HOURS = 5;
+const DEFAULT_HOURS = 6;
+/** The last hour of a shift may be left without Лев. */
+const GRACE_HOURS = 1;
+/** F11: 15 game minutes of rest. */
+export const BREAK_TICKS = 300;
+
+export const BREAK_ID = 'F11';
+export const SHOES_ID = 'F12';
+export const PACE_ID = 'F13';
+
+type Skilled = Pick<GameState, 'skills'>;
+
+/** Service time Лев may work without a break. */
+export function budgetTicks({ skills }: Skilled): number {
+  return (DEFAULT_HOURS + Number(skills.includes(SHOES_ID)) + Number(skills.includes(PACE_ID))) * TICKS_PER_GAME_HOUR;
+}
+
+/** What his one break gives back: 45 minutes, an hour with F13; nothing before F11. */
+export function breakReturnTicks({ skills }: Skilled): number {
+  if (!skills.includes(BREAK_ID)) return 0;
+  return skills.includes(PACE_ID) ? TICKS_PER_GAME_HOUR : TICKS_PER_GAME_HOUR * 3 / 4;
+}
+
+/** A shift may outlast his budget, the break counted, by its last hour and no more. */
+export function shiftAllowed(state: Skilled, hours: ShiftHours): boolean {
+  return (hours - GRACE_HOURS) * TICKS_PER_GAME_HOUR <= budgetTicks(state) + breakReturnTicks(state);
+}
+
+/**
+ * The hours the next day past the first runs for: those chosen, or the longest allowed while the
+ * choice is out of reach.
+ */
+export function shiftOf(state: Pick<GameState, 'skills' | 'shiftHours'>): ShiftHours {
+  return SHIFT_HOURS.filter(hours => hours <= state.shiftHours && shiftAllowed(state, hours)).at(-1)!;
+}
+
+/** The only source of a day's length: the clock, the demand plan and closing ask it. */
+export function serviceTicks(state: Pick<GameState, 'day' | 'skills' | 'shiftHours'>): number {
+  return (state.day === 1 ? FIRST_DAY_HOURS : shiftOf(state)) * TICKS_PER_GAME_HOUR;
+}
+
+type Day = Pick<GameState, 'day' | 'skills' | 'shiftHours' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
+
+/**
+ * The tick of service at which Лев stops. A break adds its return to the budget, or, taken when
+ * that had already run out, is counted from the moment it began.
+ */
+export function cookLimitTicks(state: Day): number {
+  const budget = budgetTicks(state);
+  if (state.breakTick === null) return budget;
+  // In service, the tick of the shift at which he sat down.
+  return Math.max(budget, state.breakTick - state.phaseStartTick) + breakReturnTicks(state);
+}
+
+/** What is left of his budget today. Only service uses it up. */
+export function budgetLeftTicks(state: Day): number {
+  return Math.max(0, cookLimitTicks(state) - (state.phase === 'service' ? state.tick - state.phaseStartTick : 0));
+}
+
+/**
+ * Past his budget Лев begins no new dish and washes nothing; what is begun he finishes and passes.
+ * Closing is free, and so is a shift no longer than the budget, to its last tick.
+ */
+export function isSpent(state: Day): boolean {
+  return state.phase === 'service' && cookLimitTicks(state) < serviceTicks(state) && !budgetLeftTicks(state);
+}
+
+/** Ticks left of the break, 0 when he is not on it. */
+export function breakLeftTicks({ phase, tick, breakTick }: Pick<GameState, 'phase' | 'tick' | 'breakTick'>): number {
+  return breakTick !== null && (phase === 'service' || phase === 'closing') ? Math.max(0, breakTick + BREAK_TICKS - tick) : 0;
+}
+
+export type ShiftHoursRejection = 'wrong-phase' | 'unknown-shift' | 'shift-too-long';
+export interface ShiftHoursEvent { type: 'SHIFT_HOURS_SET'; hours: ShiftHours }
+
+/** Chosen at night, for the days that follow. */
+export function setShiftHours(state: GameState, hours: number): ShiftHoursEvent[] | ShiftHoursRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  const chosen = SHIFT_HOURS.find(known => known === hours);
+  if (!chosen) return 'unknown-shift';
+  if (!shiftAllowed(state, chosen)) return 'shift-too-long';
+  if (state.shiftHours === chosen) return [];
+  state.shiftHours = chosen;
+  return [{ type: 'SHIFT_HOURS_SET', hours: chosen }];
+}
+
+export type BreakRejection = 'wrong-phase' | 'skill-locked' | 'break-taken' | 'hero-busy';
+export interface BreakEvent { type: 'BREAK_STARTED' }
+
+/** F11: once a shift, with nothing on his hands to do. Food he holds waits, and pans go on heating. */
+export function takeBreak(state: GameState): BreakEvent[] | BreakRejection {
+  if (state.phase !== 'service') return 'wrong-phase';
+  if (!state.skills.includes(BREAK_ID)) return 'skill-locked';
+  if (state.breakTick !== null) return 'break-taken';
+  const cook = state.characters.find(({ id }) => id === 'hero-1')!;
+  if (cook.task || cook.walk?.targetId) return 'hero-busy';
+  state.breakTick = state.tick;
+  state.breaks += 1;
+  return [{ type: 'BREAK_STARTED' }];
+}
