@@ -18,7 +18,7 @@ export type TaskEvent =
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
 
-export type QueueRejection = 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
+export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
 
 export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
@@ -66,7 +66,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (operationId === 'clear') {
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
     // A walk to a table reserves nothing, but two heroes cannot clear one.
-    if (state.characters.some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
+    if ([...state.characters, ...state.staff].some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
   }
   let guestId: string | undefined;
   if (operationId === WARN_ID) {
@@ -124,6 +124,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
+  if (state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
   if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
   return null;
 }

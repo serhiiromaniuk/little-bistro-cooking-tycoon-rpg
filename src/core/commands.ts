@@ -11,6 +11,7 @@ import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
+import { dismissWorker, hireWorker, setShift, type StaffEvent, type StaffRejection } from './staff.ts';
 import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -47,6 +48,10 @@ export type Command =
   | { type: 'TAKE_SUPPLIES' }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
+  | { type: 'HIRE_WORKER'; workerId: string }
+  | { type: 'DISMISS_WORKER'; workerId: string }
+  /** Whether a hired worker is on the next shift. */
+  | { type: 'SET_SHIFT'; workerId: string; works: boolean }
   | { type: 'OPEN_BISTRO' }
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
@@ -72,7 +77,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | SkillEvent | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -84,7 +89,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene';
+  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -199,6 +204,14 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'SET_MENU': {
       if (isPaused(pause)) return rejected('paused');
       const result = setMenu(state, command.dishIds);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'HIRE_WORKER':
+    case 'DISMISS_WORKER':
+    case 'SET_SHIFT': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = command.type === 'HIRE_WORKER' ? hireWorker(state, command.workerId)
+        : command.type === 'DISMISS_WORKER' ? dismissWorker(state, command.workerId) : setShift(state, command.workerId, command.works);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'BUY_STOCK': {

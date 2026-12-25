@@ -9,14 +9,19 @@ export const DISHWASHER_TICKS = 120;
 /** Load up to six wares while Лев is working at the sink. */
 export function startDishwasher(state: GameState): boolean {
   const cook = state.characters.find(hero => hero.id === 'hero-1')!;
-  if (!state.items.includes('dishwasher') || state.dishwasher || !hasDirtyWare(state)
-    || cook.task?.operationId !== 'wash' || cook.task.stage !== 'working') return false;
+  if (cook.task?.operationId !== 'wash' || cook.task.stage !== 'working' || !loadDishwasher(state)) return false;
+  cook.task = null;
+  return true;
+}
+
+/** Fills the dishwasher, if it is there, free and there is something to wash. Whoever does it must be at the sink. */
+export function loadDishwasher(state: GameState): boolean {
+  if (!state.items.includes('dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
   const plate = Math.min(6, state.wares.plate.dirty);
   const cup = Math.min(6 - plate, state.wares.cup.dirty);
   state.wares.plate.dirty -= plate;
   state.wares.cup.dirty -= cup;
   state.dishwasher = { plate, cup, remaining: DISHWASHER_TICKS };
-  cook.task = null;
   return true;
 }
 

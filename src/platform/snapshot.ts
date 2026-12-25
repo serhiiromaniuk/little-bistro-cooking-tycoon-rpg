@@ -16,15 +16,16 @@ import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest 
 import { dishes, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
+import { findWorker, type WorkerJob } from '../content/staff.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
-import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
+import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 38;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -197,14 +198,44 @@ function readHeroes(value: unknown, tick: number, owned: readonly string[]): Cha
   // Array.from visits the holes of a sparse array, which then fail like any other bad entry.
   const heroes = Array.from(value, (item) => readHero(item, tick, owned)).filter((hero) => hero !== null);
   // Two heroes that include both IDs cannot hold a duplicate.
-  if (!heroIds.every((id) => heroes.some((hero) => hero.id === id))) return null;
-  // A target has one owner, whether by walk or by task (Q06).
-  const targets = heroes.flatMap(({ walk, task }) =>
+  return heroIds.every((id) => heroes.some((hero) => hero.id === id)) ? heroes : null;
+}
+
+/** A target has one owner among heroes and workers, whether by walk or by task (Q06). */
+function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boolean {
+  const targets = holders.flatMap(({ walk, task }) =>
     [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
   const exclusive = targets.filter(target => !Object.hasOwn(startLayout.guestCells.seats, target));
-  // Heroes may both walk to a table, but only one of them clears it.
-  const tasked = heroes.flatMap(({ task }) => task ? [task.targetId] : []);
-  return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length ? heroes : null;
+  // Two may walk to a table, but only one of them clears it.
+  const tasked = holders.flatMap(({ task }) => task ? [task.targetId] : []);
+  return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length;
+}
+
+/** A worker stands, is on the way to his task, or at work on it. He has a task only on a shift that is running. */
+function readWorker(value: unknown, phase: Phase, owned: readonly string[]): WorkerState | null {
+  if (!isRecord(value, ['id', 'works', 'cell', 'walk', 'task'])) return null;
+  const { id, works } = value;
+  const worker = typeof id === 'string' ? findWorker(id) : undefined;
+  const cell = readCell(value.cell);
+  if (!worker || typeof works !== 'boolean' || !cell) return null;
+  if (value.task === null) return value.walk === null ? { id: worker.id, works, cell, walk: null, task: null } : null;
+  if (!works || (phase !== 'service' && phase !== 'closing') || !isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
+  const { targetId, stage, progress } = value.task;
+  const operationId = value.task.operationId as WorkerJob;
+  if (!worker.jobs.includes(operationId) || typeof targetId !== 'string' || !findOperation(operationId)!.stationIds.includes(targetId)
+    || !isInteger(progress, 0, workOf(operationId, owned) - 1)) return null;
+  const walk = value.walk === null ? null : readWalk(value.walk, cell);
+  if (stage === 'walking') {
+    if (walk?.targetId !== targetId || progress > 0) return null;
+  } else if (stage !== 'working' || value.walk !== null || !isAnchor(targetId, cell)) return null;
+  const task: WorkerTask = { operationId, targetId, stage, progress };
+  return { id: worker.id, works, cell, walk, task };
+}
+
+function readStaff(value: unknown, phase: Phase, owned: readonly string[]): WorkerState[] | null {
+  if (!Array.isArray(value)) return null;
+  const staff = Array.from(value, item => readWorker(item, phase, owned)).filter(worker => worker !== null);
+  return staff.length === value.length && new Set(staff.map(({ id }) => id)).size === staff.length ? staff : null;
 }
 
 /** Whether a hero stands in their own zone and is on the way to, and at work on, nothing outside it. */
@@ -326,7 +357,7 @@ function readBatches(value: unknown): Batch[] | null {
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -337,6 +368,8 @@ function readState(value: unknown): GameState | null {
   if (!heroes || !isHeroId(activeCharacterId) || !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
+  const staff = readStaff(value.staff, phase, Array.isArray(value.items) ? value.items : []);
+  if (!staff || !oneOwnerEach([...heroes, ...staff])) return null;
   const stations = readStations(value.stations, tick);
   if (!stations) return null;
   const pass = Array.isArray(value.pass) && value.pass.length <= PASS_PLACES ? Array.from(value.pass, item => readFood(item, tick)) : null;
@@ -359,6 +392,7 @@ function readState(value: unknown): GameState | null {
     activeCharacterId,
     view,
     characters: heroes,
+    staff,
     stations,
     batches,
     wares,
@@ -394,6 +428,7 @@ function readState(value: unknown): GameState | null {
   const owned: string[] = value.skills;
   if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
   state.skills = [...owned];
+  if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
   if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
   if (!isRecord(value.book, ['visits', 'facts', 'orders', 'totals']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
   for (const [id, count] of Object.entries(value.book.visits)) {
@@ -503,7 +538,7 @@ function readLoan(value: unknown, day: number): Loan | null {
 /** Validate the journal and its cash balance before trusting a stored game. */
 function readLedger(value: unknown, day: number, cashMinor: number, unpaid: string[]): Ledger | null {
   if (!isRecord(value, ['openingMinor', 'entries']) || !isInteger(value.openingMinor, 0) || !Array.isArray(value.entries)) return null;
-  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'cogs', 'waste', 'resale', 'loan', 'repayment'];
+  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'wages', 'cogs', 'waste', 'resale', 'loan', 'repayment'];
   const entries: Ledger['entries'] = [];
   let cash = value.openingMinor;
   for (const item of value.entries) {
@@ -515,6 +550,8 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
     if (isOnce(kind) && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
     // The upkeep is filed under its day, which is what keeps it from being taken twice.
     if (kind === 'upkeep' && item.entityId !== String(day)) return null;
+    // A wage is filed under its worker, who may have been dismissed since.
+    if (kind === 'wages' && !(item.amountMinor <= (findWorker(item.entityId)?.wageMinor ?? -1))) return null;
     if (kind === 'sale' && unpaid.includes(item.entityId)) return null;
     cash += cashDirection(kind) * item.amountMinor;
     if (!Number.isSafeInteger(cash) || cash < 0) return null;
@@ -607,7 +644,7 @@ function readTotals(value: unknown, orders: readonly BookVisit[]): Book['totals'
   return holds ? totals : null;
 }
 
-const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor', 'loanMinor', 'repaymentMinor'];
+const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'wagesMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor', 'loanMinor', 'repaymentMinor'];
 
 /** Finished days in order, each with sums that lead from its opening cash to its closing cash. */
 function readHistory(value: unknown, today: number): DayRecord[] | null {
@@ -622,7 +659,7 @@ function readHistory(value: unknown, today: number): DayRecord[] | null {
     if (!tally || !isInteger(day, (history.at(-1)?.day ?? 0) + 1, today - 1) || !isInteger(openingMinor, 0) || !isInteger(closingMinor, 0)
       || sumKeys.some(key => !isInteger(item[key], 0))) return null;
     const sums = Object.fromEntries(sumKeys.map(key => [key, item[key]])) as unknown as DaySums;
-    if (openingMinor + sums.revenueMinor + sums.resaleMinor + sums.loanMinor - sums.upkeepMinor - sums.purchasesMinor - sums.equipmentMinor - sums.repaymentMinor !== closingMinor) return null;
+    if (openingMinor + sums.revenueMinor + sums.resaleMinor + sums.loanMinor - sums.upkeepMinor - sums.wagesMinor - sums.purchasesMinor - sums.equipmentMinor - sums.repaymentMinor !== closingMinor) return null;
     history.push({ day, openingMinor, closingMinor, ...sums, tally, reputation, reviewCount });
   }
   return history;
@@ -666,7 +703,7 @@ function waresAddUp(state: GameState): boolean {
   }
   // A dirty table has no guest, and only a dirty one is cleared.
   if (state.guests.some(g => g.tableId && state.tableWares[g.tableId])) return false;
-  if (state.characters.some(({ task }) => task?.operationId === 'clear' && !state.tableWares[task.targetId])) return false;
+  if ([...state.characters, ...state.staff].some(({ task }) => task?.operationId === 'clear' && !state.tableWares[task.targetId])) return false;
   if (state.characters.some(({ id, task }) => task?.operationId === 'board' && (id !== 'hero-2' || !state.items.includes('chalkboard')))) return false;
   const used = waresInUse(state);
   return wareKinds.every(kind => state.wares[kind].clean + state.wares[kind].dirty + used[kind] === WARE_SUPPLY[kind]);

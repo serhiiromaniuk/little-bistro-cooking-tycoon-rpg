@@ -10,6 +10,7 @@ import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } fro
 import { heroStartCells, type GameState } from './state.ts';
 import { dishes, findDish } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
+import { findWorker } from '../content/staff.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -51,7 +52,7 @@ export interface DayRecord extends DaySums {
 }
 
 export interface DayReport extends DayRecord {
-  /** Revenue less COGS, waste and upkeep. Purchases and equipment are reported apart. */
+  /** Revenue less COGS, waste, upkeep and wages. Purchases and equipment are reported apart. */
   resultMinor: number;
   averageCheckMinor: number;
 }
@@ -98,8 +99,8 @@ export function todayRecord(state: GameState): DayRecord {
     reputation: state.reputation, reviewCount: state.reviews.length };
 }
 
-/** Revenue less COGS, waste and upkeep. */
-const resultOf = ({ revenueMinor, cogsMinor, wasteMinor, upkeepMinor }: DaySums) => revenueMinor - cogsMinor - wasteMinor - upkeepMinor;
+/** Revenue less COGS, waste, upkeep and wages. */
+const resultOf = ({ revenueMinor, cogsMinor, wasteMinor, upkeepMinor, wagesMinor }: DaySums) => revenueMinor - cogsMinor - wasteMinor - upkeepMinor - wagesMinor;
 
 export function dayReport(record: DayRecord): DayReport {
   const { revenueMinor, tally } = record;
@@ -131,7 +132,7 @@ export function weekReport(state: GameState): WeekReport | null {
   if (state.day !== WEEK_DAYS || state.phase !== 'evening') return null;
   const records = [...state.history, todayRecord(state)];
   const sum = (key: keyof DaySums) => records.reduce((total, record) => total + record[key], 0);
-  const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'),
+  const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'), wagesMinor: sum('wagesMinor'),
     purchasesMinor: sum('purchasesMinor'), equipmentMinor: sum('equipmentMinor'), resaleMinor: sum('resaleMinor'), loanMinor: sum('loanMinor'), repaymentMinor: sum('repaymentMinor') };
   const tally = emptyTally();
   const add = <K extends string>(into: Partial<Record<K, number>>, from: Partial<Record<K, number>>) => {
@@ -154,6 +155,7 @@ export interface SpendingReport {
   purchasesMinor: number;
   equipmentMinor: number;
   upkeepMinor: number;
+  wagesMinor: number;
   totalMinor: number;
   paid: number;
   salesToCover: number | null;
@@ -161,8 +163,8 @@ export interface SpendingReport {
 
 /** Waste and COGS are food already paid for, so they are not spending. */
 export function spendingReport(state: GameState): SpendingReport {
-  const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor } = sums, { paid } = state.tally;
-  return { purchasesMinor, equipmentMinor, upkeepMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor, paid, salesToCover: salesToCover(sums, paid) };
+  const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor, wagesMinor } = sums, { paid } = state.tally;
+  return { purchasesMinor, equipmentMinor, upkeepMinor, wagesMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor + wagesMinor, paid, salesToCover: salesToCover(sums, paid) };
 }
 
 /** How many portions of the current menu the stock holds, counted up to the six a night needs. */
@@ -257,6 +259,10 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
     hero.task = null;
     delete hero.queued;
   }
+  for (const worker of state.staff) {
+    worker.walk = null;
+    worker.task = null;
+  }
   events.push(...closeBooks(state));
   if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
   events.push(...day1Gift(state));
@@ -296,6 +302,8 @@ export function startNextDay(state: GameState): boolean {
     hero.task = null;
     delete hero.queued;
   }
+  // His walk and task ended with the evening.
+  for (const worker of state.staff) worker.cell = { ...findWorker(worker.id)!.startCell };
   state.phase = 'morning';
   state.phaseStartTick = state.tick;
   return true;

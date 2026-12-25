@@ -4,7 +4,7 @@
 import { heroRoles } from '../content/heroes.ts';
 import { isTable } from './orders.ts';
 import { createPaths } from './paths.ts';
-import { isInstalled, worksAt, type CharacterState, type GameState } from './state.ts';
+import { isInstalled, worksAt, type CharacterState, type GameState, type WorkerState } from './state.ts';
 
 /** TUNE: one cell in 0.3 s. */
 export const TICKS_PER_CELL = 3;
@@ -14,9 +14,9 @@ export const paths = createPaths();
 
 export type WalkRejection = 'unknown-target' | 'other-hero' | 'target-reserved' | 'already-walking' | 'unreachable';
 
-/** The hero whose walk or task holds the target. */
-export function ownerOf(state: GameState, targetId: string): CharacterState | undefined {
-  return state.characters.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
+/** The hero or worker whose walk or task holds the target. */
+export function ownerOf(state: GameState, targetId: string): CharacterState | WorkerState | undefined {
+  return [...state.characters, ...state.staff].find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
 }
 
 /**
@@ -48,9 +48,9 @@ export function cancelWalk(character: CharacterState): string | null {
   return walk.targetId;
 }
 
-/** Moves every walking hero by one tick. */
+/** Moves everyone who is walking by one tick. */
 export function advanceWalks(state: GameState): void {
-  for (const character of state.characters) {
+  for (const character of [...state.characters, ...state.staff]) {
     const { walk } = character;
     if (!walk) continue;
     walk.stepTicks += 1;

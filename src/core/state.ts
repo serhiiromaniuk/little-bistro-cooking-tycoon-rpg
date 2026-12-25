@@ -2,6 +2,7 @@
 import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
+import type { WorkerJob } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
@@ -69,6 +70,27 @@ export interface CharacterState {
   carrying: Food | null;
 }
 
+/** What a hired worker is doing: always passive, and nothing by hand (TR §3.3 «T23 helper»). */
+export interface WorkerTask {
+  operationId: WorkerJob;
+  /** The station he holds. */
+  targetId: string;
+  stage: TaskStage;
+  /** Work units done. A finished task is removed. */
+  progress: number;
+}
+
+export interface WorkerState {
+  /** Worker in the content. */
+  id: string;
+  /** Whether he is on the next shift, and so is paid for it. */
+  works: boolean;
+  cell: Cell;
+  /** Only on the way to his task. */
+  walk: Walk | null;
+  task: WorkerTask | null;
+}
+
 /** A dish somewhere along its recipe. It belongs to no order (TR §3.3 «T14 recipes»). */
 export interface Food {
   /** Dish in the content. */
@@ -115,6 +137,8 @@ export interface GameState {
   activeCharacterId: HeroId;
   view: View;
   characters: CharacterState[];
+  /** Who is hired. */
+  staff: WorkerState[];
   stations: Stations;
   wares: Wares;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
@@ -178,6 +202,7 @@ export function createGameState(seed: number): GameState {
     activeCharacterId: 'hero-1',
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
+    staff: [],
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
     dishwasher: null,

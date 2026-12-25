@@ -474,8 +474,8 @@ describe('the spending of a day and what earns the equipment back (D06)', () => 
   };
 
   it('adds up the money paid out by category, without food already bought', () => {
-    expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 900], ['purchase', 2400], ['equipment', 25_000], ['upkeep', 10_000]))
-      .toEqual({ purchasesMinor: 2400, equipmentMinor: 25_000, upkeepMinor: 10_000, totalMinor: 37_400, paid: 1, salesToCover: 5 });
+    expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 900], ['purchase', 2400], ['equipment', 25_000], ['upkeep', 10_000], ['wages', 12_000]))
+      .toEqual({ purchasesMinor: 2400, equipmentMinor: 25_000, upkeepMinor: 10_000, wagesMinor: 12_000, totalMinor: 49_400, paid: 1, salesToCover: 5 });
   });
 
   it('rounds a fraction of a sale up and leaves an exact count alone', () => {

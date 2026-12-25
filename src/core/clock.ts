@@ -7,6 +7,7 @@ import type { HeatEvent } from './heat.ts';
 import { learn } from './story.ts';
 import type { BooksEvent } from './ledger.ts';
 import { advanceWalks } from './movement.ts';
+import { advanceStaff, type StaffEvent } from './staff.ts';
 import type { RecipeEvent } from './recipes.ts';
 import { takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
@@ -24,7 +25,7 @@ export function serviceTicks(day: number): number {
 }
 
 /** What can happen during a tick. */
-export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent | GrowthEvent;
+export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent | GrowthEvent | StaffEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 
@@ -90,6 +91,7 @@ function tick(state: GameState, events: StepEvent[]): void {
   }
   // Last, so that a task finished or called off on this tick passes its place on at once.
   events.push(...startQueued(state));
+  events.push(...advanceStaff(state));
   // What was done on the last tick of a phase still counts.
   advancePhase(state, events);
 }

@@ -29,6 +29,7 @@ describe('new game state', () => {
         { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null, carrying: null },
         { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null },
       ],
+      staff: [],
       stations: { stove: null, stove2: null },
       batches: startingBatches(),
       dishwasher: null,
