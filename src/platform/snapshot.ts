@@ -21,10 +21,11 @@ import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
+import { workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 24;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 25;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -49,6 +50,8 @@ export function createSnapshot(state: GameState, saveRevision: number, savedAt =
 /** Longest each phase lasts in ticks (TR §3.2); 18,000 is a 15 hour shift. Evening and night never tick. */
 const maxPhaseTicks: Record<Phase, number> = { morning: 600, service: 18_000, closing: 600, evening: 0, night: 0 };
 const heroIds: readonly HeroId[] = ['hero-1', 'hero-2'];
+/** Equipment that no save before schema 25 can own. */
+const itemsSince25 = ['plant', 'lamp', 'record-player', 'pro-knife'];
 
 /** A route visits no cell twice, apart from the begun step it may have to come back over. */
 const maxPathLength = startLayout.size.w * startLayout.size.h + 1;
@@ -125,7 +128,7 @@ const isChopping = (dishId: unknown, carrying: Food | null) =>
   dishId === null || (!carrying && typeof dishId === 'string' && findDish(dishId)?.steps[0] === 'chop');
 
 /** A task that fits the hero: on the way there with a walk to its station, or standing at it. */
-function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, schemaVersion: number): TaskState | null {
+function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, schemaVersion: number, owned: readonly string[]): TaskState | null {
   const keys = ['operationId', 'stage', 'mode', 'progress', 'boostTicks'] as const;
   if (!isRecord(value, schemaVersion < 9 ? keys : [...keys, 'targetId', 'boosted', 'dishId'])) return null;
   const { operationId, stage, mode, progress, boostTicks } = value;
@@ -138,7 +141,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   const dishId = schemaVersion < 9 ? null : value.dishId;
   if (typeof targetId !== 'string' || !operation.stationIds.includes(targetId)) return null;
   if (schemaVersion < 11 && operation.id === 'clear') return null;
-  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
+  if (!isInteger(progress, 0, workOf(operation.id, owned) - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
   if (operation.id === MIX_ID ? !(typeof dishId === 'string' && !carrying && findDish(dishId)?.steps[0] === 'mix') : operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
   if (stage === 'walking') {
@@ -184,7 +187,7 @@ function upgradeFood(value: unknown, place: 'hands' | 'pass', tick: number): Foo
 }
 
 /** Version 1 stored only the ID, so its heroes start from their starting cells. */
-function readHero(value: unknown, schemaVersion: number, tick: number): CharacterState | null {
+function readHero(value: unknown, schemaVersion: number, tick: number, owned: readonly string[]): CharacterState | null {
   if (schemaVersion === 1) {
     return isRecord(value, ['id']) && isHeroId(value.id) ? { id: value.id, cell: { ...heroStartCells[value.id] }, walk: null, task: null, carrying: null } : null;
   }
@@ -203,14 +206,14 @@ function readHero(value: unknown, schemaVersion: number, tick: number): Characte
     if (!carrying || carrying.stepsDone === 0) return null;
   }
   if (schemaVersion < 4 || value.task === null) return { id: value.id, cell, walk, task: null, carrying };
-  const task = readTask(value.task, cell, walk, carrying, schemaVersion);
+  const task = readTask(value.task, cell, walk, carrying, schemaVersion, owned);
   return task && { id: value.id, cell, walk, task, carrying };
 }
 
-function readHeroes(value: unknown, schemaVersion: number, tick: number): CharacterState[] | null {
+function readHeroes(value: unknown, schemaVersion: number, tick: number, owned: readonly string[]): CharacterState[] | null {
   if (!Array.isArray(value) || value.length !== heroIds.length) return null;
   // Array.from visits the holes of a sparse array, which then fail like any other bad entry.
-  const heroes = Array.from(value, (item) => readHero(item, schemaVersion, tick)).filter((hero) => hero !== null);
+  const heroes = Array.from(value, (item) => readHero(item, schemaVersion, tick, owned)).filter((hero) => hero !== null);
   // Two heroes that include both IDs cannot hold a duplicate.
   if (!heroIds.every((id) => heroes.some((hero) => hero.id === id))) return null;
   // A target has one owner, whether by walk or by task (Q06).
@@ -364,7 +367,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
   if (!isInteger(tick, 0) || !isInteger(day, 1)) return null;
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
-  const heroes = readHeroes(characters, schemaVersion, tick);
+  // The knife changes how far a chop can have got; the list itself is checked further down.
+  const heroes = readHeroes(characters, schemaVersion, tick, Array.isArray(value.items) ? value.items : []);
   if (!heroes || !isHeroId(activeCharacterId)) return null;
   if (schemaVersion >= 21 && !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
@@ -445,6 +449,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   }
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
+    if (schemaVersion < 25 && value.items.some(id => itemsSince25.includes(id as string))) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];

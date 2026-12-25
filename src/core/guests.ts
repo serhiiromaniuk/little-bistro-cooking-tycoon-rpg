@@ -86,7 +86,7 @@ function walk(guest: Guest): boolean {
 }
 export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
   const order = state.orders.find(order => order.guestId === guest.id);
-  const review = reviewOf(guest, reason, state.day, order);
+  const review = reviewOf(guest, reason, state.day, state.items, order);
   if (review) state.reviews.push(review);
   guest.phase = 'leaving';
   guest.tableId = null;

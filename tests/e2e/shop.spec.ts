@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
@@ -181,4 +181,47 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   expect(end.orders).toEqual([]);
   expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['cogs', 'sale', 'cogs', 'sale']);
   expect(end.cashMinor).toBe(end.ledger.openingMinor + 7000 + 3100);
+});
+
+test('decorations show what they give, stay after a reload and are judged by the next guest', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  // A night with enough in the till for everything, and the knife's skill learned.
+  Object.assign(state, { phase: 'night', cashMinor: 200_000, skills: ['F01'] });
+  state.ledger.openingMinor = state.cashMinor;
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Магазин').tap();
+  const row = (name: string) => page.locator('.night-row', { hasText: name });
+  await expect(row('Рослина')).toContainText('80 ₴');
+  await expect(row('Рослина')).toContainText('без неї 50, з нею 55 (стеля 100)');
+  await expect(row('Професійний ніж')).toContainText('потрібна навичка «Точна рука»');
+  await expect(row('Професійний ніж')).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
+  for (const name of ['Рослина', 'Лампа', 'Вініловий програвач', 'Професійний ніж']) {
+    await button(page, `Купити: ${name}`).tap();
+    await expect(row(name).getByRole('button')).toHaveText('Куплено');
+    // The next button scrolls to the same spot, where a tap this soon would count as a double tap.
+    await page.waitForTimeout(600);
+  }
+  await expect.poll(async () => (await saved(page)).items).toEqual(['plant', 'lamp', 'record-player', 'pro-knife']);
+  await page.screenshot({ path: test.info().outputPath('shop.png') });
+  await page.reload();
+  await resume(page);
+  await button(page, 'Магазин').tap();
+  await expect(row('Рослина')).toContainText('без неї 70, з нею 75');
+
+  // The next morning the room shows them, and a guest nobody serves still judges it.
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Огляд').tap();
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('service');
+  const [first] = (await saved(page)).arrivals;
+  await skipTo(page, first!.tick + first!.patience + 100);
+  await expect.poll(async () => (await saved(page)).reviews[0]?.scores.atmosphere, { timeout: 20_000 }).toBe(75);
+  // By now the morning's lines are gone and the whole room is in view.
+  await cameraSettled(page);
+  await page.screenshot({ path: test.info().outputPath('decor.png') });
 });

@@ -1,7 +1,21 @@
 /** Equipment available in the night shop (prices in minor currency). */
-export interface Item { id: string; name: string; priceMinor: number }
+export interface Item {
+  id: string;
+  name: string;
+  priceMinor: number;
+  /** The skill needed to buy it. */
+  requires?: string;
+  /** What a decoration adds to the room's atmosphere, in points of the GDD §7 score. */
+  atmosphere?: number;
+  /** How many percent sooner a chop is done, by hand or left alone. */
+  chopCutPercent?: number;
+}
 export const items: readonly Item[] = [
-  { id: 'breakfast-book', name: 'Книга «Домашні сніданки»', priceMinor: 30_000 },
+  { id: 'breakfast-book', name: 'Книга «Домашні сніданки»', priceMinor: 30_000, requires: 'F05' },
   { id: 'chalkboard', name: 'Дошка', priceMinor: 25_000 },
   { id: 'comfy-chairs', name: 'Зручні стільці', priceMinor: 25_000 },
+  { id: 'plant', name: 'Рослина', priceMinor: 8_000, atmosphere: 5 },
+  { id: 'lamp', name: 'Лампа', priceMinor: 12_000, atmosphere: 8 },
+  { id: 'record-player', name: 'Вініловий програвач', priceMinor: 45_000, atmosphere: 12 },
+  { id: 'pro-knife', name: 'Професійний ніж', priceMinor: 45_000, requires: 'F01', chopCutPercent: 20 },
 ];

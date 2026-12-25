@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { dishes, findDish } from '../content/dishes';
-import { findOperation } from '../content/operations';
+import { workOf } from '../core/tasks';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
@@ -14,6 +14,9 @@ type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser
 
 /** The picture of each operation being worked on; assembling shows its dish instead. */
 const workFrames: Record<string, string> = { wash: 'work-wash', clear: 'work-clear' };
+
+/** Where the decorations stand, along the back wall of the dining room, clear of its stations and routes. */
+const decorSpots = [{ id: 'plant', x: 6.2, y: 0.35 }, { id: 'lamp', x: 9, y: 0.35 }, { id: 'record-player', x: 11.2, y: 0.35 }];
 
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
@@ -250,7 +253,7 @@ export class BistroScene extends Phaser.Scene {
       this.wareCounts.push({ state, kind, text: text(dx + 11, '') });
     }
   }
-  /** Draws the food in hands and on the pass, what lies on the tables, the work at stations and the ware counts. */
+  /** Draws the food in hands and on the pass, what lies on the tables, the work at stations, the ware counts and the equipment. */
   private syncKitchen() {
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
     for (const { id, carrying, task } of this.session.heroes()) {
@@ -273,6 +276,17 @@ export class BistroScene extends Phaser.Scene {
       const table = this.station(id);
       if (dirty) wanted.set(`dirty-${id}`, { x: table.x, y: table.y - 52, frame: `dirty-${dirty}`, depth: table.depth + 0.5 });
       if (eating) wanted.set(`meal-${id}`, { x: table.x, y: table.y - 46, frame: `food-${eating}`, depth: table.depth + 0.5 });
+    }
+    const owned = this.session.equipment();
+    for (const { id, x, y } of decorSpots) {
+      if (!owned.includes(id)) continue;
+      const foot = project({ x, y }, view);
+      // Above the floor and below everybody, so it never hides a hero or a guest.
+      wanted.set(id, { x: foot.x, y: foot.y - 24, frame: id, depth: 0.5 });
+    }
+    if (owned.includes('pro-knife')) {
+      const board = this.station('cutting-board');
+      wanted.set('pro-knife', { x: board.x - 10, y: board.y - 38, frame: 'pro-knife', depth: board.depth + 0.6 });
     }
     for (const [key, prop] of this.props) {
       if (wanted.has(key)) continue;
@@ -389,12 +403,11 @@ export class BistroScene extends Phaser.Scene {
     this.progress.clear();
     for (const hero of heroes) {
       if (hero.task?.stage !== 'working') continue;
-      const operation = findOperation(hero.task.operationId);
       const station = this.targets.find(({ id }) => id === hero.task?.targetId);
-      if (!station || !operation) continue;
+      if (!station) continue;
       const x = station.image.x - 25, y = station.image.y - station.image.height - 12;
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
-      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / operation.work, 6, 2);
+      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / workOf(hero.task.operationId, this.session.equipment()), 6, 2);
     }
     this.drawHintMark();
     if (this.session.paused()) return;

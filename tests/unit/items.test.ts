@@ -10,7 +10,7 @@ const send = (state: ReturnType<typeof createGameState>, command: Command) => di
 
 describe('night equipment and menu', () => {
   it.each(items)('buys $id once and retains it after a reload', item => {
-    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05');
+    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F01');
     expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
     expect(state.cashMinor).toBe(90_000 - item.priceMinor);
     expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
@@ -31,6 +31,14 @@ describe('night equipment and menu', () => {
       expect(send(s, { type: 'BUY_ITEM', itemId: id })).toMatchObject({ accepted: false, reason });
       expect(s).toEqual(before);
     }
+  });
+  it.each([['breakfast-book', 'F05'], ['pro-knife', 'F01']])('sells %s only with the skill %s', (itemId, skillId) => {
+    const s = createGameState(1); s.phase = 'night';
+    const before = structuredClone(s);
+    expect(send(s, { type: 'BUY_ITEM', itemId })).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    expect(s).toEqual(before);
+    s.skills.push(skillId);
+    expect(send(s, { type: 'BUY_ITEM', itemId }).accepted).toBe(true);
   });
   it('requires a nonempty, unique menu of known dishes at night', () => {
     const s = createGameState(1);

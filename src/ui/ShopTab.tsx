@@ -1,6 +1,42 @@
-import { items } from '../content/items';
+import { items, type Item } from '../content/items';
+import { findOperation } from '../content/operations';
+import { MAX_ATMOSPHERE } from '../content/reviews';
+import { findSkill } from '../content/skills';
 import type { Session } from '../app/session';
+import { ticksToActiveMs } from '../core/clock';
+import { atmosphereOf } from '../core/reviews';
+import { workOf } from '../core/tasks';
 import { money, type NightData } from './NightScreen';
+
+const about: Record<string, string> = {
+  'breakfast-book': 'Рецепт млинців',
+  chalkboard: 'Дошка для списку відсутніх страв',
+  'comfy-chairs': 'Терпіння гостя за столом +15%',
+  plant: 'Прикраса залу',
+  lamp: 'Прикраса залу',
+  'record-player': 'Прикраса залу',
+  'pro-knife': 'Нарізання на 20% швидше',
+};
+
+/** The figure an item changes, without it and with it. */
+function change(item: Item, owned: string[]): string | null {
+  const without = owned.filter(id => id !== item.id), both = [without, [...without, item.id]];
+  if (item.atmosphere) {
+    const [base, result] = both.map(atmosphereOf);
+    return `Атмосфера: без неї ${base}, з нею ${result} (стеля ${MAX_ATMOSPHERE})`;
+  }
+  if (!item.chopCutPercent) return null;
+  const { passiveRate, boostRate } = findOperation('chop')!;
+  const seconds = (list: string[], rate: number) => `${(ticksToActiveMs(Math.ceil(workOf('chop', list) / rate)) / 1000).toLocaleString('uk-UA')}\u00a0с`;
+  return `Нарізання без нього → з ним: саме ${seconds(both[0]!, passiveRate)} → ${seconds(both[1]!, passiveRate)}, руками ${seconds(both[0]!, boostRate)} → ${seconds(both[1]!, boostRate)}`;
+}
+
 export function ShopTab({ data, cash, session, hinted }: { data: NightData; cash: number; session: Session; hinted: string | null }) {
-  return <div className="night-panel"><h3>Магазин</h3>{items.map(item => <div className="night-row" key={item.id}><span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{item.id === 'breakfast-book' ? 'Рецепт млинців · потрібна навичка «Кулінарні спогади»' : item.id === 'chalkboard' ? 'Дошка для списку відсутніх страв' : 'Терпіння гостя за столом +15%'}</span><button data-hinted={hinted === item.id || undefined} disabled={data.pending || (item.id === 'breakfast-book' && !data.skills.includes('F05')) || data.items.includes(item.id) || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{data.items.includes(item.id) ? 'Куплено' : `Купити: ${item.name}`}</button></div>)}</div>;
+  return <div className="night-panel"><h3>Магазин</h3>{items.map(item => {
+    const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items);
+    return <div className="night-row" key={item.id}>
+      <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{about[item.id]}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}</span>
+      <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>
+    </div>;
+  })}</div>;
 }

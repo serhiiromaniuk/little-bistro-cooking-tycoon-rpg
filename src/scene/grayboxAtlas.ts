@@ -231,5 +231,22 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   polygon([{ x: cloth + 3, y: row + 10 }, { x: cloth + 22, y: row + 3 }, { x: cloth + 33, y: row + 13 }, { x: cloth + 13, y: row + 21 }], '#3f9fd0');
   for (const offset of [9, 16]) box(cloth + offset, row + 9, 4, 6, '#d8f0fa');
   texture.add('work-clear', 0, cloth, row, 36, 24);
+  // Equipment bought at night: a potted plant, a floor lamp, a record player and a chef's knife.
+  const shelf = 220;
+  for (const [x, y, rx, ry] of [[16, 10, 7, 10], [8, 18, 8, 6], [24, 17, 8, 6], [16, 22, 9, 7]] as const) oval(960 + x, shelf + y, rx, ry, '#3f8f3a');
+  polygon([{ x: 967, y: shelf + 28 }, { x: 985, y: shelf + 28 }, { x: 982, y: shelf + 46 }, { x: 970, y: shelf + 46 }], '#b4583a');
+  texture.add('plant', 0, 960, shelf, 32, 48);
+  oval(1016, shelf + 13, 15, 12, 'rgba(255, 223, 113, 0.35)');
+  box(1015, shelf + 16, 3, 28, '#23272e'); oval(1016, shelf + 45, 9, 3, '#23272e');
+  polygon([{ x: 1010, y: shelf + 4 }, { x: 1022, y: shelf + 4 }, { x: 1028, y: shelf + 19 }, { x: 1004, y: shelf + 19 }], '#ffdf71');
+  texture.add('lamp', 0, 1000, shelf, 32, 48);
+  box(1043, shelf + 24, 34, 18, '#5a3f2c'); box(1045, shelf + 42, 4, 5, '#23272e'); box(1071, shelf + 42, 4, 5, '#23272e');
+  oval(1057, shelf + 25, 13, 7, '#17191d'); oval(1057, shelf + 25, 4, 2, '#d8433b');
+  ctx.strokeStyle = '#d5dcda'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(1074, shelf + 18); ctx.lineTo(1063, shelf + 25); ctx.stroke();
+  texture.add('record-player', 0, 1040, shelf, 40, 48);
+  polygon([{ x: 1090, y: shelf + 9 }, { x: 1108, y: shelf + 3 }, { x: 1110, y: shelf + 10 }], '#f4f6f4');
+  box(1108, shelf + 5, 12, 5, '#23272e');
+  texture.add('pro-knife', 0, 1088, shelf, 34, 14);
   texture.refresh();
 }

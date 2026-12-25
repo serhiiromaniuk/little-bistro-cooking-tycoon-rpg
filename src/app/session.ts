@@ -13,6 +13,7 @@ import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { startRejection } from '../core/recipes';
+import { workOf } from '../core/tasks';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -257,7 +258,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
   const manualProgress = () => {
     const task = state.characters.find(({ task }) => task?.mode === 'manual')?.task;
-    return task ? task.progress / findOperation(task.operationId)!.work : null;
+    return task ? task.progress / workOf(task.operationId, state.items) : null;
   };
   let announcedManual = manualProgress();
   /** What is worked by hand, as `operation:dish`, the dish empty for work that makes none. */
@@ -384,6 +385,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   return {
     board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], prices: { ...state.prices }, stopList: [...state.stopList] }),
     activeHero: () => state.activeCharacterId,
+    /** The equipment bought, to draw. */
+    equipment: (): readonly string[] => state.items,
     walking,
     status,
     rejection: () => rejection,

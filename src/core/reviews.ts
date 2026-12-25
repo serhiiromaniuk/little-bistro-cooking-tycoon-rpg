@@ -1,13 +1,17 @@
 // What a guest makes of the visit, and what that does to the rating (GDD §7, TR §3.3 «T18 reputation»).
 import { findDish } from '../content/dishes.ts';
+import { items } from '../content/items.ts';
+import { BASE_ATMOSPHERE, MAX_ATMOSPHERE } from '../content/reviews.ts';
 import type { Order } from './orders.ts';
 import { factors, guestTypes, type Factor, type GuestTypeId } from '../content/guests.ts';
 import { fullPatience, type Guest, type LeaveReason } from './guests.ts';
 
 /** Hundredths of the GDD §7 rating of 0..100. */
 export const START_REPUTATION = 6500;
-/** Until the room has decor (T22). */
-const ATMOSPHERE = 50;
+/** The bare room and everything that decorates it, up to the cap. */
+export function atmosphereOf(owned: readonly string[]): number {
+  return Math.min(MAX_ATMOSPHERE, owned.reduce((sum, id) => sum + (items.find(item => item.id === id)?.atmosphere ?? 0), BASE_ATMOSPHERE));
+}
 
 /** Only what the guest lived through has a key. */
 export type Scores = Partial<Record<Factor, number>>;
@@ -25,20 +29,21 @@ function weighedScore(type: GuestTypeId, scores: Scores): number {
  * The review of a guest about to leave, judged before anything about them changes. Null when there
  * is nothing to judge: they never came in, or closing sent them home before they had ordered.
  */
-export function reviewOf(guest: Guest, reason: LeaveReason, day: number, order?: Order): Review | null {
+export function reviewOf(guest: Guest, reason: LeaveReason, day: number, owned: readonly string[] = [], order?: Order): Review | null {
+  const atmosphere = atmosphereOf(owned);
   const speed = Math.min(100, Math.floor(200 * guest.patience / fullPatience(guest.type, day)));
   const hospitality = 70 + (guest.greeted ? 15 : 0) - (reason === 'refused' ? 30 : 0);
   let scores: Scores;
   if (reason === 'queue') scores = { speed };
-  else if (reason === 'service') scores = { speed, atmosphere: ATMOSPHERE };
+  else if (reason === 'service') scores = { speed, atmosphere };
   else if (reason === 'food' || reason === 'refused' || reason === 'stockout' || (reason === 'closed' && guest.phase === 'waiting-food')) {
-    scores = { speed, hospitality, atmosphere: ATMOSPHERE, reliability: 0 };
+    scores = { speed, hospitality, atmosphere, reliability: 0 };
   } else if (reason === 'paid') {
     // A guest served before recipes has no quality to judge the dish or its price by.
     const { quality } = guest;
     const ratio = order ? order.priceMinor / findDish(order.dishId)!.priceMinor : 1;
     const price = quality === null ? null : Math.max(0, Math.min(100, Math.round(80 - 100 * (ratio - 1) + 0.4 * (quality - 80))));
-    scores = { ...(quality === null ? {} : { quality }), speed, hospitality, atmosphere: ATMOSPHERE,
+    scores = { ...(quality === null ? {} : { quality }), speed, hospitality, atmosphere,
       ...(price === null ? {} : { price }), reliability: guest.substituted ? 40 : 100 };
   } else return null;
   return { guestId: guest.id, type: guest.type, scores, score: weighedScore(guest.type, scores) };

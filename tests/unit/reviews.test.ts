@@ -8,7 +8,7 @@ import { dispatch } from '../../src/core/commands';
 import { advanceGuests, type Guest, type GuestEvent } from '../../src/core/guests';
 import { useTarget } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
-import { reputationAfter } from '../../src/core/reviews';
+import { atmosphereOf, reputationAfter } from '../../src/core/reviews';
 import { createGameState, type GameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 
@@ -36,6 +36,27 @@ function house(...guests: Guest[]): GameState {
 function pay(state: GameState) {
   useTarget(state, state.characters[1]!, 'cash-desk');
 }
+
+describe('decorations', () => {
+  // The student of the first test below weighs atmosphere 10 of 100: 7840 at 50 atmosphere.
+  it.each([
+    [[], 50, 78], [['plant'], 55, 79], [['lamp'], 58, 79], [['record-player'], 62, 80],
+    [['plant', 'lamp', 'record-player'], 75, 81], [['chalkboard', 'comfy-chairs', 'pro-knife'], 50, 78],
+  ])('with %j judge the room %i and the visit %i', (owned, atmosphere, score) => {
+    const state = house(guest('paying', 810, { quality: 90 }));
+    state.items = owned;
+    pay(state);
+    expect(state.reviews).toMatchObject([{ scores: { atmosphere }, score }]);
+  });
+
+  it('change no score bought after the guest has judged, and never raise the room above 100', () => {
+    const state = house(guest('paying', 810, { quality: 90 }));
+    pay(state);
+    state.items = ['plant'];
+    expect(state.reviews[0]!.scores.atmosphere).toBe(50);
+    expect(atmosphereOf(Array(5).fill('record-player'))).toBe(100);
+  });
+});
 
 describe('the review of each way of leaving', () => {
   it('judges all six factors of a guest who paid', () => {

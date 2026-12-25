@@ -1,6 +1,7 @@
 // Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
 // until it ends, and ticks advance its progress.
 import { writeBoard } from './board.ts';
+import { items } from '../content/items.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
@@ -16,6 +17,14 @@ export type TaskEvent =
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
 export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board';
+
+/** Progress units of one finished operation: less of a chop with a better knife. */
+export function workOf(operationId: string, owned: readonly string[]): number {
+  const { work } = findOperation(operationId)!;
+  if (operationId !== CHOP_ID) return work;
+  const cut = items.reduce((sum, item) => owned.includes(item.id) ? sum + (item.chopCutPercent ?? 0) : sum, 0);
+  return Math.round(work * (100 - cut) / 100);
+}
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -138,7 +147,8 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
       else if (handsOn(state, character)) events.push(...setMode(character, 'manual'));
       continue;
     }
-    const { work, passiveRate, boostRate } = findOperation(task.operationId)!;
+    const { passiveRate, boostRate } = findOperation(task.operationId)!;
+    const work = workOf(task.operationId, state.items);
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
     const gain = Math.min(boosted ? boostRate : passiveRate, work - task.progress);

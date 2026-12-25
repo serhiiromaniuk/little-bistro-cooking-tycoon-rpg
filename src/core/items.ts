@@ -1,6 +1,8 @@
 import { items } from '../content/items.ts';
 import { dishes } from '../content/dishes.ts';
 import { gainXp, type GrowthEvent } from './growth.ts';
+import { CHOP_ID } from './recipes.ts';
+import { workOf } from './tasks.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
@@ -16,11 +18,19 @@ export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRej
   if (state.phase !== 'night') return 'wrong-phase';
   const item = items.find(item => item.id === itemId);
   if (!item) return 'unknown-item';
-  if (itemId === 'breakfast-book' && !state.skills.includes('F05')) return 'skill-locked';
+  if (item.requires && !state.skills.includes(item.requires)) return 'skill-locked';
   if (state.items.includes(itemId)) return 'already-owned';
   if (state.cashMinor < item.priceMinor) return 'not-enough-money';
   if (!post(state, 'equipment', item.priceMinor, itemId)) return 'not-enough-money';
+  const chopWork = workOf(CHOP_ID, state.items);
   state.items.push(itemId);
+  // A chop left half done keeps its share of the work, now that there is less of it.
+  for (const { task } of state.characters) {
+    if (task?.operationId !== CHOP_ID) continue;
+    const share = (done: number) => Math.floor(done * workOf(CHOP_ID, state.items) / chopWork);
+    task.progress = share(task.progress);
+    task.boosted = share(task.boosted);
+  }
   const growth = itemId === 'breakfast-book' ? gainXp(state, 'hero-1', 25) : [];
   return [{ type: 'ITEM_BOUGHT', itemId, priceMinor: item.priceMinor }, ...growth];
 }

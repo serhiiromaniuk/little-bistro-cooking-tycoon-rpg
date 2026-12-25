@@ -1327,3 +1327,24 @@ it('migrates v22 prices to recommendations and validates saved prices', () => {
   for (const price of [2300, 4501, 4600]) expectRejected(d => { d.state.prices.tea = price; });
   expectRejected(d => { delete d.state.prices.tea; });
 });
+
+describe('schema 25 decorations and knife', () => {
+  it('accepts a v24 save without them and refuses one that already has them', () => {
+    const data = stored();
+    data.schemaVersion = 24;
+    expect(accepted(data).state.items).toEqual([]);
+    for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; d.state.items = [id]; });
+  });
+
+  it('holds a chop to the shorter work of the knife', () => {
+    const state = createGameState(1);
+    Object.assign(state.characters[0]!, { cell: { x: 2, y: 1 },
+      task: { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 191, boostTicks: 0, boosted: 0, dishId: null } });
+    state.items = ['pro-knife'];
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { items: ['pro-knife'] } } });
+    state.characters[0]!.task!.progress = 192;
+    expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
+    state.items = [];
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+  });
+});

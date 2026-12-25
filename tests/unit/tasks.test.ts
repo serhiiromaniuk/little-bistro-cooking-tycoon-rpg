@@ -323,3 +323,38 @@ describe('ending a task early', () => {
     }
   });
 });
+
+describe('the professional knife', () => {
+  /** A game where the board is at work on the practice chop, or about to be. */
+  const chopping = (knife: boolean, mode: 'manual' | 'passive') => {
+    const one = game();
+    if (knife) Object.assign(one.state, { items: ['pro-knife'], skills: ['F01'] });
+    one.assign();
+    if (mode === 'passive') one.send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
+    one.arrive();
+    return one;
+  };
+  /** Ticks of work until the chop is done, with a stroke before every tick when by hand. */
+  const ticksOfWork = (one: ReturnType<typeof game>, byHand: boolean) => {
+    let ticks = 0;
+    for (; one.hero().task; ticks += 1) {
+      if (byHand) one.stroke();
+      one.tick(1);
+    }
+    return ticks;
+  };
+
+  it.each([['passive', 80, 64], ['manual', 30, 24]] as const)('cuts the %s chop by 20%%: %i ticks become %i', (mode, bare, sharp) => {
+    expect(ticksOfWork(chopping(false, mode), mode === 'manual')).toBe(bare);
+    expect(ticksOfWork(chopping(true, mode), mode === 'manual')).toBe(sharp);
+  });
+
+  it('keeps the share done of a chop left over from before the purchase', () => {
+    const one = chopping(false, 'passive');
+    one.tick(70);
+    expect(one.hero().task!.progress).toBe(210);
+    Object.assign(one.state, { phase: 'night', skills: ['F01'] });
+    expect(one.send({ type: 'BUY_ITEM', itemId: 'pro-knife' }).accepted).toBe(true);
+    expect(one.hero().task!.progress).toBe(168);
+  });
+});
