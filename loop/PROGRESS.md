@@ -46,7 +46,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [x] T25 Mise en place, expiry, mastery, containers, reports
 - [ ] T26 Guest management tools (contracts: TR §3.3 «T26 shifts», «T26 staff»)
-  - [ ] [worker] Give workers experience and Міра D12 «Передай далі» (TR §3.3 «T26 staff», «Experience»): XP and level per worker in the saved state, faster passive work up to 1.5×, shown on the card in «Персонал»; with D12 a list there orders each worker's own jobs, and `takeJob` in src/core/staff.ts follows it, the assistant's cutting and the waiter's delivery included. Files: src/core/staff.ts, content/skills.ts and staff.ts, snapshot, StaffTab. Done when: unit tests cover speed, its cap, order of jobs and reload (Q18), and one browser test hires the waiter and the assistant, reorders a job and sees both work.
+  - [x] [worker] Give workers experience and Міра D12 «Передай далі» (TR §3.3 «T26 staff», «Experience»): XP and level per worker in the saved state, faster passive work up to 1.5×, shown on the card in «Персонал»; with D12 a list there orders each worker's own jobs, and `takeJob` in src/core/staff.ts follows it, the assistant's cutting and the waiter's delivery included.
   - [ ] [worker] (free) Make the Italian book and the containers worth buying (GDD end, «T26, книга й контейнери»): both lose money to waste over 30 days. Find why in tests/unit/simulation.ts first: a bot that buys for all dishes evenly and cuts what nobody orders is a bot fault, else tune dish prices, shelf life or guests' tastes in src/content. No change of saved state. Done when: simulation.test.ts requires a payback day within 30 days for both on seeds 1 and 2 instead of allowing null, the family and hiring runs stay profitable, and the GDD note has the new numbers.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
   - [ ] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep. Everything that reads `startLayout` for tables, seats, queue, zones or routes asks the layout of the state (`layoutWith`) instead: guests, orders, movement, paths, state, snapshot, `stationIds` of table operations, table count in demand. Done when: unit tests start and finish a project over five closings with reloads at each step, count a day once (Q16), refuse a second or unpaid project, and serve a guest at table-6; a 30-day simulation with the hall keeps every invariant.
@@ -87,8 +87,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T26 stays open only for workers' experience and D12; the contracts move to Built_Contracts.md when it is ticked.
-- `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are finished and tested, but nothing in the game calls them yet.
-- The rest of T29 comes after T36: F06 and F08, D08 (shows the forecast), D09 and D10, J02, giving skills back on screen, the auto stop-list item (D12) and hidden perks.
-- What a worker holds or walks to must survive a save beside a hero at the same table: `oneOwnerEach` in snapshot.ts.
-- Run the browser suite with at most 6 workers here; with 10 the machine is overloaded and WebKit times out.
+- T26 remains open for the Italian book and containers payback slice.
+- `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are tested but not wired in.
+- T29 still includes the D12 auto stop-list item.
+- Worker and hero reservations may share a table in the cases covered by `oneOwnerEach` in snapshot.ts.
+- Run the browser suite with at most 6 workers here; 10 overloads the machine.

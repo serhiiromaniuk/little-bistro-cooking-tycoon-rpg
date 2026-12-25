@@ -1,12 +1,12 @@
 import { dishes, findDish, masteryStages } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findSkill } from '../content/skills';
-import { findWorker, LESSON_MINOR, staff } from '../content/staff';
+import { findWorker, jobNames, LESSON_MINOR, staff } from '../content/staff';
 import { money } from '../content/money';
 import { UPKEEP_MINOR } from '../core/ledger';
 import { prepDishes } from '../core/recipes';
 import { CONTAINERS_ID, PREP_PLACES } from '../core/stock';
-import { cookDishes } from '../core/staff';
+import { cookDishes, workerSpeed } from '../core/staff';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
 
@@ -46,6 +46,8 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
         <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
         <p>{worker.about}</p>
         <p>Найм безкоштовний, плата — увечері, після утримання.</p>
+        {hired && <p>Рівень {hired.level} · досвід {hired.xp} · швидкість {Math.round(workerSpeed(hired.xp) * 100)}%</p>}
+        {hired && data.skills.includes('D12') && <div><p>Порядок справ:</p><ol>{hired.jobs.map((job, index) => <li key={job}>{jobNames[job]} {index > 0 && button(`Підняти: ${jobNames[job]}`, () => { const jobs = [...hired.jobs]; [jobs[index - 1], jobs[index]] = [jobs[index]!, jobs[index - 1]!]; session.setWorkerJobs(worker.id, jobs); })}</li>)}</ol></div>}
         {hired && <p role="status"><strong>{hired.works ? 'На зміні: вийде працювати.' : 'Не на зміні: не працює й не отримує плати.'}</strong></p>}
         {cash < due && <p className="staff-warning">Каси може не вистачити: утримання й плата разом — {money(due)}, а зараз є {money(cash)}. Якщо виручка не покриє різниці, {worker.name} отримає менше й не вийде, доки не повернеш на зміну.</p>}
         {locked ? <>

@@ -497,7 +497,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
         if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL'
-          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH') {
+          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -684,6 +684,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     hireWorker: (workerId: string) => send({ type: 'HIRE_WORKER', workerId }),
     dismissWorker: (workerId: string) => send({ type: 'DISMISS_WORKER', workerId }),
     setShift: (workerId: string, works: boolean) => send({ type: 'SET_SHIFT', workerId, works }),
+    setWorkerJobs: (workerId: string, jobs: import('../content/staff').WorkerJob[]) => send({ type: 'SET_WORKER_JOBS', workerId, jobs }),
     setShiftHours: (hours: number) => send({ type: 'SET_SHIFT_HOURS', hours }),
     setAssistantPrep: (dishId: string | null, count: number) => send({ type: 'SET_ASSISTANT_PREP', dishId, count }),
     teachDish: (dishId: string) => send({ type: 'TEACH_DISH', dishId }),
@@ -701,7 +702,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
-      staff: committedState.staff.map(({ id, works }) => ({ id, works })), training: committedState.training, assistantPrep: committedState.assistantPrep,
+      staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep,
     }),
     strategy,
     clock,

@@ -16,7 +16,7 @@ import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
-export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired';
+export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
 
 export type LessonRejection = 'wrong-phase' | 'not-hired' | 'unknown-dish' | 'already-known' | 'already-learning' | 'not-mastered' | 'not-enough-money';
 
@@ -25,6 +25,7 @@ export type StaffEvent =
   | { type: 'SHIFT_SET'; workerId: string; works: boolean }
   /** `count` is the tables cleared, the plates and cups washed, or the dishes brought to the pass. */
   | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob; count: number; dishId?: string }
+  | { type: 'JOBS_SET'; workerId: string }
   | { type: 'ASSISTANT_PREP_SET' }
   | { type: 'LESSON_STARTED'; dishId: string }
   | { type: 'DISHWASHER_STARTED' }
@@ -37,7 +38,7 @@ export function hireWorker(state: GameState, workerId: string): StaffEvent[] | S
   if (!worker) return 'unknown-worker';
   if (!state.skills.includes(worker.requires)) return 'skill-locked';
   if (state.staff.some(({ id }) => id === workerId)) return 'already-hired';
-  state.staff.push({ id: workerId, works: true, cell: { ...worker.startCell }, walk: null, task: null, carrying: null });
+  state.staff.push({ id: workerId, works: true, xp: 0, level: 1, jobs: [...worker.jobs], cell: { ...worker.startCell }, walk: null, task: null, carrying: null });
   return [{ type: 'WORKER_HIRED', workerId }];
 }
 
@@ -55,6 +56,24 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
   if (worker.works === works) return [];
   worker.works = works;
   return [{ type: 'SHIFT_SET', workerId, works }];
+}
+
+/** One level per ten results, up to a 50% passive work bonus. */
+export const workerLevel = (xp: number) => Math.min(6, 1 + Math.floor(xp / 10));
+export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) / 10;
+const progressRate = (state: GameState, worker: WorkerState, rate: number) =>
+  Math.floor((state.tick + 1) * rate * workerSpeed(worker.xp)) - Math.floor(state.tick * rate * workerSpeed(worker.xp));
+
+export function setWorkerJobs(state: GameState, workerId: string, jobs: WorkerJob[]): StaffEvent[] | StaffRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!state.skills.includes('D12')) return 'skill-locked';
+  const worker = state.staff.find(w => w.id === workerId);
+  if (!worker) return 'not-hired';
+  const allowed = findWorker(workerId)!.jobs;
+  if (!Array.isArray(jobs) || jobs.length !== allowed.length || new Set(jobs).size !== allowed.length || jobs.some(job => !allowed.includes(job))) return 'bad-jobs';
+  if (jobs.every((job, i) => job === worker.jobs[i])) return [];
+  worker.jobs = [...jobs];
+  return [{ type: 'JOBS_SET', workerId }];
 }
 
 /** Choose an ongoing target at night; null leaves the assistant washing only. */
@@ -187,7 +206,7 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
     return [];
   }
   const total = workOf(task.operationId, state.items);
-  task.progress = Math.min(total, task.progress + findOperation(task.operationId)!.passiveRate);
+  task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(task.operationId)!.passiveRate));
   if (task.progress < total) return [];
   worker.task = null;
   const food = worker.carrying ??= { ...beginFood(state, task.dishId!, task.operationId === CHOP_ID), byStaff: true };
@@ -196,32 +215,30 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
 }
 
 function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
-  if (findWorker(worker.id)!.jobs.includes('order')) {
-    const food = worker.carrying;
-    const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
-    const tableId = order && state.guests.find(g => g.id === order.guestId)!.tableId!;
-    const passOwner = ownerOf(state, PASS_ID);
-    const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : state.pass.length < PASS_PLACES && (!passOwner || passOwner === worker) ? { operationId: 'return', targetId: PASS_ID } : null)
-      : state.pass.some(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) && (!passOwner || passOwner === worker) ? { operationId: 'pickup', targetId: PASS_ID } : null;
-    if (move) return setOff(worker, move) && !worker.walk ? waiterArrives(state, worker) : [];
-    if (food) return [];
-    const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
-    if (guest?.tableId && setOff(worker, { operationId: 'order', targetId: guest.tableId }) && !worker.walk) return waiterArrives(state, worker);
-    return [];
-  }
-  if (isCook(worker.id)) {
-    const move = cookMove(state, worker);
-    // Already there: it is done at once, as for a hero.
-    return move && setOff(worker, move) && !worker.walk ? cookArrives(state, worker) : [];
-  }
-  const prep = state.assistantPrep;
-  if (worker.id === 'assistant-1' && prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0) {
-    if (setOff(worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
-  }
-  for (const job of findWorker(worker.id)!.jobs as readonly ('clear' | 'wash')[]) {
-    const targetId = openJob[job](state);
-    // He crosses both zones.
-    if (targetId && setOff(worker, { operationId: job, targetId })) break;
+  // A carried dish must reach its destination before any new job can begin.
+  const jobs = worker.carrying && worker.jobs.includes('deliver') ? ['deliver' as const] : worker.jobs;
+  for (const job of jobs) {
+    if (job === 'cook') {
+      const move = cookMove(state, worker);
+      if (move && setOff(worker, move)) return !worker.walk ? cookArrives(state, worker) : [];
+    } else if (job === 'deliver') {
+      const food = worker.carrying;
+      const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
+      const tableId = order && state.guests.find(g => g.id === order.guestId)!.tableId!;
+      const owner = ownerOf(state, PASS_ID);
+      const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : state.pass.length < PASS_PLACES && (!owner || owner === worker) ? { operationId: 'return', targetId: PASS_ID } : null)
+        : state.pass.some(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) && (!owner || owner === worker) ? { operationId: 'pickup', targetId: PASS_ID } : null;
+      if (move && setOff(worker, move)) return !worker.walk ? waiterArrives(state, worker) : [];
+    } else if (job === 'order') {
+      const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
+      if (guest?.tableId && setOff(worker, { operationId: 'order', targetId: guest.tableId })) return !worker.walk ? waiterArrives(state, worker) : [];
+    } else if (job === 'chop') {
+      const prep = state.assistantPrep;
+      if (prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0 && setOff(worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
+    } else {
+      const targetId = openJob[job](state);
+      if (targetId && setOff(worker, { operationId: job, targetId })) return [];
+    }
   }
   return [];
 }
@@ -261,12 +278,12 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     worker.task = task;
     if (task.stage === 'walking') { task.stage = 'working'; return []; }
     const total = workOf(CHOP_ID, state.items);
-    task.progress = Math.min(total, task.progress + findOperation(CHOP_ID)!.passiveRate);
+    task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(CHOP_ID)!.passiveRate));
     if (task.progress < total) return [];
     worker.task = null;
     const { costsMinor, lastDay } = cutPortions(state.batches, prep.dishId, 1, state.day);
     state.preps.push({ id: `prep-${state.tick}`, dishId: prep.dishId, costsMinor, lastDay, boosted: 0, worked: total });
-    return [];
+    return [{ type: 'WORKER_DONE', workerId: worker.id, operationId: 'chop', count: 1 }];
   }
   if (task.stage === 'walking') {
     if (!worker.walk) task.stage = 'working';
@@ -279,7 +296,7 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     return [{ type: 'DISHWASHER_STARTED' }, done(state.dishwasher!.plate + state.dishwasher!.cup)];
   }
   const total = workOf(job, state.items);
-  task.progress = Math.min(total, task.progress + findOperation(job)!.passiveRate);
+  task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(job)!.passiveRate));
   if (task.progress < total) return [];
   worker.task = null;
   // The other hero may have done it first: a lined up job or the dishwasher takes no notice of him.
@@ -295,6 +312,8 @@ export function advanceStaff(state: GameState): StaffEvent[] {
   return state.staff.filter(worker => worker.works).flatMap(worker => {
     const events = worker.task ? work(state, worker) : [];
     if (!worker.task) events.push(...takeJob(state, worker));
+    worker.xp += events.filter(event => event.type === 'WORKER_DONE').length;
+    worker.level = workerLevel(worker.xp);
     return events;
   });
 }

@@ -3,7 +3,7 @@ import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { ShiftHours } from './shift.ts';
-import type { WorkerOperation } from '../content/staff.ts';
+import type { WorkerJob, WorkerOperation } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
@@ -90,6 +90,9 @@ export interface WorkerState {
   id: string;
   /** Whether he is on the next shift, and so is paid for it. */
   works: boolean;
+  xp: number;
+  level: number;
+  jobs: WorkerJob[];
   cell: Cell;
   /** Only on the way to his task. */
   walk: Walk | null;

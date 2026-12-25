@@ -45,7 +45,7 @@ function Week({ week }: { week: WeekReport }) {
 }
 
 /** What each worker's count stands for. */
-const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв' };
+const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
 export function DayReport({ report, days, week = null, advice = null, scene = null, next, save }: { report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

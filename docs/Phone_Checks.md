@@ -88,3 +88,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T26 assistant: check Оля's appearance and washing label on both phones; offline sprite rendering only.
 
 - T26: Check Оля’s night preparation controls and container errands on a real phone; pending owner.
+
+- T26 D12: check worker levels and priority controls on both phones; desktop screenshot only.

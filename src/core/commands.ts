@@ -12,7 +12,7 @@ import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, u
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
-import { dismissWorker, hireWorker, setShift, setAssistantPrep, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
+import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
 import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -55,6 +55,7 @@ export type Command =
   | { type: 'DISMISS_WORKER'; workerId: string }
   /** Whether a hired worker is on the next shift. */
   | { type: 'SET_SHIFT'; workerId: string; works: boolean }
+  | { type: 'SET_WORKER_JOBS'; workerId: string; jobs: import('../content/staff.ts').WorkerJob[] }
   /** A lesson for the hired cook, one dish at a time. */
   | { type: 'SET_ASSISTANT_PREP'; dishId: string | null; count: number }
   | { type: 'TEACH_DISH'; dishId: string }
@@ -230,6 +231,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       const result = command.type === 'HIRE_WORKER' ? hireWorker(state, command.workerId)
         : command.type === 'DISMISS_WORKER' ? dismissWorker(state, command.workerId) : setShift(state, command.workerId, command.works);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'SET_WORKER_JOBS': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setWorkerJobs(state, command.workerId, command.jobs);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'SET_ASSISTANT_PREP': {

@@ -3,7 +3,7 @@
 import type { Cell, ZoneId } from './layout.ts';
 
 /** What a day's tally counts of them: tables cleared, wares washed, dishes brought to the pass. */
-export type WorkerJob = 'clear' | 'wash' | 'cook' | 'order' | 'deliver';
+export type WorkerJob = 'clear' | 'wash' | 'cook' | 'order' | 'deliver' | 'chop';
 /** What a worker is at right now. A cook goes through the steps of a recipe and ends at the pass. */
 export type WorkerOperation = 'clear' | 'wash' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
 
@@ -44,7 +44,7 @@ export const staff: readonly Worker[] = [
     wageMinor: 30_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
     about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',
-    wageMinor: 18_000, requires: 'F10', jobs: ['wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
+    wageMinor: 18_000, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
 ];
 
 /** What is said over a worker on the way to each job, and at it. */
@@ -57,3 +57,5 @@ export const errands: Readonly<Record<WorkerOperation, readonly [going: string, 
 };
 
 export const findWorker = (id: string) => staff.find(worker => worker.id === id);
+
+export const jobNames: Record<WorkerJob, string> = { clear: 'Прибирання столів', wash: 'Миття посуду', cook: 'Приготування', order: 'Прийом замовлень', deliver: 'Подача страв', chop: 'Нарізання заготовок' };

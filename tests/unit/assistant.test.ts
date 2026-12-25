@@ -91,6 +91,17 @@ describe('assistant prep assignment', () => {
     expect(state.staff[0]!.task?.operationId).not.toBe('chop');
     expect(state.preps).toHaveLength(0);
   });
+  it('obeys washing before cutting when both are available', () => {
+    const { state, pause } = setup();
+    state.phase = 'night'; state.skills.push('D03', 'D11', 'D12');
+    expect(dispatch(state, pause, { type: 'SET_WORKER_JOBS', workerId: 'assistant-1', jobs: ['wash', 'chop'] }).accepted).toBe(true);
+    state.wares.plate.clean--; state.wares.plate.dirty++; state.phase = 'service';
+    step(state, pause);
+    expect(state.staff[0]!.task?.operationId).toBe('wash');
+    for (let i = 0; i < 1000 && state.preps.length === 0; i++) step(state, pause);
+    expect(state.preps).toHaveLength(1);
+    expect(state.staff[0]!.xp).toBeGreaterThanOrEqual(2);
+  });
   it('washes instead when the containers are full', () => {
     const { state, pause } = setup();
     state.preps = [{ id: 'full', dishId: 'salad', costsMinor: [1, 1, 1, 1, 1, 1], worked: 1, boosted: 0, lastDay: 2 }];

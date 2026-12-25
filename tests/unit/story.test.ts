@@ -433,7 +433,7 @@ describe('the first week', () => {
     expect(state.history[4]!.tally.wasted).toEqual({ thrown: 1800, unsold: 2400 });
   });
 
-  it('ships with its 14 nodes, 12 items and whole recipes', () => {
+  it('ships with its skills, 12 items and whole recipes', () => {
     expect(validateRelease(skills, items, dishes)).toEqual([]);
     expect(validateRelease(skills.slice(1), items, dishes.filter(dish => dish.id !== 'soup'))).toEqual([
       expect.stringContaining('skills'), 'carrot: in no recipe', 'potato: in no recipe', 'broth: in no recipe',
@@ -472,7 +472,7 @@ describe('the first week', () => {
     state.skills = ['D03', 'D11'];
     expect(adviceOf(state)!.choices.slice(0, 2)).toEqual([{ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну' }, expect.objectContaining({ tab: 'shop' })]);
     // Everything bought and the helper hired: the groceries are left.
-    state.staff = [{ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: null, carrying: null }];
+    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear', 'wash'], cell: { x: 3, y: 6 }, walk: null, task: null, carrying: null }];
     Object.assign(state, { skills: ['D03', 'D11', 'F05', 'F14'], items: ['e-queue', 'second-burner', 'dishwasher', 'comfy-chairs', 'plant', 'lamp', 'record-player'] });
     expect(adviceOf(state)!.choices).toEqual([{ tab: 'stock', label: 'Просто докупити продукти' }]);
   });

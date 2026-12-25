@@ -265,7 +265,7 @@ function playHeroes(state: GameState): void {
 it('keeps the wares, the stations and one wage a day over ten seeded days with him', () => {
   let state = hired('morning', 7);
   state.skills.push('F05', 'F14');
-  const jobs = { clear: 0, wash: 0, cook: 0, order: 0, deliver: 0, loaded: 0 };
+  const jobs = { clear: 0, wash: 0, cook: 0, order: 0, deliver: 0, chop: 0, loaded: 0 };
   for (let day = 1; day <= 10; day += 1) {
     expect(state.day).toBe(day);
     while (state.phase !== 'evening') {
@@ -301,4 +301,44 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
   expect(jobs.clear).toBeGreaterThan(50);
   expect(jobs.wash).toBeGreaterThan(20);
   expect(jobs.loaded).toBeGreaterThan(0);
+});
+
+describe('worker experience and priorities', () => {
+  it('speeds passive work up to 150%, records results, survives reload and resets on dismissal', () => {
+    function duration(xp: number) {
+      const state = dirty(hired(), 1);
+      const worker = helper(state);
+      worker.xp = xp;
+      worker.cell = { x: 3, y: 4 };
+      worker.task = { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 };
+      const start = state.tick;
+      until(state, () => state.wares.plate.dirty === 0);
+      return { state, ticks: state.tick - start };
+    }
+    const base = duration(0), fast = duration(50), capped = duration(500);
+    expect(base.ticks).toBe(60);
+    expect(fast.ticks).toBe(40);
+    expect(capped.ticks).toBe(40);
+    expect(fast.state.staff[0]!.xp).toBe(51);
+    expect(fast.state.staff[0]!.level).toBe(6);
+    fast.state = reload(fast.state);
+    expect(fast.state.staff[0]!.xp).toBe(51);
+    fast.state.phase = 'night';
+    expect(send(fast.state, { type: 'DISMISS_WORKER', workerId: ID }).accepted).toBe(true);
+    expect(send(fast.state, { type: 'HIRE_WORKER', workerId: ID }).accepted).toBe(true);
+    expect(helper(fast.state).xp).toBe(0);
+  });
+  it('validates D12 priorities, persists them and takes the selected job first', () => {
+    let state = dirty(soil(hired('night'), 'table-1'), 1);
+    const command = { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['wash', 'clear'] } as const;
+    expect(send(state, { ...command, jobs: [...command.jobs] })).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    state.skills.push('D12');
+    expect(send(state, { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['wash', 'wash'] })).toMatchObject({ accepted: false, reason: 'bad-jobs' });
+    expect(send(state, { ...command, jobs: [...command.jobs] }).accepted).toBe(true);
+    state = reload(state);
+    expect(helper(state).jobs).toEqual(['wash', 'clear']);
+    state.phase = 'service';
+    step(state, pause);
+    expect(helper(state).task?.operationId).toBe('wash');
+  });
 });

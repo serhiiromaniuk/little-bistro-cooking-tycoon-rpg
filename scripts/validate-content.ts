@@ -263,8 +263,8 @@ export function validateSkills(list: readonly Skill[]): string[] {
   return errors;
 }
 
-/** What ships (TR §9 T22, T25, T26): these 20 nodes and 12 items, and no recipe or ingredient left hanging. */
-export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F07', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D11'];
+/** What ships (TR §9 T22, T25, T26): these 21 nodes and 12 items, and no recipe or ingredient left hanging. */
+export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F07', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D11', 'D12'];
 export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {

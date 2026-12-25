@@ -28,7 +28,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 53;
+export const SCHEMA_VERSION = 54;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -265,11 +265,14 @@ function readCookTask(value: unknown, cell: Cell, walk: Walk | null, carrying: F
  * is running, and only a cook has his hands full, and only then.
  */
 function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState | null {
-  if (!isRecord(value, ['id', 'works', 'cell', 'walk', 'task', 'carrying'])) return null;
+  if (!isRecord(value, ['id', 'works', 'xp', 'level', 'jobs', 'cell', 'walk', 'task', 'carrying'])) return null;
   const { id, works } = value;
   const worker = typeof id === 'string' ? findWorker(id) : undefined;
   const cell = readCell(value.cell);
   if (!worker || typeof works !== 'boolean' || !cell) return null;
+  if (!isInteger(value.xp, 0) || !Array.isArray(value.jobs) || value.jobs.length !== worker.jobs.length || new Set(value.jobs).size !== worker.jobs.length || value.jobs.some(job => !worker.jobs.includes(job))) return null;
+  const xp = value.xp, level = value.level, jobs = value.jobs as WorkerJob[];
+  if (level !== Math.min(6, 1 + Math.floor(xp / 10))) return null;
   const cooks = worker.jobs.includes('cook');
   const shift = works && (phase === 'service' || phase === 'closing');
   let carrying: Food | null = null;
@@ -279,7 +282,7 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   }
   const inKitchen = (step: Cell) => !worker.zone || inZone(worker.zone, step);
   if (!inKitchen(cell)) return null;
-  if (value.task === null) return value.walk === null ? { id: worker.id, works, cell, walk: null, task: null, carrying } : null;
+  if (value.task === null) return value.walk === null ? { id: worker.id, works, xp, level, jobs, cell, walk: null, task: null, carrying } : null;
   if (!shift) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell);
   if ((value.walk !== null && !walk) || (walk && !walk.path.every(inKitchen))) return null;
@@ -291,15 +294,15 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
       : operationId === 'deliver' ? !carrying || !Object.hasOwn(startLayout.guestCells.seats, targetId)
       : operationId === 'pickup' ? carrying !== null || targetId !== 'pass'
       : operationId === 'return' ? !carrying || targetId !== 'pass' : true) return null;
-    return { id: worker.id, works, cell, walk, task: { operationId: operationId as WorkerOperation, targetId, stage, progress }, carrying };
+    return { id: worker.id, works, xp, level, jobs, cell, walk, task: { operationId: operationId as WorkerOperation, targetId, stage, progress }, carrying };
   }
   if (cooks) {
     const task = readCookTask(value.task, cell, walk, carrying, owned);
-    return task && { id: worker.id, works, cell, walk, task, carrying };
+    return task && { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying };
   }
   if (worker.id === 'assistant-1' && isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress', 'dishId']) && value.task.operationId === CHOP_ID) {
     const task = readCookTask(value.task, cell, walk, null, owned);
-    return task && { id: worker.id, works, cell, walk, task, carrying };
+    return task && { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying };
   }
   if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
   const { targetId, stage, progress } = value.task;
@@ -310,7 +313,7 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
     if (walk?.targetId !== targetId || progress > 0) return null;
   } else if (stage !== 'working' || value.walk !== null || !isAnchor(targetId, cell)) return null;
   const task: WorkerTask = { operationId, targetId, stage, progress };
-  return { id: worker.id, works, cell, walk, task, carrying };
+  return { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying };
 }
 
 function readStaff(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState[] | null {

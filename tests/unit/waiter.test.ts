@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findWorker } from '../../src/content/staff';
 import { advanceWalks } from '../../src/core/movement';
 import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
-import { hireWorker, advanceStaff } from '../../src/core/staff';
+import { hireWorker, advanceStaff, setWorkerJobs } from '../../src/core/staff';
 import { createGameState } from '../../src/core/state';
 import { assignTask } from '../../src/core/tasks';
 import { waresInUse } from '../../src/core/wares';
@@ -74,6 +74,20 @@ describe('waiter delivering food', () => {
     for (let i = 0; i < 200 && !predicate(); i++) { advanceWalks(state); advanceStaff(state); }
     expect(predicate()).toBe(true);
   }
+  it('chooses orders ahead of a ready delivery when configured', () => {
+    const state = ready();
+    awaitEggs(state);
+    state.guests[1]!.phase = 'ordering';
+    state.orders.pop();
+    state.phase = 'night'; state.skills.push('D12');
+    expect(setWorkerJobs(state, 'waiter-1', ['order', 'deliver'])).toMatchObject([{ type: 'JOBS_SET' }]);
+    state.phase = 'service';
+    advanceStaff(state);
+    expect(state.staff[0]!.task?.operationId).toBe('order');
+    arrive(state);
+    expect(state.staff[0]!.xp).toBe(2);
+    expect(state.guests[0]!.phase).toBe('eating');
+  });
   it('delivers once, preserving coverage, food accounting and cooking mastery', () => {
     const state = ready();
     runUntil(state, () => !!state.staff[0]!.carrying);
