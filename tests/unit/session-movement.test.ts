@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createSession, SWITCH_PROMPT_TICKS } from '../../src/app/session';
+import { createSession as createActualSession, SWITCH_PROMPT_TICKS } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
+
+// These tests start after the comics; their behavior has its own session tests.
+function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
+  const state = structuredClone(options.state ?? createGameState(options.seed ?? 0));
+  for (const id of ['intro', 'first-evening', 'first-helper', 'first-week'] as const) {
+    if (!state.story.learned.includes(id)) state.story.learned.push(id);
+  }
+  return createActualSession(onMinute, { ...options, state });
+}
 
 describe('session walking', () => {
   it('interpolates the active hero from the driver remainder and keeps the other at rest', () => {

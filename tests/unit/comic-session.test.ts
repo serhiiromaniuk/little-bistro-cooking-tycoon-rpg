@@ -1,0 +1,76 @@
+import { expect, test } from 'vitest';
+import { createSession } from '../../src/app/session';
+import { comicOf } from '../../src/core/story';
+import { createGameState } from '../../src/core/state';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+
+test('each comic appears at its moment and is remembered in a valid save', () => {
+  const state = createGameState(1);
+  expect(comicOf(state)).toBe('intro');
+  state.story.learned.push('intro');
+  expect(comicOf(state)).toBeNull();
+  state.phase = 'evening';
+  expect(comicOf(state)).toBe('first-evening');
+  state.story.learned.push('first-evening');
+  state.phase = 'night';
+  state.staff.push({ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: null } as typeof state.staff[number]);
+  expect(comicOf(state)).toBe('first-helper');
+  state.story.learned.push('first-helper');
+  state.day = 7;
+  state.phase = 'evening';
+  expect(comicOf(state)).toBe('first-week');
+  state.story.learned.push('first-week');
+  expect(comicOf(state)).toBeNull();
+  const valid = createGameState(1);
+  valid.story.learned = [...state.story.learned];
+  expect(readSnapshot(createSnapshot(valid, 1)).ok).toBe(true);
+});
+
+test('comic holds the clock, marks only on closing, and replay preserves pause', () => {
+  const session = createSession(() => {});
+  expect(session.comic()).toBe('intro');
+  session.frame(0); session.frame(1000);
+  expect(session.snapshot()).toMatchObject({ tick: 0, paused: true, reasons: ['story'] });
+  expect(session.exportSave().state.story.learned).not.toContain('intro');
+  const reloaded = createSession(() => {}, { state: session.exportSave().state, restored: true });
+  expect(reloaded.comic()).toBe('intro');
+  session.closeComic();
+  expect(session.exportSave().state.story.learned).toContain('intro');
+  expect(session.paused()).toBe(false);
+  session.frame(2000); session.frame(2100);
+  expect(session.snapshot().tick).toBe(1);
+  session.pause(); session.readComic('intro'); session.closeComic();
+  expect(session.paused()).toBe(true);
+  session.resume();
+  expect(session.paused()).toBe(false);
+});
+
+test('an interruption during a comic still requires resume', () => {
+  const session = createSession(() => {});
+  session.interrupt('hidden'); session.clear('hidden'); session.closeComic();
+  expect(session.paused()).toBe(true);
+  session.resume();
+  expect(session.paused()).toBe(false);
+});
+
+test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening']] as const)('%s opens and holds its report', (id, day, phase) => {
+  const state = createGameState(1);
+  state.day = day; state.phase = phase;
+  state.story.learned = ['intro'];
+  const session = createSession(() => {}, { state });
+  expect(session.comic()).toBe(id);
+  session.frame(0); session.frame(5000);
+  expect(session.snapshot().tick).toBe(state.tick);
+  session.closeComic();
+  expect(session.exportSave().state.story.learned).toContain(id);
+});
+
+test('hiring opens the helper strip immediately', () => {
+  const state = createGameState(1);
+  state.phase = 'night'; state.skills.push('D11'); state.story.learned = ['intro', 'first-evening'];
+  const session = createSession(() => {}, { state });
+  session.hireWorker('helper-1');
+  expect(session.comic()).toBe('first-helper');
+  session.closeComic();
+  expect(session.exportSave().state.story.learned).toContain('first-helper');
+});

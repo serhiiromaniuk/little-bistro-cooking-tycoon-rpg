@@ -63,3 +63,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T23: on both phones, check that the helper's name and job over his head can be read, that he is told apart from Лев and Міра, and that «Персонал» scrolls to its buttons.
 - T24: on both phones (Safari tab and Home Screen app), «Зберегти копію» must end in a file that «Відкрити копію» can pick, also after moving it to the other phone.
 - T37: after wiring, check all four comics and their touch controls on both phones; only desktop 667×320 screenshots have been inspected.
+
+- T37 wiring: check the pause-screen comic list and replay on both phones; the 667×320 desktop screenshot was inspected, no phone test was run.

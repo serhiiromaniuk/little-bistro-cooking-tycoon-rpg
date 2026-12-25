@@ -11,6 +11,7 @@ import { items } from '../content/items.ts';
 import { staff } from '../content/staff.ts';
 import { findSkill } from '../content/skills.ts';
 import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
+import type { Strip } from '../content/comics.ts';
 import { heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
@@ -20,7 +21,7 @@ import { stoveSlots, type CharacterState, type GameState, type HeroId } from './
 
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
-  learned: (LessonId | SceneId)[];
+  learned: (LessonId | SceneId | Strip['id'])[];
   hints: boolean;
 }
 
@@ -328,10 +329,8 @@ export function adviceOf(state: GameState): Advice | null {
 
 /** Whether the moment of each scene is now. */
 const moments: Record<SceneId, (state: GameState) => boolean> = {
-  'first-morning': state => state.day === 1 && state.phase === 'morning',
   // The first money of the game, on whatever day it comes.
   'first-payment': state => (state.phase === 'service' || state.phase === 'closing') && state.tally.paid > 0 && state.history.every(day => !day.tally.paid),
-  'first-evening': state => state.day === 1 && state.phase === 'evening',
   'second-morning': state => state.day === 2 && state.phase === 'morning',
   'third-morning': morning(3),
   'fourth-morning': morning(4),
@@ -339,7 +338,6 @@ const moments: Record<SceneId, (state: GameState) => boolean> = {
   'sixth-morning': morning(6),
   'seventh-morning': morning(7),
   // Before the other troubles, so that the week is what Day 7 ends on.
-  'first-week': state => state.day === WEEK_DAYS && state.phase === 'evening',
   'first-waste': state => state.phase !== 'morning' && daySums(state.ledger).wasteMinor > 0 && state.history.every(day => !day.wasteMinor),
   // Day 1 teaches the first order and is left in peace.
   'first-shortage': state => state.day > 1 && state.phase !== 'morning' && shortages(state.tally) > 0,
@@ -364,4 +362,15 @@ export function setHints(state: GameState, on: boolean): StoryEvent[] {
   if (state.story.hints === on) return [];
   state.story.hints = on;
   return [{ type: 'HINTS_SET', on }];
+}
+
+/** The first unclosed strip at its story moment. */
+export function comicOf(state: GameState): Strip['id'] | null {
+  const moments: [Strip['id'], boolean][] = [
+    ['intro', state.day === 1 && state.phase === 'morning'],
+    ['first-evening', state.day === 1 && state.phase === 'evening'],
+    ['first-helper', state.staff.length > 0],
+    ['first-week', state.day === WEEK_DAYS && state.phase === 'evening'],
+  ];
+  return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }

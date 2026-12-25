@@ -248,3 +248,5 @@ button:disabled { opacity: .6; cursor: default; }
 .book-tab section { border-bottom: 1px solid #586463; padding: .5rem 0; }
 .book-tab h3 { margin: 0; }
 .book-tab ul { margin: .4rem 0; padding-left: 1.4rem; }
+
+.comic-list { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; max-width: 95%; max-height: 5.5rem; overflow-y: auto; touch-action: pan-y; }

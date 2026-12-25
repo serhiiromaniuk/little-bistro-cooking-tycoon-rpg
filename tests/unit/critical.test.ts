@@ -2,12 +2,21 @@
 // a reload before and after the commit, leave one entry and the right till.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSession, type Session } from '../../src/app/session';
+import { createSession as createActualSession, type Session } from '../../src/app/session';
 import { LOAN_MINOR, type LedgerKind } from '../../src/core/ledger';
 import { createGameState, type GameState } from '../../src/core/state';
 import { SaveDatabase } from '../../src/platform/save';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
+
+// These tests start after the comics; their behavior has its own session tests.
+function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
+  const state = structuredClone(options.state ?? createGameState(options.seed ?? 0));
+  for (const id of ['intro', 'first-evening', 'first-helper', 'first-week'] as const) {
+    if (!state.story.learned.includes(id)) state.story.learned.push(id);
+  }
+  return createActualSession(onMinute, { ...options, state });
+}
 
 interface Moment {
   name: string;

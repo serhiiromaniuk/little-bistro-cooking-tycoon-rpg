@@ -10,7 +10,8 @@ import { fullPatience } from '../core/guests';
 import { stoveSign, type StoveSign } from '../core/heat';
 import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
-import { adviceOf, hintOf, sceneOf } from '../core/story';
+import { adviceOf, comicOf, hintOf, sceneOf } from '../core/story';
+import { findStrip, type Strip } from '../content/comics';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
@@ -114,6 +115,20 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     dispatch(state, pause, { type: 'SEE_SCENE', sceneId: id });
     played = { id, screen: screenOf(state), until: state.tick + SCENE_TICKS };
   };
+  let comic: Strip['id'] | null = null;
+  let replay = false;
+  let storyInterrupted = false;
+  const playComic = () => {
+    if (comic) return;
+    const id = comicOf(state);
+    if (!id) return;
+    comic = id;
+    storyInterrupted = isPaused(pause);
+    addPauseReason(pause, 'story');
+    driver.reset();
+  };
+  playComic();
+  if (!options.state) checkpoints?.save();
   // At the start there is no commit: the next checkpoint writes it, and every way out makes one.
   playScene();
   const stoveStage = (slot: StoveSlot = 'stove') => {
@@ -269,6 +284,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     // Yesterday's talk does not go on into the morning.
     if (state.phase === 'morning') played = null;
     playScene();
+    playComic();
     if (!checkpoints) { revealPhase(); return; }
     driver.reset();
     phasePending = true;
@@ -381,6 +397,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       const observation = dishEvents(result.events);
       previousStages = stoveStages();
+      if (command.type === 'HIRE_WORKER' && result.accepted) playComic();
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
@@ -435,6 +452,25 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     hintsOn,
     /** The scene of the story on screen, or null. */
     scene,
+    comic: () => comic,
+    seenComics: () => state.story.learned.filter(id => findStrip(id)).join(','),
+    readComic(id: string) {
+      if (!isPaused(pause) || comic || !state.story.learned.includes(id as Strip['id']) || !findStrip(id)) return;
+      comic = id as Strip['id']; replay = true;
+      addPauseReason(pause, 'story'); driver.reset();
+      for (const listener of listeners) listener();
+    },
+    closeComic() {
+      if (!comic) return;
+      if (!replay && !state.story.learned.includes(comic)) { state.story.learned.push(comic); checkpoints?.save(); }
+      comic = null; replay = false;
+      clearPauseReason(pause, 'story');
+      if (!storyInterrupted && pause.reasons.size === 0) resume(pause);
+      driver.reset();
+      playComic();
+      for (const listener of listeners) listener();
+      announce();
+    },
     /** The station of the hint, for the scene to outline. */
     hintTarget: () => hintOf(state)?.targetId ?? null,
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
@@ -573,6 +609,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** A lifecycle signal began: pauses until it is cleared and the user resumes. */
     interrupt(reason: LifecycleReason) {
       if (left) return;
+      if (comic) storyInterrupted = true;
       if (reason !== 'portrait') startingInPortrait = false;
       else if (!seenLandscape && !isPaused(pause)) startingInPortrait = true;
       if (addPauseReason(pause, reason)) driver.reset();

@@ -41,17 +41,9 @@ export interface Scene {
 }
 
 export const scenes = [
-  { id: 'first-morning', lines: [
-    { hero: 'hero-1', text: 'Чайник уже теплий. Ось вона, наша справа.' },
-    { hero: 'hero-2', text: 'Зал мій, кухня твоя. І не засинай біля плити.' },
-  ] },
   { id: 'first-payment', lines: [
     { hero: 'hero-2', text: 'Перша оплата! Заношу в таблицю.' },
     { hero: 'hero-1', text: 'Спершу в рамку. Таблиця зачекає.' },
-  ] },
-  { id: 'first-evening', lines: [
-    { hero: 'hero-1', text: 'Ноги гудуть. Але гарно гудуть.' },
-    { hero: 'hero-2', text: 'Чай потім. Уночі заглянемо в «Магазин».' },
   ] },
   { id: 'second-morning', lines: [
     { hero: 'hero-2', text: 'День другий. Я все спланувала.' },
@@ -89,10 +81,6 @@ export const scenes = [
   { id: 'first-waste', lines: [
     { hero: 'hero-1', text: 'Шкода. Це вже не врятувати.' },
     { hero: 'hero-2', text: 'Зате знатимемо чому: глянь у звіт.' },
-  ] },
-  { id: 'first-week', lines: [
-    { hero: 'hero-2', text: 'Тиждень! І ми досі не посварилися.' },
-    { hero: 'hero-1', text: 'Найкраща цифра у звіті. Що далі?' },
   ] },
 ] as const satisfies readonly Scene[];
 

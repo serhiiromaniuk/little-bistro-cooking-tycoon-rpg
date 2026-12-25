@@ -6,7 +6,7 @@ import { NightScreen, type NightData } from '../../src/ui/NightScreen';
 import { SkillDetails } from '../../src/ui/SkillTab';
 import { BookTab } from '../../src/ui/BookTab';
 import { findSkill } from '../../src/content/skills';
-import { createSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
+import { createSession as createActualSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
@@ -18,6 +18,15 @@ import { HintCard } from '../../src/ui/HintCard';
 import { PauseOverlay } from '../../src/ui/PauseOverlay';
 import { lessons } from '../../src/content/story';
 import type { Hint } from '../../src/core/story';
+
+// These tests start after the comics; their behavior has its own session tests.
+function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
+  const state = structuredClone(options.state ?? createGameState(options.seed ?? 0));
+  for (const id of ['intro', 'first-evening', 'first-helper', 'first-week'] as const) {
+    if (!state.story.learned.includes(id)) state.story.learned.push(id);
+  }
+  return createActualSession(onMinute, { ...options, state });
+}
 
 test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
@@ -982,54 +991,28 @@ test('the hint is published as it changes, and skipping and the switch are saved
   expect(session.hintTarget()).toBeNull();
   session.skipHint('open');
   expect(shown()).toBeNull();
-  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
   session.pause();
   session.setHints(false);
-  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: false });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: false });
   session.setHints(true);
-  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
   expect(seen).toEqual([[undefined, true], [undefined, true], [undefined, false], [undefined, true]]);
 });
 
-test('a scene is saved as seen when it goes up, leaves the day after a while and never returns', () => {
-  const saved: ReturnType<typeof createGameState>[] = [];
-  const keep = (state: ReturnType<typeof createGameState>) => { saved.push(structuredClone(state)); return Promise.resolve(); };
-  const writer = { autosave: keep, commit: keep, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
-  const session = createSession(() => {}, { writer });
-  expect(session.scene()).toBe('first-morning');
-  const seen: (string | null)[] = [];
-  session.subscribe(() => { if (seen.at(-1) !== session.scene()) seen.push(session.scene()); });
-  let now = 0;
-  session.frame(now);
-  for (let i = 0; i < SCENE_TICKS - 1; i += 1) session.frame(now += 100);
-  expect(session.scene()).toBe('first-morning');
-  session.frame(now += 100);
-  expect(seen.at(-1)).toBeNull();
-  expect(saved.at(-1)!.story.learned).toContain('first-morning');
-  const again = createSession(() => {}, { state: saved.at(-1), restored: true });
-  expect(again.scene()).toBeNull();
-});
-
-test('the evening keeps its scene on the report, which the night and a reload do not repeat', async () => {
+test('a payment scene is saved, expires and is not repeated after reload', () => {
   const state = createGameState(1);
-  Object.assign(state, { phase: 'closing', tick: 6599, phaseStartTick: 6599 });
-  state.story.learned = ['first-morning'];
+  state.phase = 'service'; state.tally.paid = 1;
   const saved: ReturnType<typeof createGameState>[] = [];
   const keep = (next: ReturnType<typeof createGameState>) => { saved.push(structuredClone(next)); return Promise.resolve(); };
   const writer = { autosave: keep, commit: keep, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
+  expect(session.scene()).toBe('first-payment');
   session.frame(0);
-  session.frame(100);
-  await vi.waitFor(() => expect(session.strategy()).toBe('evening'));
-  expect(session.scene()).toBe('first-evening');
-  expect(saved.at(-1)!.story.learned).toContain('first-evening');
-  expect(createSession(() => {}, { state: saved.at(-1), restored: true }).scene()).toBeNull();
-  session.goToNight();
-  await vi.waitFor(() => expect(session.strategy()).toBe('night'));
+  for (let i = 1; i <= SCENE_TICKS; i++) session.frame(i * 100);
   expect(session.scene()).toBeNull();
-  session.startNextDay();
-  await vi.waitFor(() => expect(session.strategy()).toBeNull());
-  expect(session.scene()).toBe('second-morning');
+  expect(saved.at(-1)!.story.learned).toContain('first-payment');
+  expect(createSession(() => {}, { state: saved.at(-1), restored: true }).scene()).toBeNull();
 });
 
 test('the card names the hero and the station, asks for the portrait, and the pause screen lists every hint', () => {

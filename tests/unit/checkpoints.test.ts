@@ -1,9 +1,18 @@
 import { expect, test } from 'vitest';
 import { createCheckpoints, createSessionCoordinator } from '../../src/app/checkpoints';
-import { createSession } from '../../src/app/session';
+import { createSession as createActualSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { createSaveWriter } from '../../src/platform/writer';
 import type { SaveEnvelope } from '../../src/platform/snapshot';
+
+// These tests start after the comics; their behavior has its own session tests.
+function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
+  const state = structuredClone(options.state ?? createGameState(options.seed ?? 0));
+  for (const id of ['intro', 'first-evening', 'first-helper', 'first-week'] as const) {
+    if (!state.story.learned.includes(id)) state.story.learned.push(id);
+  }
+  return createActualSession(onMinute, { ...options, state });
+}
 
 function setup(state = createGameState(0)) {
   const writes: SaveEnvelope[] = [];

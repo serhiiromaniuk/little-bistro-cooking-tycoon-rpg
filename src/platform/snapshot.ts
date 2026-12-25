@@ -1,3 +1,4 @@
+import { findStrip } from '../content/comics.ts';
 import { findSkill } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, factIds, startBook, type Book, type BookVisit } from '../core/book.ts';
 import { items } from '../content/items.ts';
@@ -25,7 +26,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 39;
+export const SCHEMA_VERSION = 40;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -608,7 +609,7 @@ function readGrowth(value: unknown): Growth | null {
 
 function readStory(value: unknown): Story | null {
   if (!isRecord(value, ['learned', 'hints']) || typeof value.hints !== 'boolean' || !Array.isArray(value.learned)) return null;
-  const learned = Array.from(value.learned, id => typeof id === 'string' ? (findLesson(id) ?? findScene(id))?.id : undefined).filter(id => id !== undefined);
+  const learned = Array.from(value.learned, id => typeof id === 'string' ? (findLesson(id) ?? findScene(id) ?? findStrip(id))?.id : undefined).filter(id => id !== undefined);
   return learned.length === value.learned.length && new Set(learned).size === learned.length ? { learned, hints: value.hints } : null;
 }
 

@@ -303,14 +303,14 @@ function see(state: GameState): string | null {
 describe('the scenes', () => {
   it('come at the first morning, payment, evening and second morning, each once over reloads', () => {
     let state = createGameState(1);
-    expect(see(state)).toBe('first-morning');
+    expect(see(state)).toBeNull();
     state = reload(state);
     expect(see(state)).toBeNull();
     followHints(state, () => state.story.learned.includes('pay'));
     expect(see(state)).toBe('first-payment');
     expect(see(state)).toBeNull();
     until(state, () => state.phase === 'evening', 7000);
-    expect(see(state)).toBe('first-evening');
+    expect(see(state)).toBeNull();
     state = reload(state);
     expect(see(state)).toBeNull();
     send(state, { type: 'GO_TO_NIGHT' });
@@ -319,7 +319,7 @@ describe('the scenes', () => {
     expect(see(state)).toBe('second-morning');
     state = reload(state);
     expect(see(state)).toBeNull();
-    expect(state.story.learned).toEqual(expect.arrayContaining(['first-morning', 'first-payment', 'first-evening', 'second-morning']));
+    expect(state.story.learned).toEqual(expect.arrayContaining(['first-payment', 'second-morning']));
     // Its evening has nothing more to say.
     until(state, () => state.phase === 'evening', 9000);
     expect(see(state)).toBeNull();
@@ -338,8 +338,8 @@ describe('the scenes', () => {
   it('are seen with hints off too, and an unknown one is refused', () => {
     const state = createGameState(1);
     state.story.hints = false;
-    expect(see(state)).toBe('first-morning');
-    expect(send(state, { type: 'SEE_SCENE', sceneId: 'first-morning' })).toEqual([]);
+    expect(see(state)).toBeNull();
+    expect(send(state, { type: 'SEE_SCENE', sceneId: 'first-payment' })).toHaveLength(1);
     expect(dispatch(state, pause, { type: 'SEE_SCENE', sceneId: 'finale' })).toMatchObject({ accepted: false, reason: 'unknown-scene' });
   });
 
@@ -393,7 +393,7 @@ const mornings = ['second-morning', 'third-morning', 'fourth-morning', 'fifth-mo
 describe('the first week', () => {
   it('has its scenes and a next step every day when nothing goes wrong', () => {
     const { seen, advice } = week();
-    expect(seen).toEqual(['first-morning', 'first-evening', ...mornings, 'first-week']);
+    expect(seen).toEqual(mornings);
     expect(advice.map(({ title }) => title)).toEqual(['Кілька гостей водночас', 'Чи вистачає продуктів', 'Посуд', 'Списання', 'Домашні сніданки', 'У що вкласти далі']);
     expect(advice.map(({ text }) => text)).toEqual(expect.arrayContaining([
       expect.stringContaining('Усіх дочекалися'), expect.stringContaining('Продуктів вистачило'), expect.stringContaining('Увесь посуд чистий'), expect.stringContaining('Нічого не списано'),
@@ -419,8 +419,8 @@ describe('the first week', () => {
         state.stations.stove = pan(state.tick, 'fried-eggs');
       }
     });
-    expect(seen).toEqual(['first-morning', 'first-evening', 'second-morning', 'third-morning', 'first-shortage', 'fourth-morning', 'first-dirty',
-      'fifth-morning', 'first-waste', 'sixth-morning', 'seventh-morning', 'first-week']);
+    expect(seen).toEqual(['second-morning', 'third-morning', 'first-shortage', 'fourth-morning', 'first-dirty',
+      'fifth-morning', 'first-waste', 'sixth-morning', 'seventh-morning']);
     const [second, third, fourth, fifth] = advice.map(({ text }) => text);
     expect(second).toContain('Не дочекалися: 2');
     expect(third).toContain('Чай ×2. Пішли без страви: 1');

@@ -3,9 +3,18 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { pan } from './waiting';
 import { aggregateNotices, heatNotices, guestNotices, type Notice } from '../../src/ui/notices';
-import { createSession } from '../../src/app/session';
+import { createSession as createActualSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { Hud } from '../../src/ui/Hud';
+
+// These tests start after the comics; their behavior has its own session tests.
+function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
+  const state = structuredClone(options.state ?? createGameState(options.seed ?? 0));
+  for (const id of ['intro', 'first-evening', 'first-helper', 'first-week'] as const) {
+    if (!state.story.learned.includes(id)) state.story.learned.push(id);
+  }
+  return createActualSession(onMinute, { ...options, state });
+}
 
 const fixtures: Notice[] = [
   { id: 'z', urgency: 'critical', reason: 'Друга причина' },

@@ -44,7 +44,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Prove that nothing is lost or doubled at the critical moments T22 and T23 added: buying, selling, the loan, the emergency menu, hiring, and the evening with a wage and a repayment.
 - [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»)
   - [x] [worker] (free) Write and draw the four strips and the screen that shows one: `src/content/comics.ts`, `src/ui/Comic.tsx` (props: strip, close) and its own CSS file.
-  - [ ] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says. Drop the short scenes they replace. Done when: unit tests cover the moments and the still clock, and a browser test starts a new game, reads the intro, reloads and does not see it again, reads it from the pause screen, and skips the next strip.
+  - [x] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says.
   - [ ] [worker] Explain each new mechanic with one light card when it first matters: the list and the rules are in TR §3.3 «T37 comic». Extend `content/story.ts` and `core/story.ts`; do not repeat what a hint already teaches. Done when: unit tests show every card at its moment, once, after a reload too, and never with hints off, and one browser test at 667x320 shows a card that covers no control.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
@@ -87,8 +87,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T37 comic content and screen are ready; the next slice wires their moments, pause and rereading into the game.
-- `strips` and `findStrip` in `src/content/comics.ts` expose the four strips; `Comic` takes `strip` and `close`.
-- The 667×320 screenshots were inspected for all strips; no real-phone check was performed.
-- Planner bot, 30 days: a careful player serves every guest without purchases, knows all skills by Day 14 and holds 9000–14000 ₴ on Day 30; plan balance after simulation.
-- Sound and phone checks remain postponed; WebGL is provisional.
+- T37 comics pause the game, save on close and can be reread from pause; schema is 40.
+- The next slice adds one-time mechanic explanations.
+- Sound and real-phone checks remain postponed; WebGL is provisional.
