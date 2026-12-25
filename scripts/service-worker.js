@@ -26,6 +26,10 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 // The page asks before it says the game works offline; a missing file is fetched again first.
 self.addEventListener('message', (event) => {
+  if (event.data === 'activate-update') {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (event.data !== 'verify') return;
   event.waitUntil(fill().then(() => true, () => false).then((complete) => event.ports[0].postMessage(complete)));
 });
@@ -33,6 +37,24 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  const key = request.mode === 'navigate' ? index : listed.has(request.url) ? request.url : null;
-  if (key) event.respondWith(cached(key).then((response) => response ?? fetch(request)));
+  if (request.mode === 'navigate') {
+    event.respondWith(cached(index).then((response) => response ?? fetch(request)));
+    return;
+  }
+  if (listed.has(request.url)) {
+    event.respondWith(cached(request).then((response) => response ?? fetch(request)));
+    return;
+  }
+  // A page from the previous build may request a lazy chunk after this worker claims it.
+  // Search only our versioned caches, never another application's cache or a navigation.
+  if (request.url.startsWith(new URL('./assets/', self.location.href).href)) {
+    event.respondWith((async () => {
+      for (const name of await caches.keys()) {
+        if (!name.startsWith('bistro-') || name === CACHE) continue;
+        const response = await (await caches.open(name)).match(request, { ignoreVary: true });
+        if (response) return response;
+      }
+      return fetch(request);
+    })());
+  }
 });

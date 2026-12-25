@@ -84,3 +84,49 @@ describe('offline status', () => {
     expect(installs).toBe(4);
   });
 });
+
+// Exercise the worker itself, including a previous build's lazy file after a claim.
+describe('worker update cache safety', () => {
+  it('waits until asked to activate and serves older cached files without replacing the new shell', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const handlers: Record<string, (event: any) => void> = {};
+    const old = new Map([['https://bistro.test/assets/old.js', 'old chunk'], ['https://bistro.test/', 'old shell']]);
+    const current = new Map([['https://bistro.test/', 'new shell']]);
+    let skipped = 0;
+    const stores: Record<string, Map<string, string>> = { 'bistro-old': old, 'bistro-new': current, unrelated: new Map([['https://bistro.test/private', 'private']]) };
+    const caches = {
+      keys: async () => Object.keys(stores),
+      open: async (name: string) => ({ match: async (request: string | { url: string }) => stores[name]?.get(typeof request === 'string' ? request : request.url) }),
+    };
+    const self = { location: new URL('https://bistro.test/sw.js'), clients: { claim: async () => {} }, skipWaiting: async () => { skipped++; }, addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; } };
+    const source = serviceWorker(dist).replace(/const CACHE = .*;/, "const CACHE = 'bistro-new';");
+    runInNewContext(source, { self, caches, URL, Request, fetch: async () => 'network' });
+    const fetchFromWorker = async (url: string, mode = 'cors') => {
+      let response: Promise<string> | undefined;
+      handlers.fetch!({ request: { method: 'GET', url, mode }, respondWith: (value: Promise<string>) => { response = value; } });
+      return response;
+    };
+    expect(await fetchFromWorker('https://bistro.test/assets/old.js')).toBe('old chunk');
+    expect(await fetchFromWorker('https://bistro.test/', 'navigate')).toBe('new shell');
+    expect(await fetchFromWorker('https://bistro.test/private')).toBeUndefined();
+    expect(skipped).toBe(0);
+    let activation: Promise<void> | undefined;
+    handlers.message!({ data: 'activate-update', waitUntil: (value: Promise<void>) => { activation = value; } });
+    await activation;
+    expect(skipped).toBe(1);
+  });
+
+  it('rejects an interrupted installation without activating it', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const handlers: Record<string, (event: any) => void> = {};
+    let skipped = 0;
+    const self = { location: new URL('https://bistro.test/sw.js'), clients: { claim: async () => {} }, skipWaiting: async () => { skipped++; }, addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; } };
+    const caches = { open: async () => ({ match: async () => undefined, addAll: async () => { throw new Error('download interrupted'); } }) };
+    runInNewContext(serviceWorker(dist), { self, caches, URL, Request: class { constructor(_url: string) {} } });
+    let installation: Promise<void> | undefined;
+    handlers.install!({ waitUntil: (value: Promise<void>) => { installation = value; } });
+    await expect(installation).rejects.toThrow('download interrupted');
+    expect(skipped).toBe(0);
+  });
+
+});
