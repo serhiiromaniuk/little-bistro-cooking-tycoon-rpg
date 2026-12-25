@@ -34,10 +34,12 @@ async function start(page: Page, fullscreen: Behaviour, lock: Behaviour, prepare
   await stub(page, fullscreen, lock);
   await prepare?.();
   await page.getByRole('button', { name: 'Грати' }).tap();
-  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(12);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
 }
 
 async function tapStation(page: Page, id = 'fridge') {
+  // A screen point is right only once the camera has drawn and stands still.
+  await cameraSettled(page);
   await expect.poll(() => page.evaluate(id => window.__bistro!.targetPoint!(id), id)).not.toBeNull();
   const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
   await page.touchscreen.tap(point!.x, point!.y);

@@ -1,4 +1,6 @@
-import { cameraSettled, expect, heroes, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
+import { createGameState } from '../../src/core/state';
+import type { Guest } from '../../src/core/guests';
 import type { Page } from '@playwright/test';
 
 async function zoomAfterDraw(page: Page) {
@@ -16,7 +18,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     test(`${renderer} ${scene}: touch selects frontmost targets and HUD consumes taps`, async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&scene=${scene}`);
       await page.getByRole('button', { name: 'Грати' }).tap();
-      await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 12 : 22);
+      await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 2 : 22);
       await page.getByRole('button', { name: 'Пауза' }).tap();
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
       await page.getByRole('button', { name: 'Продовжити' }).tap();
@@ -175,4 +177,33 @@ test('portrait status follows a walk from departure through arrival', async ({ p
   await page.touchscreen.tap(point.x, point.y);
   await expect(page.getByRole('button', { name: 'Герой 1, у дорозі' })).toBeVisible();
   await expect(idle).toBeVisible({ timeout: 10000 });
+});
+
+test('guests are drawn from the state, and the sprites of one who left are destroyed', async ({ page }) => {
+  const state = createGameState(0);
+  Object.assign(state, { tick: 700, phase: 'service', phaseStartTick: 600 });
+  const guest = (n: number, type: Guest['type'], phase: Guest['phase'], x: number, y: number, patience: number, tableId: string | null = null): Guest =>
+    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: 7000, returnsDishes: true, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0 });
+  // The first one has 8 s left; the two in the queue show a half and a nearly spent bar.
+  state.guests = [guest(1, 'student', 'ordering', 9, 2, 160, 'table-1'), guest(2, 'grandma', 'ordering', 9, 5, 3600, 'table-2'),
+    guest(3, 'student', 'queue', 10, 2, 1200), guest(4, 'grandma', 'queue', 10, 1, 500)];
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  const sprite = (id: string) => page.evaluate(id => window.__bistro?.spritePosition?.(id) ?? null, id);
+  const objects = () => page.evaluate(() => window.__bistro!.perf!().liveObjects);
+  // The restored game waits paused and already shows everyone.
+  await expect.poll(() => sprite('g1-4')).not.toBeNull();
+  const before = await objects();
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  await cameraSettled(page);
+  await page.screenshot({ path: test.info().outputPath('guests.png') });
+  const seat = await sprite('g1-1');
+  await expect.poll(() => sprite('g1-1'), { timeout: 15_000 }).not.toEqual(seat);
+  await expect.poll(() => sprite('g1-1'), { timeout: 15_000 }).toBeNull();
+  // The body and the bubble are both gone.
+  expect(await objects()).toBe(before - 2);
+  expect(await sprite('g1-2')).not.toBeNull();
 });

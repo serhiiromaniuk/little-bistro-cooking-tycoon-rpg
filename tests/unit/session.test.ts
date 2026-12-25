@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
 import { createSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
+import { planDay } from '../../src/core/guests';
+import { harnessSeed } from '../../src/app/harness';
 
 test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
@@ -281,4 +283,51 @@ test('a burnt dish is discarded and the stove can be loaded again', () => {
   session.walkTo('stove');
   expect(session.stoveStage()).toBe('heating');
   expect(session.message()).toBe('Яєчня на плиті');
+});
+
+test('a guest is followed from the door to the seat on interpolated feet that stand still while paused', () => {
+  const state = createGameState(0);
+  Object.assign(state, { tick: 619, phase: 'service', phaseStartTick: 600 });
+  planDay(state);
+  const session = createSession(() => {}, { state });
+  expect(session.guests()).toEqual([]);
+  let now = 0;
+  session.frame(now);
+  session.frame(now += 100);
+  const [arrived] = session.guests();
+  // A free table: the guest heads for it straight from the door.
+  expect(arrived).toMatchObject({ id: 'g1-1', phase: 'to-table', tableId: 'table-1', cell: { x: 10, y: 3 } });
+  // One tick of the three a cell takes.
+  expect(arrived!.foot.y).toBeCloseTo(3 - 1 / 3);
+  session.frame(now += 150);
+  const walking = session.guests()[0]!;
+  // Two ticks and the half of a third that the frames have covered.
+  expect(walking.foot.x).toBe(10);
+  expect(walking.foot.y).toBeCloseTo(3 - 2.5 / 3);
+  expect(walking.cell).toEqual({ x: 10, y: 3 });
+  session.pause();
+  const paused = session.guests();
+  session.frame(now += 100);
+  session.frame(now += 10_000);
+  expect(session.guests()).toEqual(paused);
+  session.resume();
+  const feet = [paused[0]!.foot];
+  session.frame(now += 100);
+  while (session.guests()[0]!.phase === 'to-table') {
+    session.frame(now += 50);
+    feet.push(session.guests()[0]!.foot);
+  }
+  // No frame moves the guest by more than the half tick it covers.
+  for (let i = 1; i < feet.length; i++) expect(Math.abs(feet[i]!.x - feet[i - 1]!.x) + Math.abs(feet[i]!.y - feet[i - 1]!.y)).toBeLessThanOrEqual(0.5);
+  expect(session.guests()[0]).toMatchObject({ phase: 'ordering', cell: { x: 9, y: 2 }, foot: { x: 9, y: 2 } });
+  for (let i = 0; i < 10; i++) session.frame(now += 100);
+  expect(session.guests()[0]!.patience).toBeLessThan(1);
+});
+
+test('a new game takes the seed it is given, and the harness reads it from the address', () => {
+  const saved: number[] = [];
+  const writer = { autosave: (state: ReturnType<typeof createGameState>) => { saved.push(state.seed); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  createSession(() => {}, { seed: 7, writer }).walkTo('cutting-board');
+  expect(saved).toEqual([7]);
+  expect([harnessSeed(''), harnessSeed('?seed=42'), harnessSeed('?seed=-1'), harnessSeed('?seed=x')]).toEqual([0, 42, 0, 0]);
 });

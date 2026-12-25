@@ -42,6 +42,21 @@ describe('guest service', () => {
     expect(advanceGuests(q)).toEqual([]);
     expect(advanceGuests(q)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-3', reason: 'queue' });
   });
+  it('closes up the queue without two guests on one cell or a jump', () => {
+    const state = service(); state.arrivals = [];
+    state.guests = [guest('g1-1', 'ordering', 3, 'table-1'), guest('g1-2', 'ordering', 900, 'table-2'),
+      { ...guest('g1-3', 'queue', 900), cell: { x: 10, y: 2 } }, { ...guest('g1-4', 'queue', 900), cell: { x: 10, y: 1 } }];
+    advanceGuests(state); advanceGuests(state);
+    state.arrivals = [{ id: 'g1-5', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 900 }];
+    let before = state.guests.find(g => g.id === 'g1-4')!.cell;
+    for (let tick = 0; tick < 30; tick++) {
+      advanceGuests(state);
+      const next = state.guests.find(g => g.id === 'g1-4')!.cell;
+      expect(Math.abs(next.x - before.x) + Math.abs(next.y - before.y)).toBeLessThanOrEqual(1);
+      before = next;
+    }
+    expect(state.guests.filter(g => g.phase === 'queue').map(g => g.cell)).toEqual([{ x: 10, y: 2 }, { x: 10, y: 1 }]);
+  });
   it('round trips each live phase and continues identically', () => {
     const state = service(); const seen = new Set<string>();
     for (let i = 0; i < 6000 && seen.size < 4; i++) {

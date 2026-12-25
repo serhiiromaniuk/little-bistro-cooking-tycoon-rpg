@@ -112,7 +112,7 @@ test('«Пауза» before the game has loaded leaves one static frame', async 
   await pauseButton(page).tap();
   load();
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
-  expect(await page.evaluate(() => window.__bistro!.actorCount)).toBe(12);
+  expect(await page.evaluate(() => window.__bistro!.actorCount)).toBe(2);
   const frozen = await expectFrozen(page);
   expect(frozen.tick).toBe(0);
   await resumeWithoutCatchUp(page, frozen);

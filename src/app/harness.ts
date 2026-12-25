@@ -8,6 +8,12 @@ declare global {
   }
 }
 
+/** Harness games are repeatable: seed 0, or the one in `?seed=`. */
+export function harnessSeed(search: string): number {
+  const seed = Number(new URLSearchParams(search).get('seed'));
+  return Number.isInteger(seed) && seed >= 0 && seed <= 0xffff_ffff ? seed : 0;
+}
+
 if (__HARNESS__) {
   window.__bistro = { commit: __BUILD_COMMIT__, mode: import.meta.env.MODE, renderer: null, games: 0, selected: null, actorCount: 0 };
 }

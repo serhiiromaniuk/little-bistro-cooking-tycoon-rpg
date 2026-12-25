@@ -17,6 +17,11 @@ export type GuestEvent =
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
   | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' };
 
+/** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
+export function fullPatience(type: GuestTypeId, day: number): number {
+  return guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (day === 1 ? 1.5 : 1);
+}
+
 export function planDay(state: GameState): void {
   state.arrivals = [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].map((offset, i) => {
     const tick = state.phaseStartTick + offset + (i ? drawInt(state, 200) : 0);
@@ -24,13 +29,15 @@ export function planDay(state: GameState): void {
     return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
       budgetMinor: type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1),
       returnsDishes: drawInt(state, 100) < type.returnChance,
-      patience: type.patienceSeconds * 20 * (state.day === 1 ? 1.5 : 1) };
+      patience: fullPatience(type.id, state.day) };
   });
 }
 
+/** A begun step is finished first, so a guest never jumps. */
 function route(guest: Guest, destination: Cell): void {
-  guest.path = paths.findPath(guest.cell, destination)!.slice(1);
-  guest.stepTicks = 0;
+  const begun = guest.stepTicks > 0;
+  const found = paths.findPath(begun ? guest.path[0]! : guest.cell, destination)!;
+  guest.path = begun ? found : found.slice(1);
 }
 function walk(guest: Guest): boolean {
   if (guest.path.length && ++guest.stepTicks === TICKS_PER_CELL) {
@@ -65,6 +72,10 @@ export function advanceGuests(state: GameState): GuestEvent[] {
     if (guest.phase === 'queue') {
       guest.patience = Math.max(0, guest.patience - 1);
       if (!guest.patience) { leave(guest, 'queue', events); continue; }
+      // The line closes up behind whoever sat down or gave up.
+      const spot = startLayout.guestCells.queue[state.guests.filter(g => g.phase === 'queue').indexOf(guest)]!;
+      const heading = guest.path.at(-1) ?? guest.cell;
+      if (heading.x !== spot.x || heading.y !== spot.y) route(guest, spot);
       walk(guest);
       const tableId = Object.keys(startLayout.guestCells.seats).sort().find(id => !state.guests.some(g => g.tableId === id));
       if (tableId && state.guests.find(g => g.phase === 'queue') === guest) {

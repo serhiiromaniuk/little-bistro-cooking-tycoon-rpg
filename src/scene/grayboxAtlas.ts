@@ -53,5 +53,33 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     ctx.fillStyle = '#455451'; ctx.fillRect(x + 13, y + 46, 8, 8); ctx.fillRect(x + 27, y + 46, 8, 8);
     texture.add(frame, 0, x, y, 48, 54);
   }
+  // Guests differ by outline as well as colour: a capped student with a backpack, a grandma in a wide dress and headscarf.
+  const circle = (x: number, y: number, radius: number, color: string) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  };
+  const box = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  const student = 1056, grandma = 1104, top = 100;
+  box(student + 6, top + 25, 9, 17, '#c9772f');
+  box(student + 13, top + 23, 22, 22, '#3f7fd0');
+  box(student + 15, top + 45, 7, 9, '#27384f'); box(student + 26, top + 45, 7, 9, '#27384f');
+  circle(student + 24, top + 14, 9, '#f1cda6');
+  box(student + 14, top + 3, 20, 8, '#23569b'); box(student + 30, top + 8, 11, 3, '#23569b');
+  texture.add('student', 0, student, top, 48, 54);
+  polygon([{ x: grandma + 24, y: top + 18 }, { x: grandma + 42, y: top + 52 }, { x: grandma + 6, y: top + 52 }], '#8e4f9e');
+  circle(grandma + 24, top + 15, 12, '#d8566a');
+  circle(grandma + 24, top + 4, 4, '#d8566a');
+  circle(grandma + 24, top + 17, 8, '#f1cda6');
+  texture.add('grandma', 0, grandma, top, 48, 54);
+  // The bubble of a guest who wants to order: a notepad with a pencil.
+  const bubble = 1152;
+  ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  [[2, 2], [32, 2], [32, 25], [21, 25], [17, 32], [13, 25], [2, 25]].forEach(([x, y], i) => i ? ctx.lineTo(bubble + x!, top + y!) : ctx.moveTo(bubble + x!, top + y!));
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  box(bubble + 8, top + 6, 13, 16, '#4c6f8c');
+  for (const line of [9, 13, 17]) box(bubble + 10, top + line, 9, 2, '#fbf8ee');
+  ctx.strokeStyle = '#d0702c'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(bubble + 28, top + 8); ctx.lineTo(bubble + 21, top + 21); ctx.stroke();
+  texture.add('bubble-order', 0, bubble, top, 34, 34);
   texture.refresh();
 }

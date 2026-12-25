@@ -10,7 +10,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
       await page.goto(tight ? '/?renderer=canvas&notice-fixture' : '/?renderer=canvas');
       if (tight) await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
       await page.getByRole('button', { name: 'Грати' }).tap();
-      await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(12);
+      await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
       await page.locator('.game-screen').evaluate((el, side) => {
         (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
         (el as HTMLElement).style.setProperty('--safe-top', '12px');

@@ -1,6 +1,7 @@
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes } from '../core/clock';
+import { fullPatience } from '../core/guests';
 import { heatOf, type HeatEvent } from '../core/heat';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
@@ -10,12 +11,13 @@ import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
 import type { GameState } from '../core/state';
+import type { Cell } from '../content/layout';
 import { createCheckpoints } from './checkpoints';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; writer?: SaveWriter; restored?: boolean } = {}) {
-  const state = options.state ? structuredClone(options.state) : createGameState(0);
+export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; writer?: SaveWriter; restored?: boolean } = {}) {
+  const state = options.state ? structuredClone(options.state) : createGameState(options.seed ?? 0);
   const checkpoints = options.writer && createCheckpoints(state, options.writer, () => saveFailed());
   let left = false;
   let leaving: Promise<void> | undefined;
@@ -66,6 +68,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return task ? task.progress / findOperation(task.operationId)!.work : null;
   };
   let announcedManual = manualProgress();
+  /** Where a walker is drawn: between its cell and the next one of its path. */
+  const footOf = (cell: Cell, path: readonly Cell[], stepTicks: number) => {
+    const next = path[0] ?? cell;
+    const fraction = path.length ? (stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
+    return { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction };
+  };
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
@@ -169,11 +177,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
     letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
     cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
-    heroes: () => state.characters.map(({ id, cell, walk, task }) => {
-      const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
-      const next = walk?.path[0] ?? cell;
-      return { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, foot: { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction } };
-    }),
+    heroes: () => state.characters.map(({ id, cell, walk, task }) => (
+      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    /** The guests to draw. `patience` is the share left, from 1 down to 0. */
+    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
+      { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),

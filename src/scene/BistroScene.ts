@@ -8,6 +8,10 @@ import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
+type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
+
+/** Below this share of patience the bar turns into a red saw with a warning mark. */
+const LOW_PATIENCE = 0.25;
 
 /** Graybox scene with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
@@ -16,6 +20,8 @@ export class BistroScene extends Phaser.Scene {
   private outline!: Phaser.GameObjects.Graphics;
   private progress!: Phaser.GameObjects.Graphics;
   private heat!: Phaser.GameObjects.Graphics;
+  private patience!: Phaser.GameObjects.Graphics;
+  private guests = new Map<string, GuestSprite>();
   private selected: Target | undefined;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
@@ -30,6 +36,8 @@ export class BistroScene extends Phaser.Scene {
     this.framing = this.desiredFraming();
     this.cameraMotion = cameraTransition(this.cameraTarget());
     this.applyCamera();
+    // A scene object is reused when it restarts; the old sprites are gone with the old display list.
+    this.guests.clear();
     const rect = this.game.canvas.getBoundingClientRect();
     this.cameraSize = `${rect.width},${rect.height},${rect.left},${rect.top}`;
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
@@ -43,7 +51,9 @@ export class BistroScene extends Phaser.Scene {
       const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
       this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
     }
-    const count = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress' ? 22 : 12;
+    // Decorative NPCs only load the harness's stress scene and timed runs.
+    const stress = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
+    const count = stress ? 22 : __HARNESS__ && runMinutes(location.search) !== null ? 12 : 2;
     const heroes = this.session.heroes();
     for (let i = 0; i < count; i++) {
       const hero = heroes[i];
@@ -57,6 +67,8 @@ export class BistroScene extends Phaser.Scene {
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
+    this.patience = this.add.graphics().setDepth(99999);
+    this.syncGuests();
     this.sortDepth();
     this.outline = this.add.graphics().setDepth(100000);
     this.progress = this.add.graphics().setDepth(100001);
@@ -104,7 +116,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
-        const actor = this.actors.find(item => item.id === id);
+        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
       // Screen points are right only once the current transform has been drawn.
@@ -151,8 +163,53 @@ export class BistroScene extends Phaser.Scene {
     this.cameraMotion.step(delta);
     this.applyCamera();
   }
+  /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
+  private syncGuests() {
+    const guests = this.session.guests();
+    let moved = false;
+    this.patience.clear();
+    for (const [id, sprite] of this.guests) {
+      if (guests.some(guest => guest.id === id)) continue;
+      sprite.image.destroy();
+      sprite.bubble.destroy();
+      this.guests.delete(id);
+      this.feet.delete(id);
+    }
+    for (const guest of guests) {
+      const p = project(guest.foot, view);
+      let sprite = this.guests.get(guest.id);
+      if (!sprite) {
+        sprite = { id: guest.id, image: this.add.image(p.x, p.y, atlasKey, guest.type).setOrigin(0.5, 1), bubble: this.add.image(p.x, p.y - 66, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
+        this.guests.set(guest.id, sprite);
+      }
+      const previous = this.feet.get(guest.id);
+      if (previous?.x !== guest.foot.x || previous.y !== guest.foot.y) {
+        this.feet.set(guest.id, guest.foot);
+        sprite.image.setPosition(p.x, p.y);
+        sprite.bubble.setPosition(p.x, p.y - 66);
+        moved = true;
+      }
+      sprite.bubble.setVisible(guest.phase === 'ordering');
+      if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - 61, guest.patience);
+    }
+    return moved;
+  }
+  private drawPatience(x: number, y: number, share: number) {
+    const bar = this.patience, left = x - 15, width = 30 * share;
+    if (share >= LOW_PATIENCE) {
+      bar.fillStyle(0x29343a, 0.95).fillRoundedRect(left - 2, y - 2, 34, 9, 3);
+      bar.fillStyle(share >= 0.5 ? 0x8edb83 : 0xffc35a).fillRect(left, y, width, 5);
+      return;
+    }
+    bar.fillStyle(0x29343a, 0.95).fillRect(left - 2, y - 5, 34, 13);
+    bar.lineStyle(2, 0xff7d70).strokeRect(left - 2, y - 5, 34, 13);
+    bar.fillStyle(0xff7d70);
+    for (let tooth = 0; tooth < width; tooth += 6) bar.fillTriangle(left + tooth, y + 6, left + tooth + 3, y - 3, left + tooth + 6, y + 6);
+    bar.fillStyle(0xff7d70).fillTriangle(left - 9, y - 7, left - 17, y + 8, left - 1, y + 8);
+    bar.fillStyle(0x29343a).fillRect(left - 10, y - 2, 2, 5).fillRect(left - 10, y + 5, 2, 2);
+  }
   private sortDepth() {
-    const objects = [...new Set([...this.targets, ...this.actors])];
+    const objects = [...new Set([...this.targets, ...this.actors]), ...this.guests.values()];
     objects.sort((a, b) => compareDepth(depthKey(this.feet.get(a.id)!, a.id), depthKey(this.feet.get(b.id)!, b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
   }
@@ -216,7 +273,7 @@ export class BistroScene extends Phaser.Scene {
       this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / operation.work, 6, 2);
     }
     if (this.session.paused()) return;
-    let moved = false;
+    let moved = this.syncGuests();
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
       const { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };
