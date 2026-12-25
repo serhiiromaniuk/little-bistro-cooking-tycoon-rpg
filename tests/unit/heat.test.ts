@@ -59,6 +59,34 @@ describe('heat stages', () => {
   });
 });
 
+describe.each([
+  ['pasta', 200, 120, 120, 3500],
+  ['soup', 300, 200, 200, 2900],
+  ['hot-sandwich', 120, 80, 80, 3000],
+] as const)('%s on the stove', (dishId, heating, ready, over, cost) => {
+  it.each([
+    [heating - 1, 'heating', null],
+    [heating, 'ready', 100],
+    [heating + ready - 1, 'ready', 100],
+    [heating + ready + over / 2, 'overcooking', 70],
+    [heating + ready + over - 1, 'overcooking', 41],
+    [heating + ready + over, 'burnt', null],
+  ])('after %i ticks is %s', (onStove, stage, doneness) => {
+    expect(heatOf(pan(7, dishId), 7 + onStove)).toEqual({ stage, doneness });
+  });
+
+  it('is wasted with its cost once burnt', () => {
+    const { state, walk, arrive, dishEvents } = game();
+    state.tick = heating + ready + over;
+    state.stations.stove = pan(0, dishId);
+    walk('stove');
+    arrive();
+    expect(dishEvents()).toEqual([{ type: 'DISH_DISCARDED', characterId: 'hero-1', dishId, costMinor: cost }]);
+    expect(state.ledger.entries).toMatchObject([{ kind: 'waste', amountMinor: cost }]);
+    expect(state.stations.stove).toBeNull();
+  });
+});
+
 describe('using the stove', () => {
   it('puts the eggs on at the tick the hero arrives, not at the tap', () => {
     const { state, walk, tick, hero, dishEvents } = game();

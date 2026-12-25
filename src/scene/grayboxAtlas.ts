@@ -129,6 +129,29 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   oval(salad + 12, top + 10, 10, 6, '#f4f6f4');
   for (const [x, y, color] of [[8, 9, '#d8433b'], [15, 8, '#3f8f3a'], [12, 12, '#8fcf5a'], [17, 12, '#d8433b']] as const) circle(salad + x, top + y, 3, color);
   texture.add('food-salad', 0, salad, top, 24, 18);
+  // Pasta with tomato sauce on a plate.
+  const pasta = 1370;
+  oval(pasta + 12, top + 10, 11, 7, '#29343a');
+  oval(pasta + 12, top + 10, 10, 6, '#f4f6f4');
+  ctx.strokeStyle = '#e0a51f'; ctx.lineWidth = 1.5;
+  for (const [x, radius] of [[9, 4], [14, 4], [12, 3]] as const) { ctx.beginPath(); ctx.arc(pasta + x, top + 10, radius, 0, Math.PI * 2); ctx.stroke(); }
+  circle(pasta + 12, top + 8, 3, '#d8433b');
+  texture.add('food-pasta', 0, pasta, top, 24, 18);
+  // A deep bowl of soup.
+  const soup = 1400;
+  oval(soup + 12, top + 9, 11, 8, '#29343a');
+  oval(soup + 12, top + 9, 10, 7, '#4c6f8c');
+  oval(soup + 12, top + 8, 8, 4.5, '#d9822b');
+  for (const [x, y, color] of [[9, 8, '#ffcf4a'], [14, 7, '#3f8f3a'], [15, 10, '#ffcf4a']] as const) circle(soup + x, top + y, 1.5, color);
+  texture.add('food-soup', 0, soup, top, 24, 18);
+  // A tall sandwich cut across, with tomato and cheese between the bread.
+  const sandwich = 1430;
+  oval(sandwich + 12, top + 13, 11, 5, '#29343a');
+  oval(sandwich + 12, top + 13, 10, 4, '#f4f6f4');
+  polygon([{ x: sandwich + 3, y: top + 13 }, { x: sandwich + 12, y: top + 1 }, { x: sandwich + 21, y: top + 13 }], '#b9772f');
+  box(sandwich + 7, top + 7, 10, 2, '#ffcf4a');
+  box(sandwich + 6, top + 9, 12, 2, '#d8433b');
+  texture.add('food-hot-sandwich', 0, sandwich, top, 24, 18);
   // Plates and cups for the ware counts and the tables. A dirty one has brown smears.
   const plate = (x: number, y: number, dirty: boolean) => {
     oval(x + 10, y + 8, 10, 7, '#29343a');

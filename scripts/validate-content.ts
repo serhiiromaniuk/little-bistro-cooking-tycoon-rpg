@@ -110,10 +110,11 @@ export function validateDishes(list: readonly Dish[]): string[] {
     if (!Number.isInteger(dish.priceMinor) || dish.priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
     if (!dish.ingredients.length || dish.ingredients.some(id => !ingredients.some(ingredient => ingredient.id === id))) errors.push(`${id}: invalid ingredients`);
     if (!dish.tags.length) errors.push(`${id}: no tag`);
-    // The core takes at most one heat step, chopping or assembling only as the start, and plating as the end.
+    // The core takes at most one heat step, chopping only as the start, assembling as the start or
+    // right after chopping, and plating as the end.
     const { steps } = dish;
     if (heats > 1 || steps.length < 2 || steps.at(-1) !== 'plate' || steps.indexOf('plate') !== steps.length - 1
-      || steps.lastIndexOf('assemble') > 0 || steps.lastIndexOf('chop') > 0) errors.push(`${id}: unsupported steps`);
+      || steps.lastIndexOf('chop') > 0 || steps.some((step, i) => step === 'assemble' && i > 0 && steps[i - 1] !== 'chop')) errors.push(`${id}: unsupported steps`);
   }
   return errors;
 }
@@ -170,6 +171,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...layout.entries.map(({ id, name }): [string, string] => [id, name]),
     ...Object.entries(heroes).flatMap(([id, { name, genitive, accusative }]): [string, string][] => [[id, name], [id, genitive], [id, accusative]]),
     ...[...items, ...ingredients, ...dishes, ...skills].map(({ id, name }): [string, string] => [id, name]),
+    ...dishes.flatMap(({ id, accusative }): [string, string][] => accusative === undefined ? [] : [[id, accusative]]),
     ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),
     ...(lessons as readonly Lesson[]).flatMap(({ id, title, text, at }): [string, string][] => [title, text, ...Object.values(at ?? {})].map(value => [id, value])),
     ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),

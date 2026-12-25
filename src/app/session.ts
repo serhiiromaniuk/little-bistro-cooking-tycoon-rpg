@@ -183,8 +183,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
-        const name = nameOf(event.dishId);
-        const object = event.dishId === 'fried-eggs' ? 'Яєчню' : name;
+        const { name, accusative: object = name } = findDish(event.dishId)!;
         setMessage(`${object} викинуто · −${event.costMinor / 100} ₴`);
       }
       // Yesterday's news is not this morning's.

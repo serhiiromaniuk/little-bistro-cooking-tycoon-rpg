@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dishes, findDish } from '../../src/content/dishes';
-import { ingredients } from '../../src/content/ingredients';
+import { ingredients, type IngredientId } from '../../src/content/ingredients';
 import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
@@ -30,14 +30,31 @@ function seated(state = service()) {
   return state;
 }
 
+/** Puts two portions' worth of these in stock. */
+function supply(state: GameState, ids: readonly IngredientId[]) {
+  for (const id of ids) state.batches.push({ id: `test-${id}`, ingredientId: id, count: 2, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
+  return state;
+}
+
 /** From Day 2 the salad is on the menu too. */
 function withSalad(state: GameState) {
   state.day = 2;
+  state.menu = ['tea', 'toast', 'fried-eggs', 'salad'];
+  return supply(state, ['tomato', 'cucumber', 'oil']);
+}
+
+/** By Day 5 every recipe of the father's book is on the menu. */
+function withEveryRecipe(state: GameState) {
+  state.day = 5;
   state.menu = dishes.map(dish => dish.id);
-  for (const id of ['tomato', 'cucumber', 'oil'] as const) {
-    state.batches.push({ id: `test-${id}`, ingredientId: id, count: 2, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
-  }
-  return state;
+  return supply(state, ['tomato', 'cucumber', 'oil', 'pasta', 'carrot', 'potato', 'broth']);
+}
+
+/** The game as a save of this moment brings it back. */
+function reloaded(state: GameState) {
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  if (!result.ok) throw Error(result.reason);
+  return result.snapshot.state;
 }
 
 function kitchen(state: GameState) {
@@ -83,25 +100,33 @@ function kitchen(state: GameState) {
 describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to table', (dishId, dish) => {
   const heated = dish.steps.includes('heat');
   it.each([{ byHand: false, quality: heated ? 79 : 68 }, { byHand: true, quality: 100 }])('gives quality $quality with hand work $byHand', ({ byHand, quality }) => {
-    const game = kitchen(seated(withSalad(service())));
+    const game = kitchen(seated(withEveryRecipe(service())));
     const { state, hero, go, counter, chop, takeOff } = game;
     const { id } = state.guests[0]!;
+    // No guest of the two types can afford the pasta yet, so this one is richer while choosing.
+    const budget = state.guests[0]!.budgetMinor;
+    state.guests[0]!.budgetMinor = 20_000;
     wantDish(state, state.guests[0]!, dishId);
     go('table-1', 'hero-2');
+    state.guests[0]!.budgetMinor = budget;
     expect(state.orders).toEqual([{ id, guestId: id, dishId, priceMinor: dish.priceMinor }]);
 
-    if (dish.steps[0] !== 'heat') {
-      if (dish.steps[0] === 'chop') chop(byHand);
-      else counter(byHand);
-      expect(nextStep(hero().carrying!)).toBe(dish.steps[1]);
-      expect(orderTickets(state)[0]).toMatchObject({ state: 'cooking', next: heated ? 'Поставити на плиту' : 'Зібрати на стійці' });
-    }
-    if (heated) {
-      go('stove');
-      expect(hero().carrying).toBeNull();
-      takeOff();
-    }
-    counter(byHand);
+    dish.steps.forEach((step, index) => {
+      if (step === 'chop') chop(byHand);
+      else if (step !== 'heat') counter(byHand);
+      else {
+        go('stove');
+        expect(hero().carrying).toBeNull();
+        takeOff();
+      }
+      const following = dish.steps[index + 1];
+      if (following) {
+        expect(nextStep(hero().carrying!)).toBe(following);
+        const next = following === 'heat' ? 'Поставити на плиту' : following === 'assemble' ? 'Зібрати на стійці' : 'Викласти на стійці';
+        // A cold dish is not ready before its last step.
+        expect(orderTickets(state)[0]!.next).toBe(dish.id === 'salad' ? 'Зібрати на стійці' : next);
+      }
+    });
     expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });
     expect(orderTickets(state)[0]).toMatchObject({ state: 'ready', next: 'Подати гостю' });
 
@@ -113,6 +138,71 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
     expect(state.guests[0]).toMatchObject({ phase: 'eating', quality });
     expect(state.ledger.entries).toMatchObject([{ kind: 'cogs', amountMinor: costOf(dishId) }]);
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+
+    game.until(() => state.guests[0]!.phase === 'paying');
+    const cash = state.cashMinor;
+    go('cash-desk', 'hero-2');
+    expect(state.cashMinor).toBe(cash + dish.priceMinor);
+    expect(state.orders).toEqual([]);
+  });
+});
+
+describe.each([
+  ['pasta', 10_000, 3500, 3],
+  ['soup', 8500, 2900, 4],
+  ['hot-sandwich', 8500, 3000, 5],
+] as const)('%s', (dishId, priceMinor, cost, fromDay) => {
+  const dish = findDish(dishId)!;
+
+  it('has the GDD price and cost', () => {
+    expect([dish.priceMinor, costOf(dishId), dish.fromDay]).toEqual([priceMinor, cost, fromDay]);
+  });
+
+  it('is finished after a reload in the middle of every step, for one charge', () => {
+    let state = awaitEggs(withEveryRecipe(service()));
+    Object.assign(state.orders[0]!, { dishId, priceMinor });
+    let game = kitchen(state);
+    const reload = () => {
+      const restored = reloaded(game.state);
+      expect(restored).toEqual(game.state);
+      state = restored;
+      game = kitchen(state);
+    };
+    for (const step of dish.steps) {
+      if (step === 'heat') {
+        game.go('stove');
+        game.tick(dish.heatingTicks / 2);
+        reload();
+        game.takeOff();
+        continue;
+      }
+      const operationId = step === 'chop' ? 'chop' : 'assemble';
+      expect(game.send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId }).accepted).toBe(true);
+      game.until(() => (game.hero().task?.progress ?? 0) > 0);
+      reload();
+      game.until(() => !game.hero().task);
+    }
+    expect(game.hero().carrying).toMatchObject({ dishId, stepsDone: dish.steps.length, costMinor: cost });
+    expect(state.batches.filter(batch => batch.id.startsWith('test-') && dish.ingredients.includes(batch.ingredientId)).map(batch => batch.count))
+      .toEqual(dish.ingredients.filter(id => id !== 'water' && id !== 'bread' && id !== 'cheese').map(() => 1));
+  });
+
+  it('is added to the menu from the night before its day, and no sooner', () => {
+    const state = createGameState(1);
+    const add = () => dispatch(state, pause, { type: 'SET_MENU', dishIds: ['tea', dishId] });
+    Object.assign(state, { day: fromDay - 2, phase: 'night' });
+    expect(add()).toMatchObject({ accepted: false, reason: 'unknown-dish' });
+    state.day = fromDay - 1;
+    for (const phase of ['morning', 'service', 'closing', 'evening'] as const) {
+      state.phase = phase;
+      expect(knownDishes(state).map(known => known.id)).not.toContain(dishId);
+    }
+    state.menu = ['tea', dishId];
+    state.phase = 'morning';
+    expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
+    state.menu = ['tea'];
+    state.phase = 'night';
+    expect(add().accepted).toBe(true);
   });
 });
 

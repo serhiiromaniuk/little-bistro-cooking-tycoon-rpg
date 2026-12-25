@@ -111,11 +111,13 @@ function readWalk(value: unknown, from: Cell): Walk | null {
 const isAnchor = (entryId: string, { x, y }: Cell) =>
   startLayout.entries.find(({ id }) => id === entryId)?.anchors.some((anchor) => anchor.x === x && anchor.y === y) ?? false;
 
-/** A dish can be assembled from nothing, or the food in hands plated. */
+/** A dish can be assembled from nothing, or the food in hands assembled further or plated. */
 function isAssembly(dishId: unknown, carrying: Food | null): dishId is string {
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
   if (!dish) return false;
-  return carrying ? carrying.dishId === dishId && nextStep(carrying) === 'plate' : dish.steps[0] === 'assemble';
+  if (!carrying) return dish.steps[0] === 'assemble';
+  const next = nextStep(carrying);
+  return carrying.dishId === dishId && (next === 'assemble' || next === 'plate');
 }
 
 /** The board cuts the first step of a new dish into empty hands, or nothing at all, as before recipes needed it. */

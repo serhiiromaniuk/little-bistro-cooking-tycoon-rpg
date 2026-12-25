@@ -50,9 +50,20 @@ describe('experience and levels', () => {
     expect(reload(state).growth['hero-1'].today).toBe(25);
   });
 
+  it.each([[2, 'pasta'], [3, 'soup'], [4, 'hot-sandwich']])('awards the unlock of the night of Day %i, for %s, once', (day) => {
+    let state = createGameState(1);
+    Object.assign(state, { day, phase: 'evening' });
+    const pause = createPauseController();
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(true);
+    state = reload(state);
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(false);
+    expect(state.growth['hero-1'].today).toBe(25);
+  });
+
   it('does not grant past unlocks retroactively to a loaded later game', () => {
     let state = createGameState(1);
-    Object.assign(state, { day: 2, phase: 'night' });
+    // Day 5 is past the last timed recipe.
+    Object.assign(state, { day: 5, phase: 'night' });
     state = reload(state);
     const pause = createPauseController();
     expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(false);
@@ -106,7 +117,8 @@ describe('experience and levels', () => {
 
 describe('the evening', () => {
   it('rewards a profitable day once, however often it is loaded', () => {
-    let state = closing(2, 10_001);
+    // No recipe unlocks after Day 5, whose XP would hide the bonus.
+    let state = closing(5, 10_001);
     end(state);
     for (let i = 0; i < 3; i += 1) {
       state = reload(state);

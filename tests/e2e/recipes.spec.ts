@@ -1,0 +1,123 @@
+// Recipes of several stations (T22): a night's shopping and a new recipe on the menu, then a salad and
+// a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
+import type { Page } from '@playwright/test';
+import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { heroRoles } from '../../src/content/heroes';
+import { findDish } from '../../src/content/dishes';
+import { createGameState } from '../../src/core/state';
+import { awaitEggs } from '../unit/waiting';
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^${heroRoles[`hero-${n}`].name},`)).tap();
+const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
+const next = (page: Page, dish: string) => page.locator('.ticket', { hasText: dish }).locator('strong');
+const carried = async (page: Page, index = 0) => (await heroes(page))[index]!.carrying;
+const advance = (page: Page, ticks: number) => page.evaluate((count) => window.__bistro!.advanceFrames!(count), ticks);
+
+async function tap(page: Page, id: string) {
+  const point = await targetPoint(page, id);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+async function resume(page: Page) {
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  // No fullscreen here, so the Home Screen note comes up as on an iPhone; a player puts it away.
+  await button(page, 'Зрозуміло').tap();
+}
+
+/** Taps the station and waits until the food in the cook's hands has that many steps done. */
+async function work(page: Page, station: string, stepsDone: number) {
+  await tap(page, station);
+  await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(stepsDone);
+}
+
+async function pass(page: Page) {
+  await tap(page, 'pass');
+  await expect.poll(async () => carried(page), { timeout: 15_000 }).toBeNull();
+}
+
+/** The daughter takes the dish from the pass to its table. */
+async function serve(page: Page, dishId: string, tableId: string) {
+  await hero(page, 2);
+  await tap(page, 'pass');
+  await expect.poll(async () => (await carried(page, 1))?.dishId, { timeout: 15_000 }).toBe(dishId);
+  await tap(page, tableId);
+  await expect(page.locator('.ticket', { hasText: findDish(dishId)!.name })).toHaveClass(/ticket-(eating|paying)/, { timeout: 15_000 });
+}
+
+test('a new recipe is stocked and added at night, then salad and pasta are served by taps', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  // The night after Day 2, when the pasta enters the book.
+  const night = createGameState(0);
+  Object.assign(night, { day: 2, phase: 'night', story: { learned: [], hints: false } });
+  await seedSave(page, night);
+  await page.reload();
+  await resume(page);
+
+  for (const name of ['Томат', 'Томат', 'Огірок', 'Олія', 'Олія', 'Паста']) await button(page, `Більше: ${name}`).tap();
+  await button(page, 'Купити запаси').tap();
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(90_000 - 6100);
+  await button(page, 'Меню').tap();
+  await button(page, 'Додати: Овочевий салат').tap();
+  await button(page, 'Додати: Паста з томатами').tap();
+  await expect(button(page, 'Прибрати: Паста з томатами')).toBeVisible();
+  await expect(page.getByText('Шлях: дошка → плита → стійка')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('menu.png') });
+  await button(page, 'Перейти до ранку').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('morning');
+
+  // No guest of the first two types can pay for pasta yet, so two orders are put on the tables.
+  const service = awaitEggs(await saved(page), 2);
+  expect(service.menu).toEqual(['tea', 'toast', 'fried-eggs', 'salad', 'pasta']);
+  Object.assign(service, { phase: 'service', phaseStartTick: service.tick });
+  for (const [i, dishId] of ['salad', 'pasta'].entries()) Object.assign(service.orders[i]!, { dishId, priceMinor: findDish(dishId)!.priceMinor });
+  // From the title, where no running game writes over the seeded one.
+  await page.goto('about:blank');
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, service);
+  await page.reload();
+  await resume(page);
+
+  await expect(next(page, 'Овочевий салат')).toHaveText('Нарізати на дошці');
+  await work(page, 'cutting-board', 1);
+  await expect(next(page, 'Овочевий салат')).toHaveText('Зібрати на стійці');
+  await work(page, 'counter', 2);
+  await pass(page);
+
+  // The pasta is half cut when the page is reloaded.
+  await tap(page, 'cutting-board');
+  await expect.poll(async () => (await heroes(page))[0]!.task?.progress ?? 0, { timeout: 15_000 }).toBeGreaterThan(30);
+  await page.reload();
+  await resume(page);
+  expect((await heroes(page))[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'pasta', stage: 'working' });
+  expect((await heroes(page))[0]!.task!.progress).toBeGreaterThan(30);
+  await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(1);
+  await expect(next(page, 'Паста з томатами')).toHaveText('Поставити на плиту');
+  await tap(page, 'stove');
+  await expect(next(page, 'Паста з томатами')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
+
+  // It boils while the daughter serves the salad.
+  await serve(page, 'salad', 'table-1');
+  await advance(page, findDish('pasta')!.heatingTicks);
+  await hero(page, 1);
+  await expect(next(page, 'Паста з томатами')).toHaveText('Зняти з плити');
+  await work(page, 'stove', 2);
+  await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стійці');
+  await work(page, 'counter', 3);
+  await page.screenshot({ path: test.info().outputPath('pasta.png') });
+  await pass(page);
+  await serve(page, 'pasta', 'table-2');
+
+  // Both eat and pay; the desk takes one guest at a time.
+  const cash = (await saved(page)).cashMinor;
+  await advance(page, 200);
+  for (const left of [1, 0]) {
+    await tap(page, 'cash-desk');
+    await expect(page.locator('.ticket')).toHaveCount(left, { timeout: 15_000 });
+  }
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(cash + 7500 + 10_000);
+  expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([2600, 3500]);
+});

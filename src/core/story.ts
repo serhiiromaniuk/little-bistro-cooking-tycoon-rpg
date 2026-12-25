@@ -93,8 +93,12 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   load: state => {
     const cook = heroOf(state, 'hero-1');
     if (!idle(cook)) return null;
-    // Assembled food in his hands goes on first.
-    if (cook.carrying) return !state.stations.stove && free(state, STOVE_ID) && nextStep(cook.carrying) === 'heat' ? walk(cook, STOVE_ID) : null;
+    // Food begun and in his hands goes on first: to the counter if it is still to be assembled.
+    if (cook.carrying) {
+      const next = nextStep(cook.carrying);
+      if (next === 'assemble') return free(state, 'counter') ? work(cook, 'counter', 'assemble') : null;
+      return next === 'heat' && !state.stations.stove && free(state, STOVE_ID) ? walk(cook, STOVE_ID) : null;
+    }
     if (!state.stations.stove && free(state, STOVE_ID) && !stoveRejection(state, cook)) return walk(cook, STOVE_ID);
     return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },

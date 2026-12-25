@@ -366,7 +366,7 @@ describe('saved stove', () => {
     ['another station', (state) => { state.stations.oven = null; }],
     ['a missing field', (state) => delete state.stations.stove.startTick],
     ['a stored stage', (state) => { state.stations.stove.stage = 'ready'; }],
-    ['an unknown dish', (state) => { state.stations.stove.food.dishId = 'soup'; }],
+    ['an unknown dish', (state) => { state.stations.stove.food.dishId = 'borshch'; }],
     ['a dish that does not start on the stove', (state) => { state.stations.stove.food.dishId = 'toast'; }],
     ['a pan that is already cooked', (state) => { Object.assign(state.stations.stove.food, { stepsDone: 1, doneness: 100 }); }],
     ['a pan from the future', (state) => { state.stations.stove.startTick = state.tick + 1; }],
@@ -689,7 +689,7 @@ describe('saved food and cash', () => {
     ['a fourth place on the pass', (state) => { state.pass.push(egg); }],
     ['an empty place on the pass', (state) => { state.pass[0] = null; }],
     ['a hole on the pass', (state) => { state.pass = new Array(1); }],
-    ['an unknown dish', (state) => { state.pass[0].dishId = 'soup'; }],
+    ['an unknown dish', (state) => { state.pass[0].dishId = 'borshch'; }],
     ['food burnt in hand', (state) => { state.characters[0].carrying.doneness = 39; }],
     ['food with an owner', (state) => { state.pass[0].orderId = 'g1-1'; }],
     ['negative cash', (state) => { state.cashMinor = -1; }],
@@ -947,7 +947,7 @@ describe('tally and history', () => {
     ['an unknown loss', state => { state.tally.lost = { bored: 1 }; }],
     ['a paid guest among the lost', state => { state.tally.lost = { paid: 1 }; }],
     ['an empty count', state => { state.tally.lost = { queue: 0 }; }],
-    ['an unknown dish', state => { state.tally.served = { soup: 1 }; }],
+    ['an unknown dish', state => { state.tally.served = { borshch: 1 }; }],
     ['a negative count', state => { state.tally.arrived = -1; }],
     ['sums that do not lead to the closing cash', state => { state.history[0].closingMinor += 1; }],
     ['a day twice', state => { state.history[1].day = 1; }],
@@ -1257,7 +1257,7 @@ describe('a salad in a save', () => {
 
   it.each<[string, (state: GameState) => void]>([
     ['a dish that is not cut', state => { state.characters[0]!.task!.dishId = 'toast'; }],
-    ['an unknown dish', state => { state.characters[0]!.task!.dishId = 'soup'; }],
+    ['an unknown dish', state => { state.characters[0]!.task!.dishId = 'borshch'; }],
     ['no stock for it', state => { state.batches.find(batch => batch.ingredientId === 'oil')!.count = 0; }],
     ['food already in hands', state => { state.characters[0]!.carrying = cut; }],
     ['a salad off the stove', state => { Object.assign(state.characters[0]!, { task: null, carrying: { ...cut, doneness: 100 } }); }],
@@ -1265,5 +1265,26 @@ describe('a salad in a save', () => {
     const state = cutting();
     damage(state);
     expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('a sandwich at the counter in a save', () => {
+  function assembling(dishId: string) {
+    const state = createGameState(1);
+    state.day = 5;
+    state.phase = 'service';
+    state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'counter')!.anchors[0]! };
+    state.characters[0]!.carrying = { dishId, stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 3000 };
+    state.characters[0]!.task = { operationId: 'assemble', targetId: 'counter', stage: 'working', mode: 'passive', progress: 30, boostTicks: 0, boosted: 0, dishId };
+    return state;
+  }
+
+  it('keeps the chopped food being assembled', () => {
+    const state = assembling('hot-sandwich');
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+  });
+
+  it('refuses assembling chopped food that goes on the stove next', () => {
+    expect(readSnapshot(createSnapshot(assembling('pasta'), 1))).toEqual({ ok: false, reason: 'corrupt' });
   });
 });

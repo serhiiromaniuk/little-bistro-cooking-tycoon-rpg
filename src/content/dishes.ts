@@ -14,6 +14,8 @@ export interface Dish {
   name: string;
   /** Grammatical gender of the name, for «готова» or «готовий». */
   gender: 'f' | 'm';
+  /** The name as an object, when it differs: «Яєчню викинуто». */
+  accusative?: string;
   /** In the order they are done. */
   steps: readonly Step[];
   priceMinor: number;
@@ -37,8 +39,11 @@ export interface Dish {
 export const dishes: readonly Dish[] = [
   { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
   { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
-  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', steps: ['heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
+  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', accusative: 'Яєчню', steps: ['heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
+  { id: 'pasta', name: 'Паста з томатами', gender: 'f', accusative: 'Пасту з томатами', steps: ['chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
+  { id: 'soup', name: 'Домашній суп', gender: 'm', steps: ['chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
+  { id: 'hot-sandwich', name: 'Гарячий бутерброд', gender: 'm', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
 ];
 
 export function findDish(id: string): Dish | undefined {

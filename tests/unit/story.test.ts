@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { findDish } from '../../src/content/dishes';
+import { heatOf } from '../../src/core/heat';
 import { startLayout } from '../../src/content/layout';
 import { lessons, scenes, type LessonId } from '../../src/content/story';
 import { step } from '../../src/core/clock';
@@ -137,6 +139,33 @@ describe('the first order', () => {
     go(state, moveOf(hintOf(state)!));
     expect(state.story.learned).toContain('chop');
     expect(hintOf(state)).toEqual({ lessonId: 'plate', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
+  });
+
+  it.each([
+    ['pasta', ['chop', 'load', 'plate'], ['cutting-board', 'stove', 'counter']],
+    ['hot-sandwich', ['chop', 'load', 'load'], ['cutting-board', 'counter', 'stove']],
+  ])('names the next station of %s at every step', (dishId, lessonIds, targets) => {
+    const state = createGameState(1);
+    state.story.learned = ['open', 'order', 'take', 'pass', 'serve'];
+    state.day = 5;
+    state.menu = [dishId];
+    for (const ingredientId of findDish(dishId)!.ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 1, unitCostMinor: 100 });
+    state.phase = 'service';
+    state.guests = seated().guests;
+    state.guests[0]!.phase = 'waiting-food';
+    state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId, priceMinor: 8500 }];
+    targets.forEach((targetId, step) => {
+      // Each hint stands for a move; what it has taught is forgotten to see the next one.
+      state.story.learned = state.story.learned.filter(id => !lessonIds.includes(id));
+      const hint = hintOf(state)!;
+      expect(hint).toMatchObject({ lessonId: lessonIds[step], characterId: 'hero-1', targetId });
+      go(state, moveOf(hint));
+      if (targetId === 'stove') {
+        until(state, () => heatOf(state.stations.stove!, state.tick).stage === 'ready');
+        walk(state, 'hero-1', 'stove');
+        until(state, () => !state.characters[0]!.walk);
+      }
+    });
   });
 
   it('keeps quiet about a station somebody is already seeing to', () => {
