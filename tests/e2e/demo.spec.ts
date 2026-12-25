@@ -1,6 +1,6 @@
 // The R1 demo script (Roadmap §4) played through in one go: chop, switch, cook, hide and reload.
 import type { Page } from '@playwright/test';
-import { expect, heroes, prepareDiningWalk, savedSlots, setHidden, targetPoint, test, ticksLeft, watchArrival } from './fixtures';
+import { expect, heroes, prepareDiningWalk, savedSlots, setHidden, targetPoint, test, startSeeded, ticksLeft, watchArrival } from './fixtures';
 
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -81,8 +81,7 @@ test('the demo script: chop, switch, cook, hide and reload without losing or rep
     };
     requestAnimationFrame(watch);
   });
-  await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await startSeeded(page, true);
 
   // Chop half, switch, send hero 2 on an errand, return and finish.
   await tapTarget(page, 'cutting-board');

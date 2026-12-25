@@ -1,6 +1,6 @@
 // The real stove behind the HUD alert: offscreen notices, a hidden page and a reload (TR §3.3 «T12 heat», Q11).
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, setHidden, targetPoint, test } from './fixtures';
+import { expect, savedSlots, setHidden, targetPoint, test, startSeeded } from './fixtures';
 
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -12,11 +12,9 @@ async function tapStove(page: Page) {
   await page.touchscreen.tap(stove.x, stove.y);
 }
 
-/** A new game in which hero 1 has just put the eggs on. */
+/** An accepted order in which hero 1 has just put the eggs on. */
 async function loadEggs(page: Page) {
-  await page.goto('/?renderer=canvas');
-  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-  await button(page, 'Грати').tap();
+  await startSeeded(page, true);
   await tapStove(page);
   await expect(page.getByText('Яєчня на плиті')).toBeVisible();
 }
