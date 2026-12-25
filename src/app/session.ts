@@ -30,6 +30,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (stage !== previousStage && stage === 'ready') setMessage('Яєчня готова до зняття');
     previousStage = stage;
     if (message && state.tick >= messageUntil) message = null;
+    if (rejection && state.tick >= rejectionUntil) rejection = null;
   });
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
@@ -38,15 +39,18 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // The zone of the last overview tap that needs another hero; a hint only, never saved.
   let foreignZone: ZoneId | null = null;
   let rejection: string | null = null;
+  let rejectionUntil = 0;
   let message: string | null = null;
   let messageUntil = 0;
   const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
   let previousStage = stoveStage();
   let announcedMessage: string | null = null;
+  let announcedRejection: string | null = null;
   let announcedStage = previousStage;
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
-  const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; };
+  // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
+  const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const dishEvents = (events: readonly { type: string }[]) => {
     for (const event of events) {
       if (event.type === 'DISH_LOADED') setMessage('Яєчня на плиті');
@@ -66,11 +70,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
     const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing();
-    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage
+    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStage === announcedStage && nextFraming === announcedFraming) return false;
     announcedStage = nextStage;
     announcedFraming = nextFraming;
     announcedMessage = message;
+    announcedRejection = rejection;
     announcedStatus = nextStatus;
     announcedManual = nextManual;
     return true;
@@ -115,9 +120,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left) return;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
-    const oldRejection = rejection;
     if (order) rejection = result.accepted ? null : ({ 'not-ready': 'Яєчня ще готується', 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
-    let notify = oldRejection !== rejection;
+    if (order && rejection) rejectionUntil = state.tick + 40;
+    let notify = false;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();

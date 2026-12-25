@@ -211,6 +211,33 @@ test('rejected orders explain the reason until the next accepted order', () => {
   expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
 });
 
+test('a refusal gives way to news and goes away by itself', () => {
+  const state = createGameState(0);
+  state.tick = 110;
+  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  const session = createSession(() => {}, { state });
+  const shown: (string | null)[] = [];
+  session.subscribe(() => shown.push(session.rejection()));
+  let now = 0;
+  session.frame(now);
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Яєчня ще готується');
+  while (session.stoveStage() !== 'ready') session.frame(now += 100);
+  expect(session.message()).toBe('Яєчня готова до зняття');
+  expect(session.rejection()).toBeNull();
+  expect(shown).toEqual(['Яєчня ще готується', null]);
+
+  session.walkTo('cutting-board');
+  session.selectHero('hero-2');
+  session.walkTo('cutting-board');
+  expect(session.rejection()).toBe('Станція зайнята');
+  for (let i = 0; i < 39; i++) session.frame(now += 100);
+  expect(session.rejection()).toBe('Станція зайнята');
+  session.frame(now += 100);
+  expect(session.rejection()).toBeNull();
+  expect(shown.at(-1)).toBeNull();
+});
+
 test('stove messages follow loading, leaving, readiness and taking the eggs off', () => {
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = {

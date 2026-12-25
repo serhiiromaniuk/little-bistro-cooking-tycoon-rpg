@@ -204,7 +204,6 @@ export class BistroScene extends Phaser.Scene {
       else if (stage === 'overcooking') this.heat.fillStyle(0xffc35a).fillRect(x - 8, y - 8, 16, 16);
       else this.heat.lineStyle(4, 0xff7d70).lineBetween(x - 7, y - 7, x + 7, y + 7).lineBetween(x + 7, y - 7, x - 7, y + 7);
     }
-    if (this.session.paused()) return;
     const heroes = this.session.heroes();
     this.progress.clear();
     for (const hero of heroes) {
@@ -216,6 +215,7 @@ export class BistroScene extends Phaser.Scene {
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
       this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / operation.work, 6, 2);
     }
+    if (this.session.paused()) return;
     let moved = false;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
