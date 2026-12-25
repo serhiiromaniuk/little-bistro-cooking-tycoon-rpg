@@ -3,10 +3,12 @@
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
+import type { GuestEvent } from './guests.ts';
+import type { GrowthEvent } from './growth.ts';
 import { heatOf } from './heat.ts';
 import { post } from './ledger.ts';
 import { ownerOf, paths } from './movement.ts';
-import { openOrders, PASS_ID } from './orders.ts';
+import { openOrders, PASS_ID, takeOrderAtTable, type OrderEvent } from './orders.ts';
 import { advanceFood, beginFood, CHOP_ID, heldIngredients, nextStep } from './recipes.ts';
 import { hasIngredients } from './stock.ts';
 import { workOf } from './tasks.ts';
@@ -23,7 +25,8 @@ export type StaffEvent =
   /** `count` is the tables cleared, the plates and cups washed, or the dishes brought to the pass. */
   | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob; count: number; dishId?: string }
   | { type: 'LESSON_STARTED'; dishId: string }
-  | { type: 'DISHWASHER_STARTED' };
+  | { type: 'DISHWASHER_STARTED' }
+  | OrderEvent | GuestEvent | GrowthEvent;
 
 /** A new worker is on the next shift. Hiring costs nothing; the wage is paid at the end of a day. */
 export function hireWorker(state: GameState, workerId: string): StaffEvent[] | StaffRejection {
@@ -181,6 +184,11 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
 }
 
 function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
+  if (findWorker(worker.id)!.jobs.includes('order')) {
+    const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
+    if (guest?.tableId && setOff(worker, { operationId: 'order', targetId: guest.tableId }) && !worker.walk) return waiterArrives(state, worker);
+    return [];
+  }
   if (isCook(worker.id)) {
     const move = cookMove(state, worker);
     // Already there: it is done at once, as for a hero.
@@ -194,9 +202,18 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   return [];
 }
 
+function waiterArrives(state: GameState, worker: WorkerState): StaffEvent[] {
+  const targetId = worker.task!.targetId;
+  worker.task = null;
+  const events = takeOrderAtTable(state, targetId);
+  return events.some(event => event.type === 'ORDER_TAKEN')
+    ? [...events, { type: 'WORKER_DONE', workerId: worker.id, operationId: 'order', count: 1 }] : events;
+}
+
 /** One tick at his task, at the passive rate. Work starts on the tick after arrival, as a hero's does. */
 function work(state: GameState, worker: WorkerState): StaffEvent[] {
   if (isCook(worker.id)) return cook(state, worker);
+  if (worker.task!.operationId === 'order') return worker.walk ? [] : waiterArrives(state, worker);
   const task = worker.task!;
   if (task.stage === 'walking') {
     if (!worker.walk) task.stage = 'working';

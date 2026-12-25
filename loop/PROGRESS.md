@@ -51,7 +51,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Hire a cook (TR §3.3 «T26 staff», first two points): F09 (one more kitchen job lined up behind Лев's task, the way D11 does it for Міра) and F10 on the map, the cook in content, core, snapshot, scene and «Персонал», the dishes he knows, teaching one at night, longer shifts opened by him.
   - [x] [worker] Calculate the kitchen assistant's safe preparation quantity from the target, container space and reserved stock.
   - [x] [worker] Add a shared, race-safe order action without greeting for the waiter and electronic queue.
-  - [ ] [worker] Hire a waiter (TR §3.3 «T26 staff»): jobs, wage, look and errands, use the shared order action and carry plated food to guests. Test races with Міра, a guest leaving while food is carried and reload mid-errand.
+  - [x] [worker] Hire a waiter to take orders (TR §3.3 «T26 staff»).
+  - [ ] [worker] Let the waiter carry plated food from the pass to guests (TR §3.3 «T26 staff»); test races with Міра, a guest leaving while food is carried and reload mid-errand.
   - [ ] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff»): wage, look, errands, washing and keeping a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins. Test reserved stock, a full container and reload mid-errand.
   - [ ] [worker] Run a 30-day headless simulation with all four workers, checking every invariant and printing wages and result.
   - [ ] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost. If the book or the containers never pay back in 30 days, tune their price or the dishes' prices in src/content, and update the table in GDD §15. Done when: the runs keep all invariants, are part of simulation.test.ts without making it more than half as slow again, and GDD §15 has the numbers.
@@ -91,8 +92,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `takeOrderAtTable` rechecks a seated guest and applies Міра's order rules without greeting; wire it into the waiter errand.
-- T26 still needs the waiter, assistant, four-worker simulation and D12.
-- T27 is data only; wiring replaces `startLayout` and applies its service reduction.
-- T36 is rules only; supplier, breakdown and forecast effects need wiring; D08 and D10 remain. T29 still needs F06, F08, D09, J02 and respec.
+- Софія takes orders; her remaining delivery work is the next T26 slice.
+- Waiter orders use `takeOrderAtTable`; snapshots accept her saved walk.
+- T26 also needs the assistant, four-worker simulation and D12.
+- T27 is data only; T36 and T29 still need wiring and remaining skills.
 - Owner: phone checks, hosting, sound. WebGL remains provisional.

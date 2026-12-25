@@ -28,7 +28,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 49;
+export const SCHEMA_VERSION = 50;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -282,6 +282,12 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   if (!shift) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell);
   if ((value.walk !== null && !walk) || (walk && !walk.path.every(inKitchen))) return null;
+  if (worker.jobs.includes('order')) {
+    if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
+    const { operationId, targetId, stage, progress } = value.task;
+    if (operationId !== 'order' || typeof targetId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, targetId) || stage !== 'walking' || progress !== 0 || walk?.targetId !== targetId) return null;
+    return { id: worker.id, works, cell, walk, task: { operationId, targetId, stage, progress }, carrying };
+  }
   if (cooks) {
     const task = readCookTask(value.task, cell, walk, carrying, owned);
     return task && { id: worker.id, works, cell, walk, task, carrying };
