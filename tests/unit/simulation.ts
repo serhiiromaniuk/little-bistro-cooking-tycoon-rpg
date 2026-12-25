@@ -29,7 +29,7 @@ export interface Strategy {
   pricePercent: number;
   /** Hires Тарас and leaves the tables and the dishes to him. */
   hires: boolean;
-  /** Cuts portions ahead every morning, up to two portions, of one chop dish after another. */
+  /** Cuts ahead every morning what the last days' orders ask for, up to two portions of a dish. */
   preps?: boolean;
   allStaff?: boolean;
 }
@@ -66,7 +66,11 @@ export const allStaffRun: Strategy = {
 
 const PORTIONS = 12;
 /** What a bot buys over a day's usual use, so that a busier day does not run out. */
-const SPARE = 2;
+const SPARE = 1;
+/** The least a bot holds of what the menu needs, so that a rare order can be taken. */
+const LEAST = 2;
+/** How many days of orders the bot goes by. */
+const DEMAND_DAYS = 5;
 const RESERVE_MINOR = 30_000;
 
 /** Levels and SP of one hero, counted from events alone. */
@@ -84,12 +88,17 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0 };
   const daily: { resultMinor: number; wasteMinor: number; lost: number }[] = [];
   const purchaseDays: Record<string, number> = {};
-  /** The last day the bot asked for a prep. */
-  let preppedOn = 0;
+  /** The last day the bot was through with its prep, and the last one counted as a prep day. */
+  let preppedOn = 0, countedOn = 0;
   /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
   const boughtOn = new Map<string, number>(state.batches.map(batch => [batch.id, 0]));
-  /** Units of each ingredient that left the stock on the last day. */
-  let used = new Map<string, number>();
+  /** Portions ordered of each dish, day by day. */
+  const ordered: Record<string, number>[] = [{}];
+  /** What a usual day asks of a dish, by the last days' orders. */
+  const usual = (dishId: string) => {
+    const past = ordered.slice(-1 - DEMAND_DAYS, -1);
+    return past.reduce((sum, day) => sum + (day[dishId] ?? 0), 0) / Math.max(1, past.length);
+  };
   let till = state.cashMinor;
   let loan = null as { day: number; owedMinor: number } | null;
   const boughtBooks = new Set<string>();
@@ -101,6 +110,11 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const record = (events: readonly DomainEvent[]) => {
     for (const event of events) {
       log.push(event);
+      if (event.type === 'ORDER_TAKEN') {
+        const { dishId } = state.orders.find(order => order.id === event.orderId) ?? { dishId: '' };
+        const today = ordered.at(-1)!;
+        today[dishId] = (today[dishId] ?? 0) + 1;
+      }
       if (event.type === 'ORDER_PAID') {
         check(!paidOrders.has(event.orderId), `Paid twice for ${event.orderId}`);
         paidOrders.add(event.orderId);
@@ -202,23 +216,25 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     for (const batch of state.batches.slice(before)) boughtOn.set(batch.id, state.day);
   };
 
-  /** Asks for the day's prep before anything else; false when there is none to make today. */
+  /** Asks for the day's preps, one dish at a time, before anything else; false when there is none left to make. */
   const prep = () => {
     if (!strategy.preps || preppedOn === state.day || state.phase !== 'morning') return false;
     const cook = state.characters[0]!;
     if (cook.task || cook.walk || cook.carrying) return false;
-    preppedOn = state.day;
     const chops = dishes.filter(dish => dish.steps[0] === 'chop' && state.menu.includes(dish.id));
-    const dishesToday = [...chops.slice(state.day % chops.length), ...chops.slice(0, state.day % chops.length)];
     const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
-    for (const dish of dishesToday) {
-      for (let portions = Math.min(room, 2); portions > 0; portions--) {
+    // Only what the day is likely to ask for is cut, the most wanted first.
+    for (const dish of [...chops].sort((a, b) => usual(b.id) - usual(a.id))) {
+      const kept = state.preps.reduce((sum, prep) => prep.dishId === dish.id ? sum + prep.costsMinor.length : sum, 0);
+      for (let portions = Math.min(room, Math.round(usual(dish.id)) - kept); portions > 0; portions--) {
         if (prepRejection(state, cook, dish.id, portions)) continue;
         send({ type: 'PREP', characterId: cook.id, dishId: dish.id, portions });
-        totals.prepDays += 1;
+        if (countedOn !== state.day) totals.prepDays += 1;
+        countedOn = state.day;
         return true;
       }
     }
+    preppedOn = state.day;
     return false;
   };
 
@@ -277,8 +293,13 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (state.prices[dish.id] !== priceMinor) send({ type: 'SET_PRICE', dishId: dish.id, priceMinor });
     }
     const needed = new Set(menu.flatMap(dish => dish.ingredients));
-    // Food comes every night, so of what perishes it is enough to hold a day's use and some to spare.
-    const target = (id: string) => shelfOf(id) === null ? PORTIONS : Math.min(PORTIONS, (used.get(id) ?? PORTIONS) + SPARE);
+    // Food comes every night, so of what perishes it is enough to hold a usual day's use and one to
+    // spare, and a couple for the dishes hardly anyone orders.
+    const target = (id: string) => {
+      if (shelfOf(id) === null || ordered.length === 1) return PORTIONS;
+      const wanted = menu.filter(dish => dish.ingredients.some(used => used === id)).reduce((sum, dish) => sum + usual(dish.id), 0);
+      return Math.min(PORTIONS, Math.max(LEAST, Math.ceil(wanted) + SPARE));
+    };
     // Round by round, so that a short till still buys something of everything.
     const basket = new Map<typeof ingredients[number]['id'], number>();
     let left = state.cashMinor;
@@ -306,7 +327,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
 
   for (let day = 1; day <= days; day++) {
     check(state.day === day && state.phase === 'morning', `Cannot start day ${day}`);
-    const morning = { tillMinor: state.cashMinor, stockMinor: stockValue(), units: new Map(ingredients.map(({ id }) => [id, unitsOf(id)])) };
+    const morning = { tillMinor: state.cashMinor, stockMinor: stockValue() };
     const paidBefore = paidOrders.size;
     const onShift = state.staff.filter(worker => worker.works).map(worker => worker.id);
     if (onShift.length === 4) totals.fullStaffDays += 1;
@@ -352,7 +373,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     // What expired overnight is this day's waste, though it left the stock before the morning count.
     const expiredMinor = state.tally.wasted.expired ?? 0;
     const resultMinor = dayRevenue - foodMinor - expiredMinor - upkeepMinor - wageMinor;
-    used = new Map(ingredients.map(({ id }) => [id, morning.units.get(id)! - unitsOf(id)]));
+    ordered.push({});
     const report = dayReport(todayRecord(state));
     check(report.revenueMinor === dayRevenue, `Revenue ${report.revenueMinor}, events ${dayRevenue}`);
     check(report.resultMinor === resultMinor, `Result ${report.resultMinor}, stock and till give ${resultMinor}`);

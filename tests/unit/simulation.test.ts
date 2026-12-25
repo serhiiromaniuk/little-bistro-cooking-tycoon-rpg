@@ -16,7 +16,12 @@ describe('long-running player simulations', () => {
           const payback = paybackDay(baseline, run, item);
           console.log({ seed, strategy: strategy.name, bought: run.purchaseDays[item], payback, waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
           expect(run.purchaseDays[item]).toBeGreaterThan(0);
-          expect(payback === null || (payback > run.purchaseDays[item]! && payback <= 30)).toBe(true);
+          // The containers need not pay for themselves yet.
+          if (strategy === italianRun) expect(payback).not.toBeNull();
+          if (payback !== null) {
+            expect(payback).toBeGreaterThan(run.purchaseDays[item]!);
+            expect(payback).toBeLessThanOrEqual(30);
+          }
           expect(run.state.items).toContain(item);
           expect(run.state.history).toHaveLength(30);
           if (strategy === prepRun) {

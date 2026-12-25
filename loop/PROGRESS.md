@@ -47,7 +47,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T25 Mise en place, expiry, mastery, containers, reports
 - [ ] T26 Guest management tools (contracts: TR §3.3 «T26 shifts», «T26 staff»)
   - [x] [worker] Give workers experience and Міра D12 «Передай далі» (TR §3.3 «T26 staff», «Experience»): XP and level per worker in the saved state, faster passive work up to 1.5×, shown on the card in «Персонал»; with D12 a list there orders each worker's own jobs, and `takeJob` in src/core/staff.ts follows it, the assistant's cutting and the waiter's delivery included.
-  - [ ] [worker] (free) Make the Italian book and the containers worth buying (GDD end, «T26, книга й контейнери»): both lose money to waste over 30 days. Find why in tests/unit/simulation.ts first: a bot that buys for all dishes evenly and cuts what nobody orders is a bot fault, else tune dish prices, shelf life or guests' tastes in src/content. No change of saved state. Done when: simulation.test.ts requires a payback day within 30 days for both on seeds 1 and 2 instead of allowing null, the family and hiring runs stay profitable, and the GDD note has the new numbers.
+  - [x] [worker] (free) Make the Italian book worth buying (GDD end, «T26, книга й контейнери»).
+  - [ ] [hard] Make the containers worth buying (GDD end, «T26, книга й контейнери»): guests and rating are the same with and without them, since a family kitchen is never the bottleneck, and a careful family wastes only 70–115 ₴ a month, so no price, shelf life or taste makes 250 ₴ come back. Give them a new effect, described in the GDD first, or make their time saving matter where the kitchen is full (10-hour shifts, the larger hall of T27). Done when: simulation.test.ts requires a payback day within 30 days for them on seeds 1 and 2 as it does for the book, and the family and hiring runs stay profitable.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
   - [ ] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep. Everything that reads `startLayout` for tables, seats, queue, zones or routes asks the layout of the state (`layoutWith`) instead: guests, orders, movement, paths, state, snapshot, `stationIds` of table operations, table count in demand. Done when: unit tests start and finish a project over five closings with reloads at each step, count a day once (Q16), refuse a second or unpaid project, and serve a guest at table-6; a 30-day simulation with the hall keeps every invariant.
   - [ ] [worker] Put the building on screen: a night section «Будівництво» that says price, days, shorter shifts and later upkeep before buying and the progress after; the room, camera framing, tables, signs and tap areas of the finished hall in src/scene (atlas, camera, BistroScene), and a sign of works meanwhile; a short explanation card. Done when: a browser test starts the works, closes the fifth day and serves a guest at a new table in the larger hall, and at 667×320 focus and overview show the whole room with no control covering a table.
@@ -87,7 +88,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T26 remains open for the Italian book and containers payback slice.
+- T26 remains open for the containers slice.
+- The bot of tests/unit/simulation.ts now buys and cuts by the last 5 days' orders; judge a purchase on several seeds, one run differs from another by about ±500 ₴ of noise.
+- The all-staff run is barely solvent (seed 1: 90 ₴ left, a loan, 8 free supply days), as it was before; no slice covers it.
 - `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are tested but not wired in.
 - T29 still includes the D12 auto stop-list item.
 - Worker and hero reservations may share a table in the cases covered by `oneOwnerEach` in snapshot.ts.
