@@ -1,5 +1,5 @@
 // The comic strips and their pictures (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»). The pictures are
-// placeholders until T28: our own inline SVG, without ids, so any number of them can share a page.
+// original inline SVG, without ids, so any number of them can share a page.
 // Node may run content files directly, so keep this one free of runtime imports.
 
 export interface Panel {
@@ -35,7 +35,7 @@ const stroke = (d: string, color: string = INK, width = 1.5) => `<path d="${d}" 
 const label = (x: number, y: number, text: string, size: number, color: string = INK) =>
   `<text x="${x}" y="${y}" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="${size}" fill="${color}">${text}</text>`;
 /** Moves and sizes a drawing made around its own foot point. */
-const at = (x: number, y: number, size: number, ...parts: string[]) => `<g transform="translate(${x} ${y}) scale(${size})">${parts.join('')}</g>`;
+const at = (x: number, y: number, size: number, ...parts: string[]) => `<g transform="translate(${x} ${y}) scale(${size})"><ellipse cx="0" cy="0" rx="28" ry="5" fill="#443d38" opacity=".18"/>${parts.join('')}</g>`;
 
 /** A sleeve from the shoulder to a hand, outlined so it reads against the body. */
 const arm = (shoulder: Point, [x, y]: Point, color: string) => {
@@ -92,7 +92,13 @@ const taras = (x: number, y: number, size = 1, [left, right]: [Point, Point] = [
   arm([-16, -63], left, '#4f6d8f'), arm([16, -63], right, '#4f6d8f'));
 
 // Furniture and props.
-const room = (wall: string, floor: string) => rect(0, 0, 320, 224, wall, 0, false) + rect(0, 170, 320, 54, floor, 0, false) + stroke('M0 170H320') + stroke('M0 197H320M70 170L50 197M160 170V197M250 170L270 197M25 197L5 224M115 197L105 224M205 197L215 224M295 197L315 224', '#8a6a4d', 1);
+const room = (wall: string, floor: string) => rect(0, 0, 320, 224, wall, 0, false)
+  + rect(0, 145, 320, 25, '#a8c1a2', 0, false)
+  + stroke('M0 148H320M0 165H320', '#78977e', 2)
+  + rect(0, 170, 320, 54, floor, 0, false)
+  + rect(0, 168, 320, 5, BROWN, 0, false)
+  + stroke('M0 197H320M70 173L50 197M160 173V197M250 173L270 197M25 197L5 224M115 197L105 224M205 197L215 224M295 197L315 224', '#8a6a4d', 1)
+  + stroke('M8 182h28M95 187h32M210 182h24M45 210h35M240 211h35', '#a7825f', 1);
 const windowAt = (x: number, y: number, sky: string, night = false) =>
   rect(x, y, 72, 64, sky, 3) + (night ? circle(x + 50, y + 18, 9, '#f4f0d8', false) + circle(x + 55, y + 15, 8, sky, false) + circle(x + 18, y + 14, 1.5, CREAM, false) + circle(x + 28, y + 42, 1.5, CREAM, false) : circle(x + 52, y + 18, 9, GOLD, false))
   + stroke(`M${x + 36} ${y}v64M${x} ${y + 32}h72`, BROWN, 3) + rect(x - 4, y + 64, 80, 6, WOOD, 2);
@@ -124,10 +130,10 @@ export const strips: readonly Strip[] = [
     { text: 'Лев довго був шефом, а тоді пішов на пенсію: чай, тиша, крісло. Тиша йому набридла приблизно у вівторок.',
       picture: sheet(room('#e9d5b0', '#c9a47c'), windowAt(28, 32, '#bfe0ee'),
         rect(218, 40, 56, 44, CREAM, 3), circle(246, 64, 11, CREAM), rect(236, 68, 20, 10, CREAM, 2),
-        rect(96, 88, 108, 104, '#8e6c8a', 22), lev(150, 196, 1, [[-34, -46], [36, -52]]), rect(84, 152, 24, 46, '#7a5877', 10), rect(194, 152, 24, 46, '#7a5877', 10),
+        rect(96, 88, 108, 104, '#85a68d', 22), lev(150, 196, 1, [[-34, -46], [36, -52]]), rect(84, 152, 24, 46, '#648b75', 10), rect(194, 152, 24, 46, '#648b75', 10),
         cup(188, 141), table(234, 166, 70), teapot(268, 160)) },
     { text: 'Донька Міра вже все порахувала: район затишний, приміщення вільне. «Тату, тут буде наше маленьке бістро».',
-      picture: sheet(room('#cfe3ea', '#b9b2a3'), front(false), sign(160, 66, 84, 'ВІЛЬНО'),
+      picture: sheet(room('#dce8d2', '#c9a47c'), front(false), sign(160, 66, 84, 'ВІЛЬНО'),
         lev(38, 212, 0.95, [[-30, -36], [30, -58]]), cup(70, 155),
         mira(272, 212, 0.95, [[-36, -76], [22, -44]]), paper(280, 154, 26, 34)) },
     { text: 'Домовилися майже без суперечок. Леву — кухня, бо плита любить досвід. Мірі — зал, бо гості й цифри люблять порядок.',
@@ -149,11 +155,11 @@ export const strips: readonly Strip[] = [
   ] },
   { id: 'first-evening', title: 'Перший вечір', panels: [
     { text: 'Перший день позаду. Лев каже, що ноги гудуть голосніше за чайник. Міра відповідає, що це ще не показник.',
-      picture: sheet(room('#8d6f66', '#8a6a52'), windowAt(124, 28, '#3b4a6b', true), stroke('M58 0V34', INK, 2), shape('M40 52Q42 32 58 32Q74 32 76 52Z', GOLD),
+      picture: sheet(room('#c6c8a8', '#b08b68'), windowAt(124, 28, '#3b4a6b', true), stroke('M58 0V34', INK, 2), shape('M40 52Q42 32 58 32Q74 32 76 52Z', GOLD),
         chair(60, 196), lev(96, 204, 0.98, [[-24, -40], [38, -50]]), cup(146, 153), table(128, 166, 74), teapot(184, 160),
         mira(250, 204, 1, [[-30, -52], [16, -48]]), paper(198, 132, 30, 38)) },
     { text: 'Ніч — для планів: докупити продукти, зазирнути в «Магазин». Лев наполягає, що перший пункт плану — чай.',
-      picture: sheet(room('#4a536e', '#6f5a4c'), windowAt(22, 26, '#232c47', true),
+      picture: sheet(room('#a5b69f', '#ae896a'), windowAt(22, 26, '#232c47', true),
         rect(176, 22, 118, 96, CREAM, 4), label(235, 42, 'ПЛАН', 14, BROWN), label(235, 64, '1. Чай', 13), label(235, 84, '2. Продукти', 13), label(235, 104, '3. Покупки', 13),
         lev(76, 208, 1, [[-28, -40], [34, -56]]), cup(114, 148),
         mira(158, 208, 1, [[-28, -38], [44, -88]]),
@@ -165,7 +171,7 @@ export const strips: readonly Strip[] = [
         taras(160, 204, 1.05, [[-28, -36], [34, -92]]),
         lev(54, 208, 0.95, [[-30, -36], [40, -58]]), mira(266, 208, 0.95, [[-40, -54], [25, -34]])) },
     { text: 'Зміна Тараса коштує 120 ₴. Він не готує, не подає й не бере грошей — Леву й Мірі роботи вистачить.',
-      picture: sheet(room('#c4ccc6', '#aeb3ab'), stroke('M0 40H320M0 80H320M40 0V80M100 0V80M160 0V80M220 0V80M280 0V80', '#9aa39d', 1),
+      picture: sheet(room('#d4e2d0', '#c3a17d'), stroke('M0 40H320M0 80H320M40 0V80M100 0V80M160 0V80M220 0V80M280 0V80', '#9aa39d', 1),
         rect(20, 140, 190, 64, '#8d9a98', 4), rect(44, 134, 80, 14, '#c9e4ee', 5), stroke('M84 134v-30q0 -10 14 -8', '#6d7a80', 5),
         circle(54, 130, 6, CREAM), circle(66, 126, 8, CREAM), circle(114, 129, 6, CREAM), plates(178, 140, 8),
         taras(84, 204, 1, [[-22, -58], [26, -60]]), rect(44, 148, 80, 56, '#7b898f', 3), rect(94, 135, 30, 6, CREAM, 3),

@@ -69,5 +69,6 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T37 work, prices, rating and board cards: check placement and touch controls on both phones; the board card was inspected at 667×320 on desktop only.
 - T37 machine, queued work, warning and helper cards: check text and touch controls on both phones; not tested on phones.
 
+- T28 comics: inspect all four strips and their controls on both phones; desktop screenshots only, no phone test has been run.
 - T28 room art: inspect both focus views and overview and tap stations on both phones; no phone test has been run.
 - T28 character art: check all people and guest bubbles at overview scale on both phones; no phone test has been run.

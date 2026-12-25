@@ -1,4 +1,6 @@
-import { expect, savedSlots, test } from './fixtures';
+import { expect, savedSlots, seedSave, test } from './fixtures';
+import { createGameState } from '../../src/core/state';
+import { strips } from '../../src/content/comics';
 
 test('new game, reload, replay the intro and skip the first evening', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 320 });
@@ -31,4 +33,40 @@ test('new game, reload, replay the intro and skip the first evening', async ({ p
   await evening.getByRole('button', { name: 'Пропустити' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary?.state.story.learned).toContain('first-evening');
   await expect(evening).toHaveCount(0);
+});
+
+test('all strips fit beside their controls at 667 × 320', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(0);
+  state.story.learned = ['intro', 'first-evening', 'first-helper', 'first-week'];
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  const pause = page.getByRole('dialog', { name: 'Пауза' });
+  for (const strip of strips) {
+    await pause.getByRole('button', { name: strip.title }).tap();
+    const comic = page.getByRole('dialog', { name: strip.title });
+    for (let i = 0; i < strip.panels.length; i++) {
+      await expect(comic.locator('.comic-text')).toHaveText(strip.panels[i]!.text);
+      const layout = await comic.evaluate(element => {
+        const picture = element.querySelector('.comic-picture')!.getBoundingClientRect();
+        const text = element.querySelector('.comic-text')!;
+        const words = text.getBoundingClientRect();
+        const buttons = [...element.querySelectorAll('button')].map(button => button.getBoundingClientRect());
+        return { pictureRight: picture.right, textLeft: words.left, textBottom: words.bottom,
+          firstButtonTop: buttons[0]!.top, lastButtonBottom: buttons.at(-1)!.bottom,
+          textFits: text.scrollHeight <= text.clientHeight };
+      });
+      expect(layout.pictureRight).toBeLessThanOrEqual(layout.textLeft);
+      expect(layout.textBottom).toBeLessThanOrEqual(layout.firstButtonTop);
+      expect(layout.lastButtonBottom).toBeLessThanOrEqual(320);
+      expect(layout.textFits).toBe(true);
+      // Let the mobile tap highlight fade before capturing the artwork.
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: test.info().outputPath(`${strip.id}-${i + 1}.png`) });
+      await comic.getByRole('button', { name: i === strip.panels.length - 1 ? 'Зрозуміло' : 'Далі' }).tap();
+    }
+    await expect(pause).toBeVisible();
+  }
 });
