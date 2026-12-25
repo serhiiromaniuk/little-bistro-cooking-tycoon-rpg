@@ -140,19 +140,55 @@ button:disabled { opacity: .6; cursor: default; }
 .report-rating p, .report-growth p { margin: .25rem 0; }
 .report-rating ul { margin: 0; padding-left: 1.2rem; }
 .report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
-.night-content { display: block; text-align: left; max-width: 44rem; }
-.night-content h2 { margin: 0 10rem .3rem 0; }
+/* The night keeps its top still and scrolls the tab under it. Only the top needs to stay clear of «Назад». */
+.night-screen { display: flex; flex-direction: column; overflow: hidden; padding-top: calc(var(--safe-top) + .5rem); padding-bottom: calc(var(--safe-bottom) + .5rem); }
+.night-content { width: 100%; max-width: 44rem; text-align: left; }
+.night-head { flex: none; }
+.night-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* The map lies wholly below «Назад» and has no rows to pass under it, so it takes the full width. */
+.night-body[data-tab="skills"] { padding-right: 0; }
+.night-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.night-content h2 { margin: 0; font-size: 1.15rem; }
 .night-content p { margin: .4rem 0; }
-.night-tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
+.night-title p { margin: 0; font-size: .85rem; }
+.night-title button { margin: 0; min-width: 0; }
+.night-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
-.night-panel { margin-top: .8rem; }
+.night-panel { margin-top: .5rem; }
 .night-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #586463; padding: .3rem 0; }
 .night-row button, .night-tabs button { min-width: 44px; margin: 0; }
 .basket-controls { display: flex; align-items: center; gap: .6rem; }
 .strategy-content .story-lines { margin-bottom: .5rem; }
 /* The night's hint lies along the top, and outlines what to tap next. */
-.night-content .hint-card { flex-direction: row; align-items: center; margin: .4rem 0; font-size: .8rem; }
+.night-content .hint-card { flex-direction: row; align-items: center; margin-top: .3rem; font-size: .8rem; }
 .night-content .hint-text { flex: 1; height: auto; }
 .night-content .hint-text p { margin: 0; }
 .night-content .hint-actions button { min-width: 0; margin: 0; padding: .3rem .6rem; }
 .night-content [data-hinted] { outline: 3px solid #6fe0ff; outline-offset: 2px; }
+
+/* The map and, beside it, the details: they cover no node, and each scrolls by itself. */
+.skill-tab { display: flex; gap: .4rem; height: 100%; min-height: 9rem; padding-top: .4rem; }
+/* One finger drags the map both ways. */
+.skill-map { flex: 1; min-width: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; border: 1px solid #586463; border-radius: .6rem; background: #1f2b31; }
+.skill-canvas { position: relative; margin: 0 auto; }
+.skill-canvas svg { position: absolute; inset: 0; pointer-events: none; }
+.skill-canvas line { stroke: #6b777a; stroke-width: 3; stroke-dasharray: 5 5; }
+.skill-canvas line[data-owned] { stroke: #9ed48a; stroke-dasharray: none; }
+.skill-start, .night-content .skill-node { position: absolute; transform: translate(-50%, -50%); }
+.skill-start { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #efc997; background: #172126; font-weight: 700; line-height: 1.15; }
+.skill-start small { font-weight: 400; }
+/* State is told by shape, border and mark, never by colour alone: owned is a filled pill, open to learn a solid box, locked a dashed one. */
+.night-content .skill-node { min-width: 0; margin: 0; padding: 0 1px; overflow: hidden; border: 3px solid #ffdf71; border-radius: .6rem; background: #3a464c; line-height: 1.1; overflow-wrap: anywhere; }
+.night-content .skill-node[data-state="owned"] { border-color: #9ed48a; border-radius: 999px; background: #2f5a34; }
+.night-content .skill-node[data-state="locked"] { border: 2px dashed #8d9a98; border-radius: 0; background: #1f2b31; color: #b9c3c1; }
+.night-content .skill-node[aria-pressed="true"] { box-shadow: 0 0 0 3px #fffaf0; }
+.night-content .skill-node[data-hinted] { outline-offset: 4px; }
+.skill-zoom { display: flex; flex-direction: column; justify-content: center; gap: .4rem; }
+.night-content .skill-zoom button { width: 44px; min-width: 44px; margin: 0; padding: 0; font-size: 1.4rem; }
+.skill-details { display: flex; flex-direction: column; gap: .3rem; width: 13.5rem; min-height: 0; padding: .4rem; border: 1px solid #586463; border-radius: .6rem; background: #1f2b31; font-size: .8rem; line-height: 1.3; }
+.skill-text { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.night-content .skill-text h3 { margin: 0; }
+.night-content .skill-text p { margin: .25rem 0 0; }
+.skill-actions { display: flex; flex: none; gap: .4rem; }
+.night-content .skill-actions button { min-width: 44px; margin: 0; padding: .2rem .4rem; }
+.night-content .skill-actions .skill-learn { flex: 1; }

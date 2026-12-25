@@ -180,6 +180,7 @@ function night(seed = 1): GameState {
 }
 
 const shopping = (targetId: string, lessonId: LessonId = 'shop') => ({ lessonId, characterId: null, targetId, operationId: null });
+const bookSkill = shopping('D01', 'skill');
 
 describe('the night', () => {
   it('leads to an item the till can pay for, once', () => {
@@ -187,6 +188,19 @@ describe('the night', () => {
     expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
     send(state, { type: 'BUY_ITEM', itemId: 'comfy-chairs' });
     expect(state.story.learned).toContain('shop');
+    state = reload(state);
+    expect(hintOf(state)).toEqual(bookSkill);
+  });
+
+  it('leads to the guest book after the shopping, while the daughter has a point for it', () => {
+    let state = night();
+    state.items = ['chalkboard', 'comfy-chairs'];
+    expect(hintOf(state)).toEqual(bookSkill);
+    state.growth['hero-2'].sp = 0;
+    expect(hintOf(state)).toBeNull();
+    state.growth['hero-2'].sp = 1;
+    send(state, { type: 'ALLOCATE_SKILL', skillId: 'D01' });
+    expect(state.story.learned).toContain('skill');
     state = reload(state);
     expect(hintOf(state)).toBeNull();
   });
@@ -198,10 +212,10 @@ describe('the night', () => {
     state.items = ['chalkboard'];
     expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
     state.items = ['chalkboard', 'comfy-chairs'];
-    expect(hintOf(state)).toBeNull();
+    expect(hintOf(state)).toEqual(bookSkill);
     state.items = [];
     state.cashMinor = 24_999;
-    expect(hintOf(state)).toBeNull();
+    expect(hintOf(state)).toEqual(bookSkill);
   });
 
   it('puts an ingredient the menu is running out of before the item', () => {
@@ -223,6 +237,8 @@ describe('the night', () => {
     expect(hintOf(state)).toBeNull();
     send(state, { type: 'SET_HINTS', on: true });
     send(state, { type: 'SKIP_HINT', lessonId: 'shop' });
+    expect(hintOf(state)).toEqual(bookSkill);
+    send(state, { type: 'SKIP_HINT', lessonId: 'skill' });
     expect(hintOf(state)).toBeNull();
   });
 });
@@ -299,6 +315,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
     // Night hints are bought, not walked to; they have their own tests above.
     case 'stock': return ['STOCK_BOUGHT'];
     case 'shop': return ['ITEM_BOUGHT'];
+    case 'skill': return ['SKILL_ALLOCATED'];
   }
 }
 
@@ -355,7 +372,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
       }
     }
   }
-  const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop');
+  const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop' && id !== 'skill');
   expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(byDay));
   expect([...found]).toEqual(expect.arrayContaining(['load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
 }, 20_000);

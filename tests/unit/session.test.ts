@@ -2,7 +2,9 @@ import { expect, test, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
-import { NightScreen } from '../../src/ui/NightScreen';
+import { NightScreen, type NightData } from '../../src/ui/NightScreen';
+import { SkillDetails } from '../../src/ui/SkillTab';
+import { findSkill } from '../../src/content/skills';
 import { createSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
@@ -1022,3 +1024,68 @@ test('the card names the hero and the station, asks for the portrait, and the pa
   for (const { text } of lessons) expect(overlay).toContain(text);
 });
 
+
+/** A first night on which the daughter has her point and the chairs are already there. */
+function skillNight() {
+  const state = createGameState(1);
+  state.phase = 'night';
+  state.growth['hero-2'].sp = 1;
+  state.items = ['comfy-chairs', 'chalkboard'];
+  return state;
+}
+const night = (session: ReturnType<typeof createSession>) => JSON.parse(session.nightSnapshot()) as NightData;
+
+test('a skill shows as learned only after its commit, and a double tap spends the point once', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { await gate; durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state: skillNight(), writer });
+  expect(JSON.parse(session.hint())).toMatchObject({ lessonId: 'skill', targetId: 'D01' });
+  let changes = 0;
+  session.subscribe(() => changes++);
+  session.learnSkill('D01'); session.learnSkill('D01');
+  await settle();
+  expect(night(session)).toMatchObject({ skills: [], sp: { 'hero-2': 1 }, pending: true });
+  expect(changes).toBeGreaterThan(0);
+  release();
+  await writer.drain();
+  await settle();
+  expect(night(session)).toMatchObject({ skills: ['D01'], sp: { 'hero-2': 0 }, pending: false });
+  expect(JSON.parse(session.hint())).toBeNull();
+  expect(durable.at(-1)!.state).toMatchObject({ skills: ['D01'], story: { learned: expect.arrayContaining(['skill']) } });
+  session.learnSkill('D01');
+  expect(night(session)).toMatchObject({ skills: ['D01'], sp: { 'hero-2': 0 }, pending: false });
+});
+
+test('a skill whose commit failed stays unlearned on screen until the retry', async () => {
+  let full = true;
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { if (full) throw new Error('disk'); durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state: skillNight(), writer });
+  session.learnSkill('D01');
+  await settle();
+  expect(session.saveFailed()).toBe(true);
+  expect(night(session)).toMatchObject({ skills: [], sp: { 'hero-2': 1 }, pending: true });
+  session.learnSkill('D01');
+  full = false;
+  await session.retrySave();
+  expect(night(session)).toMatchObject({ skills: ['D01'], sp: { 'hero-2': 0 }, pending: false });
+  expect(durable.at(-1)!.state.skills).toEqual(['D01']);
+  expect(durable.at(-1)!.state.growth['hero-2'].sp).toBe(0);
+});
+
+test('the skill details say the effect, the price and what is missing', () => {
+  const session = createSession(() => {}, { state: skillNight() });
+  const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, hinted: false, learn: () => {}, close: () => {} }));
+  expect(panel('D01')).toContain(findSkill('D01')!.text);
+  expect(panel('D01')).toContain('є: 1');
+  expect(panel('D01')).toMatch(/class="skill-learn">Вивчити/);
+  expect(panel('F03')).toContain('Спершу вивчи «Точна рука».');
+  expect(panel('F03')).toContain('Бракує очок навичок: 1.');
+  expect(panel('F03')).toMatch(/disabled="">Замкнено/);
+  expect(panel('F01')).toMatch(/disabled="">Вивчити/);
+  session.learnSkill('D01');
+  expect(panel('D01')).toContain('✓ Вивчено');
+  expect(panel('D01')).not.toContain('skill-learn');
+});

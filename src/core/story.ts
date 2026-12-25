@@ -4,6 +4,7 @@
 import { dishes } from '../content/dishes.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
+import { findSkill } from '../content/skills.ts';
 import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
 import { heatOf, STOVE_ID, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
@@ -23,7 +24,7 @@ export interface Hint {
   lessonId: LessonId;
   /** Null for «Відкрити» and for the night, which no hero does. */
   characterId: HeroId | null;
-  /** The station; at night the item or the ingredient to buy. */
+  /** The station; at night the item or the ingredient to buy, or the skill to learn. */
   targetId: string | null;
   /** The work to assign at the station; null when a walk there is the whole order. */
   operationId: string | null;
@@ -75,6 +76,12 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     const itemId = order.find(id => !state.items.includes(id));
     const item = items.find(({ id }) => id === itemId);
     return item && item.priceMinor <= state.cashMinor ? buy(item.id) : null;
+  },
+
+  // The guest book is the daughter's recommended first perk (GDD §6).
+  skill: state => {
+    const book = findSkill('D01')!;
+    return state.phase === 'night' && !state.skills.includes(book.id) && state.growth[book.owner].sp >= book.costSp ? buy(book.id) : null;
   },
 
   order: state => {
@@ -141,8 +148,8 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
 const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'pay', 'order', 'load', 'clear', 'wash'];
-/** At night food comes before comfort. */
-const nightUrgency: readonly LessonId[] = ['stock', 'shop'];
+/** At night food comes before comfort, and what costs money before what costs SP. */
+const nightUrgency: readonly LessonId[] = ['stock', 'shop', 'skill'];
 
 /** The most urgent thing to do now that is not learned, or null. */
 export function hintOf(state: GameState): Hint | null {
@@ -157,7 +164,7 @@ export function hintOf(state: GameState): Hint | null {
 
 const taughtBy: Readonly<Record<string, LessonId>> = {
   BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
-  FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop',
+  FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop', SKILL_ALLOCATED: 'skill',
 };
 
 /** What the player has done needs no hint, also while hints are off. */

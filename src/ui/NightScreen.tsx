@@ -1,30 +1,39 @@
 import { useState } from 'react';
 import type { Session } from '../app/session';
-import type { GameState } from '../core/state';
+import type { GameState, HeroId } from '../core/state';
 import type { Hint } from '../core/story';
 import { HintCard } from './HintCard';
 import type { BasketLine } from '../core/stock';
 import { StockTab } from './StockTab';
 import { ShopTab } from './ShopTab';
 import { MenuTab } from './MenuTab';
+import { SkillTab } from './SkillTab';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'batches' | 'items' | 'menu'> & { basket: BasketLine[]; pending: boolean };
+export type NightData = Pick<GameState, 'batches' | 'items' | 'menu' | 'skills'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
 
 export function NightScreen({ day, cash, next, session, data, hint = null }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null }) {
-  const [tab, setTab] = useState<'stock' | 'shop' | 'menu'>('stock');
-  // The hint leads one tap at a time: first to its tab, then to what to buy there.
-  const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : null;
+  const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills'>('stock');
+  // The hint leads one tap at a time: first to its tab, then to what to take there.
+  const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
   const tabButton = (id: typeof tab, label: string) => <button type="button" aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => setTab(id)}>{label}</button>;
-  return <section className="strategy-screen" aria-labelledby="night-title"><div className="strategy-content night-content">
-    <h2 id="night-title">Ніч · День {day}</h2>
-    <p>Каса: {money(cash)}</p>
-    {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
-    <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}</nav>
-    {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
-    {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
-    {tab === 'menu' && <MenuTab data={data} session={session} />}
-    <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
-  </div></section>;
+  // The top stays put and only the tab below it scrolls, so the way to the morning is always in reach.
+  return <section className="strategy-screen night-screen" aria-labelledby="night-title">
+    <div className="strategy-content night-content night-head">
+      <div className="night-title">
+        <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}</p></div>
+        <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
+      </div>
+      {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('skills', 'Навички')}</nav>
+    </div>
+    {/* A new tab starts from its top. */}
+    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
+      {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
+      {tab === 'menu' && <MenuTab data={data} session={session} />}
+      {tab === 'skills' && <SkillTab data={data} session={session} hinted={hinted('skills')} />}
+    </div>
+  </section>;
 }

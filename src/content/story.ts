@@ -28,6 +28,7 @@ export const lessons = [
   { id: 'wash', title: 'Миття', text: 'Торкнися мийки, щоб помити посуд.' },
   { id: 'stock', title: 'Запаси', text: 'Продуктів мало: відкрий «Запаси», додай «+» і купи.' },
   { id: 'shop', title: 'Магазин', text: 'Купи зручні стільці в «Магазині»: гості чекатимуть довше.', at: { chalkboard: 'Купи дошку в «Магазині»: на ній видно, чого вже немає.' } },
+  { id: 'skill', title: 'Навички', text: 'У Міри є очко: у «Навичках» вивчи «Цікаві спостереження».' },
 ] as const satisfies readonly Lesson[];
 
 export type LessonId = typeof lessons[number]['id'];

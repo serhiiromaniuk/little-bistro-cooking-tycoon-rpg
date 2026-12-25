@@ -106,9 +106,19 @@ test('a new game leads by its hints from the first guest to the first purchase',
   await outlined.tap();
   await expect(outlined).toHaveText('Купити: Зручні стільці');
   await outlined.tap();
-  await expect(card(page)).toHaveCount(0);
   await expect(button(page, 'Куплено')).toBeVisible();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
+
+  // The night's last hint leads on to the guest book: its tab, its node, then the button.
+  await expect(card(page)).toHaveAttribute('data-lesson', 'skill');
+  await expect(outlined).toHaveText('Навички');
+  await outlined.tap();
+  await expect(outlined).toContainText('Цікаві спостереження');
+  await outlined.tap();
+  await expect(outlined).toHaveText('Вивчити');
+  await outlined.tap();
+  await expect(card(page)).toHaveCount(0);
+  await expect.poll(async () => (await saved(page))?.skills).toEqual(['D01']);
 
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Ніч · День 1' })).toBeVisible();

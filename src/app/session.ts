@@ -434,7 +434,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
-    nightSnapshot: () => JSON.stringify({ batches: committedState.batches, items: committedState.items, menu: committedState.menu, basket, pending: nightPending }),
+    learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
+    nightSnapshot: () => JSON.stringify({
+      batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills,
+      sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
+    }),
     strategy,
     clock,
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
