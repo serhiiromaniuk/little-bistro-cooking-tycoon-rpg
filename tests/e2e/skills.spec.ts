@@ -330,3 +330,64 @@ test('the week report survives a reload, its choice opens the shop and the game 
   await expect(page.locator('.hud-info')).toContainText('День 8');
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
+
+for (const side of ['left', 'right'] as const) {
+  test(`skill map remains readable and operable at minimum zoom with ${side} inset`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    const state = createGameState(0);
+    Object.assign(state, { day: 2, phase: 'night', skills: ['D03'] });
+    state.growth['hero-2'] = { level: 3, xp: 0, sp: 1, today: 0 };
+    state.story.hints = false;
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await reloadAndContinue(page);
+    await page.locator('.game-screen').evaluate((el, side) => (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px'), side);
+    await button(page, 'Навички').tap();
+    const map = page.getByRole('group', { name: 'Карта навичок' });
+    await button(page, 'Зменшити').tap();
+    const nodes = map.locator('.skill-node');
+    await expect(nodes).toHaveCount(13);
+    for (let i = 0; i < 13; i++) {
+      const node = nodes.nth(i);
+      await node.scrollIntoViewIfNeeded();
+      const metrics = await node.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const label = el.querySelector('span')!;
+        return { width: rect.width, height: rect.height, labelWidth: label.scrollWidth, labelClient: label.clientWidth,
+          labelHeight: label.scrollHeight, nodeHeight: el.clientHeight };
+      });
+      expect(metrics.width).toBeGreaterThanOrEqual(44);
+      expect(metrics.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.labelWidth).toBeLessThanOrEqual(metrics.labelClient + 1);
+      expect(metrics.labelHeight).toBeLessThanOrEqual(metrics.nodeHeight);
+    }
+    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(13);
+    await expect(map.locator('[data-state="owned"]')).toHaveCount(1);
+    await expect(map.locator('[data-state="available"]').first()).toBeAttached();
+    await expect(map.locator('[data-state="locked"]').first()).toBeAttached();
+    await page.getByRole('button', { name: /Я не можу розірватися/ }).tap();
+    const details = page.locator('.skill-details');
+    await expect(details).toContainText('прибиральника й мийника');
+    const text = details.locator('.skill-text');
+    await text.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await text.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    for (const control of [button(page, 'Закрити'), button(page, 'Вивчити'), button(page, 'Збільшити'), button(page, 'Зменшити')]) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(side === 'right' ? 623 : 667);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(320);
+    }
+    await page.screenshot({ path: test.info().outputPath(`skill-map-${side}.png`) });
+    const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    await button(page, 'Збільшити').tap();
+    await map.evaluate(el => { el.scrollLeft = 0; el.scrollTop = 0; el.scrollBy(250, 150); });
+    await expect.poll(() => map.evaluate(el => el.scrollLeft + el.scrollTop)).toBeGreaterThan(0);
+    await button(page, 'Зменшити').tap();
+    expect(await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }))).toEqual(before);
+    await button(page, 'Закрити').tap();
+  });
+}

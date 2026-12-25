@@ -1,3 +1,4 @@
+import './SkillTab.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { heroRoles } from '../content/heroes';
 import { findSkill, skills, type Skill } from '../content/skills';
@@ -8,8 +9,8 @@ import type { NightData } from './NightScreen';
 /** At the smallest a node is still 44 px high (TR §5.2). */
 export const ZOOMS = [0.85, 1, 1.3, 1.7] as const;
 /** The map at zoom 1, in CSS px: one cell of the grid and the node in it. */
-const CELL = { width: 126, height: 62 };
-export const NODE = { width: 118, height: 52 };
+const CELL = { width: 164, height: 82 };
+export const NODE = { width: 154, height: 70 };
 /** The heroes start left of their own nodes; `y` is the middle of their rows. */
 const starts: Record<HeroId, { x: number; y: number }> = { 'hero-1': { x: -1, y: 0.5 }, 'hero-2': { x: -1, y: 2.5 } };
 const columns = Math.max(...skills.map(skill => skill.position.x)) + 2;
@@ -20,7 +21,13 @@ const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 1.5) * CELL.wi
 export type SkillState = 'owned' | 'available' | 'locked';
 export const skillState = (skill: Skill, owned: readonly string[]): SkillState => owned.includes(skill.id) ? 'owned'
   : skill.prerequisites.every(id => owned.includes(id)) ? 'available' : 'locked';
-const marks: Record<SkillState, string> = { owned: '✓', available: '◆', locked: '🔒' };
+function StateMark({ state }: { state: SkillState }) {
+  return <svg className="skill-mark" viewBox="0 0 24 24" aria-hidden="true">
+    {state === 'owned' ? <><circle cx="12" cy="12" r="10" /><path d="m7 12 3 3 7-7" /></>
+      : state === 'available' ? <><path d="M12 2 22 12 12 22 2 12Z" /><path d="M12 7v10M7 12h10" /></>
+        : <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></>}
+  </svg>;
+}
 const states: Record<SkillState, string> = { owned: 'вивчено', available: 'доступно', locked: 'замкнено' };
 
 /** Why the skill cannot be taken yet, one line for each reason. */
@@ -68,7 +75,7 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
     view.scrollTop = (view.scrollTop + view.clientHeight / 2) * ratio - view.clientHeight / 2;
   }, [zoom, scale]);
   const at = (place: { x: number; y: number }) => { const { x, y } = middle(place); return { x: x * scale, y: y * scale }; };
-  const font = { fontSize: `${Math.max(11, 12 * scale)}px` };
+  const font = { fontSize: `${Math.max(12, 13 * scale)}px` };
   return <div className="skill-tab">
     <div className="skill-map" ref={map} role="group" aria-label="Карта навичок">
       <div className="skill-canvas" style={{ width: columns * CELL.width * scale, height: rows * CELL.height * scale }}>
@@ -82,7 +89,7 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
         {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
           aria-label={`${node.name}, ${states[state]}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
-          <span aria-hidden="true">{marks[state]} </span>{node.name}
+          <StateMark state={state} /><span>{node.name}</span>
         </button>; })}
       </div>
     </div>
@@ -91,6 +98,6 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
       <button type="button" aria-label="Зменшити" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
     </div>
     {skill ? <SkillDetails skill={skill} data={data} hinted={hinted === skill.id} learn={() => session.learnSkill(skill.id)} close={() => setSelected(null)} />
-      : <aside className="skill-details"><div className="skill-text"><p>Торкнися вузла, щоб побачити, що він дає.</p><p>✓ вивчено<br />◆ доступно<br />🔒 замкнено</p></div></aside>}
+      : <aside className="skill-details"><div className="skill-text"><p>Торкнися вузла, щоб побачити, що він дає.</p><div className="skill-legend">{(['owned', 'available', 'locked'] as const).map(state => <span key={state}><StateMark state={state} /> {states[state]}</span>)}</div></div></aside>}
   </div>;
 }

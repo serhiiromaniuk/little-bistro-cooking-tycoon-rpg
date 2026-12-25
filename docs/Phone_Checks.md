@@ -72,3 +72,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T28 comics: inspect all four strips and their controls on both phones; desktop screenshots only, no phone test has been run.
 - T28 room art: inspect both focus views and overview and tap stations on both phones; no phone test has been run.
 - T28 character art: check all people and guest bubbles at overview scale on both phones; no phone test has been run.
+- T28 skill map: check node readability, pan, zoom and details on both phones; only desktop screenshots were inspected.

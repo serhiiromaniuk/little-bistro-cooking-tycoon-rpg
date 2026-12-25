@@ -1,0 +1,43 @@
+/* The map and, beside it, the details: they cover no node, and each scrolls by itself. */
+.skill-tab { display: flex; gap: .4rem; height: 100%; min-height: 9rem; padding-top: .4rem; }
+/* One finger drags the map both ways. */
+.skill-map { flex: 1; min-width: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; border: 1px solid #586463; border-radius: .6rem; background: #1f2b31; }
+.skill-canvas { position: relative; margin: 0 auto; }
+.skill-canvas svg { position: absolute; inset: 0; pointer-events: none; }
+.skill-canvas line { stroke: #6b777a; stroke-width: 3; stroke-dasharray: 5 5; }
+.skill-canvas line[data-owned] { stroke: #9ed48a; stroke-dasharray: none; }
+.skill-start, .night-content .skill-node { position: absolute; transform: translate(-50%, -50%); }
+.skill-start { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #efc997; background: #172126; font-weight: 700; line-height: 1.15; }
+.skill-start small { font-weight: 400; }
+/* State is told by shape, border and mark, never by colour alone: owned is a filled pill, open to learn a solid box, locked a dashed one. */
+.night-content .skill-node { min-width: 0; margin: 0; padding: 0 1px; overflow: hidden; border: 3px solid #ffdf71; border-radius: .6rem; background: #3a464c; line-height: 1.1; overflow-wrap: anywhere; }
+.night-content .skill-node[data-state="owned"] { border-color: #9ed48a; border-radius: 999px; background: #2f5a34; }
+.night-content .skill-node[data-state="locked"] { border: 2px dashed #8d9a98; border-radius: 0; background: #1f2b31; color: #b9c3c1; }
+.night-content .skill-node[aria-pressed="true"] { box-shadow: 0 0 0 3px #fffaf0; }
+.night-content .skill-node[data-hinted] { outline-offset: 4px; }
+.skill-zoom { display: flex; flex-direction: column; justify-content: center; gap: .4rem; }
+.night-content .skill-zoom button { width: 44px; min-width: 44px; margin: 0; padding: 0; font-size: 1.4rem; }
+.skill-details { display: flex; flex-direction: column; gap: .3rem; width: 13.5rem; min-height: 0; padding: .4rem; border: 1px solid #586463; border-radius: .6rem; background: #1f2b31; font-size: .8rem; line-height: 1.3; }
+.skill-text { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.night-content .skill-text h3 { margin: 0; }
+.night-content .skill-text p { margin: .25rem 0 0; }
+.skill-actions { display: flex; flex: none; gap: .4rem; }
+.night-content .skill-actions button { min-width: 44px; margin: 0; padding: .2rem .4rem; }
+.night-content .skill-actions .skill-learn { flex: 1; }
+
+
+/* A wooden board and inked symbols keep each state distinct at a glance. */
+.skill-map { border: 3px solid #745039; background: #d7c29c; }
+.skill-canvas { background: repeating-linear-gradient(0deg, #eadbb9 0, #eadbb9 40px, #e4d2ae 41px, #eadbb9 42px); }
+.skill-canvas > svg { overflow: visible; }
+.skill-canvas line { stroke: #856c50; stroke-width: 4; stroke-dasharray: 7 5; }
+.skill-canvas line[data-owned] { stroke: #557c4b; }
+.skill-start { color: #fff8e9; background: #6a4935; border-color: #f2dbad; box-shadow: 0 2px 0 #4f3527; }
+.night-content .skill-node { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 3px 5px; color: #382c20; background: #fff1ca; border: 3px solid #a96d2e; box-shadow: 0 2px 0 #806046; font-weight: 700; overflow-wrap: normal; }
+.night-content .skill-node[data-state="owned"] { color: #203d28; background: #cce4ae; border-color: #537947; }
+.night-content .skill-node[data-state="locked"] { color: #4e5148; background: #e0dfd0; border-color: #777d6c; border-radius: .45rem; }
+.skill-mark, .skill-canvas .skill-node .skill-mark { position: static; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.skill-details { color: #3e3126; background: #f6e9c9; border: 3px solid #745039; font-size: .85rem; }
+.skill-details h3 { color: #354c35; }
+.skill-legend { display: grid; gap: .25rem; margin-top: .5rem; }
+.skill-legend span { display: flex; align-items: center; gap: .35rem; }
