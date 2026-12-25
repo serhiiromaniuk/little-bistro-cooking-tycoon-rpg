@@ -9,6 +9,7 @@ import { Hud } from '../ui/Hud';
 import { DevPanel } from '../ui/DevPanel';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
+import { createSession } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
 
@@ -27,6 +28,8 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
   const shell = useRef<HTMLElement>(null);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [note, setNote] = useState(false);
+  const [minute, setMinute] = useState(0);
+  const [session] = useState(() => createSession(setMinute));
   // The game never waits for this: the note appears only if the browser says no.
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +43,7 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
-      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''), __HARNESS__ ? finish : undefined);
+      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''), session, __HARNESS__ ? finish : undefined);
       if (shell.current) unwatch = watchGameViewport(shell.current, game, setPortrait);
       if (__HARNESS__ && window.__bistro) {
         const current = game;
@@ -68,7 +71,7 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
       }
     };
   }, []);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

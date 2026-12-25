@@ -27,7 +27,7 @@ export function DevPanel() {
       <div>Draws / rAF: {data?.draws ?? 'N/A'} / {data?.callbacks ?? 'N/A'}</div>
       <div>Input p50/p95: {display(data?.inputLatencyP50Ms)} / {display(data?.inputLatencyP95Ms, ' ms')}</div>
       <div>Об’єкти / текстури: {data?.liveObjects ?? 'N/A'} / {data?.textures ?? 'N/A'}</div>
-      <div>Tick / save / audio / tasks / phase: N/A</div>
+      <div>Tick: {data?.tick ?? 'N/A'} · phase: {data?.phase ?? 'N/A'} · save / audio / tasks: N/A</div>
       <button type="button" onClick={exportJson} disabled={!data}>Export JSON</button>
     </div>}
   </aside>;

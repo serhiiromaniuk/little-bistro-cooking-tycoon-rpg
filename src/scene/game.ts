@@ -3,10 +3,11 @@ import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
 import { BistroScene } from './BistroScene';
 import type { RenderProfile } from './profile';
+import type { Session } from '../app/session';
 
 export type RendererKind = 'webgl' | 'canvas';
 
-export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, onRunDone?: (report: RunReport) => void): Phaser.Game {
+export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, session: Session, onRunDone?: (report: RunReport) => void): Phaser.Game {
   const game = new Phaser.Game({
     type: renderer === 'canvas' ? Phaser.CANVAS : Phaser.WEBGL,
     parent,
@@ -21,7 +22,9 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [BistroScene],
   });
+  game.events.on(Phaser.Core.Events.PRE_STEP, () => session.frame(performance.now()));
   if (__HARNESS__ && window.__bistro) {
+    window.__bistro.session = () => session.snapshot();
     // Count real draws here: `game.loop.actualFps` counts rAF callbacks even when capped.
     const sampler = new PerfSampler();
     const minutes = runMinutes(location.search);
@@ -58,12 +61,12 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
     window.__bistro.perf = () => ({
       ...details(), ...sampler.summary(), draws: sampler.draws, callbacks: game.loop.frame,
-      activeTasks: null, phase: null, tick: null,
+      activeTasks: null, phase: session.snapshot().phase, tick: session.snapshot().tick,
     });
     game.events.once(Phaser.Core.Events.DESTROY, () => {
       game.canvas.removeEventListener('pointerdown', input);
       unwatch();
-      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; }
+      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; window.__bistro.session = undefined; }
     });
   }
   return game;
