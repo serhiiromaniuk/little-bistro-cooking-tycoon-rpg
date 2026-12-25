@@ -1,4 +1,4 @@
-import { items, type Item } from '../content/items';
+import { items, PREP_TIP, type Item } from '../content/items';
 import { startLayout } from '../content/layout';
 import { findOperation } from '../content/operations';
 import { MAX_ATMOSPHERE } from '../content/reviews';
@@ -14,7 +14,7 @@ import { money, type NightData } from './NightScreen';
 const about: Record<string, string> = {
   'breakfast-book': 'Рецепт млинців',
   'italian-book': 'Чотири рецепти: салат капрезе, брускета, паста з грибами, піца Маргарита',
-  containers: 'Заготовки: до 6 порцій, нарізаних наперед',
+  containers: `До 6 порцій заготовок. Подай страву із заготовки за ${ticksToActiveMs(PREP_TIP.ticks) / 1000} с від замовлення й отримай ${money(PREP_TIP.minor)} чайових`,
   chalkboard: 'Дошка для списку відсутніх страв',
   'comfy-chairs': 'Терпіння гостя за столом +15%',
   plant: 'Прикраса залу',

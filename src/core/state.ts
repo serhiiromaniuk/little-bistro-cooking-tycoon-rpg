@@ -118,6 +118,8 @@ export interface Food {
   costMinor: number;
   /** Made by a hired cook, so it adds nothing to Лев's mastery. Absent on a hero's. */
   byStaff?: true;
+  /** This portion came out of the containers, even if its original guest left. */
+  fromPrep?: true;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */

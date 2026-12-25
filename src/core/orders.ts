@@ -2,6 +2,7 @@
 // order, so whatever a guest leaves behind serves the next order of that dish.
 import { observe, recordOrder, recordDelivery } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
+import { PREP_TIP } from '../content/items.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { dishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
@@ -23,7 +24,7 @@ export const PASS_ID = SHARED_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
 export const ENTRANCE_ID = 'entrance';
 
-export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
+export interface Order { id: string; guestId: string; dishId: string; priceMinor: number; tipMinor?: number }
 
 export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-plated' | 'target-reserved';
 
@@ -33,7 +34,7 @@ export type OrderEvent =
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId | null }
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
-  | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number }
+  | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
   | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection | PrepRejection };
@@ -214,6 +215,7 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   state.orders.push(order);
   recordOrder(state, guest, order);
   guest.phase = 'waiting-food';
+  guest.sinceTick = state.tick;
   const likes = guestTypes.find(type => type.id === guest.type)!.likes;
   return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
 }
@@ -261,6 +263,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   if (!byStaff) state.mastery[order.dishId] = servings + 1;
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
+  if (actor.carrying.fromPrep && state.tick - guest.sinceTick <= PREP_TIP.ticks) order.tipMinor = PREP_TIP.minor;
   actor.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   recordDelivery(state, order);
@@ -288,17 +291,31 @@ function usePass(state: GameState, hero: CharacterState): OrderEvent[] {
   return [{ type: 'FOOD_PICKED', characterId, dishId: food!.dishId }];
 }
 
+/** One sale at the desk or at last call. The menu price stays fixed for the review and guest book. */
+export function collectPayment(state: GameState, guest: Guest, order: Order, characterId: HeroId | null): (OrderEvent | GuestEvent | GrowthEvent)[] {
+  const { id, guestId, priceMinor, tipMinor } = order;
+  if (!post(state, 'sale', priceMinor + (tipMinor ?? 0), id)) return [];
+  // At last call the guest may still have the dish.
+  if (guest.ware) {
+    state.wares[guest.ware].dirty += 1;
+    guest.ware = null;
+  }
+  const events: (OrderEvent | GuestEvent | GrowthEvent)[] = [
+    { type: 'ORDER_PAID', orderId: id, guestId, characterId, priceMinor, ...(tipMinor && { tipMinor }) },
+  ];
+  leave(state, guest, 'paid', events);
+  state.orders = state.orders.filter(o => o !== order);
+  events.push(...gainXp(state, 'hero-2', PAID_XP));
+  return events;
+}
+
 /** Takes the money of the guest who has waited at the desk longest. */
 function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEvent | GrowthEvent)[] {
   const guest = state.guests.reduce<Guest | undefined>((first, g) =>
     g.phase === 'paying' && (!first || g.sinceTick < first.sinceTick) ? g : first, undefined);
   if (!guest) return [];
   const order = state.orders.find(o => o.guestId === guest.id)!;
-  if (!post(state, 'sale', order.priceMinor, order.id)) return [];
-  const events: GuestEvent[] = [];
-  leave(state, guest, 'paid', events);
-  state.orders = state.orders.filter(o => o !== order);
-  return [{ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: hero.id, priceMinor: order.priceMinor }, ...events, ...gainXp(state, 'hero-2', PAID_XP)];
+  return collectPayment(state, guest, order, hero.id);
 }
 
 export function discardFood(state: GameState, hero: CharacterState): OrderEvent[] | 'empty-hands' {

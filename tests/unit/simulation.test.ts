@@ -16,16 +16,14 @@ describe('long-running player simulations', () => {
           const payback = paybackDay(baseline, run, item);
           console.log({ seed, strategy: strategy.name, bought: run.purchaseDays[item], payback, waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
           expect(run.purchaseDays[item]).toBeGreaterThan(0);
-          // The containers need not pay for themselves yet.
-          if (strategy === italianRun) expect(payback).not.toBeNull();
-          if (payback !== null) {
-            expect(payback).toBeGreaterThan(run.purchaseDays[item]!);
-            expect(payback).toBeLessThanOrEqual(30);
-          }
+          expect(payback).not.toBeNull();
+          expect(payback).toBeGreaterThan(run.purchaseDays[item]!);
+          expect(payback).toBeLessThanOrEqual(30);
           expect(run.state.items).toContain(item);
           expect(run.state.history).toHaveLength(30);
           if (strategy === prepRun) {
             expect(run.state.skills).toContain('F07');
+            expect(run.state.history.reduce((sum, day) => sum + day.tally.tipsMinor, 0)).toBeGreaterThan(0);
             expect(run.log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
             expect(run.row.result).toBeGreaterThan(0);
             expect(run.row.till).toBeGreaterThan(0);

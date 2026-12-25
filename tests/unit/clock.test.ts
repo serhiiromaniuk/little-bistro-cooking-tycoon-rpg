@@ -50,7 +50,7 @@ describe('new game state', () => {
       pass: [],
       cashMinor: 90_000,
       ledger: { openingMinor: 90_000, entries: [] },
-      tally: { arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, missing: {}, wasted: {}, helped: {} },
+      tally: { arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, tipsMinor: 0, missing: {}, wasted: {}, helped: {} },
       history: [],
       items: [],
       soldItems: [],

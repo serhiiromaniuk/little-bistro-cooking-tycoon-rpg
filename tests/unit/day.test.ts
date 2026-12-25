@@ -403,7 +403,7 @@ describe('evening, night and the next day', () => {
     expect(today).toMatchObject({ day: 1, openingMinor: 90_000, closingMinor: 79_000, purchasesMinor: 1000, upkeepMinor: 10_000, revenueMinor: 0 });
     expect(dayReport(today).resultMinor).toBe(-today.wasteMinor - 10_000);
     expect(state.ledger).toEqual({ openingMinor: spent, entries: [] });
-    expect(state.tally).toEqual({ arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, missing: {}, wasted: {}, helped: {} });
+    expect(state.tally).toEqual({ arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, tipsMinor: 0, missing: {}, wasted: {}, helped: {} });
     expect(state.batches.every(batch => batch.count > 0)).toBe(true);
     expect(state.batches.filter(batch => batch.ingredientId === 'tea')).toHaveLength(1);
     expect(state.characters.map(hero => hero.cell)).toEqual([heroStartCells['hero-1'], heroStartCells['hero-2']]);

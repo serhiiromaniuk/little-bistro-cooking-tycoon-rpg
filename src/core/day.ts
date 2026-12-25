@@ -1,11 +1,11 @@
 // The end of a day and the start of the next one (TR §3.3 «T16 day»): closing, the deadline, the
 // evening that closes the books, the night, and what is kept of a finished day.
-import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
+import { day1Gift, gainXp, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, preparedPortions, removeExpired } from './stock.ts';
-import type { OrderEvent } from './orders.ts';
+import { collectPayment, type OrderEvent } from './orders.ts';
 import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 import { dishes, findDish, masteryOf } from '../content/dishes.ts';
@@ -26,6 +26,8 @@ export type LossReason = Exclude<LeaveReason, 'paid'>;
 export interface Tally {
   arrived: number;
   paid: number;
+  /** Tips already included in the day's revenue. */
+  tipsMinor: number;
   /** Guests lost, by reason. A reason nobody left for is absent. */
   lost: Partial<Record<LossReason, number>>;
   /** Dishes served, by dish ID. */
@@ -87,14 +89,17 @@ export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_ST
 type Sink<E> = { push(...events: E[]): unknown };
 
 export function emptyTally(): Tally {
-  return { arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, missing: {}, wasted: {}, helped: {} };
+  return { arrived: 0, paid: 0, tipsMinor: 0, lost: {}, served: {}, servedByStaff: {}, missing: {}, wasted: {}, helped: {} };
 }
 
 export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
   const waste = (cause: WasteCause, minor: number) => { if (minor) tally.wasted[cause] = (tally.wasted[cause] ?? 0) + minor; };
   for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent | StaffEvent)[]) {
     if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
-    else if (event.type === 'ORDER_PAID') tally.paid += 1;
+    else if (event.type === 'ORDER_PAID') {
+      tally.paid += 1;
+      tally.tipsMinor += event.tipMinor ?? 0;
+    }
     else if (event.type === 'FOOD_SERVED') {
       tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
       if (event.byStaff) tally.servedByStaff[event.dishId] = (tally.servedByStaff[event.dishId] ?? 0) + 1;
@@ -172,6 +177,7 @@ export function addUp(records: readonly DayRecord[]): DaySums & { resultMinor: n
   for (const record of records) {
     tally.arrived += record.tally.arrived;
     tally.paid += record.tally.paid;
+    tally.tipsMinor += record.tally.tipsMinor;
     add(tally.lost, record.tally.lost);
     add(tally.served, record.tally.served);
     add(tally.servedByStaff, record.tally.servedByStaff);
@@ -300,15 +306,8 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent 
       state.orders = state.orders.filter(o => o !== order);
       events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id });
       leave(state, guest, 'closed', events);
-    } else if (post(state, 'sale', order.priceMinor, order.id)) {
-      if (guest.ware) {
-        state.wares[guest.ware].dirty += 1;
-        guest.ware = null;
-      }
-      events.push({ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: null, priceMinor: order.priceMinor });
-      leave(state, guest, 'paid', events);
-      state.orders = state.orders.filter(o => o !== order);
-      events.push(...gainXp(state, 'hero-2', PAID_XP));
+    } else {
+      events.push(...collectPayment(state, guest, order, null));
     }
   }
   state.guests = [];

@@ -351,10 +351,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
-  const commitMoney = (events: readonly { type: string }[], observation: string) => {
+  const commitMoney = (events: readonly (DomainEvent | StepEvent)[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
     const cash = state.cashMinor;
-    const news = [levelNews(events), observation].filter(Boolean).join(' · ');
+    const tips = events.reduce((sum, event) => sum + (event.type === 'ORDER_PAID' ? event.tipMinor ?? 0 : 0), 0);
+    const news = [tips ? `Чайові ${tips / 100} ₴` : '', levelNews(events), observation].filter(Boolean).join(' · ');
     if (!checkpoints) { showCash(cash, news); return; }
     void checkpoints.commit().then((committed) => {
       if (!committed || left) return;

@@ -1,7 +1,7 @@
 import { findStrip } from '../content/comics.ts';
 import { BREAKS_NEEDED, findSkill } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, factIds, startBook, type Book, type BookVisit } from '../core/book.ts';
-import { items } from '../content/items.ts';
+import { items, PREP_TIP } from '../content/items.ts';
 import { heroRoles } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
@@ -28,7 +28,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 54;
+export const SCHEMA_VERSION = 55;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -168,18 +168,20 @@ const counterSteps = ({ steps }: Dish, stepsDone: number) => steps.slice(0, step
 
 function readFood(value: unknown, tick: number): Food | null {
   const hired = typeof value === 'object' && value !== null && Object.hasOwn(value, 'byStaff');
-  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor', ...(hired ? ['byStaff'] as const : [])])) return null;
+  const prepared = typeof value === 'object' && value !== null && Object.hasOwn(value, 'fromPrep');
+  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor', ...(hired ? ['byStaff'] as const : []), ...(prepared ? ['fromPrep'] as const : [])])) return null;
   if (hired && (value as Record<string, unknown>).byStaff !== true) return null;
   const { dishId, stepsDone, boosted, worked, doneness, platedTick, costMinor } = value;
   if (!isInteger(costMinor, 0)) return null;
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
   if (!dish || !isInteger(stepsDone, 0, dish.steps.length) || !isInteger(worked, 0) || !isInteger(boosted, 0, worked)) return null;
+  if (prepared && ((value as Record<string, unknown>).fromPrep !== true || dish.steps[0] !== CHOP_ID || stepsDone < 1)) return null;
   if ((worked > 0) !== (counterSteps(dish, stepsDone) > 0)) return null;
   const heat = dish.steps.indexOf('heat');
   const heated = heat >= 0 && stepsDone > heat;
   if (heated ? !isInteger(doneness, 40, 100) : doneness !== null) return null;
   if (stepsDone === dish.steps.length ? !isInteger(platedTick, 0, tick) : platedTick !== null) return null;
-  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }) };
+  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }), ...(prepared && { fromPrep: true as const }) };
 }
 
 function readHero(value: unknown, tick: number, owned: readonly string[]): CharacterState | null {
@@ -338,6 +340,7 @@ function cooksAddUp(state: GameState): boolean {
   const known = cookDishes(state);
   const food = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying),
     ...STOVE_SLOTS.map(slot => state.stations[slot]?.food)];
+  if (food.some(item => item?.fromPrep) && !state.items.includes(CONTAINERS_ID)) return false;
   if (food.some(item => item?.byStaff && !known.includes(item.dishId))) return false;
   if (state.staff.some(({ id, task }) => findWorker(id)!.jobs.includes('cook') && task?.dishId !== undefined && !known.includes(task.dishId))) return false;
   return STOVE_SLOTS.every(slot => !!state.stations[slot]?.food.byStaff
@@ -417,10 +420,11 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
     const seated = seatedPhases[phase];
     const tableId = item.tableId;
     if (seated ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null) return null;
-    // Only eating and waiting at the desk are timed, and a meal that is over has already ended.
+    // A meal that is over has already ended.
     const duration = mealTicks(arrival.type);
     const sinceTick = item.sinceTick;
-    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - duration + 1) : 0, phase === 'eating' || phase === 'paying' ? tick : 0)) return null;
+    const timed = phase === 'waiting-food' || phase === 'eating' || phase === 'paying';
+    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - duration + 1) : 0, timed ? tick : 0)) return null;
     // Only a guest who was served has a quality.
     const quality = item.quality;
     const served = phase === 'eating' || phase === 'to-desk' || phase === 'paying' || phase === 'leaving';
@@ -672,11 +676,14 @@ function readState(value: unknown): GameState | null {
   state.story = story;
   if (!Array.isArray(value.orders) || value.orders.length > 8) return null;
   for (const item of value.orders) {
-    if (!isRecord(item, ['id', 'guestId', 'dishId', 'priceMinor']) || typeof item.id !== 'string' ||
+    const tipped = typeof item === 'object' && item !== null && Object.hasOwn(item, 'tipMinor');
+    if (!isRecord(item, ['id', 'guestId', 'dishId', 'priceMinor', ...(tipped ? ['tipMinor'] as const : [])]) || typeof item.id !== 'string' ||
         typeof item.guestId !== 'string' || item.id !== item.guestId || typeof item.dishId !== 'string' || !findDish(item.dishId) ||
         !isInteger(item.priceMinor, 0) || !state.guests.some(g => g.id === item.guestId && hasOrder(g.phase)) ||
         state.orders.some(o => o.id === item.id || o.guestId === item.guestId)) return null;
-    state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor });
+    if (tipped && ((item as Record<string, unknown>).tipMinor !== PREP_TIP.minor || !state.items.includes(CONTAINERS_ID)
+      || findDish(item.dishId)!.steps[0] !== CHOP_ID || state.guests.some(g => g.id === item.guestId && g.phase === 'waiting-food'))) return null;
+    state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor, ...(tipped && { tipMinor: PREP_TIP.minor }) });
   }
   if (state.guests.some(g => hasOrder(g.phase) && !state.orders.some(o => o.guestId === g.id))) return null;
   // A warning is only on its way to the guest still waiting for food at that table.
@@ -792,7 +799,8 @@ function readStory(value: unknown): Story | null {
 }
 
 function readTally(value: unknown): Tally | null {
-  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'servedByStaff', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  if (!isRecord(value, ['arrived', 'paid', 'tipsMinor', 'lost', 'served', 'servedByStaff', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  if (!isInteger(value.tipsMinor, 0, value.paid * PREP_TIP.minor) || value.tipsMinor % PREP_TIP.minor !== 0) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   const missing = readCounts(value.missing, name => findDish(name) !== undefined);
@@ -800,7 +808,7 @@ function readTally(value: unknown): Tally | null {
   const helped = readCounts(value.helped, name => staff.some(worker => worker.jobs.some(job => job === name)));
   const servedByStaff = readCounts(value.servedByStaff, name => findDish(name) !== undefined);
   if (!servedByStaff || !served || Object.entries(servedByStaff).some(([id, count]) => count > (served[id] ?? 0))) return null;
-  return lost && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, lost, served, servedByStaff, missing, wasted, helped } : null;
+  return lost && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, tipsMinor: value.tipsMinor, lost, served, servedByStaff, missing, wasted, helped } : null;
 }
 
 /** Lifetime totals by guest type, which hold at least the orders still kept one by one. */

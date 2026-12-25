@@ -57,7 +57,7 @@ export function startFood(state: GameState, dishId: string): Food {
 function takePrep(state: GameState, dishId: string): Food {
   const index = state.preps.findIndex(prep => prep.dishId === dishId);
   const { costsMinor, boosted, worked } = state.preps[index]!;
-  const food = { ...newFood(dishId, costsMinor.shift()!), stepsDone: 1, boosted, worked };
+  const food: Food = { ...newFood(dishId, costsMinor.shift()!), stepsDone: 1, boosted, worked, fromPrep: true };
   if (!costsMinor.length) state.preps.splice(index, 1);
   return food;
 }

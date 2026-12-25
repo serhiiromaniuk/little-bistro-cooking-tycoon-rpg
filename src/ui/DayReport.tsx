@@ -92,6 +92,7 @@ export function DayReport({ report, days, week = null, advice = null, scene = nu
       <div className="report-grid">
         <div><h3>Підсумок дня</h3><dl>
           <div><dt>Виручка</dt><dd>{money(report.revenueMinor)}</dd></div>
+          {report.tally.tipsMinor > 0 && <div><dt>З них чайові</dt><dd>{money(report.tally.tipsMinor)}</dd></div>}
           <div><dt>Собівартість</dt><dd>{money(report.cogsMinor)}</dd></div>
           <div><dt>Списано</dt><dd>{money(report.wasteMinor)}</dd></div>
           <Wasted wasted={report.tally.wasted} />

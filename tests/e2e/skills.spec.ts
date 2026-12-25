@@ -301,7 +301,7 @@ test('the week report survives a reload, its choice opens the shop and the game 
   // Six finished days, and the seventh with nobody left to serve.
   state.history = [1, 2, 3, 4, 5, 6].map(day => ({ day, openingMinor: 80_000 + day * 10_000, closingMinor: 90_000 + day * 10_000, revenueMinor: 20_000, cogsMinor: 6000,
     wasteMinor: day === 5 ? 2400 : 0, upkeepMinor: 10_000, wagesMinor: 0, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
-    tally: { arrived: 5, paid: 4, lost: { food: 1 }, served: { tea: 4 }, servedByStaff: {}, missing: {}, wasted: day === 5 ? { burnt: 2400 } : {}, helped: {} }, reputation: 6700, reviewCount: 4 }));
+    tally: { arrived: 5, paid: 4, lost: { food: 1 }, served: { tea: 4 }, servedByStaff: {}, tipsMinor: 0, missing: {}, wasted: day === 5 ? { burnt: 2400 } : {}, helped: {} }, reputation: 6700, reviewCount: 4 }));
   Object.assign(state, { day: 7, phase: 'service', tick: 6000, cashMinor: 150_000, ledger: { openingMinor: 150_000, entries: [] }, reputation: 6700 });
   state.story.learned = ['intro', 'first-payment', 'first-evening', 'second-morning', 'third-morning', 'fourth-morning', 'fifth-morning', 'sixth-morning', 'seventh-morning', 'first-waste'];
   state.story.hints = false;

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { ingredients, type IngredientId } from '../../src/content/ingredients';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
-import { menuPortions } from '../../src/core/day';
+import { countEvents, lastCall, menuPortions, todayRecord } from '../../src/core/day';
 import { fullPatience } from '../../src/core/guests';
-import { orderTickets, reservedIngredients, takeSeatedOrders } from '../../src/core/orders';
+import { orderTickets, reservedIngredients, serveAtTable, takeSeatedOrders, useTarget } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, PASS_PLACES, type GameState, type HeroId } from '../../src/core/state';
 import { createSession, type PrepOffer } from '../../src/app/session';
@@ -166,6 +166,66 @@ describe('cutting ahead', () => {
     // Its own orders are what it is for.
     send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' });
     expect(prep(state, 'pasta', 2)).toMatchObject({ accepted: true });
+  });
+});
+
+describe('tips for quick service from the containers', () => {
+  function served(containers: boolean, elapsed: number) {
+    const state = morning(containers);
+    prepped(state, 'salad', 1);
+    state.phase = 'service';
+    state.menu = ['salad'];
+    state.guests.push({ id: 'g5-1', tick: 0, type: 'student', budgetMinor: 7500, returnsDishes: true, substituted: false, greeted: false, warned: false,
+      patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
+    state.items.push('e-queue');
+    takeSeatedOrders(state);
+    const start = state.tick;
+    counter(state);
+    go(state, 'pass');
+    go(state, 'pass', 'hero-2');
+    const ready = reload(state);
+    expect(ready.guests[0]!.sinceTick).toBe(start);
+    ready.tick = start + elapsed;
+    serveAtTable(ready, hero(ready, 'hero-2'), 'table-1');
+    return reload(ready);
+  }
+
+  it.each(['desk', 'closing'] as const)('adds 20 ₴ once at the %s, even after a reload', method => {
+    const state = served(true, 600);
+    const before = state.cashMinor;
+    expect(state.orders[0]).toMatchObject({ priceMinor: 7500, tipMinor: 2000 });
+    expect(todayRecord(state).revenueMinor).toBe(0);
+    const events: StepEvent[] = [];
+    if (method === 'desk') {
+      until(state, () => state.guests[0]?.phase === 'paying');
+      events.push(...useTarget(state, hero(state, 'hero-2'), 'cash-desk'));
+      expect(useTarget(state, hero(state, 'hero-2'), 'cash-desk')).toEqual([]);
+    } else {
+      lastCall(state, events);
+      lastCall(state, events);
+    }
+    countEvents(state.tally, events);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'ORDER_PAID', priceMinor: 7500, tipMinor: 2000 }));
+    expect(state.cashMinor - before).toBe(9500);
+    expect(todayRecord(state)).toMatchObject({ revenueMinor: 9500, cogsMinor: 2600, tally: { paid: 1, tipsMinor: 2000 } });
+  });
+
+  it('rejects a tip of the wrong amount or one attached before service', () => {
+    const state = served(true, 600);
+    state.orders[0]!.tipMinor = 1;
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(false);
+    const waiting = ordered(morning(), 'salad');
+    waiting.phase = 'service';
+    waiting.orders[0]!.tipMinor = 2000;
+    expect(readSnapshot(createSnapshot(waiting, 1)).ok).toBe(false);
+  });
+
+  it.each([[true, 601], [false, 600]] as const)('pays only the menu price with containers %s after %i ticks', (containers, elapsed) => {
+    const state = served(containers, elapsed);
+    const events: StepEvent[] = [];
+    lastCall(state, events);
+    countEvents(state.tally, events);
+    expect(todayRecord(state)).toMatchObject({ revenueMinor: 7500, tally: { paid: 1, tipsMinor: 0 } });
   });
 });
 

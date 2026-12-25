@@ -118,7 +118,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (event.type === 'ORDER_PAID') {
         check(!paidOrders.has(event.orderId), `Paid twice for ${event.orderId}`);
         paidOrders.add(event.orderId);
-        till += event.priceMinor;
+        till += event.priceMinor + (event.tipMinor ?? 0);
         xp['hero-2'].earned += 5;
       } else if (event.type === 'FOOD_SERVED') {
         const earned = event.quality >= 80 ? 8 : 5;

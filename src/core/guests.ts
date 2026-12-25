@@ -20,7 +20,7 @@ export interface Guest extends Arrival {
   /** Whether this visit's one warning of a delay (D04) has been given. */
   warned: boolean;
   phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
-  /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
+  /** Tick of ordering, starting to eat or reaching the desk, according to phase; 0 otherwise. */
   sinceTick: number;
   /** Quality of the dish served to this guest, for reputation (T18); null until then. */
   quality: number | null;

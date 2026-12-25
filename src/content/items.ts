@@ -1,3 +1,6 @@
+/** A guest tips for a dish from the containers delivered within this many active ticks. */
+export const PREP_TIP = { ticks: 600, minor: 2000 };
+
 /** Equipment available in the night shop (prices in minor currency). */
 export interface Item {
   id: string;
