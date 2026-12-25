@@ -32,6 +32,36 @@ function end(state: GameState): StepEvent[] {
 }
 
 describe('experience and levels', () => {
+  it('awards the salad unlock once at night, independent of the menu and reloads', () => {
+    let state = createGameState(1);
+    state.phase = 'evening';
+    state.growth['hero-1'].xp = 10;
+    const pause = createPauseController();
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' })).toMatchObject({ accepted: true, events: [
+      { type: 'NIGHT_STARTED' }, { type: 'LEVEL_UP', characterId: 'hero-1', level: 2 },
+    ] });
+    expect(state.growth['hero-1']).toEqual({ level: 2, xp: 5, sp: 1, today: 25 });
+    expect(state.growth['hero-2'].today).toBe(0);
+    state = reload(state);
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(false);
+    expect(dispatch(state, pause, { type: 'SET_MENU', dishIds: ['salad'] }).accepted).toBe(true);
+    expect(dispatch(state, pause, { type: 'SET_MENU', dishIds: ['tea'] }).accepted).toBe(true);
+    expect(dispatch(state, pause, { type: 'SET_MENU', dishIds: ['salad'] }).accepted).toBe(true);
+    expect(reload(state).growth['hero-1'].today).toBe(25);
+  });
+
+  it('does not grant past unlocks retroactively to a loaded later game', () => {
+    let state = createGameState(1);
+    Object.assign(state, { day: 2, phase: 'night' });
+    state = reload(state);
+    const pause = createPauseController();
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(false);
+    expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted).toBe(true);
+    state.phase = 'evening';
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(true);
+    expect(reload(state).growth['hero-1'].today).toBe(0);
+  });
+
   it('takes more for each level and carries the rest over', () => {
     expect([1, 2, 3].map(levelCost)).toEqual([30, 45, 60]);
     const state = createGameState(1);

@@ -207,7 +207,8 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     }
     case 'GO_TO_NIGHT': {
       if (isPaused(pause)) return rejected('paused');
-      return goToNight(state) ? accepted([{ type: 'NIGHT_STARTED' }]) : rejected('wrong-phase');
+      const events: GrowthEvent[] = [];
+      return goToNight(state, events) ? accepted([{ type: 'NIGHT_STARTED' }, ...events]) : rejected('wrong-phase');
     }
     case 'START_NEXT_DAY': {
       if (isPaused(pause)) return rejected('paused');

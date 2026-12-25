@@ -6,6 +6,7 @@ import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledg
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
+import { dishes } from '../content/dishes.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -140,10 +141,15 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
   events.push({ type: 'EVENING_STARTED' });
 }
 
-export function goToNight(state: GameState): boolean {
+export function goToNight(state: GameState, events: Sink<GrowthEvent>): boolean {
   if (state.phase !== 'evening') return false;
   state.phase = 'night';
   state.phaseStartTick = state.tick;
+  // The transition itself is the once-only marker. Existing saves already past an unlock
+  // never receive it retroactively, and replaying the command cannot award it twice.
+  for (const dish of dishes) {
+    if (dish.fromDay > 1 && dish.fromDay === state.day + 1) events.push(...gainXp(state, 'hero-1', 25));
+  }
   return true;
 }
 
