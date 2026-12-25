@@ -9,7 +9,7 @@ import { startLayout } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
 import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
+import { chooseDish, heldDishes, heldIngredients, isPlated, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
@@ -50,10 +50,9 @@ type Covered = { at: Cover; next: string };
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
  * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
- * food is none. A dish being assembled stands for an order only `withTasks`: it has taken nothing
- * from the stock yet.
+ * food is none. A new dish being worked on counts as food, the least advanced.
  */
-function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Covered | null>; spare: string[] } {
+function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare: string[] } {
   const pan = state.stations.stove;
   const stage = pan && heatOf(pan, state.tick, state.skills).stage;
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
@@ -63,8 +62,7 @@ function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Co
     ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }] : []),
     // Assembled and still to be heated, or being assembled now.
     ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const, next: 'Поставити на плиту' }] : []),
-    ...state.characters.flatMap(({ carrying, task }) =>
-      withTasks && !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const, next: 'Зібрати на стійці' }] : []),
+    ...heldDishes(state).map(({ id }) => ({ dishId: id, at: 'cooking' as const, next: 'Зібрати на стійці' })),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
@@ -77,17 +75,20 @@ const uncovered = (covers: Map<Order, Covered | null>) => [...covers].flatMap(([
 
 /** The orders, in priority order, for which no food exists yet. */
 export function uncoveredOrders(state: GameState): Order[] {
-  return uncovered(coverage(state, true).covers);
+  return uncovered(coverage(state).covers);
 }
 
-/** The stock that the orders with no food yet will take (TR §3.3 «T14 stock»). Never stored. */
+/**
+ * The stock that is spoken for: by the work begun and by the orders with no food yet (TR §3.3
+ * «T14 stock», «Shared ingredients»). Never stored.
+ */
 export function reservedIngredients(state: GameState): IngredientId[] {
-  return uncovered(coverage(state, false).covers).flatMap(({ dishId }) => findDish(dishId)!.ingredients);
+  return [...heldIngredients(state), ...uncovered(coverage(state).covers).flatMap(({ dishId }) => findDish(dishId)!.ingredients)];
 }
 
 /** Whether one more order of this dish could be served: from spare food, or from unreserved stock. */
 export function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
-  if (coverage(state, false).spare.includes(id)) return true;
+  if (coverage(state).spare.includes(id)) return true;
   const reserved = reservedIngredients(state).filter(item => ingredients.includes(item));
   return hasIngredients(state.batches, [...reserved, ...ingredients]);
 }
@@ -99,16 +100,9 @@ export interface Ticket { id: string; dishId: string; priceMinor: number; tableI
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
-  const { covers } = coverage(state, true);
-  const available = structuredClone(state.batches);
-  // An assembly has not consumed its ingredients yet, but will need them on completion.
-  for (const hero of state.characters) {
-    if (hero.carrying || hero.task?.operationId !== ASSEMBLE_ID || !hero.task.dishId) continue;
-    for (const id of findDish(hero.task.dishId)!.ingredients) {
-      const batch = available.find(b => b.ingredientId === id && b.count > 0);
-      if (batch) batch.count--;
-    }
-  }
+  const { covers } = coverage(state);
+  // What is spoken for so far, the work begun first, then the waiting tickets in priority order.
+  const spoken = heldIngredients(state);
   return state.orders.map(order => {
     const guest = state.guests.find(g => g.id === order.guestId)!;
     const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order)?.at ?? 'waiting'
@@ -116,9 +110,9 @@ export function orderTickets(state: GameState): Ticket[] {
     let next: string;
     if (ticketState === 'waiting') {
       const ingredients = findDish(order.dishId)!.ingredients;
-      if (!hasIngredients(available, ingredients)) next = 'Немає продуктів';
+      if (!hasIngredients(state.batches, [...spoken, ...ingredients])) next = 'Немає продуктів';
       else {
-        for (const id of ingredients) { const batch = available.find(b => b.ingredientId === id && b.count > 0)!; batch.count--; }
+        spoken.push(...ingredients);
         next = findDish(order.dishId)!.steps[0] === 'assemble' ? 'Зібрати на стійці' : 'Поставити на плиту';
       }
     } else if (ticketState === 'cooking' || ticketState === 'ready' || ticketState === 'pass') next = covers.get(order)!.next;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dishes, findDish } from '../../src/content/dishes';
+import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { fullPatience, type Guest } from '../../src/core/guests';
@@ -170,11 +171,37 @@ describe('the counter', () => {
   it('is the father\'s alone, and counts the dish being assembled', () => {
     const state = service(2);
     for (const order of state.orders) order.dishId = 'toast';
-    const { assemble, walk } = kitchen(state);
+    const { assemble, walk, hero, until } = kitchen(state);
     expect(assemble().accepted).toBe(true);
     expect(assemble('hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(walk('stove', 'hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    // On the way nothing is being made yet.
+    expect(orderTickets(state).map(ticket => ticket.state)).toEqual(['waiting', 'waiting']);
+    until(() => hero().task!.stage === 'working');
     expect(orderTickets(state).map(ticket => ticket.state)).toEqual(['cooking', 'waiting']);
+  });
+
+  it('serves the guest who claimed a dish begun for one who has left, for one charge', () => {
+    const state = service(1);
+    state.orders[0]!.dishId = 'toast';
+    state.menu = ['toast'];
+    for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 1;
+    const { assemble, send, hero, go, until, counter, takeOff } = kitchen(state);
+    expect(assemble().accepted).toBe(true);
+    until(() => hero().task!.stage === 'working');
+    expect(send({ type: 'REFUSE_ORDER', orderId: state.orders[0]!.id }).accepted).toBe(true);
+    Object.assign(seated(state).guests.at(-1)!, { tableId: 'table-2', cell: { ...startLayout.guestCells.seats['table-2'] } });
+    go('table-2', 'hero-2');
+    expect(state.orders).toMatchObject([{ guestId: 'g1-2', dishId: 'toast' }]);
+    until(() => !hero().task);
+    go('stove');
+    takeOff();
+    counter();
+    go('pass');
+    go('pass', 'hero-2');
+    go('table-2', 'hero-2');
+    expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs')).toMatchObject([{ amountMinor: 1800, entityId: 'g1-2' }]);
+    expect(state.batches.filter(({ ingredientId }) => ingredientId === 'bread' || ingredientId === 'cheese').map(({ count }) => count)).toEqual([0, 0]);
   });
 
   it('assembles nothing on arrival for an order that has gone', () => {

@@ -7,6 +7,7 @@ import { advanceGuests } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { awaitToast } from './waiting';
 
 const pause = createPauseController();
 const arrival = { id: 'g1-1', tick: 1, type: 'student' as const, budgetMinor: 3000, returnsDishes: true, patience: 2700 };
@@ -62,6 +63,23 @@ describe('chalkboard', () => {
     state.arrivals = [arrival];
     expect(advanceGuests(state)).not.toContainEqual({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
     expect(state.guests).toHaveLength(1);
+  });
+
+  it('counts a dish being made: free to order until a waiting guest claims it', () => {
+    const state = awaitToast(createGameState(1));
+    state.phase = 'service';
+    state.menu = ['toast'];
+    for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 1;
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
+    while (state.characters[0]!.task!.stage === 'walking') step(state, pause);
+    writeBoard(state);
+    expect(state.stopList).toEqual(['toast']);
+    dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: state.orders[0]!.id });
+    writeBoard(state);
+    expect(state.stopList).toEqual([]);
+    dispatch(state, pause, { type: 'CANCEL_TASK', characterId: 'hero-1' });
+    writeBoard(state);
+    expect(state.stopList).toEqual([]);
   });
 
   it('wipes the board on the next morning', () => {

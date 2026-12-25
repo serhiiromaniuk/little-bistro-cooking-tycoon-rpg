@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { dishes } from '../../src/content/dishes';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { dishes, findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
-import { reservedIngredients } from '../../src/core/orders';
+import { orderTickets, reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
 import { consumeIngredients, startingBatches, type BasketLine } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -283,5 +283,125 @@ describe('unavailable dishes', () => {
     expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'GUEST_LEFT', guestId: guest.id, reason: 'stockout' });
     expect(guest.patience).toBe(2025);
     expect(state.orders).toHaveLength(0);
+  });
+});
+
+/** Hero 1 at the counter with the toast begun: at work, nothing taken yet. */
+function begin(state: GameState): GameState {
+  expect(assemble(state).accepted).toBe(true);
+  while (state.characters[0]!.task!.stage === 'walking') step(state, pause);
+  return state;
+}
+/** One toast's worth of stock left, and one guest waiting for it. */
+function lastToast(...others: string[]): GameState {
+  const state = waiting('toast', ...others);
+  setStock(state, 1, 'bread', 'cheese');
+  return state;
+}
+const refuse = (state: GameState, index = 0) =>
+  expect(dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: state.orders[index]!.id }).accepted).toBe(true);
+const cancel = (state: GameState) => expect(dispatch(state, pause, { type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
+const nextSteps = (state: GameState) => orderTickets(state).map(({ id, next }) => [id, next]);
+
+describe('a dish begun and not yet paid for', () => {
+  it('keeps its ingredients after the guest has left', () => {
+    const state = begin(lastToast());
+    refuse(state);
+    expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
+    expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([1, 1]);
+  });
+
+  it('lets a new order claim the work without counting it twice, and only one order', () => {
+    const state = begin(lastToast());
+    refuse(state);
+    state.menu = ['toast'];
+    ordering(state, 'table-2');
+    go(state, 'table-2', 'hero-2');
+    expect(state.orders).toMatchObject([{ guestId: 'g1-8', dishId: 'toast' }]);
+    expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
+    expect(nextSteps(state)).toEqual([['g1-8', 'Зібрати на стійці']]);
+    // The work is spoken for now, so the next guest finds nothing.
+    ordering(state, 'table-1');
+    expect(go(state, 'table-1', 'hero-2')).toContainEqual(expect.objectContaining({ type: 'DISH_UNAVAILABLE', dishId: 'toast' }));
+    expect(state.orders).toHaveLength(1);
+  });
+
+  it('follows the order put first, with the same stock spoken for', () => {
+    const state = begin(lastToast('toast'));
+    const [first, second] = state.orders.map(({ id }) => id);
+    expect(nextSteps(state)).toEqual([[first, 'Зібрати на стійці'], [second, 'Немає продуктів']]);
+    expect(dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: second! }).accepted).toBe(true);
+    expect(nextSteps(state)).toEqual([[second, 'Зібрати на стійці'], [first, 'Немає продуктів']]);
+    expect(orderTickets(state).map(ticket => ticket.state)).toEqual(['cooking', 'waiting']);
+    expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([1, 1]);
+  });
+
+  it('frees both ingredients when the work is cancelled', () => {
+    const state = begin(lastToast());
+    refuse(state);
+    cancel(state);
+    expect(reservedIngredients(state)).toEqual([]);
+    state.menu = ['toast'];
+    ordering(state, 'table-2');
+    go(state, 'table-2', 'hero-2');
+    expect(state.orders).toMatchObject([{ guestId: 'g1-8', dishId: 'toast' }]);
+  });
+
+  it('holds nothing while the cook is only on the way', () => {
+    const state = lastToast();
+    assemble(state);
+    expect(state.characters[0]!.task).toMatchObject({ stage: 'walking' });
+    refuse(state);
+    expect(reservedIngredients(state)).toEqual([]);
+  });
+
+  it('is finished after a reload with one charge, from the oldest batch', () => {
+    let state = waiting('toast');
+    setStock(state, 0, 'bread', 'cheese');
+    state.batches.push({ id: 'old', ingredientId: 'bread', count: 1, unitCostMinor: 650 }, { id: 'new', ingredientId: 'bread', count: 1, unitCostMinor: 900 },
+      { id: 'cheese', ingredientId: 'cheese', count: 1, unitCostMinor: 1100 });
+    begin(state);
+    refuse(state);
+    state = reload(state);
+    finish(state);
+    expect(state.characters[0]!.carrying).toMatchObject({ dishId: 'toast', costMinor: 1750 });
+    expect(state.batches.slice(-3).map(({ count }) => count)).toEqual([0, 1, 0]);
+    expect(reservedIngredients(state)).toEqual([]);
+    state = reload(state);
+    go(state, 'stove');
+    expect(left(state, 'bread')).toBe(1);
+    expect(state.stations.stove!.food.costMinor).toBe(1750);
+  });
+
+  describe('and a stove recipe that needs the same bread', () => {
+    // A fixture: no stove dish of the game shares an ingredient with the counter yet.
+    const eggs = findDish('fried-eggs')!;
+    const usual = eggs.ingredients;
+    beforeEach(() => { Object.assign(eggs, { ingredients: ['eggs', 'bread'] }); });
+    afterEach(() => { Object.assign(eggs, { ingredients: usual }); });
+
+    it.each([false, true])('cannot cook with it until the work is dropped, toast refused: %s', refused => {
+      const state = begin(lastToast('fried-eggs'));
+      if (refused) refuse(state);
+      expect(nextSteps(state).at(-1)![1]).toBe('Немає продуктів');
+      const task = structuredClone(state.characters[0]!.task);
+      expect(walk(state, 'stove')).toMatchObject({ accepted: false, reason: 'no-stock' });
+      expect(state.characters[0]!.task).toEqual(task);
+      expect(left(state, 'bread')).toBe(1);
+      cancel(state);
+      // Once let go, the bread is the stove's to use.
+      go(state, 'stove');
+      expect(state.stations.stove!.food).toMatchObject({ dishId: 'fried-eggs', costMinor: 2500 });
+      expect(left(state, 'bread')).toBe(0);
+    });
+
+    it('is not offered to a new guest', () => {
+      const state = begin(lastToast());
+      refuse(state);
+      state.menu = ['fried-eggs'];
+      ordering(state, 'table-2');
+      expect(go(state, 'table-2', 'hero-2')).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-8', reason: 'stockout' });
+      expect(state.orders).toEqual([]);
+    });
   });
 });

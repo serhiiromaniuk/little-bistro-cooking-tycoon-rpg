@@ -4,6 +4,7 @@ import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { uncoveredOrders } from './orders.ts';
 import { consumeIngredients, hasIngredients } from './stock.ts';
+import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { wareOf } from './wares.ts';
 import type { CharacterState, Food, GameState, HeroId, TaskState } from './state.ts';
@@ -42,13 +43,27 @@ export function startFood(state: GameState, dishId: string): Food {
   return newFood(dishId, consumeIngredients(state.batches, findDish(dishId)!.ingredients)!);
 }
 
+/**
+ * New dishes being worked on: not paid for yet, so their ingredients are still in stock but spoken
+ * for, whoever waits for them. A walk there holds nothing, and dropping the task lets go.
+ */
+export function heldDishes(state: GameState): Dish[] {
+  return state.characters.flatMap(({ carrying, task }) =>
+    !carrying && task?.operationId === ASSEMBLE_ID && task.stage === 'working' ? [findDish(task.dishId!)!] : []);
+}
+
+export function heldIngredients(state: GameState): IngredientId[] {
+  return heldDishes(state).flatMap(({ ingredients }) => ingredients);
+}
+
 /** The dishes of the uncovered orders whose recipe begins with this step, in priority order. */
 const wanted = (state: GameState, step: Step) =>
   uncoveredOrders(state).map(({ dishId }) => findDish(dishId)!).filter(({ steps }) => steps[0] === step);
 
-/** The dish of the first such order that the stock can still make. */
+/** The dish of the first such order that the stock nobody holds can still make. */
 export function firstWanted(state: GameState, step: Step): string | undefined {
-  return wanted(state, step).find(({ ingredients }) => hasIngredients(state.batches, ingredients))?.id;
+  const held = heldIngredients(state);
+  return wanted(state, step).find(({ ingredients }) => hasIngredients(state.batches, [...held, ...ingredients]))?.id;
 }
 
 /** Why no new dish can begin with this step now, or null. */

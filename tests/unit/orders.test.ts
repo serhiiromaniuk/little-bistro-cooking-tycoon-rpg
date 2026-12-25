@@ -283,6 +283,19 @@ it('moves a ticket to the front, preserves the rest and rejects missing orders',
   expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { orders: state.orders } } });
 });
 
+it('promises the stock of a dish being made to no other ticket', () => {
+  const state = service(2);
+  state.orders[1]!.dishId = 'toast';
+  state.orders[0]!.dishId = 'toast';
+  for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 2;
+  expect(dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' }).accepted).toBe(true);
+  until(state, () => state.characters[0]!.task!.stage === 'working');
+  expect(uncoveredOrders(state).map(order => order.id)).toEqual(['g1-2']);
+  expect(dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: 'g1-1' }).accepted).toBe(true);
+  // The work passes to the other guest, and nobody is left to need the second portion.
+  expect(uncoveredOrders(state)).toEqual([]);
+});
+
 it('names the next step at each stage and identifies stock lost to a burnt dish', async () => {
   const { orderTickets } = await import('../../src/core/orders');
   const state = service();
