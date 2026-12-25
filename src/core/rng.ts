@@ -3,7 +3,7 @@ import type { GameState } from './state.ts';
 const UINT32_RANGE = 0x1_0000_0000;
 
 /** Draws an integer in [0, bound), advancing the saved Mulberry32 state. */
-export function drawInt(state: GameState, bound: number): number {
+export function drawInt(state: Pick<GameState, 'rngState'>, bound: number): number {
   if (!Number.isInteger(bound) || bound < 1 || bound > UINT32_RANGE) {
     throw new RangeError('Bound must be an integer from 1 through 2^32');
   }

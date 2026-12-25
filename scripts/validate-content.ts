@@ -11,6 +11,8 @@ import { startLayout, type Cell, type Layout, type Size } from '../src/content/l
 import { operations, type Operation } from '../src/content/operations.ts';
 import { layoutWith, projects, type Project } from '../src/content/projects.ts';
 import { createPaths } from '../src/core/paths.ts';
+import { districtEvents, MAX_DEMAND_PERCENT, MIN_DEMAND_PERCENT, QUIET_WEATHER, weathers, type DistrictEvent, type Weather } from '../src/content/district.ts';
+import { demandPercent } from '../src/core/district.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -122,6 +124,39 @@ export function validateProjects(list: readonly Project[]): string[] {
     errors.push(...found.map(error => `${name}: ${error}`));
   }
   return errors;
+}
+
+export function validateDistrict(weatherList: readonly Weather[], eventList: readonly DistrictEvent[]): string[] {
+  const errors: string[] = [];
+  const news = [...weatherList, ...eventList];
+  if (new Set(news.map(({ id }) => id)).size !== news.length) errors.push('district: duplicate ID');
+  if (weatherList.find(({ id }) => id === QUIET_WEATHER)?.effects.length !== 0) errors.push(`${QUIET_WEATHER}: the quiet weather must exist and change nothing`);
+  if (!eventList.some(({ major }) => major) || !eventList.some(({ major }) => !major)) errors.push('district: needs both major and minor events');
+  for (const { id, weight } of weatherList) if (!Number.isInteger(weight) || weight < 1) errors.push(`${id}: weight must be a positive integer`);
+  for (const { id, effects } of news) {
+    for (const { percent, hours, guest } of effects) {
+      if (!Number.isInteger(percent) || percent === 0) errors.push(`${id}: percent must be a whole change`);
+      if (hours && !(Number.isInteger(hours.from) && Number.isInteger(hours.to) && hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) errors.push(`${id}: invalid hours`);
+      if (guest && !guestTypes.some(type => type.id === guest)) errors.push(`${id}: unknown guest ${guest}`);
+    }
+  }
+  // News that is read in the morning is felt in the shortest shift, 09:00–15:00.
+  for (const { id, effects } of eventList) {
+    if (!effects.some(({ hours }) => !hours || (hours.from < 15 && hours.to > 9))) errors.push(`${id}: nothing changes during the shift`);
+  }
+  // Any weather may meet any event.
+  const outside = new Set<string>();
+  for (const weather of weatherList) {
+    for (const event of [null, ...eventList]) {
+      for (let hour = 0; hour < 24; hour++) {
+        for (const { id: guest } of guestTypes) {
+          const percent = demandPercent({ weather, event }, hour * 60, guest);
+          if (percent < MIN_DEMAND_PERCENT || percent > MAX_DEMAND_PERCENT) outside.add(`${weather.id}+${event?.id ?? 'quiet'}: demand of ${guest} out of bounds`);
+        }
+      }
+    }
+  }
+  return [...errors, ...outside];
 }
 
 export function validateOperations(list: readonly Operation[], layout: Layout): string[] {
@@ -256,6 +291,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),
     ...guestTypes.flatMap(({ id, name, line, factLines }): [string, string][] => [name, line, ...Object.values(factLines)].map(value => [id, value])),
     ...Object.values(tagNames).map((value): [string, string] => ['tags', value]),
+    ...[...weathers, ...districtEvents].flatMap(({ id, headline, forecast }): [string, string][] => [[id, headline], [id, forecast]]),
     ...masteryStages.map(({ name }): [string, string] => ['mastery', name]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
@@ -270,11 +306,11 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
+  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}, weathers: ${weathers.length}, district events: ${districtEvents.length}.`);
   }
 }

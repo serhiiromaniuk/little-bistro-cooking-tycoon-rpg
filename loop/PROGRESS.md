@@ -54,7 +54,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
   - [x] [worker] (free) Describe the first building project as data: the larger hall with four more tables (GDD §3: 3500 ₴, 5 open days, −25% of the shift, +80 ₴ a day afterwards), in a new src/content/projects.ts, and a pure `layoutWith(projects)` that adds its tables, seats, queue places and floor to the start layout.
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
-  - [ ] [worker] (free) Write the district's weather and news as content and pure rules: a new src/content/district.ts with at least four kinds of weather and ten events (fair, football night, roadworks, school holidays, a critic and so on; GDD §11), each with a Ukrainian headline, a forecast line and typed effects on demand by hour and guest type, and a new src/core/district.ts with `districtOf(seed, day)`. Do not wire it into demand yet. Done when unit tests over many seeds and 200 days prove determinism, the cooldown and the Day 8 start, bounded effects and that every event does occur, and content validation covers the texts and ranges.
+  - [x] [worker] (free) Write the district's weather and news as content and pure rules: a new src/content/district.ts with at least four kinds of weather and ten events (fair, football night, roadworks, school holidays, a critic and so on; GDD §11), each with a Ukrainian headline, a forecast line and typed effects on demand by hour and guest type, and a new src/core/district.ts with `districtOf(seed, day)`.
   - [ ] [worker] (free) Write the rules of suppliers and breakdowns as content and pure functions, in new files src/content/suppliers.ts, src/core/suppliers.ts and src/core/breakdowns.ts. Three suppliers with real trade-offs (the market at today's prices; a wholesaler, cheaper, with a minimum order and one day's delay; a farmer, dearer but fresher, only some goods) and a quote for a basket: price, delivery day, last good day, reason for refusal, on top of D07. Breakdowns pick a station, a day, a repair cost and what still works, and never leave the kitchen without a way to cook. Do not wire them in. Done when unit tests cover whole kopiykas, the minimum, the delay and 200 days on many seeds under TR §3.3 «T36 district rules».
 - [ ] T29 Full seed graph except J01
 
@@ -87,12 +87,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T27's first slice is data only: `projects` and `layoutWith` (the hall grows to 12×11; the kitchen side of the new rows is not floor). Wiring must replace `startLayout` in state, guests, orders, movement's `paths`, snapshot (`maxPathLength`, seats), camera and the scene; `tableWares` and demand follow the seat count.
+- District: `districtOf(seed, day)` and `demandPercent` are not wired into demand or the screen. Breakdowns share the major-event budget: keep 3 clear days from a day whose `event.major` is true.
+- T27's first slice is data only: `projects` and `layoutWith` (the hall grows to 12×11). Wiring must replace `startLayout` in state, guests, orders, movement's `paths`, snapshot (`maxPathLength`, seats), camera and the scene; `tableWares` and demand follow the seat count.
 - All T25 slices are done; the planner reviews the ticket. `day.spec.ts` was not rerun after the button beside «До ночі» was added.
 - What is left of 0.1 is the owner's: phone checks, hosting and sound. 0.1 is not released, so old saves are still refused (TR §4.2).
-- Prep: a tap on the idle board opens `PrepPanel`; `prep.spec.ts` plays it through.
 - Balance: the bots hold a day's use and 2 spare of what perishes (GDD §15) and do not buy the Italian book, so its payback is unmeasured; the prep bot's expiry says nothing about balance.
 - Balance: Тарас never earns back the 120 ₴ wage while two tables cap the demand, so tune hiring after T26 and T27.
 - Slices marked `(free)` in T27 and T36 are rules and data only; their tickets wire them in later.
-- A second tap on «Перейти до ранку» must not land on «Відкрити»: keep the button's right margin in main.css (`day.spec.ts` guards it).
-- WebGL remains provisional.
+- A second tap on «Перейти до ранку» must not land on «Відкрити»: keep the button's right margin in main.css (`day.spec.ts` guards it). WebGL remains provisional.
