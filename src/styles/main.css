@@ -25,3 +25,8 @@ button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
+
+.dev-panel { position: absolute; right: .5rem; bottom: .5rem; z-index: 3; color: #fffaf0; font-size: .75rem; }
+.dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
+.dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: 72vh; overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
+.dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
