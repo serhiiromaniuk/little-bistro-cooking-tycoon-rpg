@@ -19,11 +19,12 @@ export interface Guest extends Arrival {
   path: Cell[];
   stepTicks: number;
 }
+export type LeaveReason = 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' | 'closed';
 export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
-  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' };
+  | { type: 'GUEST_LEFT'; guestId: string; reason: LeaveReason };
 
 /** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
 export function fullPatience(type: GuestTypeId, day: number): number {
@@ -31,7 +32,7 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 export function planDay(state: GameState): void {
-  state.arrivals = [20, 400, 800, 1200, 1600, 2000, 2400, 2800].map((offset, i) => {
+  state.arrivals = [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].map((offset, i) => {
     const tick = state.phaseStartTick + offset + (i ? drawInt(state, 200) : 0);
     const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
     return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
@@ -57,7 +58,7 @@ function walk(guest: Guest): boolean {
   }
   return guest.path.length === 0;
 }
-export function leave(guest: Guest, reason: 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout', events: GuestEvent[]): void {
+export function leave(guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;

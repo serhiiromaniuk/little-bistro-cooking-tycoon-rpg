@@ -2,6 +2,7 @@
 import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { Ledger } from './ledger.ts';
+import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
@@ -110,6 +111,10 @@ export interface GameState {
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
   ledger: Ledger;
+  /** What happened today, for the report. */
+  tally: Tally;
+  /** Finished days, oldest first; the last 30. */
+  history: DayRecord[];
 }
 
 export const PASS_PLACES = 3;
@@ -146,6 +151,8 @@ export function createGameState(seed: number): GameState {
     pass: [],
     cashMinor: START_CASH_MINOR,
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },
+    tally: emptyTally(),
+    history: [],
   };
 }
 

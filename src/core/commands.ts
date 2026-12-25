@@ -1,4 +1,5 @@
-import { canAdvance, openBistro } from './clock.ts';
+import { isTimedPhase, openBistro } from './clock.ts';
+import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
@@ -28,6 +29,10 @@ export type Command =
   /** The night's basket, bought whole or not at all. */
   | { type: 'BUY_STOCK'; lines: BasketLine[] }
   | { type: 'OPEN_BISTRO' }
+  /** From the evening report. */
+  | { type: 'GO_TO_NIGHT' }
+  /** From the night, into the next morning. */
+  | { type: 'START_NEXT_DAY' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -41,7 +46,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -60,6 +65,12 @@ const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, ch
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
+  const result = apply(state, pause, command);
+  countEvents(state.tally, result.events);
+  return result;
+}
+
+function apply(state: GameState, pause: PauseController, command: Command): CommandResult {
   switch (command.type) {
     case 'SELECT_CHARACTER': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
@@ -87,7 +98,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
     case 'WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
       // A walk ordered while ticks are frozen would hold its target without ever arriving.
-      if (!canAdvance(state)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
+      if (!isTimedPhase(state.phase)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       // The walk to a station is the tap on it, so a tap that could do nothing moves nobody.
@@ -147,7 +158,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
     case 'CANCEL_TASK': {
       if (isPaused(pause)) return rejected('paused');
       // Releasing a station or letting go of it is fine when ticks are frozen; new work is not.
-      if ((command.type === 'ASSIGN_TASK' || command.type === 'GESTURE_PROGRESS') && !canAdvance(state)) return rejected('wrong-phase');
+      if ((command.type === 'ASSIGN_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
       if (command.type !== 'ASSIGN_TASK' && !character.task) return rejected('no-task');
@@ -161,6 +172,14 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (isPaused(pause)) return rejected('paused');
       if (!openBistro(state)) return rejected('wrong-phase');
       return accepted([{ type: 'BISTRO_OPENED' }]);
+    }
+    case 'GO_TO_NIGHT': {
+      if (isPaused(pause)) return rejected('paused');
+      return goToNight(state) ? accepted([{ type: 'NIGHT_STARTED' }]) : rejected('wrong-phase');
+    }
+    case 'START_NEXT_DAY': {
+      if (isPaused(pause)) return rejected('paused');
+      return startNextDay(state) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
     }
     case 'PAUSE': {
       const changed = addPauseReason(pause, 'manual');

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
+import { DayPanel } from '../../src/ui/DayPanel';
 import { createSession, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
@@ -691,4 +692,66 @@ test('ticket prioritization updates the session and the rendered next step', () 
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
   expect(hud).toContain('Поставити на плиту');
   expect(hud).toContain('На початок черги');
+});
+
+test('the evening and the night follow on from the last guest, saved at each step', async () => {
+  const state = createGameState(1);
+  // Stopped where the service used to end, with nobody left.
+  Object.assign(state, { tick: 6600, phase: 'service', phaseStartTick: 600 });
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state, writer });
+  const seen: [string | null, number, number][] = [];
+  session.subscribe(() => seen.push([session.strategy(), session.day(), session.cash()]));
+  session.frame(0);
+  session.frame(100);
+  expect(session.strategy()).toBe('evening');
+  expect(session.cash()).toBe(90_000);
+  await settle();
+  expect(seen.at(-1)).toEqual(['evening', 1, 80_000]);
+  expect(durable.at(-1)!.state.phase).toBe('evening');
+
+  for (let now = 200; now <= 1000; now += 100) session.frame(now);
+  expect(session.snapshot()).toMatchObject({ tick: 6600, phase: 'evening' });
+  session.goToNight();
+  session.goToNight();
+  await writer.drain();
+  expect(seen.at(-1)).toEqual(['night', 1, 80_000]);
+  expect(durable.at(-1)!.state.phase).toBe('night');
+  session.startNextDay();
+  session.startNextDay();
+  await writer.drain();
+  expect(seen.at(-1)).toEqual([null, 2, 80_000]);
+  expect(durable.at(-1)!.state).toMatchObject({ phase: 'morning', day: 2, cashMinor: 80_000 });
+
+  // The new morning ticks again, from a fresh time baseline.
+  session.frame(60_000);
+  session.frame(60_100);
+  expect(session.snapshot()).toMatchObject({ tick: 6601, phase: 'morning', paused: false });
+});
+
+test('a restored evening waits for the player and pays no second upkeep', async () => {
+  const state = createGameState(1);
+  state.phase = 'service';
+  Object.assign(state, { tick: 6000 });
+  const first = createSession(() => {}, { state });
+  first.frame(0);
+  first.frame(100);
+  const saved = first.exportSave().state;
+  const session = createSession(() => {}, { state: saved, restored: true });
+  expect([session.strategy(), session.paused(), session.cash()]).toEqual(['evening', true, 80_000]);
+  session.goToNight();
+  expect(session.strategy()).toBe('evening');
+  session.resume();
+  session.frame(1000);
+  session.frame(1100);
+  expect([session.strategy(), session.cash()]).toEqual(['evening', 80_000]);
+});
+
+test('the plain panel names the phase and leads on to the next one', () => {
+  const panel = (phase: 'evening' | 'night') => renderToStaticMarkup(createElement(DayPanel, { phase, day: 2, cash: 81_000, next: () => {} }));
+  expect(panel('evening')).toContain('Вечір · День 2');
+  expect(panel('evening')).toContain('До ночі');
+  expect(panel('night')).toContain('Перейти до ранку');
+  expect(panel('night')).toContain('810 ₴');
 });

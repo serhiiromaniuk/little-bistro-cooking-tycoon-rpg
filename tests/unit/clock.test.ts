@@ -4,6 +4,7 @@ import { step, ticksToActiveMs, ticksToGameMinutes, ticksToGameSeconds } from '.
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type Phase } from '../../src/core/state';
+import { awaitEggs } from './waiting';
 
 function run(state: GameState, ticks: number): void {
   for (let i = 0; i < ticks; i += 1) step(state, createPauseController());
@@ -38,6 +39,8 @@ describe('new game state', () => {
       pass: [],
       cashMinor: 90_000,
       ledger: { openingMinor: 90_000, entries: [] },
+      tally: { arrived: 0, paid: 0, lost: {}, served: {} },
+      history: [],
     });
   });
 });
@@ -67,12 +70,26 @@ describe('clock (Q01)', () => {
   });
 
 
-  it('stops exactly after 6000 service ticks', () => {
+  it.each([[1, 6000], [2, 7200], [3, 7200]])('closes on Day %i after %i service ticks', (day, ticks) => {
     const state = createGameState(1);
-    run(state, 6600);
-    expect(state).toMatchObject({ tick: 6600, phase: 'service', phaseStartTick: 600 });
+    state.day = day;
+    run(state, 600);
+    // One guest who is being served keeps the bistro open past the boundary.
+    awaitEggs(state);
+    state.arrivals = [];
+    state.guests[0]!.patience = 100_000;
+    run(state, ticks - 1);
+    expect(state.phase).toBe('service');
+    run(state, 1);
+    expect(state).toMatchObject({ tick: 600 + ticks, phase: 'closing', phaseStartTick: 600 + ticks });
+  });
+
+  it('moves a save stopped at the former end of service on to the evening, without a tick', () => {
+    const state = createGameState(1);
+    Object.assign(state, { tick: 6600, phase: 'service', phaseStartTick: 600 });
+    expect(step(state, createPauseController())).toBe(true);
+    expect(state).toMatchObject({ tick: 6600, phase: 'evening', phaseStartTick: 6600 });
     expect(step(state, createPauseController())).toBe(false);
-    expect(state.tick).toBe(6600);
     expect(dispatch(state, createPauseController(), { type: 'WALK', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: false, reason: 'wrong-phase' });
   });
 
@@ -87,12 +104,20 @@ describe('clock (Q01)', () => {
     expect([0, 19, 20, 39, 40].map(ticksToGameMinutes)).toEqual([0, 0, 1, 1, 2]);
   });
 
-  it.each<Phase>(['morning', 'service', 'closing'])('advances one tick per step in %s', (phase) => {
+  it.each<Phase>(['morning', 'service'])('advances one tick per step in %s', (phase) => {
     const state = createGameState(1);
     state.phase = phase;
 
     expect(step(state, createPauseController())).toBe(true);
     expect(state).toEqual({ ...createGameState(1), phase, tick: 1 });
+  });
+
+  it('advances one tick per step in closing while a guest is left', () => {
+    const state = awaitEggs(createGameState(1));
+    state.phase = 'closing';
+
+    expect(step(state, createPauseController())).toBe(true);
+    expect(state).toMatchObject({ phase: 'closing', tick: 1 });
   });
 
   it('advances a walk by the tick it steps', () => {

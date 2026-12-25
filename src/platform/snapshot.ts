@@ -1,5 +1,6 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
-import { cashDirection, isOnce, type Ledger, type LedgerKind } from '../core/ledger.ts';
+import { cashDirection, isOnce, type DaySums, type Ledger, type LedgerKind } from '../core/ledger.ts';
+import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, guestTypes } from '../content/guests.ts';
@@ -12,8 +13,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 14;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 15;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -297,7 +298,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -344,6 +345,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     pass: pass as Food[],
     cashMinor,
     ledger: { openingMinor: cashMinor, entries: [] },
+    tally: emptyTally(),
+    history: [],
   };
   if (schemaVersion < 6) {
     if (phase === 'service') {
@@ -376,6 +379,14 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (!ledger) return null;
     state.ledger = ledger;
   }
+  if (schemaVersion >= 15) {
+    const tally = readTally(value.tally);
+    const history = readHistory(value.history, day);
+    // The evening begins only once the house is empty.
+    if (!tally || !history || ((phase === 'evening' || phase === 'night') && (state.arrivals.length || state.guests.length || state.orders.length))) return null;
+    state.tally = tally;
+    state.history = history;
+  }
   if (schemaVersion < 11) bringIntoUse(state);
   return waresAddUp(state, schemaVersion) ? state : null;
 }
@@ -401,6 +412,45 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
     entries.push({ id: item.id as string, day, kind, amountMinor: item.amountMinor, entityId: item.entityId });
   }
   return cash === cashMinor ? { openingMinor: value.openingMinor, entries } : null;
+}
+
+const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'closed'];
+
+/** Counts under known names only; a name that never happened is absent. */
+function readCounts(value: unknown, known: (name: string) => boolean): Record<string, number> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const counts: Record<string, number> = {};
+  for (const [name, count] of Object.entries(value)) {
+    if (!known(name) || !isInteger(count, 1)) return null;
+    counts[name] = count;
+  }
+  return counts;
+}
+
+function readTally(value: unknown): Tally | null {
+  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
+  const served = readCounts(value.served, name => findDish(name) !== undefined);
+  return lost && served ? { arrived: value.arrived, paid: value.paid, lost, served } : null;
+}
+
+const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor'];
+
+/** Finished days in order, each with sums that lead from its opening cash to its closing cash. */
+function readHistory(value: unknown, today: number): DayRecord[] | null {
+  if (!Array.isArray(value) || value.length > HISTORY_DAYS) return null;
+  const history: DayRecord[] = [];
+  for (const item of value) {
+    if (!isRecord(item, ['day', 'openingMinor', 'closingMinor', 'tally', ...sumKeys])) return null;
+    const { day, openingMinor, closingMinor } = item;
+    const tally = readTally(item.tally);
+    if (!tally || !isInteger(day, (history.at(-1)?.day ?? 0) + 1, today - 1) || !isInteger(openingMinor, 0) || !isInteger(closingMinor, 0)
+      || sumKeys.some(key => !isInteger(item[key], 0))) return null;
+    const sums = Object.fromEntries(sumKeys.map(key => [key, item[key]])) as unknown as DaySums;
+    if (openingMinor + sums.revenueMinor - sums.upkeepMinor - sums.purchasesMinor - sums.equipmentMinor !== closingMinor) return null;
+    history.push({ day, openingMinor, closingMinor, ...sums, tally });
+  }
+  return history;
 }
 
 const wareKinds = Object.keys(WARE_SUPPLY) as WareKind[];

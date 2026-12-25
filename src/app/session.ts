@@ -1,7 +1,7 @@
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
-import { canAdvance, ticksToGameMinutes, type StepEvent } from '../core/clock';
+import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
 import { orderTickets } from '../core/orders';
@@ -41,7 +41,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   if (options.restored) addPauseReason(pause, 'restored');
   // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
   let shownCash = state.cashMinor;
-  const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
+  const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase), (events) => {
     checkpoints?.tick();
     if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     dishEvents(events);
@@ -72,6 +72,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedStage = previousStage;
   let announcedDish = stoveDish();
   let announcedCash = shownCash;
+  /** The screen that stands in for the room once the day is over. */
+  const strategy = () => state.phase === 'evening' || state.phase === 'night' ? state.phase : null;
+  let announcedStrategy = strategy();
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
   const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
@@ -95,7 +98,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const refusal = (reason: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish()!)} ще готується` : refusals[reason];
   const news: Record<string, string> = {
-    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано',
+    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене',
   };
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
@@ -115,12 +118,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         const object = event.dishId === 'fried-eggs' ? 'Яєчню' : name;
         setMessage(`${object} викинуто · −${event.costMinor / 100} ₴`);
       }
+      // Yesterday's news is not this morning's.
+      else if (event.type === 'DAY_STARTED') { message = null; rejection = null; }
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
   };
-  /** Food and order changes are saved at once. Money has its own critical commit. */
-  const savesNow = (event: DomainEvent | StepEvent) => event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
+  const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
+  /** Food, order and phase changes are saved at once. Money has its own critical commit. */
+  const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event);
   const showCash = (cashMinor: number) => {
     // Only a payment brings money in; what was spent needs no message.
@@ -164,9 +170,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen) return false;
+      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy) return false;
+    announcedStrategy = nextStrategy;
     announcedKitchen = nextKitchen;
     announcedGuestNotices = nextGuestNotices;
     announcedCash = shownCash;
@@ -294,6 +301,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
     buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
+    strategy,
+    day: () => state.day,
+    goToNight: () => send({ type: 'GO_TO_NIGHT' }),
+    startNextDay: () => send({ type: 'START_NEXT_DAY' }),
     /** The committed sum, in minor units. */
     cash: () => shownCash,
     pause: () => send({ type: 'PAUSE' }),

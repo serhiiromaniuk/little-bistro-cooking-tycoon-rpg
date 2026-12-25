@@ -1,0 +1,139 @@
+// The end of a day and the start of the next one (TR §3.3 «T16 day»): closing, the deadline, the
+// evening that closes the books, the night, and what is kept of a finished day.
+import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
+import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledger.ts';
+import type { OrderEvent } from './orders.ts';
+import { heroStartCells, type GameState } from './state.ts';
+
+export const CLOSING_TICKS = 600;
+export const HISTORY_DAYS = 30;
+
+export type LossReason = Exclude<LeaveReason, 'paid'>;
+
+/** What the events of the day say. */
+export interface Tally {
+  arrived: number;
+  paid: number;
+  /** Guests lost, by reason. A reason nobody left for is absent. */
+  lost: Partial<Record<LossReason, number>>;
+  /** Dishes served, by dish ID. */
+  served: Record<string, number>;
+}
+
+/** What is kept of a day: its sums and tally, not the ledger entries. */
+export interface DayRecord extends DaySums {
+  day: number;
+  /** Cash at the start of the day and when it ended. */
+  openingMinor: number;
+  closingMinor: number;
+  tally: Tally;
+}
+
+export interface DayReport extends DayRecord {
+  /** Revenue less COGS, waste and upkeep. Purchases and equipment are reported apart. */
+  resultMinor: number;
+  averageCheckMinor: number;
+}
+
+export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
+
+/** Where a change of phase reports what it did. */
+type Sink<E> = { push(...events: E[]): unknown };
+
+export function emptyTally(): Tally {
+  return { arrived: 0, paid: 0, lost: {}, served: {} };
+}
+
+export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
+  for (const event of events as readonly (GuestEvent | OrderEvent)[]) {
+    if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
+    else if (event.type === 'ORDER_PAID') tally.paid += 1;
+    else if (event.type === 'FOOD_SERVED') tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
+    else if (event.type === 'GUEST_LEFT' && event.reason !== 'paid') tally.lost[event.reason] = (tally.lost[event.reason] ?? 0) + 1;
+  }
+}
+
+/** The day being played, as it would be kept if it ended now. */
+export function todayRecord(state: GameState): DayRecord {
+  return { day: state.day, openingMinor: state.ledger.openingMinor, closingMinor: state.cashMinor, ...daySums(state.ledger), tally: structuredClone(state.tally) };
+}
+
+export function dayReport(record: DayRecord): DayReport {
+  const { revenueMinor, cogsMinor, wasteMinor, upkeepMinor, tally } = record;
+  return { ...record, resultMinor: revenueMinor - cogsMinor - wasteMinor - upkeepMinor,
+    averageCheckMinor: tally.paid ? Math.round(revenueMinor / tally.paid) : 0 };
+}
+
+/** Nobody new comes in, and whoever has not ordered yet goes home. */
+export function beginClosing(state: GameState, events: Sink<DayEvent | GuestEvent>): void {
+  state.phase = 'closing';
+  state.phaseStartTick = state.tick;
+  state.arrivals = [];
+  events.push({ type: 'CLOSING_STARTED' });
+  for (const guest of state.guests) {
+    if (guest.phase === 'queue' || guest.phase === 'to-table' || guest.phase === 'ordering') leave(guest, 'closed', events);
+  }
+}
+
+/**
+ * The deadline of closing: a guest still waiting for food goes without it, and one who has been
+ * served pays where they are. The house is empty afterwards.
+ */
+export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent>): void {
+  for (const guest of state.guests) {
+    const order = state.orders.find(o => o.guestId === guest.id);
+    if (!order) {
+      if (guest.phase !== 'leaving') leave(guest, 'closed', events);
+    } else if (guest.phase === 'waiting-food') {
+      state.orders = state.orders.filter(o => o !== order);
+      events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id });
+      leave(guest, 'closed', events);
+    } else if (post(state, 'sale', order.priceMinor, order.id)) {
+      state.orders = state.orders.filter(o => o !== order);
+      if (guest.ware) {
+        state.wares[guest.ware].dirty += 1;
+        guest.ware = null;
+      }
+      events.push({ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: null, priceMinor: order.priceMinor });
+      leave(guest, 'paid', events);
+    }
+  }
+  state.guests = [];
+}
+
+/** Once, on the way into the evening: work stops and the books are closed. */
+export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent>): void {
+  for (const hero of state.characters) {
+    hero.walk = null;
+    hero.task = null;
+  }
+  events.push(...closeBooks(state));
+  state.phase = 'evening';
+  state.phaseStartTick = state.tick;
+  events.push({ type: 'EVENING_STARTED' });
+}
+
+export function goToNight(state: GameState): boolean {
+  if (state.phase !== 'evening') return false;
+  state.phase = 'night';
+  state.phaseStartTick = state.tick;
+  return true;
+}
+
+/** The finished day joins the history and the next morning begins, in one change. */
+export function startNextDay(state: GameState): boolean {
+  if (state.phase !== 'night') return false;
+  state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
+  state.day += 1;
+  state.ledger = { openingMinor: state.cashMinor, entries: [] };
+  state.tally = emptyTally();
+  state.batches = state.batches.filter(batch => batch.count > 0);
+  for (const hero of state.characters) {
+    hero.cell = { ...heroStartCells[hero.id] };
+    hero.walk = null;
+    hero.task = null;
+  }
+  state.phase = 'morning';
+  state.phaseStartTick = state.tick;
+  return true;
+}

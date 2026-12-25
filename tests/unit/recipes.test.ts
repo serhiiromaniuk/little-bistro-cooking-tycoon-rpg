@@ -85,7 +85,7 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
     go('pass', 'hero-2');
     go('table-1', 'hero-2');
 
-    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', quality });
+    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', dishId: expect.any(String), quality });
     expect(state.guests[0]).toMatchObject({ phase: 'eating', quality });
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
   });

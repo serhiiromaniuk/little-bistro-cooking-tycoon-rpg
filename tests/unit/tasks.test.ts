@@ -184,7 +184,7 @@ describe('progress', () => {
     expect(stroke()).toMatchObject({ accepted: false, reason: 'not-manual' });
   });
 
-  it('stands still while paused and at the end of service', () => {
+  it('stands still while paused and in the evening', () => {
     const { state, hero, assign, send, tick, arrive } = game();
     assign();
     arrive();
@@ -194,7 +194,7 @@ describe('progress', () => {
     expect(hero().task!.progress).toBe(6);
     send({ type: 'RESUME' });
 
-    Object.assign(state, { phase: 'service', phaseStartTick: state.tick - 6000 });
+    Object.assign(state, { phase: 'evening', phaseStartTick: state.tick });
     tick(10);
     expect(hero().task!.progress).toBe(6);
     expect(send({ type: 'GESTURE_PROGRESS', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'wrong-phase' });

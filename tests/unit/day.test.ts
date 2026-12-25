@@ -2,13 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState, type HeroId } from '../../src/core/state';
+import { createGameState, heroStartCells, type HeroId } from '../../src/core/state';
 import { heatOf } from '../../src/core/heat';
 import { nextStep } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
+import { dayReport, todayRecord } from '../../src/core/day';
+import { closeBooks } from '../../src/core/ledger';
+import { paths } from '../../src/core/movement';
+import { HATCH_CELL, type Guest } from '../../src/core/guests';
+import { startLayout, type Cell } from '../../src/content/layout';
+import type { GameState } from '../../src/core/state';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { pan, plated, takeWares } from './waiting';
 
-function play(seed: number, player: boolean) {
-  const state = createGameState(seed);
+/** A save and a load, as between two sessions; reading also checks that the wares add up. */
+function reload(state: GameState): GameState {
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  if (!result.ok) throw Error(`${result.reason} at tick ${state.tick} in ${state.phase}`);
+  expect(result.snapshot.state).toEqual(state);
+  return result.snapshot.state;
+}
+
+function play(seed: number, player: boolean, reloads = false) {
+  let state = createGameState(seed);
+  const phases: string[] = [];
   const pause = createPauseController();
   const events: (StepEvent | DomainEvent)[] = [];
   const send = (hero: HeroId, targetId: string) => {
@@ -20,7 +37,7 @@ function play(seed: number, player: boolean) {
     events.push(...result.events);
   };
   while (true) {
-    if (player && state.phase === 'service') {
+    if (player && (state.phase === 'service' || state.phase === 'closing')) {
       const cook = state.characters[0]!;
       const server = state.characters[1]!;
       if (!server.walk && !server.task) {
@@ -54,8 +71,11 @@ function play(seed: number, player: boolean) {
     const tickEvents: StepEvent[] = [];
     if (!step(state, pause, tickEvents)) break;
     events.push(...tickEvents);
+    if (phases.at(-1) !== state.phase) phases.push(state.phase);
+    // Every tick, so also the last one before each boundary and the first one after it.
+    if (reloads) state = reload(state);
   }
-  return { state, events };
+  return { state, events, phases };
 }
 
 describe('a whole seeded Day 1', () => {
@@ -64,9 +84,39 @@ describe('a whole seeded Day 1', () => {
       const { state, events } = play(seed, true);
       const paid = events.filter(e => e.type === 'ORDER_PAID');
       expect(paid.length, `seed ${seed}`).toBeGreaterThanOrEqual(6);
-      expect(state.cashMinor, `seed ${seed}`).toBe(90_000 + paid.reduce((sum, e) => sum + e.priceMinor, 0));
+      expect(state.cashMinor, `seed ${seed}`).toBe(90_000 + paid.reduce((sum, e) => sum + e.priceMinor, 0) - 10_000);
+      expect(state.phase, `seed ${seed}`).toBe('evening');
+      const report = dayReport(todayRecord(state));
+      expect(report, `seed ${seed}`).toMatchObject({ revenueMinor: state.cashMinor - 80_000, upkeepMinor: 10_000, openingMinor: 90_000, closingMinor: state.cashMinor,
+        resultMinor: report.revenueMinor - report.cogsMinor - report.wasteMinor - 10_000, averageCheckMinor: Math.round(report.revenueMinor / paid.length) });
+      const lost = Object.values(state.tally.lost).reduce((sum, count) => sum + count, 0);
+      expect(state.tally, `seed ${seed}`).toMatchObject({ arrived: 8, paid: paid.length });
+      expect(state.tally.paid + lost, `seed ${seed}`).toBe(8);
+      expect(Object.values(state.tally.served).reduce((sum, count) => sum + count, 0), `seed ${seed}`).toBe(events.filter(e => e.type === 'FOOD_SERVED').length);
       expect(events.filter(e => e.type === 'GUEST_ARRIVED'), `seed ${seed}`).toHaveLength(8);
     }
+  });
+  it('plays on the same way through a save at every tick, into the second day', () => {
+    // Without a player somebody is still in the house when the service ends, so closing takes ticks.
+    const straight = play(3, false);
+    const reloaded = play(3, false, true);
+    expect(reloaded.phases).toEqual(['morning', 'service', 'closing', 'evening']);
+    expect(reloaded.state).toEqual(straight.state);
+    expect(reloaded.events).toEqual(straight.events);
+
+    const pause = createPauseController();
+    let state = reloaded.state;
+    for (const type of ['GO_TO_NIGHT', 'START_NEXT_DAY'] as const) {
+      for (const copy of [straight.state, state]) expect(dispatch(copy, pause, { type }).accepted).toBe(true);
+      state = reload(state);
+    }
+    for (let i = 0; i < 700; i += 1) {
+      step(straight.state, pause);
+      step(state, pause);
+      state = reload(state);
+    }
+    expect(state).toMatchObject({ day: 2, phase: 'service' });
+    expect(state).toEqual(straight.state);
   });
   it('leaves no guest or reserved table at the end without a player', () => {
     for (let seed = 0; seed < 100; seed++) {
@@ -75,5 +125,199 @@ describe('a whole seeded Day 1', () => {
       expect(state.guests, `seed ${seed}`).toHaveLength(0);
       expect(Object.values(state.tableWares).every(ware => ware === null)).toBe(true);
     }
+  });
+});
+
+type GuestPhase = Guest['phase'];
+const { seats, desk, door, queue } = startLayout.guestCells;
+const route = (from: Cell, to: Cell) => paths.findPath(from, to)!.slice(1);
+const ORDERED: readonly GuestPhase[] = ['waiting-food', 'eating', 'to-desk', 'paying'];
+
+/** A house with one guest in that phase, one tick before the end of service or of closing. */
+function house(phase: GuestPhase, boundary: 'service' | 'closing'): GameState {
+  const state = createGameState(1);
+  state.tick = 10_000;
+  state.phase = boundary;
+  state.phaseStartTick = state.tick - (boundary === 'service' ? 6000 : 600) + 1;
+  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000,
+    phase, sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...seats['table-1']! }, path: [], stepTicks: 0 };
+  if (['to-table', 'ordering', 'waiting-food', 'eating'].includes(phase)) guest.tableId = 'table-1';
+  if (phase === 'queue') guest.cell = { ...queue[0]! };
+  if (phase === 'to-table') Object.assign(guest, { cell: { ...door }, path: route(door, seats['table-1']!) });
+  if (phase === 'eating') Object.assign(guest, { sinceTick: state.tick, quality: 79, ware: 'plate' });
+  if (phase === 'to-desk') Object.assign(guest, { quality: 79, ware: 'plate', path: [...route(guest.cell, HATCH_CELL), ...route(HATCH_CELL, desk)] });
+  if (phase === 'paying') Object.assign(guest, { sinceTick: state.tick, quality: 79, cell: { ...desk } });
+  if (phase === 'leaving') Object.assign(guest, { cell: { ...desk }, path: route(desk, door) });
+  state.guests = [guest];
+  if (ORDERED.includes(phase)) state.orders = [{ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 }];
+  return takeWares(state);
+}
+
+function tick(state: GameState) {
+  const events: StepEvent[] = [];
+  expect(step(state, createPauseController(), events)).toBe(true);
+  return events;
+}
+
+const phases: readonly GuestPhase[] = ['queue', 'to-table', 'ordering', 'waiting-food', 'eating', 'to-desk', 'paying', 'leaving'];
+
+describe('closing', () => {
+  it.each(phases)('begins with a guest in %s', (phase) => {
+    const state = reload(house(phase, 'service'));
+    state.arrivals = [{ id: 'g1-2', tick: state.tick + 500, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 }];
+    const events = tick(state);
+    expect(state).toMatchObject({ phase: 'closing', phaseStartTick: state.tick, arrivals: [] });
+    const sentHome = ['queue', 'to-table', 'ordering'].includes(phase);
+    expect(events.filter(event => event.type === 'GUEST_LEFT')).toEqual(sentHome ? [{ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'closed' }] : []);
+    expect(state.tally.lost).toEqual(sentHome ? { closed: 1 } : {});
+    expect(state.guests).toMatchObject([{ phase: sentHome ? 'leaving' : phase }]);
+    expect(state.orders).toHaveLength(ORDERED.includes(phase) ? 1 : 0);
+    reload(state);
+  });
+
+  it.each(phases)('calls time on a guest in %s', (phase) => {
+    const state = reload(house(phase, 'closing'));
+    const events = tick(state);
+    expect(state).toMatchObject({ phase: 'evening', phaseStartTick: state.tick, guests: [], orders: [] });
+    const pays = phase === 'eating' || phase === 'to-desk' || phase === 'paying';
+    expect(events.filter(event => event.type === 'ORDER_PAID')).toEqual(pays
+      ? [{ type: 'ORDER_PAID', orderId: 'g1-1', guestId: 'g1-1', characterId: null, priceMinor: 7000 }] : []);
+    expect(state.cashMinor).toBe(90_000 + (pays ? 7000 : 0) - 10_000);
+    // The plate they held is dirty now; one already handed in was counted on the way.
+    expect(state.wares.plate).toEqual(phase === 'eating' || phase === 'to-desk' ? { clean: 5, dirty: 1 } : { clean: 6, dirty: 0 });
+    expect(state.tally.paid).toBe(pays ? 1 : 0);
+    expect(state.tally.lost).toEqual(pays || phase === 'leaving' ? {} : { closed: 1 });
+    reload(state);
+  });
+
+  it('still counts a dish served on the last tick', () => {
+    const state = house('waiting-food', 'closing');
+    const server = state.characters[1]!;
+    server.cell = { x: 7, y: 3 };
+    server.walk = { targetId: 'table-1', path: [{ x: 7, y: 2 }], stepTicks: 2 };
+    server.carrying = plated();
+    takeWares(Object.assign(state, { wares: createGameState(0).wares }));
+    const types = tick(reload(state) && state).map(event => event.type);
+    expect(types).toEqual(expect.arrayContaining(['FOOD_SERVED', 'ORDER_PAID', 'EVENING_STARTED']));
+    expect(state.tally).toMatchObject({ paid: 1, served: { 'fried-eggs': 1 } });
+    expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+  });
+
+  it('gives way to the evening on the tick the last guest is gone', () => {
+    const state = house('leaving', 'closing');
+    state.phaseStartTick = state.tick;
+    let ticks = 0;
+    while (state.guests.length) {
+      expect(state.phase).toBe('closing');
+      tick(state);
+      reload(state);
+      ticks += 1;
+    }
+    expect(state).toMatchObject({ phase: 'evening', phaseStartTick: state.tick });
+    expect(ticks).toBeLessThan(600);
+  });
+
+  it('is over at once when the house is empty at the end of service', () => {
+    const state = house('leaving', 'service');
+    state.guests = [];
+    expect(tick(state).map(event => event.type)).toEqual(['CLOSING_STARTED', 'BOOKS_CLOSED', 'EVENING_STARTED']);
+    expect(state.phase).toBe('evening');
+  });
+});
+
+describe('evening, night and the next day', () => {
+  /** An evening reached with work under way everywhere. */
+  function evening() {
+    const state = house('waiting-food', 'closing');
+    const [cook, server] = [state.characters[0]!, state.characters[1]!];
+    state.stations.stove = pan(state.tick - 10);
+    state.pass = [plated()];
+    cook.carrying = plated(100, 'tea');
+    cook.walk = { targetId: 'fridge', path: [{ x: 2, y: 2 }, { x: 1, y: 2 }, { x: 1, y: 1 }], stepTicks: 0 };
+    server.task = { operationId: 'wash', targetId: 'sink', stage: 'working', mode: 'passive', progress: 5, boostTicks: 0, boosted: 0, dishId: null };
+    server.cell = { x: 1, y: 2 };
+    state.tableWares['table-2'] = 'plate';
+    state.wares.plate.dirty = 1;
+    takeWares(Object.assign(state, { wares: { plate: { clean: 5, dirty: 1 }, cup: { clean: 2, dirty: 0 } } }));
+    // The batch of tea is used up.
+    state.batches.find(batch => batch.ingredientId === 'tea')!.count = 0;
+    state.batches.find(batch => batch.ingredientId === 'water')!.count = 5;
+    tick(reload(state) && state);
+    return state;
+  }
+
+  it('drops the work and closes the books once', () => {
+    const state = evening();
+    expect(state.phase).toBe('evening');
+    expect(state.characters.map(({ walk, task, carrying }) => [walk, task, carrying])).toEqual([[null, null, null], [null, null, null]]);
+    expect(state).toMatchObject({ pass: [], stations: { stove: null }, tableWares: { 'table-2': 'plate' } });
+    expect(state.ledger.entries.map(entry => entry.kind)).toEqual(['waste', 'waste', 'waste', 'upkeep']);
+    expect(state.cashMinor).toBe(80_000);
+    const restored = reload(state);
+    expect(step(restored, createPauseController())).toBe(false);
+    expect(closeBooks(restored)).toEqual([]);
+    expect(restored).toEqual(state);
+  });
+
+  it('takes each transition once, in its own phase and not while paused', () => {
+    let state = evening();
+    const pause = createPauseController();
+    const send = (type: 'GO_TO_NIGHT' | 'START_NEXT_DAY' | 'OPEN_BISTRO') => dispatch(state, pause, { type });
+    const refused = (type: Parameters<typeof send>[0], reason = 'wrong-phase') => {
+      const before = structuredClone(state);
+      expect(send(type)).toMatchObject({ accepted: false, reason });
+      expect(state).toEqual(before);
+    };
+    refused('START_NEXT_DAY');
+    refused('OPEN_BISTRO');
+    dispatch(state, pause, { type: 'PAUSE' });
+    refused('GO_TO_NIGHT', 'paused');
+    dispatch(state, pause, { type: 'RESUME' });
+    expect(send('GO_TO_NIGHT')).toMatchObject({ accepted: true, events: [{ type: 'NIGHT_STARTED' }] });
+    refused('GO_TO_NIGHT');
+    state = reload(state);
+    expect(state.phase).toBe('night');
+    dispatch(state, pause, { type: 'PAUSE' });
+    refused('START_NEXT_DAY', 'paused');
+    dispatch(state, pause, { type: 'RESUME' });
+    expect(send('START_NEXT_DAY')).toMatchObject({ accepted: true, events: [{ type: 'DAY_STARTED' }] });
+    refused('START_NEXT_DAY');
+    refused('GO_TO_NIGHT');
+    state = reload(state);
+    expect(state).toMatchObject({ phase: 'morning', day: 2, phaseStartTick: state.tick });
+    expect(send('OPEN_BISTRO').accepted).toBe(true);
+    refused('OPEN_BISTRO');
+    expect(state.arrivals.map(arrival => arrival.id)).toContain('g2-1');
+    expect(reload(state).phase).toBe('service');
+  });
+
+  it('keeps the finished day and opens the next one in one change', () => {
+    const state = evening();
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'GO_TO_NIGHT' });
+    dispatch(state, pause, { type: 'BUY_STOCK', lines: [{ ingredientId: 'tea', count: 2 }] });
+    const spent = state.cashMinor;
+    const today = todayRecord(state);
+    dispatch(state, pause, { type: 'START_NEXT_DAY' });
+    expect(state.history).toEqual([today]);
+    expect(today).toMatchObject({ day: 1, openingMinor: 90_000, closingMinor: 79_000, purchasesMinor: 1000, upkeepMinor: 10_000, revenueMinor: 0 });
+    expect(dayReport(today).resultMinor).toBe(-today.wasteMinor - 10_000);
+    expect(state.ledger).toEqual({ openingMinor: spent, entries: [] });
+    expect(state.tally).toEqual({ arrived: 0, paid: 0, lost: {}, served: {} });
+    expect(state.batches.every(batch => batch.count > 0)).toBe(true);
+    expect(state.batches.filter(batch => batch.ingredientId === 'tea')).toHaveLength(1);
+    expect(state.characters.map(hero => hero.cell)).toEqual([heroStartCells['hero-1'], heroStartCells['hero-2']]);
+    expect(state.tableWares['table-2']).toBe('plate');
+    reload(state);
+  });
+
+  it('keeps the last 30 days', () => {
+    const state = createGameState(1);
+    for (let day = 1; day <= 32; day += 1) {
+      state.phase = 'night';
+      expect(dispatch(state, createPauseController(), { type: 'START_NEXT_DAY' }).accepted).toBe(true);
+    }
+    expect(state.history.map(record => record.day)).toEqual(Array.from({ length: 30 }, (_, i) => i + 3));
+    reload(state);
   });
 });

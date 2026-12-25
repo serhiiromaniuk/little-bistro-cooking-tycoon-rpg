@@ -20,8 +20,9 @@ export type UseRejection = HeatRejection | 'pass-full' | 'not-plated';
 
 export type OrderEvent =
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId }
-  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; quality: number }
-  | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId; priceMinor: number }
+  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number }
+  /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
+  | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
   | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection };
@@ -168,7 +169,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   hero.carrying = null;
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
-  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, quality }];
+  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality }];
 }
 
 /** Puts down what the hero holds, or takes the oldest food somebody waits for, else the oldest. */

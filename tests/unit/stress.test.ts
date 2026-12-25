@@ -6,6 +6,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { isPlated, nextStep } from '../../src/core/recipes';
+import { startingBatches } from '../../src/core/stock';
 import { createGameState, WARE_SUPPLY, type GameState, type HeroId } from '../../src/core/state';
 import { waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -27,6 +28,11 @@ function random(seed: number) {
 const serviceTargets = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk'];
 
 function command(next: (limit: number) => number, state: GameState): Command {
+  // After closing there is little to do but to move on, sometimes by the wrong button.
+  if ((state.phase === 'evening' || state.phase === 'night') && next(2)) {
+    const onward = state.phase === 'evening' ? 'GO_TO_NIGHT' : 'START_NEXT_DAY';
+    return { type: next(4) ? onward : onward === 'GO_TO_NIGHT' ? 'START_NEXT_DAY' : 'GO_TO_NIGHT' };
+  }
   const characterId = heroes[next(2)];
   // Pure chance rarely takes a dish through every step, so half of the time the hero moves it on.
   const hero = state.characters.find(({ id }) => id === characterId)!;
@@ -72,16 +78,18 @@ function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, num
 }
 
 function stockInvariants(state: GameState, supply: number, begun: Record<string, number>, seed: number, tick: number) {
+  let used = 0;
   for (const dish of dishes) {
     for (const ingredientId of dish.ingredients) {
       const count = state.batches.reduce((sum, batch) => batch.ingredientId === ingredientId ? sum + batch.count : sum, 0);
       if (count < 0 || count !== supply - (begun[dish.id] ?? 0)) throw Error(`${ingredientId}: seed ${seed}, tick ${tick}`);
+      used += (supply - count) * startingBatches().find(batch => batch.ingredientId === ingredientId)!.unitCostMinor;
     }
   }
   const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
   for (const item of food) if (item && item.costMinor !== costOf(item.dishId)) throw Error(`cost: seed ${seed}, tick ${tick}`);
-  const used = state.batches.reduce((sum, b) => sum + (supply - b.count) * b.unitCostMinor, 0);
-  const accounted = food.reduce((sum, item) => sum + (item?.costMinor ?? 0), 0) + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'cogs' || e.kind === 'waste' ? e.amountMinor : 0), 0);
+  const accounted = food.reduce((sum, item) => sum + (item?.costMinor ?? 0), 0) + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'cogs' || e.kind === 'waste' ? e.amountMinor : 0), 0)
+    + state.history.reduce((sum, day) => sum + day.cogsMinor + day.wasteMinor, 0);
   if (used !== accounted) throw Error(`stock ledger: seed ${seed}, tick ${tick}`);
   const cash = state.ledger.openingMinor + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'sale' ? e.amountMinor : ['purchase', 'equipment', 'upkeep'].includes(e.kind) ? -e.amountMinor : 0), 0);
   if (state.cashMinor !== cash) throw Error(`cash ledger: seed ${seed}, tick ${tick}`);
@@ -117,7 +125,7 @@ function invariants(state: GameState, seed: number, tick: number) {
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
   const start = performance.now();
-  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0 };
+  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0, closing: 0, evening: 0, night: 0, nextDay: 0 };
   const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
   for (let seed = 1; seed <= 200; seed++) {
@@ -127,6 +135,10 @@ it('preserves random sessions across saves without breaking task and station inv
     // Every other day is short of stock, so that it runs out.
     const supply = seed % 2 ? 6 : 1;
     for (const batch of [...uninterrupted.batches, ...reloaded.batches]) batch.count = supply;
+    // Half of the days are cut short, so that closing, the night and the next morning come. They
+    // start late enough for the service to be moved back without going below tick 0.
+    const short = seed % 4 < 2;
+    if (short) for (const state of [uninterrupted, reloaded]) state.tick = state.phaseStartTick = 10_000;
     const begun: Record<string, number> = {};
     const pauseA = createPauseController();
     const pauseB = createPauseController();
@@ -154,6 +166,7 @@ it('preserves random sessions across saves without breaking task and station inv
         observe(a.events, tick);
         portions(a.events, begun);
       }
+      if (tick === 700 && short) for (const state of [uninterrupted, reloaded]) if (state.phase === 'service') state.phaseStartTick -= 5000;
       const eventsA: StepEvent[] = [];
       const eventsB: StepEvent[] = [];
       const advancedA = step(uninterrupted, pauseA, eventsA);
@@ -184,18 +197,22 @@ it('preserves random sessions across saves without breaking task and station inv
         if (reloaded.characters.some(({ task }) => task?.operationId === 'clear')) counts.clearing++;
         if (reloaded.wares.plate.dirty + reloaded.wares.cup.dirty) counts.dirtyWare++;
         if (pauseB.latched) counts.paused++;
+        if (reloaded.phase === 'closing' || reloaded.phase === 'evening' || reloaded.phase === 'night') counts[reloaded.phase]++;
+        if (reloaded.day > 1) counts.nextDay++;
       }
     }
     expect(reloaded, `final state for seed ${seed}`).toEqual(uninterrupted);
-    expect(uninterrupted.cashMinor, `cash for seed ${seed}`).toBe(90_000 + paid);
+    const upkeep = uninterrupted.history.reduce((sum, day) => sum + day.upkeepMinor, 0)
+      + uninterrupted.ledger.entries.reduce((sum, e) => sum + (e.kind === 'upkeep' ? e.amountMinor : 0), 0);
+    expect(uninterrupted.cashMinor, `cash for seed ${seed}`).toBe(90_000 + paid - upkeep);
     expect(pauseB, `pause for seed ${seed}`).toEqual(pauseA);
   }
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
-    'ACTION_SKIPPED', 'CHARACTER_SELECTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
-    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
+    'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
+    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
   ]);
-  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'TOGGLE_OVERVIEW', 'WALK']);
+  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(performance.now() - start).toBeLessThan(5000);
 }, 10000);

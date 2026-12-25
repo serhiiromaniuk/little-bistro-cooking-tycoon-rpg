@@ -1,6 +1,8 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { beginClosing, beginEvening, CLOSING_TICKS, countEvents, lastCall, type DayEvent } from './day.ts';
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
+import type { BooksEvent } from './ledger.ts';
 import { advanceWalks } from './movement.ts';
 import type { RecipeEvent } from './recipes.ts';
 import { useTarget, type OrderEvent } from './orders.ts';
@@ -12,10 +14,14 @@ export const TICK_MS = 100;
 export const GAME_SECONDS_PER_TICK = 3;
 export const TICKS_PER_GAME_MINUTE = 20;
 export const MORNING_TICKS = 600;
-export const SERVICE_TICKS = 6000;
+
+/** Day 1 is shorter (TR §3.3 «T16 day»). */
+export function serviceTicks(day: number): number {
+  return day === 1 ? 6000 : 7200;
+}
 
 /** What can happen during a tick. */
-export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent;
+export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 
@@ -37,11 +43,6 @@ export function isTimedPhase(phase: Phase): boolean {
   return timedPhases.has(phase);
 }
 
-/** Whether this phase has time left for a new tick or order. */
-export function canAdvance(state: GameState): boolean {
-  return isTimedPhase(state.phase) && (state.phase !== 'service' || state.tick - state.phaseStartTick < SERVICE_TICKS);
-}
-
 /** Starts service at the current tick without interrupting work already in progress. */
 export function openBistro(state: GameState): boolean {
   if (state.phase !== 'morning') return false;
@@ -51,28 +52,40 @@ export function openBistro(state: GameState): boolean {
   return true;
 }
 
-/**
- * Advances one tick in a timed phase unless paused. Evening and night stay frozen.
- * What happened during the tick is added to `events`.
- */
-export function step(state: GameState, pause: PauseController, events: StepEvent[] = []): boolean {
-  if (isPaused(pause) || !canAdvance(state)) return false;
-  // Older saves may have stopped at the former morning boundary.
-  if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
-    // Preserve the original boundary for saves stopped there.
-    state.phaseStartTick += MORNING_TICKS;
-    state.phase = 'service';
-    planDay(state);
-  }
+/** Moves on from a phase that is over: its time has run out, or nobody is left to close for. */
+function advancePhase(state: GameState, events: StepEvent[]): void {
+  const elapsed = () => state.tick - state.phaseStartTick;
+  if (state.phase === 'morning' && elapsed() >= MORNING_TICKS) openBistro(state);
+  if (state.phase === 'service' && elapsed() >= serviceTicks(state.day)) beginClosing(state, events);
+  if (state.phase !== 'closing') return;
+  if (elapsed() >= CLOSING_TICKS) lastCall(state, events);
+  if (!state.guests.length) beginEvening(state, events);
+}
+
+function tick(state: GameState, events: StepEvent[]): void {
   state.tick += 1;
   const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId }] : []);
   advanceWalks(state);
   // Whoever arrived uses the station, so the result is judged at this tick.
   for (const { hero, targetId } of bound) if (!hero.walk) events.push(...useTarget(state, hero, targetId));
   events.push(...advanceTasks(state));
-  if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
-    openBistro(state);
-  }
-  if (state.phase === 'service') events.push(...advanceGuests(state));
+  // Arrivals due on the opening tick come in on it.
+  if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) openBistro(state);
+  if (state.phase === 'service' || state.phase === 'closing') events.push(...advanceGuests(state));
+  // What was done on the last tick of a phase still counts.
+  advancePhase(state, events);
+}
+
+/**
+ * Advances one tick in a timed phase unless paused. Evening and night stay frozen.
+ * What happened during the tick is added to `events`.
+ */
+export function step(state: GameState, pause: PauseController, events: StepEvent[] = []): boolean {
+  if (isPaused(pause) || !isTimedPhase(state.phase)) return false;
+  const first = events.length;
+  // Older saves may stand on a boundary that nothing else would move them past.
+  advancePhase(state, events);
+  if (isTimedPhase(state.phase)) tick(state, events);
+  countEvents(state.tally, events.slice(first));
   return true;
 }

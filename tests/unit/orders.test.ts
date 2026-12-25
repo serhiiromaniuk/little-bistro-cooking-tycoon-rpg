@@ -129,7 +129,7 @@ describe('from the door to the money', () => {
     state = reload(state);
     expect(state.pass).toEqual([served1]);
     expect(go(state, 'hero-2', 'pass')).toContainEqual({ type: 'FOOD_PICKED', characterId: 'hero-2', dishId: 'fried-eggs' });
-    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', quality: 79 });
+    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', dishId: 'fried-eggs', quality: 79 });
     expect(state.pass).toEqual([]);
     expect(hands(state)).toEqual([null, null]);
     const served = state.tick;

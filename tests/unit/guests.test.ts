@@ -17,6 +17,16 @@ describe('guest service', () => {
     expect(service(42).arrivals).toEqual(service(42).arrivals);
     expect(service(42).arrivals).not.toEqual(service(43).arrivals);
   });
+  it('spreads the eight guests of Day 1 over the whole service', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const ticks = service(seed).arrivals.map(arrival => arrival.tick);
+      expect(ticks[0]).toBe(20);
+      [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].forEach((offset, i) => {
+        expect(ticks[i]).toBeGreaterThanOrEqual(offset);
+        expect(ticks[i]).toBeLessThan(offset + 200);
+      });
+    }
+  });
   it('never reserves a table twice across 100 complete days', () => {
     for (let seed = 0; seed < 100; seed++) {
       const state = service(seed);

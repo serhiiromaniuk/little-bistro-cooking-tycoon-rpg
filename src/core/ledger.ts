@@ -9,6 +9,8 @@ export type LedgerKind = 'sale' | 'purchase' | 'equipment' | 'upkeep' | 'cogs' |
 export interface LedgerEntry { id: string; day: number; kind: LedgerKind; amountMinor: number; entityId: string }
 export interface Ledger { openingMinor: number; entries: LedgerEntry[] }
 export interface BooksEvent { type: 'BOOKS_CLOSED'; day: number; wasteMinor: number; upkeepMinor: number }
+/** What a day's entries add up to, by kind. */
+export interface DaySums { revenueMinor: number; cogsMinor: number; wasteMinor: number; upkeepMinor: number; purchasesMinor: number; equipmentMinor: number }
 
 /** How a kind of entry moves the till: in, out, or not at all. */
 export function cashDirection(kind: LedgerKind): 1 | -1 | 0 {
@@ -18,6 +20,11 @@ export function cashDirection(kind: LedgerKind): 1 | -1 | 0 {
 /** Whether an entity can have only one entry of this kind. */
 export function isOnce(kind: LedgerKind): boolean {
   return kind === 'sale' || kind === 'cogs' || kind === 'upkeep';
+}
+
+export function daySums({ entries }: Ledger): DaySums {
+  const total = (kind: LedgerKind) => entries.reduce((sum, entry) => entry.kind === kind ? sum + entry.amountMinor : sum, 0);
+  return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment') };
 }
 
 /** Post once-only order/day entries atomically; costs do not move cash. */

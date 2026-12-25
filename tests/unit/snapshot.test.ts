@@ -21,6 +21,7 @@ import v9Save from '../fixtures/save-v9.json';
 import v10Save from '../fixtures/save-v10.json';
 import v11Save from '../fixtures/save-v11.json';
 import v13Save from '../fixtures/save-v13.json';
+import v14Save from '../fixtures/save-v14.json';
 import v12Save from '../fixtures/save-v12.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
@@ -67,7 +68,7 @@ function accepted(data: unknown): SaveEnvelope {
   return result.snapshot;
 }
 
-describe('save envelope v13', () => {
+describe('save envelope', () => {
   it('carries the versions, revision, UI date and state', () => {
     expect(createSnapshot(playedState(), 3, savedAt)).toStrictEqual({
       schemaVersion: SCHEMA_VERSION,
@@ -308,7 +309,8 @@ const emptyHanded = <T extends { task: object | null }>(characters: T[]) => char
 const emptyStove = { stations: { stove: null } };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const noService = { ...startingWares, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
+const noHistory = { tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
+const noService = { ...startingWares, ...noHistory, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
 
 describe('saved stove', () => {
   /** Eggs went on at tick 9, when hero-1 arrived; 41 ticks later hero-1 has walked away. */
@@ -545,7 +547,7 @@ describe('migration from v7', () => {
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
     expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
-      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares });
+      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
 
@@ -882,5 +884,67 @@ describe('opening service early', () => {
       step(restoredAfter, createPauseController());
     }
     expect(restoredAfter).toEqual(before);
+  });
+});
+
+describe('migration from v14', () => {
+  it('starts an empty tally and history and keeps everything else', () => {
+    const original = structuredClone(v14Save);
+    const { state } = accepted(freeze(structuredClone(v14Save)));
+
+    expect(state).toStrictEqual({ ...original.state, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] });
+    expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
+    // The day goes on to its evening.
+    while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
+    expect(state).toMatchObject({ phase: 'evening', guests: [], orders: [] });
+    expect(state.tally.arrived).toBe(original.state.arrivals.length);
+  });
+
+  it.each(['tally', 'history'])('rejects a v14 save that already has a %s', (field) => {
+    const data: any = structuredClone(v14Save);
+    data.state[field] = field === 'tally' ? { arrived: 0, paid: 0, lost: {}, served: {} } : [];
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('tally and history', () => {
+  /** The morning of Day 3, after a day with a sale and a day with a purchase. */
+  function thirdDay(): any {
+    const data = stored();
+    Object.assign(data.state, {
+      day: 3,
+      tally: { arrived: 2, paid: 1, lost: { closed: 1 }, served: { tea: 1 } },
+      history: [1, 2].map(day => ({ day, openingMinor: 90_000, closingMinor: day === 1 ? 83_000 : 79_500, revenueMinor: day === 1 ? 3000 : 0,
+        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 } } })),
+    });
+    return data;
+  }
+
+  it('round trips', () => {
+    const data = thirdDay();
+    expect(accepted(data).state).toStrictEqual(data.state);
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['no tally', state => { delete state.tally; }],
+    ['an unknown loss', state => { state.tally.lost = { bored: 1 }; }],
+    ['a paid guest among the lost', state => { state.tally.lost = { paid: 1 }; }],
+    ['an empty count', state => { state.tally.lost = { queue: 0 }; }],
+    ['an unknown dish', state => { state.tally.served = { soup: 1 }; }],
+    ['a negative count', state => { state.tally.arrived = -1; }],
+    ['sums that do not lead to the closing cash', state => { state.history[0].closingMinor += 1; }],
+    ['a day twice', state => { state.history[1].day = 1; }],
+    ['today already finished', state => { state.history[1].day = 3; }],
+    ['more than 30 days', state => { state.day = 40; state.history = Array.from({ length: 31 }, (_, i) => ({ ...state.history[0], day: i + 1 })); }],
+  ])('rejects %s', (_, damage) => {
+    const data = thirdDay();
+    damage(data.state);
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+
+  it.each(['evening', 'night'])('rejects a guest left in the house in the %s', (phase) => {
+    const state = awaitEggs(createGameState(1));
+    state.phase = phase as 'evening' | 'night';
+    expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
   });
 });
