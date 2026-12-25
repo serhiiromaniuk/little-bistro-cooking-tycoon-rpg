@@ -553,7 +553,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher,
+      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

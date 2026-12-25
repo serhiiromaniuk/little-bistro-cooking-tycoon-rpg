@@ -27,6 +27,8 @@ export interface Dish {
   tags: readonly Tag[];
   /** The first day it can be on the menu; it is offered the night before. */
   fromDay: number;
+  /** The item in the shop that holds the recipe; without a book it is Лев's own and comes by `fromDay`. */
+  book?: 'breakfast-book' | 'italian-book';
   /** Ticks on the stove before it is ready. */
   heatingTicks: number;
   /** Ticks it then stays at full doneness. */
@@ -45,9 +47,29 @@ export const dishes: readonly Dish[] = [
   { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
   { id: 'pasta', name: 'Паста з томатами', gender: 'f', accusative: 'Пасту з томатами', steps: ['chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
   { id: 'soup', name: 'Домашній суп', gender: 'm', steps: ['chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
-  { id: 'pancakes', name: 'Млинці', gender: 'm', steps: ['mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
+  { id: 'pancakes', name: 'Млинці', gender: 'm', steps: ['mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'breakfast-book' },
   { id: 'hot-sandwich', name: 'Гарячий бутерброд', gender: 'm', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
+  // Italian cooking: dearer, for office guests, couples and gourmets (GDD §5).
+  { id: 'caprese', name: 'Салат капрезе', gender: 'm', steps: ['chop', 'plate'], priceMinor: 10000, ingredients: ['mozzarella', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 1, book: 'italian-book' },
+  { id: 'bruschetta', name: 'Брускета', gender: 'f', accusative: 'Брускету', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 9500, ingredients: ['bread', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light', 'traditional'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'mushroom-pasta', name: 'Паста з грибами', gender: 'f', accusative: 'Пасту з грибами', steps: ['chop', 'heat', 'plate'], priceMinor: 14000, ingredients: ['pasta', 'mushrooms', 'cream'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 220, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'pizza', name: 'Піца Маргарита', gender: 'f', accusative: 'Піцу Маргарита', steps: ['mix', 'heat', 'plate'], priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
 ];
+
+/** How well Лев knows a dish (TR §3.3 «T25 mastery»): each stage from so many servings, and what it adds to `Q`. TUNE. */
+export const masteryStages = [
+  { from: 0, name: 'знайомство', bonus: 0 },
+  { from: 3, name: 'освоєння', bonus: 3 },
+  { from: 8, name: 'стабільність', bonus: 6 },
+  { from: 15, name: 'майстерність', bonus: 10 },
+] as const;
+
+/** The stage after so many servings, and the next one with what is left to it; null at the top. */
+export function masteryOf(servings = 0) {
+  const index = Math.max(0, masteryStages.filter(stage => servings >= stage.from).length - 1);
+  const next = masteryStages[index + 1];
+  return { ...masteryStages[index]!, next: next ? { name: next.name, servings: next.from - servings } : null };
+}
 
 export function findDish(id: string): Dish | undefined {
   return dishes.find((dish) => dish.id === id);

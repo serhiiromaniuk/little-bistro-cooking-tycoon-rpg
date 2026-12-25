@@ -195,6 +195,40 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   box(sandwich + 7, top + 7, 10, 2, '#ffcf4a');
   box(sandwich + 6, top + 9, 12, 2, '#d8433b');
   texture.add('food-hot-sandwich', 0, sandwich, top, 24, 18);
+  // Caprese: slices of white cheese and tomato in a row, with basil leaves.
+  const caprese = 1780;
+  oval(caprese + 12, top + 10, 11, 7, '#29343a');
+  oval(caprese + 12, top + 10, 10, 6, '#f4f6f4');
+  for (const [x, color] of [[6, '#d8433b'], [9, '#fffdf4'], [12, '#d8433b'], [15, '#fffdf4'], [18, '#d8433b']] as const) {
+    oval(caprese + x, top + 10, 2.5, 4.5, '#29343a'); oval(caprese + x, top + 10, 1.8, 3.8, color);
+  }
+  oval(caprese + 9, top + 7, 3, 1.8, '#3f8f3a'); oval(caprese + 15, top + 12, 3, 1.8, '#3f8f3a');
+  texture.add('food-caprese', 0, caprese, top, 24, 18);
+  // Bruschetta: two long slices of toast heaped with tomato.
+  const bruschetta = 1810;
+  oval(bruschetta + 12, top + 11, 11, 7, '#29343a');
+  oval(bruschetta + 12, top + 11, 10, 6, '#f4f6f4');
+  for (const y of [6, 11]) {
+    box(bruschetta + 4, top + y, 16, 4, '#b9772f');
+    for (const x of [7, 12, 17]) circle(bruschetta + x, top + y + 1, 1.8, '#d8433b');
+    box(bruschetta + 9, top + y, 2, 2, '#3f8f3a');
+  }
+  texture.add('food-bruschetta', 0, bruschetta, top, 24, 18);
+  // A deep dish of pale cream pasta with slices of mushroom.
+  const mushroom = 1840;
+  oval(mushroom + 12, top + 10, 11, 7, '#29343a');
+  oval(mushroom + 12, top + 10, 10, 6, '#7a5a86');
+  oval(mushroom + 12, top + 9, 8, 4.5, '#f3e3b0');
+  for (const [x, y] of [[8, 9], [15, 8], [13, 11]] as const) { oval(mushroom + x, top + y, 2.8, 1.8, '#7a5a3c'); box(mushroom + x - 1, top + y, 2, 3, '#e8d8c0'); }
+  texture.add('food-mushroom-pasta', 0, mushroom, top, 24, 18);
+  // A round pizza with its crust, cheese and basil.
+  const pizza = 1870;
+  oval(pizza + 12, top + 9, 11, 8, '#29343a');
+  oval(pizza + 12, top + 9, 10, 7, '#d99a4e');
+  oval(pizza + 12, top + 9, 8, 5.5, '#c8382c');
+  for (const [x, y] of [[9, 7], [15, 8], [11, 11]] as const) circle(pizza + x, top + y, 2, '#fffdf4');
+  for (const [x, y] of [[13, 6], [8, 10], [15, 11]] as const) circle(pizza + x, top + y, 1.2, '#3f8f3a');
+  texture.add('food-pizza', 0, pizza, top, 24, 18);
   // Plates and cups for the ware counts and the tables. A dirty one has brown smears.
   const plate = (x: number, y: number, dirty: boolean) => {
     oval(x + 10, y + 8, 10, 7, '#29343a');

@@ -8,7 +8,7 @@ import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, 
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
-import { dishes, findDish } from '../content/dishes.ts';
+import { dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
 import { findWorker, type WorkerJob } from '../content/staff.ts';
 import type { StaffEvent } from './staff.ts';
@@ -73,6 +73,8 @@ export interface EveningReport extends DayReport {
   debtMinor: number;
   /** Who was on the shift today, and whether the till was short of their wage. */
   shifts: { workerId: string; short: boolean }[];
+  /** The dishes that reached a new stage of mastery today, with that stage. */
+  mastered: { dishId: string; stage: string; bonus: number }[];
 }
 
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
@@ -119,7 +121,16 @@ export function eveningReport(state: GameState): EveningReport {
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
   return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
     growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0,
-    shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })) };
+    shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })),
+    mastered: movedUp(state) };
+}
+
+/** A dish moved up if the servings before today's were at a lower stage. */
+function movedUp({ mastery, tally }: Pick<GameState, 'mastery' | 'tally'>): EveningReport['mastered'] {
+  return dishes.flatMap(({ id }) => {
+    const now = masteryOf(mastery[id]);
+    return now.bonus > masteryOf((mastery[id] ?? 0) - (tally.served[id] ?? 0)).bonus ? [{ dishId: id, stage: now.name, bonus: now.bonus }] : [];
+  });
 }
 
 /** The first seven shifts added up, on the evening of Day 7. */

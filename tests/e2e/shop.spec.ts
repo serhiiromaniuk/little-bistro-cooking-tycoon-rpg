@@ -321,7 +321,7 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
 
   await button(page, 'Магазин').tap();
   await expect(button(page, 'Продати за 150 ₴: Книга «Домашні сніданки»')).toBeDisabled();
-  await expect(page.getByText('Спершу додай у меню ще щось, крім млинців')).toBeVisible();
+  await expect(page.getByText('Спершу додай у меню страву не з цієї книги')).toBeVisible();
   await button(page, 'Продати за 40 ₴: Рослина').tap();
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   await expect(button(page, /^Продати .*Рослина$/)).toHaveCount(0);

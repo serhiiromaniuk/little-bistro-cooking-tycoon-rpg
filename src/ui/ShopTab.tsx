@@ -13,6 +13,7 @@ import { money, type NightData } from './NightScreen';
 
 const about: Record<string, string> = {
   'breakfast-book': 'Рецепт млинців',
+  'italian-book': 'Чотири рецепти: салат капрезе, брускета, паста з грибами, піца Маргарита',
   chalkboard: 'Дошка для списку відсутніх страв',
   'comfy-chairs': 'Терпіння гостя за столом +15%',
   plant: 'Прикраса залу',
@@ -26,7 +27,7 @@ const about: Record<string, string> = {
 
 const blocks = {
   'item-busy': 'Спершу посуд має домитися',
-  'empty-menu': 'Спершу додай у меню ще щось, крім млинців',
+  'empty-menu': 'Спершу додай у меню страву не з цієї книги',
 };
 
 /** The figure an item changes, without it and with it. */

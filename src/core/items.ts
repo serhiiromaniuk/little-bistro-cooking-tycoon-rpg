@@ -1,5 +1,5 @@
 import { items, type Item } from '../content/items.ts';
-import { dishes } from '../content/dishes.ts';
+import { dishes, findDish } from '../content/dishes.ts';
 import { gainXp, type GrowthEvent } from './growth.ts';
 import { CHOP_ID } from './recipes.ts';
 import { workOf } from './tasks.ts';
@@ -7,9 +7,12 @@ import { post } from './ledger.ts';
 import { EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { GameState } from './state.ts';
 
-/** The recipes in the book: each comes on the night before its day (TR §3.3 «T22 recipes»). */
+/**
+ * The recipes Лев knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
+ * those of the books that are owned.
+ */
 export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' | 'phase' | 'items'>) {
-  return dishes.filter(({ id, fromDay }) => id === 'pancakes' ? owned.includes('breakfast-book') : fromDay <= (phase === 'night' ? day + 1 : day));
+  return dishes.filter(({ book, fromDay }) => book ? owned.includes(book) : fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
 export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'not-enough-money' | 'empty-menu' | 'emergency-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
@@ -34,8 +37,8 @@ export const resalePrice = ({ priceMinor }: Item) => Math.floor(priceMinor / 2);
 export function saleBlock({ items: owned, menu, dishwasher }: Pick<GameState, 'items' | 'menu' | 'dishwasher'>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
   if (!owned.includes(itemId)) return 'not-owned';
   if (itemId === 'dishwasher' && dishwasher) return 'item-busy';
-  // The book takes its pancakes with it, and the menu cannot be left empty.
-  return itemId === 'breakfast-book' && menu.every(id => id === 'pancakes') ? 'empty-menu' : null;
+  // A book takes its recipes with it, and the menu cannot be left empty.
+  return menu.every(id => findDish(id)!.book === itemId) ? 'empty-menu' : null;
 }
 
 export function sellItem(state: GameState, itemId: string): ItemEvent[] | ItemRejection {
@@ -48,7 +51,7 @@ export function sellItem(state: GameState, itemId: string): ItemEvent[] | ItemRe
   post(state, 'resale', priceMinor, itemId);
   changeEquipment(state, state.items.filter(id => id !== itemId));
   if (!state.soldItems.includes(itemId)) state.soldItems.push(itemId);
-  if (itemId === 'breakfast-book') state.menu = state.menu.filter(id => id !== 'pancakes');
+  state.menu = state.menu.filter(id => findDish(id)!.book !== itemId);
   if (itemId === 'chalkboard') state.stopList = [];
   state.stopList = state.stopList.filter(id => state.menu.includes(id));
   return [{ type: 'ITEM_SOLD', itemId, priceMinor }];
@@ -63,8 +66,9 @@ export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRej
   if (state.cashMinor < item.priceMinor) return 'not-enough-money';
   if (!post(state, 'equipment', item.priceMinor, itemId)) return 'not-enough-money';
   changeEquipment(state, [...state.items, itemId]);
-  // The book taught its recipe the first time; buying it back teaches nothing new.
-  const growth = itemId === 'breakfast-book' && !state.soldItems.includes(itemId) ? gainXp(state, 'hero-1', 25) : [];
+  // A book teaches its recipes the first time; buying it back teaches nothing new.
+  const taught = state.soldItems.includes(itemId) ? 0 : dishes.filter(dish => dish.book === itemId).length;
+  const growth = taught ? gainXp(state, 'hero-1', 25 * taught) : [];
   return [{ type: 'ITEM_BOUGHT', itemId, priceMinor: item.priceMinor }, ...growth];
 }
 

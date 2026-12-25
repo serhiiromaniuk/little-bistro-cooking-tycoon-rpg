@@ -44,12 +44,12 @@ function withSalad(state: GameState) {
   return supply(state, ['tomato', 'cucumber', 'oil']);
 }
 
-/** By Day 5 every recipe of the father's book is on the menu. */
+/** By Day 5, with both books bought, every recipe is on the menu. */
 function withEveryRecipe(state: GameState) {
   state.day = 5;
   state.menu = dishes.map(dish => dish.id);
-  state.skills.push('F05'); state.items.push('breakfast-book');
-  return supply(state, ['tomato', 'cucumber', 'oil', 'pasta', 'carrot', 'potato', 'broth', 'flour', 'milk']);
+  state.skills.push('F05'); state.items.push('breakfast-book', 'italian-book');
+  return supply(state, ['tomato', 'cucumber', 'oil', 'pasta', 'carrot', 'potato', 'broth', 'flour', 'milk', 'mozzarella', 'basil', 'mushrooms', 'cream']);
 }
 
 /** The game as a save of this moment brings it back. */
@@ -126,7 +126,7 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
         expect(nextStep(hero().carrying!)).toBe(following);
         const next = following === 'heat' ? 'Поставити на плиту' : following === 'assemble' ? 'Зібрати на стійці' : 'Викласти на стійці';
         // A cold dish is not ready before its last step.
-        expect(orderTickets(state)[0]!.next).toBe(dish.id === 'salad' ? 'Зібрати на стійці' : next);
+        expect(orderTickets(state)[0]!.next).toBe(heated ? next : 'Зібрати на стійці');
       }
     });
     expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });

@@ -16,6 +16,10 @@ export const ingredients = [
   { id: 'broth', name: 'Бульйон', unitCostMinor: 1300, shelfDays: 5 },
   { id: 'flour', name: 'Борошно', unitCostMinor: 400, shelfDays: null },
   { id: 'milk', name: 'Молоко', unitCostMinor: 400, shelfDays: 3 },
+  { id: 'mozzarella', name: 'Моцарела', unitCostMinor: 2000, shelfDays: 5 },
+  { id: 'basil', name: 'Базилік', unitCostMinor: 400, shelfDays: 3 },
+  { id: 'mushrooms', name: 'Печериці', unitCostMinor: 1500, shelfDays: 3 },
+  { id: 'cream', name: 'Вершки', unitCostMinor: 1100, shelfDays: 4 },
 ] as const;
 
 export type IngredientId = typeof ingredients[number]['id'];

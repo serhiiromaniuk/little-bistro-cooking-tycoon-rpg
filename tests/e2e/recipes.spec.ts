@@ -4,8 +4,9 @@ import type { Page } from '@playwright/test';
 import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
+import { knownDishes } from '../../src/core/items';
 import { createGameState } from '../../src/core/state';
-import { awaitEggs } from '../unit/waiting';
+import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^${heroRoles[`hero-${n}`].name},`)).tap();
@@ -173,4 +174,51 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await expect(page.locator('.ticket')).toHaveCount(0, { timeout: 15_000 });
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(cash + 9500);
   expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([3200]);
+});
+
+test('the Italian book is bought and its salad is cooked, served and learned', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const night = createGameState(0);
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  await seedSave(page, night);
+  await page.reload();
+  await resume(page);
+  await button(page, 'Магазин').tap();
+  await button(page, 'Купити: Книга італійської кухні').tap();
+  await expect.poll(async () => (await saved(page)).items).toContain('italian-book');
+  await button(page, 'Запаси').tap();
+  for (const name of ['Моцарела', 'Базилік', 'Томат', 'Олія']) await button(page, `Більше: ${name}`).tap();
+  await button(page, 'Купити запаси').tap();
+  await button(page, 'Меню').tap();
+  await button(page, 'Додати: Салат капрезе').tap();
+  await expect(page.getByText('знайомство, +0 до якості · ще 3 подачі — і освоєння').first()).toBeVisible();
+  await button(page, 'Перейти до ранку').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('morning');
+
+  // An office guest waits for it, and the other new dishes are in sight to check their pictures.
+  const service = awaitEggs(await saved(page), 2);
+  Object.assign(service.guests[0]!, { type: 'office', budgetMinor: 11_000, patience: 2800 });
+  Object.assign(service.guests[1]!, { phase: 'eating', sinceTick: service.tick, quality: 80, ware: 'plate', patience: 2700 });
+  Object.assign(service, { phase: 'service', phaseStartTick: service.tick, items: [...service.items, 'breakfast-book', 'chalkboard'] });
+  service.menu = knownDishes(service).map(dish => dish.id);
+  Object.assign(service.orders[0]!, { dishId: 'caprese', priceMinor: 10_000 });
+  Object.assign(service.orders[1]!, { dishId: 'bruschetta', priceMinor: 9500 });
+  service.pass.push(plated(100, 'pizza'), plated(100, 'mushroom-pasta'));
+  takeWares(service);
+  await page.goto('about:blank');
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, service);
+  await page.reload();
+  await resume(page);
+  await expect(next(page, 'Салат капрезе')).toHaveText('Нарізати на дошці');
+  await work(page, 'cutting-board', 1);
+  await work(page, 'counter', 2);
+  await pass(page);
+  await page.screenshot({ path: test.info().outputPath('italian-kitchen.png') });
+  await serve(page, 'caprese', 'table-1');
+  const state = await saved(page);
+  expect(state.mastery).toEqual({ caprese: 1 });
+  expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([4100]);
 });

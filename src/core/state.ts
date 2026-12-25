@@ -176,6 +176,8 @@ export interface GameState {
   story: Story;
   skills: string[];
   book: Book;
+  /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
+  mastery: Record<string, number>;
 }
 
 export const PASS_PLACES = 3;
@@ -219,7 +221,7 @@ export function createGameState(seed: number): GameState {
     history: [],
     items: [],
     soldItems: [],
-    menu: dishes.filter(dish => dish.fromDay === 1 && dish.id !== 'pancakes').map(dish => dish.id),
+    menu: dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id),
     prices: Object.fromEntries(dishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,
@@ -228,6 +230,7 @@ export function createGameState(seed: number): GameState {
     story: startStory(),
     skills: [],
     book: startBook(),
+    mastery: {},
   };
 }
 

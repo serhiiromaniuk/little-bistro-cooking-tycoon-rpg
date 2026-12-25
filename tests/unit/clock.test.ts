@@ -47,7 +47,7 @@ describe('new game state', () => {
       soldItems: [],
       loan: null,
       menu: ['tea', 'toast', 'fried-eggs'],
-      prices: { tea: 3000, toast: 5500, 'fried-eggs': 7000, salad: 7500, pasta: 10000, soup: 8500, pancakes: 9500, 'hot-sandwich': 8500 },
+      prices: { tea: 3000, toast: 5500, 'fried-eggs': 7000, salad: 7500, pasta: 10000, soup: 8500, pancakes: 9500, 'hot-sandwich': 8500, caprese: 10000, bruschetta: 9500, 'mushroom-pasta': 14000, pizza: 13000 },
       stopList: [],
       reputation: 6500,
       reviews: [],
@@ -55,6 +55,7 @@ describe('new game state', () => {
       story: { learned: [], hints: true },
       skills: [],
       book: { visits: {}, facts: {}, orders: [], totals: {} },
+      mastery: {},
     });
   });
 });

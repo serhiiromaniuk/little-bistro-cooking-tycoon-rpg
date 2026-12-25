@@ -12,6 +12,7 @@ export interface Item {
 }
 export const items: readonly Item[] = [
   { id: 'breakfast-book', name: 'Книга «Домашні сніданки»', priceMinor: 30_000, requires: 'F05' },
+  { id: 'italian-book', name: 'Книга італійської кухні', priceMinor: 65_000, requires: 'F05' },
   { id: 'chalkboard', name: 'Дошка', priceMinor: 25_000 },
   { id: 'comfy-chairs', name: 'Зручні стільці', priceMinor: 25_000 },
   { id: 'plant', name: 'Рослина', priceMinor: 8_000, atmosphere: 5 },

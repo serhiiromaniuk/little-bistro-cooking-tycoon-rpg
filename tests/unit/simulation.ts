@@ -83,7 +83,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       else if (event.type === 'STOCK_BOUGHT') till -= event.totalMinor;
       else if (event.type === 'ITEM_BOUGHT') {
         till -= event.priceMinor;
-        if (event.itemId === 'breakfast-book' && !boughtBooks.has(event.itemId)) xp['hero-1'].earned += 25;
+        // Each recipe of a book is worth 25 XP, the first time it is bought.
+        if (!boughtBooks.has(event.itemId)) xp['hero-1'].earned += 25 * dishes.filter(dish => dish.book === event.itemId).length;
         boughtBooks.add(event.itemId);
       } else if (event.type === 'SKILL_ALLOCATED') {
         const skill = findSkill(event.skillId)!;

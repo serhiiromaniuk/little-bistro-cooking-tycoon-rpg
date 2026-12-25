@@ -125,14 +125,15 @@ export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetM
 }
 
 /**
- * GDD §5 without mastery, rounded down: 45% technique, 35% doneness, 20% freshness, and for a cold
- * dish technique and freshness alone as 45:20. Technique runs
+ * GDD §5, rounded down: 45% technique, 35% doneness, 20% freshness, and for a cold dish technique
+ * and freshness alone as 45:20, then the bonus of mastery, up to 100. Technique runs
  * from 55 for passive work to 100 for work boosted by hand. Whole numbers keep the rounding exact.
  */
-export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick: number): number {
+export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick: number, bonus = 0): number {
   const stale = Math.max(0, tick - platedTick! - FRESH_TICKS);
   const freshness = Math.max(FRESHNESS_FLOOR, 100 - 2 * Math.floor(stale / STALE_TICKS));
   const technique = 55 * worked + 45 * boosted;
-  if (doneness === null) return Math.floor((45 * technique + 20 * freshness * worked) / (65 * worked));
-  return Math.floor((45 * technique + (35 * doneness + 20 * freshness) * worked) / (100 * worked));
+  const base = doneness === null ? (45 * technique + 20 * freshness * worked) / (65 * worked)
+    : (45 * technique + (35 * doneness + 20 * freshness) * worked) / (100 * worked);
+  return Math.min(100, Math.floor(base) + bonus);
 }

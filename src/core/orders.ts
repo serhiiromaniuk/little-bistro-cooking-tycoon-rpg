@@ -4,7 +4,7 @@ import { observe, recordOrder, recordDelivery } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
-import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
+import { dishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
@@ -217,7 +217,10 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   if (order.dishId !== hero.carrying.dishId) return skipped('wrong-dish');
   if (!isPlated(hero.carrying)) return skipped('not-plated');
   if (hero.carrying.costMinor && !post(state, 'cogs', hero.carrying.costMinor, order.id)) return [];
-  const quality = qualityOf(hero.carrying, state.tick);
+  // The bonus is what Лев knew before this serving.
+  const servings = state.mastery[order.dishId] ?? 0;
+  const quality = qualityOf(hero.carrying, state.tick, masteryOf(servings).bonus);
+  state.mastery[order.dishId] = servings + 1;
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
   hero.carrying = null;

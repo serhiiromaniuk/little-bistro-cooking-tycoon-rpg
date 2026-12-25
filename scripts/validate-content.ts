@@ -6,7 +6,7 @@ import { reviewTexts } from '../src/content/reviews.ts';
 import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
-import { dishes, tagNames, type Dish } from '../src/content/dishes.ts';
+import { dishes, masteryStages, tagNames, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
 
@@ -111,6 +111,7 @@ export function validateDishes(list: readonly Dish[]): string[] {
     if (!Number.isInteger(dish.priceMinor) || dish.priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
     if (!dish.ingredients.length || dish.ingredients.some(id => !ingredients.some(ingredient => ingredient.id === id))) errors.push(`${id}: invalid ingredients`);
     if (!dish.tags.length) errors.push(`${id}: no tag`);
+    if (dish.book && !items.some(item => item.id === dish.book)) errors.push(`${id}: unknown book ${dish.book}`);
     // The core takes at most one heat step, chopping only as the start, assembling as the start or
     // right after chopping, and plating as the end.
     const { steps } = dish;
@@ -173,9 +174,9 @@ export function validateSkills(list: readonly Skill[]): string[] {
   return errors;
 }
 
-/** What 0.1 ships (TR §9 T22): these 13 nodes and 10 items, and no recipe or ingredient left hanging. */
+/** What ships (TR §9 T22, T25): these 13 nodes and 11 items, and no recipe or ingredient left hanging. */
 export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F14', 'D01', 'D02', 'D03', 'D04', 'D06', 'D07', 'D11'];
-export const RELEASE_ITEMS = ['breakfast-book', 'chalkboard', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
+export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'chalkboard', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {
   const errors: string[] = [];
@@ -203,6 +204,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),
     ...guestTypes.flatMap(({ id, name, line, factLines }): [string, string][] => [name, line, ...Object.values(factLines)].map(value => [id, value])),
     ...Object.values(tagNames).map((value): [string, string] => ['tags', value]),
+    ...masteryStages.map(({ name }): [string, string] => ['mastery', name]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
 }

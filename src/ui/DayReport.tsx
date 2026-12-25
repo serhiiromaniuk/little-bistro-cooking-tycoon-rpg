@@ -81,6 +81,10 @@ export function DayReport({ report, week = null, advice = null, scene = null, ne
           <strong>{heroRoles[id].name}</strong> · +{today} досвіду · рівень {level} ({xp}/{levelCost(level)}) · вільних очок навичок: {sp}
         </p>; })}
       </div>
+      {report.mastered.length > 0 && <div className="report-mastery">
+        <h3>Майстерність</h3>
+        <ul>{report.mastered.map(({ dishId, stage, bonus }) => <li key={dishId}><strong>{findDish(dishId)!.name}</strong> — тепер {stage}: +{bonus} до якості.</li>)}</ul>
+      </div>}
       {report.shifts.map(({ workerId, short }) => { const { name } = findWorker(workerId)!; const { clear = 0, wash = 0 } = report.tally.helped; return <div className="report-helper" key={workerId}>
         <h3>{name} сьогодні</h3>
         <p>{clear || wash ? [clear && `прибрав столів: ${clear}`, wash && `помив посуду: ${wash}`].filter(Boolean).join(' · ') : 'Роботи не знайшлося.'}</p>
