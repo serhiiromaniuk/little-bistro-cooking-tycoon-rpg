@@ -41,7 +41,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Put the helper into the game: a night tab «Персонал» (who he is, wage, on the shift or not, dismissal, a warning when the till may not cover the wage, and D11 as the way to him), wages in the evening and week reports and in D06, his sprite and current job in the room, the reason when his station is taken, and hiring as a choice of the Day 7 evening.
 - [ ] T24 Save hardening (TR §4.2 «T24 copy and import»)
   - [x] [worker] (free) Let the player keep and open a copy of the game as TR §4.2 «T24 copy and import» says, with the note about losing the data and the request for persistent storage.
-  - [ ] [worker] Prove that nothing is lost or doubled at the critical moments T22 and T23 added: buying, selling, the loan, the emergency menu, hiring, and the evening with a wage and a repayment. For each, a failed write and a reload before and after the commit leave one entry and the right till (Q11–Q13, Q15). Add to `offline.spec.ts` an update to a build with a higher `SCHEMA_VERSION`: the old save is refused clearly and can be downloaded (Q23). Fix what fails. Done when: these tests pass.
+  - [x] [worker] Prove that nothing is lost or doubled at the critical moments T22 and T23 added: buying, selling, the loan, the emergency menu, hiring, and the evening with a wage and a repayment.
 - [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»)
   - [ ] [worker] (free) Write and draw the four strips and the screen that shows one: `src/content/comics.ts`, `src/ui/Comic.tsx` (props: strip, close) and its own CSS file. Short warm Ukrainian lines in the tone of GDD §2, simple original SVG pictures of Лев, Міра and the bistro, nothing cut off at 667x320, buttons of at least 44 px. Do not wire it into the game. Done when: a unit test checks that every panel has a picture and a text of at most 140 characters, and you have looked at a screenshot of each strip at 667x320.
   - [ ] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says. Drop the short scenes they replace. Done when: unit tests cover the moments and the still clock, and a browser test starts a new game, reads the intro, reloads and does not see it again, reads it from the pause screen, and skips the next strip.
@@ -87,8 +87,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T24 copy and import is built (`copy.spec.ts`): `SaveDatabase.replace`/`unreadable`, `readCopy`, buttons in `ui/StartButtons.tsx`. For the next slice an older save already downloads from the title.
-- T23 is built. Planner: review and tick it; the full browser suite has not run since T23 (only `staff.spec.ts`, then `copy.spec.ts`).
+- T23 and both T24 slices are built. Planner: review and tick them; the full browser suite has not run since T23 (only `staff`, `copy` and the new `offline` test).
+- T24 proofs found no bug: `critical.test.ts` (failed write, retry, reload per money moment) and `offline.spec.ts` (a real build with `SCHEMA_VERSION` + 1).
 - Planner bot, 30 days: a careful player serves every guest without any purchase, knows all skills by Day 14 and holds 9000–14000 ₴ on Day 30. Plan a balance slice after the simulation.
 - Лев can swap at the stove: food that goes on next changes places with the finished dish.
 - Scenes are moments in `core/story.ts`, texts in `content/story.ts`; `adviceOf` builds the evening's choices. A new scene that waits for an event goes after the dated ones.

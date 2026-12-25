@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { extname, join } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
 import { expect, savedSlots, seedSave, test as strict } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
@@ -13,10 +13,12 @@ import { findDish } from '../../src/content/dishes';
 import { CLOSING_TICKS } from '../../src/core/day';
 import { post } from '../../src/core/ledger';
 import { createGameState } from '../../src/core/state';
+import { SCHEMA_VERSION } from '../../src/platform/snapshot';
 import { consumeIngredients } from '../../src/core/stock';
 import { awaitEggs, takeWares } from '../unit/waiting';
 
-const dist = join(import.meta.dirname, '../../dist');
+const root = join(import.meta.dirname, '../..');
+const dist = join(root, 'dist');
 const types: Record<string, string> = {
   '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
   '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
@@ -264,6 +266,61 @@ test('a newer build waits for the evening, then comes with the same save', async
   await expect(newBuild(other)).toHaveCount(0);
   await button(other, 'Продовжити').tap();
   await expect(canvas(other)).toBeVisible();
+});
+
+/** A real build of the same game whose saved state is one version further on. */
+async function newerSchemaBuild(directory: string) {
+  const { build } = await import('vite');
+  let raised = false;
+  await build({
+    root, configFile: join(root, 'vite.config.ts'), logLevel: 'error',
+    build: { outDir: relative(root, directory), emptyOutDir: true },
+    plugins: [{
+      name: 'raised-schema', enforce: 'pre',
+      transform(code, id) {
+        if (!id.endsWith('/src/platform/snapshot.ts')) return;
+        const next = code.replace(`SCHEMA_VERSION = ${SCHEMA_VERSION};`, `SCHEMA_VERSION = ${SCHEMA_VERSION + 1};`);
+        raised = next !== code;
+        return next;
+      },
+    }],
+  });
+  expect(raised).toBe(true);
+  return directory;
+}
+
+test('an update to a newer save version refuses the old save and lets it be downloaded', async ({ page, site }) => {
+  test.setTimeout(90_000);
+  await noFullscreen(page);
+  await page.goto('/');
+  await ready(page);
+  const state = createGameState(0);
+  state.phase = 'night';
+  await seedSave(page, state);
+  await page.reload();
+  await ready(page);
+  site.publish(await newerSchemaBuild(test.info().outputPath('build-schema')));
+  expect(await fetchUpdate(page)).toBe('installed');
+
+  // The player updates from the middle of the old game, which saves it once more on the way out.
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await offer(page).tap();
+  const refusal = page.getByRole('alert');
+  await expect(refusal).toContainText('Це збереження зі старішої версії гри, і продовжити його не можна. Почніть нову гру.');
+  await expect(button(page, 'Продовжити')).toHaveCount(0);
+  await ready(page);
+  const kept = await savedSlots(page);
+  expect(kept.primary).toMatchObject({ schemaVersion: SCHEMA_VERSION, state: { phase: 'night', day: 1, cashMinor: state.cashMinor } });
+  await page.screenshot({ path: test.info().outputPath('old-save-refused.png') });
+
+  const download = page.waitForEvent('download');
+  await button(page, 'Зберегти копію').tap();
+  const file = await (await download).path();
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(kept.primary);
+  await page.locator('.start-buttons input[type="file"]').setInputFiles(file);
+  await expect(page.getByText('Ця копія з іншої версії гри, і відкрити її не можна.')).toBeVisible();
+  expect(await savedSlots(page)).toEqual(kept);
 });
 
 // The lost file is a console error by design.
