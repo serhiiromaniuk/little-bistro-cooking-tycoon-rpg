@@ -7,6 +7,7 @@ import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 import { dishes } from '../content/dishes.ts';
+import { trimOrders } from './book.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -158,6 +159,7 @@ export function startNextDay(state: GameState): boolean {
   if (state.phase !== 'night') return false;
   state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
   state.day += 1;
+  trimOrders(state.book, state.day);
   state.ledger = { openingMinor: state.cashMinor, entries: [] };
   state.tally = emptyTally();
   state.stopList = [];

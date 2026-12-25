@@ -1,6 +1,6 @@
 import { findDish, tagNames } from '../content/dishes';
 import { guestTypes } from '../content/guests';
-import { isCheapVisit, isFastVisit, typical } from '../core/book';
+import { BOOK_DAYS, isCheapVisit, isFastVisit, typical } from '../core/book';
 import type { NightData } from './NightScreen';
 
 export function BookTab({ data }: { data: NightData }) {
@@ -17,10 +17,13 @@ export function BookTab({ data }: { data: NightData }) {
           <summary>Замовлення та вподобання</summary>
           <p>Улюблені смаки: {guest.likes.map(tag => tagNames[tag]).join(', ')}</p>
           {(() => {
+            const totals = data.book.totals[guest.id];
+            const dishes = Object.entries(totals?.dishes ?? {});
             const orders = data.book.orders.filter(order => order.type === guest.id);
             return <>
-              <p>Замовлень: {orders.length} · Недорогих: {orders.filter(order => isCheapVisit(order)).length} · Швидко подано: {orders.filter(order => isFastVisit(order)).length}</p>
-              {Array.from(new Set(orders.map(order => order.dishId))).map(id => <p key={id}>{findDish(id)?.name}: {orders.filter(order => order.dishId === id).length}</p>)}
+              <p>Замовлень: {dishes.reduce((sum, [, count]) => sum + count, 0)} · Недорогих: {totals?.cheap ?? 0} · Швидко подано: {totals?.fast ?? 0}</p>
+              {dishes.map(([id, count]) => <p key={id}>{findDish(id)?.name}: {count}</p>)}
+              {orders.length > 0 && <p>Окремі замовлення за останні {BOOK_DAYS} днів:</p>}
               {orders.length > 0 && <ul>{orders.map(order => <li key={order.id}>День {order.day}: {findDish(order.dishId)?.name} · {order.priceMinor / 100} ₴ з бюджету {order.budgetMinor / 100} ₴{isCheapVisit(order) ? ' · недорого' : ''}{order.servedTick !== null ? ` · подано за ${(order.servedTick - order.orderedTick) / 10} с` : ' · не подано'}{isFastVisit(order) ? ' · швидко' : ''}</li>)}</ul>}
             </>;
           })()}

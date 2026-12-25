@@ -1,5 +1,5 @@
 import { findSkill } from '../content/skills.ts';
-import { factIds, startBook } from '../core/book.ts';
+import { BOOK_DAYS, countOrder, factIds, startBook, trimOrders, type Book, type BookVisit } from '../core/book.ts';
 import { items } from '../content/items.ts';
 import { heroRoles } from '../content/heroes.ts';
 import { writeOff } from '../core/ledger.ts';
@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 29;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 30;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -453,7 +453,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
     state.skills = [...owned];
     if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
-    if (!isRecord(value.book, schemaVersion < 28 ? ['visits', 'facts'] : ['visits', 'facts', 'orders']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
+    if (!isRecord(value.book, schemaVersion < 28 ? ['visits', 'facts'] : schemaVersion < 30 ? ['visits', 'facts', 'orders'] : ['visits', 'facts', 'orders', 'totals']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
     for (const [id, count] of Object.entries(value.book.visits)) {
       if (!guestTypes.some(type => type.id === id) || !isInteger(count, 1)) return null;
       state.book.visits[id as keyof typeof state.book.visits] = count;
@@ -466,7 +466,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
       if (!('orders' in value.book) || !Array.isArray(value.book.orders)) return null;
       for (const visit of value.book.orders) {
         if (!isRecord(visit, ['id', 'type', 'day', 'dishId', 'priceMinor', 'budgetMinor', 'orderedTick', 'servedTick']) ||
-            typeof visit.id !== 'string' || !guestTypes.some(type => type.id === visit.type) || !isInteger(visit.day, 1, day) ||
+            typeof visit.id !== 'string' || !guestTypes.some(type => type.id === visit.type) || !isInteger(visit.day, schemaVersion < 30 ? 1 : Math.max(1, day - BOOK_DAYS + 1), day) ||
             typeof visit.dishId !== 'string' || !findDish(visit.dishId) || !isInteger(visit.priceMinor, 0) ||
             !isInteger(visit.budgetMinor, 0) || !isInteger(visit.orderedTick, 0, tick) ||
             !(visit.servedTick === null || isInteger(visit.servedTick, visit.orderedTick as number, tick)) ||
@@ -474,6 +474,15 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
         state.book.orders.push(visit as unknown as typeof state.book.orders[number]);
       }
       if (!state.skills.includes('D01') && state.book.orders.length) return null;
+    }
+    if (schemaVersion < 30) {
+      // Every visit of an older save is counted before the old ones are dropped.
+      for (const visit of state.book.orders) countOrder(state.book, visit);
+      trimOrders(state.book, day);
+    } else {
+      const totals = 'totals' in value.book ? readTotals(value.book.totals, state.book.orders) : null;
+      if (!totals || (!state.skills.includes('D01') && Object.keys(totals).length)) return null;
+      state.book.totals = totals;
     }
     if (!state.skills.includes('D01') && (Object.keys(state.book.facts).length || Object.keys(state.book.visits).length)) return null;
   }
@@ -644,6 +653,29 @@ function readTally(value: unknown): Tally | null {
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   return lost && served ? { arrived: value.arrived, paid: value.paid, lost, served } : null;
+}
+
+/** Lifetime totals by guest type, which hold at least the orders still kept one by one. */
+function readTotals(value: unknown, orders: readonly BookVisit[]): Book['totals'] | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const totals: Book['totals'] = {};
+  for (const [id, item] of Object.entries(value)) {
+    const type = guestTypes.find(guest => guest.id === id);
+    if (!type || !isRecord(item, ['dishes', 'cheap', 'fast'])) return null;
+    const dishes = readCounts(item.dishes, name => findDish(name) !== undefined);
+    if (!dishes) return null;
+    const count = Object.values(dishes).reduce((sum, n) => sum + n, 0);
+    if (!count || !isInteger(item.cheap, 0, count) || !isInteger(item.fast, 0, count)) return null;
+    totals[type.id] = { dishes, cheap: item.cheap, fast: item.fast };
+  }
+  const kept = startBook();
+  for (const visit of orders) countOrder(kept, visit);
+  const holds = Object.entries(kept.totals).every(([id, least]) => {
+    const total = totals[id as keyof typeof totals];
+    return total && total.cheap >= least.cheap && total.fast >= least.fast &&
+      Object.entries(least.dishes).every(([dishId, n]) => (total.dishes[dishId] ?? 0) >= n);
+  });
+  return holds ? totals : null;
 }
 
 const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor'];

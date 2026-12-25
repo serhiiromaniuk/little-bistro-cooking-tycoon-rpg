@@ -320,7 +320,7 @@ const emptyStove = { stations: { stove: null, stove2: null } };
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const emptySkills = { skills: [], book: { visits: {}, facts: {}, orders: [] }, prices: createGameState(0).prices };
+const emptySkills = { skills: [], book: { visits: {}, facts: {}, orders: [], totals: {} }, prices: createGameState(0).prices };
 const defaultShop = { ...emptySkills, items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
 /** What a save from after Day 1 gets: the gift of that evening. */
 const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
@@ -359,6 +359,7 @@ describe('saved stove', () => {
     const old = stored();
     old.schemaVersion = 22;
     delete old.state.book.orders;
+    delete old.state.book.totals;
     delete old.state.dishwasher;
     delete old.state.prices;
     delete old.state.stations.stove2;
@@ -716,6 +717,7 @@ describe('saved food and cash', () => {
   it('finishes an overdue v28 meal on the first active tick after loading', () => {
     const data = serving();
     data.schemaVersion = 28;
+    delete data.state.book.totals;
     data.state.tick = 310;
     const { state } = accepted(data);
     expect(state.guests[0]!.phase).toBe('eating');
@@ -1273,7 +1275,7 @@ describe('schema 22 skills and book', () => {
     const { default: old } = await import('../fixtures/save-v21.json');
     const state = accepted(old).state;
     expect(state.skills).toEqual([]);
-    expect(state.book).toEqual({ visits: {}, facts: {}, orders: [] });
+    expect(state.book).toEqual({ visits: {}, facts: {}, orders: [], totals: {} });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it('round trips an extended stroke and greeting', () => {
@@ -1353,6 +1355,7 @@ it('migrates v22 prices to recommendations and validates saved prices', () => {
   const data = stored();
   data.schemaVersion = 22;
     delete data.state.book.orders;
+    delete data.state.book.totals;
     delete data.state.dishwasher;
   delete data.state.stations.stove2;
   delete data.state.prices;
@@ -1366,6 +1369,7 @@ describe('schema 25 decorations and knife', () => {
     const data = stored();
     data.schemaVersion = 24;
     delete data.state.book.orders;
+    delete data.state.book.totals;
     delete data.state.dishwasher;
     delete data.state.stations.stove2;
     expect(accepted(data).state.items).toEqual([]);
@@ -1389,6 +1393,7 @@ it('migrates schema 26 and rejects invalid dishwasher batches', () => {
   const old = stored();
   old.schemaVersion = 26;
     delete old.state.book.orders;
+    delete old.state.book.totals;
   delete old.state.dishwasher;
   expect(accepted(old).state.dishwasher).toBeNull();
   for (const batch of [
@@ -1403,5 +1408,30 @@ it('migrates a schema 27 book without inventing D02 history', () => {
   const old = stored();
   old.schemaVersion = 27;
   delete old.state.book.orders;
+  delete old.state.book.totals;
   expect(accepted(old).state.book.orders).toEqual([]);
+});
+
+it('rejects lifetime totals that cannot hold the orders still kept, and detail older than 30 days', () => {
+  const data = () => {
+    const state = createGameState(1);
+    state.skills = ['D01']; state.day = 31;
+    state.book.orders = [{ id: 'g2-1', type: 'student', day: 2, dishId: 'tea', priceMinor: 3000, budgetMinor: 6000, orderedTick: 0, servedTick: 0 }];
+    state.book.totals = { student: { dishes: { tea: 2 }, cheap: 1, fast: 1 } };
+    return JSON.parse(JSON.stringify(createSnapshot(state, 1)));
+  };
+  expect(accepted(data()).state.book.totals).toEqual(data().state.book.totals);
+  for (const damage of [
+    (book: any) => { delete book.totals; },
+    (book: any) => { book.totals = {}; },
+    (book: any) => { book.totals.student.cheap = 0; },
+    (book: any) => { book.totals.student.fast = 3; },
+    (book: any) => { book.totals.student.dishes = { toast: 2 }; },
+    (book: any) => { book.totals.stranger = book.totals.student; },
+    (book: any) => { book.orders[0].day = 1; },
+  ]) {
+    const damaged = data();
+    damage(damaged.state.book);
+    expect(readSnapshot(damaged)).toEqual({ ok: false, reason: 'corrupt' });
+  }
 });

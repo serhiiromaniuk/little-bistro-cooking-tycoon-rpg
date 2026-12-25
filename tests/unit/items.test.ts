@@ -105,6 +105,7 @@ it('migrates the old price map with the recommended pancake price', () => {
   const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
   old.schemaVersion = 23;
   delete old.state.book.orders;
+  delete old.state.book.totals;
   delete old.state.dishwasher;
   delete (old.state.stations as any).stove2;
   delete old.state.prices.pancakes;
