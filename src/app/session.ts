@@ -82,6 +82,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
+    'nothing-to-wash': 'Немає посуду для миття',
     'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',

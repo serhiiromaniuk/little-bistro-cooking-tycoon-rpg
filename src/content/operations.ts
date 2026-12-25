@@ -21,6 +21,7 @@ export interface Operation {
 
 export const operations: readonly Operation[] = [
   { id: 'chop', name: 'Нарізання', verb: 'Нарізає', prompt: 'Торкайся, щоб різати', stationId: 'cutting-board', work: 240, passiveRate: 3, boostRate: 8, boostTicks: 6 },
+  { id: 'wash', name: 'Миття посуду', verb: 'Миє посуд', prompt: 'Торкайся, щоб мити', stationId: 'sink', work: 180, passiveRate: 3, boostRate: 9, boostTicks: 5 },
   // Assembling a dish and plating it (TR §3.3, T14).
   { id: 'assemble', name: 'Збирання', verb: 'Збирає', prompt: 'Торкайся, щоб збирати', stationId: 'counter', work: 210, passiveRate: 3, boostRate: 7, boostTicks: 6 },
 ];

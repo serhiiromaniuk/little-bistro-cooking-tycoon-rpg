@@ -28,6 +28,7 @@ describe('new game state', () => {
         { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null },
       ],
       stations: { stove: null },
+      wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
       arrivals: [],
       guests: [],
       orders: [],

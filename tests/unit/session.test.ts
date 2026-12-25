@@ -570,3 +570,10 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.walking() === '');
   expect(session.message()).toBe('Тост із сиром згорів · викинуто');
 });
+
+
+test('the sink reports when there is nothing to wash', () => {
+  const session = createSession(() => {});
+  session.walkTo('sink');
+  expect(session.rejection()).toBe('Немає посуду для миття');
+});

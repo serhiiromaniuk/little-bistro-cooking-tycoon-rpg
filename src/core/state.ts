@@ -76,6 +76,8 @@ export interface Stations {
   stove: Pan | null;
 }
 
+export interface Wares { plate: { clean: number; dirty: number }; cup: { clean: number; dirty: number } }
+
 export interface GameState {
   /** Seed the run started from. */
   seed: number;
@@ -90,6 +92,7 @@ export interface GameState {
   view: View;
   characters: CharacterState[];
   stations: Stations;
+  wares: Wares;
   arrivals: Arrival[];
   guests: Guest[];
   orders: Order[];
@@ -122,6 +125,7 @@ export function createGameState(seed: number): GameState {
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     stations: { stove: null },
+    wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
     arrivals: [],
     guests: [],
     orders: [],

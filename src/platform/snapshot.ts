@@ -8,8 +8,8 @@ import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, newFood, nextStep } from '../core/recipes.ts';
 import { heroStartCells, PASS_PLACES, START_CASH_MINOR, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 9;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 10;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -111,7 +111,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   const operation = typeof operationId === 'string' ? findOperation(operationId) : undefined;
   if (!operation || (mode !== 'manual' && mode !== 'passive')) return null;
   // Before recipes there was only work that makes no food, and nobody counted the boost.
-  if (schemaVersion < 9 && operation.id === ASSEMBLE_ID) return null;
+  if ((schemaVersion < 9 && operation.id === ASSEMBLE_ID) || (schemaVersion < 10 && operation.id === 'wash')) return null;
   const targetId = schemaVersion < 9 ? operation.stationId : value.targetId;
   const boosted = schemaVersion < 9 ? 0 : value.boosted;
   const dishId = schemaVersion < 9 ? null : value.dishId;
@@ -271,7 +271,7 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -290,6 +290,10 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   const cashMinor = schemaVersion < 8 ? START_CASH_MINOR : value.cashMinor;
   // Only plated food goes on the pass.
   if (!pass || !pass.every(food => food !== null && nextStep(food) === null) || !isInteger(cashMinor, 0)) return null;
+  const wares = schemaVersion < 10 ? { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } } : value.wares;
+  if (!isRecord(wares, ['plate', 'cup']) || !isRecord(wares.plate, ['clean', 'dirty']) || !isRecord(wares.cup, ['clean', 'dirty']) ||
+      !isInteger(wares.plate.clean, 0, 6) || !isInteger(wares.plate.dirty, 0, 6) || wares.plate.clean + wares.plate.dirty > 6 ||
+      !isInteger(wares.cup.clean, 0, 2) || !isInteger(wares.cup.dirty, 0, 2) || wares.cup.clean + wares.cup.dirty > 2) return null;
   const state: GameState = {
     seed,
     rngState,
@@ -301,6 +305,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     view,
     characters: heroes,
     stations,
+    wares: { plate: { clean: wares.plate.clean, dirty: wares.plate.dirty }, cup: { clean: wares.cup.clean, dirty: wares.cup.dirty } },
     arrivals: [],
     guests: [],
     orders: [],

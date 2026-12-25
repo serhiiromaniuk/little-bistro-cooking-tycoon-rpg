@@ -4,6 +4,7 @@ import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
 import { ASSEMBLE_ID, assembleDish, assembleRejection, finishAssemble, type AssembleRejection, type RecipeEvent } from './recipes.ts';
+import { hasDirtyWare, washWare } from './wares.ts';
 import type { CharacterState, GameState, HeroId, TaskMode } from './state.ts';
 
 export type TaskEvent =
@@ -13,7 +14,7 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection;
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash';
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -37,6 +38,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
   if (character.task?.operationId === operationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
   let dishId: string | null = null;
   if (operationId === ASSEMBLE_ID) {
     // A busy counter is the better reason than the dish its owner is already making.
@@ -126,6 +128,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
     if (task.operationId === ASSEMBLE_ID) events.push(finishAssemble(state, character, task, work));
+    if (task.operationId === 'wash') washWare(state);
   }
   return events;
 }
