@@ -4,7 +4,7 @@ import { observe } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
-import { findDish, type Dish, type Step } from '../content/dishes.ts';
+import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
 import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
@@ -172,10 +172,11 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
       dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
     }
     if (!dish) {
-      leave(state, guest, 'stockout', events);
+      const affordable = dishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
+      leave(state, guest, affordable ? 'stockout' : 'priced-out', events);
       return events;
     }
-    const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
+    const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: state.prices[dish.id]! };
     state.orders.push(order);
     guest.phase = 'waiting-food';
     const likes = guestTypes.find(type => type.id === guest.type)!.likes;
@@ -221,9 +222,9 @@ function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEve
   if (!guest) return [];
   const order = state.orders.find(o => o.guestId === guest.id)!;
   if (!post(state, 'sale', order.priceMinor, order.id)) return [];
-  state.orders = state.orders.filter(o => o !== order);
   const events: GuestEvent[] = [];
   leave(state, guest, 'paid', events);
+  state.orders = state.orders.filter(o => o !== order);
   return [{ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: hero.id, priceMinor: order.priceMinor }, ...events, ...gainXp(state, 'hero-2', PAID_XP)];
 }
 

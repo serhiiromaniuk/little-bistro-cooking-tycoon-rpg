@@ -15,7 +15,7 @@ export function OrderTickets({ tickets, refuse, prioritize }: { tickets: readonl
     const found = findDish(dishId)!;
     const dish = found.name;
     const stateName = state === 'ready' ? agree(found, 'Готова', 'Готовий') : stateNames[state];
-    const where = tableId ? `стіл ${tableId.split('-')[1]}` : `${priceMinor / 100} ₴`;
+    const where = tableId ? `стіл ${tableId.split('-')[1]} · ${priceMinor / 100} ₴` : `${priceMinor / 100} ₴`;
     const canRefuse = refusable.has(state);
     return <li key={id} className={`ticket ticket-${state}`} aria-label={`${dish}, ${where}: ${stateName}`}>
       {canRefuse && confirming === id

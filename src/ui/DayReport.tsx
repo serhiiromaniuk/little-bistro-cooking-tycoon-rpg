@@ -10,7 +10,7 @@ import { UpdateNote } from './UpdateNote';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
-  food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', informed: 'Пішли після дошки меню', closed: 'Бістро зачинилося',
+  food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли після дошки меню', closed: 'Бістро зачинилося',
 };
 const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
 

@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
+import { guestTypes } from '../../src/content/guests';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { post } from '../../src/core/ledger';
@@ -40,9 +41,11 @@ function findSeed(): number {
   for (let seed = 0; ; seed++) {
     const state = seededEvening(seed);
     const pause = createPauseController();
-    for (const command of [{ type: 'GO_TO_NIGHT' }, { type: 'BUY_ITEM', itemId: 'chalkboard' },
+    for (const command of [{ type: 'GO_TO_NIGHT' }, { type: 'SET_PRICE', dishId: 'tea', priceMinor: 3100 }, { type: 'BUY_ITEM', itemId: 'chalkboard' },
       { type: 'BUY_STOCK', lines: [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'butter', count: 1 }] },
       { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
+    const [first, second, third] = state.arrivals;
+    if (first!.type !== 'office' || second!.type !== 'office' || second!.tick - first!.tick < 800 || third!.tick - second!.tick < 800) continue;
     while (state.guests[0]?.phase !== 'ordering') step(state, pause);
     const guest = state.guests[0];
     if (guest.returnsDishes && chooseDish(structuredClone(state), guest)?.id === 'fried-eggs') return seed;
@@ -85,6 +88,8 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe(dishId);
   await tap(page, 'table-1');
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
+  const eating = (await saved(page)).guests.find(guest => guest.phase === 'eating')!;
+  await skipTo(page, eating.sinceTick + guestTypes.find(type => type.id === eating.type)!.eatingSeconds * 20 + 1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 20_000 });
   // The ticket says so while the guest is still on the way, by the hatch, to the desk.
   await skipTo(page, await tickNow(page) + 60);
@@ -113,7 +118,11 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await expect(figure('Каса зараз')).toHaveText('870 ₴');
   await button(page, 'До ночі').tap();
 
-  // The night: the chalkboard, and eggs for one portion only.
+  // The night: set tomorrow's price, buy the chalkboard and one portion.
+  await button(page, 'Меню').tap();
+  await button(page, 'Збільшити ціну: Чай').tap();
+  await expect.poll(async () => (await saved(page)).prices.tea).toBe(3100);
+  await page.screenshot({ path: test.info().outputPath('prices.png') });
   await button(page, 'Магазин').tap();
   await button(page, 'Купити: Дошка').tap();
   await expect(button(page, 'Куплено')).toBeVisible();
@@ -151,16 +160,17 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await writeBoard(page, ['toast', 'fried-eggs']);
   await page.reload();
   await resume(page);
-  expect(await saved(page)).toMatchObject({ day: 2, phase: 'service', stopList: ['toast', 'fried-eggs'], items: ['chalkboard'] });
+  expect(await saved(page)).toMatchObject({ prices: { tea: 3100 }, day: 2, phase: 'service', stopList: ['toast', 'fried-eggs'], items: ['chalkboard'] });
 
   // The next guest reads it and orders what is left.
   await skipTo(page, second!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
   await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
+  await expect(ticket(page)).toContainText('31 ₴');
   await page.screenshot({ path: test.info().outputPath('board.png') });
   await serveAndCharge(page, 'tea');
-  await expect(page.locator('.hud-info')).toContainText('Каса: 696 ₴');
+  await expect(page.locator('.hud-info')).toContainText('Каса: 697 ₴');
 
   // Now nothing is left, and whoever comes next is turned away by the board.
   await writeBoard(page, ['tea', 'toast', 'fried-eggs']);
@@ -170,5 +180,5 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   const end = await saved(page);
   expect(end.orders).toEqual([]);
   expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['cogs', 'sale', 'cogs', 'sale']);
-  expect(end.cashMinor).toBe(end.ledger.openingMinor + 7000 + 3000);
+  expect(end.cashMinor).toBe(end.ledger.openingMinor + 7000 + 3100);
 });

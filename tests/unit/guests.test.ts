@@ -285,3 +285,11 @@ it.each(guestTypes.map(type => [type.id, type] as const))('lets the %s guest arr
   }
   expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
 });
+
+it('records a guest priced out at the board separately from stockouts', () => {
+  const s = service(); s.items = ['chalkboard']; s.menu = ['tea']; s.prices.tea = 4500;
+  s.arrivals = [{ ...s.arrivals[0]!, tick: s.tick + 1, budgetMinor: 4499 }];
+  step(s, pause);
+  expect(s.tally.lost).toEqual({ 'priced-out': 1 });
+  expect(s.reviews).toEqual([]);
+});

@@ -361,7 +361,7 @@ export class BistroScene extends Phaser.Scene {
     this.boardInk.clear();
     this.boardLabels.forEach((label, i) => {
       const id = board.menu[i];
-      label.setText(board.owned && id ? findDish(id)!.name : '').setVisible(board.owned && !!id);
+      label.setText(board.owned && id ? `${findDish(id)!.name} · ${board.prices[id]! / 100} ₴` : '').setVisible(board.owned && !!id);
     });
     if (board.owned) {
       // A line for each dish on the menu, as wide as the longest name.

@@ -28,7 +28,7 @@ export interface Guest extends Arrival {
   path: Cell[];
   stepTicks: number;
 }
-export type LeaveReason = 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' | 'informed' | 'closed';
+export type LeaveReason = 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' | 'priced-out' | 'informed' | 'closed';
 export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
@@ -85,7 +85,8 @@ function walk(guest: Guest): boolean {
   return guest.path.length === 0;
 }
 export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
-  const review = reviewOf(guest, reason, state.day);
+  const order = state.orders.find(order => order.guestId === guest.id);
+  const review = reviewOf(guest, reason, state.day, order);
   if (review) state.reviews.push(review);
   guest.phase = 'leaving';
   guest.tableId = null;
@@ -107,8 +108,9 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
-    if (state.items.includes('chalkboard') && !dishes.some(dish => state.menu.includes(dish.id) && dish.priceMinor <= arrival.budgetMinor && !state.stopList.includes(dish.id))) {
-      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
+    if (state.items.includes('chalkboard') && !dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor && !state.stopList.includes(dish.id))) {
+      const affordable = dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor);
+      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: affordable ? 'informed' : 'priced-out' });
       continue;
     }
     const queued = state.guests.filter(g => g.phase === 'queue').length;

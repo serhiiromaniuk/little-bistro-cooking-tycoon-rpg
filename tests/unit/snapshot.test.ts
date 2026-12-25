@@ -320,7 +320,7 @@ const emptyStove = { stations: { stove: null } };
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const emptySkills = { skills: [], book: { visits: {}, facts: {} } };
+const emptySkills = { skills: [], book: { visits: {}, facts: {} }, prices: createGameState(0).prices };
 const defaultShop = { ...emptySkills, items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
 /** What a save from after Day 1 gets: the gift of that evening. */
 const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
@@ -1091,6 +1091,7 @@ describe('schema 19 growth', () => {
     const data: any = stored();
     data.schemaVersion = 18;
     delete data.state.growth;
+    delete data.state.prices;
     delete data.state.story;
     delete data.state.skills;
     delete data.state.book;
@@ -1316,4 +1317,13 @@ describe('a sandwich at the counter in a save', () => {
   it('refuses assembling chopped food that goes on the stove next', () => {
     expect(readSnapshot(createSnapshot(assembling('pasta'), 1))).toEqual({ ok: false, reason: 'corrupt' });
   });
+});
+
+it('migrates v22 prices to recommendations and validates saved prices', () => {
+  const data = stored();
+  data.schemaVersion = 22;
+  delete data.state.prices;
+  expect(accepted(data).state.prices).toEqual(createGameState(0).prices);
+  for (const price of [2300, 4501, 4600]) expectRejected(d => { d.state.prices.tea = price; });
+  expectRejected(d => { delete d.state.prices.tea; });
 });

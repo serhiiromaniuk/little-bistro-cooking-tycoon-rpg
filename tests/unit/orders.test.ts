@@ -323,3 +323,19 @@ it('names the next step at each stage and identifies stock lost to a burnt dish'
   state.batches.find(b => b.ingredientId === 'eggs')!.count = 0;
   expect(next()).toBe('Немає продуктів');
 });
+
+it('snapshots the chosen price and counts an unaffordable visit without a review', () => {
+  const s = setup();
+  s.menu = ['tea']; s.prices.tea = 4500; s.guests[0]!.budgetMinor = 4500;
+  walk(s, 'hero-2'); advance(s, 30);
+  expect(s.orders[0]).toMatchObject({ dishId: 'tea', priceMinor: 4500 });
+  s.prices.tea = 2400;
+  expect(s.orders[0]!.priceMinor).toBe(4500);
+  const unaffordable = setup();
+  unaffordable.menu = ['tea']; unaffordable.prices.tea = 4500; unaffordable.guests[0]!.budgetMinor = 4499;
+  walk(unaffordable, 'hero-2');
+  expect(advance(unaffordable, 30)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'priced-out' });
+  expect(unaffordable.tally.lost['priced-out']).toBe(1);
+  expect(unaffordable.orders).toEqual([]);
+  expect(unaffordable.reviews).toEqual([]);
+});

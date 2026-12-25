@@ -150,3 +150,13 @@ it('moves the rating by a fifteenth of the way to the mean, and not at all witho
   expect(reputationAfter(0, [review(0)])).toBe(0);
   expect(reputationAfter(10_000, [review(100)])).toBe(10_000);
 });
+
+it('scores the actual order price at normal payment and closing', () => {
+  for (const closing of [false, true]) {
+    const state = house(guest('paying', 810, { quality: 90 }));
+    state.orders[0]!.priceMinor = 10500;
+    if (closing) lastCall(state, []); else pay(state);
+    expect(state.reviews[0]!.scores.price).toBe(34);
+    expect(state.cashMinor).toBe(100500);
+  }
+});

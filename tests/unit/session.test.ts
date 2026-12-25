@@ -594,7 +594,7 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
     const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок' }], hands: [null, null], pass: [] });
-    expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2' : '70 ₴'}: ${names[i]}`);
+    expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
     expect(hud).not.toContain('Видача');

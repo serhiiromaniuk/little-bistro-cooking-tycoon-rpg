@@ -14,17 +14,17 @@ import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
-import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
+import { dishes as dishesForPrices, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
-import { knownDishes } from '../core/items.ts';
+import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 22;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 23;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -356,7 +356,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const), ...(schemaVersion < 23 ? [] : ['prices'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -408,6 +408,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     history: [],
     items: [],
     menu: createGameState(0).menu,
+    prices: createGameState(0).prices,
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
@@ -417,6 +418,13 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     skills: [],
     book: startBook(),
   };
+  if (schemaVersion >= 23) {
+    if (!isRecord(value.prices, Object.keys(state.prices)) || Object.keys(value.prices).length !== Object.keys(state.prices).length) return null;
+    for (const dish of dishesForPrices) {
+      if (!validPrice(dish.priceMinor, value.prices[dish.id])) return null;
+      state.prices[dish.id] = value.prices[dish.id] as number;
+    }
+  }
   if (schemaVersion >= 22) {
     if (!Array.isArray(value.skills) || value.skills.some(id => typeof id !== 'string' || !findSkill(id)) || new Set(value.skills).size !== value.skills.length) return null;
     const owned: string[] = value.skills;
@@ -532,7 +540,7 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
   return cash === cashMinor ? { openingMinor: value.openingMinor, entries } : null;
 }
 
-const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'informed', 'closed'];
+const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'priced-out', 'informed', 'closed'];
 
 /** Numbers under known names only; a name that never happened is absent. */
 function readCounts(value: unknown, known: (name: string) => boolean, min = 1, max = Number.MAX_SAFE_INTEGER): Record<string, number> | null {

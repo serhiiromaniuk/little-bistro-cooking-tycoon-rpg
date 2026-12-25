@@ -8,8 +8,8 @@ export function knownDishes({ day, phase }: Pick<GameState, 'day' | 'phase'>) {
   return dishes.filter(({ fromDay }) => fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
-export type ItemRejection = 'wrong-phase' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish';
-export type ItemEvent = { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] };
+export type ItemRejection = 'wrong-phase' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
+export type ItemEvent = { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
 
 export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRejection {
   if (state.phase !== 'night') return 'wrong-phase';
@@ -31,4 +31,18 @@ export function setMenu(state: GameState, dishIds: string[]): ItemEvent[] | Item
   // The board hangs until the morning, but it lists only dishes on the menu.
   state.stopList = state.stopList.filter(id => dishIds.includes(id));
   return [{ type: 'MENU_SET', dishIds: [...dishIds] }];
+}
+
+/** Whole hryvnias within 80–150% of the recommended price. */
+export function validPrice(recommended: number, price: unknown): price is number {
+  return typeof price === 'number' && Number.isSafeInteger(price) && price % 100 === 0 && price * 100 >= recommended * 80 && price * 100 <= recommended * 150;
+}
+
+export function setPrice(state: GameState, dishId: string, priceMinor: number): ItemEvent[] | ItemRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  const dish = knownDishes(state).find(dish => dish.id === dishId);
+  if (!dish) return 'unknown-dish';
+  if (!validPrice(dish.priceMinor, priceMinor)) return 'invalid-price';
+  state.prices[dishId] = priceMinor;
+  return [{ type: 'PRICE_SET', dishId, priceMinor }];
 }

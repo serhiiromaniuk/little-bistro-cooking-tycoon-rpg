@@ -1,5 +1,5 @@
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
-import { buyItem, setMenu, type ItemEvent, type ItemRejection } from './items.ts';
+import { buyItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
@@ -35,6 +35,7 @@ export type Command =
   | { type: 'ALLOCATE_SKILL'; skillId: string }
   | { type: 'BUY_ITEM'; itemId: string }
   | { type: 'SET_MENU'; dishIds: string[] }
+  | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
   | { type: 'OPEN_BISTRO' }
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
@@ -158,6 +159,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'BUY_ITEM': {
       if (isPaused(pause)) return rejected('paused');
       const result = buyItem(state, command.itemId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'SET_PRICE': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setPrice(state, command.dishId, command.priceMinor);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'SET_MENU': {

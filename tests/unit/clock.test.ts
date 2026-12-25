@@ -43,6 +43,7 @@ describe('new game state', () => {
       history: [],
       items: [],
       menu: ['tea', 'toast', 'fried-eggs'],
+      prices: { tea: 3000, toast: 5500, 'fried-eggs': 7000, salad: 7500, pasta: 10000, soup: 8500, 'hot-sandwich': 8500 },
       stopList: [],
       reputation: 6500,
       reviews: [],

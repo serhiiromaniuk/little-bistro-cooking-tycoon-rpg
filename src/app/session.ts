@@ -180,6 +180,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
+      else if (event.type === 'GUEST_LEFT' && event.reason === 'priced-out') setMessage('Гостю не вистачило на страву');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
@@ -206,7 +207,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET'
-    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && event.reason === 'informed');
+    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.
@@ -348,7 +349,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU' || command.type === 'ALLOCATE_SKILL') {
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -377,7 +378,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     announce();
   };
   return {
-    board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], stopList: [...state.stopList] }),
+    board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], prices: { ...state.prices }, stopList: [...state.stopList] }),
     activeHero: () => state.activeCharacterId,
     walking,
     status,
@@ -447,10 +448,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
+    setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills, book: committedState.book,
+      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
     }),
     strategy,

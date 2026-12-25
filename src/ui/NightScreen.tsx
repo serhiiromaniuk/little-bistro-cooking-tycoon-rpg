@@ -12,7 +12,7 @@ import { BookTab } from './BookTab';
 import { UpdateNote } from './UpdateNote';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
 
 export function NightScreen({ day, cash, next, session, data, hint = null }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null }) {
   const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills' | 'book'>('stock');

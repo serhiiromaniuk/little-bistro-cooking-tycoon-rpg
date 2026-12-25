@@ -122,6 +122,7 @@ export interface GameState {
   history: DayRecord[];
   items: string[];
   menu: string[];
+  prices: Record<string, number>;
   stopList: string[];
   /** Hundredths of the GDD §7 rating, 0..10000. It moves once, on entering the evening. */
   reputation: number;
@@ -173,6 +174,7 @@ export function createGameState(seed: number): GameState {
     history: [],
     items: [],
     menu: dishes.filter(dish => dish.fromDay === 1).map(dish => dish.id),
+    prices: Object.fromEntries(dishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],

@@ -56,3 +56,18 @@ describe('night equipment and menu', () => {
     expect(validateItems([items[0]!, items[0]!, { id: '', name: '', priceMinor: -1 }])).toHaveLength(2);
   });
 });
+
+it('sets whole prices within the recommended bounds atomically and saves them', () => {
+  const s = createGameState(1);
+  const cmd = (priceMinor: number) => send(s, { type: 'SET_PRICE', dishId: 'tea', priceMinor });
+  expect(cmd(2400)).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+  s.phase = 'night';
+  for (const value of [2300, 4600, 2401, NaN]) {
+    const before = structuredClone(s);
+    expect(cmd(value)).toMatchObject({ accepted: false, reason: 'invalid-price', changed: false });
+    expect(s).toEqual(before);
+  }
+  expect(cmd(2400).accepted).toBe(true);
+  expect(cmd(4500).accepted).toBe(true);
+  expect(readSnapshot(createSnapshot(s, 1))).toMatchObject({ ok: true, snapshot: { state: { prices: { tea: 4500 } } } });
+});

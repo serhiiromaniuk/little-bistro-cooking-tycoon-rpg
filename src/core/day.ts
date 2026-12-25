@@ -113,13 +113,13 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent 
       events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id });
       leave(state, guest, 'closed', events);
     } else if (post(state, 'sale', order.priceMinor, order.id)) {
-      state.orders = state.orders.filter(o => o !== order);
       if (guest.ware) {
         state.wares[guest.ware].dirty += 1;
         guest.ware = null;
       }
       events.push({ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: null, priceMinor: order.priceMinor });
       leave(state, guest, 'paid', events);
+      state.orders = state.orders.filter(o => o !== order);
       events.push(...gainXp(state, 'hero-2', PAID_XP));
     }
   }
