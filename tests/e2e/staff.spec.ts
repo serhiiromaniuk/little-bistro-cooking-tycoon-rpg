@@ -33,7 +33,8 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
 
   // The tab leads to the skill he needs, and hires once it is learned.
   await button(page, 'Персонал').tap();
-  await button(page, 'До навички').tap();
+  const card = page.getByRole('region', { name: 'Тарас' });
+  await card.getByRole('button', { name: 'До навички' }).tap();
   await button(page, 'Вивчити').tap();
   await expect.poll(async () => (await saved(page))?.skills).toContain('D11');
   await button(page, 'Персонал').tap();
@@ -41,7 +42,7 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
   await expect.poll(async () => (await saved(page))?.staff.map(({ id }) => id)).toEqual(['helper-1']);
   await expect(page.getByRole('dialog', { name: 'Перший помічник' })).toBeVisible();
   await skipComic(page);
-  await expect(page.locator('.staff-card')).toContainText('На зміні');
+  await expect(card).toContainText('На зміні');
   await page.screenshot({ path: test.info().outputPath('staff-tab.png') });
   await button(page, 'Перейти до ранку').tap();
   await button(page, 'Відкрити').tap();

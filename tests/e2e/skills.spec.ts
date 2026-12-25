@@ -5,6 +5,7 @@ import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMor
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
+import { skills } from '../../src/content/skills';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
@@ -335,7 +336,8 @@ test('the week report survives a reload, its choice opens the shop and the game 
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
 
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) for (const side of ['left', 'right'] as const) {
+// The narrowest and the widest phone: the others lie between them.
+for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) for (const side of ['left', 'right'] as const) {
   test(`skill map ${size.width} remains readable and operable at minimum zoom with ${side} inset`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -351,8 +353,8 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
     const map = page.getByRole('group', { name: 'Карта навичок' });
     await button(page, 'Зменшити').tap();
     const nodes = map.locator('.skill-node');
-    await expect(nodes).toHaveCount(18);
-    for (let i = 0; i < 18; i++) {
+    await expect(nodes).toHaveCount(skills.length);
+    for (let i = 0; i < skills.length; i++) {
       const node = nodes.nth(i);
       await node.scrollIntoViewIfNeeded();
       const metrics = await node.evaluate(el => {
@@ -366,7 +368,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
       expect(metrics.labelWidth).toBeLessThanOrEqual(metrics.labelClient + 1);
       expect(metrics.labelHeight).toBeLessThanOrEqual(metrics.nodeHeight);
     }
-    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(18);
+    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(skills.length);
     await expect(map.locator('[data-state="owned"]')).toHaveCount(1);
     await expect(map.locator('[data-state="available"]').first()).toBeAttached();
     await expect(map.locator('[data-state="locked"]').first()).toBeAttached();

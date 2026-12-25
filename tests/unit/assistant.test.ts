@@ -78,6 +78,19 @@ describe('assistant prep assignment', () => {
     expect(state.preps).toHaveLength(0);
     expect(state.batches.every(batch => batch.count === 1)).toBe(true);
   });
+  it('saves and drops the cut when its ingredients are taken between two ticks', () => {
+    const setUp = setup(), { pause } = setUp;
+    let { state } = setUp;
+    for (let i = 0; i < 500 && state.staff[0]!.task?.stage !== 'working'; i++) step(state, pause);
+    expect(state.staff[0]!.task).toMatchObject({ operationId: 'chop', stage: 'working' });
+    state.batches = [];
+    const loaded = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+    if (!loaded.ok) throw Error(loaded.reason);
+    state = loaded.snapshot.state;
+    step(state, pause);
+    expect(state.staff[0]!.task?.operationId).not.toBe('chop');
+    expect(state.preps).toHaveLength(0);
+  });
   it('washes instead when the containers are full', () => {
     const { state, pause } = setup();
     state.preps = [{ id: 'full', dishId: 'salad', costsMinor: [1, 1, 1, 1, 1, 1], worked: 1, boosted: 0, lastDay: 2 }];

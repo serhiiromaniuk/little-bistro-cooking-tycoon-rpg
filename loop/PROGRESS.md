@@ -46,23 +46,17 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [x] T25 Mise en place, expiry, mastery, containers, reports
 - [ ] T26 Guest management tools (contracts: TR §3.3 «T26 shifts», «T26 staff»)
-  - [x] [worker] Add D05 «Дайте мені п'ять хвилин» from the core to the screen (TR §3.3 «T26 shifts»).
-  - [x] [worker] Let the player choose the length of the day (TR §3.3 «T26 shifts»).
-  - [x] [worker] Hire a cook (TR §3.3 «T26 staff», first two points): F09 (one more kitchen job lined up behind Лев's task, the way D11 does it for Міра) and F10 on the map, the cook in content, core, snapshot, scene and «Персонал», the dishes he knows, teaching one at night, longer shifts opened by him.
-  - [x] [worker] Calculate the kitchen assistant's safe preparation quantity from the target, container space and reserved stock.
-  - [x] [worker] Add a shared, race-safe order action without greeting for the waiter and electronic queue.
-  - [x] [worker] Hire a waiter to take orders (TR §3.3 «T26 staff»).
-  - [x] [worker] Let the waiter carry plated food from the pass to guests (TR §3.3 «T26 staff»).
-  - [x] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff») with wage, look and washing errands.
-  - [x] [worker] Let the kitchen assistant keep a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins.
-  - [x] [worker] Run a 30-day headless simulation with all four workers, checking every invariant and printing wages and result.
-  - [x] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost.
-- [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
+  - [ ] [worker] Give workers experience and Міра D12 «Передай далі» (TR §3.3 «T26 staff», «Experience»): XP and level per worker in the saved state, faster passive work up to 1.5×, shown on the card in «Персонал»; with D12 a list there orders each worker's own jobs, and `takeJob` in src/core/staff.ts follows it, the assistant's cutting and the waiter's delivery included. Files: src/core/staff.ts, content/skills.ts and staff.ts, snapshot, StaffTab. Done when: unit tests cover speed, its cap, order of jobs and reload (Q18), and one browser test hires the waiter and the assistant, reorders a job and sees both work.
+  - [ ] [worker] (free) Make the Italian book and the containers worth buying (GDD end, «T26, книга й контейнери»): both lose money to waste over 30 days. Find why in tests/unit/simulation.ts first: a bot that buys for all dishes evenly and cuts what nobody orders is a bot fault, else tune dish prices, shelf life or guests' tastes in src/content. No change of saved state. Done when: simulation.test.ts requires a payback day within 30 days for both on seeds 1 and 2 instead of allowing null, the family and hiring runs stay profitable, and the GDD note has the new numbers.
+- [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
+  - [ ] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep. Everything that reads `startLayout` for tables, seats, queue, zones or routes asks the layout of the state (`layoutWith`) instead: guests, orders, movement, paths, state, snapshot, `stationIds` of table operations, table count in demand. Done when: unit tests start and finish a project over five closings with reloads at each step, count a day once (Q16), refuse a second or unpaid project, and serve a guest at table-6; a 30-day simulation with the hall keeps every invariant.
+  - [ ] [worker] Put the building on screen: a night section «Будівництво» that says price, days, shorter shifts and later upkeep before buying and the progress after; the room, camera framing, tables, signs and tap areas of the finished hall in src/scene (atlas, camera, BistroScene), and a sign of works meanwhile; a short explanation card. Done when: a browser test starts the works, closes the fifth day and serves a guest at a new table in the larger hall, and at 667×320 focus and overview show the whole room with no control covering a table.
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
-  - [x] [worker] (free) Write the demand forecast as a pure function in a new src/core/forecast.ts.
-- [ ] T29 Full seed graph except J01
-  - [x] [worker] (free) Write the rules of giving skills back (GDD §8 «Перерозподіл»; 0.2) in a new src/core/respec.ts, pure and not wired in: `respecQuote(state, id)` returns the price (200 ₴ a node, TUNE), the SP returned to its owner and everything that needs the node first: nodes that follow from it, owned items and hired workers that require it.
-  - [x] [worker] (free) Describe F06 «З нічого — вечеря» (GDD §8) as data and pure functions in new files src/content/substitutes.ts and src/core/substitutes.ts.
+  - [ ] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast. Show «Районний вісник» in the evening report and at night with tomorrow's weather, news and what they change, and today's headline in the morning. Done when: unit tests show arrivals following a rainy and a fair day, nothing changed before Day 8 but the draw, and a replay after reload; the 30- and 100-day simulations pass; one browser test reads tomorrow's forecast and the same headline next morning.
+  - [ ] [worker] Let the player choose a supplier in «Запаси» (TR «Suppliers»; `quoteFor` in src/core/suppliers.ts): `BUY_STOCK` takes the supplier, orders on their way are saved and arrive once at the start of their day, before expiry is judged; the screen compares price, freshness and arrival day, says what is missing for the minimum order and lists what is on its way. Done when: unit tests cover each refusal, D07, a late delivery across reloads and money that adds up (Q19), and one browser test orders from «Оптова база» and finds the goods two mornings later.
+  - [ ] [worker] Bring breakdowns into play (TR «Breakdowns»; `breakdownOf`): `out` refuses the station with the reason and the stand-in, `slow` lengthens its work for heroes and staff by `SLOW_PERCENT`, `REPAIR` pays once and ends it at once, only the repair is saved. Warn the evening before beside the district news; mark the broken station in the scene and offer the repair in service and in the morning. Done when: unit tests cover both modes for Лев, the cook and the assistant, repair during work and reload, no dish left uncookable, and one browser test repairs a station.
+- [ ] T29 Full seed graph except J01 (contracts: TR §3.3 «T29 substitutes», «T29 respec»)
+  - [ ] [worker] (free) Describe D09 «А якщо прикрутити ось це?» and D10 «Це не баг, це особливість» (GDD §8) as data and pure functions in new files src/content/modifications.ts and src/core/modifications.ts, not wired in: 4 to 6 modifications, one per station at a time, each with a price, a gain and a cost the player feels, in the GDD §9 limits of 0.5 to 2.0; for D10 what a temporary fix of a `Fault` costs and how long it holds. Done when: validate:content checks IDs, stations and limits, and unit tests show a station's work time and heat window with and without each. Add the rules in two sentences to TR §3.3.
 
 ## R5 + R6: depth and release
 
@@ -93,5 +87,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T36 forecast and seeded arrivals are pure and not wired into service.
-- `respecQuote` and `recipeFor` are pure quotes; wiring must apply their effects and respect TR §3.3.
+- T26 stays open only for workers' experience and D12; the contracts move to Built_Contracts.md when it is ticked.
+- `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are finished and tested, but nothing in the game calls them yet.
+- The rest of T29 comes after T36: F06 and F08, D08 (shows the forecast), D09 and D10, J02, giving skills back on screen, the auto stop-list item (D12) and hidden perks.
+- What a worker holds or walks to must survive a save beside a hero at the same table: `oneOwnerEach` in snapshot.ts.
+- Run the browser suite with at most 6 workers here; with 10 the machine is overloaded and WebKit times out.

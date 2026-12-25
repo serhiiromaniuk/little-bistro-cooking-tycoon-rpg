@@ -216,8 +216,9 @@ function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boole
   const targets = holders.flatMap(({ walk, task }) =>
     [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
   const exclusive = targets.filter(target => !Object.hasOwn(startLayout.guestCells.seats, target));
-  // Two may walk to a table, but only one of them clears it.
-  const tasked = holders.flatMap(({ task }) => task ? [task.targetId] : []);
+  // Two may walk to a table, but only one of them clears it. A waiter's errand is only a walk:
+  // he looks again on arrival, so Міра may be warning the same guest.
+  const tasked = holders.flatMap(({ task }) => task && task.operationId !== 'order' && task.operationId !== 'deliver' ? [task.targetId] : []);
   return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length;
 }
 
@@ -511,7 +512,8 @@ function readState(value: unknown): GameState | null {
   const preps = readPreps(value.preps, day);
   if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
-  if (![...heroes, ...staff].every(holder => canFinish(holder, batches, preps))) return null;
+  // The assistant reserves nothing and looks again on every tick.
+  if (![...heroes, ...staff.filter(({ id }) => id !== 'assistant-1')].every(holder => canFinish(holder, batches, preps))) return null;
   const state: GameState = {
     seed,
     rngState,

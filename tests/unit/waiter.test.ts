@@ -4,6 +4,7 @@ import { advanceWalks } from '../../src/core/movement';
 import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
 import { hireWorker, advanceStaff } from '../../src/core/staff';
 import { createGameState } from '../../src/core/state';
+import { assignTask } from '../../src/core/tasks';
 import { waresInUse } from '../../src/core/wares';
 import { closeBooks } from '../../src/core/ledger';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -110,6 +111,14 @@ describe('waiter delivering food', () => {
       expect(state.staff[0]!.carrying).toBeNull();
       expect(state.ledger.entries.filter(e => e.kind === 'cogs')).toHaveLength(outcome === 'hero' ? 1 : 0);
     }
+  });
+  it('keeps every save valid while Міра warns the guest he is bringing food to', () => {
+    const state = ready();
+    state.skills = ['D03', 'D04', 'D11'];
+    runUntil(state, () => state.staff[0]!.task?.operationId === 'deliver');
+    expect(assignTask(state, state.characters[1]!, 'warn', 'table-1')).toMatchObject([{ type: 'TASK_ASSIGNED' }]);
+    expect(state.staff[0]!.task?.targetId).toBe(state.characters[1]!.task?.targetId);
+    expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
   });
   it('resumes both pickup and delivery walks after reload', () => {
     let state = ready();
