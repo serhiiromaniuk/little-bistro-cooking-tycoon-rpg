@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 27;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 28;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -449,7 +449,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
     state.skills = [...owned];
     if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
-    if (!isRecord(value.book, ['visits', 'facts']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
+    if (!isRecord(value.book, schemaVersion < 28 ? ['visits', 'facts'] : ['visits', 'facts', 'orders']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
     for (const [id, count] of Object.entries(value.book.visits)) {
       if (!guestTypes.some(type => type.id === id) || !isInteger(count, 1)) return null;
       state.book.visits[id as keyof typeof state.book.visits] = count;
@@ -457,6 +457,19 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     for (const [id, fact] of Object.entries(value.book.facts)) {
       if (!factIds.includes(id) || !isRecord(fact, ['count', 'day']) || !isInteger(fact.count, 1) || !isInteger(fact.day, 1, day)) return null;
       state.book.facts[id] = { count: fact.count, day: fact.day };
+    }
+    if (schemaVersion >= 28) {
+      if (!('orders' in value.book) || !Array.isArray(value.book.orders)) return null;
+      for (const visit of value.book.orders) {
+        if (!isRecord(visit, ['id', 'type', 'day', 'dishId', 'priceMinor', 'budgetMinor', 'orderedTick', 'servedTick']) ||
+            typeof visit.id !== 'string' || !guestTypes.some(type => type.id === visit.type) || !isInteger(visit.day, 1, day) ||
+            typeof visit.dishId !== 'string' || !findDish(visit.dishId) || !isInteger(visit.priceMinor, 0) ||
+            !isInteger(visit.budgetMinor, 0) || !isInteger(visit.orderedTick, 0, tick) ||
+            !(visit.servedTick === null || isInteger(visit.servedTick, visit.orderedTick as number, tick)) ||
+            state.book.orders.some(item => item.id === visit.id)) return null;
+        state.book.orders.push(visit as unknown as typeof state.book.orders[number]);
+      }
+      if (!state.skills.includes('D01') && state.book.orders.length) return null;
     }
     if (!state.skills.includes('D01') && (Object.keys(state.book.facts).length || Object.keys(state.book.visits).length)) return null;
   }

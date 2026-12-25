@@ -13,6 +13,7 @@ export const skills: readonly Skill[] = [
   { id: 'F05', owner: 'hero-1', name: 'Кулінарні спогади', text: 'Відкриває книгу домашніх сніданків у магазині.', effect: 'breakfast-book', prerequisites: [], costSp: 1, position: { x: 3, y: 0 } },
   { id: 'F14', owner: 'hero-1', name: 'Сучасна кухня', text: 'Відкриває посудомийку в магазині.', effect: 'dishwasher', prerequisites: ['F05'], costSp: 1, position: { x: 4, y: 0 } },
   { id: 'D01', owner: 'hero-2', name: 'Цікаві спостереження', text: 'Відкриває книгу гостей: Міра записує, хто повертається, хто лишає страву і що кому смакує.', effect: 'book', prerequisites: [], costSp: 1, position: { x: 0, y: 2 } },
+  { id: 'D02', owner: 'hero-2', name: 'Я знаю, чого ви хочете', text: 'Показує замовлення кожного типу гостей, їхні смаки та недорогі й швидко подані замовлення.', effect: 'book-details', prerequisites: ['D01'], costSp: 1, position: { x: 1, y: 2 } },
   { id: 'D03', owner: 'hero-2', name: 'Посмішка нічого не коштує', text: 'Привітаний гість чекає довше: одразу отримує ще 10% свого повного терпіння.', effect: 'greeting', prerequisites: [], costSp: 1, position: { x: 0, y: 3 } },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { factIds, observe, typical } from '../../src/core/book';
+import { factIds, observe, typical, isCheapVisit, isFastVisit } from '../../src/core/book';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -33,4 +33,44 @@ it('records the chosen liked dish, a served visit and the actual returned or lef
   expect(state.book.facts['student:returns']).toBeUndefined();
   guest.cell = { ...HATCH_CELL }; guest.path = []; advanceGuests(state);
   expect(state.book.facts['student:returns']).toEqual({ count: 1, day: 1 });
+});
+
+
+it('keeps actual cheap and fast visits at exact boundaries, and refusal is never fast', async () => {
+  const { recordOrder, recordDelivery } = await import('../../src/core/book');
+  const { awaitEggs } = await import('./waiting');
+  const state = createGameState(3); state.skills = ['D01', 'D02']; state.phase = 'service';
+  awaitEggs(state); const guest = state.guests[0]!; guest.budgetMinor = 6000;
+  const order = state.orders[0]!; order.dishId = 'tea'; order.priceMinor = 3000;
+  recordOrder(state, guest, order); recordOrder(state, guest, order);
+  expect(state.book.orders).toHaveLength(1);
+  expect(isCheapVisit(state.book.orders[0]!)).toBe(true);
+  state.tick = 300; recordDelivery(state, order); recordDelivery(state, order);
+  expect(state.book.orders[0]!.servedTick).toBe(300);
+  expect(isFastVisit(state.book.orders[0]!)).toBe(true);
+  const next = { ...order, id: 'g1-2', guestId: 'g1-2', priceMinor: 3001 };
+  recordOrder(state, guest, next); state.tick = 601; recordDelivery(state, next);
+  expect(isCheapVisit(state.book.orders[1]!)).toBe(false);
+  expect(isFastVisit(state.book.orders[1]!)).toBe(false);
+  const refused = { ...order, id: 'g1-3', guestId: 'g1-3' }; recordOrder(state, guest, refused);
+  expect(isFastVisit(state.book.orders[2]!)).toBe(false);
+  const saved = readSnapshot(createSnapshot(state, 1)); expect(saved.ok).toBe(true);
+  if (saved.ok) expect(saved.snapshot.state.book.orders).toEqual(state.book.orders);
+});
+
+it('records a refused order without a delivery and does not repeat the liked fact XP', async () => {
+  const { awaitEggs, wantDish } = await import('./waiting');
+  const { useTarget, refuseOrder } = await import('../../src/core/orders');
+  const state = createGameState(2); state.phase = 'service'; state.skills = ['D01', 'D02'];
+  awaitEggs(state); const guest = state.guests[0]!; guest.id = 'g1-2'; guest.phase = 'ordering'; state.orders = [];
+  wantDish(state, guest, 'fried-eggs');
+  useTarget(state, state.characters[1]!, 'table-1');
+  const xp = state.growth['hero-2'].today;
+  expect(state.book.orders).toHaveLength(1);
+  useTarget(state, state.characters[1]!, 'table-1');
+  expect(state.growth['hero-2'].today).toBe(xp);
+  refuseOrder(state, guest.id);
+  expect(isFastVisit(state.book.orders[0]!)).toBe(false);
+  expect(refuseOrder(state, guest.id)).toBe('unknown-order');
+  expect(state.growth['hero-2'].today).toBe(xp);
 });

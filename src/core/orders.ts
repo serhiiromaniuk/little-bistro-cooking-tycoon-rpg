@@ -1,6 +1,6 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
-import { observe } from './book.ts';
+import { observe, recordOrder, recordDelivery } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
@@ -186,6 +186,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
     }
     const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: state.prices[dish.id]! };
     state.orders.push(order);
+    recordOrder(state, guest, order);
     guest.phase = 'waiting-food';
     const likes = guestTypes.find(type => type.id === guest.type)!.likes;
     return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
@@ -201,6 +202,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   guest.ware = wareOf(order.dishId);
   hero.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
+  recordDelivery(state, order);
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
   // The cook earns it, though the daughter carried the dish.

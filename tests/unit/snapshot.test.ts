@@ -320,7 +320,7 @@ const emptyStove = { stations: { stove: null, stove2: null } };
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const emptySkills = { skills: [], book: { visits: {}, facts: {} }, prices: createGameState(0).prices };
+const emptySkills = { skills: [], book: { visits: {}, facts: {}, orders: [] }, prices: createGameState(0).prices };
 const defaultShop = { ...emptySkills, items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
 /** What a save from after Day 1 gets: the gift of that evening. */
 const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
@@ -358,6 +358,7 @@ describe('saved stove', () => {
   it('migrates a v22 pan and round trips two purchased pans', () => {
     const old = stored();
     old.schemaVersion = 22;
+    delete old.state.book.orders;
     delete old.state.dishwasher;
     delete old.state.prices;
     delete old.state.stations.stove2;
@@ -1260,7 +1261,7 @@ describe('schema 22 skills and book', () => {
     const { default: old } = await import('../fixtures/save-v21.json');
     const state = accepted(old).state;
     expect(state.skills).toEqual([]);
-    expect(state.book).toEqual({ visits: {}, facts: {} });
+    expect(state.book).toEqual({ visits: {}, facts: {}, orders: [] });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it('round trips an extended stroke and greeting', () => {
@@ -1339,6 +1340,7 @@ describe('a sandwich at the counter in a save', () => {
 it('migrates v22 prices to recommendations and validates saved prices', () => {
   const data = stored();
   data.schemaVersion = 22;
+    delete data.state.book.orders;
     delete data.state.dishwasher;
   delete data.state.stations.stove2;
   delete data.state.prices;
@@ -1351,6 +1353,7 @@ describe('schema 25 decorations and knife', () => {
   it('accepts a v24 save without them and refuses one that already has them', () => {
     const data = stored();
     data.schemaVersion = 24;
+    delete data.state.book.orders;
     delete data.state.dishwasher;
     delete data.state.stations.stove2;
     expect(accepted(data).state.items).toEqual([]);
@@ -1373,6 +1376,7 @@ describe('schema 25 decorations and knife', () => {
 it('migrates schema 26 and rejects invalid dishwasher batches', () => {
   const old = stored();
   old.schemaVersion = 26;
+    delete old.state.book.orders;
   delete old.state.dishwasher;
   expect(accepted(old).state.dishwasher).toBeNull();
   for (const batch of [
@@ -1381,4 +1385,11 @@ it('migrates schema 26 and rejects invalid dishwasher batches', () => {
     { plate: 1, cup: 0, remaining: 121 },
   ]) expectRejected(data => { data.state.items = ['dishwasher']; data.state.dishwasher = batch; });
   expectRejected(data => { data.state.dishwasher = { plate: 1, cup: 0, remaining: 1 }; });
+});
+
+it('migrates a schema 27 book without inventing D02 history', () => {
+  const old = stored();
+  old.schemaVersion = 27;
+  delete old.state.book.orders;
+  expect(accepted(old).state.book.orders).toEqual([]);
 });

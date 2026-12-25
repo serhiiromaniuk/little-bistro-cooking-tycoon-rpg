@@ -215,8 +215,9 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
 });
 
 test('the Day 2 guest types come into the room and the book keeps what the office guest did', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
-  Object.assign(state, { day: 2, phase: 'service', skills: ['D01'], menu: ['tea'], activeCharacterId: 'hero-2' });
+  Object.assign(state, { day: 2, phase: 'service', skills: ['D01', 'D02'], menu: ['tea'], activeCharacterId: 'hero-2' });
   const { seats, queue } = startLayout.guestCells;
   const guest = (n: number, type: Guest['type'], patience: number, tableId: 'table-1' | 'table-2' | null): Guest => ({ id: `g2-${n}`, tick: 0, type,
     budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
@@ -247,6 +248,13 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await expect(section).toContainText('Обслужено: 1');
   await expect(section).toContainText('Обирає легкі страви · день 2');
   await expect(section).toContainText('Залишає посуд на столі');
+  await section.getByText('Замовлення та вподобання').tap();
+  await expect(section).toContainText('Замовлень: 1');
+  await expect(section).toContainText('День 2: Чай');
   await section.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('new-guest-book.png') });
+  await reloadAndContinue(page);
+  await button(page, 'Книга').tap();
+  await section.getByText('Замовлення та вподобання').tap();
+  await expect(section).toContainText('День 2: Чай');
 });

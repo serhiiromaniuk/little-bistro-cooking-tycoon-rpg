@@ -50,7 +50,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Prepare independent core pan slots: separate timers and actions, ticket coverage and closing waste. Verify both slots in unit tests. This is internal groundwork; the second slot is not exposed or saved yet.
   - [x] [worker] Finish the second burner for 800 ₴. Only a purchase exposes a second kitchen target. Save and migrate both pans; wire each target, stage, offscreen alert and cleanup into the game. Files: src/content/{items,layout}.ts, scripts/validate-content.ts, src/core/{state,heat,orders,story,ledger,paths,items}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/{ShopTab,notices}.tsx, src/scene/{BistroScene,grayboxAtlas}.ts, tests/unit/{heat,orders,ledger,paths,snapshot,stress}.test.ts, tests/e2e/cooking.spec.ts. Done when: a v22 save keeps its original pan, both targets stay within Лев’s reach, a second pan cannot take reserved stock, and both browsers cook two dishes, reload, save one and burn the other with one waste entry.
   - [x] [worker] Let F14 unlock the dishwasher for 2400 ₴. At the sink Лев can start a passive batch of up to six dirty wares, then leave. Manual washing still works on the rest. Files: src/content/{skills,items}.ts, src/core/{wares,commands,tasks,clock,day,state,items}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/{ShopTab,Hud}.tsx, src/scene/BistroScene.ts, tests/unit/{wares,skills,snapshot,stress}.test.ts, tests/e2e/service.spec.ts. Done when: a locked purchase and a second start change nothing, the batch stays accounted for through a reload and closing, and the browser sees clean wares return while Лев works elsewhere.
-  - [ ] [worker] Add D02 to the book. Show each type's order counts, liked tags, and the actual cheap and fast visits behind them. Count a price at most half the guest’s budget as cheap and delivery within 30 active seconds of ordering as fast. Files: src/content/{skills,guests}.ts, src/core/{book,orders,day,state}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/BookTab.tsx, tests/unit/{book,orders,skills,snapshot}.test.ts, tests/e2e/skills.spec.ts. Done when: D01 still shows its facts alone, a refused order never counts as fast, exact boundaries and replay award XP only once, and the two-day demo opens the breakdown and finds its real order after reload.
+  - [x] [worker] Add D02 to the book. Show each type's order counts, liked tags, and the actual cheap and fast visits behind them. Count a price at most half the guest’s budget as cheap and delivery within 30 active seconds of ordering as fast. Files: src/content/{skills,guests}.ts, src/core/{book,orders,day,state}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/BookTab.tsx, tests/unit/{book,orders,skills,snapshot}.test.ts, tests/e2e/skills.spec.ts. Done when: D01 still shows its facts alone, a refused order never counts as fast, exact boundaries and replay award XP only once, and the two-day demo opens the breakdown and finds its real order after reload.
 - [ ] T23 First passive worker (cleaner/dishwasher via D11)
 - [ ] T24 Save hardening
 - [ ] T28 Art/audio pass
@@ -78,6 +78,8 @@ Planners keep this section and apply it to every slice they write.
 - 2026-12-25: the game is still very raw. Go for playable depth and content first; the owner will discuss the interface and looks later, so do not spend slices on polishing them before T28.
 
 ## Needs owner
+
+- T22 D02 book: on both phones open the order breakdown, scroll its visits and check readability and touch targets. No physical device check has been run.
 
 - T22 dishwasher: on both phones learn F14, buy the dishwasher and start a batch at the sink; check the control and the remaining manual washing. No physical device check has been run.
 
@@ -166,5 +168,5 @@ Planners keep this section and apply it to every slice they write.
 
 ## Handoff
 
-- F14 dishwasher batches take 120 active ticks and persist in schema 27, including across closing.
+- D02 reveals order histories recorded from D01; schema 28 migrates older books with no invented orders.
 - Sound and physical phone checks remain postponed; WebGL is provisional.

@@ -81,3 +81,15 @@ it('requires F14 to buy the dishwasher without charging a locked purchase', asyn
   expect(buyItem(state, 'dishwasher')).toEqual([{ type: 'ITEM_BOUGHT', itemId: 'dishwasher', priceMinor: 240_000 }]);
   expect(state.cashMinor).toBe(60_000);
 });
+
+it('requires D01 for D02 and spends the point only once across reload', () => {
+  const state = createGameState(1); state.phase = 'night'; state.growth['hero-2'].sp = 2;
+  const learn = (skillId: string) => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId });
+  expect(learn('D02')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+  expect(learn('D01').accepted).toBe(true);
+  expect(learn('D02').accepted).toBe(true);
+  expect(learn('D02')).toMatchObject({ accepted: false, reason: 'already-owned' });
+  const saved = readSnapshot(createSnapshot(state, 1));
+  expect(saved.ok && saved.snapshot.state.growth['hero-2'].sp).toBe(0);
+  expect(saved.ok && saved.snapshot.state.skills).toEqual(['D01', 'D02']);
+});
