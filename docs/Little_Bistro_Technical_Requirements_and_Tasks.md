@@ -90,6 +90,7 @@ interface GameState {
   day: number;
   phase: 'morning' | 'service' | 'closing' | 'evening' | 'night';
   phaseStartTick: number;
+  seed: number; // fixed at game start
   rngState: number;
   activeCharacterId: string;
   restaurant: RestaurantState;

@@ -1,0 +1,29 @@
+// Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import type { GameState, Phase } from './state.ts';
+
+export const TICK_MS = 100;
+export const GAME_SECONDS_PER_TICK = 3;
+export const TICKS_PER_GAME_MINUTE = 20;
+
+const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
+
+/** Active real time the ticks stand for. Pauses and strategy phases add none. */
+export function ticksToActiveMs(ticks: number): number {
+  return ticks * TICK_MS;
+}
+
+export function ticksToGameSeconds(ticks: number): number {
+  return ticks * GAME_SECONDS_PER_TICK;
+}
+
+/** Whole game minutes; a started minute does not count. */
+export function ticksToGameMinutes(ticks: number): number {
+  return Math.floor(ticks / TICKS_PER_GAME_MINUTE);
+}
+
+/** Advances the state by one tick in a timed phase. Evening and night stay frozen. */
+export function step(state: GameState): boolean {
+  if (!timedPhases.has(state.phase)) return false;
+  state.tick += 1;
+  return true;
+}

@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { step, ticksToActiveMs, ticksToGameMinutes, ticksToGameSeconds } from '../../src/core/clock';
+import { createGameState, type GameState, type Phase } from '../../src/core/state';
+
+function run(state: GameState, ticks: number): void {
+  for (let i = 0; i < ticks; i += 1) step(state);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('new game state', () => {
+  it('starts on day 1 in the morning with both heroes and the seed', () => {
+    expect(createGameState(1234)).toEqual({
+      seed: 1234,
+      tick: 0,
+      day: 1,
+      phase: 'morning',
+      phaseStartTick: 0,
+      activeCharacterId: 'hero-1',
+      characters: [{ id: 'hero-1' }, { id: 'hero-2' }],
+    });
+  });
+});
+
+describe('clock (Q01)', () => {
+  it.each([
+    { ticks: 6000, gameHours: 5, realMinutes: 10 },
+    { ticks: 7200, gameHours: 6, realMinutes: 12 },
+    { ticks: 12000, gameHours: 10, realMinutes: 20 },
+    { ticks: 18000, gameHours: 15, realMinutes: 30 },
+  ])('$ticks ticks are $gameHours game hours and $realMinutes real minutes', ({ ticks, gameHours, realMinutes }) => {
+    const state = createGameState(1);
+    state.phase = 'service';
+
+    run(state, ticks);
+
+    expect(state.tick).toBe(ticks);
+    expect(ticksToGameSeconds(state.tick)).toBe(gameHours * 3600);
+    expect(ticksToGameMinutes(state.tick)).toBe(gameHours * 60);
+    expect(ticksToActiveMs(state.tick)).toBe(realMinutes * 60_000);
+  });
+
+  it('spends 600 ticks on the 30 minute morning', () => {
+    const state = createGameState(1);
+
+    run(state, 600);
+
+    expect(state.tick).toBe(600);
+    expect(state.phase).toBe('morning');
+    expect(ticksToGameMinutes(state.tick)).toBe(30);
+    expect(ticksToActiveMs(state.tick)).toBe(60_000);
+  });
+
+  it('turns a game minute only on every 20th tick', () => {
+    expect([0, 19, 20, 39, 40].map(ticksToGameMinutes)).toEqual([0, 0, 1, 1, 2]);
+  });
+
+  it.each<Phase>(['morning', 'service', 'closing'])('advances one tick per step in %s', (phase) => {
+    const state = createGameState(1);
+    state.phase = phase;
+
+    expect(step(state)).toBe(true);
+    expect(state).toEqual({ ...createGameState(1), phase, tick: 1 });
+  });
+
+  it.each<Phase>(['evening', 'night'])('leaves the state untouched in %s', (phase) => {
+    const state = createGameState(1);
+    state.phase = phase;
+
+    expect(step(state)).toBe(false);
+    expect(state).toEqual({ ...createGameState(1), phase });
+  });
+
+  it('continues the same way after a JSON round trip, without a wall clock', () => {
+    const state = createGameState(987654321);
+    vi.stubGlobal('Date', undefined);
+    vi.stubGlobal('performance', undefined);
+    run(state, 250);
+
+    const restored = JSON.parse(JSON.stringify(state)) as GameState;
+    expect(restored).toStrictEqual(state);
+
+    run(state, 350);
+    run(restored, 350);
+    expect(restored).toStrictEqual(state);
+    expect(restored.tick).toBe(600);
+  });
+});
