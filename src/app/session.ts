@@ -5,7 +5,7 @@ import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
-import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock';
+import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
 import { stoveSign, type StoveSign } from '../core/heat';
 import { swipePx } from '../content/skills';
@@ -15,13 +15,13 @@ import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story
 import { findStrip, type Strip } from '../content/comics';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
-import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
-import { startRejection } from '../core/recipes';
+import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
+import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { createGameState, focusedZone } from '../core/state';
+import { createGameState, focusedZone, worksAt } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
@@ -32,7 +32,7 @@ import { guestNotices } from '../ui/notices';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-/** A tap on the board cuts what is on order; with nothing to cut it only walks there. */
+/** A tap on the board cuts what is on order; with nothing to cut it offers to prepare portions. */
 const BOARD_ID = 'cutting-board';
 /** How long a greeted guest is seen smiling. */
 export const SMILE_TICKS = 20;
@@ -45,6 +45,24 @@ export const SCENE_TICKS = 120;
 export interface Stove { slot: StoveSlot; stage: StoveSign; dishId: string }
 
 export interface Queue { queued: QueuedTask | null; options: QueuedTask[] }
+/** The board's chooser while it is open (TR §3.3 «T25 prep»): what is picked and what it takes. */
+export interface PrepOffer {
+  dishes: string[];
+  dishId: string;
+  portions: number;
+  /** Free places in the containers; null without them, when it is one portion into his hands. */
+  freePlaces: number | null;
+  /** Whether one portion more can be cut. */
+  more: boolean;
+  /** What the ingredients cost; null when the stock lacks them. */
+  costMinor: number | null;
+  /** Seconds of cutting left alone, and with good strokes. */
+  seconds: number;
+  handSeconds: number;
+  lastDay: number | null;
+  /** Why it cannot be cut now, or null. */
+  refusal: string | null;
+}
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -145,6 +163,27 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return stage ? [{ slot, stage, dishId: stoveDish(slot)! } satisfies Stove] : [];
   }));
   const nameOf = (dishId: string) => findDish(dishId)!.name;
+  /** The chooser on screen: what is picked in it, never saved. */
+  let prep: { dishId: string; portions: number } | null = null;
+  /** Prep is Лев's alone. */
+  const cook = () => state.characters.find(({ id }) => id === 'hero-1')!;
+  const prepSnapshot = () => {
+    if (!prep) return 'null';
+    const { dishId, portions } = prep;
+    const { rejection: refused, costMinor, lastDay } = prepQuote(state, cook(), dishId, portions);
+    const work = workOf(CHOP_ID, state.items, portions);
+    const { passiveRate, boostRate } = findOperation(CHOP_ID)!;
+    const seconds = (rate: number) => ticksToActiveMs(Math.ceil(work / rate)) / 1000;
+    const freePlaces = state.items.includes(CONTAINERS_ID) ? PREP_PLACES - preparedPortions(state.preps) : null;
+    return JSON.stringify({
+      dishes: prepDishes(state), dishId, portions, freePlaces, costMinor, lastDay,
+      more: !prepQuote(state, cook(), dishId, portions + 1).rejection,
+      seconds: seconds(passiveRate), handSeconds: seconds(boostRate),
+      // Products an order waits for are not free, though the shelf is not empty.
+      refusal: refused && (refused === 'no-stock' ? 'Не вистачає вільних продуктів' : refusals[refused]!),
+    } satisfies PrepOffer);
+  };
+  let announcedPrep = 'null';
   const readyText = (dishId: string) => `${nameOf(dishId)} ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
   const soonText = (dishId: string) => `${nameOf(dishId)} ось-ось буде ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
   let announcedMessage: string | null = null;
@@ -189,7 +228,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
-    'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати',
+    'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати', 'bad-count': 'Стільки порцій не нарізати',
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
@@ -209,7 +248,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
     DISH_MIXED: (id) => `${nameOf(id)}: перемішано`,
     DISH_CHOPPED: (id) => `${nameOf(id)}: нарізано`,
-    DISH_PREPPED: (id) => `${nameOf(id)}: заготовлено`,
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
@@ -229,6 +267,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
       else if (event.type === 'GUEST_LEFT' && event.reason === 'priced-out') setMessage('Гостю не вистачило на страву');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
+      else if (event.type === 'DISH_PREPPED') setMessage(`${nameOf(event.dishId)} · у контейнерах +${event.portions}`);
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
         const { name, accusative: object = name } = findDish(event.dishId)!;
@@ -286,6 +325,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const commitPhase = () => {
     // Yesterday's talk does not go on into the morning.
     if (state.phase === 'morning') played = null;
+    if (!isTimedPhase(state.phase)) prep = null;
     playScene();
     playComic();
     if (!checkpoints) { revealPhase(); return; }
@@ -325,9 +365,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot();
-    if (nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot();
+    if (nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+    announcedPrep = nextPrep;
     announcedQueue = nextQueue;
     announcedScene = nextScene;
     announcedHint = nextHint;
@@ -386,12 +427,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
     const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
-    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK';
+    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
     if (foreign) rejection = null;
-    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;
@@ -434,6 +475,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     publishClock();
     announce();
   };
+  /** Tells subscribers about the chooser, which no tick has to move. */
+  const publishPrep = () => { if (takeChanges()) for (const listener of listeners) listener(); };
+  const closePrep = () => { prep = null; publishPrep(); };
   return {
     board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], prices: { ...state.prices }, stopList: [...state.stopList] }),
     activeHero: () => state.activeCharacterId,
@@ -479,8 +523,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     hintTarget: () => hintOf(state)?.targetId ?? null,
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
     setHints: (on: boolean) => send({ type: 'SET_HINTS', on }),
-    selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
-    toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
+    selectHero: (characterId: string) => { setPrompt(null); closePrep(); send({ type: 'SELECT_CHARACTER', characterId }); },
+    toggleOverview: () => { setPrompt(null); closePrep(); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
     framing,
@@ -488,9 +532,20 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;
       setPrompt(null);
+      closePrep();
       // The board has work when a dish waits to be cut, or the hero is still at some.
       const nothingToCut = targetId === BOARD_ID && startRejection(state, 'chop') === 'nothing-to-cook'
         && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
+      // With nothing on order to cut, Лев is asked what to prepare ahead.
+      if (nothingToCut && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
+        const offered = prepDishes(state);
+        const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
+        if (first) {
+          prep = { dishId: first, portions: 1 };
+          publishPrep();
+          return;
+        }
+      }
       const operation = nothingToCut || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
       // A tap on a table clears it only when a dish was left there.
       if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
@@ -505,6 +560,24 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
     letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
     cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
+    prepSnapshot,
+    choosePrep(dishId: string) {
+      if (!prep || !prepDishes(state).includes(dishId)) return;
+      prep = { dishId, portions: 1 };
+      publishPrep();
+    },
+    changePrep(delta: number) {
+      if (!prep) return;
+      prep = { ...prep, portions: Math.max(1, Math.min(PREP_PLACES, prep.portions + delta)) };
+      publishPrep();
+    },
+    closePrep,
+    confirmPrep() {
+      if (!prep || isPaused(pause)) return;
+      const { dishId, portions } = prep;
+      closePrep();
+      send({ type: 'PREP', characterId: cook().id, dishId, portions });
+    },
     queueSnapshot,
     queueTask: ({ operationId, targetId }: QueuedTask) => send({ type: 'QUEUE_TASK', characterId: state.activeCharacterId, operationId, targetId }),
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
@@ -513,6 +586,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The staff on the shift, to draw. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task }) => (
       { id, task: task ? { ...task } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
+    containers: () => state.items.includes(CONTAINERS_ID)
+      ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))
+      : null,
     /** The dishes on the pass, oldest first, to draw. */
     passFood: () => state.pass.map(({ dishId }) => dishId),
     /** The clean and dirty wares not in use, to draw. */

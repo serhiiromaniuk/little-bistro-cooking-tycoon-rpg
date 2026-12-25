@@ -9,6 +9,7 @@ import type { Kitchen, Queue } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
 import { OrderTickets } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
+import { PrepPanel, type PrepChooser } from './PrepPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 const emptyQueue: Queue = { queued: null, options: [] };
@@ -18,7 +19,7 @@ const job = ({ operationId, targetId }: QueuedTask) => {
   return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : { short: table, full: `прибрати ${table}` };
 };
 
-export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; hintCard?: ReactNode; story?: ReactNode }) {
+export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, prep = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; prep?: PrepChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
@@ -40,7 +41,8 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
       {queue.queued && <button type="button" className="queue-button queued" disabled={paused} onClick={cancelQueued} aria-label={`Прибрати з черги: ${job(queue.queued).full}`}>Далі: {job(queue.queued).short} ✕</button>}
       {queue.options.map(option => <button type="button" className="queue-button" key={`${option.operationId}:${option.targetId}`} disabled={paused} onClick={() => queueTask(option)} aria-label={`Потім: ${job(option).full}`}>+ {job(option).short}</button>)}
     </div>
-    {task && <TaskPanel {...task} paused={paused} />}
+    {/* The chooser takes the place of the hand work; a pause covers both. */}
+    {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
     {/* Always here, so an opened notice stays open while tickets come and go. */}
     <div className="side-column">
       {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} />}

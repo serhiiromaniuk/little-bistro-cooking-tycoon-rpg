@@ -5,6 +5,7 @@ import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS } from '../content/layout';
+import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
@@ -24,6 +25,11 @@ const decorSpots = [{ id: 'plant', x: 6.2, y: 0.35 }, { id: 'lamp', x: 9, y: 0.3
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
 
+/** Where the containers stand: the free floor of the kitchen, below the counter. */
+const containerSpot = { x: 2.3, y: 5.9 };
+/** A line of the list for each prep there can be, one for each place. */
+const CONTAINER_ROW = 21;
+
 /** The board hangs past the room's edge beside the entrance, where it hides nobody at a table or in the queue. */
 const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 52 });
 
@@ -38,6 +44,9 @@ export class BistroScene extends Phaser.Scene {
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
   private patience!: Phaser.GameObjects.Graphics;
+  private containerBoxes!: Phaser.GameObjects.Graphics;
+  private containerTitle!: Phaser.GameObjects.Text;
+  private containerRows: { image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
   private guests = new Map<string, GuestSprite>();
   /** Hired staff on the shift, each with their name and job over the head. They are no tap targets. */
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
@@ -99,6 +108,7 @@ export class BistroScene extends Phaser.Scene {
     this.boardInk = this.add.graphics().setDepth(99998);
     this.boardLabels = Array.from({ length: dishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.patience = this.add.graphics().setDepth(99999);
+    this.addContainers();
     this.syncGuests();
     this.syncStaff();
     this.sortDepth();
@@ -158,6 +168,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
+      window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
       this.events.on('render', () => { drawn = this.cameraMotion.current(); });
@@ -166,7 +177,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -295,6 +306,48 @@ export class BistroScene extends Phaser.Scene {
       this.wareCounts.push({ state, kind, text: text(dx + 11, '') });
     }
   }
+  /** The containers as a list on the floor: no tap target, and under everybody who walks over it. */
+  private addContainers() {
+    const { x, y } = project(containerSpot, view);
+    this.containerBoxes = this.add.graphics().setDepth(0.6);
+    const style = { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fbf8ee', resolution: 2 };
+    this.containerTitle = this.add.text(x, y, '', { ...style, backgroundColor: '#29343a', padding: { x: 5, y: 2 } }).setOrigin(0.5, 0).setDepth(0.7);
+    this.containerRows = Array.from({ length: PREP_PLACES }, (_, i) => {
+      const top = y + 20 + i * CONTAINER_ROW;
+      return { image: this.add.image(x, top + 10, atlasKey, 'food-salad').setDepth(0.8), label: this.add.text(x, top + 10, '', style).setOrigin(0, 0.5).setDepth(0.8) };
+    });
+  }
+  /**
+   * Each prep is a lidded box with the picture of its food, the dish's name and the portions left, so
+   * no colour is needed to tell them apart. A mark and a word say which goes tonight.
+   */
+  private syncContainers() {
+    const preps = this.session.containers();
+    this.containerBoxes.clear();
+    this.containerTitle.setVisible(preps !== null).setText(preps?.length ? 'Контейнери' : 'Контейнери порожні');
+    const lines = this.containerRows.map((row, i) => {
+      const prep = preps?.[i];
+      row.image.setVisible(!!prep);
+      row.label.setVisible(!!prep);
+      if (prep) {
+        row.image.setFrame(`food-${prep.dishId}`);
+        row.label.setText(`${findDish(prep.dishId)!.name} ×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
+      }
+      return prep ? { ...row, last: prep.last } : null;
+    }).filter(line => line !== null);
+    if (!lines.length) return;
+    const width = 40 + Math.max(...lines.map(({ label }) => label.width));
+    const left = this.containerTitle.x - width / 2;
+    for (const { image, label, last } of lines) {
+      const top = image.y - 10;
+      this.containerBoxes.fillStyle(0x29343a, 0.96).fillRoundedRect(left, top, width, CONTAINER_ROW - 1, 4);
+      // The lidded box the food lies in.
+      this.containerBoxes.fillStyle(0xdbe7e4).fillRoundedRect(left + 3, top + 4, 28, 14, 3).fillStyle(0x8fa9a6).fillRect(left + 2, top + 2, 30, 4);
+      if (last) this.containerBoxes.lineStyle(2, 0xffdf71).strokeRoundedRect(left, top, width, CONTAINER_ROW - 1, 4);
+      image.setX(left + 17);
+      label.setX(left + 36);
+    }
+  }
   /** Draws the food in hands and on the pass, what lies on the tables, the work at stations, the ware counts and the equipment. */
   private syncKitchen() {
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
@@ -345,6 +398,7 @@ export class BistroScene extends Phaser.Scene {
       // A dish being worked on is drawn larger than one that just lies or is held.
       prop.setFrame(frame).setPosition(x, y).setDepth(depth).setScale(key.startsWith('work-') && frame.startsWith('food-') ? 1.5 : 1);
     }
+    this.syncContainers();
     const wares = this.session.wares();
     for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }

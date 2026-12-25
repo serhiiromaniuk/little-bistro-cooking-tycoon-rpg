@@ -6,7 +6,7 @@ import { heroRoles } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
-import { goodOn } from './stock.ts';
+import { CONTAINERS_ID, goodOn } from './stock.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { staff } from '../content/staff.ts';
@@ -211,6 +211,9 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
     ['expired', (state.tally.wasted.expired ?? 0) > 0],
+    ['write-off', state.wroteOff && !state.skills.includes('F07')],
+    ['prep-skill', state.skills.includes('F07') && !state.items.includes(CONTAINERS_ID)],
+    ['containers', state.items.includes(CONTAINERS_ID)],
     ['board', state.items.includes('chalkboard') && (state.phase === 'morning' || state.phase === 'service' || state.phase === 'closing')],
     ['machine-burner', state.items.includes('second-burner')],
     ['machine-dishwasher', state.items.includes('dishwasher')],

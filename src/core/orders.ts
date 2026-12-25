@@ -53,6 +53,9 @@ type Covered = { at: Cover; next: string };
 /** Where an order goes next, by that step of its recipe. */
 const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стійці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
 
+/** Where a portion from the containers goes: what it says is ready to cook. */
+const portionAt: Record<Step, string> = { chop: '', mix: 'Є порція: на стійку', assemble: 'Є порція: на стійку', heat: 'Є порція: на плиту', plate: 'Є порція: на стійку' };
+
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
  * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
@@ -76,7 +79,7 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     // Begun and still to be heated or finished cold, or being begun now.
     ...held.flatMap(food => isPlated(food) || food.doneness !== null ? []
       : [{ dishId: food.dishId, at: 'cooking' as const, next: nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
-    ...state.preps.flatMap(({ dishId, costsMinor }) => costsMinor.map(() => ({ dishId, at: 'prepared' as const, next: startAt[findDish(dishId)!.steps[1]!] }))),
+    ...state.preps.flatMap(({ dishId, costsMinor }) => costsMinor.map(() => ({ dishId, at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
     ...heldDishes(state).map(({ id, steps }) => ({ dishId: id, at: 'cooking' as const, next: startAt[steps[0]!] })),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {

@@ -8,6 +8,9 @@ import { fullPatience } from '../../src/core/guests';
 import { orderTickets, reservedIngredients, takeSeatedOrders } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, PASS_PLACES, type GameState, type HeroId } from '../../src/core/state';
+import { createSession, type PrepOffer } from '../../src/app/session';
+import { prepQuote } from '../../src/core/recipes';
+import { PREP_PLACES } from '../../src/core/stock';
 import type { Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { lessons, type LessonId } from '../../src/content/story';
@@ -178,7 +181,7 @@ describe('using a prepared portion', () => {
       patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
     takeSeatedOrders(state);
     expect(state.orders.map(order => order.dishId)).toEqual(['pasta']);
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Поставити на плиту' });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на плиту' });
     expect(reservedIngredients(state)).toEqual([]);
     expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })).toMatchObject({ accepted: true });
     // Nothing to cut for an order: the board only takes the practice chop.
@@ -224,7 +227,7 @@ describe('using a prepared portion', () => {
     state.batches = [];
     state.phase = 'service';
     ordered(state, 'hot-sandwich');
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Зібрати на стійці' });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на стійку' });
     counter(state);
     expect(hero(state).carrying).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 2 });
     go(state, 'stove');
@@ -361,5 +364,64 @@ describe('the hint for a full pass', () => {
     const stuck = jammed('hero-2');
     ordered(stuck, 'tea');
     expect(hintFor(stuck)).toMatchObject({ characterId: 'hero-2' });
+  });
+});
+
+describe('the chooser at the board', () => {
+  it('quotes the price and the last day without touching the stock', () => {
+    const state = morning(true, [batch('tomato', 2, 5, 'old'), batch('tomato', 4, 8), batch('cucumber', 6, 8), batch('oil', 6, null)]);
+    const before = structuredClone(state);
+    const price = (id: IngredientId) => ingredients.find(item => item.id === id)!.unitCostMinor;
+    const salad = price('tomato') + price('cucumber') + price('oil');
+    // The old tomatoes go first and end today.
+    expect(prepQuote(state, hero(state), 'salad', 3)).toEqual({ rejection: null, costMinor: 3 * salad, lastDay: 5 });
+    expect(prepQuote(state, hero(state), 'salad', 6)).toMatchObject({ rejection: null, lastDay: 5 });
+    expect(prepQuote(state, hero(state), 'soup', 1)).toEqual({ rejection: 'no-stock', costMinor: null, lastDay: null });
+    expect(state).toStrictEqual(before);
+    expect(prepQuote(morning(false), hero(morning(false)), 'salad', 1)).toMatchObject({ rejection: null, lastDay: null });
+  });
+
+  const board = (state = morning()) => {
+    const session = createSession(() => {}, { state });
+    const offer = () => JSON.parse(session.prepSnapshot()) as PrepOffer | null;
+    session.frame(0);
+    session.walkTo('cutting-board');
+    return { session, offer };
+  };
+
+  it('opens on a tap with nothing on order, and sends Лев with the picked dish and count', () => {
+    const { session, offer } = board();
+    expect(offer()).toMatchObject({ dishes: ['salad', 'pasta', 'soup', 'hot-sandwich'], dishId: 'salad', portions: 1, freePlaces: PREP_PLACES, more: true, refusal: null });
+    expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
+    session.choosePrep('pasta');
+    for (let i = 0; i < 10; i += 1) session.changePrep(1);
+    expect(offer()).toMatchObject({ dishId: 'pasta', portions: PREP_PLACES, more: false });
+    session.changePrep(-4);
+    session.confirmPrep();
+    expect(offer()).toBeNull();
+    expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'pasta', portions: 2 });
+    // A tap on the board takes the work back in hand instead of asking again.
+    session.walkTo('cutting-board');
+    expect(offer()).toBeNull();
+    expect(session.heroes()[0]!.task).toMatchObject({ portions: 2 });
+  });
+
+  it('closes when the player turns to something else, and is not for Міра', () => {
+    const { session, offer } = board();
+    session.walkTo('stove');
+    expect(offer()).toBeNull();
+    session.walkTo('cutting-board');
+    session.selectHero('hero-2');
+    expect(offer()).toBeNull();
+    session.walkTo('cutting-board');
+    expect(offer()).toBeNull();
+    expect(session.switchPrompt()).toBe('hero-1');
+  });
+
+  it('opens on the first dish that can be cut and says why another cannot', () => {
+    const { session, offer } = board(morning(true, [batch('bread', 2, 6), batch('cheese', 2, 11), batch('tomato', 2, 8)]));
+    expect(offer()).toMatchObject({ dishId: 'hot-sandwich', refusal: null });
+    session.choosePrep('salad');
+    expect(offer()).toMatchObject({ dishId: 'salad', costMinor: null, more: false, refusal: 'Не вистачає вільних продуктів' });
   });
 });

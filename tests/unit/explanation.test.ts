@@ -125,3 +125,22 @@ it('offers each new explanation at its moment, once, and respects hints off and 
     expect(explanationOf(loaded.snapshot.state)).toBeNull();
   }
 });
+
+it('leads from the first write-off through F07 to the containers, one card each', () => {
+  const state = createGameState(3);
+  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  state.phase = 'night';
+  const pause = createPauseController();
+  const read = (id: string) => {
+    expect(explanationOf(state)).toBe(id);
+    dispatch(state, pause, { type: 'SKIP_HINT', lessonId: id });
+    expect(explanationOf(state)).toBeNull();
+  };
+  expect(explanationOf(state)).toBeNull();
+  state.wroteOff = true;
+  read('write-off');
+  state.skills.push('F07');
+  read('prep-skill');
+  state.items.push('containers');
+  read('containers');
+});

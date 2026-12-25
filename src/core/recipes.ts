@@ -3,7 +3,7 @@
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { openOrders, uncoveredOrders } from './orders.ts';
-import { consumeIngredients, CONTAINERS_ID, hasIngredients, PREP_PLACES, preparedPortions } from './stock.ts';
+import { consumeIngredients, CONTAINERS_ID, hasIngredients, PREP_PLACES, preparedPortions, type Batch } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { wareOf } from './wares.ts';
@@ -131,6 +131,36 @@ export function prepRejection(state: GameState, hero: CharacterState, dishId: st
   return hasIngredients(state.batches, [...reserved, ...Array.from({ length: portions }, () => dish.ingredients).flat()]) ? null : 'no-stock';
 }
 
+/** The dishes on the menu that can be cut ahead: those that begin at the board. */
+export function prepDishes({ menu }: Pick<GameState, 'menu'>): string[] {
+  return menu.filter(id => findDish(id)?.steps[0] === 'chop');
+}
+
+/**
+ * Takes the portions' ingredients out of these batches: what each cost, and the last day they keep,
+ * the next one and no longer than what went into them.
+ */
+function cutPortions(batches: Batch[], dishId: string, portions: number, day: number): { costsMinor: number[]; lastDay: number } {
+  const { ingredients } = findDish(dishId)!;
+  const before = batches.map(({ count }) => count);
+  const costsMinor = Array.from({ length: portions }, () => consumeIngredients(batches, ingredients)!);
+  const used = batches.filter(({ count }, index) => count < before[index]!);
+  return { costsMinor, lastDay: Math.min(day + 1, ...used.flatMap(({ expiresDay }) => expiresDay ?? [])) };
+}
+
+/**
+ * What the board can tell before Лев starts, changing nothing: why not, what the ingredients cost,
+ * and how long the containers would keep the portions. Judged without the task he has now.
+ */
+export function prepQuote(state: GameState, hero: CharacterState, dishId: string, portions: number): { rejection: PrepRejection | null; costMinor: number | null; lastDay: number | null } {
+  const judged = { ...hero, task: null };
+  const rejection = prepRejection({ ...state, characters: state.characters.map(other => other === hero ? judged : other) }, judged, dishId, portions);
+  const needed = Array.from({ length: portions }, () => findDish(dishId)!.ingredients).flat();
+  if (!hasIngredients(state.batches, needed)) return { rejection, costMinor: null, lastDay: null };
+  const { costsMinor, lastDay } = cutPortions(structuredClone(state.batches), dishId, portions, state.day);
+  return { rejection, costMinor: costsMinor.reduce((sum, cost) => sum + cost, 0), lastDay: state.items.includes(CONTAINERS_ID) ? lastDay : null };
+}
+
 /** Why the board has no dish for this hero to cut, or null. */
 export function chopRejection(state: GameState, hero: CharacterState): StartRejection | 'hands-full' | null {
   return startRejection(state, 'chop') ?? (hero.carrying ? 'hands-full' : null);
@@ -209,11 +239,7 @@ export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick:
  */
 export function finishPrep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
   if (!state.items.includes(CONTAINERS_ID)) return finishStep(state, hero, task, work);
-  const { ingredients } = findDish(task.dishId!)!;
-  const before = state.batches.map(({ count }) => count);
-  const costsMinor = Array.from({ length: task.portions! }, () => consumeIngredients(state.batches, ingredients)!);
-  const used = state.batches.filter(({ count }, index) => count < before[index]!);
-  state.preps.push({ id: `prep-${state.tick}`, dishId: task.dishId!, costsMinor, boosted: task.boosted, worked: work,
-    lastDay: Math.min(state.day + 1, ...used.flatMap(({ expiresDay }) => expiresDay ?? [])) });
+  const { costsMinor, lastDay } = cutPortions(state.batches, task.dishId!, task.portions!, state.day);
+  state.preps.push({ id: `prep-${state.tick}`, dishId: task.dishId!, costsMinor, boosted: task.boosted, worked: work, lastDay });
   return { type: 'DISH_PREPPED', characterId: hero.id, dishId: task.dishId!, portions: task.portions! };
 }

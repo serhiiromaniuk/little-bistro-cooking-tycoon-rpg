@@ -77,3 +77,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T28 graphics: check 30/60 FPS, motion and opaque controls on both phones; desktop browser tests only, no device check has been run.
 - T25 expiry: check the dates and the warning in «Запаси» and the «Прострочені продукти» card on both phones; inspected at 667×320 on desktop only.
 - T25: the four Italian dishes are told apart in the hands, on the pass and on a table, and a board with all 12 dishes is readable.
+- T25 prep: on both phones check that the board's chooser, the containers' list on the kitchen floor and «Є порція» on tickets are readable and cover no control; inspected at 667×320 on desktop only.
