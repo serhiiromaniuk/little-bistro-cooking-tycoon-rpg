@@ -203,7 +203,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
         const { name, accusative: object = name } = findDish(event.dishId)!;
-        setMessage(`${object} викинуто · −${event.costMinor / 100} ₴`);
+        setMessage(`${object} викинуто · −${String(event.costMinor / 100).replace('.', ',')} ₴`);
       }
       // Yesterday's news is not this morning's.
       else if (event.type === 'DAY_STARTED') { message = null; rejection = null; }

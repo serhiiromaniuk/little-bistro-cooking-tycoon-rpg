@@ -17,7 +17,7 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
   return <div className="hud" aria-label="Ігрова панель">
-    <div className="hud-top"><div className="hud-info">День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {cash / 100} ₴ · Рейтинг: {starsText(reputation)}</div><div>{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
+    <div className="hud-top"><div className="hud-info">День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {String(cash / 100).replace('.', ',')} ₴ · Рейтинг: {starsText(reputation)}</div><div>{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
     <div className="hud-bottom">{(['hero-1', 'hero-2'] as const).map((id, index) => {
       const hero = heroRoles[id];
       const ready = agree(hero, 'готова', 'готовий');

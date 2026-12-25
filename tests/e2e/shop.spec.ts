@@ -239,3 +239,42 @@ test('decorations show what they give, stay after a reload and are judged by the
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('decor.png') });
 });
+
+test('ten units of one product come 5% cheaper once D07 is learned', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  state.phase = 'night';
+  state.skills = ['D06'];
+  state.growth['hero-2'].sp = 1;
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Навички').tap();
+  await button(page, /^Копійка до копійки,/).tap();
+  await button(page, 'Вивчити').tap();
+  await expect.poll(async () => (await saved(page)).skills).toEqual(['D06', 'D07']);
+
+  await button(page, 'Запаси').tap();
+  const row = (name: string) => page.locator('.night-row', { has: button(page, `Більше: ${name}`) });
+  for (let n = 0; n < 9; n++) await button(page, 'Більше: Хліб').click();
+  for (let n = 0; n < 9; n++) await button(page, 'Більше: Яйця').click();
+  await expect(row('Яйця')).not.toContainText('замість');
+  await expect(page.getByText('Кошик: 225 ₴ · Залишиться: 675 ₴')).toBeVisible();
+  await button(page, 'Більше: Яйця').click();
+  await expect(row('Яйця')).toContainText('17,1 ₴ / шт. замість 18 ₴');
+  await expect(row('Хліб')).not.toContainText('замість');
+  await expect(page.getByText('Кошик: 234 ₴ · Знижка: 9 ₴ · Залишиться: 666 ₴')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('bulk.png') });
+
+  // A kopiyka amount in the till: ten waters at 0,95 ₴.
+  for (let n = 0; n < 10; n++) await button(page, 'Більше: Вода').click();
+  await expect(page.getByText('Кошик: 243,5 ₴ · Знижка: 9,5 ₴ · Залишиться: 656,5 ₴')).toBeVisible();
+  await button(page, 'Купити запаси').tap();
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(65_650);
+  await page.reload();
+  await resume(page);
+  await expect(page.getByText('Каса: 656,5 ₴')).toBeVisible();
+  expect((await saved(page)).batches.slice(-3).map(({ count, unitCostMinor }) => [count, unitCostMinor])).toEqual([[9, 700], [10, 1710], [10, 95]]);
+});

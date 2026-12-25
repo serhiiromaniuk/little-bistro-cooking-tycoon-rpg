@@ -230,6 +230,30 @@ describe('buying stock', () => {
     expect(consumeIngredients(state.batches, ['eggs'])).toBeNull();
   });
 
+  it('takes 5% off a D07 line of ten but not of nine, and keeps each batch at what it cost', () => {
+    const state = night();
+    state.skills = ['D06', 'D07'];
+    for (const batch of state.batches) if (batch.ingredientId === 'eggs') batch.count = 1;
+    expect(buy(state, [{ ingredientId: 'bread', count: 9 }, { ingredientId: 'eggs', count: 10 }]))
+      .toMatchObject({ accepted: true, events: [{ type: 'STOCK_BOUGHT', totalMinor: 6300 + 17_100 }] });
+    expect(state.cashMinor).toBe(90_000 - 23_400);
+    const restored = reload(state);
+    expect(restored.batches.slice(-2).map(({ count, unitCostMinor }) => [count, unitCostMinor])).toEqual([[9, 700], [10, 1710]]);
+    expect(consumeIngredients(restored.batches, ['eggs'])).toBe(1800);
+    expect(consumeIngredients(restored.batches, ['eggs'])).toBe(1710);
+  });
+
+  it('counts D07 by each purchase and affords a basket at its discounted price', () => {
+    const state = night();
+    state.skills = ['D06', 'D07'];
+    state.cashMinor = state.ledger.openingMinor = 17_100;
+    expect(buy(state, [{ ingredientId: 'eggs', count: 5 }]).accepted).toBe(true);
+    expect(state.batches.at(-1)!.unitCostMinor).toBe(1800);
+    state.cashMinor = state.ledger.openingMinor = 26_100;
+    expect(buy(state, [{ ingredientId: 'eggs', count: 10 }]).accepted).toBe(true);
+    expect(state.cashMinor).toBe(9000);
+  });
+
   const rejections: [string, BasketLine[]][] = [
     ['empty-basket', []],
     ['bad-basket', [{ ingredientId: 'eggs', count: 0 }]],

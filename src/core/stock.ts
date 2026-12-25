@@ -41,21 +41,29 @@ export type PurchaseRejection = 'wrong-phase' | 'empty-basket' | 'bad-basket' | 
 export interface PurchaseEvent { type: 'STOCK_BOUGHT'; totalMinor: number }
 
 export const MAX_LINE_COUNT = 99;
+/** From this many units on one line D07 takes 5% off each (TR §3.3 «D06 and D07»). */
+export const BULK_COUNT = 10;
+
+/** What one unit costs on a line of this many. Every list cost stays whole after the discount. */
+export function unitPrice(ingredientId: IngredientId, count: number, skills: readonly string[]): number {
+  const listMinor = ingredients.find(({ id }) => id === ingredientId)!.unitCostMinor;
+  return skills.includes('D07') && count >= BULK_COUNT ? listMinor * 95 / 100 : listMinor;
+}
 
 /** Buys the whole basket or nothing: a new batch at the end of the FIFO and a ledger entry per line. */
 export function buyStock(state: GameState, lines: readonly BasketLine[]): PurchaseEvent[] | PurchaseRejection {
   if (state.phase !== 'night') return 'wrong-phase';
   if (!lines.length) return 'empty-basket';
-  const priced = lines.map(({ ingredientId, count }) => ({ ingredientId, count, unitCostMinor: ingredients.find(({ id }) => id === ingredientId)?.unitCostMinor }));
   if (new Set(lines.map(line => line.ingredientId)).size !== lines.length ||
-      priced.some(({ count, unitCostMinor }) => unitCostMinor === undefined || !Number.isInteger(count) || count < 1 || count > MAX_LINE_COUNT)) return 'bad-basket';
-  const totalMinor = priced.reduce((sum, { count, unitCostMinor }) => sum + count * unitCostMinor!, 0);
+      lines.some(({ ingredientId, count }) => !ingredients.some(({ id }) => id === ingredientId) || !Number.isInteger(count) || count < 1 || count > MAX_LINE_COUNT)) return 'bad-basket';
+  const priced = lines.map(({ ingredientId, count }) => ({ ingredientId, count, unitCostMinor: unitPrice(ingredientId, count, state.skills) }));
+  const totalMinor = priced.reduce((sum, { count, unitCostMinor }) => sum + count * unitCostMinor, 0);
   if (totalMinor > state.cashMinor) return 'not-enough-money';
   for (const { ingredientId, count, unitCostMinor } of priced) {
     // The ledger entry's number makes the ID unique: days never repeat.
     const id = `buy-${state.day}-${state.ledger.entries.length + 1}`;
-    state.batches.push({ id, ingredientId, count, unitCostMinor: unitCostMinor! });
-    post(state, 'purchase', count * unitCostMinor!, id);
+    state.batches.push({ id, ingredientId, count, unitCostMinor });
+    post(state, 'purchase', count * unitCostMinor, id);
   }
   return [{ type: 'STOCK_BOUGHT', totalMinor }];
 }

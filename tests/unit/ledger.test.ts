@@ -28,6 +28,14 @@ it('posts waste without moving cash and rejects invalid or unaffordable entries'
   expect(state).toEqual(before);
 });
 
+it('books a D07 purchase at the discounted amount', () => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night', skills: ['D06', 'D07'] });
+  dispatch(state, createPauseController(), { type: 'BUY_STOCK', lines: [{ ingredientId: 'water', count: 10 }] });
+  expect(state.ledger.entries).toMatchObject([{ kind: 'purchase', amountMinor: 950 }]);
+  expect(state.cashMinor).toBe(state.ledger.openingMinor - 950);
+});
+
 /** A till that opened the day with this much. */
 function till(cashMinor: number) {
   const state = createGameState(1);

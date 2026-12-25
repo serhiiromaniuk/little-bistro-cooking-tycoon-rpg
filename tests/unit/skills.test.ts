@@ -111,3 +111,13 @@ it('takes D06 with no prerequisite and keeps it across a reload', () => {
   const saved = readSnapshot(createSnapshot(state, 1));
   expect(saved.ok && saved.snapshot.state.skills).toEqual(['D06']);
 });
+
+it('takes D07 only after D06 and keeps it across a reload', () => {
+  const state = createGameState(1); state.phase = 'night'; state.growth['hero-2'].sp = 2;
+  const learn = (skillId: string) => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId });
+  expect(learn('D07')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+  expect(learn('D06').accepted).toBe(true);
+  expect(learn('D07').accepted).toBe(true);
+  const saved = readSnapshot(createSnapshot(state, 1));
+  expect(saved.ok && saved.snapshot.state.skills).toEqual(['D06', 'D07']);
+});
