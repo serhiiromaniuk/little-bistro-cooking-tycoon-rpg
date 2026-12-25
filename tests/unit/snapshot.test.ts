@@ -3,11 +3,13 @@ import { step } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { drawInt } from '../../src/core/rng';
+import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, type SaveEnvelope } from '../../src/platform/snapshot';
 
 import v1Save from '../fixtures/save-v1.json';
 import v2Save from '../fixtures/save-v2.json';
+import v3Save from '../fixtures/save-v3.json';
 
 const savedAt = '2026-12-25T10:00:00.000Z';
 
@@ -45,10 +47,10 @@ function accepted(data: unknown): SaveEnvelope {
   return result.snapshot;
 }
 
-describe('save envelope v3', () => {
+describe('save envelope v4', () => {
   it('carries the versions, revision, UI date and state', () => {
     expect(createSnapshot(playedState(), 3, savedAt)).toStrictEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       contentVersion: 1,
       saveRevision: 3,
       savedAt,
@@ -140,8 +142,8 @@ describe('rejected saves', () => {
     expectRejected((data) => { data.state.characters[0].extra = 1; });
   });
 
-  const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null };
-  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null };
+  const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null };
+  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null };
   const uint32 = [-1, 2 ** 32, 1.5, NaN, '1', null];
   const count = [-1, 1.5, NaN, Infinity, 2 ** 53, '1', null];
   it.each<[string, unknown[]]>([
@@ -179,13 +181,13 @@ describe('rejected saves', () => {
     for (const value of [null, [], 'state']) expectRejected((data) => { data.state = value; });
   });
 
-  it.each([['schemaVersion', 4], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
+  it.each([['schemaVersion', 5], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
     expectRejected((data) => { data[field] = newer; }, 'unsupported-version');
     for (const value of [0, -1, 1.5, '1', null]) expectRejected((data) => { data[field] = value; });
   });
 
   it('reports a newer schema even when its fields differ', () => {
-    expect(readSnapshot({ schemaVersion: 4, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
+    expect(readSnapshot({ schemaVersion: 5, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
   });
 });
 
@@ -269,7 +271,7 @@ describe('view choice', () => {
     const data = JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
     const restored = accepted(data).state;
 
-    expect(data.schemaVersion).toBe(3);
+    expect(data.schemaVersion).toBe(4);
     expect(restored).toStrictEqual(state);
     expect(restored).toMatchObject({ view: 'overview', activeCharacterId: 'hero-2' });
     expect(restored.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
@@ -278,12 +280,111 @@ describe('view choice', () => {
   });
 });
 
+/** The stored heroes of an old save as the current schema holds them. */
+const withTasks = <T>(characters: T[]) => characters.map((hero) => ({ ...hero, task: null }));
+
+describe('saved tasks', () => {
+  /** hero-1 chops by hand with a stroke under way; hero-2 stands where a walk left them. */
+  function chopping(): { state: GameState; pause: ReturnType<typeof createPauseController> } {
+    const state = createGameState(1);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    while (state.characters[0]!.walk) step(state, pause);
+    for (let i = 0; i < 4; i += 1) step(state, pause);
+    dispatch(state, pause, { type: 'GESTURE_PROGRESS', characterId: 'hero-1' });
+    step(state, pause);
+    return { state, pause };
+  }
+
+  const stored = (state: GameState): any => JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
+
+  it('round trips mid-task and finishes on the same tick with one completion', () => {
+    const { state, pause } = chopping();
+    expect(state.characters[0]!.task).toEqual({ operationId: 'chop', stage: 'working', mode: 'manual', progress: 20, boostTicks: 5 });
+    const restored = accepted(stored(state)).state;
+    expect(restored).toStrictEqual(state);
+
+    const run = (game: GameState) => {
+      const events: TaskEvent[] = [];
+      const done: number[] = [];
+      for (let i = 0; i < 100; i += 1) {
+        step(game, pause, events);
+        if (events.length > done.length) done.push(game.tick);
+      }
+      return { events, done, game };
+    };
+    const whole = run(state);
+    expect(run(restored)).toEqual(whole);
+    expect(whole.events).toEqual([{ type: 'TASK_COMPLETED', characterId: 'hero-1', operationId: 'chop' }]);
+  });
+
+  it('round trips a task still on its way, keeping the station reserved', () => {
+    const state = createGameState(1);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    step(state, pause);
+
+    const restored = accepted(stored(state)).state;
+
+    expect(restored).toStrictEqual(state);
+    expect(dispatch(restored, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
+  });
+
+  it.each<[string, (data: any, first: any, second: any) => void]>([
+    ['no task field', (_, first) => delete first.task],
+    ['a missing field', (_, first) => delete first.task.boostTicks],
+    ['an extra field', (_, first) => { first.task.startedTick = 1; }],
+    ['an unknown operation', (_, first) => { first.task.operationId = 'juggle'; }],
+    ['an unknown stage', (_, first) => { first.task.stage = 'done'; }],
+    ['an unknown mode', (_, first) => { first.task.mode = 'auto'; }],
+    ['a finished task', (_, first) => { first.task.progress = 240; }],
+    ['negative progress', (_, first) => { first.task.progress = -1; }],
+    ['fractional progress', (_, first) => { first.task.progress = 1.5; }],
+    ['a stacked boost', (_, first) => { first.task.boostTicks = 7; }],
+    ['a boost on passive work', (_, first) => { first.task.mode = 'passive'; }],
+    ['work away from the station', (_, first) => { first.cell = { x: 2, y: 3 }; }],
+    ['walking with no walk', (_, first) => { Object.assign(first.task, { stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0 }); }],
+    ['work during a walk', (_, first) => { first.walk = { targetId: null, path: [{ x: 2, y: 2 }], stepTicks: 1 }; }],
+    ['manual work in overview', (data) => { data.state.view = 'overview'; }],
+    ['manual work by the other hero', (data) => { data.state.activeCharacterId = 'hero-2'; }],
+    ['two tasks on one station', (_, first, second) => {
+      Object.assign(second, { cell: first.cell, task: { ...first.task, mode: 'passive', boostTicks: 0 } });
+    }],
+    ['a walk to a station held by a task', (_, __, second) => {
+      second.cell = { x: 2, y: 2 };
+      second.walk = { targetId: 'cutting-board', path: [{ x: 2, y: 1 }], stepTicks: 0 };
+    }],
+  ])('rejects %s', (_, damage) => {
+    const data = stored(chopping().state);
+    damage(data, data.state.characters[0], data.state.characters[1]);
+    expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('migration from v3', () => {
+  it('gives no hero a task and keeps everything else', () => {
+    const original = structuredClone(v3Save);
+    const snapshot = accepted(freeze(structuredClone(v3Save)));
+
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 4, state: { ...original.state, characters: withTasks(original.state.characters) } });
+    expect(snapshot.state.view).toBe('overview');
+    expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['cutting-board', 'cash-desk']);
+    expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
+  });
+
+  it.each([1, 2, 3])('rejects a v%i save that already has tasks', (schemaVersion) => {
+    const source = [v1Save, v2Save, v3Save][schemaVersion - 1]!;
+    const characters = source.state.characters.map((hero) => ({ ...hero, task: null }));
+    expect(readSnapshot({ ...source, state: { ...source.state, characters } })).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
 describe('migration from v2', () => {
   it('opens focused and keeps both walks and the selected hero', () => {
     const original = structuredClone(v2Save);
     const snapshot = accepted(freeze(structuredClone(v2Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 3, state: { ...original.state, view: 'focus' } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 4, state: { ...original.state, view: 'focus', characters: withTasks(original.state.characters) } });
     expect(snapshot.state.activeCharacterId).toBe('hero-2');
     expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -302,7 +403,7 @@ describe('migration from v1', () => {
 
     expect(snapshot).toStrictEqual({
       ...original,
-      schemaVersion: 3,
+      schemaVersion: 4,
       state: { ...original.state, characters: createGameState(0).characters, view: 'focus' },
     });
     // The migrated snapshot is itself a valid current save.

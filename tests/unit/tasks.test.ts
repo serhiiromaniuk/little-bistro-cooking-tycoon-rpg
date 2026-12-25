@@ -1,0 +1,347 @@
+import { describe, expect, it } from 'vitest';
+import { step } from '../../src/core/clock';
+import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
+import { createGameState, type HeroId } from '../../src/core/state';
+import type { TaskEvent } from '../../src/core/tasks';
+
+/** A new game. hero-1 starts in the kitchen, two cells of walking from the cutting board. */
+function game() {
+  const state = createGameState(0);
+  const pause = createPauseController();
+  const events: (DomainEvent | TaskEvent)[] = [];
+  const send = (command: Command) => {
+    const before = structuredClone(state);
+    const result = dispatch(state, pause, command);
+    if (!result.accepted) expect(state).toEqual(before);
+    events.push(...result.events);
+    return result;
+  };
+  const tick = (count: number) => {
+    for (let i = 0; i < count; i += 1) step(state, pause, events as TaskEvent[]);
+  };
+  const hero = (id: HeroId = 'hero-1') => state.characters.find((character) => character.id === id)!;
+  const assign = (characterId: HeroId = 'hero-1') => send({ type: 'ASSIGN_TASK', characterId, operationId: 'chop' });
+  const stroke = (characterId: HeroId = 'hero-1') => send({ type: 'GESTURE_PROGRESS', characterId });
+  const select = (characterId: HeroId) => send({ type: 'SELECT_CHARACTER', characterId });
+  /** Ticks until the hero stands at the board with work ahead. */
+  const arrive = (id: HeroId = 'hero-1') => {
+    while (hero(id).task?.stage === 'walking') tick(1);
+    expect(hero(id).task).toMatchObject({ stage: 'working', progress: 0 });
+  };
+  const completions = () => events.filter(({ type }) => type === 'TASK_COMPLETED');
+  return { state, pause, events, send, tick, hero, assign, stroke, select, arrive, completions };
+}
+
+const walkTo = (targetId: string, characterId: HeroId = 'hero-1'): Command => ({ type: 'WALK', characterId, targetId });
+
+describe('assigning the chop', () => {
+  it('reserves the board, walks there and starts by hand on arrival', () => {
+    const { hero, assign, tick } = game();
+
+    expect(assign()).toEqual({ accepted: true, changed: true, events: [{ type: 'TASK_ASSIGNED', characterId: 'hero-1', operationId: 'chop' }] });
+    expect(hero().walk?.targetId).toBe('cutting-board');
+    expect(hero().task).toEqual({ operationId: 'chop', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0 });
+
+    tick(hero().walk!.path.length * 3);
+    expect(hero()).toMatchObject({ cell: { x: 2, y: 1 }, walk: null, task: { stage: 'working', mode: 'manual', progress: 0 } });
+    tick(1);
+    expect(hero().task!.progress).toBe(3);
+  });
+
+  it('starts at once when the hero already stands at the board', () => {
+    const { hero, send, tick, assign } = game();
+    send(walkTo('cutting-board'));
+    tick(30);
+
+    assign();
+
+    expect(hero()).toMatchObject({ walk: null, task: { stage: 'working', mode: 'manual' } });
+  });
+
+  it('takes over a walk already heading to the board', () => {
+    const { hero, send, tick, assign } = game();
+    send(walkTo('cutting-board'));
+    tick(4);
+    const walk = structuredClone(hero().walk);
+
+    expect(assign().accepted).toBe(true);
+
+    expect(hero().walk).toEqual(walk);
+    expect(hero().task!.stage).toBe('walking');
+  });
+
+  it('arrives passive for a hero who is not in front of the player', () => {
+    const { hero, assign, select, arrive } = game();
+    assign();
+    select('hero-2');
+
+    arrive();
+
+    expect(hero().task!.mode).toBe('passive');
+  });
+
+  it('rejects unknown heroes and operations, paused orders and a frozen phase', () => {
+    const { state, pause, send, assign } = game();
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-3', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'unknown-character' });
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'juggle' })).toMatchObject({ accepted: false, reason: 'unknown-operation' });
+    state.phase = 'evening';
+    expect(assign()).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    state.phase = 'service';
+    send({ type: 'PAUSE' });
+    for (const type of ['GESTURE_PROGRESS', 'SET_PASSIVE', 'CANCEL_TASK'] as const) {
+      expect(send({ type, characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'paused' });
+    }
+    expect(assign()).toMatchObject({ accepted: false, reason: 'paused' });
+    expect(pause.latched).toBe(true);
+  });
+
+  it('repeats nothing when the same hero is asked again', () => {
+    const { hero, assign, tick, arrive } = game();
+    assign();
+    expect(assign()).toEqual({ accepted: true, changed: false, events: [] });
+    arrive();
+    tick(10);
+
+    expect(assign()).toEqual({ accepted: true, changed: false, events: [] });
+    expect(hero().task!.progress).toBe(30);
+  });
+});
+
+describe('progress', () => {
+  it('finishes in exactly 80 passive ticks and completes once', () => {
+    const { hero, assign, send, tick, arrive, events, completions } = game();
+    assign();
+    arrive();
+    send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
+
+    tick(79);
+    expect(hero().task!.progress).toBe(237);
+    expect(completions()).toEqual([]);
+    tick(1);
+    expect(hero().task).toBeNull();
+    tick(100);
+    expect(completions()).toEqual([{ type: 'TASK_COMPLETED', characterId: 'hero-1', operationId: 'chop' }]);
+    expect(events.filter(({ type }) => type === 'TASK_ASSIGNED')).toHaveLength(1);
+  });
+
+  it('finishes in exactly 30 ticks with five spaced strokes', () => {
+    const { hero, assign, stroke, tick, arrive, completions } = game();
+    assign();
+    arrive();
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(stroke().accepted).toBe(true);
+      tick(5);
+      expect(hero().task).not.toBeNull();
+      tick(1);
+    }
+
+    expect(hero().task).toBeNull();
+    expect(completions()).toHaveLength(1);
+  });
+
+  it('does not stack strokes', () => {
+    const { hero, assign, stroke, tick, arrive } = game();
+    assign();
+    arrive();
+
+    expect(stroke().changed).toBe(true);
+    expect(stroke()).toEqual({ accepted: true, changed: false, events: [] });
+    tick(7);
+
+    expect(hero().task).toMatchObject({ progress: 6 * 8 + 3, boostTicks: 0 });
+  });
+
+  it('leaves exactly the remaining passive time after half by hand', () => {
+    const { hero, assign, stroke, send, tick, arrive, completions } = game();
+    assign();
+    arrive();
+    for (const ticks of [6, 6, 3]) {
+      stroke();
+      tick(ticks);
+    }
+    expect(hero().task).toMatchObject({ progress: 120, boostTicks: 3 });
+
+    send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
+
+    expect(hero().task).toMatchObject({ mode: 'passive', progress: 120, boostTicks: 0 });
+    tick(39);
+    expect(completions()).toEqual([]);
+    tick(1);
+    expect(completions()).toHaveLength(1);
+    expect(hero().task).toBeNull();
+  });
+
+  it('takes strokes only from a hero working by hand', () => {
+    const { assign, stroke, send, arrive } = game();
+    expect(stroke()).toMatchObject({ accepted: false, reason: 'no-task' });
+    assign();
+    expect(stroke()).toMatchObject({ accepted: false, reason: 'not-manual' });
+    arrive();
+    send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
+    expect(stroke()).toMatchObject({ accepted: false, reason: 'not-manual' });
+  });
+
+  it('stands still while paused and at the end of service', () => {
+    const { state, hero, assign, send, tick, arrive } = game();
+    assign();
+    arrive();
+    tick(2);
+    send({ type: 'PAUSE' });
+    tick(100);
+    expect(hero().task!.progress).toBe(6);
+    send({ type: 'RESUME' });
+
+    Object.assign(state, { phase: 'service', phaseStartTick: state.tick - 6000 });
+    tick(10);
+    expect(hero().task!.progress).toBe(6);
+    expect(send({ type: 'GESTURE_PROGRESS', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
+  });
+});
+
+describe('manual and passive', () => {
+  function working() {
+    const session = game();
+    session.assign();
+    session.arrive();
+    session.stroke();
+    return session;
+  }
+  const passive = { mode: 'passive', boostTicks: 0 };
+
+  it('hands over on a portrait switch and back on the return, keeping the progress', () => {
+    const { hero, select, tick } = working();
+    tick(2);
+
+    expect(select('hero-2').events).toEqual([
+      { type: 'CHARACTER_SELECTED', characterId: 'hero-2' },
+      { type: 'TASK_MODE_CHANGED', characterId: 'hero-1', mode: 'passive' },
+    ]);
+    expect(hero().task).toMatchObject({ ...passive, progress: 16 });
+    tick(2);
+    expect(select('hero-1').events).toContainEqual({ type: 'TASK_MODE_CHANGED', characterId: 'hero-1', mode: 'manual' });
+    expect(hero().task).toMatchObject({ mode: 'manual', progress: 22 });
+  });
+
+  it('is passive in overview and manual again in focus', () => {
+    const { hero, send } = working();
+
+    send({ type: 'TOGGLE_OVERVIEW' });
+    expect(hero().task).toMatchObject(passive);
+    send({ type: 'TOGGLE_OVERVIEW' });
+    expect(hero().task!.mode).toBe('manual');
+    send({ type: 'TOGGLE_OVERVIEW' });
+    send({ type: 'SELECT_CHARACTER', characterId: 'hero-1' });
+    expect(hero().task!.mode).toBe('manual');
+  });
+
+  it('stays passive after SET_PASSIVE until the hero taps the board again', () => {
+    const { hero, send, select, assign } = working();
+    send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
+
+    expect(select('hero-1').changed).toBe(false);
+    expect(hero().task).toMatchObject(passive);
+    expect(assign().events).toEqual([{ type: 'TASK_MODE_CHANGED', characterId: 'hero-1', mode: 'manual' }]);
+    expect(hero().task!.mode).toBe('manual');
+  });
+
+  it('does not let a tap in overview take the task by hand', () => {
+    const { hero, send, assign } = working();
+    send({ type: 'TOGGLE_OVERVIEW' });
+
+    expect(assign()).toEqual({ accepted: true, changed: false, events: [] });
+    expect(hero().task).toMatchObject(passive);
+  });
+});
+
+describe('station owner (Q06)', () => {
+  it('rejects a second hero until the task is cancelled', () => {
+    const { hero, assign, send, arrive } = game();
+    assign('hero-1');
+
+    expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(send(walkTo('cutting-board', 'hero-2'))).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    arrive();
+    expect(assign('hero-2')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(send(walkTo('cutting-board', 'hero-2'))).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(hero('hero-2')).toMatchObject({ walk: null, task: null });
+
+    expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' })).toEqual({
+      accepted: true, changed: true, events: [{ type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'chop' }],
+    });
+    expect(assign('hero-2').accepted).toBe(true);
+  });
+
+  it('counts another hero\'s plain walk to the board', () => {
+    const { send, assign } = game();
+    send(walkTo('cutting-board', 'hero-2'));
+
+    expect(assign('hero-1')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+  });
+
+  it('releases the board when the task is done', () => {
+    const { assign, tick, arrive } = game();
+    assign('hero-1');
+    arrive();
+    tick(80);
+
+    expect(assign('hero-2').accepted).toBe(true);
+  });
+});
+
+describe('ending a task early', () => {
+  it.each<[string, Command]>([
+    ['CANCEL_TASK', { type: 'CANCEL_TASK', characterId: 'hero-1' }],
+    ['CANCEL_WALK', { type: 'CANCEL_WALK', characterId: 'hero-1' }],
+  ])('%s on the way drops the task and finishes only the begun step', (_, command) => {
+    const { hero, assign, tick, send, completions } = game();
+    assign();
+    tick(1);
+
+    const result = send(command);
+
+    expect(result.events).toContainEqual({ type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'chop' });
+    expect(hero()).toMatchObject({ task: null, walk: { targetId: null } });
+    tick(100);
+    expect(hero().walk).toBeNull();
+    expect(completions()).toEqual([]);
+  });
+
+  it('replaces the task with a new order and loses its progress', () => {
+    const { hero, assign, tick, send, arrive } = game();
+    assign();
+    arrive();
+    tick(5);
+
+    expect(send(walkTo('stove')).events).toEqual([
+      { type: 'WALK_ORDERED', characterId: 'hero-1', targetId: 'stove' },
+      { type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'chop' },
+    ]);
+    expect(hero().task).toBeNull();
+    assign();
+    arrive();
+    expect(hero().task!.progress).toBe(0);
+  });
+
+  it('keeps the task when the new order is rejected or aims at the board itself', () => {
+    const { hero, assign, tick, send, arrive } = game();
+    send(walkTo('fridge', 'hero-2'));
+    assign();
+    arrive();
+    tick(5);
+
+    expect(send(walkTo('fridge')).accepted).toBe(false);
+    expect(send(walkTo('cutting-board'))).toEqual({ accepted: true, changed: false, events: [] });
+    expect(send({ type: 'CANCEL_WALK', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'not-walking' });
+    expect(hero().task!.progress).toBe(15);
+  });
+
+  it('reports no task to cancel or set aside', () => {
+    const { send } = game();
+    for (const type of ['CANCEL_TASK', 'SET_PASSIVE'] as const) {
+      expect(send({ type, characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'no-task' });
+    }
+  });
+});

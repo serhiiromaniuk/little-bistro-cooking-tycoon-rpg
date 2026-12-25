@@ -1,13 +1,20 @@
+import { findOperation } from '../content/operations.ts';
 import { canAdvance } from './clock.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
+import { assignTask, cancelTask, followFocus, setPassive, stroke, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
   | { type: 'TOGGLE_OVERVIEW' }
   | { type: 'WALK'; characterId: string; targetId: string }
   | { type: 'CANCEL_WALK'; characterId: string }
+  | { type: 'ASSIGN_TASK'; characterId: string; operationId: string }
+  /** One good stroke by the hero working by hand. */
+  | { type: 'GESTURE_PROGRESS'; characterId: string }
+  | { type: 'SET_PASSIVE'; characterId: string }
+  | { type: 'CANCEL_TASK'; characterId: string }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -17,7 +24,8 @@ export type DomainEvent =
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'PAUSED'; reason: 'manual' }
-  | { type: 'RESUMED' };
+  | { type: 'RESUMED' }
+  | TaskEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -29,7 +37,10 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection;
+  | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection;
+
+const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
+const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
@@ -48,12 +59,14 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
         state.view = 'focus';
         events.push({ type: 'VIEW_CHANGED', view: state.view });
       }
-      return { accepted: true, changed: events.length > 0, events };
+      // A repeated tap on the hero in front changes nothing, so a task left passive stays so.
+      if (events.length > 0) events.push(...followFocus(state));
+      return accepted(events);
     }
     case 'TOGGLE_OVERVIEW': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
       state.view = state.view === 'overview' ? 'focus' : 'overview';
-      return { accepted: true, changed: true, events: [{ type: 'VIEW_CHANGED', view: state.view }] };
+      return accepted([{ type: 'VIEW_CHANGED', view: state.view }, ...followFocus(state)]);
     }
     case 'WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
@@ -63,7 +76,14 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       const changed = orderWalk(state, character, command.targetId);
       if (typeof changed === 'string') return { accepted: false, reason: changed, changed: false, events: [] };
-      return { accepted: true, changed, events: changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [] };
+      const events: DomainEvent[] = changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [];
+      // An order to anywhere else replaces the task. Its walk has just been replaced above.
+      const { task } = character;
+      if (task && findOperation(task.operationId)!.stationId !== command.targetId) {
+        character.task = null;
+        events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
+      }
+      return accepted(events);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
@@ -71,7 +91,26 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       const targetId = cancelWalk(character);
       if (targetId === null) return { accepted: false, reason: 'not-walking', changed: false, events: [] };
-      return { accepted: true, changed: true, events: [{ type: 'WALK_CANCELLED', characterId: character.id, targetId }] };
+      const events: DomainEvent[] = [{ type: 'WALK_CANCELLED', characterId: character.id, targetId }];
+      // A task still on its way cannot go on without the walk.
+      if (character.task?.stage === 'walking') events.push(...cancelTask(character));
+      return accepted(events);
+    }
+    case 'ASSIGN_TASK':
+    case 'GESTURE_PROGRESS':
+    case 'SET_PASSIVE':
+    case 'CANCEL_TASK': {
+      if (isPaused(pause)) return rejected('paused');
+      // Releasing a station or letting go of it is fine when ticks are frozen; new work is not.
+      if ((command.type === 'ASSIGN_TASK' || command.type === 'GESTURE_PROGRESS') && !canAdvance(state)) return rejected('wrong-phase');
+      const character = state.characters.find(({ id }) => id === command.characterId);
+      if (!character) return rejected('unknown-character');
+      if (command.type !== 'ASSIGN_TASK' && !character.task) return rejected('no-task');
+      const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId)
+        : command.type === 'GESTURE_PROGRESS' ? stroke(character)
+          : command.type === 'SET_PASSIVE' ? setPassive(character)
+            : cancelTask(character);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'PAUSE': {
       const changed = addPauseReason(pause, 'manual');

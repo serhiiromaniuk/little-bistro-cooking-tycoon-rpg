@@ -75,6 +75,30 @@ describe('command dispatch', () => {
   });
 });
 
+describe('task commands', () => {
+  it('replays the same results and state from the same commands and ticks', () => {
+    function run() {
+      const state = createGameState(7);
+      const pause = createPauseController();
+      const log: unknown[] = [];
+      const commands: Command[] = [
+        { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' },
+        { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'chop' },
+        { type: 'GESTURE_PROGRESS', characterId: 'hero-1' },
+        { type: 'SET_PASSIVE', characterId: 'hero-1' },
+        { type: 'CANCEL_TASK', characterId: 'hero-2' },
+      ];
+      for (const command of commands) {
+        log.push(dispatch(state, pause, command));
+        for (let i = 0; i < 4; i += 1) step(state, pause, log as never[]);
+      }
+      return { state, log };
+    }
+
+    expect(run()).toEqual(run());
+  });
+});
+
 describe('view choice', () => {
   function walking() {
     const state = createGameState(0);

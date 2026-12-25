@@ -17,11 +17,27 @@ export interface Walk {
   stepTicks: number;
 }
 
+export type TaskStage = 'walking' | 'working';
+export type TaskMode = 'manual' | 'passive';
+
+export interface TaskState {
+  /** Operation in the content; it names the station this hero holds. */
+  operationId: string;
+  stage: TaskStage;
+  /** Manual only while this hero works in front of the player. */
+  mode: TaskMode;
+  /** Work units done. A finished task is removed, so this stays below the operation's work. */
+  progress: number;
+  /** Ticks left of the last good stroke. */
+  boostTicks: number;
+}
+
 export interface CharacterState {
   id: HeroId;
   /** The last cell reached. */
   cell: Cell;
   walk: Walk | null;
+  task: TaskState | null;
 }
 
 export interface GameState {
@@ -57,7 +73,7 @@ export function createGameState(seed: number): GameState {
     phaseStartTick: 0,
     activeCharacterId: 'hero-1',
     view: 'focus',
-    characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null })),
+    characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null })),
   };
 }
 

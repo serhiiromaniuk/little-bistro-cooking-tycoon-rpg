@@ -103,10 +103,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (!foreign) send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
     },
     switchPrompt: () => foreignZone,
-    heroes: () => state.characters.map(({ id, cell, walk }) => {
+    heroes: () => state.characters.map(({ id, cell, walk, task }) => {
       const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
       const next = walk?.path[0] ?? cell;
-      return { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, foot: { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction } };
+      return { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, foot: { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction } };
     }),
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),

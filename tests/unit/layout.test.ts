@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { validateLayout } from '../../scripts/validate-content';
+import { validateLayout, validateOperations } from '../../scripts/validate-content';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
+import { operations, type Operation } from '../../src/content/operations';
 
 function withStove(change: Partial<LayoutEntry>): Layout {
   return { ...startLayout, entries: startLayout.entries.map((entry) => (entry.id === 'stove' ? { ...entry, ...change } : entry)) };
@@ -43,5 +44,28 @@ describe('layout validator', () => {
     ['an anchor on its own station', { anchors: [{ x: 3, y: 0 }] }, 'anchor 3,0 is on stove'],
   ])('rejects %s', (_rule, change, message) => {
     expect(validateLayout(withStove(change))).toEqual([expect.stringContaining(message)]);
+  });
+});
+
+describe('operation validator', () => {
+  const chop = operations[0]!;
+
+  it('passes the content', () => {
+    expect(validateOperations(operations, startLayout)).toEqual([]);
+  });
+
+  it.each<[string, Partial<Operation>, string]>([
+    ['an unknown station', { stationId: 'piano' }, 'chop: unknown station piano'],
+    ['no work', { work: 0 }, 'chop: work must be a positive integer'],
+    ['a fractional rate', { passiveRate: 1.5 }, 'chop: passiveRate must be a positive integer'],
+    ['a negative boost rate', { boostRate: -8, passiveRate: -9 }, 'chop: boostRate must be a positive integer'],
+    ['no boost', { boostTicks: 0 }, 'chop: boostTicks must be a positive integer'],
+    ['a stroke that slows work', { boostRate: 2 }, 'chop: boostRate is below passiveRate'],
+  ])('rejects %s', (_rule, change, message) => {
+    expect(validateOperations([{ ...chop, ...change }], startLayout)).toContain(message);
+  });
+
+  it('rejects a repeated ID', () => {
+    expect(validateOperations([chop, chop], startLayout)).toEqual(['chop: duplicate ID']);
   });
 });

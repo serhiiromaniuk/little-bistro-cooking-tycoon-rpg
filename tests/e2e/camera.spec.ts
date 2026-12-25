@@ -107,8 +107,8 @@ function longWalks() {
   const state = createGameState(0);
   state.view = 'overview';
   state.characters = [
-    { id: 'hero-1', cell: { x: 4, y: 2 }, walk: { targetId: 'counter', stepTicks: 0, path: route('4,3 4,4 4,5 4,6 4,7 3,7 3,6 3,5 3,4 2,4 2,5 2,6 2,7 1,7 1,6 1,5 1,4') } },
-    { id: 'hero-2', cell: { x: 10, y: 5 }, walk: { targetId: 'pass', stepTicks: 0, path: route('10,4 10,3 10,2 10,1 9,1 9,2 9,3 9,4 9,5 9,6 9,7 8,7 8,6 7,6 7,5 7,4 7,3 7,2 6,2') } },
+    { id: 'hero-1', cell: { x: 4, y: 2 }, walk: { targetId: 'counter', stepTicks: 0, path: route('4,3 4,4 4,5 4,6 4,7 3,7 3,6 3,5 3,4 2,4 2,5 2,6 2,7 1,7 1,6 1,5 1,4') }, task: null },
+    { id: 'hero-2', cell: { x: 10, y: 5 }, walk: { targetId: 'pass', stepTicks: 0, path: route('10,4 10,3 10,2 10,1 9,1 9,2 9,3 9,4 9,5 9,6 9,7 8,7 8,6 7,6 7,5 7,4 7,3 7,2 6,2') }, task: null },
   ];
   return state;
 }

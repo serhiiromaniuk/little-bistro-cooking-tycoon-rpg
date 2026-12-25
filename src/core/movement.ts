@@ -1,6 +1,8 @@
 // Hero walks and target reservations (TR §3.3). A walk is plain saved data that ticks advance.
-// A hero's walk is its reservation, so arrival and cancel release it. Heroes do not block each other.
+// A hero's walk and task are its reservations, so ending them releases the target. Heroes do not
+// block each other.
 import { startLayout } from '../content/layout.ts';
+import { findOperation } from '../content/operations.ts';
 import { createPaths } from './paths.ts';
 import type { CharacterState, GameState } from './state.ts';
 
@@ -18,8 +20,11 @@ export type WalkRejection = 'unknown-target' | 'target-reserved' | 'already-walk
  */
 export function orderWalk(state: GameState, character: CharacterState, targetId: string): boolean | WalkRejection {
   if (!startLayout.entries.some(({ id }) => id === targetId)) return 'unknown-target';
-  const owner = state.characters.find(({ walk }) => walk?.targetId === targetId);
-  if (owner) return owner === character ? 'already-walking' : 'target-reserved';
+  const owner = state.characters.find(({ walk, task }) =>
+    walk?.targetId === targetId || (task !== null && findOperation(task.operationId)?.stationId === targetId));
+  if (owner && owner !== character) return 'target-reserved';
+  // A hero who owns the target without walking there is already at work on it.
+  if (owner) return character.walk?.targetId === targetId ? 'already-walking' : false;
   const begun = character.walk && character.walk.stepTicks > 0 ? character.walk : null;
   const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId);
   if (!route) return 'unreachable';

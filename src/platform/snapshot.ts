@@ -1,10 +1,11 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { startLayout, type Cell } from '../content/layout.ts';
+import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
-import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type View, type Walk } from '../core/state.ts';
+import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice. Versions 1 and 2 are migrated on read. */
-export const SCHEMA_VERSION = 3;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 4;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -88,17 +89,40 @@ function readWalk(value: unknown, from: Cell): Walk | null {
   return { targetId: entry.id, path, stepTicks };
 }
 
+const isAnchor = (entryId: string, { x, y }: Cell) =>
+  startLayout.entries.find(({ id }) => id === entryId)?.anchors.some((anchor) => anchor.x === x && anchor.y === y) ?? false;
+
+/** A task that fits the hero: on the way there with a walk to its station, or standing at it. */
+function readTask(value: unknown, cell: Cell, walk: Walk | null): TaskState | null {
+  if (!isRecord(value, ['operationId', 'stage', 'mode', 'progress', 'boostTicks'])) return null;
+  const { operationId, stage, mode, progress, boostTicks } = value;
+  const operation = typeof operationId === 'string' ? findOperation(operationId) : undefined;
+  if (!operation || (mode !== 'manual' && mode !== 'passive')) return null;
+  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks)) return null;
+  if (mode === 'passive' && boostTicks > 0) return null;
+  if (stage === 'walking') {
+    if (walk?.targetId !== operation.stationId || mode !== 'passive' || progress > 0) return null;
+  } else if (stage !== 'working' || walk || !isAnchor(operation.stationId, cell)) {
+    return null;
+  }
+  return { operationId: operation.id, stage, mode, progress, boostTicks };
+}
+
 /** Version 1 stored only the ID, so its heroes start from their starting cells. */
 function readHero(value: unknown, schemaVersion: number): CharacterState | null {
   if (schemaVersion === 1) {
-    return isRecord(value, ['id']) && isHeroId(value.id) ? { id: value.id, cell: { ...heroStartCells[value.id] }, walk: null } : null;
+    return isRecord(value, ['id']) && isHeroId(value.id) ? { id: value.id, cell: { ...heroStartCells[value.id] }, walk: null, task: null } : null;
   }
-  if (!isRecord(value, ['id', 'cell', 'walk']) || !isHeroId(value.id)) return null;
+  // Versions 2 and 3 had no tasks.
+  const keys = ['id', 'cell', 'walk'] as const;
+  if (!isRecord(value, schemaVersion < 4 ? keys : [...keys, 'task']) || !isHeroId(value.id)) return null;
   const cell = readCell(value.cell);
   if (!cell) return null;
-  if (value.walk === null) return { id: value.id, cell, walk: null };
-  const walk = readWalk(value.walk, cell);
-  return walk && { id: value.id, cell, walk };
+  const walk = value.walk === null ? null : readWalk(value.walk, cell);
+  if (value.walk !== null && !walk) return null;
+  if (schemaVersion < 4 || value.task === null) return { id: value.id, cell, walk, task: null };
+  const task = readTask(value.task, cell, walk);
+  return task && { id: value.id, cell, walk, task };
 }
 
 function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | null {
@@ -107,8 +131,9 @@ function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | n
   const heroes = Array.from(value, (item) => readHero(item, schemaVersion)).filter((hero) => hero !== null);
   // Two heroes that include both IDs cannot hold a duplicate.
   if (!heroIds.every((id) => heroes.some((hero) => hero.id === id))) return null;
-  // A target has one owner (Q06).
-  const targets = heroes.flatMap((hero) => hero.walk?.targetId ?? []);
+  // A target has one owner, whether by walk or by task (Q06).
+  const targets = heroes.flatMap(({ walk, task }) =>
+    [...new Set([walk?.targetId ?? [], task ? findOperation(task.operationId)!.stationId : []].flat())]);
   return new Set(targets).size === targets.length ? heroes : null;
 }
 
@@ -125,6 +150,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
   const heroes = readHeroes(characters, schemaVersion);
   if (!heroes || !isHeroId(activeCharacterId)) return null;
+  // Only the hero in front of the player works by hand.
+  if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
   return {
     seed,
     rngState,

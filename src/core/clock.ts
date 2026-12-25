@@ -1,6 +1,7 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
 import { advanceWalks } from './movement.ts';
 import { isPaused, type PauseController } from './pause.ts';
+import { advanceTasks, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
 
 export const TICK_MS = 100;
@@ -34,8 +35,11 @@ export function canAdvance(state: GameState): boolean {
   return isTimedPhase(state.phase) && (state.phase !== 'service' || state.tick - state.phaseStartTick < SERVICE_TICKS);
 }
 
-/** Advances one tick in a timed phase unless paused. Evening and night stay frozen. */
-export function step(state: GameState, pause: PauseController): boolean {
+/**
+ * Advances one tick in a timed phase unless paused. Evening and night stay frozen.
+ * What happened during the tick is added to `events`.
+ */
+export function step(state: GameState, pause: PauseController, events: TaskEvent[] = []): boolean {
   if (isPaused(pause) || !canAdvance(state)) return false;
   // Older saves may have stopped at the former morning boundary.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
@@ -44,6 +48,7 @@ export function step(state: GameState, pause: PauseController): boolean {
   }
   state.tick += 1;
   advanceWalks(state);
+  advanceTasks(state, events);
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
     state.phaseStartTick = state.tick;
     state.phase = 'service';

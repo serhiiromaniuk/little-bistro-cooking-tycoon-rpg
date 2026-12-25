@@ -46,7 +46,7 @@ test('a quota fault freezes the game without touching the save, and retry writes
   const kept = await savedSlots(page);
   expect(kept.primary!.state.tick).toBeLessThan(frozen.tick);
   await page.screenshot({ path: test.info().outputPath('save-failed.png') });
-  expect(await exportedSave(page)).toMatchObject({ schemaVersion: 3, saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
+  expect(await exportedSave(page)).toMatchObject({ schemaVersion: 4, saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
 
   await button(page, 'Спробувати ще раз').tap();
   await expect(button(page, 'Спробувати ще раз')).toBeEnabled();

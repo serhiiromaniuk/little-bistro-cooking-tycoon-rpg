@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
+import { operations, type Operation } from '../src/content/operations.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -48,12 +49,29 @@ export function validateLayout(layout: Layout): string[] {
   return errors;
 }
 
+export function validateOperations(list: readonly Operation[], layout: Layout): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const operation of list) {
+    const { id, stationId } = operation;
+    if (ids.has(id)) errors.push(`${id}: duplicate ID`);
+    ids.add(id);
+    if (!layout.entries.some((entry) => entry.id === stationId)) errors.push(`${id}: unknown station ${stationId}`);
+    for (const field of ['work', 'passiveRate', 'boostRate', 'boostTicks'] as const) {
+      if (!Number.isInteger(operation[field]) || operation[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
+    }
+    // A good stroke never slows the work.
+    if (operation.boostRate < operation.passiveRate) errors.push(`${id}: boostRate is below passiveRate`);
+  }
+  return errors;
+}
+
 if (import.meta.main) {
-  const errors = validateLayout(startLayout);
+  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}.`);
   }
 }

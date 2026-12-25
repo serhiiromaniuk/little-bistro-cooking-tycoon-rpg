@@ -1,0 +1,97 @@
+// Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
+// until it ends, and ticks advance its progress.
+import { findOperation } from '../content/operations.ts';
+import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
+import type { CharacterState, GameState, HeroId, TaskMode } from './state.ts';
+
+export type TaskEvent =
+  | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
+  | { type: 'TASK_CANCELLED'; characterId: HeroId; operationId: string }
+  | { type: 'TASK_MODE_CHANGED'; characterId: HeroId; mode: TaskMode }
+  | { type: 'TASK_BOOSTED'; characterId: HeroId }
+  | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
+
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection;
+
+/** Only the active hero in focus view can work by hand, so there is at most one manual task. */
+function handsOn(state: GameState, character: CharacterState): boolean {
+  return state.view === 'focus' && state.activeCharacterId === character.id;
+}
+
+/** Changes a working task's mode. Leaving manual drops the boost and keeps the progress. */
+function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
+  const { task } = character;
+  if (!task || task.stage !== 'working' || task.mode === mode) return [];
+  task.mode = mode;
+  task.boostTicks = 0;
+  return [{ type: 'TASK_MODE_CHANGED', characterId: character.id, mode }];
+}
+
+/**
+ * Gives a hero the operation: reserves its station and sends the hero there, replacing any other
+ * walk or task. Asking again for the task the hero already has takes it back into their hands.
+ */
+export function assignTask(state: GameState, character: CharacterState, operationId: string): TaskEvent[] | TaskRejection {
+  const operation = findOperation(operationId);
+  if (!operation) return 'unknown-operation';
+  if (character.task?.operationId === operationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  // A hero already walking to the station keeps that walk.
+  if (character.walk?.targetId !== operation.stationId) {
+    const ordered = orderWalk(state, character, operation.stationId);
+    if (typeof ordered === 'string') return ordered;
+  }
+  const working = !character.walk;
+  const mode = working && handsOn(state, character) ? 'manual' : 'passive';
+  character.task = { operationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0 };
+  return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
+}
+
+/** Drops the task and its progress, which releases the station. A begun step is still finished. */
+export function cancelTask(character: CharacterState): TaskEvent[] {
+  const { task } = character;
+  if (!task) return [];
+  if (task.stage === 'walking') cancelWalk(character);
+  character.task = null;
+  return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId }];
+}
+
+export function setPassive(character: CharacterState): TaskEvent[] {
+  return setMode(character, 'passive');
+}
+
+/** One good stroke. Returns 'not-manual' unless the hero is at work by hand. */
+export function stroke(character: CharacterState): TaskEvent[] | TaskRejection {
+  const { task } = character;
+  if (!task) return 'no-task';
+  if (task.stage !== 'working' || task.mode !== 'manual') return 'not-manual';
+  const { boostTicks } = findOperation(task.operationId)!;
+  if (task.boostTicks === boostTicks) return [];
+  task.boostTicks = boostTicks;
+  return [{ type: 'TASK_BOOSTED', characterId: character.id }];
+}
+
+/** Call after the active hero or the view changed: hands move to whoever is now in front of the player. */
+export function followFocus(state: GameState): TaskEvent[] {
+  return state.characters.flatMap((character) => setMode(character, handsOn(state, character) ? 'manual' : 'passive'));
+}
+
+/** Runs after the walks of a tick. Work starts on the tick after arrival. */
+export function advanceTasks(state: GameState, events: TaskEvent[]): void {
+  for (const character of state.characters) {
+    const { task } = character;
+    if (!task) continue;
+    if (task.stage === 'walking') {
+      if (character.walk) continue;
+      task.stage = 'working';
+      if (handsOn(state, character)) events.push(...setMode(character, 'manual'));
+      continue;
+    }
+    const { work, passiveRate, boostRate } = findOperation(task.operationId)!;
+    const boosted = task.boostTicks > 0;
+    if (boosted) task.boostTicks -= 1;
+    task.progress = Math.min(work, task.progress + (boosted ? boostRate : passiveRate));
+    if (task.progress < work) continue;
+    character.task = null;
+    events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
+  }
+}
