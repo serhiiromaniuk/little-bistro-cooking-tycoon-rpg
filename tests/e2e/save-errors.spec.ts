@@ -1,27 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
-
-type Saved = { saveRevision: number; state: { tick: number } } | undefined;
+import { expect, savedSlots, test } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-
-/** Both stored slots. Call only once the app has opened its database. */
-const savedSlots = (page: Page) => page.evaluate(() => new Promise<{ primary: Saved; backup: Saved }>((resolve, reject) => {
-  const open = indexedDB.open('little-bistro-save');
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    const store = open.result.transaction('slots').objectStore('slots');
-    const primary = store.get('primary');
-    const backup = store.get('backup');
-    store.transaction.onerror = () => reject(store.transaction.error);
-    store.transaction.oncomplete = () => {
-      open.result.close();
-      resolve({ primary: primary.result?.value, backup: backup.result?.value });
-    };
-  };
-}));
 
 /**
  * While `sessionStorage['quota']` is set, writing the primary slot fails as a full disk does.

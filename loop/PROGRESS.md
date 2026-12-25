@@ -23,7 +23,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Handle unavailable storage on title read in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Block normal play, show an error and retry the read. Done when: an unavailable database cannot be mistaken for an empty slot and retry restores an existing save.
   - [x] [worker] Handle failed writes in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume until retry succeeds, show «Не вдалося зберегти» with JSON export. Done when: quota fault proves no silent overwrite and retry preserves the frozen state, including a failed final write.
   - [x] [worker] Handle corrupt slots and stale revisions in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Offer reload/export on conflict and explicit restart for unreadable saves. Done when: two tabs and both-invalid fixtures prove no silent overwrite or reset.
-  - [ ] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
+  - [x] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
 - [ ] T07 Isometric projection
   - [ ] [worker] Build a cached four-neighbor BFS over free cells of startLayout with stable tie order and a reachable anchor on the actor's side of the pass. Files: src/core/paths.ts, tests/unit/paths.test.ts. Done when: both zones reach their anchors, paths avoid every footprint, equal routes repeat, and disconnected targets fail cleanly.
   - [ ] [worker] Give both heroes saved starting cells and tick-based walks. Add typed walk and cancel commands with exclusive target reservations, atomic redirection and release on arrival or cancel. Files: src/core/{state,commands,clock,movement}.ts, src/platform/snapshot.ts, tests/unit/{clock,movement,snapshot}.test.ts. Done when: Q06 tests reject a second claimant and duplicate taps, allow crossing, and prove a validated mid-walk round trip reaches the same cell with the same timing. Migrate v1 saves to the new schema with a fixture.
@@ -75,6 +75,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T08: check safe areas, rotation, touch and browser chrome on both phones; no physical device test has been run. Also tap «Грати» on each: Pixel Chrome should go fullscreen and landscape with no note; iPhone Safari should show the Home Screen note (none when opened from the Home Screen); leave fullscreen and confirm the game still takes taps.
 - T09: after wiring, verify Q02/Q27 on both phones with a 5 min interruption and 20 lock cycles. Check frozen tick, draws and explicit resume. Also: notification shade, app switcher, Safari back/forward (BFCache), leaving fullscreen and turning the phone 180° each pause and «Продовжити» works after each; starting with «Грати» (upright too) shows no pause. Also tap «Пауза» and «Продовжити» on both: the static frame stays on screen, stations ignore taps while paused, and «Назад» then «Продовжити» works.
 - T06: on both phones (also from the Home Screen app), check that «Експорт JSON» on the «Не вдалося зберегти» screen saves a readable file. A full disk is hard to force on a phone; the screen is covered by injected faults in desktop Chromium and WebKit only.
+- T06: Q11/Q12 on both phones: follow `docs/Device_Testing.md` §7 (reload, fast leave/re-entry, closing the browser after a save, 3 forced restarts between autosaves; iPhone also from the Home Screen app) and fill in its table. Covered so far only by Playwright Chromium and WebKit on the desktop.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -83,6 +84,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T06 conflict screens offer export/reload; unreadable slots require a confirmed transactional restart.
-- The next T06 slice exercises IndexedDB recovery and lifecycle behavior across browsers.
+- All T06 slices are ticked; the parent is for the planner. Next unticked slice: T07 BFS paths (`src/core/paths.ts`).
+- `tests/e2e/save.spec.ts` covers reload, leave/re-entry, backup recovery and timed runs on real IndexedDB; no product code changed.
+- `savedSlots(page)` now lives in `tests/e2e/fixtures.ts`.
 - Renderer remains provisional; phone checks and postponed sound are listed above.

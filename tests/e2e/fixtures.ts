@@ -49,4 +49,24 @@ export async function startNewGame(page: Page) {
   await page.getByRole('button', { name: 'Почати заново' }).tap();
 }
 
+type Saved = { saveRevision: number; state: { tick: number } } | undefined;
+
+/** Both stored slots. Call only once the app has opened its database. */
+export function savedSlots(page: Page) {
+  return page.evaluate(() => new Promise<{ primary: Saved; backup: Saved }>((resolve, reject) => {
+    const open = indexedDB.open('little-bistro-save');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const store = open.result.transaction('slots').objectStore('slots');
+      const primary = store.get('primary');
+      const backup = store.get('backup');
+      store.transaction.onerror = () => reject(store.transaction.error);
+      store.transaction.oncomplete = () => {
+        open.result.close();
+        resolve({ primary: primary.result?.value, backup: backup.result?.value });
+      };
+    };
+  }));
+}
+
 export { expect };
