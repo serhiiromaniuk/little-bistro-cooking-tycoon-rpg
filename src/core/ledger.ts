@@ -54,6 +54,8 @@ export function closeBooks(state: GameState): BooksEvent[] {
   const first = state.ledger.entries.length;
   if (state.stations.stove) writeOff(state, state.stations.stove.food);
   state.stations.stove = null;
+  if (state.stations.stove2) writeOff(state, state.stations.stove2.food);
+  if (state.stations.stove2 !== undefined) state.stations.stove2 = null;
   for (const hero of state.characters) {
     if (!hero.carrying) continue;
     writeOff(state, hero.carrying);

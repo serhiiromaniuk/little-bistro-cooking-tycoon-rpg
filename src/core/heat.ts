@@ -8,6 +8,7 @@ import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
 
 /** Layout entry of the stove; a walk to it is the order to use it. */
 export const STOVE_ID = 'stove';
+export type StoveSlot = 'stove' | 'stove2';
 
 /** GDD §5: doneness is 100 while ready and falls to 40 at the edge of burning, where tea stays. */
 const DONENESS_LOST = 60;
@@ -55,8 +56,8 @@ export function stoveSign(pan: Pan, tick: number, skills: readonly string[] = []
 const holdsRaw = ({ carrying }: CharacterState) => carrying !== null && nextStep(carrying) === 'heat';
 
 /** Why a hero can do nothing at the stove now, or null. */
-export function stoveRejection(state: GameState, cook: CharacterState): HeatRejection | null {
-  const pan = state.stations.stove;
+export function stoveRejection(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatRejection | null {
+  const pan = state.stations[slot];
   if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
   const { stage } = heatOf(pan, state.tick, state.skills);
   if (stage === 'heating') return 'not-ready';
@@ -68,8 +69,8 @@ export function stoveRejection(state: GameState, cook: CharacterState): HeatReje
  * first uncovered order that starts here, take the dish into empty hands, or throw a burnt one away.
  * Call only when `stoveRejection` is null.
  */
-export function useStove(state: GameState, cook: CharacterState): HeatEvent[] {
-  const pan = state.stations.stove;
+export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatEvent[] {
+  const pan = state.stations[slot];
   const characterId = cook.id;
   if (!pan) {
     let food: Food;
@@ -77,11 +78,11 @@ export function useStove(state: GameState, cook: CharacterState): HeatEvent[] {
       food = cook.carrying!;
       cook.carrying = null;
     } else food = startFood(state, firstWanted(state, 'heat')!);
-    state.stations.stove = { food, startTick: state.tick };
+    state.stations[slot] = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }
   const { doneness } = heatOf(pan, state.tick, state.skills);
-  state.stations.stove = null;
+  state.stations[slot] = null;
   const { food } = pan;
   const { dishId } = food;
   if (doneness === null) {

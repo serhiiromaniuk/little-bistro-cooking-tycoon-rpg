@@ -85,6 +85,8 @@ export interface Pan {
 
 export interface Stations {
   stove: Pan | null;
+  /** Independent pan reserved for the second burner. */
+  stove2?: Pan | null;
 }
 
 /** Wares not in use. The others are under plated food, with a guest or on a table. */

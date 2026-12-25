@@ -90,3 +90,15 @@ it('ends the day of GDD §10, without its wages, with 1200 ₴ in the till', () 
   expect(['sale', 'cogs', 'waste', 'upkeep', 'purchase', 'equipment'].map(sum)).toEqual([90_000, 26_000, 3000, 10_000, 20_000, 25_000]);
   expect(state.cashMinor).toBe(120_000);
 });
+
+it('writes off both independent pans once at closing', () => {
+  const state = createGameState(1);
+  state.stations.stove = pan(0);
+  state.stations.stove2 = pan(0);
+  closeBooks(state);
+  expect(state.ledger.entries.filter(entry => entry.kind === 'waste')).toHaveLength(2);
+  expect(state.stations.stove).toBeNull();
+  expect(state.stations.stove2).toBeNull();
+  closeBooks(state);
+  expect(state.ledger.entries.filter(entry => entry.kind === 'waste')).toHaveLength(2);
+});

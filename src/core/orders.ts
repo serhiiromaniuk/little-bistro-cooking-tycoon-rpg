@@ -56,15 +56,18 @@ const startAt: Record<Step, string> = { chop: 'Нарізати на дошці'
  * food is none. A new dish being worked on counts as food, the least advanced.
  */
 function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare: string[] } {
-  const pan = state.stations.stove;
-  const stage = pan && heatOf(pan, state.tick, state.skills).stage;
+  const pans = [state.stations.stove, state.stations.stove2].flatMap(pan => {
+    if (!pan) return [];
+    const stage = heatOf(pan, state.tick, state.skills).stage;
+    return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
+  });
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
   const food: ({ dishId: string } & Covered)[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
     // Plated, or off the stove.
     ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Подати гостю' }]
       : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Викласти на стійці' }] : []),
-    ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }] : []),
+    ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...held.flatMap(food => isPlated(food) || food.doneness !== null ? []
       : [{ dishId: food.dishId, at: 'cooking' as const, next: nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),

@@ -189,3 +189,23 @@ describe('using the stove', () => {
     expect(dishEvents()).toEqual([loaded]);
   });
 });
+
+it('keeps two core pan timers and ticket coverage independent', async () => {
+  const { useStove, stoveRejection } = await import('../../src/core/heat');
+  const { uncoveredOrders } = await import('../../src/core/orders');
+  const state = awaitEggs(createGameState(0), 2);
+  const cook = state.characters[0]!;
+  expect(stoveRejection(state, cook)).toBeNull();
+  useStove(state, cook);
+  state.tick = 50;
+  expect(stoveRejection(state, cook, 'stove2')).toBeNull();
+  useStove(state, cook, 'stove2');
+  expect(uncoveredOrders(state)).toHaveLength(0);
+  state.tick = 120;
+  expect(heatOf(state.stations.stove!, state.tick).stage).toBe('ready');
+  expect(heatOf(state.stations.stove2!, state.tick).stage).toBe('heating');
+  useStove(state, cook);
+  expect(state.stations.stove).toBeNull();
+  expect(state.stations.stove2).not.toBeNull();
+  expect(cook.carrying?.dishId).toBe('fried-eggs');
+});
