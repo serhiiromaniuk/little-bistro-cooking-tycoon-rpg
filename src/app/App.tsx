@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react';
+import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
 
 let previousDestruction: Promise<void> = Promise.resolve();
@@ -21,7 +22,7 @@ function GameScreen({ leave }: { leave: () => void }) {
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
-      game = createGame(parent.current, requested);
+      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''));
       if (__HARNESS__ && window.__bistro) {
         const current = game;
         current.events.once('ready', () => {

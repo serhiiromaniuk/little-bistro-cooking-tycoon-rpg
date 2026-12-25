@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 const port = 4318;
 const baseURL = `http://127.0.0.1:${port}`;
 const phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+const timing = /@timing/;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -14,8 +15,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { browserName: 'chromium', ...phone } },
-    { name: 'webkit', use: { browserName: 'webkit', ...phone } },
+    { name: 'chromium', grepInvert: timing, use: { browserName: 'chromium', ...phone } },
+    { name: 'webkit', grepInvert: timing, use: { browserName: 'webkit', ...phone } },
+    // Frame-rate measurements need the machine to themselves: after the rest, one at a time.
+    { name: 'chromium-timing', grep: timing, dependencies: ['chromium', 'webkit'], use: { browserName: 'chromium', ...phone } },
+    { name: 'webkit-timing', grep: timing, dependencies: ['chromium-timing'], use: { browserName: 'webkit', ...phone } },
   ],
   webServer: [
     {

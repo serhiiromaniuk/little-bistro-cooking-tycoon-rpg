@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { startLayout } from '../content/layout';
 import { depthKey, project } from './iso';
+import { worldSize } from './profile';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; phase: number; baseX: number; baseY: number };
@@ -17,6 +18,7 @@ export class BistroScene extends Phaser.Scene {
 
   create() {
     createGrayboxAtlas(this);
+    this.cameras.main.setZoom(this.scale.width / worldSize.width).centerOn(worldSize.width / 2, worldSize.height / 2);
     this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
     const ids = [...startLayout.entries.map(entry => entry.id), ...Array.from({ length: 22 }, (_, i) => i < 2 ? `hero-${i + 1}` : `npc-${i - 1}`)].sort();
     const depth = (x: number, y: number, id: string) => depthKey({ x, y }, id).depth * 1000 + ids.indexOf(id) / ids.length;
@@ -65,11 +67,15 @@ export class BistroScene extends Phaser.Scene {
         }
         return null;
       };
+      window.__bistro.spritePosition = (id) => {
+        const actor = this.actors.find(item => item.id === id);
+        return actor ? { x: actor.image.x, y: actor.image.y } : null;
+      };
       window.__bistro.setCamera = (zoom, x, y) => { this.cameras.main.setZoom(zoom).setScroll(x, y); };
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.registry.set('fixtureDepth', depth);
