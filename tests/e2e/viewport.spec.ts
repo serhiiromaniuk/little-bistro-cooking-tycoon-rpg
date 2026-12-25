@@ -122,7 +122,7 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   expect((await heroes(page))[0]!.walk).toBeNull();
 
   // The assembled toast needs the stove next; without it the counter can start another.
-  await page.getByRole('button', { name: 'Викинути з рук героя 1' }).tap();
+  await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
   await tapCounter();
   await panel.getByRole('button', { name: 'Хай робить сам' }).tap();
   await expect(panel).toHaveCount(0);
@@ -200,7 +200,7 @@ for (const side of ['left', 'right'] as const) {
     await tickets.first().getByRole('button', { name: 'Так, відмовити' }).tap();
     await expect(tickets).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Викинути з рук героя 2' }).tap();
+    await page.getByRole('button', { name: 'Викинути з рук Міри' }).tap();
     await expect(page.getByRole('button', { name: /Викинути/ })).toHaveCount(1);
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);

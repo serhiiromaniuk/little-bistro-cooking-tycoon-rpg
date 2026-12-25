@@ -90,8 +90,8 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   const arrived = await sample();
   verify(arrived);
   expect(arrived[0]!.cell).toEqual({ x: 1, y: 1 });
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
-  await expect(page.getByRole('button', { name: 'Герой 2, готовий' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
+  await expect(page.getByRole('button', { name: 'Міра, готова' })).toHaveAttribute('aria-pressed', 'true');
   await tap('table-2');
   await page.waitForFunction(() => {
     const walk = window.__bistro!.heroes!()[1]!.walk;
@@ -120,11 +120,11 @@ test('a tap on the other hero\'s work names whose it is and orders nobody, also 
   await tap('table-2');
   await expect(prompt).toContainText('Це робота Міри');
   expect(await heroes(page)).toEqual(before);
-  await expect(page.getByRole('button', { name: 'Герой 1, готовий' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Лев, готовий' })).toHaveAttribute('aria-pressed', 'true');
   await expect(overview).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: test.info().outputPath('switch-prompt.png') });
 
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expect(prompt).toHaveCount(0);
   await overview.tap();
   await tap('fridge');
@@ -171,11 +171,11 @@ test('the active hero wins a tap over a station drawn across them, at both zooms
 test('portrait status follows a walk from departure through arrival', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
-  const idle = page.getByRole('button', { name: 'Герой 1, готовий' });
+  const idle = page.getByRole('button', { name: 'Лев, готовий' });
   await expect(idle).toBeVisible();
   const point = await targetPoint(page, 'fridge');
   await page.touchscreen.tap(point.x, point.y);
-  await expect(page.getByRole('button', { name: 'Герой 1, у дорозі' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Лев, у дорозі' })).toBeVisible();
   await expect(idle).toBeVisible({ timeout: 10000 });
 });
 

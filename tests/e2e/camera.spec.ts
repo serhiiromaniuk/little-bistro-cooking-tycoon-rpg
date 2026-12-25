@@ -21,7 +21,7 @@ for (const size of ['960x540', '1280x720']) {
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => window.__bistro!.heroes!()[0]!.walk)).not.toBeNull();
     expect(await camera()).toEqual(initial);
-    await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+    await page.getByRole('button', { name: 'Міра, готова' }).tap();
     await page.waitForTimeout(70);
     await page.getByRole('button', { name: 'Огляд' }).tap();
     await expect.poll(async () => (await camera()).framing).toBe('overview');
@@ -53,7 +53,7 @@ test('reduced motion snaps between zones', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('kitchen');
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('dining');
   const camera = await page.evaluate(() => window.__bistro!.camera!());
   await page.waitForTimeout(250);
@@ -67,15 +67,15 @@ test('a tap during a switch hits what was last drawn', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('kitchen');
   const camera = () => page.evaluate(() => window.__bistro!.camera!());
   const kitchen = await camera();
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expect.poll(async () => (await camera()).framing).toBe('dining');
   await cameraSettled(page);
   const dining = await camera();
-  await page.getByRole('button', { name: 'Герой 1, готовий' }).tap();
+  await page.getByRole('button', { name: 'Лев, готовий' }).tap();
   await expect.poll(async () => (await camera()).framing).toBe('kitchen');
   await cameraSettled(page);
 
-  await holdMidSwitch(page, 'dining', kitchen.x, () => page.getByRole('button', { name: 'Герой 2, готовий' }).tap());
+  await holdMidSwitch(page, 'dining', kitchen.x, () => page.getByRole('button', { name: 'Міра, готова' }).tap());
   const drawn = await camera();
   expect(drawn.x).toBeGreaterThan(kitchen.x);
   expect(drawn.x).toBeLessThan(dining.x);
@@ -120,7 +120,7 @@ for (const fps of [60, 30]) {
     const camera = () => page.evaluate(() => window.__bistro!.camera!());
     const session = () => page.evaluate(() => window.__bistro!.session!());
     const tapAt = (point: { x: number; y: number }) => page.touchscreen.tap(point.x, point.y);
-    const portraits = [1, 2].map((n) => page.getByRole('button', { name: new RegExp(`^Герой ${n},`) }));
+    const portraits = ['Лев', 'Міра'].map((name) => page.getByRole('button', { name: new RegExp(`^${name},`) }));
     const overviewButton = page.getByRole('button', { name: 'Огляд' });
     const resume = page.getByRole('button', { name: 'Продовжити' });
     /** From the title into the saved game, which waits paused. */
@@ -153,7 +153,7 @@ for (const fps of [60, 30]) {
       Object.assign(window, { seen });
       const hud = document.querySelector('.hud-bottom')!;
       new MutationObserver(() => {
-        seen.push([...hud.querySelectorAll('[aria-label^="Герой"][aria-pressed="true"]')].map((button) => button.getAttribute('aria-label')![6]).join());
+        seen.push([...hud.querySelectorAll('.hero > button[aria-pressed="true"]')].map((button) => ({ Лев: 1, Міра: 2 })[button.getAttribute('aria-label')!.split(',')[0]!]).join());
       }).observe(hud, { attributeFilter: ['aria-pressed'], subtree: true });
     });
     /** Each walking hero's arrival tick, which only a lost, repeated or reset step would move. */

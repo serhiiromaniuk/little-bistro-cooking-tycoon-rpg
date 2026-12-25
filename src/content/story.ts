@@ -32,10 +32,5 @@ export function findLesson(id: string): (Lesson & { id: LessonId }) | undefined 
   return lessons.find(lesson => lesson.id === id);
 }
 
-/** How a hint calls the station it points at. */
-export const stationNames: Readonly<Record<string, string>> = {
-  stove: 'плита', counter: 'стійка', sink: 'мийка', pass: 'видача', 'cash-desk': 'каса', 'table-1': 'стіл 1', 'table-2': 'стіл 2',
-};
-
 /** The guest who opens a new game: patient, hands the cup back and asks for the shortest recipe. */
 export const firstGuest: { id: string; type: GuestTypeId; dishId: string } = { id: 'g1-1', type: 'grandma', dishId: 'tea' };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { validateBudgets, validateDishes, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { contentTexts, validateBudgets, validateDishes, validateNames, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
 import { guestTypes } from '../../src/content/guests';
+import { heroRoles } from '../../src/content/heroes';
 import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
 import { operations, type Operation } from '../../src/content/operations';
@@ -46,6 +47,22 @@ describe('layout validator', () => {
     ['an anchor on its own station', { anchors: [{ x: 3, y: 0 }] }, 'anchor 3,0 is on stove'],
   ])('rejects %s', (_rule, change, message) => {
     expect(validateLayout(withStove(change))).toEqual([expect.stringContaining(message)]);
+  });
+});
+
+describe('Ukrainian names', () => {
+  it('passes the content', () => {
+    expect(validateNames(contentTexts())).toEqual([]);
+  });
+
+  it.each(['', 'stove', 'Плита stove', '1'])('refuses a layout entry named "%s"', (name) => {
+    expect(validateNames(contentTexts(withStove({ name })))).toEqual([expect.stringContaining('stove: not a Ukrainian name')]);
+  });
+
+  it('refuses a hero without a Ukrainian name and a missing name of any content', () => {
+    const lev = { ...heroRoles['hero-1'], name: 'Lev' };
+    expect(validateNames(contentTexts(startLayout, { ...heroRoles, 'hero-1': lev }))).toEqual([expect.stringContaining('hero-1:')]);
+    expect(validateNames([['chalkboard', undefined]])).toEqual(['chalkboard: not a Ukrainian name or text: missing']);
   });
 });
 
@@ -106,6 +123,6 @@ it('validates guest cells and tuning', () => {
   expect(validateGuestTypes([{ ...guestTypes[0], patienceSeconds: 0 }])).not.toEqual([]);
   expect(validateGuestTypes([{ ...guestTypes[0], weight: 100, weights: { ...guestTypes[0].weights, price: 30 } }])).toEqual(['student: review weights must cover every factor and total 100']);
   expect(validateLayout({ ...startLayout, guestCells: { ...startLayout.guestCells, door: { x: 8, y: 2 } } })).toContain('guest cell 8,2: blocked or unreachable');
-  const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };
+  const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', name: 'Стіна', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };
   expect(validateLayout(isolated)).toContain('guest cell 6,7: blocked or unreachable');
 });

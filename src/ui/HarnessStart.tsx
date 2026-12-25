@@ -39,7 +39,7 @@ export function HarnessStart({ slot, play, retryRead, unsaved, restart }: { slot
     play(choice);
   }
   return <main className="harness-start">
-    <h1>Little Bistro · тест</h1>
+    <h1>Маленьке бістро · тест</h1>
     {groups.map(({ key, label, options }) => <div key={key} className="harness-group" role="group" aria-label={label}>
       <span>{label}</span>
       {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}

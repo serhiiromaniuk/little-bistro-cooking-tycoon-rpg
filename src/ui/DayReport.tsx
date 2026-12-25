@@ -1,7 +1,9 @@
 import { findDish } from '../content/dishes';
+import { heroRoles } from '../content/heroes';
 import { reviewTexts, starsText } from '../content/reviews';
 import type { EveningReport as Report, LossReason } from '../core/day';
 import { levelCost } from '../core/growth';
+import type { HeroId } from '../core/state';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
@@ -24,9 +26,9 @@ export function DayReport({ report, next }: { report: Report; next: () => void }
       </div>
       <div className="report-growth">
         <h3>Досвід</h3>
-        {Object.values(report.growth).map(({ level, xp, sp, today }, index) => <p key={index}>
-          <strong>Герой {index + 1}</strong> · +{today} XP · рівень {level} ({xp}/{levelCost(level)}) · вільних SP: {sp}
-        </p>)}
+        {(Object.keys(heroRoles) as HeroId[]).map(id => { const { level, xp, sp, today } = report.growth[id]; return <p key={id}>
+          <strong>{heroRoles[id].name}</strong> · +{today} досвіду · рівень {level} ({xp}/{levelCost(level)}) · вільних очок навичок: {sp}
+        </p>; })}
       </div>
       <div className="report-grid">
         <div><h3>Підсумок дня</h3><dl>

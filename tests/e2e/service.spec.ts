@@ -1,6 +1,7 @@
 // One guest from the real day plan, with both heroes and a reload before payment (Q07, Q11).
 import type { Page } from '@playwright/test';
 import { expect, heroes, savedSlots, targetPoint, test } from './fixtures';
+import { heroRoles } from '../../src/content/heroes';
 
 async function tapTarget(page: Page, id: string) {
   const point = await targetPoint(page, id);
@@ -8,7 +9,7 @@ async function tapTarget(page: Page, id: string) {
 }
 
 const ticket = (page: Page) => page.locator('.ticket');
-const hero = (page: Page, n: number) => page.getByRole('button', { name: new RegExp(`Герой ${n}`) });
+const hero = (page: Page, n: 1 | 2) => page.getByRole('button', { name: new RegExp(`^${heroRoles[`hero-${n}`].name},`) });
 
 // A real planned guest orders toast; the other table starts dirty so both cleanup paths are exercised.
 test('toast combines manual and passive assembly, then its plate is washed and a table cleared', async ({ page }) => {

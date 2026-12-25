@@ -221,8 +221,8 @@ export function App() {
   return (
     <main className="title-screen">
       <div className="title-card">
-        <p className="eyebrow">Сімейне бістро</p>
-        <h1>Little Bistro</h1>
+        <p className="eyebrow">Лев і Міра</p>
+        <h1>Маленьке бістро</h1>
         <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />
       </div>
     </main>

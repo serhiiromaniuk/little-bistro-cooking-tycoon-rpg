@@ -149,7 +149,7 @@ export const ticksLeft = (walk: NonNullable<CharacterState['walk']>) => walk.pat
  * inside hero-2's own zone: the longest walk an overview tap can order.
  */
 export async function prepareDiningWalk(page: Page) {
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();
   const cashDesk = await targetPoint(page, 'cash-desk');
   await page.touchscreen.tap(cashDesk.x, cashDesk.y);

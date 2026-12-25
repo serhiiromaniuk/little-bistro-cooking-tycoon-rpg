@@ -599,9 +599,9 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'] });
   expect(hud).toContain('Каса: 970 ₴');
   expect(hud).toContain('Видача 2/3');
-  expect(hud).toContain('aria-label="Герой 2, готовий, у руках: Яєчня"');
-  expect(hud).toContain('Викинути з рук героя 2');
-  expect(hud).not.toContain('Викинути з рук героя 1');
+  expect(hud).toContain('aria-label="Міра, готова, у руках: Яєчня"');
+  expect(hud).toContain('Викинути з рук Міри');
+  expect(hud).not.toContain('Викинути з рук Лева');
 });
 
 test('the counter opens its own panel, and messages and the portrait use the names', () => {
@@ -924,11 +924,11 @@ test('a level is told by day, together with the payment that brought it', async 
   const session = createSession(() => {}, { state, writer });
   session.walkTo('cash-desk');
   // The level is no money, so it does not wait for the write.
-  expect(session.message()).toBe('Герой 2: рівень 2 · +1 SP');
+  expect(session.message()).toBe('Міра: рівень 2 · +1 очко навичок');
   release();
   await writer.drain();
   await settle();
-  expect(session.message()).toBe('Оплачено · +70 ₴ · Герой 2: рівень 2 · +1 SP');
+  expect(session.message()).toBe('Оплачено · +70 ₴ · Міра: рівень 2 · +1 очко навичок');
 });
 
 test('a level of the cook takes the place of the news of the served dish', () => {
@@ -940,7 +940,7 @@ test('a level of the cook takes the place of the news of the served dish', () =>
   state.characters[1]!.carrying = plated();
   const session = createSession(() => {}, { state: takeWares(state) });
   session.walkTo('table-1');
-  expect(session.message()).toBe('Герой 1: рівень 2 · +1 SP');
+  expect(session.message()).toBe('Лев: рівень 2 · +1 очко навичок');
 });
 
 test('the hint is published as it changes, and skipping and the switch are saved, also while paused', () => {
@@ -970,8 +970,8 @@ test('the hint is published as it changes, and skipping and the switch are saved
 test('the card names the hero and the station, asks for the portrait, and the pause screen lists every hint', () => {
   const hint: Hint = { lessonId: 'serve', characterId: 'hero-2', targetId: 'pass', operationId: null };
   const card = (activeHero: string, shown = hint) => renderToStaticMarkup(createElement(HintCard, { hint: shown, activeHero, skip: () => {}, turnOff: () => {} }));
-  expect(card('hero-1')).toContain('Герой 2 → видача');
-  expect(card('hero-1')).toContain('Забери страву з видачі. Спершу обери Героя 2.');
+  expect(card('hero-1')).toContain('Міра → видача');
+  expect(card('hero-1')).toContain('Забери страву з видачі. Спершу обери Міру.');
   expect(card('hero-2')).not.toContain('Спершу обери');
   expect(card('hero-2', { ...hint, targetId: 'table-1' })).toContain('Віднеси страву гостю');
   expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');

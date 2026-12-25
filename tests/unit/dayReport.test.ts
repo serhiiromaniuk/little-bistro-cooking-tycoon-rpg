@@ -85,6 +85,6 @@ test('shows the XP of the day, the level and the free SP of each hero', () => {
   const state = createGameState(1);
   state.growth = { 'hero-1': { level: 2, xp: 7, sp: 1, today: 40 }, 'hero-2': { level: 1, xp: 25, sp: 0, today: 10 } };
   const html = render(state).replace(/<[^>]+>/g, '');
-  expect(html).toContain('Герой 1 · +40 XP · рівень 2 (7/45) · вільних SP: 1');
-  expect(html).toContain('Герой 2 · +10 XP · рівень 1 (25/30) · вільних SP: 0');
+  expect(html).toContain('Лев · +40 досвіду · рівень 2 (7/45) · вільних очок навичок: 1');
+  expect(html).toContain('Міра · +10 досвіду · рівень 1 (25/30) · вільних очок навичок: 0');
 });

@@ -1,5 +1,8 @@
-import { items, type Item } from '../src/content/items.ts';
 /// <reference types="node" />
+import { items, type Item } from '../src/content/items.ts';
+import { heroRoles } from '../src/content/heroes.ts';
+import { reviewTexts } from '../src/content/reviews.ts';
+import { lessons, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
 import { dishes, type Dish } from '../src/content/dishes.ts';
@@ -137,9 +140,27 @@ export function validateItems(list: readonly Item[]): string[] {
   return errors;
 }
 
+/** Every text of the content that the player reads, by what it belongs to. */
+export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
+  return [
+    ...layout.entries.map(({ id, name }): [string, string] => [id, name]),
+    ...Object.entries(heroes).flatMap(([id, { name, genitive, accusative }]): [string, string][] => [[id, name], [id, genitive], [id, accusative]]),
+    ...[...items, ...ingredients, ...dishes].map(({ id, name }): [string, string] => [id, name]),
+    ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),
+    ...(lessons as readonly Lesson[]).flatMap(({ id, title, text, at }): [string, string][] => [title, text, ...Object.values(at ?? {})].map(value => [id, value])),
+    ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
+  ];
+}
+
+/** The game speaks Ukrainian only (GDD §2 LOCK): each text has Cyrillic letters and no Latin ones. */
+export function validateNames(texts: readonly (readonly [owner: string, text: string | undefined])[]): string[] {
+  return texts.filter(([, text]) => !text || !/\p{Script=Cyrillic}/u.test(text) || /\p{Script=Latin}/u.test(text))
+    .map(([owner, text]) => `${owner}: not a Ukrainian name or text: ${text ?? 'missing'}`);
+}
+
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0) ? ['invalid ingredients'] : [];
-  const errors = [...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
+  const errors = [...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

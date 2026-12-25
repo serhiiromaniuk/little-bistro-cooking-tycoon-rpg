@@ -15,7 +15,7 @@ export function SaveError({ retry, exportSave, conflict }: SaveErrorActions) {
     <p>{conflict ? "Збереження змінилося або стало нечитабельним. Експортуйте свій прогрес перед перезавантаженням." : "Не закривайте гру: незбережений прогрес буде втрачено. Спробуйте ще раз або експортуйте копію."}</p>
     <div className="save-error-actions">
       {conflict ? <button type="button" onClick={() => location.reload()}>Перезавантажити</button> : <button type="button" disabled={retrying} onClick={tryAgain}>Спробувати ще раз</button>}
-      <button type="button" onClick={exportSave}>Експорт JSON</button>
+      <button type="button" onClick={exportSave}>Експортувати копію</button>
     </div>
   </>;
 }

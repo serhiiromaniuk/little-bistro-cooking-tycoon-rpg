@@ -145,7 +145,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
   /** The levels reached among these events, or an empty string. */
   const levelNews = (events: readonly { type: string }[]) => (events as readonly DomainEvent[])
-    .flatMap(event => event.type === 'LEVEL_UP' ? [`${event.characterId === 'hero-1' ? 'Герой 1' : 'Герой 2'}: рівень ${event.level} · +1 SP`] : []).join(' · ');
+    .flatMap(event => event.type === 'LEVEL_UP' ? [`${heroRoles[event.characterId].name}: рівень ${event.level} · +1 очко навичок`] : []).join(' · ');
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
@@ -297,7 +297,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
     if (foreign) rejection = null;
-    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;

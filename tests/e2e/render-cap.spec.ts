@@ -107,7 +107,7 @@ test.describe('on a DPR 3 screen', () => {
         expect(await page.evaluate(() => devicePixelRatio)).toBe(3);
         const canvas = page.locator('canvas');
         expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([width, height]);
-        await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+        await page.getByRole('button', { name: 'Міра, готова' }).tap();
         await page.getByRole('button', { name: 'Огляд' }).tap();
         const point = await targetPoint(page, 'table-2');
         await page.touchscreen.tap(point.x, point.y);

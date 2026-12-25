@@ -1,7 +1,9 @@
-import { findLesson, stationNames } from '../content/story';
+import { heroRoles } from '../content/heroes';
+import { startLayout } from '../content/layout';
+import { findLesson } from '../content/story';
 import type { Hint } from '../core/story';
 
-const heroNumber = (id: string) => id === 'hero-1' ? 1 : 2;
+const stationName = (id: string) => startLayout.entries.find(entry => entry.id === id)!.name.toLowerCase();
 
 /** One hint at a time, about who goes where. It stops nothing: both buttons only put it away. */
 export function HintCard({ hint, activeHero, skip, turnOff }: { hint: Hint; activeHero: string; skip: (lessonId: string) => void; turnOff: () => void }) {
@@ -9,8 +11,8 @@ export function HintCard({ hint, activeHero, skip, turnOff }: { hint: Hint; acti
   const { characterId, targetId } = hint;
   return <section className="hint-card" aria-label="Підказка" data-lesson={hint.lessonId}>
     <div className="hint-text" aria-live="polite">
-      <strong>{characterId ? `Герой ${heroNumber(characterId)} → ${stationNames[targetId!]}` : title}</strong>
-      <p>{(targetId && at?.[targetId]) || text}{characterId && characterId !== activeHero && ` Спершу обери Героя ${heroNumber(characterId)}.`}</p>
+      <strong>{characterId ? `${heroRoles[characterId].name} → ${stationName(targetId!)}` : title}</strong>
+      <p>{(targetId && at?.[targetId]) || text}{characterId && characterId !== activeHero && ` Спершу обери ${heroRoles[characterId].accusative}.`}</p>
     </div>
     <div className="hint-actions">
       {/* The next hint takes this one's place, so the second half of a double tap must not skip it too. */}

@@ -3,6 +3,7 @@
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
 import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
@@ -17,7 +18,7 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const ticket = (page: Page) => page.locator('.ticket');
 const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
 const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
-const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^Герой ${n}`)).tap();
+const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^${heroRoles[`hero-${n}`].name},`)).tap();
 
 /** The end of Day 1: one meal sold, and of everything only one portion of tea left. */
 function seededEvening(seed: number) {

@@ -24,7 +24,7 @@ const setQuotaFault = (page: Page, full: boolean) => page.evaluate((on) => {
 
 async function exportedSave(page: Page) {
   const download = page.waitForEvent('download');
-  await button(page, 'Експорт JSON').tap();
+  await button(page, 'Експортувати копію').tap();
   const file = await download;
   expect(file.suggestedFilename()).toBe('bistro-save.json');
   return JSON.parse(await readFile(await file.path(), 'utf8'));

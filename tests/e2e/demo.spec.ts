@@ -89,12 +89,12 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   while ((await work(page))!.progress < 105) await swipe(page);
   const half = (await work(page))!.progress;
   expect(half).toBeLessThan(180);
-  await button(page, /Герой 2/).tap();
+  await button(page, /^Міра,/).tap();
   await expect(page.locator('.task-panel')).toHaveCount(0);
   expect((await work(page))!.mode).toBe('passive');
   await tapTarget(page, 'cash-desk');
   await expect.poll(async () => (await heroes(page))[1]!.walk?.targetId).toBe('cash-desk');
-  await button(page, /Герой 1/).tap();
+  await button(page, /^Лев,/).tap();
   expect((await work(page))!.progress).toBeGreaterThanOrEqual(half);
   await finishWork(page);
   await expect.poll(() => completions(page)).toBe(1);
@@ -133,7 +133,7 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   const arrival = watchArrival(page, 1);
   await button(page, 'Продовжити').tap();
   // The restored walk still holds the shared pass against the hero on its other side.
-  await button(page, /Герой 1/).tap();
+  await button(page, /^Лев,/).tap();
   await tapTarget(page, 'pass');
   await expect(page.getByText('Станція зайнята')).toBeVisible();
   const { lastWalking, arrived, cell } = await arrival;

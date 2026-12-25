@@ -7,13 +7,17 @@ export interface HeroRole {
   name: string;
   /** For «Це робота …». */
   genitive: string;
+  /** For «Спершу обери …». */
+  accusative: string;
+  /** For «готова» or «готовий». */
+  gender: 'f' | 'm';
   /** The only zone this hero walks and works in. */
   zone: ZoneId;
 }
 
 export const heroRoles: Readonly<Record<HeroId, HeroRole>> = {
-  'hero-1': { name: 'Лев', genitive: 'Лева', zone: 'kitchen' },
-  'hero-2': { name: 'Міра', genitive: 'Міри', zone: 'dining' },
+  'hero-1': { name: 'Лев', genitive: 'Лева', accusative: 'Лева', gender: 'm', zone: 'kitchen' },
+  'hero-2': { name: 'Міра', genitive: 'Міри', accusative: 'Міру', gender: 'f', zone: 'dining' },
 };
 
 /** The one layout entry both heroes use, each from their own side: food crosses here. */

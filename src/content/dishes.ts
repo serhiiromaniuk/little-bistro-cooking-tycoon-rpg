@@ -41,7 +41,7 @@ export function findDish(id: string): Dish | undefined {
   return dishes.find((dish) => dish.id === id);
 }
 
-/** The word that agrees with the dish's name. */
-export function agree(dish: Dish, feminine: string, masculine: string): string {
-  return dish.gender === 'f' ? feminine : masculine;
+/** The word that agrees with the gender of a dish or a hero. */
+export function agree(named: Pick<Dish, 'gender'>, feminine: string, masculine: string): string {
+  return named.gender === 'f' ? feminine : masculine;
 }

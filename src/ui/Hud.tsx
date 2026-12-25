@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { findDish } from '../content/dishes';
+import { agree, findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
@@ -18,15 +18,17 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
   const alert = aggregateNotices(notices);
   return <div className="hud" aria-label="Ігрова панель">
     <div className="hud-top"><div className="hud-info">День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {cash / 100} ₴ · Рейтинг: {starsText(reputation)}</div><div>{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
-    <div className="hud-bottom">{['hero-1', 'hero-2'].map((id, index) => {
+    <div className="hud-bottom">{(['hero-1', 'hero-2'] as const).map((id, index) => {
+      const hero = heroRoles[id];
+      const ready = agree(hero, 'готова', 'готовий');
       const moving = walking.split(',').includes(id);
       // The status of a hero at work names the operation.
       const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
       const held = kitchen.hands[index] ? findDish(kitchen.hands[index])!.name : null;
-      const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? 'готовий';
+      const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? ready;
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`Герой ${index + 1}, ${description}${held ? `, у руках: ${held}` : ''}`}>Герой {index + 1}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? 'Готовий')}</small></button>
-        {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук героя ${index + 1}`}>Викинути</button>}
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}`}>{hero.name}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small></button>
+        {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
       </div>;
     })}<button type="button" onClick={toggleOverview} aria-pressed={overview}>Огляд</button></div>
     {task && <TaskPanel {...task} paused={paused} />}

@@ -41,12 +41,12 @@ describe('layout paths', () => {
 
   it('does not route to the other side of the pass when its own side is disconnected', () => {
     const pass = startLayout.entries.find((entry) => entry.id === 'pass')!;
-    const layout: Layout = { ...startLayout, entries: [pass, { id: 'wall', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [] }] };
+    const layout: Layout = { ...startLayout, entries: [pass, { id: 'wall', name: 'Стіна', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [] }] };
     expect(createPaths(layout).pathToEntry({ x: 1, y: 1 }, 'pass')).toBeNull();
   });
 
   it('fails cleanly for disconnected, blocked and invalid cells', () => {
-    const wall: Layout = { ...startLayout, entries: [{ id: 'wall', zone: 'kitchen', position: { x: 5, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [] }] };
+    const wall: Layout = { ...startLayout, entries: [{ id: 'wall', name: 'Стіна', zone: 'kitchen', position: { x: 5, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [] }] };
     const paths = createPaths(wall);
     const from: Cell = { x: 1, y: 1 }, to: Cell = { x: 6, y: 1 };
     expect(paths.findPath(from, to)).toBeNull();

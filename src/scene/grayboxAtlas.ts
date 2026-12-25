@@ -4,6 +4,8 @@ import { project } from './iso';
 
 export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
 export const atlasKey = 'graybox';
+/** The widest line of a station sign; wider would hide under the neighbouring station. */
+const SIGN_TEXT = 58;
 
 /** Build the same raster atlas once for either Phaser renderer. */
 export function createGrayboxAtlas(scene: Phaser.Scene) {
@@ -38,10 +40,17 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     polygon([{ x: x + 48, y: y + 12 }, { x: x + 84, y: y + 30 }, { x: x + 48, y: y + 48 }, { x: x + 12, y: y + 30 }], color);
     polygon([{ x: x + 12, y: y + 30 }, { x: x + 48, y: y + 48 }, { x: x + 48, y: y + 76 }, { x: x + 12, y: y + 58 }], '#617177');
     polygon([{ x: x + 48, y: y + 48 }, { x: x + 84, y: y + 30 }, { x: x + 84, y: y + 58 }, { x: x + 48, y: y + 76 }], '#4c5d62');
-    ctx.fillStyle = '#e4e7dc';
+    // The name stands on a plate of its own; a long one takes a line for each word.
     ctx.font = '10px sans-serif';
+    const lines = ctx.measureText(entry.name).width > SIGN_TEXT ? entry.name.split(' ') : [entry.name];
+    const width = Math.min(SIGN_TEXT, Math.max(...lines.map(line => ctx.measureText(line).width))) + 6;
+    const height = lines.length * 11 + 3, top = y + 29 - height;
+    ctx.fillStyle = '#29343a';
+    ctx.fillRect(x + 48 - width / 2, top, width, height);
+    ctx.fillStyle = '#fbf8ee';
     ctx.textAlign = 'center';
-    ctx.fillText(entry.id, x + 48, y + 31, 68);
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 7.5 + n * 11, SIGN_TEXT));
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   for (const [i, frame] of ['hero', 'npc'].entries()) {
