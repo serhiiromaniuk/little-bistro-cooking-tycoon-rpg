@@ -64,6 +64,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [ ] [worker] Finish the seven-day story with short Ukrainian scenes and choices for Days 2–6 from GDD §11. Use actual events for shortages, dirty wares and the first write-off. Files: src/content/story.ts, src/core/{story,day,ledger}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/{DayReport,NightScreen}.tsx, tests/unit/{story,day,snapshot}.test.ts. Done when: tests play a quiet and a busy week, show each scene once across reloads, explain actual losses and offer a useful next step even when the problem never happened. In the same turn also: Show a Day 7 report from the seven shifts with investment choices and a path to Day 8. Files: src/core/day.ts, src/app/session.ts, src/ui/{DayReport,NightScreen}.tsx, scripts/validate-content.ts, tests/unit/{day,story,stress}.test.ts, tests/e2e/skills.spec.ts. Done when: a seeded seven-day run buys an upgrade, serves orders with both heroes, reconciles the week's figures and continues without a dead end. Both browsers see the report after reload and reach Day 8. Validate the 13 working nodes, 10 items and recipe references. Record the physical Q25 playthrough under Needs owner.
 - [ ] T23 First passive worker (cleaner/dishwasher via D11)
 - [ ] T24 Save hardening
+- [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення»)
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
 
@@ -88,6 +89,7 @@ Planners keep this section and apply it to every slice they write.
 - 2026-12-25: everything the player sees is in Ukrainian, with no English names or IDs.
 - 2026-12-25: the game is still very raw. Go for playable depth and content first; the owner will discuss the interface and looks later, so do not spend slices on polishing them before T28.
 - 2026-12-25: no support for old saves before 0.1 is released (TR §4.2). A change of the saved state only raises `SCHEMA_VERSION`.
+- 2026-12-25: the story is told with comic screens, which also explain the starting money, and new mechanics get light explanations (T37).
 - 2026-12-25: larger slices and shorter documents, to move faster.
 
 ## Needs owner

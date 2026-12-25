@@ -569,6 +569,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 | T22 P1 | T13–T20 | 6–8 recipes, 12–20 ingredients, 4–5 types, 10–15 items, the 13 nodes marked 0.0.2/0.1 in GDD §8, seven-day content, non-fatal recovery (loan, recovery menu, equipment sale) | Q17/Q25/Q26, Q29 partial; content validation, recipes playable, observation facts reflect events |
 | T23 P1 | T15,T20,T22 | First passive worker (cleaner/dishwasher via D11), task capability, wage, hire/assign | Q18/Q19; worker frees manual time, daily report wages, no duplicated resource |
 | T24 P0 | T06,T21 | Save hardening, export/import, clear refusal of old saves, stale tab conflict, safe SW updates | Q11–Q14/Q22/Q23; all critical paths restored, no silent resets |
+| T37 P1 | T19,T22 | Comic story screens, the story of the starting money, light explanations of new mechanics (GDD §11 «Комікс і пояснення») | Q25; a new game opens with the comic and reaches the first morning; every screen can be skipped and read again; a reload shows no seen screen; an explanation appears once, when its mechanic first matters |
 | T28 P1 | T10,T12,T22 | Art/audio pass, Liquid Glass-inspired controls, safe-area and accessibility polish, settings | Q20/Q21/Q24/Q28; original assets; input & visual hierarchy; no expensive effects |
 
 ### R4 / management
@@ -613,7 +614,7 @@ Earliest start: T30 and T31 in R0, T32 in R1, T33 in R3. T28 starts in R3. All a
 | GD-08, §9 | Staff | T23, T26 | Q18 |
 | GD-09, §10 | Economy and reports | T15, T16, T25, T33 | Q15, Q19, Q26 |
 | GD-10, §3 and §10 | Construction | T27 | Q16 |
-| GD-11, §11 | Onboarding, events | T19, T22, T36 | Q25 |
+| GD-11, §11 | Onboarding, events | T19, T22, T36, T37 | Q25 |
 | GD-12, §12 | UX, art, audio | T10, T12, T28 | Q20, Q21, Q28 |
 
 ## 10. Sample task brief for agents (copy into issue/PR)
