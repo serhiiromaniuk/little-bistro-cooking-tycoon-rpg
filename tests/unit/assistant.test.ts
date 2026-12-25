@@ -5,6 +5,7 @@ import { dispatch } from '../../src/core/commands';
 import { closeBooks } from '../../src/core/ledger';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
+import { awaitEggs } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 describe('kitchen assistant', () => {
@@ -31,5 +32,58 @@ describe('kitchen assistant', () => {
     closeBooks(state);
     closeBooks(state);
     expect(state.ledger.entries.filter(entry => entry.kind === 'wages')).toMatchObject([{ entityId: 'assistant-1', amountMinor: findWorker('assistant-1')!.wageMinor }]);
+  });
+});
+
+
+describe('assistant prep assignment', () => {
+  function setup() {
+    const state = createGameState(1);
+    const pause = createPauseController();
+    state.phase = 'night'; state.skills = ['F01', 'F07', 'F09', 'F10']; state.wroteOff = true;
+    state.day = 5; state.items = ['containers']; state.menu = ['salad'];
+    state.batches = (['tomato', 'cucumber', 'oil'] as const).map(ingredientId => ({ id: ingredientId, ingredientId, count: 3, unitCostMinor: 10, expiresDay: ingredientId === 'oil' ? null : 8 }));
+    expect(dispatch(state, pause, { type: 'HIRE_WORKER', workerId: 'assistant-1' }).accepted).toBe(true);
+    expect(dispatch(state, pause, { type: 'SET_ASSISTANT_PREP', dishId: 'salad', count: 2 }).accepted).toBe(true);
+    state.phase = 'service';
+    return { state, pause };
+  }
+  it('keeps the target through a reload while walking and cuts only the target', () => {
+    let { state, pause } = setup();
+    step(state, pause);
+    expect(state.staff[0]!.task).toMatchObject({ operationId: 'chop', stage: 'walking' });
+    const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw Error(result.reason);
+    state = result.snapshot.state;
+    for (let i = 0; i < 500 && state.staff[0]!.task?.stage !== 'working'; i++) step(state, pause);
+    expect(state.staff[0]!.task?.stage).toBe('working');
+    step(state, pause);
+    const working = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+    expect(working.ok).toBe(true);
+    if (!working.ok) throw Error(working.reason);
+    state = working.snapshot.state;
+    for (let i = 0; i < 1500; i++) step(state, pause);
+    expect(state.assistantPrep).toEqual({ dishId: 'salad', count: 2 });
+    expect(state.preps.flatMap(prep => prep.costsMinor)).toHaveLength(2);
+    expect(state.preps.every(prep => prep.boosted === 0)).toBe(true);
+  });
+  it('rechecks an order that arrives during the walk and leaves its ingredients untouched', () => {
+    const { state, pause } = setup();
+    for (const batch of state.batches) batch.count = 1;
+    step(state, pause);
+    expect(state.staff[0]!.task?.stage).toBe('walking');
+    awaitEggs(state).orders[0]!.dishId = 'salad';
+    for (let i = 0; i < 400; i++) step(state, pause);
+    expect(state.preps).toHaveLength(0);
+    expect(state.batches.every(batch => batch.count === 1)).toBe(true);
+  });
+  it('washes instead when the containers are full', () => {
+    const { state, pause } = setup();
+    state.preps = [{ id: 'full', dishId: 'salad', costsMinor: [1, 1, 1, 1, 1, 1], worked: 1, boosted: 0, lastDay: 2 }];
+    state.wares.plate.clean--; state.wares.plate.dirty++;
+    for (let i = 0; i < 500; i++) step(state, pause);
+    expect(state.wares.plate.dirty).toBe(0);
+    expect(state.preps[0]!.costsMinor).toHaveLength(6);
   });
 });

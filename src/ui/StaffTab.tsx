@@ -4,6 +4,8 @@ import { findSkill } from '../content/skills';
 import { findWorker, LESSON_MINOR, staff } from '../content/staff';
 import { money } from '../content/money';
 import { UPKEEP_MINOR } from '../core/ledger';
+import { prepDishes } from '../core/recipes';
+import { CONTAINERS_ID, PREP_PLACES } from '../core/stock';
 import { cookDishes } from '../core/staff';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
@@ -54,6 +56,13 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
             {button(hired.works ? 'Зняти зі зміни' : 'Повернути на зміну', () => session.setShift(worker.id, !hired.works))}
             {button('Звільнити', () => session.dismissWorker(worker.id))}
           </> : button(`Найняти: ${worker.name}`, () => session.hireWorker(worker.id))}
+        </div>}
+        {hired && worker.id === 'assistant-1' && <div>
+          <p>Оля підтримує запас нарізаного в контейнерах, а коли це неможливо — миє посуд.{!data.items.includes(CONTAINERS_ID) && ' Для заготовок потрібні контейнери.'}</p>
+          <label>Страва <select disabled={data.pending} value={data.assistantPrep?.dishId ?? ''} onChange={event => session.setAssistantPrep(event.target.value || null, data.assistantPrep?.count ?? 1)}>
+            <option value="">Не заготовляти</option>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <option value={data.assistantPrep.dishId}>{findDish(data.assistantPrep.dishId)!.name} (поза меню)</option>}{prepDishes(data).map(id => <option key={id} value={id}>{findDish(id)!.name}</option>)}
+          </select></label>
+          {data.assistantPrep && <label> Порцій <select disabled={data.pending} value={data.assistantPrep.count} onChange={event => session.setAssistantPrep(data.assistantPrep!.dishId, Number(event.target.value))}>{Array.from({ length: PREP_PLACES }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>}
         </div>}
         {hired && worker.dishes && <Lessons data={data} cash={cash} session={session} />}
       </section>;

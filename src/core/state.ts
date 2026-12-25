@@ -150,6 +150,7 @@ export interface GameState {
   staff: WorkerState[];
   /** What a cook has been taught beyond what he knew, and the dish he is learning now. */
   training: { taught: string[]; learning: string | null };
+  assistantPrep: { dishId: string; count: number } | null;
   stations: Stations;
   wares: Wares;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
@@ -231,6 +232,7 @@ export function createGameState(seed: number): GameState {
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     staff: [],
     training: { taught: [], learning: null },
+    assistantPrep: null,
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
     preps: [],

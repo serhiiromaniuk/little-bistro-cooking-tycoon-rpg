@@ -86,3 +86,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T26 waiter: check Софія's appearance and order-taking label on both phones; only an enlarged desktop sprite screenshot was inspected.
 - T26 waiter delivery: check on a real phone when available; not yet tested.
 - T26 assistant: check Оля's appearance and washing label on both phones; offline sprite rendering only.
+
+- T26: Check Оля’s night preparation controls and container errands on a real phone; pending owner.

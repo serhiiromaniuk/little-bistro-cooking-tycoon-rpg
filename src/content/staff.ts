@@ -43,7 +43,7 @@ export const staff: readonly Worker[] = [
     about: 'Сам бере замовлення на страви, які знає, і доводить їх від першого кроку до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
     wageMinor: 30_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
-    about: 'Сама миє посуд на кухні.',
+    about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',
     wageMinor: 18_000, requires: 'F10', jobs: ['wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
 ];
 

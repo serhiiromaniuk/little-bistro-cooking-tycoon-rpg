@@ -28,7 +28,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 52;
+export const SCHEMA_VERSION = 53;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -296,6 +296,10 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
     const task = readCookTask(value.task, cell, walk, carrying, owned);
     return task && { id: worker.id, works, cell, walk, task, carrying };
   }
+  if (worker.id === 'assistant-1' && isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress', 'dishId']) && value.task.operationId === CHOP_ID) {
+    const task = readCookTask(value.task, cell, walk, null, owned);
+    return task && { id: worker.id, works, cell, walk, task, carrying };
+  }
   if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
   const { targetId, stage, progress } = value.task;
   const operationId = value.task.operationId as WorkerJob & ('clear' | 'wash');
@@ -331,7 +335,7 @@ function cooksAddUp(state: GameState): boolean {
   const food = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying),
     ...STOVE_SLOTS.map(slot => state.stations[slot]?.food)];
   if (food.some(item => item?.byStaff && !known.includes(item.dishId))) return false;
-  if (state.staff.some(({ task }) => task?.dishId !== undefined && !known.includes(task.dishId))) return false;
+  if (state.staff.some(({ id, task }) => findWorker(id)!.jobs.includes('cook') && task?.dishId !== undefined && !known.includes(task.dishId))) return false;
   return STOVE_SLOTS.every(slot => !!state.stations[slot]?.food.byStaff
     === state.staff.some(({ task }) => task?.operationId === 'heat' && task.stage === 'working' && task.targetId === slot));
 }
@@ -483,7 +487,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -520,6 +524,7 @@ function readState(value: unknown): GameState | null {
     characters: heroes,
     staff,
     training: { taught: [], learning: null },
+    assistantPrep: null,
     stations,
     batches,
     preps,
@@ -620,6 +625,10 @@ function readState(value: unknown): GameState | null {
   if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
   state.items = [...value.items];
   state.menu = [...value.menu];
+  if (value.assistantPrep !== null) {
+    if (!isRecord(value.assistantPrep, ['dishId', 'count']) || typeof value.assistantPrep.dishId !== 'string' || findDish(value.assistantPrep.dishId)?.steps[0] !== 'chop' || !isInteger(value.assistantPrep.count, 1, PREP_PLACES)) return null;
+    state.assistantPrep = { dishId: value.assistantPrep.dishId, count: value.assistantPrep.count };
+  }
   // What is kept, and what is being cut for keeping, fits the containers that are there.
   const cutting = state.characters.reduce((sum, { task }) => sum + (state.items.includes(CONTAINERS_ID) ? task?.portions ?? 0 : 0), 0);
   if ((preps.length && !state.items.includes(CONTAINERS_ID)) || preparedPortions(preps) + cutting > PREP_PLACES) return null;

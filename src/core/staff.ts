@@ -1,5 +1,6 @@
 // Hired staff (TR §3.3 «T23 helper», «T26 staff»): who is on the payroll and on the shift, and the
 // work each takes by himself. His walk and task are his reservations, like a hero's.
+import { assistantPrepCount } from './assistantPrep.ts';
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
@@ -9,8 +10,8 @@ import { heatOf } from './heat.ts';
 import { post } from './ledger.ts';
 import { ownerOf, paths } from './movement.ts';
 import { openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, beginFood, CHOP_ID, heldIngredients, nextStep } from './recipes.ts';
-import { hasIngredients } from './stock.ts';
+import { advanceFood, beginFood, CHOP_ID, cutPortions, heldIngredients, nextStep } from './recipes.ts';
+import { hasIngredients, PREP_PLACES } from './stock.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type GameState, type WorkerState, type WorkerTask } from './state.ts';
@@ -24,6 +25,7 @@ export type StaffEvent =
   | { type: 'SHIFT_SET'; workerId: string; works: boolean }
   /** `count` is the tables cleared, the plates and cups washed, or the dishes brought to the pass. */
   | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob; count: number; dishId?: string }
+  | { type: 'ASSISTANT_PREP_SET' }
   | { type: 'LESSON_STARTED'; dishId: string }
   | { type: 'DISHWASHER_STARTED' }
   | OrderEvent | GuestEvent | GrowthEvent;
@@ -53,6 +55,16 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
   if (worker.works === works) return [];
   worker.works = works;
   return [{ type: 'SHIFT_SET', workerId, works }];
+}
+
+/** Choose an ongoing target at night; null leaves the assistant washing only. */
+export function setAssistantPrep(state: GameState, dishId: string | null, count: number): StaffEvent[] | StaffRejection | 'unknown-dish' | 'bad-count' {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!state.staff.some(worker => worker.id === 'assistant-1')) return 'not-hired';
+  if (dishId !== null && (!state.menu.includes(dishId) || findDish(dishId)?.steps[0] !== 'chop')) return 'unknown-dish';
+  if (dishId !== null && (!Number.isInteger(count) || count < 1 || count > PREP_PLACES)) return 'bad-count';
+  state.assistantPrep = dishId === null ? null : { dishId, count };
+  return [{ type: 'ASSISTANT_PREP_SET' }];
 }
 
 const isCook = (workerId: string) => !!findWorker(workerId)?.jobs.includes('cook');
@@ -202,6 +214,10 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
     // Already there: it is done at once, as for a hero.
     return move && setOff(worker, move) && !worker.walk ? cookArrives(state, worker) : [];
   }
+  const prep = state.assistantPrep;
+  if (worker.id === 'assistant-1' && prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0) {
+    if (setOff(worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
+  }
   for (const job of findWorker(worker.id)!.jobs as readonly ('clear' | 'wash')[]) {
     const targetId = openJob[job](state);
     // He crosses both zones.
@@ -236,6 +252,22 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
   if (isCook(worker.id)) return cook(state, worker);
   if (['order', 'pickup', 'deliver', 'return'].includes(worker.task!.operationId)) return worker.walk ? [] : waiterArrives(state, worker);
   const task = worker.task!;
+  if (worker.id === 'assistant-1' && task.operationId === CHOP_ID) {
+    if (task.stage === 'walking' && worker.walk) return [];
+    // Exclude her own task: orders that arrived meanwhile must retain their stock.
+    worker.task = null;
+    const prep = state.assistantPrep;
+    if (!prep || prep.dishId !== task.dishId || assistantPrepCount(state, prep.dishId, prep.count) < 1) return [];
+    worker.task = task;
+    if (task.stage === 'walking') { task.stage = 'working'; return []; }
+    const total = workOf(CHOP_ID, state.items);
+    task.progress = Math.min(total, task.progress + findOperation(CHOP_ID)!.passiveRate);
+    if (task.progress < total) return [];
+    worker.task = null;
+    const { costsMinor, lastDay } = cutPortions(state.batches, prep.dishId, 1, state.day);
+    state.preps.push({ id: `prep-${state.tick}`, dishId: prep.dishId, costsMinor, lastDay, boosted: 0, worked: total });
+    return [];
+  }
   if (task.stage === 'walking') {
     if (!worker.walk) task.stage = 'working';
     return [];

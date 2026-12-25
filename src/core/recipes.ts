@@ -76,7 +76,9 @@ export function beginFood(state: GameState, dishId: string, atBoard = false): Fo
  * portion on the counter is paid for and counts in its container.
  */
 export function heldDishes(state: GameState, holders: readonly (CharacterState | WorkerState)[] = [...state.characters, ...state.staff]): Dish[] {
-  return holders.flatMap(({ carrying, task }) => {
+  return holders.flatMap(holder => {
+    const { carrying, task } = holder;
+    if (holder.id === 'assistant-1' && task?.operationId === CHOP_ID) return [];
     if (carrying || !task?.dishId || task.stage !== 'working') return [];
     const dish = findDish(task.dishId)!;
     if (task.operationId !== CHOP_ID && dish.steps[0] === 'chop') return [];
@@ -147,7 +149,7 @@ export function prepDishes({ menu }: Pick<GameState, 'menu'>): string[] {
  * Takes the portions' ingredients out of these batches: what each cost, and the last day they keep,
  * the next one and no longer than what went into them.
  */
-function cutPortions(batches: Batch[], dishId: string, portions: number, day: number): { costsMinor: number[]; lastDay: number } {
+export function cutPortions(batches: Batch[], dishId: string, portions: number, day: number): { costsMinor: number[]; lastDay: number } {
   const { ingredients } = findDish(dishId)!;
   const before = batches.map(({ count }) => count);
   const costsMinor = Array.from({ length: portions }, () => consumeIngredients(batches, ingredients)!);
