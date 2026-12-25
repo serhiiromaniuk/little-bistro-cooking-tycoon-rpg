@@ -3,15 +3,21 @@ import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
+import type { SaveWriter } from '../platform/writer';
+import type { GameState } from '../core/state';
+import { createCheckpoints } from './checkpoints';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-export function createSession(onMinute: (minutes: number) => void) {
-  const state = createGameState(0);
+export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; writer?: SaveWriter } = {}) {
+  const state = options.state ? structuredClone(options.state) : createGameState(0);
+  const checkpoints = options.writer && createCheckpoints(state, options.writer);
+  let left = false;
+  let leaving: Promise<void> | undefined;
   const pause = createPauseController();
   // T16 will replace this temporary boundary with the morning-to-service transition.
-  const driver = createFrameDriver(state, pause, () => state.phase !== 'morning' || state.tick - state.phaseStartTick < 600);
-  let minute = 0;
+  const driver = createFrameDriver(state, pause, () => state.phase !== 'morning' || state.tick - state.phaseStartTick < 600, () => checkpoints?.tick());
+  let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
   let announced = false;
   const pauseListeners = new Set<(reason: PauseReason) => void>();
@@ -28,13 +34,21 @@ export function createSession(onMinute: (minutes: number) => void) {
       announced = !announced;
       for (const listener of listeners) listener();
     }
-    for (const reason of added) for (const listener of pauseListeners) listener(reason);
+    for (const reason of added) {
+      checkpoints?.pause();
+      for (const listener of pauseListeners) listener(reason);
+    }
   };
   // Starting in portrait is not an interruption: there is nothing to resume yet (TR §4.1).
   let seenLandscape = false;
   let startingInPortrait = false;
   const send = (command: Command) => {
-    if (dispatch(state, pause, command).changed) driver.reset();
+    if (left) return;
+    const result = dispatch(state, pause, command);
+    if (result.changed) {
+      driver.reset();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED')) checkpoints?.changed();
+    }
     announce();
   };
   return {
@@ -47,6 +61,7 @@ export function createSession(onMinute: (minutes: number) => void) {
     },
     /** A lifecycle signal began: pauses until it is cleared and the user resumes. */
     interrupt(reason: LifecycleReason) {
+      if (left) return;
       if (reason !== 'portrait') startingInPortrait = false;
       else if (!seenLandscape && !isPaused(pause)) startingInPortrait = true;
       if (addPauseReason(pause, reason)) driver.reset();
@@ -54,6 +69,7 @@ export function createSession(onMinute: (minutes: number) => void) {
     },
     /** The matching signal ended. Only starting in portrait goes on without a user resume. */
     clear(reason: LifecycleReason) {
+      if (left) return;
       clearPauseReason(pause, reason);
       if (reason === 'portrait') {
         seenLandscape = true;
@@ -68,10 +84,20 @@ export function createSession(onMinute: (minutes: number) => void) {
       return () => { pauseListeners.delete(listener); };
     },
     frame(now: number) {
+      if (left) return;
       driver.frame(now);
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }
+    },
+    /** Stop accepting frames and drain the final checkpoint before another session starts. */
+    leave() {
+      if (!leaving) {
+        left = true;
+        driver.reset();
+        leaving = checkpoints?.leave() ?? Promise.resolve();
+      }
+      return leaving;
     },
     snapshot() {
       return { tick: state.tick, phase: state.phase, paused: isPaused(pause), reasons: [...pause.reasons] } as const;

@@ -21,7 +21,7 @@ export interface FrameDriver {
   reset(): void;
 }
 
-export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true): FrameDriver {
+export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: () => void = () => {}): FrameDriver {
   let previous: number | undefined;
   let accumulator = 0;
 
@@ -51,6 +51,7 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
     while (steps < MAX_STEPS_PER_FRAME && accumulator >= TICK_MS - EPSILON_MS && canStep() && step(state, pause)) {
       accumulator -= TICK_MS;
       steps += 1;
+      onStep();
     }
     if (!canStep()) reset();
     return steps;
