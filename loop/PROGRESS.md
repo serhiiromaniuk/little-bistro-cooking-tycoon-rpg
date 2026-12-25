@@ -22,7 +22,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Frame kitchen, dining and overview from projected layout bounds and HUD clearances. Retarget from the current transform over 200 ms on the existing scene loop and snap for reduced motion or initial restore. Files: src/scene/{camera,BistroScene}.ts, src/app/harness.ts, tests/unit/camera.test.ts, tests/e2e/{camera,scene,render-cap,movement,lifecycle,pause,fullscreen,viewport}.spec.ts. Done when: tests cover both profiles, interrupted switches, resize without recreation, a stationary zone during movement and correct framing on the first paused draw. Keep timed benchmarks full-room and update existing tests to open overview when they need both zones.
   - [x] [worker] Resolve taps against the last drawn camera transform, including during a switch. Give the active hero priority over overlapping stations, then use frontmost depth. In overview a foreign-zone tap prompts a portrait switch without issuing a walk. Keep the pass shared. Files: src/scene/BistroScene.ts, src/app/{session,App.tsx}, src/ui/Hud.tsx, tests/e2e/{scene,camera,render-cap,movement,lifecycle,pause}.spec.ts. Done when: real taps at both zooms select the visible target, the prompt leaves both heroes unchanged, and a same-zone tap moves only the active hero. Use in-zone routes for speed and reload tests and the shared pass for contention.
   - [x] [worker] Show one compact status per portrait and aggregate offscreen notices by urgency with stable ties. Use real idle/walking state, an icon and Ukrainian text alongside color, and allow inspection of all reasons. Files: src/app/session.ts, src/ui/{Hud.tsx,notices.ts}, src/styles/main.css, tests/unit/notices.test.ts, tests/e2e/{viewport,scene,movement}.spec.ts. Done when: two critical fixtures yield one visible alert with both reasons accessible, walking updates on departure and arrival, and controls fit at 667×320 with either inset. Reserve real heat alerts for T12.
-  - [ ] [worker] Exercise Q03 with 20 rapid portrait switches while both heroes walk, then tap a station during the last transition and reload in overview. Files: tests/e2e/fixtures.ts, tests/e2e/camera.spec.ts, loop/PROGRESS.md. Done when: Chromium and WebKit at both caps prove a single active hero, uninterrupted progress, correct final framing and tap ownership, and a paused overview restore. Add Q03 phone steps under Needs owner.
+  - [x] [worker] Exercise Q03 with 20 rapid portrait switches while both heroes walk, then tap a station during the last transition and reload in overview. Files: tests/e2e/fixtures.ts, tests/e2e/camera.spec.ts, loop/PROGRESS.md. Done when: Chromium and WebKit at both caps prove a single active hero, uninterrupted progress, correct final framing and tap ownership, and a paused overview restore. Add Q03 phone steps under Needs owner.
 - [ ] T11 Manual/passive task state
 - [ ] T12 Basic cooking readiness/burn
 - [ ] T32 Lifecycle/save stress suite
@@ -72,6 +72,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T07: on both phones, tap overlapping targets under zoom and check that the active hero walks to the selected target and feet track the path. Also pause, lock and reload mid-walk: the hero stays put and finishes the same route after «Продовжити». No physical device test has been run.
 - T10: check kitchen, dining and overview framing, portrait switches, resize and reduced motion on both phones; tap stations at both zooms and during a switch, and in overview tap the other zone (a prompt appears, nobody walks); no physical device check has been run.
 - T10: on both phones, inspect portrait status during departure and arrival and check the compact notice and controls with safe-area insets; no physical device check has been run.
+- T10 Q03 on both phones: walk hero 1 to the pass and hero 2 to the cash desk, then order a long walk for each. Tap the two portraits alternately 20 times as fast as you can: exactly one stays highlighted, the camera ends on that hero's zone and neither hero stops or jumps. Repeat, tapping a station right after the last switch: only the highlighted hero goes to the station you saw under your finger. Then tap «Огляд», reload and tap «Продовжити» on the title: the game waits paused in overview with both heroes where they were (a walk may repeat its last seconds); «Продовжити» again finishes the walks. No physical device check has been run.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -80,9 +81,11 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T10 notice aggregation accepts offscreen reasons ordered by urgency and stable ID; T12 supplies real heat notices. The harness query `notice-fixture` supplies two critical examples only for browser checks.
+- All T10 slices are ticked; the planner reviews the parent. Phone checks, Q03 included, are under Needs owner.
+- Q03 is in `tests/e2e/camera.spec.ts`. It seeds long walks with `seedSave`; tap-ordered in-zone walks (at most 2.1 s) are too short for 20 taps under parallel load.
+- `gateFrames`/`holdMidSwitch`/`releaseFrames` freeze a camera transition. Release within 500 ms.
 - Session walking status notifies subscribers on departure, cancellation and arrival, not every frame.
-- Taps use the last drawn camera transform; overview foreign-zone taps prompt a portrait switch.
+- T12 supplies real heat notices; the harness query `notice-fixture` is for browser checks only.
 - Filtered Playwright runs need `--no-deps`; timing projects use `--workers=1`.
 - The morning limit at tick 600 freezes walks until T16; resume drops the sub-tick remainder.
 - WebGL remains provisional. Phone checks and sound are deferred.

@@ -1,4 +1,8 @@
-import { cameraSettled, expect, heroes, test, targetPoint, savedSlots } from './fixtures';
+import {
+  cameraSettled, expect, gateFrames, heroes, holdMidSwitch, releaseFrames,
+  savedSlots, seedSave, targetPoint, test, ticksLeft, watchArrival,
+} from './fixtures';
+import { createGameState } from '../../src/core/state';
 
 for (const size of ['960x540', '1280x720']) {
   test(`${size}: camera switches, resizes and restores before the paused draw`, async ({ page }) => {
@@ -57,17 +61,7 @@ test('reduced motion snaps between zones', async ({ page }) => {
 });
 
 test('a tap during a switch hits what was last drawn', async ({ page }) => {
-  // A gate on the frame source: while it is shut, the game neither updates nor draws.
-  await page.addInitScript(() => {
-    const request = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (callback) => {
-      const step: FrameRequestCallback = (time) => {
-        if ((window as { held?: boolean }).held) request(step);
-        else callback(time);
-      };
-      return request(step);
-    };
-  });
+  await gateFrames(page);
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('kitchen');
@@ -81,18 +75,7 @@ test('a tap during a switch hits what was last drawn', async ({ page }) => {
   await expect.poll(async () => (await camera()).framing).toBe('kitchen');
   await cameraSettled(page);
 
-  // Shut the gate after the first frame of the switch back to the dining room.
-  await page.evaluate((from) => {
-    const watch = () => {
-      const { x, framing } = window.__bistro!.camera!();
-      if (framing === 'dining' && x !== from) Object.assign(window, { held: true });
-      else setTimeout(watch);
-    };
-    watch();
-  }, kitchen.x);
-  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
-  // Not `waitForFunction`: it polls on animation frames, which the shut gate holds back.
-  await expect.poll(() => page.evaluate(() => (window as { held?: boolean }).held)).toBe(true);
+  await holdMidSwitch(page, 'dining', kitchen.x, () => page.getByRole('button', { name: 'Герой 2, готовий' }).tap());
   const drawn = await camera();
   expect(drawn.x).toBeGreaterThan(kitchen.x);
   expect(drawn.x).toBeLessThan(dining.x);
@@ -109,3 +92,141 @@ test('a tap during a switch hits what was last drawn', async ({ page }) => {
   expect(ordered[1]!.walk?.targetId).toBe('table-2');
   expect(ordered[0]!.walk).toBeNull();
 });
+
+// Q03 (TR §8): portraits switched faster than the camera moves, with both heroes under way.
+const route = (cells: string) => cells.split(' ').map((cell) => {
+  const [x, y] = cell.split(',').map(Number);
+  return { x: x!, y: y! };
+});
+
+/**
+ * Both heroes on long winding walks of over 5 s, so that they outlast the taps on a busy machine.
+ * Hero-1 stays low in the kitchen, at least 4 cells from the fridge until the walk is nearly over.
+ */
+function longWalks() {
+  const state = createGameState(0);
+  state.view = 'overview';
+  state.characters = [
+    { id: 'hero-1', cell: { x: 4, y: 2 }, walk: { targetId: 'counter', stepTicks: 0, path: route('4,3 4,4 4,5 4,6 4,7 3,7 3,6 3,5 3,4 2,4 2,5 2,6 2,7 1,7 1,6 1,5 1,4') } },
+    { id: 'hero-2', cell: { x: 10, y: 5 }, walk: { targetId: 'pass', stepTicks: 0, path: route('10,4 10,3 10,2 10,1 9,1 9,2 9,3 9,4 9,5 9,6 9,7 8,7 8,6 7,6 7,5 7,4 7,3 7,2 6,2') } },
+  ];
+  return state;
+}
+
+for (const fps of [60, 30]) {
+  test(`${fps} FPS cap: 20 rapid switches during walks, a tap mid-switch and a paused overview restore`, async ({ page }) => {
+    await gateFrames(page);
+    await page.goto(`/?renderer=canvas&fps=${fps}`);
+    const camera = () => page.evaluate(() => window.__bistro!.camera!());
+    const session = () => page.evaluate(() => window.__bistro!.session!());
+    const tapAt = (point: { x: number; y: number }) => page.touchscreen.tap(point.x, point.y);
+    const portraits = [1, 2].map((n) => page.getByRole('button', { name: new RegExp(`^Герой ${n},`) }));
+    const overviewButton = page.getByRole('button', { name: 'Огляд' });
+    const resume = page.getByRole('button', { name: 'Продовжити' });
+    /** From the title into the saved game, which waits paused. */
+    const open = async () => {
+      await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+      await resume.tap();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+    };
+
+    await expect(page.getByRole('button', { name: 'Грати' })).toBeVisible();
+    await seedSave(page, longWalks());
+    await page.reload();
+    await open();
+    const overview = await camera();
+    expect(overview.framing).toBe('overview');
+    await resume.tap();
+    await portraits[0]!.tap();
+    await cameraSettled(page);
+    const kitchen = await camera();
+    expect(kitchen.framing).toBe('kitchen');
+
+    // Portrait centres, read once: a locator tap waits for stability and is not rapid.
+    const centres = await Promise.all(portraits.map(async (portrait) => {
+      const box = (await portrait.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }));
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      const hud = document.querySelector('.hud-bottom')!;
+      new MutationObserver(() => {
+        seen.push([...hud.querySelectorAll('[aria-label^="Герой"][aria-pressed="true"]')].map((button) => button.getAttribute('aria-label')![6]).join());
+      }).observe(hud, { attributeFilter: ['aria-pressed'], subtree: true });
+    });
+    /** Each walking hero's arrival tick, which only a lost, repeated or reset step would move. */
+    const arrivals = () => page.evaluate(() => ({
+      tick: window.__bistro!.session!().tick,
+      walks: window.__bistro!.heroes!().map(({ walk }) => walk),
+    })).then(({ tick, walks }) => ({ tick, due: walks.map((walk) => walk && { target: walk.targetId, at: tick + ticksLeft(walk) }) }));
+    const before = await arrivals();
+    expect(before.due.map((walk) => walk?.target)).toEqual(['counter', 'pass']);
+
+    for (let i = 0; i < 19; i++) {
+      await tapAt(centres[(i + 1) % 2]!);
+      // One frame each, so the camera keeps being retargeted on its way.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    }
+    // Let the 19th switch get well towards the dining room, then turn back with the 20th.
+    await page.waitForFunction((x) => {
+      const { framing, x: now } = window.__bistro!.camera!();
+      return framing === 'dining' && now > x + 60;
+    }, kitchen.x);
+    await holdMidSwitch(page, 'kitchen', kitchen.x, () => tapAt(centres[0]!));
+
+    const drawn = await camera();
+    expect(drawn.x).toBeGreaterThan(kitchen.x);
+    const fridge = (await page.evaluate(() => window.__bistro!.targetPoint!('fridge')))!;
+    const held = await heroes(page);
+    const during = await arrivals();
+    await tapAt(fridge);
+    const ordered = await heroes(page);
+    expect(await page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
+    await releaseFrames(page);
+
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(Array.from({ length: 20 }, (_, i) => i % 2 ? '1' : '2'));
+    // Both walks went on through the switches, neither restarted nor duplicated.
+    expect(during.tick).toBeGreaterThan(before.tick);
+    expect(during.due).toEqual(before.due);
+    // The tap belongs to the active hero alone, who finishes any begun step first.
+    const replaced = held[0]!.walk!;
+    expect(ordered[0]!.walk?.targetId).toBe('fridge');
+    expect(ordered[0]!.cell).toEqual(held[0]!.cell);
+    expect(ordered[0]!.walk?.stepTicks).toBe(replaced.stepTicks);
+    // Between two steps there is none to finish, and the new route may leave another way.
+    if (replaced.stepTicks > 0) expect(ordered[0]!.walk?.path[0]).toEqual(replaced.path[0]);
+    expect(ordered[1]).toEqual(held[1]);
+
+    await cameraSettled(page);
+    const final = await camera();
+    expect(final.framing).toBe('kitchen');
+    for (const key of ['x', 'y', 'zoom'] as const) expect(final[key]).toBeCloseTo(kitchen[key], 3);
+    expect((await session()).reasons).toEqual([]);
+
+    await overviewButton.tap();
+    await page.getByRole('button', { name: 'Пауза' }).tap();
+    const frozen = { tick: (await session()).tick, heroes: await heroes(page) };
+    expect(frozen.heroes[0]!.walk?.targetId).toBe('fridge');
+    await expect.poll(async () => {
+      const state = (await savedSlots(page)).primary?.state;
+      return state && { view: state.view, active: state.activeCharacterId, tick: state.tick, heroes: state.characters };
+    }).toEqual({ view: 'overview', active: 'hero-1', ...frozen });
+
+    await page.reload();
+    await open();
+    const restored = await camera();
+    expect(restored.framing).toBe('overview');
+    for (const key of ['x', 'y', 'zoom'] as const) expect(restored[key]).toBeCloseTo(overview[key], 3);
+    expect({ tick: (await session()).tick, heroes: await heroes(page) }).toEqual(frozen);
+    await expect(overviewButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(portraits[0]!).toHaveAttribute('aria-pressed', 'true');
+    await expect(portraits[1]!).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({ path: test.info().outputPath('restored-overview.png') });
+
+    const arrival = watchArrival(page, 0);
+    await resume.tap();
+    expect((await arrival).cell).toEqual({ x: 1, y: 1 });
+  });
+}

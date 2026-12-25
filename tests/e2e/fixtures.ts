@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { CharacterState, GameState } from '../../src/core/state';
+import { createSnapshot } from '../../src/platform/snapshot';
 
 /** `test` that also fails on console errors, page errors and requests to another origin. */
 export const test = base.extend<{ cleanBrowser: void }>({
@@ -70,6 +71,20 @@ export function savedSlots(page: Page) {
   }));
 }
 
+/** Stores a game to continue from. Call on the title screen, then reload. */
+export function seedSave(page: Page, state: GameState) {
+  return page.evaluate((value) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('little-bistro-save');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('slots', 'readwrite');
+      transaction.objectStore('slots').put({ slot: 'primary', value });
+      transaction.onerror = () => reject(transaction.error);
+      transaction.oncomplete = () => { open.result.close(); resolve(); };
+    };
+  }), createSnapshot(state, 1));
+}
+
 /** The heroes as the game holds them, without the interpolated feet. */
 export function heroes(page: Page): Promise<CharacterState[]> {
   return page.evaluate(() => window.__bistro!.heroes!().map(({ id, cell, walk }) => ({ id, cell, walk })));
@@ -86,6 +101,42 @@ export async function targetPoint(page: Page, id: string) {
   const find = () => page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id);
   await expect.poll(find).not.toBeNull();
   return (await find())!;
+}
+
+/** Lets `holdMidSwitch` stop the frame source: held, the game neither updates nor draws. Call before `goto`. */
+export function gateFrames(page: Page) {
+  return page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      const step: FrameRequestCallback = (time) => {
+        if ((window as { held?: boolean }).held) request(step);
+        else callback(time);
+      };
+      return request(step);
+    };
+  });
+}
+
+/**
+ * Makes the tap, then holds the frames on the first one drawn on the way to `framing`, where the
+ * camera's x is no longer `x`. Release within 500 ms, or the game pauses for the gap.
+ */
+export async function holdMidSwitch(page: Page, framing: string, x: number, tap: () => Promise<unknown>) {
+  await page.evaluate(({ framing, x }) => {
+    const watch = () => {
+      const camera = window.__bistro!.camera!();
+      if (camera.framing === framing && camera.x !== x) Object.assign(window, { held: true });
+      else setTimeout(watch);
+    };
+    watch();
+  }, { framing, x });
+  await tap();
+  // Not `waitForFunction`: it polls on animation frames, which the shut gate holds back.
+  await expect.poll(() => page.evaluate(() => (window as { held?: boolean }).held), { intervals: [10] }).toBe(true);
+}
+
+export function releaseFrames(page: Page) {
+  return page.evaluate(() => { Object.assign(window, { held: false }); });
 }
 
 /** Ticks until an unfinished walk arrives: 3 per cell, less those spent on the current step. */
