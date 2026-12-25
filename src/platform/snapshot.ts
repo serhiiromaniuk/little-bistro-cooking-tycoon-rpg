@@ -15,8 +15,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 16;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 17;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -248,7 +248,8 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
   const keys = ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience', 'phase', 'tableId', 'cell', 'path', 'stepTicks'] as const;
   const guests: Guest[] = [];
   for (const item of value) {
-    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const)])) return null;
+    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const), ...(schemaVersion < 17 ? [] : ['substituted'] as const)])) return null;
+    if (schemaVersion >= 17 && typeof item.substituted !== 'boolean') return null;
     const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day, schemaVersion >= 16);
     const cell = readCell(item.cell);
     if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength) return null;
@@ -278,7 +279,7 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
     const target = seated ? seats[tableId as string] : phase === 'to-desk' || phase === 'paying' ? desk : phase === 'leaving' ? door : null;
     const end = path.at(-1) ?? cell;
     if (target && (target.x !== end.x || target.y !== end.y)) return null;
-    guests.push({ ...arrival, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
+    guests.push({ ...arrival, substituted: schemaVersion < 17 ? false : item.substituted as boolean, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
   return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
 }
@@ -300,7 +301,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -351,12 +352,17 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     history: [],
     items: [],
     menu: dishes.map(dish => dish.id),
+    stopList: [],
   };
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !dishes.some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];
+  }
+  if (schemaVersion >= 17) {
+    if (!Array.isArray(value.stopList) || value.stopList.some(id => typeof id !== 'string' || !state.menu.includes(id)) || new Set(value.stopList).size !== value.stopList.length) return null;
+    state.stopList = [...value.stopList];
   }
   if (schemaVersion < 6) {
     if (phase === 'service') {

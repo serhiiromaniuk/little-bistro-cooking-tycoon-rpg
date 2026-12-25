@@ -3,7 +3,7 @@
 import { post, writeOff } from './ledger.ts';
 import { findDish, type Dish } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
-import { leave, type Guest, type GuestEvent } from './guests.ts';
+import { fullPatience, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
@@ -19,6 +19,7 @@ export interface Order { id: string; guestId: string; dishId: string; priceMinor
 export type UseRejection = HeatRejection | 'pass-full' | 'not-plated';
 
 export type OrderEvent =
+  | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId }
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
@@ -146,16 +147,22 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
-    const dish = chooseDish(state, guest, found => canOrder(state, found));
+    let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id));
+    const events: (OrderEvent | GuestEvent)[] = [];
+    if (dish && !canOrder(state, dish)) {
+      events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
+      if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
+      guest.substituted = true;
+      dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
+    }
     if (!dish) {
-      const events: GuestEvent[] = [];
       leave(guest, 'stockout', events);
       return events;
     }
     const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
     state.orders.push(order);
     guest.phase = 'waiting-food';
-    return [{ type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
+    return [...events, { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
   }
   const skipped = (reason: 'nothing-to-serve' | 'wrong-dish' | 'not-plated'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
   if (guest?.phase !== 'waiting-food' || !hero.carrying) return skipped('nothing-to-serve');

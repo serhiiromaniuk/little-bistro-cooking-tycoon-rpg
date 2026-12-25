@@ -8,7 +8,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
 function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
-  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience, phase, tableId,
+  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience, phase, tableId,
     cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 };
 }
 

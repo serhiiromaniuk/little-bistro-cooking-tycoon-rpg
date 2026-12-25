@@ -129,9 +129,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
+    const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
-      else if (isStockout(event)) setMessage('Немає продуктів · гість пішов');
+      else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
+      else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
         const name = nameOf(event.dishId);

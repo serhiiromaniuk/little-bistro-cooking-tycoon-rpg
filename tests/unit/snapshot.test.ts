@@ -310,7 +310,7 @@ const emptyHanded = <T extends { task: object | null }>(characters: T[]) => char
 const emptyStove = { stations: { stove: null } };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'] };
+const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [] };
 const noHistory = { ...defaultShop, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
 const noService = { ...startingWares, ...noHistory, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
 
@@ -549,7 +549,7 @@ describe('migration from v7', () => {
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
     expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
-      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
+      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
 
@@ -894,7 +894,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
+    expect(state).toStrictEqual({ ...original.state, guests: original.state.guests.map(guest => ({ ...guest, substituted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -955,7 +955,7 @@ describe('tally and history', () => {
 describe('schema 16 shop', () => {
   it('migrates v15 with all dishes and no items', () => {
     const state = accepted(v15Save).state;
-    expect(state).toStrictEqual({ ...v15Save.state, ...defaultShop });
+    expect(state).toStrictEqual({ ...v15Save.state, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false })), ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it.each([
@@ -965,4 +965,27 @@ describe('schema 16 shop', () => {
     (s: any) => { s.menu = ['tea', 'tea']; },
     (s: any) => { s.menu = ['unknown']; },
   ])('rejects invalid item and menu data', damage => expectRejected(data => damage(data.state)));
+});
+
+describe('schema 17 unavailable orders', () => {
+  it('migrates v16 guests and round trips the new fields', async () => {
+    const old = (await import('../fixtures/save-v16.json')).default;
+    const state = accepted(old).state;
+    expect(state.stopList).toEqual([]);
+    expect(state.guests.every(guest => !guest.substituted)).toBe(true);
+    state.stopList = ['tea'];
+    state.guests[0]!.substituted = true;
+    expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
+  });
+  it('rejects invalid stop lists and guest flags', () => {
+    const state = accepted(v15Save).state;
+    const save = createSnapshot(state, 1);
+    save.state.stopList = ['tea', 'tea'];
+    expect(readSnapshot(save).ok).toBe(false);
+    save.state.stopList = ['unknown'];
+    expect(readSnapshot(save).ok).toBe(false);
+    save.state.stopList = [];
+    (save.state.guests[0] as any).substituted = 'yes';
+    expect(readSnapshot(save).ok).toBe(false);
+  });
 });

@@ -43,6 +43,7 @@ describe('new game state', () => {
       history: [],
       items: [],
       menu: ['tea', 'toast', 'fried-eggs'],
+      stopList: [],
     });
   });
 });

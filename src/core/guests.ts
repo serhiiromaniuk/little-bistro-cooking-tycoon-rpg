@@ -8,6 +8,7 @@ import type { GameState } from './state.ts';
 
 export interface Arrival { id: string; tick: number; type: GuestTypeId; budgetMinor: number; returnsDishes: boolean; patience: number }
 export interface Guest extends Arrival {
+  substituted: boolean;
   phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
   /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
   sinceTick: number;
@@ -80,7 +81,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, substituted: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }

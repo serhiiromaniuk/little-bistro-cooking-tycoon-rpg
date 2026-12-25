@@ -117,6 +117,7 @@ export interface GameState {
   history: DayRecord[];
   items: string[];
   menu: string[];
+  stopList: string[];
 }
 
 export const PASS_PLACES = 3;
@@ -157,6 +158,7 @@ export function createGameState(seed: number): GameState {
     history: [],
     items: [],
     menu: dishes.map(dish => dish.id),
+    stopList: [],
   };
 }
 

@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 16,
+  "contentVersion": 1,
+  "saveRevision": 1,
+  "savedAt": "2026-12-25T10:00:00.000Z",
+  "state": {
+    "seed": 12345,
+    "rngState": 312142030,
+    "tick": 1175,
+    "day": 1,
+    "phase": "service",
+    "phaseStartTick": 600,
+    "activeCharacterId": "hero-1",
+    "view": "focus",
+    "characters": [
+      {
+        "id": "hero-1",
+        "cell": {
+          "x": 4,
+          "y": 2
+        },
+        "walk": null,
+        "task": null,
+        "carrying": null
+      },
+      {
+        "id": "hero-2",
+        "cell": {
+          "x": 8,
+          "y": 4
+        },
+        "walk": null,
+        "task": null,
+        "carrying": null
+      }
+    ],
+    "stations": {
+      "stove": null
+    },
+    "batches": [
+      {
+        "id": "day1-tea",
+        "ingredientId": "tea",
+        "count": 6,
+        "unitCostMinor": 500
+      },
+      {
+        "id": "day1-water",
+        "ingredientId": "water",
+        "count": 6,
+        "unitCostMinor": 100
+      },
+      {
+        "id": "day1-bread",
+        "ingredientId": "bread",
+        "count": 6,
+        "unitCostMinor": 700
+      },
+      {
+        "id": "day1-cheese",
+        "ingredientId": "cheese",
+        "count": 6,
+        "unitCostMinor": 1100
+      },
+      {
+        "id": "day1-eggs",
+        "ingredientId": "eggs",
+        "count": 5,
+        "unitCostMinor": 1800
+      },
+      {
+        "id": "day1-butter",
+        "ingredientId": "butter",
+        "count": 5,
+        "unitCostMinor": 600
+      }
+    ],
+    "wares": {
+      "plate": {
+        "clean": 5,
+        "dirty": 0
+      },
+      "cup": {
+        "clean": 2,
+        "dirty": 0
+      }
+    },
+    "tableWares": {
+      "table-1": "plate",
+      "table-2": null
+    },
+    "arrivals": [
+      {
+        "id": "g1-3",
+        "tick": 1563,
+        "type": "grandma",
+        "budgetMinor": 5835,
+        "returnsDishes": false,
+        "patience": 3600
+      },
+      {
+        "id": "g1-4",
+        "tick": 1846,
+        "type": "student",
+        "budgetMinor": 6864,
+        "returnsDishes": true,
+        "patience": 2700
+      },
+      {
+        "id": "g1-5",
+        "tick": 2335,
+        "type": "student",
+        "budgetMinor": 7478,
+        "returnsDishes": false,
+        "patience": 2700
+      },
+      {
+        "id": "g1-6",
+        "tick": 2601,
+        "type": "grandma",
+        "budgetMinor": 6361,
+        "returnsDishes": false,
+        "patience": 3600
+      },
+      {
+        "id": "g1-7",
+        "tick": 3195,
+        "type": "student",
+        "budgetMinor": 7125,
+        "returnsDishes": true,
+        "patience": 2700
+      },
+      {
+        "id": "g1-8",
+        "tick": 3451,
+        "type": "grandma",
+        "budgetMinor": 5794,
+        "returnsDishes": false,
+        "patience": 3600
+      }
+    ],
+    "guests": [
+      {
+        "id": "g1-2",
+        "tick": 1152,
+        "type": "grandma",
+        "budgetMinor": 6711,
+        "returnsDishes": false,
+        "patience": 3581,
+        "phase": "waiting-food",
+        "sinceTick": 0,
+        "quality": null,
+        "ware": null,
+        "tableId": "table-2",
+        "cell": {
+          "x": 9,
+          "y": 5
+        },
+        "path": [],
+        "stepTicks": 0
+      }
+    ],
+    "orders": [
+      {
+        "id": "g1-2",
+        "guestId": "g1-2",
+        "dishId": "tea",
+        "priceMinor": 3000
+      }
+    ],
+    "pass": [],
+    "cashMinor": 97000,
+    "ledger": {
+      "openingMinor": 90000,
+      "entries": [
+        {
+          "id": "1-1",
+          "day": 1,
+          "kind": "cogs",
+          "amountMinor": 2400,
+          "entityId": "g1-1"
+        },
+        {
+          "id": "1-2",
+          "day": 1,
+          "kind": "sale",
+          "amountMinor": 7000,
+          "entityId": "g1-1"
+        }
+      ]
+    },
+    "tally": {
+      "arrived": 0,
+      "paid": 0,
+      "lost": {},
+      "served": {}
+    },
+    "history": [],
+    "items": [
+      "chalkboard"
+    ],
+    "menu": [
+      "tea",
+      "toast",
+      "fried-eggs"
+    ]
+  }
+}

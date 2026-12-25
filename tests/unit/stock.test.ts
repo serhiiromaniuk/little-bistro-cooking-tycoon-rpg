@@ -54,7 +54,7 @@ function waiting(...dishIds: string[]): GameState {
 /** A guest at a table who is about to order. */
 function ordering(state: GameState, tableId: 'table-1' | 'table-2', budgetMinor = 9000): void {
   state.phase = 'service';
-  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, patience: 2700, phase: 'ordering',
+  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, substituted: false, patience: 2700, phase: 'ordering',
     sinceTick: 0, quality: null, ware: null, tableId, cell: { ...startLayout.guestCells.seats[tableId] }, path: [], stepTicks: 0 });
 }
 const left = (state: GameState, ingredientId: string) =>
@@ -157,11 +157,10 @@ describe('stock in the kitchen', () => {
     const state = waiting('tea');
     setStock(state, 1, 'tea');
     setStock(state, 0, 'bread');
-    const rngState = state.rngState;
     ordering(state, 'table-2', 6000);
     expect(go(state, 'table-2')).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-8', reason: 'stockout' });
     expect(state.orders).toHaveLength(1);
-    expect(state.rngState).toBe(rngState);
+    expect(state.guests.at(-1)?.substituted).toBe(true);
     expect(reload(state).guests.at(-1)).toMatchObject({ phase: 'leaving', tableId: null });
   });
 
@@ -249,5 +248,40 @@ describe('buying stock', () => {
     const before = structuredClone(state);
     expect(buy(state, basket, paused)).toMatchObject({ accepted: false, reason: 'paused' });
     expect(state).toStrictEqual(before);
+  });
+});
+
+describe('unavailable dishes', () => {
+  it('reports the missing first choice, charges a quarter of full patience once, and offers another', () => {
+    const state = createGameState(1);
+    state.menu = ['tea', 'toast'];
+    setStock(state, 0, 'bread');
+    ordering(state, 'table-1', 7000);
+    const guest = state.guests[0]!;
+    const before = guest.patience;
+    const events = go(state, 'table-1');
+    expect(events).toContainEqual({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: 'toast' });
+    expect(state.orders[0]?.dishId).toBe('tea');
+    // Walk time also costs patience; compare to the state at arrival in a direct invocation below.
+    expect(guest.substituted).toBe(true);
+    expect(guest.patience).toBeLessThanOrEqual(before - 675);
+    expect(reload(state).guests[0]?.substituted).toBe(true);
+  });
+
+  it('takes the disappointment penalty once even if the same guest is asked again', async () => {
+    const { useTarget } = await import('../../src/core/orders');
+    const state = createGameState(1);
+    state.menu = ['toast'];
+    setStock(state, 0, 'bread');
+    ordering(state, 'table-1');
+    const guest = state.guests[0]!;
+    const hero = state.characters[0]!;
+    expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: 'toast' });
+    expect(guest.patience).toBe(2025);
+    expect(guest.phase).toBe('leaving');
+    guest.phase = 'ordering'; guest.tableId = 'table-1';
+    expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'GUEST_LEFT', guestId: guest.id, reason: 'stockout' });
+    expect(guest.patience).toBe(2025);
+    expect(state.orders).toHaveLength(0);
   });
 });
