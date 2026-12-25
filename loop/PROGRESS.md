@@ -27,7 +27,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T07 Isometric projection
   - [x] [worker] Build a cached four-neighbor BFS over free cells of startLayout with stable tie order and a reachable anchor on the actor's side of the pass. Files: src/core/paths.ts, tests/unit/paths.test.ts. Done when: both zones reach their anchors, paths avoid every footprint, equal routes repeat, and disconnected targets fail cleanly.
   - [x] [worker] Give both heroes saved starting cells and tick-based walks. Add typed walk and cancel commands with exclusive target reservations, atomic redirection and release on arrival or cancel. Files: src/core/{state,commands,clock,movement}.ts, src/platform/snapshot.ts, tests/unit/{clock,movement,snapshot}.test.ts. Done when: Q06 tests reject a second claimant and duplicate taps, allow crossing, and prove a validated mid-walk round trip reaches the same cell with the same timing. Migrate v1 saves to the new schema with a fixture.
-  - [ ] [worker] Render hero feet from core positions and driver interpolation using scene/iso.ts and stable depth ties. Wire visible target taps to walk commands with immediate feedback. Files: src/app/session.ts, src/platform/driver.ts, src/scene/{game,BistroScene}.ts, src/app/harness.ts, tests/e2e/{scene,render-cap}.spec.ts. Done when: real taps under zoom select the front target, only the active hero walks, and projected feet agree with logical positions at rest and during movement. Keep synthetic motion confined to explicit benchmark fixtures and retain the draw-rate checks.
+  - [x] [worker] Render hero feet from core positions and driver interpolation using scene/iso.ts and stable depth ties. Wire visible target taps to walk commands with immediate feedback. Files: src/app/session.ts, src/platform/driver.ts, src/scene/{game,BistroScene}.ts, src/app/harness.ts, tests/e2e/{scene,render-cap}.spec.ts. Done when: real taps under zoom select the front target, only the active hero walks, and projected feet agree with logical positions at rest and during movement. Keep synthetic motion confined to explicit benchmark fixtures and retain the draw-rate checks.
   - [ ] [worker] Exercise walking, pause and reload in both browsers and at both caps. Files: tests/e2e/{movement,pause,lifecycle,render-cap}.spec.ts. Done when: Q11 reload mid-walk restores the committed path and reservation, pause freezes a moving hero, and measured walking speed agrees across caps.
 - [ ] T10 Hybrid camera
 - [ ] T11 Manual/passive task state
@@ -76,6 +76,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T09: after wiring, verify Q02/Q27 on both phones with a 5 min interruption and 20 lock cycles. Check frozen tick, draws and explicit resume. Also: notification shade, app switcher, Safari back/forward (BFCache), leaving fullscreen and turning the phone 180° each pause and «Продовжити» works after each; starting with «Грати» (upright too) shows no pause. Also tap «Пауза» and «Продовжити» on both: the static frame stays on screen, stations ignore taps while paused, and «Назад» then «Продовжити» works.
 - T06: on both phones (also from the Home Screen app), check that «Експорт JSON» on the «Не вдалося зберегти» screen saves a readable file. A full disk is hard to force on a phone; the screen is covered by injected faults in desktop Chromium and WebKit only.
 - T06: Q11/Q12 on both phones: follow `docs/Device_Testing.md` §7 (reload, fast leave/re-entry, closing the browser after a save, 3 forced restarts between autosaves; iPhone also from the Home Screen app) and fill in its table. Covered so far only by Playwright Chromium and WebKit on the desktop.
+- T07: on both phones, tap overlapping targets under zoom and check that the active hero walks to the selected target and feet track the path. No physical device test has been run.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -84,8 +85,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Heroes have saved `cell` + `walk` (`src/core/movement.ts`, TR §3.3); dispatch `WALK`/`CANCEL_WALK`. Saves are schema 2, v1 migrates on read.
-- `walk.path` excludes `cell`; feet are at `cell` + (`path[0]` − `cell`) × (`stepTicks` + driver fraction) / `TICKS_PER_CELL`.
-- Next slice: the driver must expose that fraction; `session.ts` must mark checkpoints dirty on walk events (now only on hero selection).
-- The temporary 600-tick morning limit in `session.ts` also freezes walks after 60 s, while `WALK` is still accepted: handle it when wiring taps.
-- Renderer remains provisional; phone checks remain with the owner.
+- Hero feet use saved walks plus the frame driver fraction; station taps order the active hero and hero HUD buttons select one.
+- `benchmark=motion` is the explicit synthetic motion fixture for render-cap speed checks; base and stress heroes follow core state.
+- The temporary morning limit at tick 600 still freezes existing walks; new walk commands are rejected there until T16 supplies the transition.
+- Next slice covers walking, pause and reload across browsers and caps. Renderer and phone checks remain with the owner.

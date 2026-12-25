@@ -21,7 +21,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     // The room's own colour, so filtering at its edge shows no hairline when the camera zooms.
     backgroundColor: '#29343a',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [new BistroScene(session.paused)],
+    scene: [new BistroScene(session)],
   });
   const hold = createLoopHold(game);
   // A long gap pauses inside PRE_STEP: the scene sees it before its update, and that step still draws.

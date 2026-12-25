@@ -1,4 +1,5 @@
 import { ticksToGameMinutes } from '../core/clock';
+import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState } from '../core/state';
@@ -56,14 +57,24 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let startingInPortrait = false;
   const send = (command: Command) => {
     if (left) return;
+    if (command.type === 'WALK' && state.phase === 'morning' && state.tick - state.phaseStartTick >= 600) return;
     const result = dispatch(state, pause, command);
     if (result.changed) {
-      driver.reset();
-      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED')) checkpoints?.changed();
+      if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED')) for (const listener of listeners) listener();
     }
     announce();
   };
   return {
+    activeHero: () => state.activeCharacterId,
+    selectHero: (characterId: string) => send({ type: 'SELECT_CHARACTER', characterId }),
+    walkTo: (targetId: string) => send({ type: 'WALK', characterId: state.activeCharacterId, targetId }),
+    heroes: () => state.characters.map(({ id, cell, walk }) => {
+      const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
+      const next = walk?.path[0] ?? cell;
+      return { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, foot: { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction } };
+    }),
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),

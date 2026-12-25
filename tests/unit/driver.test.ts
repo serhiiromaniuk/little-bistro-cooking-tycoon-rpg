@@ -43,6 +43,14 @@ describe('frame driver (TR §3.2)', () => {
     expect(driver.frame(300)).toBe(1);
   });
 
+  it('exposes the remaining tick fraction and clears it on reset', () => {
+    const { driver } = started(0);
+    driver.frame(150);
+    expect(driver.fraction()).toBeCloseTo(0.5);
+    driver.reset();
+    expect(driver.fraction()).toBe(0);
+  });
+
   it.each([30, 60, 120])('steps 10 times a second at %i Hz', (hz) => {
     for (const seconds of [1, 10, 60]) expect(play(hz, seconds * 1000).ticks).toBe(seconds * 10);
   });

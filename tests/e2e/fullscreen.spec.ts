@@ -63,6 +63,8 @@ for (const { name, fullscreen, lock, expected } of cases) {
     await tapStation(page);
     await note.getByRole('button', { name: 'Зрозуміло' }).tap();
     await expect(note).toHaveCount(0);
+    // Let the first walk finish so its moving sprite cannot cross the second tap point.
+    await expect.poll(() => page.evaluate(() => window.__bistro!.heroes!()[0]!.walk)).toBeNull();
     await tapStation(page, 'sink');
   });
 }

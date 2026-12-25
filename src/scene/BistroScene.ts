@@ -1,50 +1,57 @@
 import Phaser from 'phaser';
 import { startLayout } from '../content/layout';
-import { depthKey, project } from './iso';
+import { compareDepth, depthKey, project } from './iso';
+import type { Session } from '../app/session';
 import { worldSize } from './profile';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; phase: number; baseX: number; baseY: number };
 
-/** Temporary renderer fixture: T07 replaces these paths with game movement. */
+/** Graybox scene with core-driven heroes and optional benchmark motion. */
 export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
   private actors: Target[] = [];
   private outline!: Phaser.GameObjects.Graphics;
   private selected: Target | undefined;
   private elapsed = 0;
+  private feet = new Map<string, { x: number; y: number }>();
 
-  /** `frozen` is true while the game is paused: the world neither moves nor takes taps. */
-  constructor(private readonly frozen: () => boolean) { super('bistro'); }
+  /** A paused session keeps the world still and rejects taps. */
+  constructor(private readonly session: Session) { super('bistro'); }
 
   create() {
     createGrayboxAtlas(this);
     this.cameras.main.setZoom(this.scale.width / worldSize.width).centerOn(worldSize.width / 2, worldSize.height / 2);
     this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
-    const ids = [...startLayout.entries.map(entry => entry.id), ...Array.from({ length: 22 }, (_, i) => i < 2 ? `hero-${i + 1}` : `npc-${i - 1}`)].sort();
-    const depth = (x: number, y: number, id: string) => depthKey({ x, y }, id).depth * 1000 + ids.indexOf(id) / ids.length;
     for (const entry of startLayout.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
       const p = project({ x, y }, view);
-      const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1).setDepth(depth(x, y, entry.id));
+      this.feet.set(entry.id, { x, y });
+      const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
       this.targets.push({ id: entry.id, image, moving: false, phase: 0, baseX: x, baseY: y });
     }
     const count = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress' ? 22 : 12;
     for (let i = 0; i < count; i++) {
       const id = i < 2 ? `hero-${i + 1}` : `npc-${i - 1}`;
-      const baseX = i < 2 ? 2 + i * 2 : 6.4 + (i % 5) * 0.85;
-      const baseY = i < 2 ? 3.3 : 0.8 + Math.floor((i - 2) / 5) * 1.5;
+      const hero = this.session.heroes()[i];
+      const baseX = i < 2 ? hero.foot.x : 6.4 + (i % 5) * 0.85;
+      const baseY = i < 2 ? hero.foot.y : 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
-      const image = this.add.image(p.x, p.y, atlasKey, i < 2 ? 'hero' : 'npc').setOrigin(0.5, 1).setDepth(depth(baseX, baseY, id));
+      this.feet.set(id, { x: baseX, y: baseY });
+      const image = this.add.image(p.x, p.y, atlasKey, i < 2 ? 'hero' : 'npc').setOrigin(0.5, 1);
       const actor = { id, image, moving: true, phase: i * 0.71, baseX, baseY };
       this.actors.push(actor);
       if (i < 2) this.targets.push(actor);
     }
+    this.sortDepth();
     this.outline = this.add.graphics().setDepth(100000);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.frozen()) return;
+      if (this.session.paused()) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.select(this.hit(p.x, p.y));
+      const target = this.hit(p.x, p.y);
+      this.select(target);
+      if (target?.id.startsWith('hero-')) this.session.selectHero(target.id);
+      else if (target) this.session.walkTo(target.id);
     });
     if (__HARNESS__ && window.__bistro) {
       window.__bistro.targetPoint = (id) => {
@@ -76,6 +83,7 @@ export class BistroScene extends Phaser.Scene {
         }
         return null;
       };
+      window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
         const actor = this.actors.find(item => item.id === id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
@@ -84,12 +92,16 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
-    this.registry.set('fixtureDepth', depth);
   }
 
+  private sortDepth() {
+    const objects = [...new Set([...this.targets, ...this.actors])];
+    objects.sort((a, b) => compareDepth(depthKey(this.feet.get(a.id)!, a.id), depthKey(this.feet.get(b.id)!, b.id)));
+    objects.forEach((object, index) => object.image.setDepth(index + 1));
+  }
   private bounds(target: Target) {
     const { image } = target;
     const width = image.width + 12, height = image.height + 12;
@@ -121,18 +133,27 @@ export class BistroScene extends Phaser.Scene {
     this.outline.lineStyle(3, 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
   }
   update(_time: number, delta: number) {
-    if (this.frozen()) return;
+    if (this.session.paused()) return;
     this.elapsed += delta / 1000;
-    const depth = this.registry.get('fixtureDepth') as (x: number, y: number, id: string) => number;
+    const benchmark = __HARNESS__ && new URLSearchParams(location.search).get('benchmark') === 'motion';
+    const heroes = this.session.heroes();
+    let moved = false;
     for (const actor of this.actors) {
-      // A triangular wave follows two fixed waypoints at constant speed.
-      const t = (this.elapsed * 0.24 + actor.phase) % 2;
-      const x = actor.baseX + (t < 1 ? t : 2 - t) * 0.7;
-      const y = actor.baseY;
+      const hero = heroes.find(item => item.id === actor.id);
+      let { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };
+      if (benchmark) {
+        const t = (this.elapsed * 0.24 + actor.phase) % 2;
+        x = actor.baseX + (t < 1 ? t : 2 - t) * 0.7;
+      }
       const p = project({ x, y }, view);
-      actor.image.setPosition(p.x, p.y).setDepth(depth(x, y, actor.id));
-      actor.image.setScale(1, 1 + Math.sin(this.elapsed * 10 + actor.phase) * 0.04);
+      const previous = this.feet.get(actor.id)!;
+      if (previous.x !== x || previous.y !== y) {
+        this.feet.set(actor.id, { x, y });
+        actor.image.setPosition(p.x, p.y);
+        moved = true;
+      }
     }
+    if (moved) this.sortDepth();
     if (this.selected?.moving) this.drawOutline();
   }
 }

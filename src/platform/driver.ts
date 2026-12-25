@@ -19,6 +19,8 @@ export interface FrameDriver {
    * resume: both may happen while no frames arrive, where the driver cannot see them.
    */
   reset(): void;
+  /** Fraction of the current tick available to the renderer. */
+  fraction(): number;
 }
 
 export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: () => void = () => {}): FrameDriver {
@@ -57,5 +59,5 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
     return steps;
   }
 
-  return { frame, reset };
+  return { frame, reset, fraction: () => Math.max(0, Math.min(1, accumulator / TICK_MS)) };
 }

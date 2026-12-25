@@ -67,7 +67,7 @@ for (const hz of [120, 60]) {
     for (const fps of [60, 30]) {
       // The cap lives in the loop, not the renderer. Canvas is used because software WebGL
       // cannot always keep up with the simulated screen.
-      await play(page, `?fps=${fps}&renderer=canvas`);
+      await play(page, `?fps=${fps}&renderer=canvas&benchmark=motion`);
       const result = await measure(page);
       test.info().annotations.push({ type: `cap ${fps}`, description: JSON.stringify(result) });
       // GitHub's shared runner cannot always fire the simulated screen fast enough; local runs must.
