@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
-const port = 4318;
+// Agents working side by side set E2E_PORT; the harness build takes the port after it.
+const plainPort = Number(process.env.E2E_PORT ?? 4317);
+const port = plainPort + 1;
 const baseURL = `http://127.0.0.1:${port}`;
 const phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const timing = /@timing/;
@@ -25,8 +27,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npm run build && npm run preview -- --host 127.0.0.1 --port 4317 --strictPort`,
-      url: 'http://127.0.0.1:4317',
+      command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${plainPort} --strictPort`,
+      url: `http://127.0.0.1:${plainPort}`,
       reuseExistingServer: false,
     },
     {

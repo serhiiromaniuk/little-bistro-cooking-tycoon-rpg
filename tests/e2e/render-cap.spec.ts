@@ -122,7 +122,7 @@ test.describe('on a DPR 3 screen', () => {
 });
 
 test.describe('normal build', () => {
-  test.use({ baseURL: 'http://127.0.0.1:4317', deviceScaleFactor: 3 });
+  test.use({ baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? 4317}`, deviceScaleFactor: 3 });
 
   test('ignores the profile query', async ({ page }) => {
     await page.goto('/?size=1280x720&fps=30');

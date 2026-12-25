@@ -4,16 +4,20 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/repo/loop"
-cp "$src"/{run.sh,PROMPT.md,BUILD.md,PLAN.md} "$tmp/repo/loop/"
+cp "$src"/{run.sh,PROMPT.md,BUILD.md,PLAN.md,EXTRA.md,MERGE.md} "$tmp/repo/loop/"
 cat >"$tmp/bin/claude" <<'F'
 #!/usr/bin/env bash
 me="$(basename "$0")"; final=/dev/stdout p=loop/PROGRESS.md
 while (($#)); do case "$1" in -o) final="$2" ;; -m | --model) model="$2" ;; esac; shift; done
 prompt="$(cat)"
 echo "$model" >>"$T/calls"
-commit() { echo x >>work; git add .; git commit -qm "$me"; echo '<<LOOP:CONTINUE>>' >"$final"; }
+commit() { if [[ -f shared ]]; then echo "$me $PWD" >shared; else echo x >"work-$$"; fi; git add .; git commit -qm "$me"; echo '<<LOOP:CONTINUE>>' >"$final"; }
 case "$(cat "$T/mode-$me")" in
   ok)
+    if [[ $prompt == "# Merge turn"* ]]; then
+      echo both >shared; git add .; GIT_EDITOR=true git rebase --continue >/dev/null; echo '<<LOOP:CONTINUE>>' >"$final"; exit
+    fi
+    [[ $prompt != *"## Extra turn"* ]] || echo "$me $(git config user.email)" >>"$T/extra"
     if [[ $prompt == "# Planning turn"* ]]; then
       if grep -q 'x\] \[' $p; then sed -i 's/^- \[ \]/- [x]/' $p; else echo '  - [ ] [worker] planned' >>$p; fi
     else
@@ -30,7 +34,8 @@ case "$(cat "$T/mode-$me")" in
 esac
 F
 chmod +x "$tmp/bin/claude"; cp "$tmp/bin/claude" "$tmp/bin/codex"
-export PATH="$tmp/bin:$PATH" T="$tmp"
+export PATH="$tmp/bin:$PATH" T="$tmp" LANES="$tmp/lanes" USAGE="$tmp/bin/usage"
+printf '#!/bin/sh\ncat "$T/usage-$1" 2>/dev/null\n' >"$tmp/bin/usage"; chmod +x "$tmp/bin/usage" # no limits known yet
 printf '#!/bin/sh\n' >"$tmp/bin/sleep"; chmod +x "$tmp/bin/sleep" # waits return at once
 cd "$tmp/repo"
 git init -q -b main; git config user.name t; git config user.email t@example.invalid
@@ -80,3 +85,51 @@ history; slices worker
 t "both limited gives up" 1 "$(printf "sonnet $W %.0s" {1..12} | xargs)" limit limit 2
 echo '{"scripts":{"check":"false"}}' >package.json; slices worker worker worker
 t "a red check fails" 1 "sonnet sonnet" ok ok 5
+rm package.json; git add -A; git commit -qm "no gate"
+
+# Extra turns
+limits() { # limits <agent> [<window minutes> <percent> <minutes until reset>]...
+  local a=$1; shift; : >"$T/usage-$a"
+  while (($#)); do echo "$1 $2 $((EPOCHSECONDS + $3 * 60))" >>"$T/usage-$a"; shift 3; done
+}
+spare() { # spare <name> <extra turns> <limits...>
+  local name=$1 want=$2; shift 2; limits claude "$@"
+  loop/run.sh --usage | grep "^claude: .*extra turns now: $want$" >/dev/null || { echo "FAIL $name"; loop/run.sh --usage; exit 1; }; echo "ok   $name"
+}
+spare "5-hour reset near, little used" 2 300 30 110 10080 40 5040
+spare "5-hour reset near, some left" 1 300 60 110 10080 40 5040
+spare "5-hour reset near, nearly used" 0 300 80 60 10080 10 5040
+spare "5-hour reset far" 0 300 10 130 10080 40 5040
+spare "week used faster than it passes" 0 300 30 60 10080 70 5040
+spare "weekly reset near" 2 300 10 280 10080 25 170
+spare "weekly reset near, 5-hour limit nearly used" 0 300 85 280 10080 25 170
+spare "weekly reset far" 0 300 10 280 10080 25 200
+spare "a limit that has reset already" 0 300 100 -5 10080 40 5040
+spare "limits unknown" 0
+free() { slices; printf '%s\n' '  - [ ] [worker] main one' '  - [ ] [worker] (free) side one. More text.' '  - [ ] [worker] main two' >>loop/PROGRESS.md; git add .; git commit -qm free; }
+x() { # x <name> <exit code> <text in the output> <finished split> <turns> [<percent used>]: claude has quota to spare
+  local got=0; rm -f "$T/extra"; limits claude 300 ${6:-60} 90; : >"$T/calls"; rm -f loop/logs/*
+  loop/run.sh --no-push "$5" >"$T/out" 2>&1 || got=$?
+  [[ $got == "$2" ]] && grep -q -- "$3" "$T/out" && grep -q "$4" "$T/out" && [[ -z $(git status --porcelain) ]] || { echo "FAIL $1: exit $got"; cat "$T/out"; exit 1; }
+  echo "ok   $1"
+}
+echo ok >"$T/mode-claude"; echo ok >"$T/mode-codex"
+history "worker claude"; free
+x "an extra turn is merged beside the main turn" 0 "extra turn of claude-1 merged" "claude/codex: 2/1, .*extra 1" 1
+[[ $(cat "$T/extra") == "claude t@example.invalid" ]] || { echo "FAIL identity of the extra commit"; exit 1; }
+grep -qx '  - \[x\] \[worker\] (free) side one\.' loop/PROGRESS.md && grep -qx '  - \[ \] \[worker\] main two' loop/PROGRESS.md || { echo "FAIL ticks"; cat loop/PROGRESS.md; exit 1; }
+history "worker claude"; free; sed -i 's/main two/(free) side two/' loop/PROGRESS.md; git commit -qam two
+x "two extra turns when little is used" 0 "extra turn of claude-2 merged" "claude/codex: 3/1, .*extra 2" 1 20
+echo start >shared; history "worker claude"; free
+x "conflicts are resolved by the agent" 0 "meets conflicts" "claude/codex: 2/1, .*extra 1" 1
+[[ $(cat shared) == both ]] || { echo "FAIL merge result"; exit 1; }
+rm shared; echo '{"scripts":{"check":"test ! -e red"}}' >package.json; history "worker claude"; free
+echo limit >"$T/mode-claude"
+x "an extra turn at its limit leaves main alone" 0 "not merged: exit code 1" "claude/codex: 1/1, .*extra 0" 1
+grep -q 'side one\. More text' loop/PROGRESS.md || { echo "FAIL slice was lost"; exit 1; }
+echo ok >"$T/mode-claude"; history "worker claude"; free
+sed -i 's/^\( *\)commit ;;/\1[[ $prompt != *"## Extra turn"* ]] || touch red; commit ;;/' "$T/bin/claude"
+x "a red check keeps an extra turn out" 0 "not merged: npm run check failed" "claude/codex: 1/1, .*extra 0" 1
+[[ ! -e red ]] || { echo "FAIL red work reached main"; exit 1; }
+history "worker claude"; slices worker worker worker; (while [[ ! -s $T/calls ]]; do /usr/bin/sleep 0.05; done; loop/run.sh --stop) & : >"$T/calls"
+x "a stop request ends after the running turn" 0 "stopped on request" "claude/codex" 50

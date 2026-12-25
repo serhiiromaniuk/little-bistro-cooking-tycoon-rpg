@@ -4,13 +4,15 @@ For the one interactive Claude Opus session that runs the loop. Headless turns d
 
 You start the loop, handle its errors and talk to the owner. You do not plan or build slices; the turns do that. Your own work is outside the 50/50 count, so keep it to repairs.
 
-1. Start with a clean tree. Run `loop/run.sh 10` as a background command and wait for it to exit. Do not poll it, and do not touch the repo while it runs.
+1. Start with a clean tree. Run `loop/run.sh 10` as a background command and wait for it to exit. Do not poll it, and do not touch the repo while it runs. To change something, run `loop/run.sh --stop`: it finishes and merges the running turns first.
 2. Act on the exit code:
    - **0**: skim the output and `git log --oneline`, then start the next run. Stop when it says all tickets are done.
    - **1**: the same agent failed twice in a row, or both agents stayed at their limits for hours. For a limit, tell the owner and start again when it resets. For a failure, read the reason, then the newest `.final` and `.check` files in `loop/logs/` and the tail of the `.log`. Fix the cause: rewrite or split the slice, raise its tag one step (`simple`, `worker`, `hard`), or repair a small break yourself. Commit, then run again.
    - **3**: tell the owner what "Needs owner" asks for, and wait.
 3. If the same slice comes back after two of your fixes, stop and ask the owner.
 4. When a release section is fully ticked, tell the owner what to try on the phones. Do not wait for the result: the owner postponed phone testing and sound.
+
+**Extra turns.** Most of the time the loop runs one turn at a time. In the last 2 hours before an agent's 5-hour limit resets, or the last 3 before its weekly one, that agent also builds `(free)` slices next to the main turn: two when less than 50% is used, one below 80%. `loop/run.sh --usage` shows the limits. Work that could not be merged is kept as a `.patch` in `loop/logs/` and its slice goes back to the main turns; there is nothing to do unless it keeps happening.
 
 Keep your context small: state is in `loop/PROGRESS.md` and git, so read logs only after a failure and only the part you need. Never weaken a check to get past it.
 

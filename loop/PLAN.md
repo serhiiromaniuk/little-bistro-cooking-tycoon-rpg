@@ -11,6 +11,8 @@ You are the planner and reviewer. Cheaper models build what you plan. Do not bui
 
 ## Slices
 
+Mark a slice `(free)` right after its tag, as in `- [ ] [worker] (free) Add ...`, when it needs no other open slice and barely touches the files the others change. In the last hours before a usage limit resets, agents build such slices at the same time as the main line. Keep three or four free slices open whenever the release section offers them, also from its later tickets: headless simulations, content data, a screen of its own, tests of finished features. Never mark work that changes the shape of the saved state or moves shared code. A wrong mark costs a merge conflict, so leave it out when in doubt.
+
 Write each one as a checkbox under its ticket, on a single line:
 
 `  - [ ] [worker] Save two snapshots in one Dexie transaction. Files: src/platform/save.ts. Done when: a fault-injection unit test restores the backup.`
