@@ -8,6 +8,23 @@ export interface Batch {
   ingredientId: IngredientId;
   count: number;
   unitCostMinor: number;
+  /** Free emergency supply: it goes before paid stock and expires at closing. */
+  emergency?: true;
+}
+
+/** What the emergency menu is good for (GDD §7, TUNE): this many portions of each of these dishes. */
+export const EMERGENCY_DISHES: readonly string[] = ['tea', 'toast'];
+export const EMERGENCY_PORTIONS = 6;
+export const EMERGENCY_INGREDIENTS: readonly IngredientId[] = ['tea', 'water', 'bread', 'cheese'];
+
+export function holdsSupplies(batches: readonly Batch[]): boolean {
+  return batches.some(batch => batch.emergency);
+}
+
+/** Puts the free supplies ahead of the paid stock, so that the FIFO spends them first. */
+export function addSupplies(batches: Batch[], day: number): void {
+  batches.unshift(...EMERGENCY_INGREDIENTS.map(ingredientId =>
+    ({ id: `aid-${day}-${ingredientId}`, ingredientId, count: EMERGENCY_PORTIONS, unitCostMinor: 0, emergency: true as const })));
 }
 
 export function startingBatches(): Batch[] {

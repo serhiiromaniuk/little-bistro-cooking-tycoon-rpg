@@ -4,6 +4,7 @@ import { gainXp, type GrowthEvent } from './growth.ts';
 import { CHOP_ID } from './recipes.ts';
 import { workOf } from './tasks.ts';
 import { post } from './ledger.ts';
+import { EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { GameState } from './state.ts';
 
 /** The recipes in the book: each comes on the night before its day (TR §3.3 «T22 recipes»). */
@@ -11,7 +12,7 @@ export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' 
   return dishes.filter(({ id, fromDay }) => id === 'pancakes' ? owned.includes('breakfast-book') : fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
-export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
+export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'not-enough-money' | 'empty-menu' | 'emergency-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
 export type ItemEvent = GrowthEvent | { type: 'ITEM_BOUGHT' | 'ITEM_SOLD'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
 
 /** A chop left half done keeps its share of the work when a knife makes it more or less. */
@@ -72,6 +73,8 @@ export function setMenu(state: GameState, dishIds: string[]): ItemEvent[] | Item
   if (!dishIds.length) return 'empty-menu';
   if (dishIds.some(id => !knownDishes(state).some(dish => dish.id === id))) return 'unknown-dish';
   if (new Set(dishIds).size !== dishIds.length) return 'duplicate-dish';
+  // Free supplies are only good for what they were given for.
+  if (holdsSupplies(state.batches) && EMERGENCY_DISHES.some(id => !dishIds.includes(id))) return 'emergency-menu';
   state.menu = [...dishIds];
   // The board hangs until the morning, but it lists only dishes on the menu.
   state.stopList = state.stopList.filter(id => dishIds.includes(id));

@@ -4,9 +4,9 @@ import { dispatch, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, heroStartCells, type HeroId } from '../../src/core/state';
 import { heatOf } from '../../src/core/heat';
-import { nextStep } from '../../src/core/recipes';
+import { nextStep, startFood } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, todayRecord } from '../../src/core/day';
+import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, suppliesOffered, todayRecord } from '../../src/core/day';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
 import { paths } from '../../src/core/movement';
@@ -576,5 +576,73 @@ describe('the night loan', () => {
     expect(state.day).toBe(18);
     expect(borrow(state).accepted).toBe(true);
     expect(state.loan).toEqual({ borrowedDay: 18, owedMinor: 40_000, repaidDay: null });
+  });
+
+  describe('and the emergency menu when there is none', () => {
+    const take = (state: GameState) => send(state, { type: 'TAKE_SUPPLIES' });
+    const free = (state: GameState) => state.batches.filter(batch => batch.emergency).map(({ ingredientId, count }) => [ingredientId, count]);
+    const sixOfEach = [['tea', 6], ['water', 6], ['bread', 6], ['cheese', 6]];
+    /** A short night with a loan still owed. */
+    function owing(cashMinor = 10_000, stock: Stock = {}, menu?: string[]) {
+      const state = night(cashMinor, stock, menu);
+      state.day = 2;
+      state.loan = { borrowedDay: 1, owedMinor: 40_000, repaidDay: null };
+      return state;
+    }
+
+    it('is offered only on a short night without a loan', () => {
+      expect(suppliesOffered(owing())).toBe(true);
+      expect(suppliesOffered(owing(20_000))).toBe(false);
+      expect(suppliesOffered(owing(10_000, { tea: 6, water: 6 }))).toBe(false);
+      expect(suppliesOffered(night(10_000))).toBe(false);
+      expect(take(night(10_000))).toMatchObject({ accepted: false, reason: 'supplies-unavailable' });
+      // Paid off, a loan rests for seven days; then it is the loan that is offered.
+      const resting = owing();
+      Object.assign(resting, { day: 10, loan: { borrowedDay: 1, owedMinor: 0, repaidDay: 4 } });
+      expect([suppliesOffered(resting), loanOffered(resting)]).toEqual([true, false]);
+      resting.day = 11;
+      expect([suppliesOffered(resting), loanOffered(resting)]).toEqual([false, true]);
+      const morning = owing();
+      morning.phase = 'morning';
+      expect(take(morning)).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    });
+
+    it('comes on the night of the loan too, once the money is spent again', () => {
+      const state = night(10_000);
+      borrow(state);
+      expect(suppliesOffered(state)).toBe(false);
+      expect(send(state, { type: 'BUY_ITEM', itemId: 'record-player' }).accepted).toBe(true);
+      expect(suppliesOffered(state)).toBe(true);
+    });
+
+    it('gives six teas and six toasts once, free, and keeps both on the menu', () => {
+      const state = owing(10_000, {}, ['fried-eggs']);
+      expect(take(state)).toMatchObject({ accepted: true, events: [{ type: 'SUPPLIES_TAKEN' }] });
+      expect(free(state)).toEqual(sixOfEach);
+      expect(state.batches.every(batch => batch.unitCostMinor === 0)).toBe(true);
+      expect(state.menu).toEqual(['fried-eggs', 'tea', 'toast']);
+      expect([state.cashMinor, state.ledger.entries]).toEqual([10_000, []]);
+      const taken = reload(state);
+      expect(take(taken)).toMatchObject({ accepted: false, reason: 'supplies-unavailable' });
+      for (const dishIds of [['tea'], ['toast', 'fried-eggs']]) expect(send(taken, { type: 'SET_MENU', dishIds })).toMatchObject({ accepted: false, reason: 'emergency-menu' });
+      expect(taken).toEqual(state);
+      expect(send(taken, { type: 'SET_MENU', dishIds: ['toast', 'tea'] }).accepted).toBe(true);
+    });
+
+    it('expires at closing without waste, and leaves what was bought', () => {
+      const state = owing(10_000, { tea: 2, bread: 1 });
+      take(state);
+      expect(startNextDay(state)).toBe(true);
+      expect(free(state)).toEqual(sixOfEach);
+      // A toast made of them is on the stove when the day ends.
+      state.stations.stove = { food: startFood(state, 'toast'), startTick: state.tick };
+      expect(closeBooks(state)).toMatchObject([{ type: 'BOOKS_CLOSED', wasteMinor: 0 }]);
+      expect(free(state)).toEqual([]);
+      expect(state.batches.map(({ ingredientId, count }) => [ingredientId, count])).toEqual([['tea', 2], ['bread', 1]]);
+      state.phase = 'night';
+      expect(send(state, { type: 'SET_MENU', dishIds: ['fried-eggs'] }).accepted).toBe(true);
+      // Still short and still owing, so it is offered again.
+      expect(suppliesOffered(state)).toBe(true);
+    });
   });
 });

@@ -3,7 +3,7 @@
 import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
-import { coveredPortions } from './stock.ts';
+import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -144,6 +144,23 @@ export function takeLoan(state: GameState): LoanEvent[] | LoanRejection {
   if (!loanOffered(state) || !post(state, 'loan', LOAN_MINOR, `loan-${state.day}`)) return 'loan-unavailable';
   state.loan = { borrowedDay: state.day, owedMinor: LOAN_MINOR, repaidDay: null };
   return [{ type: 'LOAN_TAKEN', amountMinor: LOAN_MINOR }];
+}
+
+/** The emergency menu is for a night that is short when no loan can be had (GDD §7). */
+export function suppliesOffered(state: GameState): boolean {
+  return state.phase === 'night' && !canBorrow(state) && !holdsSupplies(state.batches) && runningShort(state);
+}
+
+export type SuppliesRejection = 'wrong-phase' | 'supplies-unavailable';
+export interface SuppliesEvent { type: 'SUPPLIES_TAKEN' }
+
+/** The free supplies come with tea and toast on the menu. */
+export function takeSupplies(state: GameState): SuppliesEvent[] | SuppliesRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!suppliesOffered(state)) return 'supplies-unavailable';
+  addSupplies(state.batches, state.day);
+  state.menu.push(...EMERGENCY_DISHES.filter(id => !state.menu.includes(id)));
+  return [{ type: 'SUPPLIES_TAKEN' }];
 }
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */

@@ -6,7 +6,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { orderTickets, reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
-import { consumeIngredients, coveredPortions, startingBatches, type BasketLine } from '../../src/core/stock';
+import { addSupplies, consumeIngredients, coveredPortions, startingBatches, type BasketLine } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
@@ -82,6 +82,16 @@ function reload(state: GameState): GameState {
 }
 
 describe('stock in the kitchen', () => {
+  it('spends the emergency supplies before paid stock, at no cost', () => {
+    const state = waiting('tea');
+    addSupplies(state.batches, 1);
+    go(state, 'stove');
+    expect(state.stations.stove!.food).toMatchObject({ dishId: 'tea', costMinor: 0 });
+    expect(state.batches.filter(batch => batch.ingredientId === 'tea').map(batch => batch.count)).toEqual([5, 6]);
+    for (let n = 0; n < 5; n += 1) expect(consumeIngredients(state.batches, findDish('tea')!.ingredients)).toBe(0);
+    expect(consumeIngredients(state.batches, findDish('tea')!.ingredients)).toBe(600);
+  });
+
   it('takes the ingredients of eggs once, when they are loaded, and keeps their cost on the food', () => {
     let state = waiting('fried-eggs');
     expect(reservedIngredients(state)).toEqual(['eggs', 'butter']);

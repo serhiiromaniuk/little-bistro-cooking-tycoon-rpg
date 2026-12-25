@@ -7,7 +7,7 @@ import { writeOff } from '../core/ledger.ts';
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
-import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
+import { EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, startingBatches, type Batch } from '../core/stock.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task, 33 the electronic queue, 34 equipment sold back, 35 the night loan. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 35;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task, 33 the electronic queue, 34 equipment sold back, 35 the night loan, 36 the emergency supplies. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 36;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -379,20 +379,24 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
   return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
 }
 
-/** Returns a new current GameState built from valid data of a known schema version, or null. */
-function readBatches(value: unknown): Batch[] | null {
+function readBatches(value: unknown, schemaVersion: number): Batch[] | null {
   if (!Array.isArray(value)) return null;
   const result: Batch[] = [];
   for (const item of value) {
-    if (!isRecord(item, ['id', 'ingredientId', 'count', 'unitCostMinor']) ||
+    const emergency = schemaVersion >= 36 && typeof item === 'object' && item !== null && Object.hasOwn(item, 'emergency');
+    if (!isRecord(item, ['id', 'ingredientId', 'count', 'unitCostMinor', ...(emergency ? ['emergency'] as const : [])]) ||
         typeof item.id !== 'string' || !item.id || result.some(batch => batch.id === item.id) ||
         !ingredients.some(ingredient => ingredient.id === item.ingredientId) ||
         !isInteger(item.count, 0) || !isInteger(item.unitCostMinor, 0)) return null;
-    result.push({ id: item.id, ingredientId: item.ingredientId as Batch['ingredientId'], count: item.count, unitCostMinor: item.unitCostMinor });
+    // A free supply is one of the four, once each.
+    if (emergency && (item.emergency !== true || item.unitCostMinor !== 0 || item.count > EMERGENCY_PORTIONS
+      || !EMERGENCY_INGREDIENTS.some(id => id === item.ingredientId) || result.some(batch => batch.emergency && batch.ingredientId === item.ingredientId))) return null;
+    result.push({ id: item.id, ingredientId: item.ingredientId as Batch['ingredientId'], count: item.count, unitCostMinor: item.unitCostMinor, ...(emergency && { emergency: true as const }) });
   }
   return result;
 }
 
+/** Returns a new current GameState built from valid data of a known schema version, or null. */
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
@@ -420,7 +424,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   const wares = schemaVersion < 10 ? createGameState(0).wares : readWares(value.wares);
   const tableWares = schemaVersion < 11 ? createGameState(0).tableWares : readTableWares(value.tableWares);
   if (!wares || !tableWares) return null;
-  const batches = schemaVersion < 12 ? startingBatches() : readBatches(value.batches);
+  const batches = schemaVersion < 12 ? startingBatches() : readBatches(value.batches, schemaVersion);
   if (!batches) return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
   if (heroes.some(({ task, carrying }) => task?.dishId && task.stage === 'working' && !carrying
@@ -609,6 +613,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     state.tally = tally;
     state.history = history;
   }
+  // Free supplies are gone by the evening, and until then their two dishes stay on the menu.
+  if (holdsSupplies(state.batches) && (phase === 'evening' || EMERGENCY_DISHES.some(id => !state.menu.includes(id)))) return null;
   if (schemaVersion < 11) bringIntoUse(state);
   if (schemaVersion < 21) splitWork(state);
   return waresAddUp(state, schemaVersion) ? state : null;

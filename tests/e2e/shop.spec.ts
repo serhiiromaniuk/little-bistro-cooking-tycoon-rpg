@@ -334,3 +334,67 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   expect(await saved(page)).toMatchObject({ cashMinor: 94_000, items: ['breakfast-book'], soldItems: ['plant'] });
 });
+
+/** A night of Day 1 with an empty pantry and too little money. */
+function shortNight(seed: number) {
+  const state = createGameState(seed);
+  Object.assign(state, { phase: 'night', cashMinor: 10_000, batches: [] });
+  state.ledger.openingMinor = state.cashMinor;
+  return state;
+}
+
+/** A seed whose first guest of Day 2 asks for tea when only the emergency menu is in stock. */
+function findTeaSeed(): number {
+  for (let seed = 0; ; seed++) {
+    const state = shortNight(seed);
+    const pause = createPauseController();
+    for (const command of [{ type: 'TAKE_LOAN' }, { type: 'BUY_ITEM', itemId: 'record-player' }, { type: 'TAKE_SUPPLIES' },
+      { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
+    while (state.guests[0]?.phase !== 'ordering') step(state, pause);
+    const guest = state.guests[0];
+    if (chooseDish(structuredClone(state), guest)?.id === 'tea') return seed;
+  }
+}
+
+test('after a loan is spent the emergency menu feeds the next day', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, shortNight(findTeaSeed()));
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Позичити 400 ₴').tap();
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(50_000);
+  const offer = page.getByRole('region', { name: 'Аварійне меню' });
+  await expect(offer).toHaveCount(0);
+  await button(page, 'Магазин').tap();
+  await button(page, 'Купити: Вініловий програвач').tap();
+  await expect(offer).toContainText('запасів лише на 0 з 6 порцій');
+  await page.screenshot({ path: test.info().outputPath('supplies-offer.png') });
+  await button(page, 'Прийняти продукти').tap();
+  await expect(offer).toHaveCount(0);
+  await button(page, 'Запаси').tap();
+  await expect(page.getByText('Хліб: 6 (з них аварійних: 6)', { exact: false })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('supplies-stock.png') });
+  await button(page, 'Меню').tap();
+  await expect(button(page, 'Прибрати: Чай')).toBeDisabled();
+  await page.reload();
+  await resume(page);
+  await expect(offer).toHaveCount(0);
+
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('service');
+  const [first] = (await saved(page)).arrivals;
+  await skipTo(page, first!.tick + 60);
+  await hero(page, 2);
+  await tap(page, 'table-1');
+  await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
+  await serveAndCharge(page, 'tea');
+  await expect(page.locator('.hud-info')).toContainText('Каса: 80 ₴');
+  const end = await saved(page);
+  // The tea was free, so there is money in and no cost of goods.
+  expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['sale']);
+  expect(end.batches.filter(batch => batch.ingredientId === 'tea')).toMatchObject([{ count: 5, emergency: true }]);
+});

@@ -7,6 +7,7 @@ import { heatOf } from '../../src/core/heat';
 import { drawInt } from '../../src/core/rng';
 import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, WARE_SUPPLY, type Food, type GameState } from '../../src/core/state';
+import { addSupplies } from '../../src/core/stock';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
 import { closeBooks } from '../../src/core/ledger';
 import { startLayout } from '../../src/content/layout';
@@ -1579,4 +1580,21 @@ it('saves the loan from schema 35 and rejects one no game could hold', () => {
   old.schemaVersion = 34;
   delete old.state.loan;
   expect(accepted(old).state.loan).toBeNull();
+});
+
+it('saves the emergency supplies from schema 36 and rejects ones no game could hold', () => {
+  const state = createGameState(0);
+  addSupplies(state.batches, 1);
+  const data = () => JSON.parse(JSON.stringify(createSnapshot(state, 1)));
+  expect(accepted(data()).state).toStrictEqual(state);
+  for (const damage of [
+    (saved: any) => { saved.batches[0].emergency = false; },
+    (saved: any) => { saved.batches[0].unitCostMinor = 500; },
+    (saved: any) => { saved.batches[0].count = 7; },
+    (saved: any) => { saved.batches[0].ingredientId = 'eggs'; },
+    (saved: any) => { saved.batches[1].ingredientId = 'tea'; },
+    (saved: any) => { saved.menu = ['tea', 'fried-eggs']; },
+    (saved: any) => { saved.phase = 'evening'; },
+  ]) expectRejected(envelope => { envelope.state = data().state; damage(envelope.state); });
+  expect(readSnapshot({ ...data(), schemaVersion: 35 })).toEqual({ ok: false, reason: 'corrupt' });
 });

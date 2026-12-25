@@ -1,5 +1,5 @@
 import { clockMinutes } from '../core/clock';
-import { eveningReport, loanOffered, menuPortions, spendingReport } from '../core/day';
+import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered } from '../core/day';
 import { daySums } from '../core/ledger';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
@@ -375,7 +375,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL') {
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -494,6 +494,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
     sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
     takeLoan: () => send({ type: 'TAKE_LOAN' }),
+    takeSupplies: () => send({ type: 'TAKE_SUPPLIES' }),
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
@@ -502,6 +503,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,
+      suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
     }),
