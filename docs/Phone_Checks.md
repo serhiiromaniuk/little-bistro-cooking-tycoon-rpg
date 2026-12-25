@@ -2,6 +2,7 @@
 
 What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newest first. None of it has been done on a real phone; the owner postponed it. Steps are in [Device_Testing.md](Device_Testing.md). Agents add one short line per finished feature under this text and need not read the rest.
 
+- T22 stove swap: on both phones chop for the next soup while one is cooking, then tap the stove when it is ready and check that it is clear that the two changed places.
 - T22 first week: on both phones play Days 2–7 and check that the scenes are not in the way, the choices under the evening report are easy to hit after scrolling and open the right night tab, and the week report reads well.
 - T22 night loan: on both phones reach a night with under 200 ₴ and little stock, check that the offer above the tabs reads well beside a hint card and still leaves the list usable, borrow, and say whether the terms and the debt line are clear.
 - T22 equipment sale: on both phones buy something at night, sell it back and check that «Продати за …» under a bought item is easy to hit but not hit by accident while scrolling (it sells at once, for half), that the longer rows still scroll well and that the evening report's «Минула ніч» block reads well.

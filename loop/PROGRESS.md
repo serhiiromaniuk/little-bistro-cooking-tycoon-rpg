@@ -35,38 +35,20 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## R3: 0.1
 
-- [ ] T22 0.1 content: recipes, guests, items, 13 nodes, seven days (TR §3.3 «T22 recipes», GDD §§5–11)
-  - [x] [worker] Protect the ingredients of a started dish, including after refusal or a change of ticket priority.
-  - [x] [simple] Add the nine purchasable ingredients and costs of TR §3.3 «T22 recipes», keeping the six Day 1 stock batches and menu.
-  - [x] [worker] Let Лев make the salad for Day 2.
-  - [x] [worker] Award Лев 25 XP when the next day’s timed recipe unlocks at night, including salad.
-  - [x] [worker] Serve pasta, soup and a hot sandwich on Days 3–5 in order, with GDD §5 timings and prices.
-  - [x] [worker] Give students and grandmothers the GDD §6 meal lengths, preserving the table and patience until the meal ends and allowing reload near its end.
-  - [x] [worker] Bring the office guest, couple and gourmet into the room from Day 2.
-  - [x] [worker] Let the player set prices at night from 80% to 150% of the recommendation, in whole ₴, with cost and margin alongside.
-  - [x] [worker] Make F02 and F04 useful.
-  - [x] [worker] Open the breakfast book with F05 and let Лев mix and fry pancakes.
-  - [x] [worker] Put the plant, lamp, record player and professional knife in the shop.
-  - [x] [worker] Prepare independent core pan slots
-  - [x] [worker] Finish the second burner for 800 ₴.
-  - [x] [worker] Let F14 unlock the dishwasher for 2400 ₴.
-  - [x] [worker] Add D02 to the book.
-  - [x] [worker] Keep D02 useful across long games.
-  - [x] [worker] Give Міра D04 after D03.
-  - [x] [worker] Add D06 to Міра’s map and show the day's spending and estimated additional sales to cover equipment on the night screen.
-  - [x] [worker] Let D07 discount qualifying stock lines after D06.
-  - [x] [worker] Give Міра D11 after D03.
-  - [x] [worker] Sell the electronic queue for 1200 ₴ after D11.
-  - [x] [worker] Let the player sell optional equipment at night for half price and see the proceeds.
-  - [x] [worker] Offer the 400 ₴ night loan when cash is below 200 ₴ and stock covers fewer than six portions.
-  - [x] [worker] Offer the emergency menu when the loan condition holds but borrowing is unavailable.
-  - [x] [worker] Drop support for old saves, as the owner decided (TR §4.2 «Old saves»): `readSnapshot` accepts only `SCHEMA_VERSION` and answers `unsupported-version` to anything older; remove every `schemaVersion` branch, the upgrade helpers, `tests/fixtures/save-v*.json` and the tests of migrations.
-  - [x] [worker] Finish the seven-day story with short Ukrainian scenes and choices for Days 2–6 from GDD §11.
-- [ ] T23 First passive worker (cleaner/dishwasher via D11)
-- [ ] T24 Save hardening
-- [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення»)
+- [x] T22 0.1 content: recipes, guests, items, 13 nodes, seven days (Q25 by the owner pending, Q26 with T33)
+- [ ] T23 First passive worker (cleaner/dishwasher via D11) (TR §3.3 «T23 helper»)
+  - [ ] [worker] Build the helper in the core as TR §3.3 «T23 helper» says: content, hiring, the shift, the wage in the ledger and every sum built on it, and his own work with walks and reservations next to both heroes. Files: src/content/staff.ts, src/core/{staff,state,commands,clock,day,ledger,movement}.ts, src/platform/snapshot.ts. No screen offers him yet. Done when: unit tests show one wage a day also after a reload, a short till ending his shift, no station with two owners, wares adding up over ten seeded days with him, and a save in the middle of his walk and work read back.
+  - [ ] [worker] Put the helper into the game: a night tab «Персонал» (who he is, wage, on the shift or not, dismissal, a warning when the till may not cover the wage, and D11 as the way to him), wages in the evening and week reports and in D06, his sprite and current job in the room, the reason when his station is taken, and hiring as a choice of the Day 7 evening. Say what he did today in the evening («прибрав столів», «помив»). Update the D11 text. Done when: a browser test hires him, sees him clear a table and wash without a tap, reloads, and finds one wage in the report.
+- [ ] T24 Save hardening (TR §4.2 «T24 copy and import»)
+  - [ ] [worker] (free) Let the player keep and open a copy of the game as TR §4.2 «T24 copy and import» says, with the note about losing the data and the request for persistent storage. Files: src/platform/save.ts, src/ui/{StartButtons,PauseOverlay,SaveError}.tsx, src/app/App.tsx. Done when: unit tests cover the replacing transaction (backup kept, a revision changed by another tab, a fault in the middle), and a browser test downloads a copy, starts a new game, opens the copy after its summary and plays on, and sees a damaged and an older file refused with the save unchanged.
+  - [ ] [worker] Prove that nothing is lost or doubled at the critical moments T22 and T23 added: buying, selling, the loan, the emergency menu, hiring, and the evening with a wage and a repayment. For each, a failed write and a reload before and after the commit leave one entry and the right till (Q11–Q13, Q15). Add to `offline.spec.ts` an update to a build with a higher `SCHEMA_VERSION`: the old save is refused clearly and can be downloaded (Q23). Fix what fails. Done when: these tests pass.
+- [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»)
+  - [ ] [worker] (free) Write and draw the four strips and the screen that shows one: `src/content/comics.ts`, `src/ui/Comic.tsx` (props: strip, close) and its own CSS file. Short warm Ukrainian lines in the tone of GDD §2, simple original SVG pictures of Лев, Міра and the bistro, nothing cut off at 667x320, buttons of at least 44 px. Do not wire it into the game. Done when: a unit test checks that every panel has a picture and a text of at most 140 characters, and you have looked at a screenshot of each strip at 667x320.
+  - [ ] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says. Drop the short scenes they replace. Done when: unit tests cover the moments and the still clock, and a browser test starts a new game, reads the intro, reloads and does not see it again, reads it from the pause screen, and skips the next strip.
+  - [ ] [worker] Explain each new mechanic with one light card when it first matters: the list and the rules are in TR §3.3 «T37 comic». Extend `content/story.ts` and `core/story.ts`; do not repeat what a hint already teaches. Done when: unit tests show every card at its moment, once, after a reload too, and never with hints off, and one browser test at 667x320 shows a card that covers no control.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
+  - [ ] [worker] (free) Add a player bot and long runs in `tests/unit/simulation.ts` and `simulation.test.ts`, using only `dispatch` and `step`. `hintOf` with its lessons forgotten names a good next move. Give the bot a pace (a decision every 0.5 s or every 3 s) and a way to spend. Every 100 ticks and after every night command check that `readSnapshot` accepts the state. Run 30 days on several seeds and 100 days on one: no invalid state, no day the game cannot leave, a history of at most 30 days, the till explained by the ledger. Print a table per strategy (guests, losses, result, till, skills, items) and write its main numbers into GDD §15. Change no balance. Done when: it passes in under 20 s.
 
 ## R4: 0.2
 
@@ -105,10 +87,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All T22 slices are ticked; a planner reviews and ticks the ticket. Q25 by hand is under «Needs owner».
-- Scenes are moments in `core/story.ts`, texts in `content/story.ts`; `adviceOf` there builds the evening's text and choices, `weekReport` in `core/day.ts` the Day 7 figures.
-- A new scene that waits for an event goes after the dated ones: the first matching unseen scene plays.
-- Cash may have kopiykas: show money with `money()` from `content/money.ts`, never a bare `/ 100`.
-- Old saves are refused: a new state field only needs its check in `readState`/`readTally` and a raised `SCHEMA_VERSION` (37 now).
-- Import of a save file has no UI yet (T24); `readSnapshot` is its gate.
-- Sound and phone checks remain postponed. WebGL is provisional.
+- Planner bot, 30 days: every state was valid, but a careful player serves all 15–16 guests without any purchase, knows all 13 skills by about Day 14 and holds 9000–14000 ₴ on Day 30. After the simulation and the helper exist, plan a balance slice: more demand or slower hands, so that the burner, the dishwasher and the helper matter.
+- Лев can swap at the stove: food that goes on next changes places with the finished dish. Before, chopping ahead ruined one of the two.
+- Scenes are moments in `core/story.ts`, texts in `content/story.ts`; `adviceOf` there builds the evening's choices. A new scene that waits for an event goes after the dated ones.
+- Show money with `money()` from `content/money.ts`. A new state field needs its check in `snapshot.ts` and a raised `SCHEMA_VERSION` (37 now).
+- After a change of the HUD run `viewport.spec.ts`: it found the scene covering the task panel. Name specs with their `.spec.ts`, because the bare word `cooking` also matches the repo folder and runs everything.
+- The whole browser suite takes 5 min. Sound and phone checks remain postponed. WebGL is provisional.

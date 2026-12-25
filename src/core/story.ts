@@ -97,12 +97,15 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   load: state => {
     const cook = heroOf(state, 'hero-1');
     if (!idle(cook)) return null;
-    const empty = stoveSlots(state.items).find(slot => !state.stations[slot] && free(state, slot));
+    const slots = stoveSlots(state.items).filter(slot => free(state, slot));
+    const empty = slots.find(slot => !state.stations[slot]);
     // Food begun and in his hands goes on first: to the counter if it is still to be assembled.
     if (cook.carrying) {
       const next = nextStep(cook.carrying);
       if (next === 'assemble' || next === 'mix') return free(state, 'counter') ? work(cook, 'counter', 'assemble') : null;
-      return next === 'heat' && empty ? walk(cook, empty) : null;
+      // A burnt pan is emptied first.
+      const slot = empty ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills).stage === 'burnt');
+      return next === 'heat' && slot ? walk(cook, slot) : null;
     }
     if (empty && !stoveRejection(state, cook, empty)) return walk(cook, empty);
     return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
@@ -115,7 +118,9 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 
   take: state => {
     const cook = heroOf(state, 'hero-1');
-    if (!idle(cook) || cook.carrying) return null;
+    if (!idle(cook)) return null;
+    // Food that goes on next is swapped for the dish, when no other burner is free for it.
+    if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || stoveSlots(state.items).some(slot => !state.stations[slot]))) return null;
     const at = (stage: 'ready' | 'overcooking') => stoveSlots(state.items).find(slot => {
       const pan = state.stations[slot];
       return pan && free(state, slot) && heatOf(pan, state.tick, state.skills).stage === stage;
@@ -262,7 +267,7 @@ const topics: Record<number, (state: GameState) => Advice> = {
     const lost = full + queue + service + food;
     return { title: 'Кілька гостей водночас',
       text: lost ? `Не дочекалися: ${lost}. Поки плита гріє сама, Лев може готувати наступне, а Міра — приймати замовлення.` : 'Усіх дочекалися. Коли гостей побільшає, стане в пригоді затишок і трохи більше терпіння.',
-      choices: [roomChoice(state) ?? menuChoice, state.skills.includes('D03') ? skillChoice(state, 'F01') : skillChoice(state, 'D03')] };
+      choices: [roomChoice(state) ?? menuChoice, !state.skills.includes('D03') ? skillChoice(state, 'D03') : state.skills.includes('F01') ? stockChoice : skillChoice(state, 'F01')] };
   },
   3: (state) => {
     const missing = Object.entries(state.tally.missing).map(([id, count]) => `${findDish(id)!.name} ×${count}`).join(', ');

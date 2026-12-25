@@ -73,6 +73,8 @@ button:disabled { opacity: .6; cursor: default; }
 
 /* Messages sit between the day and the buttons at the top, where they block no tap. */
 .toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 13rem); right: calc(var(--safe-right) + 11.5rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+/* The task panel reaches further in than «Пауза». */
+.hud:has(.task-panel) .toasts { right: calc(var(--safe-right) + 13rem); }
 /* In the morning «Відкрити» takes that place, so they go below it. */
 .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4rem); }
 /* The heroes talking, under the messages; taps go through to the room. */

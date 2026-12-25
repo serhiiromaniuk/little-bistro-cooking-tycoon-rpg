@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { heatOf, stoveSign } from '../../src/core/heat';
+import { hintOf } from '../../src/core/story';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
 import { awaitEggs, pan } from './waiting';
@@ -41,6 +42,36 @@ function cooking() {
 const loaded = { type: 'DISH_LOADED', characterId: 'hero-1', dishId: 'fried-eggs' };
 const taken = (doneness: number, characterId: HeroId = 'hero-1') => ({ type: 'DISH_TAKEN', characterId, dishId: 'fried-eggs', doneness });
 const discarded = { type: 'DISH_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs', costMinor: 2400 };
+
+describe('swapping at the stove', () => {
+  const raw = { dishId: 'soup', stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2900 };
+
+  it('puts the food that goes on next in the place of the dish that is ready', () => {
+    const { state, hero, until, walk, dishEvents } = cooking();
+    hero().carrying = { ...raw };
+    until(50);
+    expect(walk('stove')).toMatchObject({ accepted: false, reason: 'not-ready' });
+    until(120);
+    expect(walk('stove')).toMatchObject({ accepted: true });
+    expect(hero().carrying).toMatchObject({ dishId: 'fried-eggs', stepsDone: 1, doneness: 100, costMinor: 2400 });
+    expect(state.stations.stove).toEqual({ food: raw, startTick: state.tick });
+    expect(dishEvents()).toEqual([loaded, taken(100), { ...loaded, dishId: 'soup' }]);
+  });
+
+  it('is what the hints lead to, but a free burner comes first', () => {
+    const { state, hero, until } = cooking();
+    hero().carrying = { ...raw };
+    state.story.learned = ['open'];
+    until(120);
+    expect(hintOf(state)).toMatchObject({ lessonId: 'take', targetId: 'stove' });
+    state.items = ['second-burner'];
+    expect(hintOf(state)).toMatchObject({ lessonId: 'load', targetId: 'stove2' });
+    // A burnt pan is emptied before the food goes on.
+    state.items = [];
+    until(280);
+    expect(hintOf(state)).toMatchObject({ lessonId: 'load', targetId: 'stove' });
+  });
+});
 
 describe('heat stages', () => {
   it.each([

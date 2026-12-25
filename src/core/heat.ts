@@ -58,12 +58,14 @@ export function stoveRejection(state: GameState, cook: CharacterState, slot: Sto
   if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
   const { stage } = heatOf(pan, state.tick, state.skills);
   if (stage === 'heating') return 'not-ready';
-  return stage !== 'burnt' && cook.carrying ? 'hands-full' : null;
+  // Food that goes on next changes places with the dish that comes off.
+  return stage !== 'burnt' && cook.carrying && !holdsRaw(cook) ? 'hands-full' : null;
 }
 
 /**
  * The one obvious thing a hero at the stove does now: put on the food in hands, or cook for the
- * first uncovered order that starts here, take the dish into empty hands, or throw a burnt one away.
+ * first uncovered order that starts here, take the dish into empty hands or swap it for the food that
+ * goes on next, or throw a burnt one away.
  * Call only when `stoveRejection` is null.
  */
 export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatEvent[] {
@@ -86,6 +88,10 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
     if (food.costMinor) post(state, 'waste', food.costMinor, dishId);
     return [{ type: 'DISH_DISCARDED', characterId, dishId, costMinor: food.costMinor }];
   }
+  const raw = cook.carrying;
   cook.carrying = { ...food, stepsDone: food.stepsDone + 1, doneness };
-  return [{ type: 'DISH_TAKEN', characterId, dishId, doneness }];
+  const taken: HeatEvent = { type: 'DISH_TAKEN', characterId, dishId, doneness };
+  if (!raw) return [taken];
+  state.stations[slot] = { food: raw, startTick: state.tick };
+  return [taken, { type: 'DISH_LOADED', characterId, dishId: raw.dishId }];
 }

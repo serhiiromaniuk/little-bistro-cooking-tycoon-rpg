@@ -74,8 +74,10 @@ export function savedSlots(page: Page) {
 }
 
 /** Stores a game to continue from. Call on the title screen, then reload. */
-export function seedSave(page: Page, state: GameState) {
-  return page.evaluate((value) => new Promise<void>((resolve, reject) => {
+export async function seedSave(page: Page, state: GameState) {
+  // Once the title has read the slot the database has its store; opened earlier, it would be made without one.
+  await page.locator('.start-buttons button:enabled').first().waitFor();
+  await page.evaluate((value) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('little-bistro-save');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {

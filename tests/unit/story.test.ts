@@ -442,6 +442,14 @@ describe('the first week', () => {
     expect(tally.wasted).toEqual({ burnt: 2400 });
   });
 
+  it('never advises on Day 2 a skill that is already learned', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 2, phase: 'evening', skills: ['D03'] });
+    expect(adviceOf(state)!.choices[1]!.label).toBe('Навичка «Точна рука»');
+    state.skills.push('F01');
+    expect(adviceOf(state)!.choices[1]!.label).toBe('Докупити продукти');
+  });
+
   it.each([
     ['the skill not yet learned', [], [], 'Навичка «Кулінарні спогади»', 'в Лева ще немає очка'],
     ['the book still to buy', ['F05'], [], 'Книга «Домашні сніданки» · 300 ₴', undefined],
