@@ -218,10 +218,18 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
 }
 
+/** Take a seated guest's order without greeting. Recheck the table on arrival: another
+ * actor may already have taken the order, or the guest may have left. */
+export function takeOrderAtTable(state: GameState, tableId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
+  const guest = state.guests.find(g => g.tableId === tableId && g.phase === 'ordering');
+  return guest ? takeOrder(state, guest, null) : [];
+}
+
 /** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). */
 export function takeSeatedOrders(state: GameState): (OrderEvent | GuestEvent | GrowthEvent)[] {
   if (!state.items.includes('e-queue')) return [];
-  return state.guests.filter(guest => guest.phase === 'ordering').flatMap(guest => takeOrder(state, guest, null));
+  return state.guests.filter(guest => guest.phase === 'ordering' && guest.tableId !== null)
+    .flatMap(guest => takeOrderAtTable(state, guest.tableId!));
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
