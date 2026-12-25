@@ -1,0 +1,11 @@
+/* A strip covers everything but «Поверніть телефон»: the picture on the left, the words and buttons beside it. */
+.comic { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) 13rem; grid-template-rows: minmax(0, 1fr); gap: .75rem; background: #172126; color: #fffaf0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  padding: calc(env(safe-area-inset-top, 0px) + .5rem) calc(env(safe-area-inset-right, 0px) + .5rem) calc(env(safe-area-inset-bottom, 0px) + .5rem) calc(env(safe-area-inset-left, 0px) + .5rem); }
+.comic-picture { min-width: 0; min-height: 0; }
+/* The whole sheet fits, whatever the screen's shape. */
+.comic-picture svg { display: block; width: 100%; height: 100%; }
+.comic-side { display: flex; flex-direction: column; gap: .5rem; min-height: 0; }
+.comic-count { margin: 0; color: #efc997; font-size: .8rem; }
+.comic-text { flex: 1; min-height: 0; margin: 0; overflow-y: auto; font: 1.05rem/1.4 Georgia, serif; }
+.comic button { flex: none; min-width: 0; min-height: 44px; }
+.comic .comic-skip { border: 2px solid #efc997; background: transparent; }
