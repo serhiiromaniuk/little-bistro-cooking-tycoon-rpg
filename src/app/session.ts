@@ -464,6 +464,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** A write failed and no retry has succeeded yet: resume is blocked. */
     saveFailed: () => pause.reasons.has('storage-error'),
     saveError: () => options.writer?.error(),
+    /** Commits before a reload into a new version. False cancels the update; a failed write shows the retry screen. */
+    saveForUpdate: (): Promise<boolean> => left || !checkpoints ? Promise.resolve(false) : checkpoints.commit(),
     /** Writes what a failure left queued. Success unblocks resume; the game stays paused. */
     async retrySave() {
       await options.writer?.retry();

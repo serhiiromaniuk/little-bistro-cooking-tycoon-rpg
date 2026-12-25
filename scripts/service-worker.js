@@ -21,8 +21,24 @@ async function fill() {
 // A file that fails to download fails the install, and an older worker stays in charge.
 self.addEventListener('install', (event) => event.waitUntil(fill()));
 
-// The first visit too is served from the cache, should the network drop before a reload.
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+/** Marks the cache of a version that was in charge: a tab may still run it. */
+const USED = new URL('./used-version', self.location.href).href;
+
+/** Keeps the version that was in charge before this one and drops the others (TR §5.4). */
+async function takeOver() {
+  await (await caches.open(CACHE)).put(USED, new Response());
+  const names = (await caches.keys()).filter((name) => name.startsWith('bistro-'));
+  // Only caches made before this one: a newer one belongs to a version that is still installing.
+  let kept = false;
+  for (const name of names.slice(0, names.indexOf(CACHE)).reverse()) {
+    if (!kept && await (await caches.open(name)).match(USED)) kept = true;
+    else await caches.delete(name);
+  }
+  // The first visit too is served from the cache, should the network drop before a reload.
+  await self.clients.claim();
+}
+
+self.addEventListener('activate', (event) => event.waitUntil(takeOver()));
 
 // The page asks before it says the game works offline; a missing file is fetched again first.
 self.addEventListener('message', (event) => {

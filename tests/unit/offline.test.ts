@@ -41,6 +41,9 @@ function fakeWorker(state: ServiceWorkerState, answer: () => boolean) {
   });
   return worker;
 }
+/** A registration is an event target too: `updatefound` tells of a newer version. */
+const fakeRegistration = (parts: { active?: unknown; installing?: unknown; waiting?: unknown }) =>
+  Object.assign(new EventTarget(), { active: null, installing: null, waiting: null, update: async () => {} }, parts) as EventTarget & Record<string, any>;
 const container = (register: () => Promise<unknown>) => ({ register: register as ServiceWorkerContainer['register'] });
 
 describe('offline status', () => {
@@ -53,7 +56,7 @@ describe('offline status', () => {
 
   it('says ready only after the install is done and the worker confirms its cache', async () => {
     const worker = fakeWorker('installing', () => true);
-    const offline = createOffline(container(async () => ({ active: null, installing: worker })));
+    const offline = createOffline(container(async () => fakeRegistration({ installing: worker })));
     const seen: string[] = [];
     offline.subscribe(() => seen.push(offline.status()));
     const started = offline.start();
@@ -71,10 +74,10 @@ describe('offline status', () => {
       if (++installs === 1) {
         const worker = fakeWorker('installing', () => true);
         queueMicrotask(() => worker.become('redundant'));
-        return { active: null, installing: worker };
+        return fakeRegistration({ installing: worker });
       }
       if (installs === 2) throw new TypeError('the network is gone');
-      return { active: fakeWorker('activated', () => installs === 4), installing: null };
+      return fakeRegistration({ active: fakeWorker('activated', () => installs === 4) });
     }));
     for (const expected of ['failed', 'failed', 'failed', 'ready']) {
       await offline.start();
@@ -82,6 +85,70 @@ describe('offline status', () => {
     }
     await offline.start();
     expect(installs).toBe(4);
+  });
+});
+
+describe('the offer of a new version', () => {
+  /** A page that runs a version, and the registration on which a newer one turns up. */
+  async function running() {
+    const registration = fakeRegistration({ active: fakeWorker('activated', () => true) });
+    const log: string[] = [];
+    const offline = createOffline(container(async () => registration), () => log.push('reload'));
+    await offline.start();
+    const arrive = () => {
+      const worker = fakeWorker('installing', () => true);
+      worker.postMessage = (message: unknown) => { log.push(String(message)); queueMicrotask(() => worker.become('activated')); };
+      registration.installing = worker;
+      registration.dispatchEvent(new Event('updatefound'));
+      return worker;
+    };
+    const install = (worker: ReturnType<typeof fakeWorker>) => {
+      Object.assign(registration, { installing: null, waiting: worker });
+      worker.become('installed');
+    };
+    return { registration, offline, log, arrive, install };
+  }
+
+  it('waits for the whole download, and drops one that was cut off', async () => {
+    const { registration, offline, arrive, install } = await running();
+    let told = 0;
+    offline.subscribe(() => told++);
+    const lost = arrive();
+    expect(offline.updateReady()).toBe(false);
+    registration.installing = null;
+    lost.become('redundant');
+    expect(offline.updateReady()).toBe(false);
+    const next = arrive();
+    const before = told;
+    install(next);
+    expect(offline.updateReady()).toBe(true);
+    expect(told).toBeGreaterThan(before);
+  });
+
+  it('saves first, then activates and reloads', async () => {
+    const { offline, log, arrive, install } = await running();
+    install(arrive());
+    expect(log).toEqual([]);
+    expect(await offline.update(async () => { log.push('save'); return true; })).toBe(true);
+    expect(log).toEqual(['save', 'activate-update', 'reload']);
+  });
+
+  it('is cancelled by a failed save, and offered again', async () => {
+    const { offline, log, arrive, install } = await running();
+    install(arrive());
+    expect(await offline.update(async () => false)).toBe(false);
+    expect(log).toEqual([]);
+    expect(offline.updateReady()).toBe(true);
+  });
+
+  it('is not made of the first install, which has nothing to replace', async () => {
+    const registration = fakeRegistration({ waiting: fakeWorker('installed', () => true) });
+    const offline = createOffline(container(async () => registration), () => { throw new Error('reload'); });
+    void offline.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(offline.updateReady()).toBe(false);
+    expect(await offline.update()).toBe(false);
   });
 });
 
@@ -129,4 +196,32 @@ describe('worker update cache safety', () => {
     expect(skipped).toBe(0);
   });
 
+  it('keeps only the version that was in charge before it, and leaves a newer download alone', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const handlers: Record<string, (event: any) => void> = {};
+    const used = 'https://bistro.test/used-version';
+    // In the order the caches were made: two that ran, a download never activated, this one, one still installing.
+    const stores = new Map<string, Set<string>>([
+      ['bistro-first', new Set([used])], ['other-app', new Set()], ['bistro-second', new Set([used])],
+      ['bistro-skipped', new Set()], ['bistro-new', new Set()], ['bistro-next', new Set()],
+    ]);
+    const caches = {
+      keys: async () => [...stores.keys()],
+      delete: async (name: string) => stores.delete(name),
+      open: async (name: string) => ({
+        put: async (url: string) => { stores.get(name)!.add(url); },
+        match: async (url: string) => stores.get(name)!.has(url) || undefined,
+      }),
+    };
+    let claimed = 0;
+    const self = { location: new URL('https://bistro.test/sw.js'), clients: { claim: async () => { claimed++; } }, addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; } };
+    const source = serviceWorker(dist).replace(/const CACHE = .*;/, "const CACHE = 'bistro-new';");
+    runInNewContext(source, { self, caches, URL, Response });
+    let activation: Promise<void> | undefined;
+    handlers.activate!({ waitUntil: (value: Promise<void>) => { activation = value; } });
+    await activation;
+    expect([...stores.keys()]).toEqual(['other-app', 'bistro-second', 'bistro-new', 'bistro-next']);
+    expect(stores.get('bistro-new')).toContain(used);
+    expect(claimed).toBe(1);
+  });
 });

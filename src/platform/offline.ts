@@ -23,18 +23,40 @@ function complete(worker: ServiceWorker): Promise<boolean> {
   });
 }
 
-export function createOffline(container: Pick<ServiceWorkerContainer, 'register'> | undefined) {
+export function createOffline(container: Pick<ServiceWorkerContainer, 'register'> | undefined, reload: () => void = () => location.reload()) {
+  let registration: ServiceWorkerRegistration | undefined;
   let status: OfflineStatus = 'off';
   let busy = false;
   const listeners = new Set<() => void>();
+  const notify = () => { for (const listener of listeners) listener(); };
   const set = (next: OfflineStatus) => {
     status = next;
-    for (const listener of listeners) listener();
+    notify();
+  };
+  /** A new version that is installed and waits. The first install has nothing in charge yet. */
+  const waiting = () => registration?.active ? registration.waiting : null;
+  let offered = false;
+  const offer = () => {
+    if (offered === (waiting() !== null)) return;
+    offered = !offered;
+    notify();
+  };
+  const watch = (next: ServiceWorkerRegistration) => {
+    if (next === registration) return;
+    registration = next;
+    const follow = () => {
+      // Listening twice with the same function adds it once.
+      for (const worker of [next.installing, next.waiting]) worker?.addEventListener('statechange', offer);
+      offer();
+    };
+    next.addEventListener('updatefound', follow);
+    follow();
   };
   const cache = async (): Promise<OfflineStatus> => {
     const registration = await container!.register('./sw.js');
     // A test run that blocks workers resolves with nothing.
     if (!registration) return 'off';
+    watch(registration);
     // The version in charge counts, not an update still on its way.
     const worker = registration.active ?? registration.installing ?? registration.waiting;
     if (!worker) return 'failed';
@@ -59,6 +81,23 @@ export function createOffline(container: Pick<ServiceWorkerContainer, 'register'
       } finally {
         busy = false;
       }
+    },
+    updateReady: () => waiting() !== null,
+    /** Asks the server for a newer version, which then downloads and waits. Without a network, nothing happens. */
+    async check() {
+      await registration?.update().catch(() => {});
+    },
+    /**
+     * The player's tap: saves, then activates the waiting version and reloads into it.
+     * False, with the old version still in charge, if the save or the activation failed.
+     */
+    async update(save: () => Promise<boolean> = async () => true) {
+      const worker = waiting();
+      if (!worker || !await save()) return false;
+      worker.postMessage('activate-update');
+      if (!await activated(worker)) return false;
+      reload();
+      return true;
     },
   };
 }

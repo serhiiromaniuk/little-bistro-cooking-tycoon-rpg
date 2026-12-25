@@ -44,7 +44,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T21 Offline cache/manifest (contract: TR §5.4 «T21»)
   - [x] [worker] Make the game open without a network: the build plugin that writes `sw.js`, the manifest with our own icons, registration from the title, «Офлайн готово» only after the whole list is cached, and a clear message when the first load was cut short. Files: vite.config.ts, scripts/{service-worker.js,sw-plugin.ts}, public/ (manifest, icons), index.html, src/platform/offline.ts, src/ui/StartButtons.tsx, src/app/App.tsx, playwright.config.ts, tests/unit/offline.test.ts, tests/e2e/offline.spec.ts, README.md. Done when: offline.spec, in Chromium and WebKit, waits for «Офлайн готово», stops its own server, reloads, continues the save and starts a new game with no request leaving the origin; a file that fails to download leaves the status off and the game playable (Q22). If WebKit cannot run workers in Playwright, say so in the spec and add the check under Needs owner.
   - [x] [worker] Prepare the worker for safe updates: explicit activation message, retain old caches, and serve old cached assets to another tab after a new worker claims it. Files: scripts/service-worker.js, tests/unit/offline.test.ts. Done when: unit tests cover waiting for explicit activation, old chunks, the new navigation shell and an interrupted install.
-  - [ ] [worker] Finish safe updates: a waiting version is offered only on the title, in the evening and at night, and the tap saves, activates and reloads; the previous version's files stay cached for another tab. Files: src/platform/offline.ts, src/ui/{UpdateNote,DayReport,NightScreen,StartButtons}.tsx, src/app/{session,App.tsx}, tests/unit/offline.test.ts, tests/e2e/offline.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: offline.spec serves a second build during a day and sees no reload and no offer until the evening, then the new version with the same save after the tap; an update cut off halfway leaves the old version working offline, and a failed save cancels the update (Q23 partial). Add phone steps, including the iPhone Home Screen and airplane mode, under Needs owner.
+  - [x] [worker] Finish safe updates: a waiting version is offered only on the title, in the evening and at night, and the tap saves, activates and reloads; the previous version's files stay cached for another tab. Files: src/platform/offline.ts, src/ui/{UpdateNote,DayReport,NightScreen,StartButtons}.tsx, src/app/{session,App.tsx}, tests/unit/offline.test.ts, tests/e2e/offline.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: offline.spec serves a second build during a day and sees no reload and no offer until the evening, then the new version with the same save after the tap; an update cut off halfway leaves the old version working offline, and a failed save cancels the update (Q23 partial). Add phone steps, including the iPhone Home Screen and airplane mode, under Needs owner.
 
 ## R3: 0.1
 
@@ -77,7 +77,7 @@ Planners keep this section and apply it to every slice they write.
 
 ## Needs owner
 
-- T21 update (after the remaining update slice and HTTPS hosting): on both phones follow `docs/Device_Testing.md` §7 «Безпечне оновлення», including airplane mode and iPhone Home Screen. No physical device check has been run.
+- T21 update (needs HTTPS hosting): on both phones follow `docs/Device_Testing.md` §7 «Безпечне оновлення», including airplane mode and the iPhone Home Screen. Checked so far only in Playwright Chromium and WebKit on the desktop against localhost; no physical device check has been run.
 
 - T21 offline: needs HTTPS hosting (see below). Then on both phones: open the game, wait for «Офлайн готово», turn on airplane mode, reload, continue and start a new game; on iPhone also from the Home Screen icon, and say whether the icon and name look right. Checked so far only in Playwright Chromium and WebKit on the desktop against localhost; no physical device check has been run.
 
@@ -142,6 +142,7 @@ Planners keep this section and apply it to every slice they write.
 
 ## Handoff
 
-- T21 worker accepts explicit `activate-update` and serves old cached assets; it retains all old caches for now.
-- The next T21 slice must implement the offer, save-before-activation, reload and two-build browser tests.
+- T21 slices are all ticked; the parent ticket is the planner's. `UpdateNote` offers a waiting build on the title, evening and night; `offline.update(save)` saves, activates, reloads.
+- A worker taking over keeps the last cache that was in charge (marked `used-version`) and drops older ones.
+- `offline.spec` builds its second version from a copy of `dist/` (`nextBuild`); it passes in Chromium and WebKit.
 - Sound and phone checks remain postponed; renderer choice is provisional.

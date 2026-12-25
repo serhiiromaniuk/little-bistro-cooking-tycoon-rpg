@@ -9,6 +9,7 @@ import { ShopTab } from './ShopTab';
 import { MenuTab } from './MenuTab';
 import { SkillTab } from './SkillTab';
 import { BookTab } from './BookTab';
+import { UpdateNote } from './UpdateNote';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
 export type NightData = Pick<GameState, 'batches' | 'items' | 'menu' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
@@ -24,6 +25,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null }: { d
     <div className="strategy-content night-content night-head">
       <div className="night-title">
         <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}</p></div>
+        <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}

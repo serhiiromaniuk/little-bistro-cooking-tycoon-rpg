@@ -15,6 +15,7 @@ import { DayReport } from '../ui/DayReport';
 import { NightScreen, type NightData } from '../ui/NightScreen';
 import { Hud } from '../ui/Hud';
 import { HintCard } from '../ui/HintCard';
+import { UpdateNote } from '../ui/UpdateNote';
 import { StoryLines } from '../ui/StoryLines';
 import type { Hint } from '../core/story';
 import { heatNotices, type Notice } from '../ui/notices';
@@ -150,7 +151,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} hintCard={hint && !paused && !task && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={scene && <StoryLines sceneId={scene} />} />}{strategy === 'evening' && <DayReport report={session.report()} scene={scene} next={session.goToNight} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} hints={hintsOn} setHints={session.setHints} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} hintCard={hint && !paused && !task && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={scene && <StoryLines sceneId={scene} />} />}{strategy === 'evening' && <DayReport report={session.report()} scene={scene} next={session.goToNight} save={session.saveForUpdate} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} hints={hintsOn} setHints={session.setHints} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {
@@ -228,6 +229,8 @@ export function App() {
         <h1>Маленьке бістро</h1>
         <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />
         <OfflineNote />
+        {/* Not while the game just left is still being written, or is held for a retry. */}
+        {status !== 'loading' && status !== 'unsaved' && <UpdateNote />}
       </div>
     </main>
   );

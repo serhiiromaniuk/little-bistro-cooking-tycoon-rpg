@@ -6,6 +6,7 @@ import type { EveningReport as Report, LossReason } from '../core/day';
 import { levelCost } from '../core/growth';
 import type { HeroId } from '../core/state';
 import { StoryLines } from './StoryLines';
+import { UpdateNote } from './UpdateNote';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
@@ -13,12 +14,13 @@ const reasons: Record<LossReason, string> = {
 };
 const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
 
-export function DayReport({ report, scene = null, next }: { report: Report; scene?: SceneId | null; next: () => void }) {
+export function DayReport({ report, scene = null, next, save }: { report: Report; scene?: SceneId | null; next: () => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
+      <UpdateNote save={save} />
       {scene && <StoryLines sceneId={scene} />}
       <div className="report-rating">
         <h3>Рейтинг</h3>
