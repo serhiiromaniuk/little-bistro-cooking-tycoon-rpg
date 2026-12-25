@@ -53,6 +53,15 @@ describe('the review of each way of leaving', () => {
     expect(state.reviews).toMatchObject([{ scores: { quality: 79, speed: 50, hospitality: 85, atmosphere: 50, price: 80, reliability: 40 }, score: 71 }]);
   });
 
+  //   office: 15, 40, 10, 5, 15, 15 · couple: 20, 10, 20, 35, 5, 10 · gourmet: 50, 5, 15, 15, 5, 10
+  // On Day 2 they wait 1400, 2200 and 2000 ticks; 30% of it left is a speed of 60.
+  it.each([['office', 420, 75], ['couple', 660, 70], ['gourmet', 600, 80]] as const)('weighs the visit of the %s guest their own way', (type, patience, score) => {
+    const state = house(guest('paying', patience, { type, quality: 90 }));
+    state.day = 2;
+    pay(state);
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type, scores: { quality: 90, speed: 60, hospitality: 70, atmosphere: 50, price: 84, reliability: 100 }, score }]);
+  });
+
   it('never counts more than full speed', () => {
     const state = house(guest('paying', 3105, { quality: 40 }));
     pay(state);

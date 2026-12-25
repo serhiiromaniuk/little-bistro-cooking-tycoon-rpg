@@ -4,6 +4,8 @@
 /** `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
 export type Step = 'chop' | 'assemble' | 'heat' | 'plate';
 export type Tag = 'light' | 'traditional' | 'hearty' | 'homely';
+/** Shown in the menu, so that the player can tell what a guest may like (GDD §6). */
+export const tagNames: Record<Tag, string> = { light: 'легке', traditional: 'традиційне', hearty: 'ситне', homely: 'домашнє' };
 export type WareKind = 'plate' | 'cup';
 
 import type { IngredientId } from './ingredients.ts';

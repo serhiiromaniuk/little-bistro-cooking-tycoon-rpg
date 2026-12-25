@@ -1,8 +1,12 @@
 // The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
 // Every move is a real tap on what the card names; only the rest of Day 1 is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, targetPoint, test } from './fixtures';
+import { expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { startLayout } from '../../src/content/layout';
+import { guestTypes } from '../../src/content/guests';
+import type { Guest } from '../../src/core/guests';
+import { createGameState } from '../../src/core/state';
+import { plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
@@ -151,7 +155,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await expect(card(page)).toHaveCount(0);
 
   await button(page, 'Книга').tap();
-  await expect(page.locator('.book-tab')).toContainText('Невідомих фактів: 3');
+  await expect(page.locator('.book-tab section').filter({ hasText: 'Студент' })).toContainText('Невідомих фактів: 3');
   await button(page, 'Меню').tap();
   await button(page, 'Прибрати: Тост із сиром').tap();
   await expect(button(page, 'Додати: Тост із сиром')).toBeVisible();
@@ -199,7 +203,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await button(page, 'До ночі').tap();
   await button(page, 'Книга').tap();
   await expect(page.locator('.book-tab')).toContainText('день 2');
-  const section = page.locator('.book-tab section').filter({ hasText: guest.type === 'student' ? 'Студент' : 'Бабуся' });
+  const section = page.locator('.book-tab section').filter({ hasText: guestTypes.find(type => type.id === guest.type)!.name });
   await expect(section).toContainText('Обслужено: 1');
   await expect(section).toContainText(guest.returnsDishes ? 'Повертає посуд до каси' : 'Залишає посуд на столі');
   await page.screenshot({ path: test.info().outputPath('book.png') });
@@ -208,4 +212,41 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await button(page, 'Книга').tap();
   await expect.poll(() => page.locator('.book-tab').innerText()).toBe(bookText);
 
+});
+
+test('the Day 2 guest types come into the room and the book keeps what the office guest did', async ({ page }) => {
+  const state = createGameState(0);
+  Object.assign(state, { day: 2, phase: 'service', skills: ['D01'], menu: ['tea'], activeCharacterId: 'hero-2' });
+  const { seats, queue } = startLayout.guestCells;
+  const guest = (n: number, type: Guest['type'], patience: number, tableId: 'table-1' | 'table-2' | null): Guest => ({ id: `g2-${n}`, tick: 0, type,
+    budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
+    ware: null, tableId, cell: { ...(tableId ? seats[tableId] : queue[0]!) }, path: [], stepTicks: 0 });
+  state.guests = [guest(1, 'office', 1400, 'table-1'), guest(2, 'couple', 2200, 'table-2'), guest(3, 'gourmet', 2000, null)];
+  // The tea is already in Міра's hands: the kitchen is played through by the test above.
+  state.characters[1]!.carrying = plated(100, 'tea');
+  takeWares(state);
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const tapTable = async () => { const point = await targetPoint(page, 'table-1'); await page.touchscreen.tap(point.x, point.y); };
+  await targetPoint(page, 'table-1');
+  await page.screenshot({ path: test.info().outputPath('guests.png') });
+  await tapTable();
+  await expect(page.locator('.ticket')).toContainText('Чай', { timeout: 10_000 });
+  await tapTable();
+  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(8000));
+    return (await saved(page))?.phase;
+  }, { timeout: 30_000 }).toBe('evening');
+  await button(page, 'До ночі').tap();
+  await button(page, 'Книга').tap();
+  const section = page.locator('.book-tab section').filter({ hasText: 'Офісний гість' });
+  await expect(section).toContainText('Обслужено: 1');
+  await expect(section).toContainText('Обирає легкі страви · день 2');
+  await expect(section).toContainText('Залишає посуд на столі');
+  await section.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('new-guest-book.png') });
 });

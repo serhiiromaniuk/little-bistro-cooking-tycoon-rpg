@@ -6,7 +6,7 @@ import { reviewTexts } from '../src/content/reviews.ts';
 import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
-import { dishes, type Dish } from '../src/content/dishes.ts';
+import { dishes, tagNames, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
 
@@ -119,15 +119,19 @@ export function validateDishes(list: readonly Dish[]): string[] {
   return errors;
 }
 
-export function validateGuestTypes(list: readonly { id: string; weight: number; patienceSeconds: number; budgetMin: number; budgetMax: number; returnChance: number; weights: Readonly<Record<string, number>> }[]): string[] {
+export function validateGuestTypes(list: readonly { id: string; openingWeight: number; weight: number; patienceSeconds: number; eatingSeconds: number; budgetMin: number; budgetMax: number; returnChance: number; likes: readonly string[]; factLines: object; weights: Readonly<Record<string, number>> }[]): string[] {
   const errors: string[] = [];
-  if (!list.length || list.reduce((sum, type) => sum + type.weight, 0) !== 100) errors.push('guest weights must total 100');
+  for (const share of ['openingWeight', 'weight'] as const) {
+    if (list.reduce((sum, type) => sum + type[share], 0) !== 100) errors.push(`guest ${share}s must total 100`);
+  }
   if (new Set(list.map(type => type.id)).size !== list.length) errors.push('duplicate guest type');
   for (const type of list) {
-    if (!type.id || ![type.weight, type.patienceSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.weight < 1 || type.patienceSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
+    if (!type.id || ![type.openingWeight, type.weight, type.patienceSeconds, type.eatingSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.openingWeight < 0 || type.weight < 1 || type.patienceSeconds < 1 || type.eatingSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
     const weights = Object.values(type.weights);
     if (Object.keys(type.weights).sort().join() !== [...factors].sort().join() || !weights.every(weight => Number.isInteger(weight) && weight >= 0)
       || weights.reduce((sum, weight) => sum + weight, 0) !== 100) errors.push(`${type.id}: review weights must cover every factor and total 100`);
+    // The book has a line for each fact that can be seen.
+    if (Object.keys(type.factLines).sort().join() !== ['returns', 'leaves', ...type.likes].sort().join()) errors.push(`${type.id}: fact lines must match the facts`);
   }
   return errors;
 }
@@ -175,6 +179,8 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),
     ...(lessons as readonly Lesson[]).flatMap(({ id, title, text, at }): [string, string][] => [title, text, ...Object.values(at ?? {})].map(value => [id, value])),
     ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),
+    ...guestTypes.flatMap(({ id, name, line, factLines }): [string, string][] => [name, line, ...Object.values(factLines)].map(value => [id, value])),
+    ...Object.values(tagNames).map((value): [string, string] => ['tags', value]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
 }

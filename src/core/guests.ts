@@ -47,12 +47,18 @@ export function planDay(state: GameState): void {
   state.arrivals = offsets.map((offset, i) => {
     const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
     previous = tick;
-    const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
+    const type = drawType(state);
     const budgetMinor = type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1);
     const returnsDishes = drawInt(state, 100) < type.returnChance;
     const arrival: Arrival = { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor, returnsDishes, patience: fullPatience(type.id, state.day) };
     return arrival.id === firstGuest.id ? scripted(arrival) : arrival;
   });
+}
+
+/** One draw by the shares of the day (GDD §6). */
+function drawType(state: GameState) {
+  let roll = drawInt(state, 100);
+  return guestTypes.find(type => (roll -= state.day === 1 ? type.openingWeight : type.weight) < 0)!;
 }
 
 /** The first guest of a game is drawn like any other, so the rest of the day does not change, and then recast. */

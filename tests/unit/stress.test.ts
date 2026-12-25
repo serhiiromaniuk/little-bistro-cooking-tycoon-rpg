@@ -213,7 +213,7 @@ function drain(state: GameState): boolean {
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
   const start = performance.now();
-  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0, closing: 0, evening: 0, night: 0, nextDay: 0 };
+  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0, closing: 0, evening: 0, night: 0, nextDay: 0, office: 0, couple: 0, gourmet: 0 };
   const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
   const reached: GameState[] = [];
@@ -311,6 +311,7 @@ it('preserves random sessions across saves without breaking task and station inv
         if (pauseB.latched) counts.paused++;
         if (reloaded.phase === 'closing' || reloaded.phase === 'evening' || reloaded.phase === 'night') counts[reloaded.phase]++;
         if (reloaded.day > 1) counts.nextDay++;
+        for (const type of ['office', 'couple', 'gourmet'] as const) if (reloaded.guests.some(guest => guest.type === type)) counts[type]++;
       }
     }
     expect(reloaded, `final state for seed ${seed}`).toEqual(uninterrupted);

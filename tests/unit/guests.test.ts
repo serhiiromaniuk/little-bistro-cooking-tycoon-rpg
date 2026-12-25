@@ -4,6 +4,10 @@ import { dispatch } from '../../src/core/commands';
 import { demandOffsets, flow } from '../../src/core/demand';
 import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
+import { guestTypes } from '../../src/content/guests';
+import { findDish } from '../../src/content/dishes';
+import { orderTickets, useTarget } from '../../src/core/orders';
+import { plated, takeWares } from './waiting';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -44,11 +48,21 @@ describe('guest service', () => {
     { id: 'g1-7', tick: 4188, type: 'student', budgetMinor: 6740, returnsDishes: true, patience: 2700 },
     { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3600 },
     ]);
-    // Day 2 has no script.
+  });
+  it('draws all five types from Day 2 in their shares, each with its own budget, patience and habit of returning', () => {
     const later = createGameState(42);
     Object.assign(later, { day: 2, phase: 'service' });
-    const types = new Set(Array.from({ length: 30 }, () => { planDay(later); return later.arrivals[0]!.type; }));
-    expect(types.size).toBe(2);
+    const seen = Array.from({ length: 500 }, () => { planDay(later); return later.arrivals; }).flat();
+    for (const type of guestTypes) {
+      const guests = seen.filter(arrival => arrival.type === type.id);
+      expect(Math.abs(100 * guests.length / seen.length - type.weight), type.id).toBeLessThan(3);
+      expect(Math.abs(100 * guests.filter(arrival => arrival.returnsDishes).length / guests.length - type.returnChance), type.id).toBeLessThan(6);
+      for (const { budgetMinor, patience } of guests) {
+        expect(budgetMinor).toBeGreaterThanOrEqual(type.budgetMin);
+        expect(budgetMinor).toBeLessThanOrEqual(type.budgetMax);
+        expect(patience).toBe(type.patienceSeconds * 20);
+      }
+    }
   });
   it('spreads the eight guests of Day 1 over the whole service', () => {
     for (let seed = 0; seed < 100; seed++) {
@@ -226,7 +240,7 @@ describe('greeting', () => {
 
 
 
-it.each([['student', 400], ['grandma', 600]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
+it.each([['student', 400], ['grandma', 600], ['office', 300], ['couple', 800], ['gourmet', 700]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
   const state = service(); state.arrivals = [];
   state.guests = [{ ...guest('g1-1', 'eating', 800, 'table-1'), type, cell: { x: 9, y: 2 }, sinceTick: 10 }];
   state.tick = 10 + duration - 1;
@@ -235,4 +249,39 @@ it.each([['student', 400], ['grandma', 600]] as const)('keeps a %s at the table 
   state.tick++;
   advanceGuests(state);
   expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null, patience: 800 });
+});
+
+it.each(guestTypes.map(type => [type.id, type] as const))('lets the %s guest arrive, order once, eat, pay, review and leave a fact', (id, type) => {
+  const state = createGameState(5);
+  Object.assign(state, { day: 2, phase: 'service', skills: ['D01'] });
+  state.menu.push('salad');
+  state.batches.push(...['tomato', 'cucumber', 'oil'].map(item => ({ id: item, ingredientId: item as 'oil', count: 6, unitCostMinor: 500 })));
+  state.arrivals = [{ id: 'g2-1', tick: 0, type: id, budgetMinor: type.budgetMax, returnsDishes: false, patience: type.patienceSeconds * 20 }];
+  const until = (phase: Guest['phase']) => { while (state.guests[0]?.phase !== phase) { advanceGuests(state); state.tick++; } };
+  until('ordering');
+  const tableId = state.guests[0]!.tableId!;
+  const daughter = state.characters[1]!;
+  useTarget(state, daughter, tableId);
+  expect(state.orders).toHaveLength(1);
+  // One table and one order, also for the pair; a second tap asks for nothing more.
+  useTarget(state, daughter, tableId);
+  expect(state.guests.filter(one => one.tableId)).toHaveLength(1);
+  expect(orderTickets(state)).toMatchObject([{ tableId }]);
+  const { dishId, priceMinor } = state.orders[0]!;
+  expect(priceMinor).toBeLessThanOrEqual(type.budgetMax);
+  daughter.carrying = plated(100, dishId);
+  takeWares(state);
+  useTarget(state, daughter, tableId);
+  until('paying');
+  const cash = state.cashMinor;
+  useTarget(state, daughter, 'cash-desk');
+  expect(state.cashMinor).toBe(cash + priceMinor);
+  expect(state.reviews).toMatchObject([{ type: id, scores: { quality: 79, speed: 100, reliability: 100 } }]);
+  expect(state.book.visits[id]).toBe(1);
+  expect(state.tableWares[tableId]).toBe(findDish(dishId)!.ware);
+  expect(state.book.facts[`${id}:leaves`]).toEqual({ count: 1, day: 2 });
+  for (const tag of type.likes) {
+    expect(state.book.facts[`${id}:${tag}`] !== undefined).toBe((findDish(dishId)!.tags as readonly string[]).includes(tag));
+  }
+  expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
 });

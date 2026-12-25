@@ -697,6 +697,23 @@ describe('saved food and cash', () => {
     expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null });
   });
 
+  it.each([['office', 300], ['couple', 800], ['gourmet', 700]] as const)('reloads the long meal of the %s guest and ends it after %i ticks', (type, duration) => {
+    const data = serving();
+    Object.assign(data.state, { day: 2, phase: 'service' });
+    data.state.tick = 10 + duration - 1;
+    Object.assign(data.state.guests[0], { id: 'g2-1', type, budgetMinor: 11_000, patience: 1000 });
+    Object.assign(data.state.guests[1], { id: 'g2-2' });
+    data.state.orders.forEach((order: any, i: number) => { order.id = order.guestId = `g2-${i + 1}`; });
+    const { state } = accepted(data);
+    advanceGuests(state);
+    expect(state.guests[0]).toMatchObject({ type, phase: 'eating', tableId: 'table-1' });
+    state.tick++;
+    advanceGuests(state);
+    expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null });
+    data.state.tick++;
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+
   it.each<[string, (state: any) => void]>([
     ['a fourth place on the pass', (state) => { state.pass.push(egg); }],
     ['an empty place on the pass', (state) => { state.pass[0] = null; }],

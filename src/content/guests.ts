@@ -2,11 +2,22 @@
 export const factors = ['quality', 'speed', 'hospitality', 'atmosphere', 'price', 'reliability'] as const;
 export type Factor = typeof factors[number];
 
-/** Guest tuning from GDD §6. Budgets are in minor currency units; `likes` are dish tags; `weights` are percent (GDD §7). */
+/**
+ * Guest tuning from GDD §6. Budgets are in minor currency units; `likes` are dish tags; `weights` are percent (GDD §7).
+ * `openingWeight` is the share of the type on Day 1, `weight` from Day 2, both in percent; a draw goes through the list in
+ * this order, so the order must not change.
+ */
 export const guestTypes = [
-  { id: 'student', name: 'Студент', line: 'Що є ситне й недороге?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', hearty: 'Обирає ситні страви' }, weight: 55, eatingSeconds: 20, patienceSeconds: 90, budgetMin: 4000, budgetMax: 8000, returnChance: 70, likes: ['hearty'],
+  { id: 'student', name: 'Студент', line: 'Що є ситне й недороге?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', hearty: 'Обирає ситні страви' }, openingWeight: 55, weight: 30, eatingSeconds: 20, patienceSeconds: 90, budgetMin: 4000, budgetMax: 8000, returnChance: 70, likes: ['hearty'],
     weights: { quality: 20, speed: 15, hospitality: 10, atmosphere: 10, price: 35, reliability: 10 } },
-  { id: 'grandma', name: 'Бабуся', line: 'Як пахне домашнім супом!', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', homely: 'Обирає домашні страви', traditional: 'Обирає традиційні страви' }, weight: 45, eatingSeconds: 30, patienceSeconds: 120, budgetMin: 5000, budgetMax: 9500, returnChance: 20, likes: ['homely', 'traditional'],
+  { id: 'grandma', name: 'Бабуся', line: 'Як пахне домашнім супом!', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', homely: 'Обирає домашні страви', traditional: 'Обирає традиційні страви' }, openingWeight: 45, weight: 25, eatingSeconds: 30, patienceSeconds: 120, budgetMin: 5000, budgetMax: 9500, returnChance: 20, likes: ['homely', 'traditional'],
     weights: { quality: 30, speed: 5, hospitality: 30, atmosphere: 15, price: 10, reliability: 10 } },
+  { id: 'office', name: 'Офісний гість', line: 'У мене коротка перерва', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', light: 'Обирає легкі страви' }, openingWeight: 0, weight: 20, eatingSeconds: 15, patienceSeconds: 70, budgetMin: 6000, budgetMax: 11000, returnChance: 40, likes: ['light'],
+    weights: { quality: 15, speed: 40, hospitality: 10, atmosphere: 5, price: 15, reliability: 15 } },
+  // One guest to the game: one table, one order (GDD §6).
+  { id: 'couple', name: 'Пара', line: 'Яке затишне місце', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', homely: 'Обирає домашні страви', light: 'Обирає легкі страви' }, openingWeight: 0, weight: 15, eatingSeconds: 40, patienceSeconds: 110, budgetMin: 9000, budgetMax: 16000, returnChance: 30, likes: ['homely', 'light'],
+    weights: { quality: 20, speed: 10, hospitality: 20, atmosphere: 35, price: 5, reliability: 10 } },
+  { id: 'gourmet', name: 'Гурман', line: 'Що порадить шеф?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', traditional: 'Обирає традиційні страви' }, openingWeight: 0, weight: 10, eatingSeconds: 35, patienceSeconds: 100, budgetMin: 10000, budgetMax: 20000, returnChance: 20, likes: ['traditional'],
+    weights: { quality: 50, speed: 5, hospitality: 15, atmosphere: 15, price: 5, reliability: 10 } },
 ] as const;
 export type GuestTypeId = typeof guestTypes[number]['id'];

@@ -62,11 +62,15 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     ctx.fillStyle = '#455451'; ctx.fillRect(x + 13, y + 46, 8, 8); ctx.fillRect(x + 27, y + 46, 8, 8);
     texture.add(frame, 0, x, y, 48, 54);
   }
-  // Guests differ by outline as well as colour: a capped student with a backpack, a grandma in a wide dress and headscarf.
+  // Guests differ by outline as well as colour: a capped student with a backpack, a grandma in a wide dress and headscarf,
+  // an office worker in a suit with a briefcase, two people side by side, a gourmet in a top hat.
   const circle = (x: number, y: number, radius: number, color: string) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   };
   const box = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  };
   const student = 1056, grandma = 1104, top = 100;
   box(student + 6, top + 25, 9, 17, '#c9772f');
   box(student + 13, top + 23, 22, 22, '#3f7fd0');
@@ -79,6 +83,33 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   circle(grandma + 24, top + 4, 4, '#d8566a');
   circle(grandma + 24, top + 17, 8, '#f1cda6');
   texture.add('grandma', 0, grandma, top, 48, 54);
+  const office = 1460;
+  box(office + 12, top + 23, 22, 22, '#4b525c');
+  polygon([{ x: office + 18, y: top + 23 }, { x: office + 28, y: top + 23 }, { x: office + 23, y: top + 36 }], '#f4f6f4');
+  box(office + 22, top + 25, 3, 13, '#d0342c');
+  box(office + 14, top + 45, 7, 9, '#23272e'); box(office + 25, top + 45, 7, 9, '#23272e');
+  circle(office + 23, top + 13, 9, '#f1cda6');
+  box(office + 14, top + 3, 18, 6, '#4a3020');
+  box(office + 36, top + 33, 6, 3, '#29343a'); box(office + 32, top + 36, 14, 11, '#a0662f');
+  texture.add('office', 0, office, top, 48, 54);
+  const couple = 1508;
+  box(couple + 3, top + 24, 19, 22, '#1f9a8a');
+  box(couple + 6, top + 46, 5, 8, '#27384f'); box(couple + 14, top + 46, 5, 8, '#27384f');
+  circle(couple + 12, top + 14, 9, '#f1cda6');
+  box(couple + 3, top + 4, 18, 6, '#3a2a20');
+  polygon([{ x: couple + 35, y: top + 24 }, { x: couple + 47, y: top + 50 }, { x: couple + 24, y: top + 50 }], '#e56a9a');
+  box(couple + 30, top + 50, 4, 4, '#27384f'); box(couple + 37, top + 50, 4, 4, '#27384f');
+  circle(couple + 36, top + 18, 11, '#c9772f');
+  circle(couple + 35, top + 19, 8, '#f1cda6');
+  texture.add('couple', 0, couple, top, 48, 54);
+  const gourmet = 1556;
+  oval(gourmet + 24, top + 36, 17, 14, '#2f6b45');
+  box(gourmet + 23, top + 25, 2, 20, '#e8c95a');
+  box(gourmet + 15, top + 48, 7, 6, '#23272e'); box(gourmet + 26, top + 48, 7, 6, '#23272e');
+  circle(gourmet + 24, top + 19, 8, '#f1cda6');
+  box(gourmet + 18, top + 21, 12, 3, '#5e3a18');
+  box(gourmet + 17, top, 14, 12, '#17191d'); box(gourmet + 12, top + 11, 24, 3, '#17191d'); box(gourmet + 17, top + 8, 14, 3, '#d0342c');
+  texture.add('gourmet', 0, gourmet, top, 48, 54);
   // The bubble of a guest who wants to order: a notepad with a pencil.
   const bubble = 1152;
   ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;
@@ -100,9 +131,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   texture.add('bubble-smile', 0, smile, top, 34, 34);
   // Fried eggs on a plate, in a hero's hands or on the pass.
   const eggs = 1200;
-  const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
-    ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  };
   oval(eggs + 12, top + 9, 11, 8, '#29343a');
   oval(eggs + 12, top + 9, 10, 7, '#f4f6f4');
   oval(eggs + 10, top + 8, 4, 3, '#ffb21f');
