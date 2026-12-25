@@ -43,4 +43,14 @@ describe('session walking', () => {
     session.walkTo('table-2');
     expect(session.switchPrompt()).toBeNull();
   });
+
+  it('orders the active hero across zones in overview when no hero is there to switch to', () => {
+    const state = createGameState(0);
+    state.view = 'overview';
+    state.characters[0]!.cell = { x: 7, y: 4 };
+    const session = createSession(() => {}, { state });
+    session.walkTo('fridge');
+    expect(session.switchPrompt()).toBeNull();
+    expect(session.heroes().map(({ walk }) => walk?.targetId ?? null)).toEqual(['fridge', null]);
+  });
 });

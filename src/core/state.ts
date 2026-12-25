@@ -61,9 +61,13 @@ export function createGameState(seed: number): GameState {
   };
 }
 
-/** The zone a focused view frames: where the active hero last arrived, not where it is heading. */
-export function focusedZone(state: GameState): ZoneId {
-  const { x, y } = state.characters.find(({ id }) => id === state.activeCharacterId)!.cell;
+/** Where a hero last arrived, not where it is heading. */
+export function heroZone({ cell: { x, y } }: CharacterState): ZoneId {
   const { kitchen: zone } = startLayout.zones;
   return x >= zone.x && x < zone.x + zone.w && y >= zone.y && y < zone.y + zone.h ? 'kitchen' : 'dining';
+}
+
+/** The zone a focused view frames: the active hero's. */
+export function focusedZone(state: GameState): ZoneId {
+  return heroZone(state.characters.find(({ id }) => id === state.activeCharacterId)!);
 }

@@ -38,28 +38,6 @@ async function play(page: Page, query: string) {
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(30);
 }
 
-/** Loop rates and the walking speed of a hero, per second, over three seconds. */
-async function measure(page: Page) {
-  const { draws, callbacks, samples } = await page.evaluate(() => new Promise<{ draws: number; callbacks: number; samples: { time: number; x: number; y: number }[] }>((resolve) => {
-    const counts = () => window.__bistro!.loopCounts!();
-    const sample = () => ({ time: performance.now(), ...window.__bistro!.spritePosition!('hero-1')! });
-    const first = counts(), samples = [sample()];
-    const timer = setInterval(() => {
-      samples.push(sample());
-      const seconds = (samples.at(-1)!.time - samples[0]!.time) / 1000;
-      if (seconds < 3) return;
-      clearInterval(timer);
-      const last = counts();
-      resolve({ draws: (last.draws - first.draws) / seconds, callbacks: (last.callbacks - first.callbacks) / seconds, samples });
-    }, 100);
-  }));
-  // The hero turns back at each waypoint; a sample next to a turn covers less than the path walked.
-  const steps = samples.slice(1).map((to, i) => ({ dx: to.x - samples[i]!.x, dy: to.y - samples[i]!.y, ms: to.time - samples[i]!.time }));
-  const straight = steps.filter((step, i) => [steps[i - 1], steps[i + 1]].every(other => !other || Math.sign(other.dx) === Math.sign(step.dx)));
-  const path = straight.reduce((sum, step) => sum + Math.hypot(step.dx, step.dy), 0);
-  return { draws, callbacks, distance: path / straight.reduce((sum, step) => sum + step.ms / 1000, 0) };
-}
-
 /** One walk of hero-2 to a tapped point, with rates and speed read from the drawn sprite. */
 async function measureLeg(page: Page, point: { x: number; y: number }) {
   await page.touchscreen.tap(point.x, point.y);
@@ -98,14 +76,15 @@ async function measureWalk(page: Page) {
 }
 
 for (const hz of [120, 60]) {
-  test(`a ${hz} Hz screen: a hero walks as fast at either render cap`, { tag: '@timing' }, async ({ page }) => {
+  test(`a ${hz} Hz screen gets 60 or 30 real draws and a hero walks as fast at either cap`, { tag: '@timing' }, async ({ page }) => {
     await page.addInitScript(simulateScreen, hz);
     const speeds = [];
     for (const fps of [60, 30]) {
       await play(page, `?fps=${fps}&renderer=canvas`);
       const result = await measureWalk(page);
       test.info().annotations.push({ type: `walk, cap ${fps}`, description: JSON.stringify(result) });
-      test.skip(!!process.env.CI && result.callbacks <= hz * 0.9, `runner reached only ${result.callbacks.toFixed(0)} of ${hz} Hz`);
+      expect(result.callbacks).toBeGreaterThan(hz * 0.9);
+      expect(result.callbacks).toBeLessThan(hz * 1.1);
       expect(result.draws).toBeGreaterThan(fps * 0.9);
       expect(result.draws).toBeLessThan(fps * 1.1);
       expect(result.seconds).toBeGreaterThan(2);
@@ -114,26 +93,6 @@ for (const hz of [120, 60]) {
     // 3 ticks of 100 ms per cell.
     for (const speed of speeds) expect(Math.abs(speed - 10 / 3)).toBeLessThan(0.2);
     expect(Math.abs(speeds[0]! - speeds[1]!)).toBeLessThan(0.15);
-  });
-
-  test(`a ${hz} Hz screen gets 60 or 30 real draws without changing walking speed`, { tag: '@timing' }, async ({ page }) => {
-    await page.addInitScript(simulateScreen, hz);
-    const results = [];
-    for (const fps of [60, 30]) {
-      // The cap lives in the loop, not the renderer. Canvas is used because software WebGL
-      // cannot always keep up with the simulated screen.
-      await play(page, `?fps=${fps}&renderer=canvas&benchmark=motion`);
-      const result = await measure(page);
-      test.info().annotations.push({ type: `cap ${fps}`, description: JSON.stringify(result) });
-      expect(result.callbacks).toBeGreaterThan(hz * 0.9);
-      expect(result.callbacks).toBeLessThan(hz * 1.05);
-      expect(result.draws).toBeGreaterThan(fps * 0.95);
-      expect(result.draws).toBeLessThan(fps * 1.05);
-      results.push(result);
-    }
-    // 0.24 waypoint legs/s x 0.7 tiles x 35.8 px per tile = 6 world px/s.
-    for (const { distance } of results) expect(Math.abs(distance - 6)).toBeLessThan(0.6);
-    expect(Math.abs(results[0]!.distance - results[1]!.distance)).toBeLessThan(0.5);
   });
 }
 

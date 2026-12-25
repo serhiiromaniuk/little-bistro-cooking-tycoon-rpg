@@ -3,7 +3,7 @@ import { ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { createGameState, focusedZone } from '../core/state';
+import { createGameState, focusedZone, heroZone } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
@@ -93,12 +93,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
     framing: () => state.view === 'overview' ? 'overview' as const : focusedZone(state),
-    /** Orders the active hero. In overview a target in the other zone only asks for a portrait switch. */
+    /** Orders the active hero. In overview a target in the other hero's zone only asks for a portrait switch. */
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;
       const zone = startLayout.entries.find((entry) => entry.id === targetId)?.zone;
       // The pass stands on the border and is used from both sides.
-      const foreign = state.view === 'overview' && targetId !== 'pass' && zone !== undefined && zone !== focusedZone(state);
+      // With both heroes in one zone a switch would not help, so the active hero goes.
+      const foreign = state.view === 'overview' && targetId !== 'pass' && zone !== undefined && zone !== focusedZone(state)
+        && state.characters.some((hero) => heroZone(hero) === zone);
       setPrompt(foreign ? zone : null);
       if (!foreign) send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
     },

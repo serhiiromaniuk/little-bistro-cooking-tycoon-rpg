@@ -6,15 +6,14 @@ import { cameraTransition, frameCamera, type Framing } from './camera';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
-type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; phase: number; baseX: number; baseY: number };
+type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
-/** Graybox scene with core-driven heroes and optional benchmark motion. */
+/** Graybox scene with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
   private actors: Target[] = [];
   private outline!: Phaser.GameObjects.Graphics;
   private selected: Target | undefined;
-  private elapsed = 0;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
   private cameraSize = '';
@@ -39,7 +38,7 @@ export class BistroScene extends Phaser.Scene {
       const p = project({ x, y }, view);
       this.feet.set(entry.id, { x, y });
       const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
-      this.targets.push({ id: entry.id, image, moving: false, phase: 0, baseX: x, baseY: y });
+      this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
     }
     const count = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress' ? 22 : 12;
     const heroes = this.session.heroes();
@@ -51,7 +50,7 @@ export class BistroScene extends Phaser.Scene {
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
       const image = this.add.image(p.x, p.y, atlasKey, hero ? 'hero' : 'npc').setOrigin(0.5, 1);
-      const actor = { id, image, moving: true, phase: i * 0.71, baseX, baseY };
+      const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
@@ -117,7 +116,7 @@ export class BistroScene extends Phaser.Scene {
   }
 
   private desiredFraming(): Framing {
-    return __HARNESS__ && (runMinutes(location.search) !== null || new URLSearchParams(location.search).get('benchmark') === 'motion') ? 'overview' : this.session.framing();
+    return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
   }
   private cameraTarget() {
     const rect = this.game.canvas.getBoundingClientRect();
@@ -190,17 +189,11 @@ export class BistroScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     this.updateCamera(delta);
     if (this.session.paused()) return;
-    this.elapsed += delta / 1000;
-    const benchmark = __HARNESS__ && new URLSearchParams(location.search).get('benchmark') === 'motion';
     const heroes = this.session.heroes();
     let moved = false;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
-      let { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };
-      if (benchmark) {
-        const t = (this.elapsed * 0.24 + actor.phase) % 2;
-        x = actor.baseX + (t < 1 ? t : 2 - t) * 0.7;
-      }
+      const { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };
       const p = project({ x, y }, view);
       const previous = this.feet.get(actor.id)!;
       if (previous.x !== x || previous.y !== y) {
