@@ -222,7 +222,7 @@ export class BistroScene extends Phaser.Scene {
         sprite.bubble.setPosition(p.x, p.y - 66);
         moved = true;
       }
-      sprite.bubble.setVisible(guest.phase === 'ordering');
+      sprite.bubble.setFrame(guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
       if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - 61, guest.patience);
     }
     return moved;

@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
 import { NightScreen } from '../../src/ui/NightScreen';
-import { createSession, type Kitchen } from '../../src/app/session';
+import { createSession, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
@@ -862,4 +862,45 @@ test('entrance taps walk without a chalkboard and reserve the task for the daugh
   withBoard.selectHero('hero-1');
   withBoard.walkTo('entrance');
   expect(withBoard.rejection()).toBe('Дошку пише донька');
+});
+
+test('a greeted guest smiles for a moment', () => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'service', tick: 700, arrivals: [], activeCharacterId: 'hero-2' });
+  state.characters[1]!.cell = { x: 7, y: 2 };
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2000,
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+  const session = createSession(() => {}, { state });
+  expect(session.guests()[0]!.smiling).toBe(false);
+  session.walkTo('table-1');
+  expect(session.guests()[0]!.smiling).toBe(true);
+  let now = 0;
+  session.frame(now);
+  for (let i = 0; i < SMILE_TICKS - 1; i++) session.frame(now += 100);
+  expect(session.guests()[0]!.smiling).toBe(true);
+  session.frame(now += 100);
+  expect(session.guests()[0]!.smiling).toBe(false);
+});
+
+test('the HUD shows the new rating only once the evening that moved it is committed', async () => {
+  const state = createGameState(1);
+  // The last tick of closing, with one perfect review to count.
+  Object.assign(state, { phase: 'closing', tick: 1299, phaseStartTick: 700, arrivals: [],
+    reviews: [{ guestId: 'g1-1', type: 'student', scores: { quality: 100 }, score: 100 }] });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const writer = createSaveWriter({ write: async () => { await gate; } }, null);
+  const session = createSession(() => {}, { state, writer });
+  const hud = () => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: null }, openBistro: () => {}, pause: () => {}, selectHero: () => {},
+    activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', reputation: session.reputation() }));
+  session.frame(0);
+  session.frame(100);
+  expect(session.snapshot().phase).toBe('evening');
+  expect(hud()).toContain('Рейтинг: 3,6 ★');
+  release();
+  await writer.drain();
+  await settle();
+  // 0.85 * 6500 + 0.15 * 10000 = 7025
+  expect(session.reputation()).toBe(7025);
+  expect(hud()).toContain('Рейтинг: 3,8 ★');
 });

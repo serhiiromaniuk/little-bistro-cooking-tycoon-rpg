@@ -3,7 +3,7 @@
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledger.ts';
 import type { OrderEvent } from './orders.ts';
-import { reputationAfter } from './reviews.ts';
+import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 
 export const CLOSING_TICKS = 600;
@@ -39,6 +39,13 @@ export interface DayReport extends DayRecord {
   averageCheckMinor: number;
 }
 
+/** The report of the day being played, with what moved the rating. */
+export interface EveningReport extends DayReport {
+  /** The rating the day began with, in hundredths. */
+  reputationBefore: number;
+  groups: ReviewGroup[];
+}
+
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
 
 /** Where a change of phase reports what it did. */
@@ -67,6 +74,10 @@ export function dayReport(record: DayRecord): DayReport {
   const { revenueMinor, cogsMinor, wasteMinor, upkeepMinor, tally } = record;
   return { ...record, resultMinor: revenueMinor - cogsMinor - wasteMinor - upkeepMinor,
     averageCheckMinor: tally.paid ? Math.round(revenueMinor / tally.paid) : 0 };
+}
+
+export function eveningReport(state: GameState): EveningReport {
+  return { ...dayReport(todayRecord(state)), reputationBefore: state.history.at(-1)?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews) };
 }
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */

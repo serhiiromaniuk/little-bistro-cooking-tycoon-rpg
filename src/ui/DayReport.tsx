@@ -1,5 +1,6 @@
 import { findDish } from '../content/dishes';
-import type { DayReport as Report, LossReason } from '../core/day';
+import { reviewTexts, starsText } from '../content/reviews';
+import type { EveningReport as Report, LossReason } from '../core/day';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
@@ -13,6 +14,13 @@ export function DayReport({ report, next }: { report: Report; next: () => void }
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
+      <div className="report-rating">
+        <h3>Рейтинг</h3>
+        <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>
+        {report.groups.length > 0 && <ul>{report.groups.map(({ factor, good, count }) => <li key={`${factor}-${good}`}>
+          <strong>{reviewTexts[factor].name} · {good ? 'похвала' : 'скарга'} ×{count}.</strong> {reviewTexts[factor][good ? 'good' : 'bad']}
+        </li>)}</ul>}
+      </div>
       <div className="report-grid">
         <div><h3>Підсумок дня</h3><dl>
           <div><dt>Виручка</dt><dd>{money(report.revenueMinor)}</dd></div>

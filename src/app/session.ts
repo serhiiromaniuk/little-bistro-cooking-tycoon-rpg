@@ -1,5 +1,5 @@
 import { clockMinutes } from '../core/clock';
-import { dayReport, todayRecord } from '../core/day';
+import { eveningReport } from '../core/day';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
@@ -25,6 +25,8 @@ export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
 /** No recipe needs chopping until T22, so a tap on the board only walks there. */
 const BOARD_ID = 'cutting-board';
+/** How long a greeted guest is seen smiling. */
+export const SMILE_TICKS = 20;
 
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
@@ -128,11 +130,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
+  /** The tick each fresh smile ends at. Only for show, never saved. */
+  const smiles = new Map<string, number>();
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
+      else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
@@ -356,7 +361,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
-      { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),
+      { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)),
+        smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
@@ -376,7 +382,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
     openBistro: () => send({ type: 'OPEN_BISTRO' }),
     day: () => phasePending ? committedState.day : state.day,
-    report: () => dayReport(todayRecord(committedState)),
+    report: () => eveningReport(committedState),
+    /** The committed rating, in hundredths. */
+    reputation: () => committedState.reputation,
     worldHeld,
     goToNight: () => send({ type: 'GO_TO_NIGHT' }),
     startNextDay: () => send({ type: 'START_NEXT_DAY' }),

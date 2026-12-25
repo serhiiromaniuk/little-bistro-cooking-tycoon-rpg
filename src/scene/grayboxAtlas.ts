@@ -81,6 +81,14 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   ctx.strokeStyle = '#d0702c'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(bubble + 28, top + 8); ctx.lineTo(bubble + 21, top + 21); ctx.stroke();
   texture.add('bubble-order', 0, bubble, top, 34, 34);
+  // The short smile of a greeted guest.
+  const smile = 1296;
+  circle(smile + 17, top + 17, 15, '#29343a');
+  circle(smile + 17, top + 17, 13, '#ffdf71');
+  circle(smile + 12, top + 13, 2.5, '#29343a'); circle(smile + 22, top + 13, 2.5, '#29343a');
+  ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(smile + 17, top + 17, 8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  texture.add('bubble-smile', 0, smile, top, 34, 34);
   // Fried eggs on a plate, in a hero's hands or on the pass.
   const eggs = 1200;
   const oval = (x: number, y: number, rx: number, ry: number, color: string) => {

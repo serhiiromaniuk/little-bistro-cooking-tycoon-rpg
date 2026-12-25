@@ -1,5 +1,5 @@
 // What a guest makes of the visit, and what that does to the rating (GDD §7, TR §3.3 «T18 reputation»).
-import { guestTypes, type Factor, type GuestTypeId } from '../content/guests.ts';
+import { factors, guestTypes, type Factor, type GuestTypeId } from '../content/guests.ts';
 import { fullPatience, type Guest, type LeaveReason } from './guests.ts';
 
 /** Hundredths of the GDD §7 rating of 0..100. */
@@ -40,6 +40,31 @@ export function reviewOf(guest: Guest, reason: LeaveReason, day: number): Review
       ...(price === null ? {} : { price }), reliability: guest.substituted ? 40 : 100 };
   } else return null;
   return { guestId: guest.id, type: guest.type, scores, score: weighedScore(guest.type, scores) };
+}
+
+/** A factor scored from here up is praised, one below is complained about. */
+const NEUTRAL = 70;
+
+/** The reviews that one factor moved the same way. */
+export interface ReviewGroup { factor: Factor; good: boolean; count: number }
+
+/** The factor with the largest weight × |score − 70|; the first of equals in the order of `factors`. */
+function mainFactor({ type, scores }: Review): Factor {
+  const { weights } = guestTypes.find(item => item.id === type)!;
+  const pull = (factor: Factor) => weights[factor] * Math.abs(scores[factor]! - NEUTRAL);
+  return factors.filter(factor => scores[factor] !== undefined).reduce((main, factor) => pull(factor) > pull(main) ? factor : main);
+}
+
+/** The reviews by main factor: complaints first, then the larger groups. */
+export function reviewGroups(reviews: readonly Review[]): ReviewGroup[] {
+  const groups: ReviewGroup[] = [];
+  for (const review of reviews) {
+    const factor = mainFactor(review), good = review.scores[factor]! >= NEUTRAL;
+    const group = groups.find(item => item.factor === factor && item.good === good);
+    if (group) group.count += 1;
+    else groups.push({ factor, good, count: 1 });
+  }
+  return groups.sort((a, b) => Number(a.good) - Number(b.good) || b.count - a.count || factors.indexOf(a.factor) - factors.indexOf(b.factor));
 }
 
 /** `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. */

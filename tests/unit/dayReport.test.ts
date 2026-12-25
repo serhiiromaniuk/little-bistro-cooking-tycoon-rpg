@@ -2,11 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { DayReport } from '../../src/ui/DayReport';
-import { countEvents, dayReport, todayRecord } from '../../src/core/day';
+import { countEvents, eveningReport } from '../../src/core/day';
+import { reputationAfter, reviewOf } from '../../src/core/reviews';
+import type { Guest } from '../../src/core/guests';
+import { reviewTexts } from '../../src/content/reviews';
 import { closeBooks, post } from '../../src/core/ledger';
 import { createGameState } from '../../src/core/state';
 
-const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { report: dayReport(todayRecord(state)), next: () => {} }));
+const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { report: eveningReport(state), next: () => {} }));
 
 test('reports the GDD day without wages, with purchases and equipment separate', () => {
   const state = createGameState(1);
@@ -32,4 +35,48 @@ test('shows served dishes and every loss reason counted from events', () => {
   countEvents(state.tally, events);
   const html = render(state);
   for (const text of ['Немає місць', 'Не дочекалися в черзі', 'Не дочекалися замовлення', 'Не дочекалися страви', 'Замовлення відхилено', 'Немає продуктів', 'Пішли після дошки меню', 'Бістро зачинилося', 'Чай · 2', 'Обслуговано', 'Втрачено']) expect(html).toContain(text);
+});
+
+function guest(id: string, over: Partial<Guest>): Guest {
+  return { id, tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 3600,
+    phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 0, y: 0 }, path: [], stepTicks: 0, ...over };
+}
+
+test('tells what moved the rating after a slow, a refused and a happy guest, and nothing else', () => {
+  const state = createGameState(1);
+  state.reviews = [
+    // A student nobody came to: speed pulls 15 * 70, the bare room only 10 * 20.
+    reviewOf(guest('g1-1', { type: 'student', phase: 'ordering', patience: 0 }), 'service', 1)!,
+    // A grandma refused at once: hospitality 40 pulls 30 * 30, the missing dish 10 * 70.
+    reviewOf(guest('g1-2', {}), 'refused', 1)!,
+    // A greeted grandma with a perfect dish: quality pulls 30 * 30, the greeting 30 * 15.
+    reviewOf(guest('g1-3', { greeted: true, phase: 'paying', quality: 100 }), 'paid', 1)!,
+  ];
+  state.reputation = reputationAfter(6500, state.reviews);
+  const report = eveningReport(state);
+  expect(report.groups).toEqual([
+    { factor: 'speed', good: false, count: 1 },
+    { factor: 'hospitality', good: false, count: 1 },
+    { factor: 'quality', good: true, count: 1 },
+  ]);
+  const html = render(state);
+  expect(html).toContain('Було 3,6 ★ → стало 3,5 ★ · відгуків: 3');
+  const told = [reviewTexts.speed.bad, reviewTexts.hospitality.bad, reviewTexts.quality.good];
+  for (const line of Object.values(reviewTexts).flatMap(({ good, bad }) => [good, bad])) expect(html.includes(line), line).toBe(told.includes(line));
+});
+
+test('counts equal reasons together, complaints first, and starts from yesterday', () => {
+  const state = createGameState(1);
+  const waited = (id: string) => reviewOf(guest(id, { type: 'student', phase: 'queue', patience: 0 }), 'queue', 1)!;
+  const quick = reviewOf(guest('g1-3', { type: 'student', phase: 'queue', patience: 2700 }), 'queue', 1)!;
+  state.reviews = [quick, waited('g1-1'), waited('g1-2')];
+  state.history = [{ ...eveningReport(createGameState(1)), reputation: 7000 }];
+  expect(eveningReport(state)).toMatchObject({ reputationBefore: 7000, groups: [{ factor: 'speed', good: false, count: 2 }, { factor: 'speed', good: true, count: 1 }] });
+  expect(render(state)).toContain('Було 3,8 ★');
+});
+
+test('says that a day without reviews moved nothing', () => {
+  const html = render(createGameState(1));
+  expect(html).toContain('Було 3,6 ★ → стало 3,6 ★ · відгуків: 0');
+  expect(html).not.toContain('<ul>');
 });

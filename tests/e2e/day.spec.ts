@@ -68,8 +68,24 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   expect(saved.ledger.entries.filter(e => e.kind === 'sale')).toHaveLength(1);
   expect(saved.ledger.entries.filter(e => e.kind === 'upkeep')).toHaveLength(1);
   await held(page);
-  await page.screenshot({ path: test.info().outputPath('day-report.png') });
+  // One paid student: quality 80, speed 100, hospitality 70, atmosphere 50, price 80, reliability 100
+  // make 81, and 0.85 * 65 + 0.15 * 81 = 67.4 is 3.7 stars.
+  const rating = page.getByText('Було 3,6 ★ → стало 3,7 ★ · відгуків: 1');
+  await expect(rating).toBeVisible();
+  await expect(page.getByText('Швидкість · похвала ×1.')).toBeVisible();
+  // The smallest phone. A fullscreen window cannot be resized, so each size starts from a reload.
+  const size = page.viewportSize()!;
   await page.reload();
+  await page.setViewportSize({ width: 667, height: 320 });
+  await resumeSaved(page);
+  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await expect(rating).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('day-report.png') });
+  expect(await page.locator('.strategy-screen').evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await button(page, 'До ночі').scrollIntoViewIfNeeded();
+  await expect(button(page, 'До ночі')).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await page.setViewportSize(size);
   await resumeSaved(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
   expect((await savedSlots(page)).primary!.state.cashMinor).toBe(87000);
@@ -81,6 +97,7 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   await expect(page.getByRole('heading', { name: 'Ніч · День 1' })).toBeVisible();
   await doubleTap(page, 'Перейти до ранку');
   await expect(page.getByText(/День 2 · 08:30/)).toBeVisible();
+  await expect(page.getByText('Рейтинг: 3,7 ★')).toBeVisible();
   saved = (await savedSlots(page)).primary!.state;
   expect(saved).toMatchObject({ day: 2, phase: 'morning', cashMinor: 87000 });
   expect(saved.history).toHaveLength(1);
