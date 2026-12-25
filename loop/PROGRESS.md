@@ -13,7 +13,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T08 Mobile shell
 - [ ] T05 Minimal core
   - [x] [worker] Start a serializable pure GameState per TR §3.1–3.2 with day 1, morning, tick and phaseStartTick 0, hero-1 active, hero-1 and hero-2 IDs and a stored seed. Implement step and integer clock conversions at 100 ms per tick, 3 game seconds per tick, 20 ticks per minute. Step advances once in morning/service/closing and freezes in evening/night. Leave phase transitions to T16. Files: src/core/state.ts, src/core/clock.ts, tests/unit/clock.test.ts. Done when: Q01 tests step through 6000/7200/12000/18000 ticks and verify both clocks, 600 ticks for morning and a JSON round trip with no wall clock.
-  - [ ] [worker] Add a deterministic seeded PRNG with state in GameState and a bounded integer draw for future guest selection. Document the algorithm and seed range, handle zero and reject invalid bounds without consuming a draw. Files: src/core/rng.ts, src/core/state.ts, tests/unit/rng.test.ts. Done when: unit tests pin a known sequence, check bounds and distinct seeds, and a JSON round trip midway gives the same remaining draws and state.
+  - [x] [worker] Add a deterministic seeded PRNG with state in GameState and a bounded integer draw for future guest selection. Document the algorithm and seed range, handle zero and reject invalid bounds without consuming a draw. Files: src/core/rng.ts, src/core/state.ts, tests/unit/rng.test.ts. Done when: unit tests pin a known sequence, check bounds and distinct seeds, and a JSON round trip midway gives the same remaining draws and state.
   - [ ] [worker] Add a pure pause controller for TR §4.1. Track independent reasons and an explicit resume latch outside the saved game. Make repeated signals idempotent, clear only the matching reason, and require a user resume after all blockers clear. Gate step on the controller. Files: src/core/pause.ts, src/core/clock.ts, tests/unit/pause.test.ts. Done when: Q02 tests freeze the entire state under manual, hidden, blur, portrait, unexpected-gap and restored pauses, including overlapping reasons, rejected early resume and exactly one tick on the next step after resume.
   - [ ] [worker] Implement typed dispatch for SELECT_CHARACTER and manual pause/resume with concrete rejection reasons, changed flag and events per TR §3.1. Reject unknown heroes and gameplay commands while paused, make repeat selections harmless and leave rejected state intact. Files: src/core/commands.ts, tests/unit/commands.test.ts. Done when: unit tests replay a mixed sequence of commands, steps and seeded draws from the same initial state and compare every result and final state, including rejected commands and a resumed run.
 - [ ] T09 Lifecycle controller wiring
@@ -78,10 +78,10 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Next T05 slice: seeded PRNG. `createGameState(seed)` in `src/core/state.ts` stores `seed` unvalidated; the RNG slice defines its range and adds `rngState`.
-- `step` in `src/core/clock.ts` mutates state and returns whether it changed. No events exist yet; add `TickResult`/`DomainEvent` with the first producer (commands slice).
-- T09 wires the core into the existing Phaser loop. T06 owns restore and persistence, T07 replaces fixture movement, T16 owns phase transitions.
-- The portrait startup regression waits for Phaser's first draw before sleeping. READY fires before the loop starts. Keep the sleep cleanup on unmount.
-- Headless Chromium enters fullscreen. Exit before resizing. Mobile WebKit lacks the API and drops prototype stubs installed before navigation.
-- T09 must update tests that expect automatic resume after rotation, fullscreen exit or hiding. Keep the timed export and real touch assertions.
-- T04 tracks the deferred device work under Needs owner. Renderer selection is provisional. Sound is postponed.
+- Next T05 slice: pure pause controller and step gating. `step` currently mutates state and returns whether it changed.
+- `createGameState` accepts unsigned 32-bit seeds; `drawInt` persists Mulberry32 state in `rngState` and uses unbiased bounded draws.
+- Add `TickResult`/`DomainEvent` with the first producer (commands slice). T09 wires the core; T06 owns restore; T16 owns transitions.
+- Portrait startup waits for Phaser's first draw before sleeping. READY fires before the loop starts; keep sleep cleanup on unmount.
+- Headless Chromium enters fullscreen; exit before resizing. Mobile WebKit lacks the API and drops prototype stubs installed before navigation.
+- T09 must update automatic-resume expectations after rotation, fullscreen exit or hiding. Keep timed export and real touch assertions.
+- Physical checks remain under Needs owner; renderer selection is provisional. Sound is postponed.

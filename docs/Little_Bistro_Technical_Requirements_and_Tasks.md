@@ -126,6 +126,7 @@ interface TickResult { events: DomainEvent[]; changed: boolean; }
 - **Валідація** current phase, actor, target, prerequisites, funds, reservation.
 - **Відхилення.** Відхилена команда не змінює state й повертає конкретну причину.
 - **RNG** seed зберігається; random choice тільки в core, renderer/audio можуть мати окремий декоративний RNG, який не впливає на результат.
+- **RNG contract.** Mulberry32 uses an unsigned 32-bit integer seed and state (0 through 4294967295 inclusive); zero is valid. Each raw draw adds `0x6D2B79F5` modulo 2³² and applies the Mulberry32 integer mixing operations. Bounded draws return an integer in `[0, bound)`, with integer bounds 1 through 2³² inclusive; rejection sampling avoids modulo bias. Invalid seeds or bounds throw, and an invalid bound does not advance state. Persist `rngState` for replay and restore.
 
 ### 3.2 Tick та час
 

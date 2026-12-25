@@ -14,6 +14,7 @@ describe('new game state', () => {
   it('starts on day 1 in the morning with both heroes and the seed', () => {
     expect(createGameState(1234)).toEqual({
       seed: 1234,
+      rngState: 1234,
       tick: 0,
       day: 1,
       phase: 'morning',
