@@ -1,5 +1,6 @@
 // The end of a day and the start of the next one (TR §3.3 «T16 day»): closing, the deadline, the
 // evening that closes the books, the night, and what is kept of a finished day.
+import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledger.ts';
 import type { OrderEvent } from './orders.ts';
@@ -44,6 +45,8 @@ export interface EveningReport extends DayReport {
   /** The rating the day began with, in hundredths. */
   reputationBefore: number;
   groups: ReviewGroup[];
+  /** Where each hero stands, with the XP gained today. */
+  growth: Growth;
 }
 
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
@@ -70,14 +73,18 @@ export function todayRecord(state: GameState): DayRecord {
     reputation: state.reputation, reviewCount: state.reviews.length };
 }
 
+/** Revenue less COGS, waste and upkeep. */
+const resultOf = ({ revenueMinor, cogsMinor, wasteMinor, upkeepMinor }: DaySums) => revenueMinor - cogsMinor - wasteMinor - upkeepMinor;
+
 export function dayReport(record: DayRecord): DayReport {
-  const { revenueMinor, cogsMinor, wasteMinor, upkeepMinor, tally } = record;
-  return { ...record, resultMinor: revenueMinor - cogsMinor - wasteMinor - upkeepMinor,
+  const { revenueMinor, tally } = record;
+  return { ...record, resultMinor: resultOf(record),
     averageCheckMinor: tally.paid ? Math.round(revenueMinor / tally.paid) : 0 };
 }
 
 export function eveningReport(state: GameState): EveningReport {
-  return { ...dayReport(todayRecord(state)), reputationBefore: state.history.at(-1)?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews) };
+  return { ...dayReport(todayRecord(state)), reputationBefore: state.history.at(-1)?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
+    growth: structuredClone(state.growth) };
 }
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */
@@ -95,7 +102,7 @@ export function beginClosing(state: GameState, events: Sink<DayEvent | GuestEven
  * The deadline of closing: a guest still waiting for food goes without it, and one who has been
  * served pays where they are. The house is empty afterwards.
  */
-export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent>): void {
+export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent | GrowthEvent>): void {
   for (const guest of state.guests) {
     const order = state.orders.find(o => o.guestId === guest.id);
     if (!order) {
@@ -112,18 +119,21 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent>
       }
       events.push({ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: null, priceMinor: order.priceMinor });
       leave(state, guest, 'paid', events);
+      events.push(...gainXp(state, 'hero-2', PAID_XP));
     }
   }
   state.guests = [];
 }
 
-/** Once, on the way into the evening: work stops, the books are closed and the rating moves. */
-export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent>): void {
+/** Once, on the way into the evening: work stops, the books are closed, the rating moves and a profit is rewarded. */
+export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent | GrowthEvent>): void {
   for (const hero of state.characters) {
     hero.walk = null;
     hero.task = null;
   }
   events.push(...closeBooks(state));
+  if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
+  events.push(...day1Gift(state));
   state.reputation = reputationAfter(state.reputation, state.reviews);
   state.phase = 'evening';
   state.phaseStartTick = state.tick;
@@ -146,6 +156,7 @@ export function startNextDay(state: GameState): boolean {
   state.tally = emptyTally();
   state.stopList = [];
   state.reviews = [];
+  for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
   for (const hero of state.characters) {
     hero.cell = { ...heroStartCells[hero.id] };

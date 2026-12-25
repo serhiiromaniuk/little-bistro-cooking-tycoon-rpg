@@ -5,6 +5,7 @@ import type { Ledger } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
 import { START_REPUTATION, type Review } from './reviews.ts';
+import { startGrowth, type Growth } from './growth.ts';
 import { dishes, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
@@ -123,6 +124,8 @@ export interface GameState {
   reputation: number;
   /** Today's reviews, in the order the guests left. */
   reviews: Review[];
+  /** Level, XP and SP of each hero. */
+  growth: Growth;
 }
 
 export const PASS_PLACES = 3;
@@ -166,6 +169,7 @@ export function createGameState(seed: number): GameState {
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
+    growth: startGrowth(),
   };
 }
 

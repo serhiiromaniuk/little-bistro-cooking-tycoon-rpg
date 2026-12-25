@@ -904,3 +904,31 @@ test('the HUD shows the new rating only once the evening that moved it is commit
   expect(session.reputation()).toBe(7025);
   expect(hud()).toContain('Рейтинг: 3,8 ★');
 });
+
+test('a level is told by day, together with the payment that brought it', async () => {
+  const state = paying();
+  state.growth['hero-2'].xp = 25;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const writer = createSaveWriter({ write: () => gate }, null);
+  const session = createSession(() => {}, { state, writer });
+  session.walkTo('cash-desk');
+  // The level is no money, so it does not wait for the write.
+  expect(session.message()).toBe('Герой 2: рівень 2 · +1 SP');
+  release();
+  await writer.drain();
+  await settle();
+  expect(session.message()).toBe('Оплачено · +70 ₴ · Герой 2: рівень 2 · +1 SP');
+});
+
+test('a level of the cook takes the place of the news of the served dish', () => {
+  const state = awaitEggs(createGameState(1));
+  state.phase = 'service';
+  state.growth['hero-1'].xp = 29;
+  state.activeCharacterId = 'hero-2';
+  state.characters[1]!.cell = { x: 7, y: 2 };
+  state.characters[1]!.carrying = plated();
+  const session = createSession(() => {}, { state: takeWares(state) });
+  session.walkTo('table-1');
+  expect(session.message()).toBe('Герой 1: рівень 2 · +1 SP');
+});

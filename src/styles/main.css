@@ -116,7 +116,7 @@ button:disabled { opacity: .6; cursor: default; }
 .report-grid dl { margin: 0; }
 .report-grid dl > div { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }
 .report-grid dd { margin: 0; text-align: right; }
-.report-rating p { margin: .25rem 0; }
+.report-rating p, .report-growth p { margin: .25rem 0; }
 .report-rating ul { margin: 0; padding-left: 1.2rem; }
 .report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
 .night-content { display: block; text-align: left; max-width: 44rem; }

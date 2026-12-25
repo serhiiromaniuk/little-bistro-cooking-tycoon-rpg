@@ -7,6 +7,7 @@ import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
+import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
@@ -16,8 +17,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 18;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 19;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -305,7 +306,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -359,6 +360,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
+    growth: startGrowth(),
   };
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
@@ -392,6 +394,14 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (!isInteger(value.reputation, 0, 10_000) || !reviews || reviews.some(review => inside.has(review.guestId))) return null;
     state.reputation = value.reputation;
     state.reviews = reviews;
+  }
+  if (schemaVersion >= 19) {
+    const growth = readGrowth(value.growth);
+    if (!growth) return null;
+    state.growth = growth;
+  } else if (day > 1 || phase === 'evening' || phase === 'night') {
+    // The gift of the evening of Day 1, for a save that is already past it.
+    state.growth['hero-2'].sp = 1;
   }
   if (schemaVersion >= 7) {
     if (!Array.isArray(value.orders) || value.orders.length > 8) return null;
@@ -474,6 +484,20 @@ function readReviews(value: unknown, day: number): Review[] | null {
     reviews.push({ guestId, type, scores, score });
   }
   return reviews;
+}
+
+/** No hero has more SP than levels gained, plus the gift of the story for the daughter. */
+function readGrowth(value: unknown): Growth | null {
+  if (!isRecord(value, heroIds)) return null;
+  const growth = startGrowth();
+  for (const id of heroIds) {
+    const item = value[id];
+    if (!isRecord(item, ['level', 'xp', 'sp', 'today'])) return null;
+    const { level, xp, sp, today } = item;
+    if (!isInteger(level, 1) || !isInteger(xp, 0, levelCost(level) - 1) || !isInteger(sp, 0, level - (id === 'hero-2' ? 0 : 1)) || !isInteger(today, 0)) return null;
+    growth[id] = { level, xp, sp, today };
+  }
+  return growth;
 }
 
 function readTally(value: unknown): Tally | null {

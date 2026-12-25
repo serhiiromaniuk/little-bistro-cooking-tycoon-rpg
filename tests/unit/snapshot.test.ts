@@ -9,6 +9,7 @@ import { createGameState, type Food, type GameState } from '../../src/core/state
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
 import { closeBooks } from '../../src/core/ledger';
 import { buyStock } from '../../src/core/stock';
+import { startGrowth } from '../../src/core/growth';
 import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
 
 import v1Save from '../fixtures/save-v1.json';
@@ -24,6 +25,7 @@ import v13Save from '../fixtures/save-v13.json';
 import v14Save from '../fixtures/save-v14.json';
 import v15Save from '../fixtures/save-v15.json';
 import v17Save from '../fixtures/save-v17.json';
+import v18Save from '../fixtures/save-v18.json';
 import v12Save from '../fixtures/save-v12.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
@@ -311,7 +313,9 @@ const emptyHanded = <T extends { task: object | null }>(characters: T[]) => char
 const emptyStove = { stations: { stove: null } };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [] };
+const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth() };
+/** What a save from after Day 1 gets: the gift of that evening. */
+const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
 const noHistory = { ...defaultShop, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
 const noService = { ...startingWares, ...noHistory, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
 
@@ -997,7 +1001,7 @@ describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
     expect(state).toStrictEqual({ ...v17Save.state, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
-      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [] });
+      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted() });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
@@ -1034,4 +1038,44 @@ describe('schema 18 reputation', () => {
     damage(data.state);
     expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
   });
+});
+
+describe('schema 19 growth', () => {
+  it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
+    const state = accepted(freeze(structuredClone(v18Save))).state;
+    expect(v18Save.state.day).toBe(2);
+    expect(state).toStrictEqual({ ...v18Save.state, growth: gifted() });
+    expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
+  });
+
+  it.each([['service', 0], ['closing', 0], ['evening', 1], ['night', 1]] as const)('gives a v18 save in the %s of Day 1 %i SP', (phase, sp) => {
+    const data: any = stored();
+    data.schemaVersion = 18;
+    delete data.state.growth;
+    Object.assign(data.state, { phase, phaseStartTick: data.state.tick, arrivals: [], guests: [] });
+    expect(accepted(data).state.growth['hero-2']).toEqual({ level: 1, xp: 0, sp, today: 0 });
+  });
+
+  it('round trips levels, XP and SP', () => {
+    const data = stored();
+    data.state.growth = { 'hero-1': { level: 3, xp: 59, sp: 2, today: 40 }, 'hero-2': { level: 2, xp: 0, sp: 2, today: 0 } };
+    expect(accepted(data).state).toStrictEqual(data.state);
+  });
+
+  it('rejects a v18 save that already has growth', () => {
+    expect(readSnapshot({ ...v18Save, state: { ...v18Save.state, growth: startGrowth() } })).toEqual({ ok: false, reason: 'corrupt' });
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['no growth', state => { delete state.growth; }],
+    ['a hero without growth', state => { delete state.growth['hero-2']; }],
+    ['level 0', state => { state.growth['hero-1'].level = 0; }],
+    ['XP that should have been a level', state => { state.growth['hero-1'].xp = 30; }],
+    ['negative XP', state => { state.growth['hero-1'].xp = -1; }],
+    ['more SP than the father has earned', state => { state.growth['hero-1'].sp = 1; }],
+    ['more SP than the daughter has earned and been given', state => { state.growth['hero-2'].sp = 2; }],
+    ['negative SP', state => { state.growth['hero-2'].sp = -1; }],
+    ['a fraction of XP today', state => { state.growth['hero-2'].today = 0.5; }],
+    ['an unknown field', state => { state.growth['hero-2'].total = 0; }],
+  ])('rejects %s', (_, damage) => expectRejected(data => damage(data.state)));
 });

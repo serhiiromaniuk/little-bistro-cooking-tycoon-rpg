@@ -2,6 +2,7 @@ import { buyItem, setMenu, type ItemEvent, type ItemRejection } from './items.ts
 import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
+import type { GrowthEvent } from './growth.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
@@ -49,7 +50,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | GrowthEvent;
 
 export interface TickResult {
   changed: boolean;

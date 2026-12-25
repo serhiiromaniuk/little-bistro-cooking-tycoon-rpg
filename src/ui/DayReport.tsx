@@ -1,6 +1,7 @@
 import { findDish } from '../content/dishes';
 import { reviewTexts, starsText } from '../content/reviews';
 import type { EveningReport as Report, LossReason } from '../core/day';
+import { levelCost } from '../core/growth';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
@@ -20,6 +21,12 @@ export function DayReport({ report, next }: { report: Report; next: () => void }
         {report.groups.length > 0 && <ul>{report.groups.map(({ factor, good, count }) => <li key={`${factor}-${good}`}>
           <strong>{reviewTexts[factor].name} · {good ? 'похвала' : 'скарга'} ×{count}.</strong> {reviewTexts[factor][good ? 'good' : 'bad']}
         </li>)}</ul>}
+      </div>
+      <div className="report-growth">
+        <h3>Досвід</h3>
+        {Object.values(report.growth).map(({ level, xp, sp, today }, index) => <p key={index}>
+          <strong>Герой {index + 1}</strong> · +{today} XP · рівень {level} ({xp}/{levelCost(level)}) · вільних SP: {sp}
+        </p>)}
       </div>
       <div className="report-grid">
         <div><h3>Підсумок дня</h3><dl>

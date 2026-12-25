@@ -133,10 +133,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
+  /** The levels reached among these events, or an empty string. */
+  const levelNews = (events: readonly { type: string }[]) => (events as readonly DomainEvent[])
+    .flatMap(event => event.type === 'LEVEL_UP' ? [`${event.characterId === 'hero-1' ? 'Герой 1' : 'Герой 2'}: рівень ${event.level} · +1 SP`] : []).join(' · ');
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
+      else if (event.type === 'LEVEL_UP') setMessage(levelNews(events));
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
@@ -157,9 +161,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Food, order and phase changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && event.reason === 'informed');
-  const showCash = (cashMinor: number) => {
-    // Only a payment brings money in; what was spent needs no message.
-    if (cashMinor > shownCash) setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
+  const showCash = (cashMinor: number, news = '') => {
+    // Only a payment brings money in; what was spent needs no message. A level reached by the same
+    // payment is said with it, or this message would hide it.
+    if (cashMinor > shownCash) setMessage([`Оплачено · +${(cashMinor - shownCash) / 100} ₴`, news].filter(Boolean).join(' · '));
     shownCash = cashMinor;
   };
   const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'MENU_SET', 'BOOKS_CLOSED']);
@@ -167,10 +172,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const commitMoney = (events: readonly { type: string }[]) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
     const cash = state.cashMinor;
-    if (!checkpoints) { showCash(cash); return; }
+    const news = levelNews(events);
+    if (!checkpoints) { showCash(cash, news); return; }
     void checkpoints.commit().then((committed) => {
       if (!committed || left) return;
-      showCash(cash);
+      showCash(cash, news);
       publish();
     });
   };

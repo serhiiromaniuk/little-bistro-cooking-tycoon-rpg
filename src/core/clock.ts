@@ -1,6 +1,7 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
 import { beginClosing, beginEvening, CLOSING_TICKS, countEvents, lastCall, type DayEvent } from './day.ts';
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
+import type { GrowthEvent } from './growth.ts';
 import type { HeatEvent } from './heat.ts';
 import type { BooksEvent } from './ledger.ts';
 import { advanceWalks } from './movement.ts';
@@ -21,7 +22,7 @@ export function serviceTicks(day: number): number {
 }
 
 /** What can happen during a tick. */
-export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent;
+export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent | DayEvent | BooksEvent | GrowthEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 

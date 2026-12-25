@@ -96,6 +96,9 @@ describe('a whole seeded Day 1', () => {
       expect(state.tally.paid + lost, `seed ${seed}`).toBe(8);
       expect(Object.values(state.tally.served).reduce((sum, count) => sum + count, 0), `seed ${seed}`).toBe(events.filter(e => e.type === 'FOOD_SERVED').length);
       expect(events.filter(e => e.type === 'GUEST_ARRIVED'), `seed ${seed}`).toHaveLength(8);
+      // Enough for the first skill on the night of Day 1; every payment and a profit count.
+      expect(state.growth['hero-2'].sp, `seed ${seed}`).toBeGreaterThanOrEqual(1);
+      expect(state.growth['hero-2'].today, `seed ${seed}`).toBe(5 * paid.length + (report.resultMinor > 0 ? 15 : 0));
     }
   });
   it('plays on the same way through a save at every tick, into the second day', () => {
@@ -262,7 +265,7 @@ describe('closing', () => {
   it('is over at once when the house is empty at the end of service', () => {
     const state = house('leaving', 'service');
     state.guests = [];
-    expect(tick(state).map(event => event.type)).toEqual(['CLOSING_STARTED', 'BOOKS_CLOSED', 'EVENING_STARTED']);
+    expect(tick(state).map(event => event.type)).toEqual(['CLOSING_STARTED', 'BOOKS_CLOSED', 'STORY_REWARD', 'EVENING_STARTED']);
     expect(state.phase).toBe('evening');
   });
 });
