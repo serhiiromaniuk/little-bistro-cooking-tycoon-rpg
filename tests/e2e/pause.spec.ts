@@ -71,6 +71,8 @@ for (const renderer of ['webgl', 'canvas'] as const) {
 for (const fps of [60, 30]) {
   test(`${fps} FPS cap: «Пауза» freezes a moving hero, which then walks only the remaining ticks`, async ({ page }) => {
     await play(page, `?renderer=canvas&fps=${fps}`);
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await page.waitForTimeout(250);
     const cashDesk = await targetPoint(page, 'cash-desk');
     const fridge = await targetPoint(page, 'fridge');
     await page.touchscreen.tap(cashDesk.x, cashDesk.y);

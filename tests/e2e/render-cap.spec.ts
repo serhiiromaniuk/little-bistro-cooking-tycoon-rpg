@@ -62,6 +62,8 @@ async function measure(page: Page) {
 
 /** Rates and hero-1's speed in cells per second, read from its sprite while it walks to the cash desk. */
 async function measureWalk(page: Page) {
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  await page.waitForTimeout(250);
   const cashDesk = await targetPoint(page, 'cash-desk');
   await page.touchscreen.tap(cashDesk.x, cashDesk.y);
   await page.waitForFunction(() => window.__bistro!.heroes!()[0]!.walk);
@@ -139,6 +141,8 @@ test.describe('on a DPR 3 screen', () => {
         expect(await page.evaluate(() => devicePixelRatio)).toBe(3);
         const canvas = page.locator('canvas');
         expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([width, height]);
+        await page.getByRole('button', { name: 'Огляд' }).tap();
+        await page.waitForTimeout(250);
         const point = (await page.evaluate(() => window.__bistro!.targetPoint!('table-2')))!;
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('table-2');

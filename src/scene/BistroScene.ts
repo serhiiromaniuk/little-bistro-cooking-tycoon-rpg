@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
-import { worldSize } from './profile';
+import { cameraTransition, frameCamera, type Framing } from './camera';
+import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; phase: number; baseX: number; baseY: number };
@@ -14,6 +15,9 @@ export class BistroScene extends Phaser.Scene {
   private outline!: Phaser.GameObjects.Graphics;
   private selected: Target | undefined;
   private elapsed = 0;
+  private cameraMotion!: ReturnType<typeof cameraTransition>;
+  private framing!: Framing;
+  private cameraSize = '';
   private feet = new Map<string, { x: number; y: number }>();
 
   /** A paused session keeps the world still and rejects taps. */
@@ -21,7 +25,14 @@ export class BistroScene extends Phaser.Scene {
 
   create() {
     createGrayboxAtlas(this);
-    this.cameras.main.setZoom(this.scale.width / worldSize.width).centerOn(worldSize.width / 2, worldSize.height / 2);
+    this.framing = this.desiredFraming();
+    this.cameraMotion = cameraTransition(this.cameraTarget());
+    this.applyCamera();
+    const rect = this.game.canvas.getBoundingClientRect();
+    this.cameraSize = `${rect.width},${rect.height},${rect.left},${rect.top}`;
+    const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
+    window.addEventListener('resize', resize);
+    this.events.once('shutdown', () => window.removeEventListener('resize', resize));
     this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
     for (const entry of startLayout.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
@@ -89,15 +100,47 @@ export class BistroScene extends Phaser.Scene {
         const actor = this.actors.find(item => item.id === id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
-      window.__bistro.setCamera = (zoom, x, y) => { this.cameras.main.setZoom(zoom).setScroll(x, y); };
+      window.__bistro.camera = () => ({ ...this.cameraMotion.current(), framing: this.framing });
+      window.__bistro.setCamera = (zoom, x, y) => { this.cameraMotion.retarget({ zoom, x: x + this.scale.width / 2, y: y + this.scale.height / 2 }, true); this.applyCamera(); };
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
 
+  private desiredFraming(): Framing {
+    return __HARNESS__ && (runMinutes(location.search) !== null || new URLSearchParams(location.search).get('benchmark') === 'motion') ? 'overview' : this.session.framing();
+  }
+  private cameraTarget() {
+    const rect = this.game.canvas.getBoundingClientRect();
+    const scale = this.scale.height / (rect.height || this.scale.height);
+    const top = document.querySelector('.hud-top')?.getBoundingClientRect();
+    const bottom = document.querySelector('.hud-bottom')?.getBoundingClientRect();
+    return frameCamera(this.framing, this.scale.width, this.scale.height, {
+      left: 8 * scale, right: 8 * scale,
+      top: Math.max(8, (top?.bottom ?? rect.top) - rect.top + 8) * scale,
+      bottom: Math.max(8, rect.bottom - (bottom?.top ?? rect.bottom) + 8) * scale,
+    });
+  }
+  private applyCamera() {
+    const { x, y, zoom } = this.cameraMotion.current();
+    this.cameras.main.setZoom(zoom).centerOn(x, y);
+  }
+  private updateCamera(delta: number, resize = false) {
+    const framing = this.desiredFraming();
+    const rect = this.game.canvas.getBoundingClientRect();
+    const size = `${rect.width},${rect.height},${rect.left},${rect.top}`;
+    if (framing !== this.framing || size !== this.cameraSize || resize) {
+      this.framing = framing;
+      this.cameraSize = size;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.cameraMotion.retarget(this.cameraTarget(), resize || reduced || this.session.paused());
+    }
+    this.cameraMotion.step(delta);
+    this.applyCamera();
+  }
   private sortDepth() {
     const objects = [...new Set([...this.targets, ...this.actors])];
     objects.sort((a, b) => compareDepth(depthKey(this.feet.get(a.id)!, a.id), depthKey(this.feet.get(b.id)!, b.id)));
@@ -134,6 +177,7 @@ export class BistroScene extends Phaser.Scene {
     this.outline.lineStyle(3, 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
   }
   update(_time: number, delta: number) {
+    this.updateCamera(delta);
     if (this.session.paused()) return;
     this.elapsed += delta / 1000;
     const benchmark = __HARNESS__ && new URLSearchParams(location.search).get('benchmark') === 'motion';

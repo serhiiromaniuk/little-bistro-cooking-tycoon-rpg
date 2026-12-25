@@ -7,6 +7,8 @@ for (const fps of [60, 30]) {
     const resume = page.getByRole('button', { name: 'Продовжити' });
     await page.goto(`/?renderer=canvas&fps=${fps}`);
     await page.getByRole('button', { name: 'Грати' }).tap();
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await page.waitForTimeout(250);
     const cashDesk = await targetPoint(page, 'cash-desk');
     // Order late in an autosave interval, so the next autosave holds an early part of the walk.
     await page.waitForFunction(() => {

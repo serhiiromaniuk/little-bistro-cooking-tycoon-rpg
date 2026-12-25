@@ -61,6 +61,8 @@ for (const fps of [60, 30]) {
   test(`${fps} FPS cap: hiding the page mid-walk commits the walk, and a reload finishes it`, async ({ page }) => {
     await page.goto(`/?renderer=canvas&fps=${fps}`);
     await page.getByRole('button', { name: 'Грати' }).tap();
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await page.waitForTimeout(250);
     const cashDesk = await targetPoint(page, 'cash-desk');
     await page.touchscreen.tap(cashDesk.x, cashDesk.y);
     await page.waitForFunction(() => (window.__bistro!.heroes!()[0]!.walk?.path.length ?? 10) < 10);

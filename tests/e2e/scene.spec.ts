@@ -22,6 +22,8 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await page.getByRole('button', { name: 'Продовжити' }).tap();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
+      await page.getByRole('button', { name: 'Огляд' }).tap();
+      await page.waitForTimeout(250);
       for (const id of ['fridge', 'table-2', 'hero-1']) {
         const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
         expect(point).not.toBeNull();
@@ -87,6 +89,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   expect(arrived[0]!.cell).toEqual({ x: 1, y: 1 });
   await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
   await expect(page.getByRole('button', { name: 'Герой 2, готовий' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(250);
   await tap('table-2');
   await page.waitForFunction(() => {
     const walk = window.__bistro!.heroes!()[1]!.walk;
