@@ -499,7 +499,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
         if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL'
-          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH') {
+          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -682,6 +682,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
+    startProject: (projectId: string) => send({ type: 'START_PROJECT', projectId }),
     sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
     takeLoan: () => send({ type: 'TAKE_LOAN' }),
     takeSupplies: () => send({ type: 'TAKE_SUPPLIES' }),

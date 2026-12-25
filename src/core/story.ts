@@ -10,6 +10,7 @@ import { CONTAINERS_ID, goodOn } from './stock.ts';
 import { BREAK_ID, breakLeftTicks, isSpent, shiftAllowed } from './shift.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
+import { projects } from '../content/projects.ts';
 import { staff } from '../content/staff.ts';
 import { findSkill } from '../content/skills.ts';
 import { findExplanation, findScene, lessons, type ExplanationId, type LessonId, type SceneId } from '../content/story.ts';
@@ -238,6 +239,8 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['prices', state.phase === 'night'],
     ['rating', state.phase === 'night'],
     ['shift-length', state.phase === 'night' && shiftAllowed(state, 8)],
+    // Told once the first project is within reach, or already under way.
+    ['works', state.phase === 'night' && (state.works !== null || projects.some(({ id, priceMinor }) => !state.built.includes(id) && priceMinor <= state.cashMinor))],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }
@@ -271,7 +274,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift';
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build';
 export interface Choice {
   tab: NightTab;
   label: string;

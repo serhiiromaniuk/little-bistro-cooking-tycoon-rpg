@@ -57,9 +57,13 @@ const TICKS_PER_GAME_MINUTE = TICKS_PER_GAME_HOUR / 60;
 /** The only source of a day's length: the clock, the demand plan and closing ask it. */
 export function serviceTicks(state: Kitchen & Pick<GameState, 'day' | 'shiftHours' | 'works'>): number {
   const ticks = (state.day === 1 ? FIRST_DAY_HOURS : shiftOf(state)) * TICKS_PER_GAME_HOUR;
-  // Building works take their share of the shift until the last of their days (TR §3.3 «T27 works»).
-  if (!state.works?.daysLeft) return ticks;
-  const left = ticks * (100 - findProject(state.works.projectId)!.shiftCutPercent) / 100;
+  return cutByWorks(state.works, ticks);
+}
+
+/** Building works take their share of a shift this long until the last of their days (TR §3.3 «T27 works»). */
+export function cutByWorks(works: GameState['works'], ticks: number): number {
+  if (!works?.daysLeft) return ticks;
+  const left = ticks * (100 - findProject(works.projectId)!.shiftCutPercent) / 100;
   return Math.floor(left / TICKS_PER_GAME_MINUTE) * TICKS_PER_GAME_MINUTE;
 }
 

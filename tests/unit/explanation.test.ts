@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { explanations, lessons } from '../../src/content/story';
 import { step } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
+import { findProject } from '../../src/content/projects';
 import { fullPatience } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
@@ -39,7 +40,7 @@ it('explains each purchased machine once, after move hints and with hints enable
   state.phase = 'night';
   state.cashMinor = 1_000_000;
   state.skills = ['F05', 'F14', 'D03', 'D11'];
-  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating', 'works'];
   for (const [itemId, explanation] of [['second-burner', 'machine-burner'], ['dishwasher', 'machine-dishwasher'], ['e-queue', 'machine-queue']] as const) {
     expect(explanationOf(state)).toBeNull();
     expect(dispatch(state, pause, { type: 'BUY_ITEM', itemId }).accepted).toBe(true);
@@ -143,4 +144,20 @@ it('leads from the first write-off through F07 to the containers, one card each'
   read('prep-skill');
   state.items.push('containers');
   read('containers');
+});
+
+it('explains building once, when the till first reaches its price or the works are on', () => {
+  const state = createGameState(3);
+  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  state.phase = 'night';
+  const price = findProject('larger-hall')!.priceMinor;
+  state.cashMinor = price - 1;
+  expect(explanationOf(state)).toBeNull();
+  state.cashMinor = price;
+  expect(explanationOf(state)).toBe('works');
+  state.cashMinor = 0;
+  state.works = { projectId: 'larger-hall', daysLeft: 5 };
+  expect(explanationOf(state)).toBe('works');
+  dispatch(state, createPauseController(), { type: 'SKIP_HINT', lessonId: 'works' });
+  expect(explanationOf(state)).toBeNull();
 });

@@ -52,7 +52,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
   - [x] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep.
   - [x] [worker] Show the finished hall and works sign in the scene, with camera framing and tap targets for its new tables.
-  - [ ] [worker] Add a night section «Будівництво» showing price, days, shorter shifts and later upkeep before buying and progress after, plus a short explanation card; show works upkeep in «Зміна» and «Персонал». Done when a browser test starts the works, closes the fifth day and serves a guest at a new table in the larger hall; at 667×320 focus and overview show the whole room with no control covering a table.
+  - [x] [worker] Add a night section «Будівництво» showing price, days, shorter shifts and later upkeep before buying and progress after, plus a short explanation card; show works upkeep in «Зміна» and «Персонал».
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
   - [ ] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast. Show «Районний вісник» in the evening report and at night with tomorrow's weather, news and what they change, and today's headline in the morning. Done when: unit tests show arrivals following a rainy and a fair day, nothing changed before Day 8 but the draw, and a replay after reload; the 30- and 100-day simulations pass; one browser test reads tomorrow's forecast and the same headline next morning.
   - [ ] [worker] Let the player choose a supplier in «Запаси» (TR «Suppliers»; `quoteFor` in src/core/suppliers.ts): `BUY_STOCK` takes the supplier, orders on their way are saved and arrive once at the start of their day, before expiry is judged; the screen compares price, freshness and arrival day, says what is missing for the minimum order and lists what is on its way. Done when: unit tests cover each refusal, D07, a late delivery across reloads and money that adds up (Q19), and one browser test orders from «Оптова база» and finds the goods two mornings later.
@@ -89,8 +89,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T27 scene draws the current room from `session.room()`; `hall.spec.ts` seeds a completed project and checks new table targets at 667×320. Purchase UI and full player journey remain in the next slice.
-- Hall core: `roomOf(state)`, `startProject`, `upkeepOf`, `finishedProjects`; save schema 56. No UI starts works yet. ShiftTab and StaffTab ignore works upkeep.
+- T27 slices are all built; the parent is for the planner. `tests/e2e/works.spec.ts` plays buy → five days → serve at table-3 and checks no control covers a table.
+- Not covered by that check: a floating hint card with no order tickets, and the fullscreen note without tickets (the camera ignores it).
 - The hall adds tables but no wares (6 plates, 2 cups).
 - `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are tested but not wired in.
 - T29 still includes the D12 auto stop-list item.

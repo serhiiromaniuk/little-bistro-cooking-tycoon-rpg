@@ -3,12 +3,13 @@ import { heroRoles } from '../content/heroes';
 import { findSkill } from '../content/skills';
 import { findWorker, jobNames, LESSON_MINOR, staff } from '../content/staff';
 import { money } from '../content/money';
-import { UPKEEP_MINOR } from '../core/ledger';
+import { upkeepOf } from '../core/works';
 import { prepDishes } from '../core/recipes';
 import { CONTAINERS_ID, PREP_PLACES } from '../core/stock';
 import { cookDishes, workerSpeed } from '../core/staff';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
+import { Upkeep } from './works';
 
 const mastered = masteryStages.at(-1)!.from;
 
@@ -32,6 +33,7 @@ function Lessons({ data, cash, session }: { data: NightData; cash: number; sessi
 /** The night's staff: who can be hired or is, his wage, and whether he is on the next shift. */
 export function StaffTab({ data, cash, session, showSkill }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void }) {
   return <div className="night-panel"><h3>Персонал</h3>
+    <Upkeep data={data} />
     {staff.map(worker => {
       const hired = data.staff.find(({ id }) => id === worker.id);
       const skill = findSkill(worker.requires)!;
@@ -40,7 +42,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
       let next = skill;
       for (let before; (before = next.prerequisites.find(id => !data.skills.includes(id)));) next = findSkill(before)!;
       // Upkeep and every wage that would be due with this one.
-      const due = UPKEEP_MINOR + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
+      const due = upkeepOf(data) + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
       const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) act(); }}>{label}</button>;
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
         <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>

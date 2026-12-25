@@ -224,9 +224,10 @@ p.prep-count { justify-content: center; }
 .night-title button { margin: 0; min-width: 0; }
 /* Keep the morning transition clear of the opening button underneath it on a second tap. */
 .night-title > button { margin-right: 8rem; }
-.night-tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin-top: .4rem; }
-/* Six tabs keep to one row down to 667x320. */
-.strategy-content .night-tabs button { padding-inline: .3rem; }
+/* The tabs sit below «Назад», so they may use the room kept free for it. */
+.night-tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin: .4rem -5rem 0 0; }
+/* Eight tabs keep to one row down to 667x320. */
+.strategy-content .night-tabs button { padding-inline: .3rem; font-size: .85rem; }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
 .night-panel { margin-top: .5rem; }
 .shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
@@ -242,7 +243,8 @@ p.prep-count { justify-content: center; }
 .night-row button, .night-tabs button { min-width: 44px; margin: 0; }
 /* A long description must not squeeze the shop button narrower than its longest word. */
 .night-row > button { min-width: min-content; }
-.staff-card p { font-size: .9rem; }
+.staff-card p, .staff-card li { font-size: .9rem; }
+.staff-card ul { margin: .4rem 0; padding-left: 1.2rem; }
 .staff-warning { padding: .25rem .6rem; border: 2px solid #ffdf71; border-radius: .5rem; }
 .staff-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .night-content .staff-card button { min-width: 0; margin: 0 0 .6rem; }

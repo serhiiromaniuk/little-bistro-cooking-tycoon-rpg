@@ -93,3 +93,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T26 containers: check the shop text, payment message and tip in the evening report on both phones. Desktop report screenshot only.
 
 - T27 hall: check the larger room, table signs and touch targets on both phones; inspected at 667×320 on desktop only.
+- T27 «Будівництво»: on both phones check that the eight night tabs are comfortable to tap, the smaller labels read well and the tables stay clear of controls in the larger hall.
