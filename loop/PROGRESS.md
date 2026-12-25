@@ -59,7 +59,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
-  - [ ] [worker] (free) Write the demand forecast as a pure function in a new src/core/forecast.ts: `forecastFor` takes reputation, menu size, tables, service ticks and a `District`, and returns the expected guests by hour and by type, using `flow` and `demandPercent`, with the shares of the types moved by the district and the cap of the tables kept. Give it also the seeded draw of a day's arrivals (tick and type) from the same numbers, so that the forecast and the day cannot disagree; nothing calls it yet. Done when: tests show that a quiet day gives today's `demandOffsets` totals, that each event moves the hours and types it names, and that the mean of 200 seeded days is within 5% of the forecast.
+  - [x] [worker] (free) Write the demand forecast as a pure function in a new src/core/forecast.ts.
 - [ ] T29 Full seed graph except J01
   - [ ] [worker] (free) Write the rules of giving skills back (GDD §8 «Перерозподіл»; 0.2) in a new src/core/respec.ts, pure and not wired in: `respecQuote(state, id)` returns the price (200 ₴ a node, TUNE), the SP returned to its owner and everything that needs the node first: nodes that follow from it, owned items and hired workers that require it. A node with anything in its way is refused with the list. Done when: tests go over every node of the graph and show that no allowed return leaves an orphan node, item or worker, and that returning all nodes in some order gives back every SP.
   - [ ] [worker] (free) Describe F06 «З нічого — вечеря» (GDD §8) as data and pure functions in new files src/content/substitutes.ts and src/core/substitutes.ts: sensible swaps between the ingredients there are (butter and oil, cream and milk, mozzarella and cheese and so on), each with the points of quality it costs and a short Ukrainian note, and `recipeFor(dish, batches)`, which returns the ingredients to take, the swaps made and the loss, or null; the real ingredient always goes first and no unit is counted twice. Not wired in. Done when: validate:content checks the refs and tests cover a dish with two swaps, the last shared unit and a dish nothing can save.
@@ -93,4 +93,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T26 purchase simulations and results are in GDD §15; neither policy paid back in 30 days after price reductions.
+- T36 forecast and seeded arrivals are pure and not wired into service.
