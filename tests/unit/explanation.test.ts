@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { lessons } from '../../src/content/story';
+import { explanations, lessons } from '../../src/content/story';
 import { step } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { fullPatience } from '../../src/core/guests';
@@ -7,6 +7,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { explanationOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { awaitEggs } from './waiting';
 
 it('explains dwindling patience once, after hints, and remembers it on reload', () => {
   const state = createGameState(1);
@@ -30,6 +31,69 @@ it('explains dwindling patience once, after hints, and remembers it on reload', 
   const loaded = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
   expect(loaded.ok).toBe(true);
   if (loaded.ok) expect(explanationOf(loaded.snapshot.state)).toBeNull();
+});
+
+it('explains each purchased machine once, after move hints and with hints enabled', () => {
+  const state = createGameState(1);
+  const pause = createPauseController();
+  state.phase = 'night';
+  state.cashMinor = 1_000_000;
+  state.skills = ['F05', 'F14', 'D03', 'D11'];
+  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  for (const [itemId, explanation] of [['second-burner', 'machine-burner'], ['dishwasher', 'machine-dishwasher'], ['e-queue', 'machine-queue']] as const) {
+    expect(explanationOf(state)).toBeNull();
+    expect(dispatch(state, pause, { type: 'BUY_ITEM', itemId }).accepted).toBe(true);
+    state.story.hints = false;
+    expect(explanationOf(state)).toBeNull();
+    state.story.hints = true;
+    expect(explanationOf(state)).toBe(explanation);
+    expect(dispatch(state, pause, { type: 'SKIP_HINT', lessonId: explanation }).accepted).toBe(true);
+    expect(explanationOf(state)).toBeNull();
+  }
+});
+
+it('offers the queued job when Міра is busy, the warning when offered, and the hired helper', () => {
+  const state = createGameState(1);
+  const pause = createPauseController();
+  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating', 'passive-work'];
+  state.skills = ['D03', 'D11'];
+  state.phase = 'service';
+  expect(explanationOf(state)).toBeNull();
+  const mira = state.characters[1]!;
+  mira.task = { operationId: 'clear', targetId: 'table-1', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+  expect(explanationOf(state)).toBe('queued-job');
+  state.story.hints = false;
+  expect(explanationOf(state)).toBeNull();
+  state.story.hints = true;
+  dispatch(state, pause, { type: 'SKIP_HINT', lessonId: 'queued-job' });
+  mira.task = null;
+  awaitEggs(state);
+  expect(explanationOf(state)).toBeNull();
+  state.skills.push('D04');
+  expect(explanationOf(state)).toBe('delay-warning');
+  dispatch(state, pause, { type: 'SKIP_HINT', lessonId: 'delay-warning' });
+  expect(explanationOf(state)).toBeNull();
+  state.phase = 'night';
+  expect(dispatch(state, pause, { type: 'HIRE_WORKER', workerId: 'helper-1' }).accepted).toBe(true);
+  expect(explanationOf(state)).toBe('helper');
+  dispatch(state, pause, { type: 'SKIP_HINT', lessonId: 'helper' });
+  expect(explanationOf(state)).toBeNull();
+});
+
+it('persists all new dismissed cards and accepts them after reload', () => {
+  const state = createGameState(1);
+  const pause = createPauseController();
+  const ids = explanations.filter(({ id }) => ['machine-burner', 'machine-dishwasher', 'machine-queue', 'queued-job', 'delay-warning', 'helper'].includes(id)).map(({ id }) => id);
+  for (const lessonId of ids) expect(dispatch(state, pause, { type: 'SKIP_HINT', lessonId }).accepted).toBe(true);
+  const loaded = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  expect(loaded.ok).toBe(true);
+  if (loaded.ok) {
+    const restored = loaded.snapshot.state;
+    expect(restored.story.learned).toEqual(expect.arrayContaining(ids));
+    restored.story.learned.push(...lessons.map(({ id }) => id));
+    restored.items.push('second-burner', 'dishwasher', 'e-queue');
+    expect(explanationOf(restored)).toBeNull();
+  }
 });
 
 it('offers each new explanation at its moment, once, and respects hints off and reload', () => {

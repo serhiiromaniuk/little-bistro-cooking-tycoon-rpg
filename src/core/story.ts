@@ -15,7 +15,7 @@ import type { Strip } from '../content/comics.ts';
 import { fullPatience } from './guests.ts';
 import { heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
-import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
+import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { hasDirtyWare } from './wares.ts';
 import { stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
@@ -197,6 +197,12 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
     ['board', state.items.includes('chalkboard') && (state.phase === 'morning' || state.phase === 'service' || state.phase === 'closing')],
+    ['machine-burner', state.items.includes('second-burner')],
+    ['machine-dishwasher', state.items.includes('dishwasher')],
+    ['machine-queue', state.items.includes('e-queue')],
+    ['queued-job', state.skills.includes('D11') && state.characters.some(hero => hero.id === 'hero-2' && !!hero.task)],
+    ['delay-warning', orderTickets(state).some(ticket => ticket.warning === 'offer')],
+    ['helper', state.staff.length > 0],
     ['prices', state.phase === 'night'],
     ['rating', state.phase === 'night'],
   ];

@@ -47,7 +47,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says.
   - [x] [worker] Explain a guest losing patience with one light card when it first matters.
   - [x] [worker] Explain leaving work to go on by itself, prices, the rating and the board with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
-  - [ ] [worker] Explain each bought machine, the job lined up by D11, the warning of D04 and the helper with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
+  - [x] [worker] Explain each bought machine, the job lined up by D11, the warning of D04 and the helper with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
   - [ ] [worker] (free) Add a player bot and long runs in `tests/unit/simulation.ts` and `simulation.test.ts`, using only `dispatch` and `step`. `hintOf` with its lessons forgotten names a good next move. Give the bot a pace (a decision every 0.5 s or every 3 s) and a way to spend. Every 100 ticks and after every night command check that `readSnapshot` accepts the state. Run 30 days on several seeds and 100 days on one: no invalid state, no day the game cannot leave, a history of at most 30 days, the till explained by the ledger. Print a table per strategy (guests, losses, result, till, skills, items) and write its main numbers into GDD §15. Change no balance. Done when: it passes in under 20 s.
@@ -89,5 +89,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T37 explanations use `story.learned`; schema is 42. One explanation slice remains.
+- T37 explanations use `story.learned`; schema is 43.
 - Sound and real-phone checks remain postponed; WebGL is provisional.
