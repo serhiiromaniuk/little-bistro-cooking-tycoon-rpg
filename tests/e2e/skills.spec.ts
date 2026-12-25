@@ -331,9 +331,9 @@ test('the week report survives a reload, its choice opens the shop and the game 
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
 
-for (const side of ['left', 'right'] as const) {
-  test(`skill map remains readable and operable at minimum zoom with ${side} inset`, async ({ page }) => {
-    await page.setViewportSize({ width: 667, height: 320 });
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) for (const side of ['left', 'right'] as const) {
+  test(`skill map ${size.width} remains readable and operable at minimum zoom with ${side} inset`, async ({ page }) => {
+    await page.setViewportSize(size);
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
     const state = createGameState(0);
     Object.assign(state, { day: 2, phase: 'night', skills: ['D03'] });
@@ -378,8 +378,8 @@ for (const side of ['left', 'right'] as const) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(side === 'right' ? 623 : 667);
-      expect(box!.y + box!.height).toBeLessThanOrEqual(320);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
     }
     await page.screenshot({ path: test.info().outputPath(`skill-map-${side}.png`) });
     const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));

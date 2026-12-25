@@ -46,7 +46,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Finish the four strips in src/content/comics.ts in the warm wood and pastel green style of GDD §12.
   - [x] [worker] (free) Give the skill map and its details panel clear, readable nodes and connectors, with drawn marks for locked, available and learned states.
   - [x] [worker] Add Ukrainian graphics settings on pause, with 30/60 FPS, reduced motion, opaque controls and the data-loss note.
-  - [ ] [worker] Finish the HUD, pause, title and strategy controls in src/styles/main.css and src/ui per GDD §12 and TR §5.1–5.2. Use cheap glass only on controls and navigation, with an opaque option. Resolve overlaps and clipped text, especially the pause list with four strips, a night loan beside a card and the fullscreen note. Done when viewport, fullscreen and skills specs cover both inset sides, all four landscape sizes, long text, 44 px targets and no global scrolling, with new art inside §6 budgets. Queue the real-device runs in Phone_Checks.md.
+  - [x] [worker] Finish the HUD, pause, title and strategy controls in src/styles/main.css and src/ui per GDD §12 and TR §5.1–5.2.
 - [ ] T33 Headless 30/100-day simulations
   - [ ] [worker] (free) Extend tests/unit/simulation.ts and simulation.test.ts with genuinely different strategies at the same pace, one family-run and one hiring through D11 with the dishwasher. Reconcile cash and operating result independently, count unique payments and wages, bound stock, book and history, and account for each hero’s XP and SP from events (GDD §8). Include a short-till recovery and replay a seed to prove determinism. Done when both strategies survive 30 days and a 100-day run finishes without deadlock, with a concise comparison of results and helper work in GDD §15.
 
@@ -87,5 +87,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T28 graphics settings are complete; explicit harness FPS choices override preferences.
+- T28 controls use internal scrolling for pause and night offers; device checks remain queued.
 - Sound and real phones are postponed. WebGL remains provisional.

@@ -53,6 +53,10 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
+    </div>
+    {/* A new tab starts from its top. */}
+    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>
@@ -62,10 +66,6 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeSupplies(); }}>Прийняти продукти</button>
       </section>}
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
-      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
-    </div>
-    {/* A new tab starts from its top. */}
-    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       {scene && <StoryLines sceneId={scene} />}
       {data.spending && (tab === 'stock' || tab === 'shop') && <Spending spending={data.spending} />}
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}

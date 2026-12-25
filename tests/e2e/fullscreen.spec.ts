@@ -97,7 +97,7 @@ const rects = (page: Page, selector: string) => page.locator(selector).evaluateA
   return { left, top, right, bottom };
 }));
 
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
   for (const inset of [0, 44]) {
     test(`${size.width}x${size.height}, side insets ${inset}: the note covers no control, station or table`, async ({ page }) => {
       await page.setViewportSize(size);

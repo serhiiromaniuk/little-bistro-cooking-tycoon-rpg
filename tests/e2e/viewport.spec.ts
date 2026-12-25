@@ -301,3 +301,79 @@ for (const side of ['left', 'right'] as const) {
     if (side === 'left') await page.screenshot({ path: test.info().outputPath('notices.png') });
   });
 }
+
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
+  for (const side of ['left', 'right'] as const) {
+    test(`pause with four comics scrolls at ${size.width} with ${side} inset`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const state = createGameState(1);
+      state.story.learned = ['intro', 'first-evening', 'first-helper', 'first-week'];
+      await page.goto('/?renderer=canvas');
+      await seedSave(page, state);
+      await page.reload();
+      await page.getByRole('button', { name: 'Продовжити' }).tap();
+      const dialog = page.getByRole('dialog', { name: 'Пауза' });
+      await expect(dialog).toBeVisible();
+      await page.locator('.game-screen').evaluate((el, side) => {
+        (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+        (el as HTMLElement).style.setProperty('--safe-top', '12px');
+        (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+      }, side);
+      await expect(dialog.locator('.comic-list button')).toHaveCount(4);
+      for (const control of await dialog.locator('button').all()) {
+        await control.scrollIntoViewIfNeeded();
+        const box = (await control.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+      }
+      const list = dialog.locator('.hint-list');
+      await list.scrollIntoViewIfNeeded();
+      await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      expect(await dialog.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+      expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
+      if (size.width === 667 && side === 'left') await page.screenshot({ path: test.info().outputPath('pause-four-comics.png') });
+    });
+  }
+}
+
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
+  for (const side of ['left', 'right'] as const) {
+    test(`night loan and hint remain reachable at ${size.width} with ${side} inset`, async ({ page, browserName }) => {
+      await page.setViewportSize(size);
+      const state = createGameState(1);
+      Object.assign(state, { phase: 'night', cashMinor: 10000, batches: [] });
+      state.ledger.openingMinor = state.cashMinor;
+      await page.goto('/?renderer=canvas');
+      await seedSave(page, state);
+      await page.reload();
+      await page.getByRole('button', { name: 'Продовжити' }).tap();
+      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+      // WebKit has no fullscreen; its note hides the hint until dismissed.
+      if (browserName === 'webkit') await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
+      await page.locator('.game-screen').evaluate((el, side) => {
+        (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+        (el as HTMLElement).style.setProperty('--safe-top', '12px');
+        (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+      }, side);
+      const loan = page.getByRole('region', { name: 'Нічна позика' });
+      const hint = page.locator('.night-content .hint-card');
+      await expect(loan).toBeVisible();
+      await expect(hint).toBeVisible();
+      for (const section of [loan, hint]) {
+        const text = section.locator('p').first();
+        expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      }
+      for (const control of await page.locator('.night-head button, .night-loan button, .night-content .hint-card button').all()) {
+        await control.scrollIntoViewIfNeeded();
+        const box = (await control.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+      }
+      expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
+    });
+  }
+}
