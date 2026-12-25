@@ -121,7 +121,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       commitMoney(events, observation);
     }
     const stages = stoveStages();
-    const cooking = STOVE_SLOTS.flatMap((slot, i) => stages[i] === previousStages[i] ? []
+    const cooking = STOVE_SLOTS.flatMap((slot, i) => stages[i] === previousStages[i] || state.stations[slot]?.food.byStaff ? []
       : stages[i] === 'soon' ? [soonText(stoveDish(slot)!)]
       : stages[i] === 'ready' ? [`${readyText(stoveDish(slot)!)} до зняття`] : []);
     if (cooking.length) setMessage(cooking.join(' · '));
@@ -182,9 +182,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const stoveStages = () => STOVE_SLOTS.map(slot => stoveStage(slot));
   let previousStages = stoveStages();
   const stoveDish = (slot: StoveSlot = 'stove') => state.stations[slot]?.food.dishId ?? null;
-  /** The pans that are on, as one string that changes with them. */
+  /** The pans that are on and that Лев has to see to, as one string that changes with them. */
   const stoveSnapshot = () => JSON.stringify(STOVE_SLOTS.flatMap(slot => {
-    const stage = stoveStage(slot);
+    // A cook watches his own.
+    const stage = state.stations[slot]?.food.byStaff ? null : stoveStage(slot);
     return stage ? [{ slot, stage, dishId: stoveDish(slot)! } satisfies Stove] : [];
   }));
   const nameOf = (dishId: string) => findDish(dishId)!.name;
@@ -322,6 +323,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }
       // Yesterday's news is not this morning's.
       else if (event.type === 'DAY_STARTED') { message = null; rejection = null; }
+      else if (event.type === 'WORKER_DONE') { if (event.dishId) setMessage(`${findWorker(event.workerId)!.name}: ${nameOf(event.dishId)} на видачі`); }
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
@@ -495,7 +497,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
         if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL'
-          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_SHIFT_HOURS') {
+          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -638,8 +640,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The staff on the shift, to draw. */
-    workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task }) => (
-      { id, task: task ? { ...task } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (
+      { id, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))
@@ -683,6 +685,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     dismissWorker: (workerId: string) => send({ type: 'DISMISS_WORKER', workerId }),
     setShift: (workerId: string, works: boolean) => send({ type: 'SET_SHIFT', workerId, works }),
     setShiftHours: (hours: number) => send({ type: 'SET_SHIFT_HOURS', hours }),
+    teachDish: (dishId: string) => send({ type: 'TEACH_DISH', dishId }),
     takeBreak: () => send({ type: 'TAKE_BREAK' }),
     cookSnapshot,
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
@@ -697,7 +700,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
-      staff: committedState.staff.map(({ id, works }) => ({ id, works })),
+      staff: committedState.staff.map(({ id, works }) => ({ id, works })), training: committedState.training,
     }),
     strategy,
     clock,

@@ -13,7 +13,7 @@ export const ZOOMS = [0.85, 1, 1.3, 1.7] as const;
 const CELL = { width: 164, height: 82 };
 export const NODE = { width: 154, height: 70 };
 /** The heroes start left of their own nodes; `y` is the middle of their rows. */
-const starts: Record<HeroId, { x: number; y: number }> = { 'hero-1': { x: -1, y: 0.5 }, 'hero-2': { x: -1, y: 2.5 } };
+const starts: Record<HeroId, { x: number; y: number }> = { 'hero-1': { x: -1, y: 0.5 }, 'hero-2': { x: -1, y: 3.5 } };
 const columns = Math.max(...skills.map(skill => skill.position.x)) + 2;
 const rows = Math.max(...skills.map(skill => skill.position.y)) + 1;
 /** The middle of a grid place at zoom 1. */

@@ -107,7 +107,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     if (!cook) return null;
     if (!idle(cook)) return null;
     const slots = stoveSlots(state.items).filter(slot => free(state, slot));
-    const empty = slots.find(slot => !state.stations[slot]);
+    const empty = slots.find(slot => !state.stations[slot] && free(state, slot));
     // Food begun and in his hands goes on first: to the counter if it is still to be assembled.
     if (cook.carrying) {
       const next = nextStep(cook.carrying);
@@ -131,7 +131,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     if (!cook) return null;
     if (!idle(cook)) return null;
     // Food that goes on next is swapped for the dish, when no other burner is free for it.
-    if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || stoveSlots(state.items).some(slot => !state.stations[slot]))) return null;
+    if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || stoveSlots(state.items).some(slot => !state.stations[slot] && free(state, slot)))) return null;
     const at = (stage: 'ready' | 'overcooking') => stoveSlots(state.items).find(slot => {
       const pan = state.stations[slot];
       return pan && free(state, slot) && heatOf(pan, state.tick, state.skills).stage === stage;
@@ -228,11 +228,13 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['machine-dishwasher', state.items.includes('dishwasher')],
     ['machine-queue', state.items.includes('e-queue')],
     ['queued-job', state.skills.includes('D11') && state.characters.some(hero => hero.id === 'hero-2' && !!hero.task)],
+    ['cook-queue', state.skills.includes('F09') && state.characters.some(hero => hero.id === 'hero-1' && !!hero.task)],
     ['delay-warning', orderTickets(state).some(ticket => ticket.warning === 'offer')],
     ['spent', isSpent(state)],
     ['break', state.skills.includes(BREAK_ID) && state.phase === 'service' && state.breakTick === null],
     ['early-close', state.skills.includes('D05') && state.phase === 'service'],
-    ['helper', state.staff.length > 0],
+    ['helper', state.staff.some(({ id }) => id === 'helper-1')],
+    ['cook', state.staff.some(({ id }) => id === 'cook-1')],
     ['prices', state.phase === 'night'],
     ['rating', state.phase === 'night'],
     ['shift-length', state.phase === 'night' && shiftAllowed(state, 8)],
@@ -423,7 +425,7 @@ export function comicOf(state: GameState): Strip['id'] | null {
   const moments: [Strip['id'], boolean][] = [
     ['intro', state.day === 1 && state.phase === 'morning'],
     ['first-evening', state.day === 1 && state.phase === 'evening'],
-    ['first-helper', state.staff.length > 0],
+    ['first-helper', state.staff.some(({ id }) => id === 'helper-1')],
     ['first-week', state.day === WEEK_DAYS && state.phase === 'evening'],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;

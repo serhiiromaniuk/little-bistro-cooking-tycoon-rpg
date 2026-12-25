@@ -472,7 +472,7 @@ describe('the first week', () => {
     state.skills = ['D03', 'D11'];
     expect(adviceOf(state)!.choices.slice(0, 2)).toEqual([{ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну' }, expect.objectContaining({ tab: 'shop' })]);
     // Everything bought and the helper hired: the groceries are left.
-    state.staff = [{ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: null }];
+    state.staff = [{ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: null, carrying: null }];
     Object.assign(state, { skills: ['D03', 'D11', 'F05', 'F14'], items: ['e-queue', 'second-burner', 'dishwasher', 'comfy-chairs', 'plant', 'lamp', 'record-player'] });
     expect(adviceOf(state)!.choices).toEqual([{ tab: 'stock', label: 'Просто докупити продукти' }]);
   });

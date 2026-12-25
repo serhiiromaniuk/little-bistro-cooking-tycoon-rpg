@@ -1,5 +1,6 @@
 // The length of the day and Лев's budget of work in it (TR §3.3 «T26 shifts»). Only the chosen
 // hours, the break and the count of shifts with one are saved; the rest is derived.
+import { findWorker } from '../content/staff.ts';
 import type { GameState } from './state.ts';
 
 export const SHIFT_HOURS = [4, 6, 8, 10] as const;
@@ -19,6 +20,11 @@ export const SHOES_ID = 'F12';
 export const PACE_ID = 'F13';
 
 type Skilled = Pick<GameState, 'skills'>;
+/** What the length of a day depends on besides the choice: Лев's skills and who else cooks. */
+type Kitchen = Skilled & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
+
+export const cookOnShift = ({ staff }: Pick<Kitchen, 'staff'>): boolean =>
+  staff.some(({ id, works }) => works && findWorker(id)?.jobs.includes('cook'));
 
 /** Service time Лев may work without a break. */
 export function budgetTicks({ skills }: Skilled): number {
@@ -31,25 +37,25 @@ export function breakReturnTicks({ skills }: Skilled): number {
   return skills.includes(PACE_ID) ? TICKS_PER_GAME_HOUR : TICKS_PER_GAME_HOUR * 3 / 4;
 }
 
-/** A shift may outlast his budget, the break counted, by its last hour and no more. */
-export function shiftAllowed(state: Skilled, hours: ShiftHours): boolean {
-  return (hours - GRACE_HOURS) * TICKS_PER_GAME_HOUR <= budgetTicks(state) + breakReturnTicks(state);
+/** A shift may outlast his budget, the break counted, by its last hour and no more, unless a cook works it. */
+export function shiftAllowed(state: Kitchen, hours: ShiftHours): boolean {
+  return cookOnShift(state) || (hours - GRACE_HOURS) * TICKS_PER_GAME_HOUR <= budgetTicks(state) + breakReturnTicks(state);
 }
 
 /**
  * The hours the next day past the first runs for: those chosen, or the longest allowed while the
  * choice is out of reach.
  */
-export function shiftOf(state: Pick<GameState, 'skills' | 'shiftHours'>): ShiftHours {
+export function shiftOf(state: Kitchen & Pick<GameState, 'shiftHours'>): ShiftHours {
   return SHIFT_HOURS.filter(hours => hours <= state.shiftHours && shiftAllowed(state, hours)).at(-1)!;
 }
 
 /** The only source of a day's length: the clock, the demand plan and closing ask it. */
-export function serviceTicks(state: Pick<GameState, 'day' | 'skills' | 'shiftHours'>): number {
+export function serviceTicks(state: Kitchen & Pick<GameState, 'day' | 'shiftHours'>): number {
   return (state.day === 1 ? FIRST_DAY_HOURS : shiftOf(state)) * TICKS_PER_GAME_HOUR;
 }
 
-type Day = Pick<GameState, 'day' | 'skills' | 'shiftHours' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
+type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'shiftHours' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
 
 /**
  * The tick of service at which Лев stops. A break adds its return to the budget, or, taken when

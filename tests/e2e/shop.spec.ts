@@ -30,7 +30,7 @@ function seededEvening(seed: number) {
   state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000 }];
   takeWares(state);
   post(state, 'cogs', consumeIngredients(state.batches, findDish('fried-eggs')!.ingredients)!, 'g1-1');
-  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, missing: {}, wasted: {}, helped: {} };
+  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, servedByStaff: {}, missing: {}, wasted: {}, helped: {} };
   for (const batch of state.batches) batch.count = batch.ingredientId === 'tea' || batch.ingredientId === 'water' ? 1 : 0;
   while (state.phase !== 'evening') step(state, createPauseController());
   state.story.learned.push('first-evening');
@@ -191,7 +191,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await writeBoard(page, ['tea', 'toast', 'fried-eggs']);
   await skipTo(page, third!.tick);
   await expect(page.getByText('Гість прочитав дошку · доступних страв немає')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).tally).toEqual({ arrived: 3, paid: 2, lost: { informed: 1 }, served: { 'fried-eggs': 1, tea: 1 }, missing: {}, wasted: {}, helped: {} });
+  await expect.poll(async () => (await saved(page)).tally).toEqual({ arrived: 3, paid: 2, lost: { informed: 1 }, served: { 'fried-eggs': 1, tea: 1 }, servedByStaff: {}, missing: {}, wasted: {}, helped: {} });
   const end = await saved(page);
   expect(end.orders).toEqual([]);
   expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['cogs', 'sale', 'cogs', 'sale']);

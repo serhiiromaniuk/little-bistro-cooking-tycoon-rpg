@@ -7,6 +7,8 @@ import { post, writeOff } from './ledger.ts';
 import { dishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
+import { findWorker } from '../content/staff.ts';
+import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf, type PrepRejection } from './recipes.ts';
@@ -23,13 +25,13 @@ export const ENTRANCE_ID = 'entrance';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
 
-export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-plated';
+export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-plated' | 'target-reserved';
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
   /** `characterId` is null for an order the electronic queue took. */
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId | null }
-  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number }
+  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
@@ -57,6 +59,9 @@ const startAt: Record<Step, string> = { chop: 'Нарізати на дошці'
 /** Where a portion from the containers goes: what it says is ready to cook. */
 const portionAt: Record<Step, string> = { chop: '', mix: 'Є порція: на стійку', assemble: 'Є порція: на стійку', heat: 'Є порція: на плиту', plate: 'Є порція: на стійку' };
 
+/** What a ticket says of food that is in a cook's charge. */
+const cooks = (state: GameState) => `Готує ${findWorker(state.staff.find(({ id }) => findWorker(id)!.jobs.includes('cook'))!.id)!.name}`;
+
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
  * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
@@ -68,20 +73,21 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     const pan = state.stations[slot];
     if (!pan) return [];
     const stage = heatOf(pan, state.tick, state.skills).stage;
-    return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
+    return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
   });
-  const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
+  const held = [...state.characters, ...state.staff].flatMap(({ carrying }) => carrying ? [carrying] : []);
   const food: ({ dishId: string } & Covered)[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
-    // Plated, or off the stove.
-    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Подати гостю' }]
-      : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Викласти на стійці' }] : []),
+    // Plated, or off the stove. A cook brings his own to the pass.
+    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: state.staff.some(({ carrying }) => carrying === food) ? cooks(state) : 'Подати гостю' }]
+      : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стійці' }] : []),
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...held.flatMap(food => isPlated(food) || food.doneness !== null ? []
-      : [{ dishId: food.dishId, at: 'cooking' as const, next: nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
+      : [{ dishId: food.dishId, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
     ...state.preps.flatMap(({ dishId, costsMinor }) => costsMinor.map(() => ({ dishId, at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
-    ...heldDishes(state).map(({ id, steps }) => ({ dishId: id, at: 'cooking' as const, next: startAt[steps[0]!] })),
+    ...heldDishes(state, state.characters).map(({ id, steps }) => ({ dishId: id, at: 'cooking' as const, next: startAt[steps[0]!] })),
+    ...heldDishes(state, state.staff).map(({ id }) => ({ dishId: id, at: 'cooking' as const, next: cooks(state) })),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
@@ -146,7 +152,9 @@ export function orderTickets(state: GameState): Ticket[] {
       if (!hasIngredients(state.batches, [...spoken, ...ingredients])) next = 'Немає продуктів';
       else {
         spoken.push(...ingredients);
-        next = isSpent(state) ? 'Лев відпрацював своє' : startAt[findDish(order.dishId)!.steps[0]!];
+        const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
+        next = !isSpent(state) ? startAt[findDish(order.dishId)!.steps[0]!]
+          : cook && cookDishes(state, cook.id).includes(order.dishId) ? `Візьме ${findWorker(cook.id)!.name}` : 'Лев відпрацював своє';
       }
     } else if (ticketState === 'eating') next = 'Гість їсть';
     else if (ticketState === 'paying') next = 'Прийняти оплату';
@@ -161,7 +169,8 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   if (!worksAt(hero.id, targetId)) return 'other-hero';
   // Nothing to say about what is not in the room: the walk there is refused as unknown.
   if (!isInstalled(state.items, targetId)) return null;
-  if (isStove(targetId)) return stoveRejection(state, hero, targetId);
+  // A cook's stove is his, whether he is on the way to it or watching his pan.
+  if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';
   return state.pass.length >= PASS_PLACES ? 'pass-full' : null;
@@ -228,10 +237,11 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   if (order.dishId !== hero.carrying.dishId) return skipped('wrong-dish');
   if (!isPlated(hero.carrying)) return skipped('not-plated');
   if (hero.carrying.costMinor && !post(state, 'cogs', hero.carrying.costMinor, order.id)) return [];
-  // The bonus is what Лев knew before this serving.
+  // The bonus is what Лев knew before this serving. A cook's food has none and teaches Лев nothing.
+  const byStaff = !!hero.carrying.byStaff;
   const servings = state.mastery[order.dishId] ?? 0;
-  const quality = qualityOf(hero.carrying, state.tick, masteryOf(servings).bonus);
-  state.mastery[order.dishId] = servings + 1;
+  const quality = qualityOf(hero.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus);
+  if (!byStaff) state.mastery[order.dishId] = servings + 1;
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
   hero.carrying = null;
@@ -240,8 +250,9 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
   callOffWarning(state, guest.id);
-  // The cook earns it, though the daughter carried the dish.
-  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality }, ...gainXp(state, 'hero-1', servedXp(quality))];
+  // Лев earns it, though the daughter carried the dish; half of it as the mentor of a hired cook.
+  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality, ...(byStaff && { byStaff }) },
+    ...gainXp(state, 'hero-1', byStaff ? Math.floor(servedXp(quality) / 2) : servedXp(quality))];
 }
 
 /** Puts down what the hero holds. The hall side also takes: the oldest food somebody waits for, else the oldest. */

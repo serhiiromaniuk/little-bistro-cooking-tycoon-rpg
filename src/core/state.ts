@@ -3,7 +3,7 @@ import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { ShiftHours } from './shift.ts';
-import type { WorkerJob } from '../content/staff.ts';
+import type { WorkerOperation } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
@@ -75,12 +75,14 @@ export interface CharacterState {
 
 /** What a hired worker is doing: always passive, and nothing by hand (TR §3.3 «T23 helper»). */
 export interface WorkerTask {
-  operationId: WorkerJob;
+  operationId: WorkerOperation;
   /** The station he holds. */
   targetId: string;
   stage: TaskStage;
   /** Work units done. A finished task is removed. */
   progress: number;
+  /** The new dish a cook is about to begin or is working on; gone once his food is in the pan. */
+  dishId?: string;
 }
 
 export interface WorkerState {
@@ -92,6 +94,8 @@ export interface WorkerState {
   /** Only on the way to his task. */
   walk: Walk | null;
   task: WorkerTask | null;
+  /** The food in a cook's hands (TR §3.3 «T26 staff»). */
+  carrying: Food | null;
 }
 
 /** A dish somewhere along its recipe. It belongs to no order (TR §3.3 «T14 recipes»). */
@@ -109,6 +113,8 @@ export interface Food {
   platedTick: number | null;
   /** What its ingredients cost when they left the stock. */
   costMinor: number;
+  /** Made by a hired cook, so it adds nothing to Лев's mastery. Absent on a hero's. */
+  byStaff?: true;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */
@@ -142,6 +148,8 @@ export interface GameState {
   characters: CharacterState[];
   /** Who is hired. */
   staff: WorkerState[];
+  /** What a cook has been taught beyond what he knew, and the dish he is learning now. */
+  training: { taught: string[]; learning: string | null };
   stations: Stations;
   wares: Wares;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
@@ -222,6 +230,7 @@ export function createGameState(seed: number): GameState {
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     staff: [],
+    training: { taught: [], learning: null },
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
     preps: [],
@@ -262,6 +271,8 @@ const within = ({ x, y }: Cell, zone: ZoneId) => {
   const { x: left, y: top, w, h } = startLayout.zones[zone];
   return x >= left && x < left + w && y >= top && y < top + h;
 };
+
+export const inZone = (zone: ZoneId, cell: Cell) => within(cell, zone);
 
 export function inHomeZone(heroId: HeroId, cell: Cell): boolean {
   return within(cell, heroRoles[heroId].zone);

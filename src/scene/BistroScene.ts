@@ -271,13 +271,13 @@ export class BistroScene extends Phaser.Scene {
       this.staff.delete(id);
       this.feet.delete(id);
     }
-    for (const { id, task, foot } of workers) {
+    for (const { id, task, carrying, foot } of workers) {
       const p = project(foot, view);
       let sprite = this.staff.get(id);
       if (!sprite) {
         const label = this.add.text(p.x, p.y - 56, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
           .setOrigin(0.5, 1).setDepth(99996);
-        sprite = { id, image: this.add.image(p.x, p.y, atlasKey, 'helper').setOrigin(0.5, 1), label };
+        sprite = { id, image: this.add.image(p.x, p.y, atlasKey, findWorker(id)!.frame).setOrigin(0.5, 1), label };
         this.staff.set(id, sprite);
       }
       const previous = this.feet.get(id);
@@ -287,8 +287,9 @@ export class BistroScene extends Phaser.Scene {
         sprite.label.setPosition(p.x, p.y - 56);
         moved = true;
       }
-      const job = task && (task.stage === 'walking' ? errands[task.operationId] : findOperation(task.operationId)!.verb.toLowerCase());
-      const says = [findWorker(id)!.name, job].filter(Boolean).join(' · ');
+      const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
+      const dishId = task?.dishId ?? carrying?.dishId;
+      const says = [findWorker(id)!.name, job, dishId && findDish(dishId)!.name.toLowerCase()].filter(Boolean).join(' · ');
       if (sprite.label.text !== says) sprite.label.setText(says);
     }
     return moved;
@@ -362,9 +363,14 @@ export class BistroScene extends Phaser.Scene {
       const laid = task?.stage === 'working' && (task.operationId === 'assemble' || task.operationId === 'mix');
       if (carrying && hero && !laid) wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
     }
+    for (const { id, carrying } of this.session.workers()) {
+      const sprite = this.staff.get(id)?.image;
+      if (carrying && sprite) wanted.set(id, { x: sprite.x + 17, y: sprite.y - 14, frame: `food-${carrying.dishId}`, depth: sprite.depth + 0.5 });
+    }
     for (const { id, task } of [...this.session.heroes(), ...this.session.workers()]) {
       const working = task?.stage === 'working' ? task : null;
-      const frame = working && ('dishId' in working && working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
+      // A dish being assembled from what a cook already holds lies on the counter too.
+      const frame = working && (working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
       if (!working || !frame) continue;
       const station = this.station(working.targetId);
       // It bobs as the work advances, so it stands still whenever the work does.
@@ -509,7 +515,8 @@ export class BistroScene extends Phaser.Scene {
     const heroes = this.session.heroes();
     this.progress.clear();
     for (const hero of [...heroes, ...this.session.workers()]) {
-      if (hero.task?.stage !== 'working') continue;
+      // A pan has its own sign, and a worker's way to the pass takes no work.
+      if (hero.task?.stage !== 'working' || !findOperation(hero.task.operationId)) continue;
       const station = this.targets.find(({ id }) => id === hero.task?.targetId);
       if (!station) continue;
       const x = station.image.x - 25, y = station.image.y - station.image.height - 12;

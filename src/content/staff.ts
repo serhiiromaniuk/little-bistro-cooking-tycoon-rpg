@@ -1,8 +1,11 @@
-// Hired staff (TR §3.3 «T23 helper»). Wages are TUNE.
+// Hired staff (TR §3.3 «T23 helper», «T26 staff»). Wages are TUNE.
 // Node may run content files directly, so keep this one free of runtime imports.
-import type { Cell } from './layout.ts';
+import type { Cell, ZoneId } from './layout.ts';
 
-export type WorkerJob = 'clear' | 'wash';
+/** What a day's tally counts of them: tables cleared, wares washed, dishes brought to the pass. */
+export type WorkerJob = 'clear' | 'wash' | 'cook';
+/** What a worker is at right now. A cook goes through the steps of a recipe and ends at the pass. */
+export type WorkerOperation = 'clear' | 'wash' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass';
 
 export interface Worker {
   id: string;
@@ -18,15 +21,31 @@ export interface Worker {
   jobs: readonly WorkerJob[];
   /** Where he stands in the morning. */
   startCell: Readonly<Cell>;
+  /** The only zone he walks in; without it he crosses both. */
+  zone?: ZoneId;
+  /** The dishes a cook knows from the start. */
+  dishes?: readonly string[];
+  /** His picture in the atlas. */
+  frame: string;
 }
+
+/** What it costs to teach the cook one more dish (TUNE). */
+export const LESSON_MINOR = 15_000;
 
 export const staff: readonly Worker[] = [
   { id: 'helper-1', name: 'Тарас', role: 'прибиральник і мийник',
     about: 'Сам прибирає брудні столи й миє посуд, у залі та на кухні. Не готує, не подає, не бере замовлень і грошей.',
-    wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'wash'], startCell: { x: 3, y: 6 } },
+    wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'wash'], startCell: { x: 3, y: 6 }, frame: 'helper' },
+  { id: 'cook-1', name: 'Остап', role: 'кухар',
+    about: 'Сам бере замовлення на страви, які знає, і доводить їх від першого кроку до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
+    wageMinor: 30_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
 ];
 
-/** What is said over him on the way to a job; at it, the operation's own verb. */
-export const errands: Readonly<Record<WorkerJob, string>> = { clear: 'іде прибирати', wash: 'іде мити' };
+/** What is said over a worker on the way to each job, and at it. */
+export const errands: Readonly<Record<WorkerOperation, readonly [going: string, at: string]>> = {
+  clear: ['іде прибирати', 'прибирає стіл'], wash: ['іде мити', 'миє посуд'],
+  chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стійки', 'збирає'],
+  heat: ['іде до плити', 'стежить за плитою'], pass: ['несе на видачу', 'ставить на видачу'],
+};
 
 export const findWorker = (id: string) => staff.find(worker => worker.id === id);

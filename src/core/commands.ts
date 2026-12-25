@@ -12,7 +12,7 @@ import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, u
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
-import { dismissWorker, hireWorker, setShift, type StaffEvent, type StaffRejection } from './staff.ts';
+import { dismissWorker, hireWorker, setShift, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
 import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -55,6 +55,8 @@ export type Command =
   | { type: 'DISMISS_WORKER'; workerId: string }
   /** Whether a hired worker is on the next shift. */
   | { type: 'SET_SHIFT'; workerId: string; works: boolean }
+  /** A lesson for the hired cook, one dish at a time. */
+  | { type: 'TEACH_DISH'; dishId: string }
   /** The length of the days that follow, chosen at night. */
   | { type: 'SET_SHIFT_HOURS'; hours: number }
   /** F11: Лев's one break of the shift. */
@@ -101,7 +103,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
+  | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -227,6 +229,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       const result = command.type === 'HIRE_WORKER' ? hireWorker(state, command.workerId)
         : command.type === 'DISMISS_WORKER' ? dismissWorker(state, command.workerId) : setShift(state, command.workerId, command.works);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'TEACH_DISH': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = teachDish(state, command.dishId);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'BUY_STOCK': {

@@ -14,10 +14,13 @@ import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 const emptyQueue: Queue = { queued: null, options: [] };
-/** A hall job as the queue buttons name it (D11): short on the button, in full for a screen reader. */
+const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
+  chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стійка', full: 'стати за стійку' }, wash: { short: 'мити', full: 'помити посуд' },
+};
+/** A job as the queue buttons name it (D11, F09): short on the button, in full for a screen reader. */
 const job = ({ operationId, targetId }: QueuedTask) => {
   const table = `стіл ${targetId.split('-')[1]}`;
-  return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : { short: table, full: `прибрати ${table}` };
+  return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : kitchenJobs[operationId] ?? { short: table, full: `прибрати ${table}` };
 };
 
 /** What is left of Лев's budget, or of his break: short beside his name, in full for a screen reader. */

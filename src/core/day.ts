@@ -30,6 +30,8 @@ export interface Tally {
   lost: Partial<Record<LossReason, number>>;
   /** Dishes served, by dish ID. */
   served: Record<string, number>;
+  /** Those of them a hired cook made, which add nothing to mastery. */
+  servedByStaff: Record<string, number>;
   /** Times a guest chose a dish there was no food for, by dish ID. */
   missing: Record<string, number>;
   /** What was written off, in kopiykas, by why. A cause that lost nothing is absent. */
@@ -85,7 +87,7 @@ export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_ST
 type Sink<E> = { push(...events: E[]): unknown };
 
 export function emptyTally(): Tally {
-  return { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {}, helped: {} };
+  return { arrived: 0, paid: 0, lost: {}, served: {}, servedByStaff: {}, missing: {}, wasted: {}, helped: {} };
 }
 
 export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
@@ -93,7 +95,10 @@ export function countEvents(tally: Tally, events: readonly { type: string }[]): 
   for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent | StaffEvent)[]) {
     if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
     else if (event.type === 'ORDER_PAID') tally.paid += 1;
-    else if (event.type === 'FOOD_SERVED') tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
+    else if (event.type === 'FOOD_SERVED') {
+      tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
+      if (event.byStaff) tally.servedByStaff[event.dishId] = (tally.servedByStaff[event.dishId] ?? 0) + 1;
+    }
     else if (event.type === 'GUEST_LEFT' && event.reason !== 'paid') tally.lost[event.reason] = (tally.lost[event.reason] ?? 0) + 1;
     else if (event.type === 'DISH_UNAVAILABLE') tally.missing[event.dishId] = (tally.missing[event.dishId] ?? 0) + 1;
     else if (event.type === 'DISH_DISCARDED') waste('burnt', event.costMinor);
@@ -131,7 +136,7 @@ export function eveningReport(state: GameState): EveningReport {
 function movedUp({ mastery, tally }: Pick<GameState, 'mastery' | 'tally'>): EveningReport['mastered'] {
   return dishes.flatMap(({ id }) => {
     const now = masteryOf(mastery[id]);
-    return now.bonus > masteryOf((mastery[id] ?? 0) - (tally.served[id] ?? 0)).bonus ? [{ dishId: id, stage: now.name, bonus: now.bonus }] : [];
+    return now.bonus > masteryOf((mastery[id] ?? 0) - (tally.served[id] ?? 0) + (tally.servedByStaff[id] ?? 0)).bonus ? [{ dishId: id, stage: now.name, bonus: now.bonus }] : [];
   });
 }
 
@@ -169,6 +174,7 @@ export function addUp(records: readonly DayRecord[]): DaySums & { resultMinor: n
     tally.paid += record.tally.paid;
     add(tally.lost, record.tally.lost);
     add(tally.served, record.tally.served);
+    add(tally.servedByStaff, record.tally.servedByStaff);
     add(tally.missing, record.tally.missing);
     add(tally.wasted, record.tally.wasted);
     add(tally.helped, record.tally.helped);
@@ -362,7 +368,7 @@ export function startNextDay(state: GameState): boolean {
     hero.task = null;
     delete hero.queued;
   }
-  // His walk and task ended with the evening.
+  // His walk and task ended with the evening, and the books took the food in his hands.
   for (const worker of state.staff) worker.cell = { ...findWorker(worker.id)!.startCell };
   state.phase = 'morning';
   state.phaseStartTick = state.tick;

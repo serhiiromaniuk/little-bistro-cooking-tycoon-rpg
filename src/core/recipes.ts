@@ -8,7 +8,7 @@ import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { isSpent } from './shift.ts';
 import { wareOf } from './wares.ts';
-import type { CharacterState, Food, GameState, HeroId, TaskState } from './state.ts';
+import type { CharacterState, Food, GameState, HeroId, TaskState, WorkerState } from './state.ts';
 
 /** The counter's operation: it assembles a dish and plates it. */
 export const ASSEMBLE_ID = 'assemble';
@@ -75,12 +75,12 @@ export function beginFood(state: GameState, dishId: string, atBoard = false): Fo
  * for, whoever waits for them. A walk there holds nothing, and dropping the task lets go. A prepared
  * portion on the counter is paid for and counts in its container.
  */
-export function heldDishes(state: GameState): Dish[] {
-  return state.characters.flatMap(({ carrying, task }) => {
+export function heldDishes(state: GameState, holders: readonly (CharacterState | WorkerState)[] = [...state.characters, ...state.staff]): Dish[] {
+  return holders.flatMap(({ carrying, task }) => {
     if (carrying || !task?.dishId || task.stage !== 'working') return [];
     const dish = findDish(task.dishId)!;
     if (task.operationId !== CHOP_ID && dish.steps[0] === 'chop') return [];
-    return Array<Dish>(task.portions ?? 1).fill(dish);
+    return Array<Dish>('portions' in task ? task.portions ?? 1 : 1).fill(dish);
   });
 }
 
@@ -203,16 +203,20 @@ export function counterOperation(state: GameState, hero: CharacterState): string
 /** The finished work on a dish: the food in hands gets its next step, or a new one lands there. */
 export function finishStep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
   const food = hero.carrying ??= beginFood(state, task.dishId!, task.operationId === CHOP_ID);
+  advanceFood(state, food, work, task.boosted);
+  const done = isPlated(food);
+  return { type: done ? 'DISH_PLATED' : task.operationId === CHOP_ID ? 'DISH_CHOPPED' : task.operationId === MIX_ID ? 'DISH_MIXED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
+}
+
+/** One more step of counter or board work on a food, whoever did it; the last takes its ware. */
+export function advanceFood(state: GameState, food: Food, work: number, boosted = 0): void {
   food.stepsDone += 1;
   food.worked += work;
-  food.boosted += task.boosted;
-  const done = isPlated(food);
-  if (done) {
-    food.platedTick = state.tick;
-    // Taken only now, so cancelled plating moves no ware.
-    state.wares[wareOf(food.dishId)].clean -= 1;
-  }
-  return { type: done ? 'DISH_PLATED' : task.operationId === CHOP_ID ? 'DISH_CHOPPED' : task.operationId === MIX_ID ? 'DISH_MIXED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
+  food.boosted += boosted;
+  if (!isPlated(food)) return;
+  food.platedTick = state.tick;
+  // Taken only now, so cancelled plating moves no ware.
+  state.wares[wareOf(food.dishId)].clean -= 1;
 }
 
 /** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */

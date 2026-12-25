@@ -190,7 +190,7 @@ function lastMinutes() {
   Object.assign(state.guests[0]!, { phase: 'eating', sinceTick: 7120, quality: 80, ware: 'plate' });
   takeWares(state);
   post(state, 'cogs', consumeIngredients(state.batches, findDish('fried-eggs')!.ingredients)!, 'g1-1');
-  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, missing: {}, wasted: {}, helped: {} };
+  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, servedByStaff: {}, missing: {}, wasted: {}, helped: {} };
   return state;
 }
 

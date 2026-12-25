@@ -81,3 +81,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T25 «Останні дні»: on both phones check that the chart reads, a day in the 30-day view can be picked by a tap and the button scrolls the panel into view; inspected at 667×320 on desktop only.
 - T26 D05: on both phones tap the clock in service; check that both prices read without scrolling, that «Зачинити раніше» is not hit by accident and that the «Повна посадка» sign is noticed at the door from Міра’s side.
 - T26 shift length: on both phones check the four lengths in «Зміна», the seven night tabs on one row, «⏳» and «Перерва» on Лев’s portrait and the price on the F12 node; inspected at 667×320 on desktop only.
+- T26 cook: check his label, queued kitchen work and «Персонал» teaching controls on both phones; desktop browser screenshots only.

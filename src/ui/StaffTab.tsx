@@ -1,9 +1,31 @@
+import { dishes, findDish, masteryStages } from '../content/dishes';
+import { heroRoles } from '../content/heroes';
 import { findSkill } from '../content/skills';
-import { staff } from '../content/staff';
+import { findWorker, LESSON_MINOR, staff } from '../content/staff';
 import { money } from '../content/money';
 import { UPKEEP_MINOR } from '../core/ledger';
+import { cookDishes } from '../core/staff';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
+
+const mastered = masteryStages.at(-1)!.from;
+
+/** What the cook knows and is learning, and what he can be taught tonight: one dish Лев has mastered. */
+function Lessons({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
+  const known = cookDishes(data);
+  const { learning } = data.training;
+  const ready = dishes.filter(({ id }) => !known.includes(id) && (data.mastery[id] ?? 0) >= mastered);
+  return <div className="staff-lessons">
+    <p>Знає: {known.map(id => findDish(id)!.name).join(', ')}.</p>
+    {learning ? <p role="status"><strong>Вчить: {findDish(learning)!.name}. Знатиме після одного відпрацьованого дня.</strong></p>
+      : !ready.length ? <p>Навчити можна лише страву, яку Лев знає досконало ({mastered} подач). Поки таких нових немає.</p>
+        : <>
+          <p>Урок коштує {money(LESSON_MINOR)}; по одній страві за раз.{cash < LESSON_MINOR && ' Зараз каси не вистачає.'}</p>
+          <div className="staff-actions">{ready.map(({ id, name }) => <button key={id} type="button" disabled={data.pending || cash < LESSON_MINOR}
+            onClick={event => { if (event.detail <= 1) session.teachDish(id); }}>Навчити: {name}</button>)}</div>
+        </>}
+  </div>;
+}
 
 /** The night's staff: who can be hired or is, his wage, and whether he is on the next shift. */
 export function StaffTab({ data, cash, session, showSkill }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void }) {
@@ -12,10 +34,11 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
       const hired = data.staff.find(({ id }) => id === worker.id);
       const skill = findSkill(worker.requires)!;
       const locked = !hired && !data.skills.includes(skill.id);
-      // The first skill still to learn on the way to the one he needs.
+      // The first skill still to learn on the way to the one that hires.
       let next = skill;
       for (let before; (before = next.prerequisites.find(id => !data.skills.includes(id)));) next = findSkill(before)!;
-      const due = UPKEEP_MINOR + worker.wageMinor;
+      // Upkeep and every wage that would be due with this one.
+      const due = UPKEEP_MINOR + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
       const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) act(); }}>{label}</button>;
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
         <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
@@ -24,7 +47,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
         {hired && <p role="status"><strong>{hired.works ? 'На зміні: вийде працювати.' : 'Не на зміні: не працює й не отримує плати.'}</strong></p>}
         {cash < due && <p className="staff-warning">Каси може не вистачити: утримання й плата разом — {money(due)}, а зараз є {money(cash)}. Якщо виручка не покриє різниці, {worker.name} отримає менше й не вийде, доки не повернеш на зміну.</p>}
         {locked ? <>
-          <p>Щоб найняти, Мірі потрібна навичка «{skill.name}».{next !== skill && ` Спершу вивчи «${next.name}».`}</p>
+          <p>Щоб найняти, {heroRoles[skill.owner].dative} потрібна навичка «{skill.name}».{next !== skill && ` Спершу вивчи «${next.name}».`}</p>
           {button('До навички', () => showSkill(next.id))}
         </> : <div className="staff-actions">
           {hired ? <>
@@ -32,6 +55,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
             {button('Звільнити', () => session.dismissWorker(worker.id))}
           </> : button(`Найняти: ${worker.name}`, () => session.hireWorker(worker.id))}
         </div>}
+        {hired && worker.dishes && <Lessons data={data} cash={cash} session={session} />}
       </section>;
     })}
   </div>;

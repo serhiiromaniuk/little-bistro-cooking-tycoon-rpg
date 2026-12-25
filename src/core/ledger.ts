@@ -72,7 +72,10 @@ export function writeOff(state: GameState, food: Food): void {
 function payWages(state: GameState): void {
   for (const worker of state.staff) {
     if (!worker.works) continue;
-    const { wageMinor } = findWorker(worker.id)!;
+    const { wageMinor, jobs } = findWorker(worker.id)!;
+    // A finished day on the shift is what teaches a cook his new dish, paid in full or not.
+    const { learning, taught } = state.training;
+    if (learning && jobs.includes('cook')) state.training = { taught: [...taught, learning], learning: null };
     const paidMinor = Math.min(state.cashMinor, wageMinor);
     post(state, 'wages', paidMinor, worker.id);
     if (paidMinor < wageMinor) worker.works = false;
@@ -109,6 +112,11 @@ export function closeBooks(state: GameState): BooksEvent[] {
     hero.carrying = null;
     // There is nothing left to plate.
     if (hero.task?.operationId === ASSEMBLE_ID) hero.task = null;
+  }
+  for (const worker of state.staff) {
+    if (!worker.carrying) continue;
+    writeOff(state, worker.carrying);
+    worker.carrying = null;
   }
   for (const food of state.pass) writeOff(state, food);
   state.pass = [];

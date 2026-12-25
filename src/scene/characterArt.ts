@@ -56,6 +56,13 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     legs('#3e4941'); oval(24, 37, 17, 13, '#718e65'); rect(23, 28, 2, 17, '#e6c976');
     face(24, 21, 8); oval(24, 24, 6, 1.5, '#6b4936'); rect(16, 1, 16, 12, '#393b37'); rect(12, 11, 24, 3, '#393b37'); rect(16, 8, 16, 3, '#bd6554');
   });
+  // The hired cook: younger than Лев, in a dark jacket and a flat white cap.
+  frame('cook', 1748, () => {
+    legs('#3b3f46'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#2f3b44');
+    rect(18, 30, 3, 3, '#fffaf0'); rect(27, 30, 3, 3, '#fffaf0'); rect(18, 36, 3, 3, '#fffaf0'); rect(27, 36, 3, 3, '#fffaf0');
+    face(24, 18, 9); oval(24, 22, 6, 2, '#5a3b28'); oval(24, 10, 11, 4, '#fffaf0'); rect(16, 9, 16, 4, '#fffaf0');
+    oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
+  });
   frame('helper', 1700, () => {
     legs('#27384f'); shape([[13, 27], [35, 27], [39, 44], [9, 44]], '#4f6d8f');
     rect(16, 30, 16, 19, '#e8e4d6'); rect(18, 26, 3, 5, '#e8e4d6'); rect(27, 26, 3, 5, '#e8e4d6');

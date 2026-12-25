@@ -3,7 +3,7 @@ import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
 import { money } from '../content/money';
-import { findWorker } from '../content/staff';
+import { findWorker, type WorkerJob } from '../content/staff';
 import type { DayRecord, EveningReport as Report, LossReason, WeekReport } from '../core/day';
 import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
@@ -44,6 +44,9 @@ function Week({ week }: { week: WeekReport }) {
   </section>;
 }
 
+/** What each worker's count stands for. */
+const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв' };
+
 export function DayReport({ report, days, week = null, advice = null, scene = null, next, save }: { report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
@@ -81,9 +84,9 @@ export function DayReport({ report, days, week = null, advice = null, scene = nu
         <h3>Майстерність</h3>
         <ul>{report.mastered.map(({ dishId, stage, bonus }) => <li key={dishId}><strong>{findDish(dishId)!.name}</strong> — тепер {stage}: +{bonus} до якості.</li>)}</ul>
       </div>}
-      {report.shifts.map(({ workerId, short }) => { const { name } = findWorker(workerId)!; const { clear = 0, wash = 0 } = report.tally.helped; return <div className="report-helper" key={workerId}>
+      {report.shifts.map(({ workerId, short }) => { const { name, jobs } = findWorker(workerId)!; const done = jobs.flatMap(job => report.tally.helped[job] ? [`${jobTexts[job]}: ${report.tally.helped[job]}`] : []); return <div className="report-helper" key={workerId}>
         <h3>{name} сьогодні</h3>
-        <p>{clear || wash ? [clear && `прибрав столів: ${clear}`, wash && `помив посуду: ${wash}`].filter(Boolean).join(' · ') : 'Роботи не знайшлося.'}</p>
+        <p>{done.length ? done.join(' · ') : 'Роботи не знайшлося.'}</p>
         {short && <p>Каси не вистачило на всю плату: {name} не вийде, доки не повернеш на зміну в «Персоналі».</p>}
       </div>; })}
       <div className="report-grid">

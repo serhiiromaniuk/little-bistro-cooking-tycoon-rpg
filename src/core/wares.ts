@@ -49,7 +49,7 @@ export function wareOf(dishId: string): WareKind {
 
 export function waresInUse(state: GameState): Record<WareKind, number> {
   const used: Record<WareKind, number> = { plate: 0, cup: 0 };
-  const food: (Food | null)[] = [...state.pass, ...state.characters.map(({ carrying }) => carrying)];
+  const food: (Food | null)[] = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying)];
   for (const item of food) if (item && isPlated(item)) used[wareOf(item.dishId)] += 1;
   for (const ware of [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares)]) if (ware) used[ware] += 1;
   if (state.dishwasher) { used.plate += state.dishwasher.plate; used.cup += state.dishwasher.cup; }

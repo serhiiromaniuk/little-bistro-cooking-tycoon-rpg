@@ -6,7 +6,7 @@ import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
-import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
+import { prepDishes, ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import { isSpent } from './shift.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
@@ -19,13 +19,19 @@ export type TaskEvent =
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
 
-export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
+export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent';
 
 export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
-/** What can be lined up behind another task: clearing a table and writing the board. */
+/** What can be lined up behind another task: Міра's by D11 and Лев's by F09. */
 export const HALL_WORK: readonly string[] = ['clear', 'board'];
+// Literal IDs: the modules that name them import this one.
+export const KITCHEN_WORK: readonly string[] = ['chop', 'assemble', 'wash'];
+export const queueRules: Readonly<Record<HeroId, { skill: string; work: readonly string[] }>> = {
+  'hero-1': { skill: 'F09', work: KITCHEN_WORK },
+  'hero-2': { skill: 'D11', work: HALL_WORK },
+};
 
 /**
  * Progress units of one finished operation: less of a chop with a better knife, and half as much
@@ -144,25 +150,29 @@ export function cancelTask(character: CharacterState): TaskEvent[] {
   return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId }];
 }
 
-/** Why this cannot be lined up behind the hero's task, or null. Міра's alone, and one job only. */
+/** Why this cannot be lined up behind the hero's task, or null. One job only, of the hero's own kind. */
 function queueRejection(state: GameState, character: CharacterState, operationId: string, targetId: string): QueueRejection | null {
-  if (character.id !== 'hero-2') return 'other-hero';
-  if (!state.skills.includes('D11')) return 'skill-locked';
+  const { skill, work } = queueRules[character.id];
+  if (character.id === 'hero-1' && HALL_WORK.includes(operationId)) return 'other-hero';
+  if (!state.skills.includes(skill)) return 'skill-locked';
   const { task, queued } = character;
   if (!task) return 'no-task';
   if (queued) return 'queue-full';
-  if (!HALL_WORK.includes(operationId)) return 'not-hall-work';
+  if (!work.includes(operationId)) return character.id === 'hero-1' ? 'not-kitchen-work' : 'not-hall-work';
   if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
-  if (state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
+  if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
   if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
+  if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
+  if (operationId === 'wash' && isSpent(state)) return 'spent';
+  if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';
   return null;
 }
 
 /** The jobs that can be lined up right now. */
 export function followUps(state: GameState, character: CharacterState): QueuedTask[] {
-  return HALL_WORK.flatMap(operationId => findOperation(operationId)!.stationIds
+  return queueRules[character.id].work.flatMap(operationId => findOperation(operationId)!.stationIds
     .filter(targetId => !queueRejection(state, character, operationId, targetId))
     .map(targetId => ({ operationId, targetId })));
 }
@@ -191,6 +201,8 @@ export function startQueued(state: GameState): TaskEvent[] {
     const { task, queued } = character;
     if (task || !queued) return [];
     delete character.queued;
+    // The board would take a practice chop with nothing to cut, which is no job to line up.
+    if (queued.operationId === CHOP_ID && chopRejection(state, character)) return [];
     const events = assignTask(state, character, queued.operationId, queued.targetId);
     return typeof events === 'string' ? [] : events;
   });

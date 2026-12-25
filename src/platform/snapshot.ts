@@ -17,17 +17,18 @@ import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest 
 import { dishes, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
-import { findWorker, staff, type WorkerJob } from '../content/staff.ts';
+import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { breakLeftTicks, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
-import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
-import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
+import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
+import { cookDishes } from '../core/staff.ts';
+import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 48;
+export const SCHEMA_VERSION = 49;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -157,7 +158,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
 function readQueued(value: unknown, task: TaskState): QueuedTask | null {
   if (!isRecord(value, ['operationId', 'targetId'])) return null;
   const { operationId, targetId } = value;
-  if (typeof operationId !== 'string' || !HALL_WORK.includes(operationId) || typeof targetId !== 'string'
+  if (typeof operationId !== 'string' || !(HALL_WORK.includes(operationId) || KITCHEN_WORK.includes(operationId)) || typeof targetId !== 'string'
     || !findOperation(operationId)!.stationIds.includes(targetId) || (operationId === task.operationId && targetId === task.targetId)) return null;
   return { operationId, targetId };
 }
@@ -166,7 +167,9 @@ function readQueued(value: unknown, task: TaskState): QueuedTask | null {
 const counterSteps = ({ steps }: Dish, stepsDone: number) => steps.slice(0, stepsDone).filter(step => step !== 'heat').length;
 
 function readFood(value: unknown, tick: number): Food | null {
-  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor'])) return null;
+  const hired = typeof value === 'object' && value !== null && Object.hasOwn(value, 'byStaff');
+  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor', ...(hired ? ['byStaff'] as const : [])])) return null;
+  if (hired && (value as Record<string, unknown>).byStaff !== true) return null;
   const { dishId, stepsDone, boosted, worked, doneness, platedTick, costMinor } = value;
   if (!isInteger(costMinor, 0)) return null;
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
@@ -176,7 +179,7 @@ function readFood(value: unknown, tick: number): Food | null {
   const heated = heat >= 0 && stepsDone > heat;
   if (heated ? !isInteger(doneness, 40, 100) : doneness !== null) return null;
   if (stepsDone === dish.steps.length ? !isInteger(platedTick, 0, tick) : platedTick !== null) return null;
-  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor };
+  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }) };
 }
 
 function readHero(value: unknown, tick: number, owned: readonly string[]): CharacterState | null {
@@ -218,31 +221,109 @@ function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boole
   return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length;
 }
 
-/** A worker stands, is on the way to his task, or at work on it. He has a task only on a shift that is running. */
-function readWorker(value: unknown, phase: Phase, owned: readonly string[]): WorkerState | null {
-  if (!isRecord(value, ['id', 'works', 'cell', 'walk', 'task'])) return null;
+/** Where each step of a cook's can be done. */
+const cookStations: Partial<Record<WorkerOperation, readonly string[]>> = {
+  chop: ['cutting-board'], mix: ['counter'], assemble: ['counter'], heat: STOVE_SLOTS, pass: ['pass'],
+};
+
+/** Whether this is the step a new dish begins with here: its first, or the next of a prepared portion. */
+function isNewStep(operationId: WorkerOperation, dishId: string): boolean {
+  const steps = findDish(dishId)?.steps;
+  if (!steps) return false;
+  const next = steps[0] === 'chop' && operationId !== CHOP_ID ? steps[1] : steps[0];
+  return operationId === (next === 'plate' ? ASSEMBLE_ID : next);
+}
+
+/** Whether this is where the food in a cook's hands goes. */
+function isNextPlace(operationId: WorkerOperation, food: Food): boolean {
+  const next = nextStep(food);
+  return operationId === (next === null ? 'pass' : next === 'plate' ? ASSEMBLE_ID : next);
+}
+
+/** A cook's task: a step of a recipe at its station, a pan he watches, or the way to the pass. */
+function readCookTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, owned: readonly string[]): WorkerTask | null {
+  const begins = typeof value === 'object' && value !== null && Object.hasOwn(value, 'dishId');
+  if (!isRecord(value, ['operationId', 'targetId', 'stage', 'progress', ...(begins ? ['dishId'] as const : [])])) return null;
+  const { targetId, stage, progress } = value;
+  const operationId = value.operationId as WorkerOperation;
+  const dishId = begins ? (value as Record<string, unknown>).dishId : undefined;
+  if (typeof targetId !== 'string' || !Object.hasOwn(cookStations, operationId) || !cookStations[operationId]!.includes(targetId)) return null;
+  // The pan is his with nothing in his hands and no dish still to begin.
+  const watching = operationId === 'heat' && stage === 'working';
+  if (watching ? carrying !== null || begins : carrying ? begins || !isNextPlace(operationId, carrying) : !(typeof dishId === 'string' && isNewStep(operationId, dishId))) return null;
+  const timed = operationId === CHOP_ID || operationId === MIX_ID || operationId === ASSEMBLE_ID;
+  if (!isInteger(progress, 0, timed && stage === 'working' ? workOf(operationId, owned) - 1 : 0)) return null;
+  if (stage === 'walking') {
+    if (walk?.targetId !== targetId) return null;
+  } else if (stage !== 'working' || operationId === 'pass' || walk || !isAnchor(targetId, cell)) return null;
+  return { operationId, targetId, stage, progress, ...(begins && { dishId: dishId as string }) };
+}
+
+/**
+ * A worker stands, is on the way to his task, or at work on it. He has a task only on a shift that
+ * is running, and only a cook has his hands full, and only then.
+ */
+function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState | null {
+  if (!isRecord(value, ['id', 'works', 'cell', 'walk', 'task', 'carrying'])) return null;
   const { id, works } = value;
   const worker = typeof id === 'string' ? findWorker(id) : undefined;
   const cell = readCell(value.cell);
   if (!worker || typeof works !== 'boolean' || !cell) return null;
-  if (value.task === null) return value.walk === null ? { id: worker.id, works, cell, walk: null, task: null } : null;
-  if (!works || (phase !== 'service' && phase !== 'closing') || !isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
+  const cooks = worker.jobs.includes('cook');
+  const shift = works && (phase === 'service' || phase === 'closing');
+  let carrying: Food | null = null;
+  if (value.carrying !== null) {
+    carrying = readFood(value.carrying, tick);
+    if (!shift || !cooks || !carrying?.byStaff || carrying.stepsDone === 0) return null;
+  }
+  const inKitchen = (step: Cell) => !worker.zone || inZone(worker.zone, step);
+  if (!inKitchen(cell)) return null;
+  if (value.task === null) return value.walk === null ? { id: worker.id, works, cell, walk: null, task: null, carrying } : null;
+  if (!shift) return null;
+  const walk = value.walk === null ? null : readWalk(value.walk, cell);
+  if ((value.walk !== null && !walk) || (walk && !walk.path.every(inKitchen))) return null;
+  if (cooks) {
+    const task = readCookTask(value.task, cell, walk, carrying, owned);
+    return task && { id: worker.id, works, cell, walk, task, carrying };
+  }
+  if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
   const { targetId, stage, progress } = value.task;
-  const operationId = value.task.operationId as WorkerJob;
+  const operationId = value.task.operationId as WorkerJob & ('clear' | 'wash');
   if (!worker.jobs.includes(operationId) || typeof targetId !== 'string' || !findOperation(operationId)!.stationIds.includes(targetId)
     || !isInteger(progress, 0, workOf(operationId, owned) - 1)) return null;
-  const walk = value.walk === null ? null : readWalk(value.walk, cell);
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || progress > 0) return null;
   } else if (stage !== 'working' || value.walk !== null || !isAnchor(targetId, cell)) return null;
   const task: WorkerTask = { operationId, targetId, stage, progress };
-  return { id: worker.id, works, cell, walk, task };
+  return { id: worker.id, works, cell, walk, task, carrying };
 }
 
-function readStaff(value: unknown, phase: Phase, owned: readonly string[]): WorkerState[] | null {
+function readStaff(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState[] | null {
   if (!Array.isArray(value)) return null;
-  const staff = Array.from(value, item => readWorker(item, phase, owned)).filter(worker => worker !== null);
+  const staff = Array.from(value, item => readWorker(item, phase, tick, owned)).filter(worker => worker !== null);
   return staff.length === value.length && new Set(staff.map(({ id }) => id)).size === staff.length ? staff : null;
+}
+
+/** Lessons beyond what a cook came knowing: each a dish once, and only with the skill that hires him. */
+function readTraining(value: unknown, owned: readonly string[]): GameState['training'] | null {
+  if (!isRecord(value, ['taught', 'learning']) || !Array.isArray(value.taught)) return null;
+  const { taught, learning } = value;
+  const known = [...cookDishes({ training: { taught: [], learning: null } }), ...taught];
+  if (new Set(known).size !== known.length || !taught.every(id => typeof id === 'string' && findDish(id))) return null;
+  if (learning !== null && !(typeof learning === 'string' && findDish(learning) && !known.includes(learning))) return null;
+  if ((taught.length || learning) && !owned.includes('F10')) return null;
+  return { taught: [...taught] as string[], learning };
+}
+
+/** A cook makes no dish he does not know, and a pan of his stays with him, as his watch stays with its pan. */
+function cooksAddUp(state: GameState): boolean {
+  const known = cookDishes(state);
+  const food = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying),
+    ...STOVE_SLOTS.map(slot => state.stations[slot]?.food)];
+  if (food.some(item => item?.byStaff && !known.includes(item.dishId))) return false;
+  if (state.staff.some(({ task }) => task?.dishId !== undefined && !known.includes(task.dishId))) return false;
+  return STOVE_SLOTS.every(slot => !!state.stations[slot]?.food.byStaff
+    === state.staff.some(({ task }) => task?.operationId === 'heat' && task.stage === 'working' && task.targetId === slot));
 }
 
 /** Whether a hero stands in their own zone and is on the way to, and at work on, nothing outside it. */
@@ -383,16 +464,16 @@ function readPreps(value: unknown, day: number): Prep[] | null {
 }
 
 /** A dish begun by a task and not yet taken: its prepared portion or its ingredients are still there. */
-function canFinish({ task, carrying }: CharacterState, batches: Batch[], preps: Prep[]): boolean {
+function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Batch[], preps: Prep[]): boolean {
   if (!task?.dishId || task.stage !== 'working' || carrying) return true;
   const dish = findDish(task.dishId)!;
   return task.operationId !== CHOP_ID && dish.steps[0] === 'chop' ? preps.some(prep => prep.dishId === dish.id)
-    : hasIngredients(batches, Array.from({ length: task.portions ?? 1 }, () => dish.ingredients).flat());
+    : hasIngredients(batches, Array.from({ length: 'portions' in task ? task.portions ?? 1 : 1 }, () => dish.ingredients).flat());
 }
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -403,7 +484,7 @@ function readState(value: unknown): GameState | null {
   if (!heroes || !isHeroId(activeCharacterId) || !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
-  const staff = readStaff(value.staff, phase, Array.isArray(value.items) ? value.items : []);
+  const staff = readStaff(value.staff, phase, tick, Array.isArray(value.items) ? value.items : []);
   if (!staff || !oneOwnerEach([...heroes, ...staff])) return null;
   const stations = readStations(value.stations, tick);
   if (!stations) return null;
@@ -416,7 +497,7 @@ function readState(value: unknown): GameState | null {
   const preps = readPreps(value.preps, day);
   if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
-  if (!heroes.every(hero => canFinish(hero, batches, preps))) return null;
+  if (![...heroes, ...staff].every(holder => canFinish(holder, batches, preps))) return null;
   const state: GameState = {
     seed,
     rngState,
@@ -428,6 +509,7 @@ function readState(value: unknown): GameState | null {
     view,
     characters: heroes,
     staff,
+    training: { taught: [], learning: null },
     stations,
     batches,
     preps,
@@ -476,14 +558,18 @@ function readState(value: unknown): GameState | null {
   state.skills = [...owned];
   if (!state.wroteOff && owned.some(id => findSkill(id)!.unlock === 'write-off')) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
+  const training = readTraining(value.training, owned);
+  if (!training) return null;
+  state.training = training;
   // D05: the sign hangs only in service, and a day closed early is past its service.
   const { seatingStopped, earlyCloseTicks } = value;
   if (typeof seatingStopped !== 'boolean' || (seatingStopped && !(phase === 'service' && owned.includes('D05')))) return null;
   const shiftHours = SHIFT_HOURS.find(hours => hours === value.shiftHours);
   if (!shiftHours) return null;
   state.shiftHours = shiftHours;
-  // At night the choice is already for tomorrow, which may be shorter than the day just closed.
-  const played = phase === 'night' ? maxPhaseTicks.service : serviceTicks(state);
+  // At night the choice is already for tomorrow, and from the evening a cook paid short is off the
+  // shift: either may be shorter than the day just closed.
+  const played = phase === 'night' || phase === 'evening' ? maxPhaseTicks.service : serviceTicks(state);
   if (earlyCloseTicks !== null && !(isInteger(earlyCloseTicks, 0, played - 1)
     && (phase === 'closing' || phase === 'evening' || phase === 'night') && owned.includes('D05'))) return null;
   state.seatingStopped = seatingStopped;
@@ -572,8 +658,8 @@ function readState(value: unknown): GameState | null {
   // A warning is only on its way to the guest still waiting for food at that table.
   if (state.characters.some(({ task }) => task?.guestId !== undefined && !(state.skills.includes('D04')
     && state.guests.some(g => g.id === task.guestId && g.tableId === task.targetId && canWarn(g))))) return null;
-  if (state.characters.some(({ id, queued }) => queued && !(id === 'hero-2' && state.skills.includes('D11')
-    && (queued.operationId !== 'board' || state.items.includes('chalkboard'))))) return null;
+  if (state.characters.some(({ id, queued }) => queued && !(state.skills.includes(queueRules[id].skill)
+    && queueRules[id].work.includes(queued.operationId) && (queued.operationId !== 'board' || state.items.includes('chalkboard'))))) return null;
   const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
   if (!ledger) return null;
   state.ledger = ledger;
@@ -592,7 +678,7 @@ function readState(value: unknown): GameState | null {
   state.history = history;
   // Free supplies are gone by the evening, and until then their two dishes stay on the menu.
   if (holdsSupplies(state.batches) && (phase === 'evening' || EMERGENCY_DISHES.some(id => !state.menu.includes(id)))) return null;
-  return waresAddUp(state) ? state : null;
+  return waresAddUp(state) && cooksAddUp(state) ? state : null;
 }
 
 /** Owed in part with no last day, or paid off on a day that payments can have reached. */
@@ -682,13 +768,15 @@ function readStory(value: unknown): Story | null {
 }
 
 function readTally(value: unknown): Tally | null {
-  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'servedByStaff', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   const missing = readCounts(value.missing, name => findDish(name) !== undefined);
   const wasted = readCounts(value.wasted, name => wasteCauses.some(cause => cause === name));
   const helped = readCounts(value.helped, name => staff.some(worker => worker.jobs.some(job => job === name)));
-  return lost && served && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, lost, served, missing, wasted, helped } : null;
+  const servedByStaff = readCounts(value.servedByStaff, name => findDish(name) !== undefined);
+  if (!servedByStaff || !served || Object.entries(servedByStaff).some(([id, count]) => count > (served[id] ?? 0))) return null;
+  return lost && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, lost, served, servedByStaff, missing, wasted, helped } : null;
 }
 
 /** Lifetime totals by guest type, which hold at least the orders still kept one by one. */
