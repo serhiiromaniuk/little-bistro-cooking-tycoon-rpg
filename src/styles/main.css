@@ -253,7 +253,6 @@ button:hover { background: #6f402e; }
 .fullscreen-note { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.5rem); overflow-y: auto; overflow-wrap: anywhere; touch-action: pan-y; }
 .night-head { min-width: 0; }
 .night-title > div { min-width: 0; }
-.night-title > button { margin-right: 0; }
 .night-title h2 { white-space: normal; }
 .night-body { min-height: 0; }
 .night-loan p, .night-content .hint-text { min-width: 0; overflow-wrap: anywhere; }

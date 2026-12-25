@@ -100,6 +100,8 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await expect(page.getByRole('dialog', { name: 'Перший вечір' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('first-evening.png') });
   await skipComic(page);
+  // The strip goes before the save that it was seen; a reload in between would show it again.
+  await expect.poll(async () => (await saved(page))?.story.learned).toContain('first-evening');
 
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
@@ -314,6 +316,8 @@ test('the week report survives a reload, its choice opens the shop and the game 
   await expect(week.locator('.report-total').last()).toContainText('1 400 ₴');
   await expect(page.getByRole('dialog', { name: 'Перший тиждень' })).toBeVisible();
   await skipComic(page);
+  // The strip goes before the save that it was seen; a reload in between would show it again.
+  await expect.poll(async () => (await saved(page))?.story.learned).toContain('first-week');
 
   await reloadAndContinue(page);
   await expect(week).toContainText('обслуговано 24 з 30 гостей');

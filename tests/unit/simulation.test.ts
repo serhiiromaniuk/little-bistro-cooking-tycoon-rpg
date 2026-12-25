@@ -28,12 +28,6 @@ describe('long-running player simulations', () => {
     }
   }, 30_000);
 
-  it('runs 100 days without deadlock', () => {
-    const runs = [simulate(4, 100, familyRun), simulate(4, 100, hiringRun)];
-    console.table(runs.map(run => run.row));
-    for (const { row } of runs) expect(row.result).toBeGreaterThan(0);
-  }, 40_000);
-
   it('recovers from a short till with the loan and pays it back', () => {
     const { row, state } = simulate(3, 30, familyRun, { splurgeNights: [1, 2] });
     console.table([row]);

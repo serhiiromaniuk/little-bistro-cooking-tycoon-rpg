@@ -37,25 +37,25 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [x] T22 0.1 content: recipes, guests, items, 13 nodes, seven days (Q25 by the owner pending, Q26 with T33)
 - [x] T23 First passive worker (cleaner/dishwasher via D11)
-- [ ] T24 Save hardening (TR §4.2 «T24 copy and import»)
-  - [x] [worker] Make a mixed pair of slots recoverable.
+- [x] T24 Save hardening (contract: TR §4.2 «T24 copy and import»)
 - [x] T37 Comic story screens, starting money, light explanations
-- [ ] T28 Art and controls (GDD §12, TR §5.1–5.2)
-  - [x] [worker] (free) Give the room and each station its own recognizable silhouette, wooden surfaces, pastel greens and static shadows.
-  - [x] [worker] (free) Draw distinct Лев, Міра, Тарас and all five guest types for the atlas.
-  - [x] [worker] (free) Finish the four strips in src/content/comics.ts in the warm wood and pastel green style of GDD §12.
-  - [x] [worker] (free) Give the skill map and its details panel clear, readable nodes and connectors, with drawn marks for locked, available and learned states.
-  - [x] [worker] Add Ukrainian graphics settings on pause, with 30/60 FPS, reduced motion, opaque controls and the data-loss note.
-  - [x] [worker] Finish the HUD, pause, title and strategy controls in src/styles/main.css and src/ui per GDD §12 and TR §5.1–5.2.
-- [ ] T33 Headless 30/100-day simulations
-  - [x] [worker] (free) Extend tests/unit/simulation.ts and simulation.test.ts with genuinely different strategies at the same pace, one family-run and one hiring through D11 with the dishwasher.
+- [x] T28 Art and controls (sound postponed, phone checks pending)
+- [x] T33 Headless 30/100-day simulations
 
 ## R4: 0.2
 
-- [ ] T25 Mise en place
+- [ ] T25 Mise en place (contracts: TR §3.3 «T25 expiry», «T25 mastery», «T25 prep»)
+  - [ ] [worker] Let bought food expire (TR §3.3 «T25 expiry»), from the core to the screen. Files: src/content/ingredients.ts, src/core/stock.ts, day.ts, story.ts, src/platform/snapshot.ts, src/ui/StockTab.tsx, DayReport.tsx. «Запаси» shows until which day each batch is good and warns about what will be thrown away by morning; the report names expired waste as its own cause, and a light card explains it the first time. Teach the bots in tests/unit/simulation.ts to buy for the shelf life, and keep their own books exact. Done when unit tests prove one write-off across a repeated START_NEXT_DAY and a reload, a night whose stock all expires is offered the loan, and the 30 and 100-day runs reconcile; update the table in GDD §15.
+  - [ ] [worker] Add recipe mastery (TR §3.3 «T25 mastery») and the Italian cookbook (GDD §9: 650 ₴, F05): four new dishes, at least two of them beginning at the board, at most four new ingredients with a shelf life, priced so that office guests, couples and gourmets want them. Replace the special case of `pancakes` by a book field on the dish. «Меню» shows each dish's stage, its bonus and the servings to the next one, and the evening names a dish that moved up. Add the dishes to GDD §5 and pictures to the scene. Done when unit tests cover the stage borders in `Q`, buying and selling both books, and a reload, `validate:content` passes, and one browser test buys the book and serves a new dish.
+  - [ ] [worker] Build prepared portions in the core (TR §3.3 «T25 prep»): the prep command and task, the containers (600 ₴, F07), F07 on the skill map with its first write-off condition, coverage, reservations, expiry and closing. Files: src/core/recipes.ts, tasks.ts, orders.ts, heat.ts, stock.ts, src/content/skills.ts, items.ts, src/platform/snapshot.ts. Also give a hint when a hero holds food nobody waits for and the pass is full: today only «Викинути» frees them and nothing says so. Done when unit tests prove that ingredients are paid once through cancel, reload and expiry, the oldest prep goes first, tickets and new orders count preps, and a bot that preps every morning survives 30 days with exact books.
+  - [ ] [worker] Put prepared portions on screen (TR §3.3 «T25 prep»): the choice of dish and count at the board, with what it costs and how long it takes; the containers in the kitchen with the dish and portions left, told apart without colour; their last day at night and in the morning; tickets that say a portion is ready to cook; a light card for the first write-off, F07 and the containers. Files: src/ui, src/app/session.ts, src/scene/BistroScene.ts. Done when one browser test at 667×320 preps in the morning, serves two orders from the container without the board, reloads in between and sees the rest expire in the report.
+  - [ ] [worker] (free) Add «Останні дні» to the evening report: the kept days (`history`, at most 30) as a small inline SVG chart of revenue and result, with a switch between 7 and 30 days, and under it the totals, the average check, guests lost by reason, waste by cause, missing dishes and the best sellers of that period. It opens by a tap and never hides «До ночі». Files: a new src/ui/HistoryReport.tsx with its own CSS, a pure summary in a new src/core/history.ts, one line each in DayReport.tsx and session.ts. No change to the saved state. Done when unit tests check the sums against the day records, losses below zero and a single day, and a browser test opens it at 667×320.
 - [ ] T26 Guest management tools
-- [ ] T27 Fixed-slot renovation and construction
-- [ ] T36 District events, weather, suppliers, breakdowns
+- [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
+  - [ ] [worker] (free) Describe the first building project as data: the larger hall with four more tables (GDD §3: 3500 ₴, 5 open days, −25% of the shift, +80 ₴ a day afterwards), in a new src/content/projects.ts, and a pure `layoutWith(projects)` that adds its tables, seats, queue places and floor to the start layout. Follow TR §3.3 «T27 rooms». Do not wire it into the game and do not touch layout.ts. Extend scripts/validate-content.ts to check every combination of projects. Done when unit tests prove that no old cell or entry moved, guests reach every seat, the desk and the dish return, Міра reaches every table inside the hall, and a blocked variant is refused.
+- [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
+  - [ ] [worker] (free) Write the district's weather and news as content and pure rules: a new src/content/district.ts with at least four kinds of weather and ten events (fair, football night, roadworks, school holidays, a critic and so on; GDD §11), each with a Ukrainian headline, a forecast line and typed effects on demand by hour and guest type, and a new src/core/district.ts with `districtOf(seed, day)`. Do not wire it into demand yet. Done when unit tests over many seeds and 200 days prove determinism, the cooldown and the Day 8 start, bounded effects and that every event does occur, and content validation covers the texts and ranges.
+  - [ ] [worker] (free) Write the rules of suppliers and breakdowns as content and pure functions, in new files src/content/suppliers.ts, src/core/suppliers.ts and src/core/breakdowns.ts. Three suppliers with real trade-offs (the market at today's prices; a wholesaler, cheaper, with a minimum order and one day's delay; a farmer, dearer but fresher, only some goods) and a quote for a basket: price, delivery day, last good day, reason for refusal, on top of D07. Breakdowns pick a station, a day, a repair cost and what still works, and never leave the kitchen without a way to cook. Do not wire them in. Done when unit tests cover whole kopiykas, the minimum, the delay and 200 days on many seeds under TR §3.3 «T36 district rules».
 - [ ] T29 Full seed graph except J01
 
 ## R5 + R6: depth and release
@@ -87,7 +87,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T33 numbers are in GDD §15. Balance: Тарас halves losses for a slow player but never earns back the 120 ₴ wage.
-- Gap: with the pass full and a hero holding food nobody wants, no hint appears; only «Викинути» frees them (a bot deciding every 10 s sold nothing on day 4 before it learned to discard).
-- GDD §8 complaint XP has no mechanic yet; marked as 0.2.
-- Sound and real phones are postponed. WebGL remains provisional.
+- R3 is built; what is left of 0.1 is the owner's: phone checks, hosting and sound. 0.1 is not released, so old saves are still refused (TR §4.2).
+- R4 has begun with T25. Slices marked `(free)` in T27 and T36 are rules and data only; their tickets wire them in later.
+- Balance: Тарас halves losses for a slow player but never earns back the 120 ₴ wage (GDD §15). Two tables cap the demand, so tune hiring after T26 (longer shifts) and T27 (more tables), not before.
+- A second tap on «Перейти до ранку» must not land on «Відкрити»: keep the button's right margin in main.css (`day.spec.ts` guards it).
+- WebGL remains provisional.

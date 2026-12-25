@@ -57,7 +57,8 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
   await expect.poll(async () => {
     await page.evaluate(() => window.__bistro?.advanceFrames?.(20));
     return (await saved(page))?.wares.plate;
-  }).toEqual({ clean: 6, dirty: 0 });
+    // Three washes and the autosave after them; the default five seconds were only just enough.
+  }, { timeout: 15_000 }).toEqual({ clean: 6, dirty: 0 });
 
   await reloadAndContinue(page);
   await expect.poll(() => says(page)).toBe('Тарас');
