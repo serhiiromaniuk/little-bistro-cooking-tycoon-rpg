@@ -37,6 +37,7 @@ describe('new game state', () => {
       orders: [],
       pass: [],
       cashMinor: 90_000,
+      ledger: { openingMinor: 90_000, entries: [] },
     });
   });
 });

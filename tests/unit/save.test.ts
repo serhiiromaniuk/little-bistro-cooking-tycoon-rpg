@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGameState } from '../../src/core/state';
 import { SaveConflictError, SaveDataError, SaveDatabase } from '../../src/platform/save';
-import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { createSnapshot, readSnapshot, SCHEMA_VERSION } from '../../src/platform/snapshot';
 import v1Save from '../fixtures/save-v1.json';
 
 const name = `save-test-${crypto.randomUUID()}`;
@@ -93,7 +93,7 @@ describe('transactional save slots', () => {
 
   it('does not overwrite unsupported versions, even with a valid fallback', async () => {
     const db = connect();
-    await db.slots.put({ slot: 'primary', value: { schemaVersion: 14 } });
+    await db.slots.put({ slot: 'primary', value: { schemaVersion: SCHEMA_VERSION + 1 } });
     expect(await db.read()).toEqual({ kind: 'unsupported-version' });
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
     expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });

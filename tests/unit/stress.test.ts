@@ -80,6 +80,11 @@ function stockInvariants(state: GameState, supply: number, begun: Record<string,
   }
   const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
   for (const item of food) if (item && item.costMinor !== costOf(item.dishId)) throw Error(`cost: seed ${seed}, tick ${tick}`);
+  const used = state.batches.reduce((sum, b) => sum + (supply - b.count) * b.unitCostMinor, 0);
+  const accounted = food.reduce((sum, item) => sum + (item?.costMinor ?? 0), 0) + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'cogs' || e.kind === 'waste' ? e.amountMinor : 0), 0);
+  if (used !== accounted) throw Error(`stock ledger: seed ${seed}, tick ${tick}`);
+  const cash = state.ledger.openingMinor + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'sale' ? e.amountMinor : ['purchase', 'equipment', 'upkeep'].includes(e.kind) ? -e.amountMinor : 0), 0);
+  if (state.cashMinor !== cash) throw Error(`cash ledger: seed ${seed}, tick ${tick}`);
 }
 
 function invariants(state: GameState, seed: number, tick: number) {

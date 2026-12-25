@@ -40,7 +40,7 @@ function cooking() {
 
 const loaded = { type: 'DISH_LOADED', characterId: 'hero-1', dishId: 'fried-eggs' };
 const taken = (doneness: number, characterId: HeroId = 'hero-1') => ({ type: 'DISH_TAKEN', characterId, dishId: 'fried-eggs', doneness });
-const discarded = { type: 'DISH_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs' };
+const discarded = { type: 'DISH_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs', costMinor: 2400 };
 
 describe('heat stages', () => {
   it.each([

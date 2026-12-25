@@ -1,6 +1,7 @@
 // The stove (TR §3.3, T12). A pan is plain saved data: what is in it and when it went on. Its stage
 // is derived from ticks, so pauses and restores need nothing of their own. Heating reserves nothing.
 // Any recipe's `heat` step happens here (T14).
+import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
 import { firstWanted, nextStep, startFood, startRejection, type StartRejection } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
@@ -20,7 +21,7 @@ export type HeatStage = Heat['stage'];
 export type HeatEvent =
   | { type: 'DISH_LOADED'; characterId: HeroId; dishId: string }
   | { type: 'DISH_TAKEN'; characterId: HeroId; dishId: string; doneness: number }
-  | { type: 'DISH_DISCARDED'; characterId: HeroId; dishId: string };
+  | { type: 'DISH_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number };
 
 export type HeatRejection = StartRejection | 'not-ready' | 'hands-full';
 
@@ -68,7 +69,10 @@ export function useStove(state: GameState, cook: CharacterState): HeatEvent[] {
   state.stations.stove = null;
   const { food } = pan;
   const { dishId } = food;
-  if (doneness === null) return [{ type: 'DISH_DISCARDED', characterId, dishId }];
+  if (doneness === null) {
+    if (food.costMinor) post(state, 'waste', food.costMinor, dishId);
+    return [{ type: 'DISH_DISCARDED', characterId, dishId, costMinor: food.costMinor }];
+  }
   cook.carrying = { ...food, stepsDone: food.stepsDone + 1, doneness };
   return [{ type: 'DISH_TAKEN', characterId, dishId, doneness }];
 }

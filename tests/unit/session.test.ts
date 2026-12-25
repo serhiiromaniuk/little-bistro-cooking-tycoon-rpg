@@ -316,7 +316,7 @@ test('a burnt dish is discarded and the stove can be loaded again', () => {
   session.frame(now);
   session.walkTo('stove');
   while (session.heroes()[0]!.walk) session.frame(now += 100);
-  expect(session.message()).toBe('Яєчня згоріла · викинуто');
+  expect(session.message()).toBe('Яєчню викинуто · −24 ₴');
   expect(session.stoveStage()).toBeNull();
   session.walkTo('stove');
   expect(session.stoveStage()).toBe('heating');
@@ -468,7 +468,7 @@ test('hands and pass actions say what happened, and refusals say why', () => {
   session.walkTo('stove');
   expect(session.rejection()).toBe('Руки зайняті');
   session.discardFood('hero-1');
-  expect([session.message(), session.rejection()]).toEqual(['Страву викинуто', null]);
+  expect([session.message(), session.rejection()]).toEqual(['Яєчню викинуто · −24 ₴', null]);
   expect(saves.at(-1)!.characters[0]!.carrying).toBeNull();
   session.discardFood('hero-1');
   expect(session.rejection()).toBe('У руках нічого немає');
@@ -602,7 +602,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.stoveStage() === 'burnt');
   session.walkTo('stove');
   run(() => session.walking() === '');
-  expect(session.message()).toBe('Тост із сиром згорів · викинуто');
+  expect(session.message()).toBe('Тост із сиром викинуто · −18 ₴');
 });
 
 

@@ -94,13 +94,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const refusal = (reason: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish()!)} ще готується` : refusals[reason];
   const news: Record<string, string> = {
-    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', FOOD_DISCARDED: 'Страву викинуто',
+    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано',
   };
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
     FOOD_PICKED: (id) => `${nameOf(id)} в руках`,
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
-    DISH_DISCARDED: (id) => `${nameOf(id)} ${agree(findDish(id)!, 'згоріла', 'згорів')} · викинуто`,
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
@@ -110,6 +109,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
       else if (isStockout(event)) setMessage('Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
+      else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
+        const name = nameOf(event.dishId);
+        const object = event.dishId === 'fried-eggs' ? 'Яєчню' : name;
+        setMessage(`${object} викинуто · −${event.costMinor / 100} ₴`);
+      }
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }

@@ -1,4 +1,5 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
+import type { Ledger, LedgerKind } from '../core/ledger.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, guestTypes } from '../content/guests.ts';
@@ -12,7 +13,7 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
 /** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -296,7 +297,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -342,6 +343,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     orders: [],
     pass: pass as Food[],
     cashMinor,
+    ledger: { openingMinor: cashMinor, entries: [] },
   };
   if (schemaVersion < 6) {
     if (phase === 'service') {
@@ -369,8 +371,34 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     }
     if (state.guests.some(g => hasOrder(g.phase) && !state.orders.some(o => o.guestId === g.id))) return null;
   }
+  if (schemaVersion >= 14) {
+    const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
+    if (!ledger) return null;
+    state.ledger = ledger;
+  }
   if (schemaVersion < 11) bringIntoUse(state);
   return waresAddUp(state, schemaVersion) ? state : null;
+}
+
+/** Validate the journal and its cash balance before trusting a stored game. */
+function readLedger(value: unknown, day: number, cashMinor: number, unpaid: string[]): Ledger | null {
+  if (!isRecord(value, ['openingMinor', 'entries']) || !isInteger(value.openingMinor, 0) || !Array.isArray(value.entries)) return null;
+  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'cogs', 'waste'];
+  const entries: Ledger['entries'] = [];
+  let cash = value.openingMinor;
+  for (const item of value.entries) {
+    if (!isRecord(item, ['id', 'day', 'kind', 'amountMinor', 'entityId']) || item.day !== day ||
+        typeof item.kind !== 'string' || !kinds.includes(item.kind as LedgerKind) ||
+        !isInteger(item.amountMinor, 0) || typeof item.entityId !== 'string' || !item.entityId ||
+        item.id !== `${day}-${entries.length + 1}`) return null;
+    const kind = item.kind as LedgerKind;
+    if ((kind === 'sale' || kind === 'cogs' || kind === 'upkeep') && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
+    if (kind === 'sale' && unpaid.includes(item.entityId)) return null;
+    cash += (kind === 'sale' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' ? -1 : 0) * item.amountMinor;
+    if (!Number.isSafeInteger(cash) || cash < 0) return null;
+    entries.push({ id: item.id as string, day, kind, amountMinor: item.amountMinor, entityId: item.entityId });
+  }
+  return cash === cashMinor ? { openingMinor: value.openingMinor, entries } : null;
 }
 
 const wareKinds = Object.keys(WARE_SUPPLY) as WareKind[];

@@ -1,6 +1,7 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
 import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
+import type { Ledger } from './ledger.ts';
 import type { Arrival, Guest } from './guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
@@ -106,8 +107,9 @@ export interface GameState {
   orders: Order[];
   /** Food on the pass, oldest first. */
   pass: Food[];
-  /** Grows only when a guest pays; T15 replaces it with the ledger. */
+  /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
+  ledger: Ledger;
 }
 
 export const PASS_PLACES = 3;
@@ -143,6 +145,7 @@ export function createGameState(seed: number): GameState {
     orders: [],
     pass: [],
     cashMinor: START_CASH_MINOR,
+    ledger: { openingMinor: START_CASH_MINOR, entries: [] },
   };
 }
 

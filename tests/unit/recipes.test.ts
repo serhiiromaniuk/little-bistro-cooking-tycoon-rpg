@@ -145,7 +145,7 @@ describe('the counter', () => {
     assemble();
     tick(5);
     expect(send({ type: 'DISCARD_FOOD', characterId: 'hero-1' }).events).toEqual([
-      { type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs' },
+      { type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs', costMinor: 2400 },
       { type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'assemble' },
     ]);
     expect(hero()).toMatchObject({ task: null, carrying: null });
