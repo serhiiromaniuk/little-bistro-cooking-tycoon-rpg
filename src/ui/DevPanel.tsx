@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PerfSummary } from '../platform/perf';
+import { downloadJson } from './exportJson';
 
 const display = (value: number | null | undefined, suffix = '') => value == null ? 'N/A' : `${Number(value.toFixed(2))}${suffix}`;
 
@@ -15,13 +16,7 @@ export function DevPanel() {
   }, [open]);
   function exportJson() {
     const summary = window.__bistro?.perf?.();
-    if (!summary) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'bistro-performance.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (summary) downloadJson(summary, 'bistro-performance.json');
   }
   return <aside className="dev-panel" aria-label="Діагностика">
     <button type="button" onClick={() => setOpen(!open)}>{open ? 'Сховати діагностику' : 'Діагностика'}</button>

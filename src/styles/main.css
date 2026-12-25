@@ -30,3 +30,15 @@ button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
 .dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: 72vh; overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
+
+.harness-start, .run-result { max-width: 44rem; margin: 0 auto; padding: .5rem max(.5rem, env(safe-area-inset-right)) 1rem max(.5rem, env(safe-area-inset-left)); }
+.harness-start h1, .run-result h1 { margin: 0 0 .4rem; font-size: 1.4rem; }
+.harness-group { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.harness-group span { min-width: 5.5rem; font-weight: 700; }
+.harness-group button { flex: 1; min-width: 6rem; min-height: 44px; border: 2px solid #855038; background: #fffaf0; color: #3e3028; }
+.harness-group button[aria-pressed="true"] { background: #855038; color: #fffaf0; }
+.harness-play { width: 100%; }
+.run-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.run-actions button { flex: 1; }
+.run-interrupted { font-weight: 700; color: #9c2a12; }
+.run-result textarea { width: 100%; font: .75rem ui-monospace, monospace; }

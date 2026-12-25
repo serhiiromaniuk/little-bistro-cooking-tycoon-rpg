@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { PerfSampler } from '../platform/perf';
+import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
 import { BistroScene } from './BistroScene';
 import type { RenderProfile } from './profile';
 
 export type RendererKind = 'webgl' | 'canvas';
 
-export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile): Phaser.Game {
+export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, onRunDone?: (report: RunReport) => void): Phaser.Game {
   const game = new Phaser.Game({
     type: renderer === 'canvas' ? Phaser.CANVAS : Phaser.WEBGL,
     parent,
@@ -23,21 +24,44 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
   if (__HARNESS__ && window.__bistro) {
     // Count real draws here: `game.loop.actualFps` counts rAF callbacks even when capped.
     const sampler = new PerfSampler();
-    const input = () => sampler.input(performance.now());
-    game.canvas.addEventListener('pointerdown', input);
-    game.events.on(Phaser.Core.Events.POST_RENDER, () => sampler.draw(performance.now()));
-    window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
-    window.__bistro.perf = () => ({
+    const minutes = runMinutes(location.search);
+    const run = minutes === null ? null : new PerfRun(minutes * 60_000);
+    let started: { at: string; frame: number } | undefined;
+    const details = () => ({
       commit: window.__bistro?.commit ?? 'unknown', renderer: window.__bistro?.renderer ?? null,
       size: `${profile.width}x${profile.height}`, cap: profile.fps,
       scene: new URLSearchParams(location.search).get('scene') === 'stress' ? 'stress' : 'base',
-      userAgent: navigator.userAgent, ...sampler.summary(), draws: sampler.draws, callbacks: game.loop.frame,
+      userAgent: navigator.userAgent,
       liveObjects: game.scene.getScenes(true).reduce((total, scene) => total + scene.children.length, 0),
       textures: Object.keys(game.textures.list).length,
-      tickMs: null, saveMs: null, audioActive: null, activeTasks: null, phase: null, tick: null,
+      tickMs: null, saveMs: null, audioActive: null,
+    });
+    const input = () => {
+      const now = performance.now();
+      sampler.input(now);
+      run?.input(now);
+    };
+    game.canvas.addEventListener('pointerdown', input);
+    const unwatch = watchVisibility(document, window, {
+      hide: () => { sampler.pause(); run?.hide(performance.now()); },
+      show: () => run?.show(performance.now()),
+    });
+    game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+      const now = performance.now();
+      sampler.draw(now);
+      if (!run || run.done) return;
+      started ??= { at: new Date().toISOString(), frame: game.loop.frame };
+      run.draw(now);
+      if (run.done) onRunDone?.({ ...details(), startedAt: started.at, finishedAt: new Date().toISOString(), callbacks: game.loop.frame - started.frame, ...run.result() });
+    });
+    window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
+    window.__bistro.perf = () => ({
+      ...details(), ...sampler.summary(), draws: sampler.draws, callbacks: game.loop.frame,
+      activeTasks: null, phase: null, tick: null,
     });
     game.events.once(Phaser.Core.Events.DESTROY, () => {
       game.canvas.removeEventListener('pointerdown', input);
+      unwatch();
       if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; }
     });
   }

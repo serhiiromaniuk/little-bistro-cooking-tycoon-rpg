@@ -29,6 +29,11 @@ export class PerfSampler {
     if (this.pendingInputs.length === 1800) this.pendingInputs.shift();
     this.pendingInputs.push(time);
   }
+  /** The page is hidden: the time until the next draw is not a frame interval or an input delay. */
+  pause() {
+    this.previous = undefined;
+    this.pendingInputs = [];
+  }
   draw(time: number) {
     this.draws++;
     if (this.previous !== undefined && time >= this.previous) this.intervals.add(time - this.previous);

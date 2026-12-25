@@ -364,6 +364,7 @@ Manifest + service worker precache core shell, fonts, initial sprites/audio, ver
 - **Export.** Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії).
 - **Frame interval.** Вимір rendered frame interval, а не просто `requestAnimationFrame` count.
 - **Input** metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково.
+- **Timed run.** У harness стартовий екран або `?run=<хвилини>` (≤60) записує підсумок за весь прогін і за кожну хвилину без raw frames; час із прихованою сторінкою не є кадром і не входить у тривалість, прогін позначається `interrupted`. Ручні сценарії — [Device_Testing.md](Device_Testing.md).
 - **Normal build.** Dev overlay disabled у normal build; профілювання окремо від thermal run.
 - **Memory** API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
 

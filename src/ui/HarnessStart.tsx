@@ -1,0 +1,47 @@
+import { useState } from 'react';
+import { runMinutes } from '../platform/perfRun';
+import { renderProfile } from '../scene/profile';
+
+/** Each choice is one query parameter, so the game reads the same values as from a typed URL. */
+const groups = [
+  { key: 'renderer', label: 'Рендерер', options: [['webgl', 'WebGL'], ['canvas', 'Canvas']] },
+  { key: 'size', label: 'Розмір', options: [['960x540', '960×540'], ['1280x720', '1280×720']] },
+  { key: 'fps', label: 'Ліміт', options: [['60', '60 FPS'], ['30', '30 FPS']] },
+  { key: 'scene', label: 'Сцена', options: [['base', 'Звичайна · 10'], ['stress', 'Стрес · 20']] },
+  { key: 'run', label: 'Запис', options: [['', 'Без запису'], ['0.2', 'Проба · 12 с'], ['1', '1 хв'], ['10', '10 хв'], ['30', '30 хв']] },
+] as const;
+
+type Settings = Record<(typeof groups)[number]['key'], string>;
+
+function readSettings(search: string): Settings {
+  const query = new URLSearchParams(search);
+  const profile = renderProfile(search);
+  return {
+    renderer: query.get('renderer') === 'canvas' ? 'canvas' : 'webgl',
+    size: `${profile.width}x${profile.height}`,
+    fps: String(profile.fps),
+    scene: query.get('scene') === 'stress' ? 'stress' : 'base',
+    run: String(runMinutes(search) ?? ''),
+  };
+}
+
+export function HarnessStart({ play }: { play: () => void }) {
+  const [settings, setSettings] = useState(() => readSettings(location.search));
+  function start() {
+    const query = new URLSearchParams(location.search);
+    for (const [key, value] of Object.entries(settings)) {
+      if (value) query.set(key, value);
+      else query.delete(key);
+    }
+    history.replaceState(null, '', `?${query}`);
+    play();
+  }
+  return <main className="harness-start">
+    <h1>Little Bistro · тест</h1>
+    {groups.map(({ key, label, options }) => <div key={key} className="harness-group" role="group" aria-label={label}>
+      <span>{label}</span>
+      {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}
+    </div>)}
+    <button className="harness-play" type="button" onClick={start}>Грати</button>
+  </main>;
+}

@@ -13,6 +13,9 @@ test('harness exposes build metadata', async ({ page }) => {
   });
 });
 
-test('production files contain no harness global', () => {
-  expect(filesContaining('dist', '__bistro')).toEqual([]);
+test('production files contain no harness code', () => {
+  // The global, the start screen and the result screen.
+  for (const text of ['__bistro', 'harness-group', 'bistro-run.json']) {
+    expect(filesContaining('dist', text).filter(path => !path.endsWith('.css'))).toEqual([]);
+  }
 });

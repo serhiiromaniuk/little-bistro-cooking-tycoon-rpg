@@ -11,6 +11,7 @@
     "build": "vite build",
     "build:harness": "vite build --mode harness",
     "preview": "vite preview",
+    "preview:phone": "npm run build:harness && vite preview --mode harness --host",
     "typecheck": "tsc --noEmit",
     "validate:content": "node scripts/validate-content.ts",
     "test": "vitest run",

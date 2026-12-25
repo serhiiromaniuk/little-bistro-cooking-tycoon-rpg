@@ -1,7 +1,10 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import type { RunReport } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
 import { DevPanel } from '../ui/DevPanel';
+import { HarnessStart } from '../ui/HarnessStart';
+import { RunResult } from '../ui/RunResult';
 
 let previousDestruction: Promise<void> = Promise.resolve();
 
@@ -15,7 +18,7 @@ export function screenReducer(screen: Screen, action: Action): Screen {
   }
 }
 
-function GameScreen({ leave }: { leave: () => void }) {
+function GameScreen({ leave, finish }: { leave: () => void; finish: (report: RunReport) => void }) {
   const parent = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
@@ -23,7 +26,7 @@ function GameScreen({ leave }: { leave: () => void }) {
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
-      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''));
+      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''), __HARNESS__ ? finish : undefined);
       if (__HARNESS__ && window.__bistro) {
         const current = game;
         current.events.once('ready', () => {
@@ -54,13 +57,18 @@ function GameScreen({ leave }: { leave: () => void }) {
 
 export function App() {
   const [screen, dispatch] = useReducer(screenReducer, 'title');
-  if (screen === 'game') return <GameScreen leave={() => dispatch({ type: 'leave' })} />;
+  const [report, setReport] = useState<RunReport>();
+  const play = () => dispatch({ type: 'play' });
+  const leave = () => dispatch({ type: 'leave' });
+  // A finished timed run leaves the game, which stops rendering, and shows its report.
+  if (screen === 'game') return <GameScreen leave={leave} finish={(done) => { setReport(done); leave(); }} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart play={play} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Сімейне бістро</p>
         <h1>Little Bistro</h1>
-        <button type="button" onClick={() => dispatch({ type: 'play' })}>Грати</button>
+        <button type="button" onClick={play}>Грати</button>
       </div>
     </main>
   );
