@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
+import { advanceGuests } from '../../src/core/guests';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { heatOf } from '../../src/core/heat';
@@ -685,6 +686,17 @@ describe('saved food and cash', () => {
     expect(data).toStrictEqual(serving());
   });
 
+  it('reloads a meal near its end and frees the table on the same tick', () => {
+    const data = serving();
+    data.state.tick = 409;
+    const { state } = accepted(data);
+    advanceGuests(state);
+    expect(state.guests[0]!.phase).toBe('eating');
+    state.tick++;
+    advanceGuests(state);
+    expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null });
+  });
+
   it.each<[string, (state: any) => void]>([
     ['a fourth place on the pass', (state) => { state.pass.push(egg); }],
     ['an empty place on the pass', (state) => { state.pass[0] = null; }],
@@ -694,7 +706,7 @@ describe('saved food and cash', () => {
     ['food with an owner', (state) => { state.pass[0].orderId = 'g1-1'; }],
     ['negative cash', (state) => { state.cashMinor = -1; }],
     ['fractional cash', (state) => { state.cashMinor = 1.5; }],
-    ['a meal that should be over', (state) => { state.tick = 110; }],
+    ['a meal that should be over', (state) => { state.tick = 610; }],
     ['a meal from the future', (state) => { state.guests[0].sinceTick = 51; }],
     ['a timed guest who is not timed', (state) => { state.guests[0].phase = 'waiting-food'; }],
     ['a payer at a table', (state) => { state.guests[1].tableId = 'table-2'; }],
@@ -1156,7 +1168,7 @@ describe('schema 21 split of work', () => {
     };
     go('pass');
     go('table-1');
-    for (let i = 0; i < 200 && state.guests[0]!.phase !== 'paying'; i++) step(state, pause);
+    for (let i = 0; i < 700 && state.guests[0]!.phase !== 'paying'; i++) step(state, pause);
     go('cash-desk');
     expect(state.cashMinor).toBe(97_000);
   });

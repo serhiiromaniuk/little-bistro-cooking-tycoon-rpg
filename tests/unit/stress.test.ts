@@ -263,7 +263,7 @@ it('preserves random sessions across saves without breaking task and station inv
         if (event.type === 'ACTION_SKIPPED' && event.reason === 'no-stock') happened.add('no-stock');
       }
     };
-    for (let tick = 0; tick < 3000; tick++) {
+    for (let tick = 0; tick < 4000; tick++) {
       if (next(10) === 0) {
         const input = forgetful(command(next, uninterrupted), uninterrupted);
         const a = dispatch(uninterrupted, pauseA, input);
@@ -287,7 +287,7 @@ it('preserves random sessions across saves without breaking task and station inv
       invariants(uninterrupted, seed, tick);
       invariants(reloaded, seed, tick);
       // A guest on the way to the hatch is too short a moment to leave to chance.
-      const unseen = !counts.returning && reloaded.guests.some(({ phase, ware }) => phase === 'to-desk' && ware);
+      const unseen = (!counts.returning && reloaded.guests.some(({ phase, ware }) => phase === 'to-desk' && ware)) || (!counts.paying && reloaded.guests.some(({ phase }) => phase === 'paying'));
       if (next(100) === 0 || unseen) {
         const saved = createSnapshot(reloaded, 1, '2026-01-01T00:00:00.000Z');
         const result = readSnapshot(JSON.parse(JSON.stringify(saved)));
@@ -326,7 +326,7 @@ it('preserves random sessions across saves without breaking task and station inv
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
-  expect(performance.now() - start).toBeLessThan(5000);
+  expect(performance.now() - start).toBeLessThan(7000);
   expect(reached.length).toBeGreaterThan(100);
   for (const state of reached) {
     const before = JSON.stringify(state);

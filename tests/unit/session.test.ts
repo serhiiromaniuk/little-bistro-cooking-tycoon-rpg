@@ -568,7 +568,7 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   go('pass');
   go('table-1');
   expect(states()).toEqual(['eating', 'waiting']);
-  run(101);
+  run(401);
   expect(states()).toEqual(['paying', 'waiting']);
   expect(kitchen().tickets[0]!.tableId).toBeNull();
   run(30);

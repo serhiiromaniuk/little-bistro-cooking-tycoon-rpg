@@ -1,5 +1,5 @@
 import { dishes } from '../content/dishes.ts';
-import { EATING_TICKS, guestTypes, type GuestTypeId } from '../content/guests.ts';
+import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
@@ -138,7 +138,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       }
     } else if (guest.phase === 'eating') {
       // Eating costs no patience, and frees the table only when it is over.
-      if (state.tick - guest.sinceTick < EATING_TICKS) continue;
+      if (state.tick - guest.sinceTick < guestTypes.find(type => type.id === guest.type)!.eatingSeconds * 20) continue;
       if (guest.ware && !guest.returnsDishes) {
         events.push(...observe(state, `${guest.type}:leaves`));
         state.tableWares[guest.tableId!] = guest.ware;

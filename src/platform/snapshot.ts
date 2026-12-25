@@ -8,7 +8,7 @@ import { cashDirection, isOnce, type DaySums, type Ledger, type LedgerKind } fro
 import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
-import { EATING_TICKS, factors, guestTypes } from '../content/guests.ts';
+import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findLesson, findScene } from '../content/story.ts';
@@ -315,7 +315,7 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
     if (schemaVersion < since || (seated ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null)) return null;
     // Only eating and waiting at the desk are timed, and a meal that is over has already ended.
     const sinceTick = schemaVersion < 8 ? 0 : item.sinceTick;
-    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - EATING_TICKS + 1) : 0, phase === 'eating' || phase === 'paying' ? tick : 0)) return null;
+    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - guestTypes.find(type => type.id === arrival.type)!.eatingSeconds * 20 + 1) : 0, phase === 'eating' || phase === 'paying' ? tick : 0)) return null;
     // Only a guest who was served has a quality; one served before recipes keeps none.
     const quality = schemaVersion < 9 ? null : item.quality;
     const served = phase === 'eating' || phase === 'to-desk' || phase === 'paying' || phase === 'leaving';

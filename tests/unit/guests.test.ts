@@ -224,3 +224,15 @@ describe('greeting', () => {
   });
 });
 
+
+
+it.each([['student', 400], ['grandma', 600]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
+  const state = service(); state.arrivals = [];
+  state.guests = [{ ...guest('g1-1', 'eating', 800, 'table-1'), type, cell: { x: 9, y: 2 }, sinceTick: 10 }];
+  state.tick = 10 + duration - 1;
+  advanceGuests(state);
+  expect(state.guests[0]).toMatchObject({ phase: 'eating', tableId: 'table-1', patience: 800 });
+  state.tick++;
+  advanceGuests(state);
+  expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null, patience: 800 });
+});

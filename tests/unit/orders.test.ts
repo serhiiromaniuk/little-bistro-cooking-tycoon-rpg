@@ -131,8 +131,8 @@ describe('from the door to the money', () => {
     const patience = guest().patience;
     state = reload(state);
     until(state, () => guest().phase !== 'eating');
-    // The meal takes 100 ticks, costs no patience and keeps the table until it is over.
-    expect(state.tick - served).toBe(100);
+    // The meal takes 400 ticks, costs no patience and keeps the table until it is over.
+    expect(state.tick - served).toBe(400);
     expect(guest()).toMatchObject({ phase: 'to-desk', tableId: null, patience });
     state = reload(state);
     until(state, () => guest().phase === 'paying');
