@@ -23,6 +23,8 @@ async function stub(page: Page, fullscreen: Behaviour, lock: Behaviour) {
       Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, value: fake(fullscreen, () => `fullscreen in ${window.event?.type}`) });
     }
     if (!screen.orientation) Object.defineProperty(screen, 'orientation', { configurable: true, value: {} });
+    // WebKit may collect an orientation object nobody holds, and the fake lock with it.
+    Object.assign(window, { heldOrientation: screen.orientation });
     Object.defineProperty(screen.orientation, 'lock', { configurable: true, value: fake(lock, args => `lock ${args[0]}`) });
   }, { fullscreen, lock });
 }

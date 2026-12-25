@@ -107,17 +107,19 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   await expectPanelClear(page, side, size);
   if (side === 'left') await page.screenshot({ path: test.info().outputPath('task-panel.png') });
 
-  const start = { tick: await page.evaluate(() => window.__bistro!.session!().tick), progress: (await task())!.progress };
+  let strokes = 0;
   await expect.poll(async () => {
     // The work also goes on by itself, so the pad may leave before a tap can land.
-    if (await task()) await pad.tap({ timeout: 1000 }).catch(async (error) => { if (await task()) throw error; });
+    if (await task()) await pad.tap({ timeout: 1000 }).then(() => { strokes += 1; }, async (error) => { if (await task()) throw error; });
     // A stroke never stacks, so the next one waits until this boost is spent.
     await expect.poll(async () => (await task())?.boostTicks ?? 0, { intervals: [20] }).toBe(0);
     return task();
   }, { intervals: [20] }).toBeNull();
   await expect(panel).toHaveCount(0);
-  const passiveTicks = (210 - start.progress) / 3;
-  expect(await page.evaluate(() => window.__bistro!.session!().tick) - start.tick).toBeLessThan(passiveTicks * 0.75);
+  // Every tap was a whole stroke, 6 ticks of 8 units, but for the last two: the end cuts one short,
+  // and one may land just after it. Judged by the work and not by the clock, which runs on while a
+  // busy machine is late with a tap.
+  expect((await heroes(page))[0]!.carrying!.boosted).toBeGreaterThanOrEqual(Math.max(1, strokes - 2) * 6 * 8);
   // None of the taps on the card reached the room.
   expect(await page.evaluate(() => window.__bistro!.selected)).toBe('counter');
   expect((await heroes(page))[0]!.walk).toBeNull();
