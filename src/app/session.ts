@@ -39,7 +39,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let shownCash = state.cashMinor;
   const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
     checkpoints?.tick();
-    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED' || savesNow(type))) checkpoints?.save();
+    if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     dishEvents(events);
     commitPayment(events);
     const stage = stoveStage();
@@ -83,7 +83,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
     'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
-    'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
+    'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
   };
@@ -101,17 +101,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
+  const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
+      else if (isStockout(event)) setMessage('Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
   };
   /** Food and order changes are saved at once. Payment has its own critical commit. */
-  const savesNow = (type: string) => type.startsWith('DISH_') || type.startsWith('FOOD_')
-    || type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED';
+  const savesNow = (event: DomainEvent | StepEvent) => event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
+    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event);
   const showCash = (cashMinor: number) => {
     if (cashMinor <= shownCash) return;
     setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
@@ -216,7 +218,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       dishEvents(result.events);
       previousStage = stoveStage();
-      if (result.events.some((event) => savesNow(event.type))) checkpoints?.save();
+      if (result.events.some(savesNow)) checkpoints?.save();
       commitPayment(result.events);
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;

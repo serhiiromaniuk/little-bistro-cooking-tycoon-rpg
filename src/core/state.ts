@@ -65,6 +65,8 @@ export interface Food {
   doneness: number | null;
   /** Tick at which the last step finished; null until then. */
   platedTick: number | null;
+  /** What its ingredients cost when they left the stock. */
+  costMinor: number;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */

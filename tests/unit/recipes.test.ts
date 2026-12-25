@@ -231,7 +231,7 @@ describe('the choice of a guest', () => {
     const state = createGameState(3);
     const counts: Record<string, number> = {};
     for (let i = 0; i < 1000; i++) {
-      const { id } = chooseDish(state, { type, budgetMinor: 9500 });
+      const { id } = chooseDish(state, { type, budgetMinor: 9500 })!;
       counts[id] = (counts[id] ?? 0) + 1;
     }
     const likes = (id: string) => findDish(id)!.tags.some(tag => (liked[type] as readonly string[]).includes(tag));

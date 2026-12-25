@@ -2,7 +2,7 @@
 // is derived from ticks, so pauses and restores need nothing of their own. Heating reserves nothing.
 // Any recipe's `heat` step happens here (T14).
 import { findDish } from '../content/dishes.ts';
-import { firstWanted, newFood, nextStep } from './recipes.ts';
+import { firstWanted, nextStep, startFood, startRejection, type StartRejection } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
 
 /** Layout entry of the stove; a walk to it is the order to use it. */
@@ -22,7 +22,7 @@ export type HeatEvent =
   | { type: 'DISH_TAKEN'; characterId: HeroId; dishId: string; doneness: number }
   | { type: 'DISH_DISCARDED'; characterId: HeroId; dishId: string };
 
-export type HeatRejection = 'not-ready' | 'nothing-to-cook' | 'hands-full';
+export type HeatRejection = StartRejection | 'not-ready' | 'hands-full';
 
 /** The stage of a pan at a tick. */
 export function heatOf({ food, startTick }: Pan, tick: number): Heat {
@@ -41,7 +41,7 @@ const holdsRaw = ({ carrying }: CharacterState) => carrying !== null && nextStep
 /** Why a hero can do nothing at the stove now, or null. */
 export function stoveRejection(state: GameState, cook: CharacterState): HeatRejection | null {
   const pan = state.stations.stove;
-  if (!pan) return holdsRaw(cook) || firstWanted(state, 'heat') ? null : 'nothing-to-cook';
+  if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
   const { stage } = heatOf(pan, state.tick);
   if (stage === 'heating') return 'not-ready';
   return stage !== 'burnt' && cook.carrying ? 'hands-full' : null;
@@ -60,7 +60,7 @@ export function useStove(state: GameState, cook: CharacterState): HeatEvent[] {
     if (holdsRaw(cook)) {
       food = cook.carrying!;
       cook.carrying = null;
-    } else food = newFood(firstWanted(state, 'heat')!);
+    } else food = startFood(state, firstWanted(state, 'heat')!);
     state.stations.stove = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }

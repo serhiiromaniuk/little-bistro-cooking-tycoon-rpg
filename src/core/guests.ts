@@ -23,7 +23,7 @@ export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
-  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' };
+  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' };
 
 /** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
 export function fullPatience(type: GuestTypeId, day: number): number {
@@ -57,7 +57,7 @@ function walk(guest: Guest): boolean {
   }
   return guest.path.length === 0;
 }
-export function leave(guest: Guest, reason: 'queue' | 'service' | 'food' | 'refused' | 'paid', events: GuestEvent[]): void {
+export function leave(guest: Guest, reason: 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout', events: GuestEvent[]): void {
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;

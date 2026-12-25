@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { dishes, findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { findOperation } from '../../src/content/operations';
 import { step, type StepEvent } from '../../src/core/clock';
@@ -8,6 +9,7 @@ import { isPlated, nextStep } from '../../src/core/recipes';
 import { createGameState, WARE_SUPPLY, type GameState, type HeroId } from '../../src/core/state';
 import { waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { costOf } from './waiting';
 
 const heroes: HeroId[] = ['hero-1', 'hero-2'];
 const targets = startLayout.entries.map(({ id }) => id);
@@ -59,6 +61,27 @@ function command(next: (limit: number) => number, state: GameState): Command {
   }
 }
 
+/** Portions begun: each must have taken its ingredients, and nothing else may take any. */
+function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, number>) {
+  for (const event of events) {
+    // Assembly is a first step; so is loading a dish that starts on the stove.
+    if (event.type === 'DISH_ASSEMBLED' || (event.type === 'DISH_LOADED' && findDish(event.dishId)!.steps[0] === 'heat')) {
+      begun[event.dishId] = (begun[event.dishId] ?? 0) + 1;
+    }
+  }
+}
+
+function stockInvariants(state: GameState, supply: number, begun: Record<string, number>, seed: number, tick: number) {
+  for (const dish of dishes) {
+    for (const ingredientId of dish.ingredients) {
+      const count = state.batches.reduce((sum, batch) => batch.ingredientId === ingredientId ? sum + batch.count : sum, 0);
+      if (count < 0 || count !== supply - (begun[dish.id] ?? 0)) throw Error(`${ingredientId}: seed ${seed}, tick ${tick}`);
+    }
+  }
+  const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
+  for (const item of food) if (item && item.costMinor !== costOf(item.dishId)) throw Error(`cost: seed ${seed}, tick ${tick}`);
+}
+
 function invariants(state: GameState, seed: number, tick: number) {
   let manual = 0;
   const owners = new Set<string>();
@@ -96,6 +119,10 @@ it('preserves random sessions across saves without breaking task and station inv
     const next = random(seed);
     const uninterrupted = createGameState(seed);
     let reloaded = createGameState(seed);
+    // Every other day is short of stock, so that it runs out.
+    const supply = seed % 2 ? 6 : 1;
+    for (const batch of [...uninterrupted.batches, ...reloaded.batches]) batch.count = supply;
+    const begun: Record<string, number> = {};
     const pauseA = createPauseController();
     const pauseB = createPauseController();
     const pending = new Set<HeroId>();
@@ -107,6 +134,8 @@ it('preserves random sessions across saves without breaking task and station inv
         if (event.type === 'TASK_CANCELLED') pending.delete(event.characterId);
         if (event.type === 'TASK_COMPLETED' && !pending.delete(event.characterId)) throw Error(`repeated completion: seed ${seed}, tick ${tick}`);
         if (event.type === 'ORDER_PAID') paid += event.priceMinor;
+        if (event.type === 'GUEST_LEFT' && event.reason === 'stockout') happened.add('stockout');
+        if (event.type === 'ACTION_SKIPPED' && event.reason === 'no-stock') happened.add('no-stock');
       }
     };
     for (let tick = 0; tick < 3000; tick++) {
@@ -116,7 +145,9 @@ it('preserves random sessions across saves without breaking task and station inv
         const b = dispatch(reloaded, pauseB, input);
         if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`command mismatch: seed ${seed}, tick ${tick}`);
         if (a.accepted && a.changed) accepted.add(input.type);
+        if (!a.accepted && a.reason === 'no-stock') happened.add('no-stock');
         observe(a.events, tick);
+        portions(a.events, begun);
       }
       const eventsA: StepEvent[] = [];
       const eventsB: StepEvent[] = [];
@@ -124,6 +155,9 @@ it('preserves random sessions across saves without breaking task and station inv
       const advancedB = step(reloaded, pauseB, eventsB);
       if (advancedA !== advancedB || JSON.stringify(eventsA) !== JSON.stringify(eventsB)) throw Error(`step mismatch: seed ${seed}, tick ${tick}`);
       observe(eventsA, tick);
+      portions(eventsA, begun);
+      stockInvariants(uninterrupted, supply, begun, seed, tick);
+      stockInvariants(reloaded, supply, begun, seed, tick);
       invariants(uninterrupted, seed, tick);
       invariants(reloaded, seed, tick);
       if (next(100) === 0) {
@@ -155,7 +189,7 @@ it('preserves random sessions across saves without breaking task and station inv
   expect([...happened].sort()).toEqual([
     'ACTION_SKIPPED', 'CHARACTER_SELECTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
     'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
-    'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED',
+    'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(performance.now() - start).toBeLessThan(5000);

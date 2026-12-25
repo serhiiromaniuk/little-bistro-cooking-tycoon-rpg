@@ -2,20 +2,31 @@
 import { findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { chooseDish, newFood } from '../../src/core/recipes';
+import { consumeIngredients, startingBatches } from '../../src/core/stock';
 import type { Food, GameState, Pan } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import { waresInUse } from '../../src/core/wares';
 
+/** What one portion costs from a full Day 1 stock. */
+export function costOf(dishId: string): number {
+  return consumeIngredients(startingBatches(), findDish(dishId)!.ingredients)!;
+}
+
+/** A portion just started. */
+export function raw(dishId = 'fried-eggs'): Food {
+  return newFood(dishId, costOf(dishId));
+}
+
 /** Eggs off the stove, still to be plated. */
 export function cooked(doneness = 100): Food {
-  return { ...newFood('fried-eggs'), stepsDone: 1, doneness };
+  return { ...raw(), stepsDone: 1, doneness };
 }
 
 /** A dish ready to serve, assembled and plated passively at tick 0. */
 export function plated(doneness = 100, dishId = 'fried-eggs'): Food {
   const { steps } = findDish(dishId)!;
   const worked = 210 * steps.filter(step => step !== 'heat').length;
-  return { ...newFood(dishId), stepsDone: steps.length, worked, doneness, platedTick: 0 };
+  return { ...raw(dishId), stepsDone: steps.length, worked, doneness, platedTick: 0 };
 }
 
 /** Takes the wares of the food a test put into play out of the clean ones. */
@@ -28,7 +39,7 @@ export function takeWares(state: GameState): GameState {
 
 /** A pan that went on at that tick. */
 export function pan(startTick: number, dishId = 'fried-eggs'): Pan {
-  return { food: newFood(dishId), startTick };
+  return { food: raw(dishId), startTick };
 }
 
 export function awaitEggs(state: GameState, count = 1): GameState {
@@ -44,6 +55,6 @@ export function awaitEggs(state: GameState, count = 1): GameState {
 /** Sets the generator so that this guest's next order is that dish. */
 export function wantDish(state: GameState, guest: Guest, dishId: string): void {
   let rngState = 0;
-  while (chooseDish({ ...state, rngState }, guest).id !== dishId) rngState += 1;
+  while (chooseDish({ ...state, rngState }, guest)!.id !== dishId) rngState += 1;
   state.rngState = rngState;
 }

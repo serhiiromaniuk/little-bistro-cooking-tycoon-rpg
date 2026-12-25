@@ -1,6 +1,6 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { ingredients } from '../content/ingredients.ts';
-import { startingBatches, type Batch } from '../core/stock.ts';
+import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, guestTypes } from '../content/guests.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
@@ -11,8 +11,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 12;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 13;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -134,8 +134,12 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
 /** Steps done after the heat include it; the others were counter work. */
 const counterSteps = ({ steps }: Dish, stepsDone: number) => steps.slice(0, stepsDone).filter(step => step !== 'heat').length;
 
-function readFood(value: unknown, tick: number): Food | null {
-  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick'])) return null;
+function readFood(value: unknown, tick: number, schemaVersion: number): Food | null {
+  const keys = ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick'] as const;
+  if (!isRecord(value, schemaVersion < 13 ? keys : [...keys, 'costMinor'])) return null;
+  // Older food took nothing from the stock, so it cost nothing.
+  const costMinor = schemaVersion < 13 ? 0 : value.costMinor;
+  if (!isInteger(costMinor, 0)) return null;
   const { dishId, stepsDone, boosted, worked, doneness, platedTick } = value;
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
   if (!dish || !isInteger(stepsDone, 0, dish.steps.length) || !isInteger(worked, 0) || !isInteger(boosted, 0, worked)) return null;
@@ -143,7 +147,7 @@ function readFood(value: unknown, tick: number): Food | null {
   const heated = stepsDone > dish.steps.indexOf('heat');
   if (heated ? !isInteger(doneness, 40, 100) : doneness !== null) return null;
   if (stepsDone === dish.steps.length ? !isInteger(platedTick, 0, tick) : platedTick !== null) return null;
-  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null };
+  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor };
 }
 
 /**
@@ -155,7 +159,7 @@ function upgradeFood(value: unknown, place: 'hands' | 'pass', tick: number): Foo
   const dish = typeof value.dishId === 'string' ? findDish(value.dishId) : undefined;
   if (!dish || !isInteger(value.doneness, 40, 100)) return null;
   const stepsDone = place === 'pass' ? dish.steps.length : dish.steps.indexOf('heat') + 1;
-  return { ...newFood(dish.id), stepsDone, worked: counterSteps(dish, stepsDone) * findOperation(ASSEMBLE_ID)!.work,
+  return { ...newFood(dish.id, 0), stepsDone, worked: counterSteps(dish, stepsDone) * findOperation(ASSEMBLE_ID)!.work,
     doneness: value.doneness, platedTick: place === 'pass' ? tick : null };
 }
 
@@ -174,7 +178,7 @@ function readHero(value: unknown, schemaVersion: number, tick: number): Characte
   if (value.walk !== null && !walk) return null;
   let carrying: Food | null = null;
   if (schemaVersion >= 8 && value.carrying !== null) {
-    carrying = schemaVersion < 9 ? upgradeFood(value.carrying, 'hands', tick) : readFood(value.carrying, tick);
+    carrying = schemaVersion < 9 ? upgradeFood(value.carrying, 'hands', tick) : readFood(value.carrying, tick, schemaVersion);
     // Nobody can hold what no step has been done to.
     if (!carrying || carrying.stepsDone === 0) return null;
   }
@@ -205,8 +209,8 @@ function readStations(value: unknown, tick: number, schemaVersion: number): Stat
   if (!isRecord(value.stove, [schemaVersion < 9 ? 'dishId' : 'food', 'startTick'])) return null;
   const pan = value.stove as Record<string, unknown>;
   let food: Food | null = null;
-  if (schemaVersion >= 9) food = readFood(pan.food, tick);
-  else if (typeof pan.dishId === 'string' && findDish(pan.dishId)?.steps[0] === 'heat') food = newFood(pan.dishId);
+  if (schemaVersion >= 9) food = readFood(pan.food, tick, schemaVersion);
+  else if (typeof pan.dishId === 'string' && findDish(pan.dishId)?.steps[0] === 'heat') food = newFood(pan.dishId, 0);
   return food && nextStep(food) === 'heat' && isInteger(pan.startTick, 0, tick) ? { stove: { food, startTick: pan.startTick } } : null;
 }
 
@@ -306,7 +310,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
   const stations = schemaVersion < 5 ? { stove: null } : readStations(value.stations, tick, schemaVersion);
   if (!stations) return null;
-  const readPassed = (item: unknown) => schemaVersion < 9 ? upgradeFood(item, 'pass', tick) : readFood(item, tick);
+  const readPassed = (item: unknown) => schemaVersion < 9 ? upgradeFood(item, 'pass', tick) : readFood(item, tick, schemaVersion);
   const pass: (Food | null)[] | null = schemaVersion < 8 ? [] : Array.isArray(value.pass) && value.pass.length <= PASS_PLACES ? Array.from(value.pass, readPassed) : null;
   const cashMinor = schemaVersion < 8 ? START_CASH_MINOR : value.cashMinor;
   // Only plated food goes on the pass.
@@ -316,6 +320,9 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!wares || !tableWares) return null;
   const batches = schemaVersion < 12 ? startingBatches() : readBatches(value.batches);
   if (!batches) return null;
+  // The counter takes the ingredients only when it finishes, so they must still be there.
+  if (heroes.some(({ task, carrying }) => task?.operationId === ASSEMBLE_ID && task.stage === 'working' && !carrying
+    && !hasIngredients(batches, findDish(task.dishId!)!.ingredients))) return null;
   const state: GameState = {
     seed,
     rngState,

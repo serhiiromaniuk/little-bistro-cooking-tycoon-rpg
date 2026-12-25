@@ -582,7 +582,7 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
   const state = createGameState(1);
   state.tableWares['table-1'] = 'plate';
   state.wares.plate = { clean: 0, dirty: 5 };
-  state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 1, boosted: 0, worked: 0, doneness: 100, platedTick: null };
+  state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 1, boosted: 0, worked: 0, doneness: 100, platedTick: null, costMinor: 2400 };
   const session = createSession(() => {}, { state });
   let now = 0;
   session.frame(now);
@@ -599,4 +599,23 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
   // A clean table takes a plain walk.
   session.walkTo('table-2');
   expect(session.heroes()[0]!).toMatchObject({ task: null, walk: { targetId: 'table-2' } });
+});
+
+test('says when the kitchen is out of stock, and when a guest leaves over it', () => {
+  const state = awaitEggs(createGameState(1));
+  for (const batch of state.batches) batch.count = 0;
+  Object.assign(state, { phase: 'service' });
+  const session = createSession(() => {}, { state });
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Немає продуктів');
+
+  state.orders = [];
+  Object.assign(state.guests[0]!, { phase: 'ordering' });
+  state.characters[0]!.cell = { x: 9, y: 1 };
+  const next = createSession(() => {}, { state });
+  let now = 0;
+  next.frame(now);
+  next.walkTo('table-1');
+  while (next.walking()) next.frame(now += 100);
+  expect(next.message()).toBe('Немає продуктів · гість пішов');
 });

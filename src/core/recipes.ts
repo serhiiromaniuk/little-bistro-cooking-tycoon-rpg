@@ -3,6 +3,7 @@
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { uncoveredOrders } from './orders.ts';
+import { consumeIngredients, hasIngredients } from './stock.ts';
 import { drawInt } from './rng.ts';
 import { wareOf } from './wares.ts';
 import type { CharacterState, Food, GameState, HeroId, TaskState } from './state.ts';
@@ -19,7 +20,9 @@ const FRESHNESS_FLOOR = 40;
 
 export type RecipeEvent = { type: 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
 
-export type AssembleRejection = 'nothing-to-cook' | 'needs-heat' | 'hands-full' | 'no-ware';
+export type StartRejection = 'nothing-to-cook' | 'no-stock';
+
+export type AssembleRejection = StartRejection | 'needs-heat' | 'hands-full' | 'no-ware';
 
 /** The step this food needs next, or null once it is plated. */
 export function nextStep({ dishId, stepsDone }: Food): Step | null {
@@ -30,18 +33,33 @@ export function isPlated(food: Food): boolean {
   return nextStep(food) === null;
 }
 
-export function newFood(dishId: string): Food {
-  return { dishId, stepsDone: 0, boosted: 0, worked: 0, doneness: null, platedTick: null };
+export function newFood(dishId: string, costMinor: number): Food {
+  return { dishId, stepsDone: 0, boosted: 0, worked: 0, doneness: null, platedTick: null, costMinor };
 }
 
-/** The dish of the first uncovered order whose recipe begins with this step. */
+/** A new portion: its ingredients leave the stock and their cost goes with it. Only when in stock. */
+export function startFood(state: GameState, dishId: string): Food {
+  return newFood(dishId, consumeIngredients(state.batches, findDish(dishId)!.ingredients)!);
+}
+
+/** The dishes of the uncovered orders whose recipe begins with this step, in priority order. */
+const wanted = (state: GameState, step: Step) =>
+  uncoveredOrders(state).map(({ dishId }) => findDish(dishId)!).filter(({ steps }) => steps[0] === step);
+
+/** The dish of the first such order that the stock can still make. */
 export function firstWanted(state: GameState, step: Step): string | undefined {
-  return uncoveredOrders(state).find(({ dishId }) => findDish(dishId)!.steps[0] === step)?.dishId;
+  return wanted(state, step).find(({ ingredients }) => hasIngredients(state.batches, ingredients))?.id;
+}
+
+/** Why no new dish can begin with this step now, or null. */
+export function startRejection(state: GameState, step: Step): StartRejection | null {
+  if (firstWanted(state, step)) return null;
+  return wanted(state, step).length ? 'no-stock' : 'nothing-to-cook';
 }
 
 /** Why the counter has nothing for this hero to do, or null. */
 export function assembleRejection(state: GameState, hero: CharacterState): AssembleRejection | null {
-  if (!hero.carrying) return firstWanted(state, 'assemble') ? null : 'nothing-to-cook';
+  if (!hero.carrying) return startRejection(state, 'assemble');
   const step = nextStep(hero.carrying);
   if (step === 'heat') return 'needs-heat';
   if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return 'no-ware';
@@ -55,7 +73,7 @@ export function assembleDish(state: GameState, hero: CharacterState): string {
 
 /** The finished work: the food in hands gets its next step, or a new one lands there. */
 export function finishAssemble(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
-  const food = hero.carrying ??= newFood(task.dishId!);
+  const food = hero.carrying ??= startFood(state, task.dishId!);
   food.stepsDone += 1;
   food.worked += work;
   food.boosted += task.boosted;
@@ -68,11 +86,12 @@ export function finishAssemble(state: GameState, hero: CharacterState, task: Tas
   return { type: done ? 'DISH_PLATED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
 }
 
-/** One dish the guest can afford, a liked one more likely. */
-export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetMinor: number }): Dish {
+/** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */
+export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetMinor: number }, canMake: (dish: Dish) => boolean = () => true): Dish | undefined {
   const likes: readonly string[] = guestTypes.find(({ id }) => id === guest.type)!.likes;
-  const menu = dishes.filter(({ priceMinor }) => priceMinor <= guest.budgetMinor)
+  const menu = dishes.filter(dish => dish.priceMinor <= guest.budgetMinor && canMake(dish))
     .map(dish => ({ dish, weight: dish.tags.some(tag => likes.includes(tag)) ? LIKED_WEIGHT : 1 }));
+  if (!menu.length) return undefined;
   let roll = drawInt(state, menu.reduce((sum, { weight }) => sum + weight, 0));
   return menu.find(({ weight }) => (roll -= weight) < 0)!.dish;
 }

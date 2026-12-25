@@ -1,10 +1,13 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
+import { findDish, type Dish } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
 import { leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
+import { hasIngredients } from './stock.ts';
+import type { IngredientId } from '../content/ingredients.ts';
 import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
 
 export const PASS_ID = 'pass';
@@ -34,10 +37,12 @@ const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => 
 type Cover = 'cooking' | 'ready' | 'pass';
 
 /**
- * The orders still waited for, in priority order, each with the food that stands for it, if any.
- * Food is matched greedily, the furthest along first. Burnt food is none.
+ * The orders still waited for, in priority order, each with the food that stands for it, if any,
+ * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
+ * food is none. A dish being assembled stands for an order only `withTasks`: it has taken nothing
+ * from the stock yet.
  */
-function coverage(state: GameState): Map<Order, Cover | null> {
+function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Cover | null>; spare: string[] } {
   const pan = state.stations.stove;
   const stage = pan && heatOf(pan, state.tick).stage;
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
@@ -48,17 +53,32 @@ function coverage(state: GameState): Map<Order, Cover | null> {
     // Assembled and still to be heated, or being assembled now.
     ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const }] : []),
     ...state.characters.flatMap(({ carrying, task }) =>
-      !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const }] : []),
+      withTasks && !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const }] : []),
   ];
-  return new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
+  const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
     return [order, found < 0 ? null : food.splice(found, 1)[0]!.at];
   }));
+  return { covers, spare: food.map(({ dishId }) => dishId) };
 }
+
+const uncovered = (covers: Map<Order, Cover | null>) => [...covers].flatMap(([order, cover]) => cover ? [] : [order]);
 
 /** The orders, in priority order, for which no food exists yet. */
 export function uncoveredOrders(state: GameState): Order[] {
-  return [...coverage(state)].flatMap(([order, cover]) => cover ? [] : [order]);
+  return uncovered(coverage(state, true).covers);
+}
+
+/** The stock that the orders with no food yet will take (TR §3.3 «T14 stock»). Never stored. */
+export function reservedIngredients(state: GameState): IngredientId[] {
+  return uncovered(coverage(state, false).covers).flatMap(({ dishId }) => findDish(dishId)!.ingredients);
+}
+
+/** Whether one more order of this dish could be served: from spare food, or from unreserved stock. */
+function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
+  if (coverage(state, false).spare.includes(id)) return true;
+  const reserved = reservedIngredients(state).filter(item => ingredients.includes(item));
+  return hasIngredients(state.batches, [...reserved, ...ingredients]);
 }
 
 export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
@@ -68,7 +88,7 @@ export interface Ticket { id: string; dishId: string; priceMinor: number; tableI
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
-  const covers = coverage(state);
+  const { covers } = coverage(state, true);
   return state.orders.map(order => {
     const guest = state.guests.find(g => g.id === order.guestId)!;
     const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order) ?? 'waiting'
@@ -96,13 +116,18 @@ export function useTarget(state: GameState, hero: CharacterState, targetId: stri
   return useTable(state, hero, targetId);
 }
 
-function useTable(state: GameState, hero: CharacterState, targetId: string): OrderEvent[] {
+function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent)[] {
   // Arriving to clear the table is not a tap on it.
   if (hero.task?.targetId === targetId) return [];
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
-    const dish = chooseDish(state, guest);
+    const dish = chooseDish(state, guest, found => canOrder(state, found));
+    if (!dish) {
+      const events: GuestEvent[] = [];
+      leave(guest, 'stockout', events);
+      return events;
+    }
     const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
     state.orders.push(order);
     guest.phase = 'waiting-food';
