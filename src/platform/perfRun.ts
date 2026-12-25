@@ -108,12 +108,16 @@ export class PerfRun {
       this.current = new Stats();
     }
   }
+  /** Discard the interval across a pause without marking the page hidden. */
+  pause() {
+    this.previous = undefined;
+    this.pending = [];
+  }
   hide(time: number) {
     if (this.done || this.hiddenAt !== undefined) return;
     this.hiddenAt = time;
     this.hiddenCount++;
-    this.previous = undefined;
-    this.pending = [];
+    this.pause();
   }
   show(time: number) {
     if (this.hiddenAt === undefined) return;

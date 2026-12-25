@@ -78,3 +78,16 @@ describe('timed run', () => {
     expect(total).toMatchObject({ frames: 0, averageFps: null, frameP50Ms: null, frameMaxMs: null, slowFrameShare: null });
   });
 });
+
+it('a portrait pause does not count the gap as a frame or a hidden page', () => {
+  const run = new PerfRun(1000);
+  run.draw(0);
+  run.draw(20);
+  run.pause();
+  run.draw(5000);
+  run.draw(5020);
+  const result = run.result();
+  expect(result.total.frameMaxMs).toBe(20);
+  expect(result.total.frames).toBe(2);
+  expect(result.hiddenCount).toBe(0);
+});

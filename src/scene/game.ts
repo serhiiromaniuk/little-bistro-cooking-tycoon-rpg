@@ -42,6 +42,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
       run?.input(now);
     };
     game.canvas.addEventListener('pointerdown', input);
+    game.events.on('viewport-sleep', () => { sampler.pause(); run?.pause(); });
     const unwatch = watchVisibility(document, window, {
       hide: () => { sampler.pause(); run?.hide(performance.now()); },
       show: () => run?.show(performance.now()),

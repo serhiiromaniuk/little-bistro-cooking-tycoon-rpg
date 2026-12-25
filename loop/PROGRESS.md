@@ -21,7 +21,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T31 Hardware test harness
   - [x] [worker] Add a timed run to the harness and the owner's phone guide. `?run=10` records that many minutes: whole-run totals plus one summary per minute (bounded, no raw frames kept), a count of times the page was hidden, then a result screen with «Export JSON» and a copy button; a hidden page marks the run as interrupted instead of counting the gap as a frame. A harness start screen offers renderer, size, cap, scene and duration as large buttons, so no URL typing on a phone. Script `preview:phone` builds the harness and serves it on the LAN (`--host`). Guide in Ukrainian with the exact steps for iPhone Safari and Pixel Chrome, the TR §6.3 protocol, the 5 min hidden test, 20 lock cycles, and the evidence template, every result left empty. Link it from README.md. Files: src/platform/perfRun.ts, src/ui/HarnessStart.tsx, docs/Device_Testing.md, tests/. Done when: E2E finishes a short run started by taps and exports it, and a unit test shows a hidden gap is not recorded as a slow frame.
 - [ ] T08 Mobile shell
-  - [ ] [worker] Make the shell fit phones (TR §5.1): `viewport-fit=cover`, `100dvh` with fallback, safe-area insets around the HUD and panels, `touch-action: none` only on the game area, no page scroll or bounce in the game. Resize and rotation re-fit the existing game without recreating it. In portrait a rotate hint covers the game, blocks taps and sleeps the Phaser loop; T09 later moves this into the pause controller. Files: index.html, src/styles/, src/platform/viewport.ts, src/ui/RotateHint.tsx, tests/e2e/viewport.spec.ts. Done when: E2E at 667x320, 844x390, 926x428 and 915x412, with simulated insets on the left and on the right, finds every HUD control fully visible, at least 44 px and not overlapping; tapping a station still hits it after rotating to portrait and back; draws stop in portrait.
+  - [x] [worker] Make the shell fit phones (TR §5.1): `viewport-fit=cover`, `100dvh` with fallback, safe-area insets around the HUD and panels, `touch-action: none` only on the game area, no page scroll or bounce in the game. Resize and rotation re-fit the existing game without recreating it. In portrait a rotate hint covers the game, blocks taps and sleeps the Phaser loop; T09 later moves this into the pause controller. Files: index.html, src/styles/, src/platform/viewport.ts, src/ui/RotateHint.tsx, tests/e2e/viewport.spec.ts. Done when: E2E at 667x320, 844x390, 926x428 and 915x412, with simulated insets on the left and on the right, finds every HUD control fully visible, at least 44 px and not overlapping; tapping a station still hits it after rotating to portrait and back; draws stop in portrait.
   - [ ] [worker] Add fullscreen on start: «Грати» calls `requestFullscreen` inside the tap when supported, then tries `screen.orientation.lock('landscape')`; both promises are handled and the game starts at once without waiting for them. If either is missing or rejected, the game runs in the visible area with one short dismissible note that suggests the Home Screen (texts in Ukrainian, no install promise). Leaving fullscreen never leaves a stuck overlay. Files: src/platform/fullscreen.ts, src/ui/, tests/unit/, tests/e2e/fullscreen.spec.ts. Done when: tests cover API missing, sync throw, rejected promise and success, and in each case the game screen accepts a station tap.
 - [ ] T05 Minimal core
 - [ ] T09 Lifecycle controller wiring
@@ -71,6 +71,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T04: run the preview on iPhone 14 Plus and Pixel 10 Pro, then confirm the renderer.
 - T03: on both phones, check with the dev panel that real draws stay near 60 and 30 (see TR §6.1, 60 Hz note).
 - T31: follow `docs/Device_Testing.md` on both phones (profile runs, 30 min run, 5 min hidden, 20 lock cycles) and fill in the empty results; this also covers the T03 and T04 checks.
+- T08: check safe areas, rotation, touch and browser chrome on both phones; no physical device test has been run.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -79,8 +80,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Harness title screen is `src/ui/HarnessStart.tsx`; its choices become query parameters on «Грати».
-- Timed run: `src/platform/perfRun.ts` (0.1 ms histograms), wired in `src/scene/game.ts`; `src/ui/RunResult.tsx` shows it.
-- Hidden pages are excluded from both samplers; T09's pause controller should reuse or replace `watchVisibility`.
-- `npm run preview:phone` + `docs/Device_Testing.md`: no device run has happened; renderer stays provisional.
-- Sound is postponed.
+- T08 viewport handling is temporary in `src/platform/viewport.ts`; T09 should fold its sleep/wake into lifecycle pause reasons.
+- Portrait sleep clears pending performance intervals; T09 should coordinate pause reasons with the samplers.
+- Fullscreen and orientation-lock fallback are the next T08 slice.
+- Phone testing remains deferred; renderer selection stays provisional. Sound is postponed.

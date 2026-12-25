@@ -1,4 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { watchGameViewport } from '../platform/viewport';
+import { RotateHint } from '../ui/RotateHint';
 import type { RunReport } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
@@ -20,13 +22,17 @@ export function screenReducer(screen: Screen, action: Action): Screen {
 
 function GameScreen({ leave, finish }: { leave: () => void; finish: (report: RunReport) => void }) {
   const parent = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLElement>(null);
+  const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   useEffect(() => {
     let cancelled = false;
     let game: import('phaser').Game | undefined;
+    let unwatch: (() => void) | undefined;
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
       game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''), __HARNESS__ ? finish : undefined);
+      if (shell.current) unwatch = watchGameViewport(shell.current, game, setPortrait);
       if (__HARNESS__ && window.__bistro) {
         const current = game;
         current.events.once('ready', () => {
@@ -37,6 +43,7 @@ function GameScreen({ leave, finish }: { leave: () => void; finish: (report: Run
     });
     return () => {
       cancelled = true;
+      unwatch?.();
       if (game) {
         const current = game;
         previousDestruction = new Promise<void>((resolve) => {
@@ -52,7 +59,7 @@ function GameScreen({ leave, finish }: { leave: () => void; finish: (report: Run
       }
     };
   }, []);
-  return <main className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button></main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

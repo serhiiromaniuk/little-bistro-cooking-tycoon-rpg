@@ -15,21 +15,26 @@ h1 { margin: .4rem 0 2rem; font-family: Georgia, serif; font-size: clamp(3rem, 1
 button { min-width: 10rem; min-height: 3rem; border: 0; border-radius: .6rem; background: #855038; color: #fffaf0; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover { background: #6f402e; }
 button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
-.game-screen { position: relative; height: 100vh; overflow: hidden; background: #29343a; }
-.game-area { width: 100%; height: 100%; }
-.back-button { position: absolute; top: .5rem; right: 6rem; min-width: 5rem; min-height: 44px; }
+.game-screen { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; background: #29343a;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+}
+.game-area { width: 100%; height: 100%; touch-action: none; }
+.back-button { position: absolute; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 6rem); min-width: 5rem; min-height: 44px; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fffaf0; }
 .hud-top, .hud-bottom { position: absolute; display: flex; gap: .5rem; align-items: center; }
-.hud-top { top: .5rem; left: .5rem; right: .5rem; justify-content: space-between; }
-.hud-bottom { left: .5rem; bottom: .5rem; }
+.hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; }
+.hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
 
-.dev-panel { position: absolute; right: .5rem; bottom: .5rem; z-index: 3; color: #fffaf0; font-size: .75rem; }
+.dev-panel { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); z-index: 3; color: #fffaf0; font-size: .75rem; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
-.dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: 72vh; overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
+.dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: min(72vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 4rem)); overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
+
+.rotate-hint { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #29343a; color: #fffaf0; text-align: center; font-weight: 700; }
 
 .harness-start, .run-result { max-width: 44rem; margin: 0 auto; padding: .5rem max(.5rem, env(safe-area-inset-right)) 1rem max(.5rem, env(safe-area-inset-left)); }
 .harness-start h1, .run-result h1 { margin: 0 0 .4rem; font-size: 1.4rem; }
