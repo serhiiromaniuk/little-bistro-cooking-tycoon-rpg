@@ -42,6 +42,15 @@ export function canAdvance(state: GameState): boolean {
   return isTimedPhase(state.phase) && (state.phase !== 'service' || state.tick - state.phaseStartTick < SERVICE_TICKS);
 }
 
+/** Starts service at the current tick without interrupting work already in progress. */
+export function openBistro(state: GameState): boolean {
+  if (state.phase !== 'morning') return false;
+  state.phase = 'service';
+  state.phaseStartTick = state.tick;
+  planDay(state);
+  return true;
+}
+
 /**
  * Advances one tick in a timed phase unless paused. Evening and night stay frozen.
  * What happened during the tick is added to `events`.
@@ -50,6 +59,7 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   if (isPaused(pause) || !canAdvance(state)) return false;
   // Older saves may have stopped at the former morning boundary.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
+    // Preserve the original boundary for saves stopped there.
     state.phaseStartTick += MORNING_TICKS;
     state.phase = 'service';
     planDay(state);
@@ -61,9 +71,7 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   for (const { hero, targetId } of bound) if (!hero.walk) events.push(...useTarget(state, hero, targetId));
   events.push(...advanceTasks(state));
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
-    state.phaseStartTick = state.tick;
-    state.phase = 'service';
-    planDay(state);
+    openBistro(state);
   }
   if (state.phase === 'service') events.push(...advanceGuests(state));
   return true;

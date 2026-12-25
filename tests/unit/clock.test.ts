@@ -128,3 +128,36 @@ describe('clock (Q01)', () => {
     expect(restored.tick).toBe(600);
   });
 });
+
+describe('opening the bistro', () => {
+  it('starts service at the current tick, keeps work in progress and ignores a second opening', () => {
+    const state = createGameState(42);
+    run(state, 123);
+    state.characters[0]!.walk = { targetId: 'stove', path: [{ x: 3, y: 3 }], stepTicks: 1 };
+    const walk = structuredClone(state.characters[0]!.walk);
+    const pause = createPauseController();
+    expect(dispatch(state, pause, { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: true, changed: true, events: [{ type: 'BISTRO_OPENED' }] });
+    expect(state).toMatchObject({ phase: 'service', phaseStartTick: 123, tick: 123 });
+    expect(state.arrivals).toHaveLength(8);
+    expect(state.arrivals[0]!.tick).toBe(143);
+    expect(state.characters[0]!.walk).toEqual(walk);
+    const opened = structuredClone(state);
+    expect(dispatch(state, pause, { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: false, reason: 'wrong-phase', changed: false });
+    expect(state).toEqual(opened);
+  });
+
+  it('does not open while paused and matches the automatic transition for the same tick and seed', () => {
+    const state = createGameState(123);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'PAUSE' });
+    expect(dispatch(state, pause, { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: false, reason: 'paused' });
+    expect(state).toEqual(createGameState(123));
+    dispatch(state, pause, { type: 'RESUME' });
+    state.tick = 600;
+    const automatic = structuredClone(state);
+    expect(dispatch(state, pause, { type: 'OPEN_BISTRO' }).accepted).toBe(true);
+    step(automatic, pause);
+    step(state, pause);
+    expect(state).toEqual(automatic);
+  });
+});

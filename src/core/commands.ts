@@ -1,4 +1,4 @@
-import { canAdvance } from './clock.ts';
+import { canAdvance, openBistro } from './clock.ts';
 import type { BooksEvent } from './ledger.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
@@ -27,6 +27,7 @@ export type Command =
   | { type: 'DISCARD_FOOD'; characterId: string }
   /** The night's basket, bought whole or not at all. */
   | { type: 'BUY_STOCK'; lines: BasketLine[] }
+  | { type: 'OPEN_BISTRO' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -36,6 +37,7 @@ export type DomainEvent =
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'ORDER_PRIORITIZED'; orderId: string }
+  | { type: 'BISTRO_OPENED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
@@ -154,6 +156,11 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
           : command.type === 'SET_PASSIVE' ? setPassive(character)
             : cancelTask(character);
       return typeof events === 'string' ? rejected(events) : accepted(events);
+    }
+    case 'OPEN_BISTRO': {
+      if (isPaused(pause)) return rejected('paused');
+      if (!openBistro(state)) return rejected('wrong-phase');
+      return accepted([{ type: 'BISTRO_OPENED' }]);
     }
     case 'PAUSE': {
       const changed = addPauseReason(pause, 'manual');

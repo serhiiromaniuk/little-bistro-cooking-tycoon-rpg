@@ -865,3 +865,22 @@ it('round trips a night with closed books and bought stock, and rejects an upkee
     data.state.ledger.entries.push({ id: '1-1', day: 1, kind: 'upkeep', amountMinor: 0, entityId: '2' });
   });
 });
+
+describe('opening service early', () => {
+  it('restores the planned arrivals and continues identically on either side of opening', () => {
+    const before = createGameState(1234);
+    for (let i = 0; i < 127; i++) step(before, createPauseController());
+    const restoredBefore = accepted(createSnapshot(before, 1)).state;
+    for (const state of [before, restoredBefore]) {
+      expect(dispatch(state, createPauseController(), { type: 'OPEN_BISTRO' }).accepted).toBe(true);
+    }
+    expect(restoredBefore).toEqual(before);
+    const restoredAfter = accepted(createSnapshot(before, 2)).state;
+    expect(restoredAfter).toEqual(before);
+    for (let i = 0; i < 30; i++) {
+      step(before, createPauseController());
+      step(restoredAfter, createPauseController());
+    }
+    expect(restoredAfter).toEqual(before);
+  });
+});
