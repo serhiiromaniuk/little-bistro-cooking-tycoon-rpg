@@ -49,7 +49,10 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Add D05 «Дайте мені п'ять хвилин» from the core to the screen (TR §3.3 «T26 shifts»).
   - [x] [worker] Let the player choose the length of the day (TR §3.3 «T26 shifts»).
   - [x] [worker] Hire a cook (TR §3.3 «T26 staff», first two points): F09 (one more kitchen job lined up behind Лев's task, the way D11 does it for Міра) and F10 on the map, the cook in content, core, snapshot, scene and «Персонал», the dishes he knows, teaching one at night, longer shifts opened by him.
-  - [ ] [worker] Hire a waiter and a kitchen assistant (TR §3.3 «T26 staff»): their jobs, wages, looks and errands over their heads, and at night the dish and count the assistant keeps cut. Match the waiter's orders to the rules Міра has (board, stock, budget, no greeting). Done when: unit tests cover Міра and the waiter going for one guest or one dish, a guest who leaves while he carries the food, stock an order waits on, a full container and a reload mid-errand; a 30-day headless run with all four workers keeps every invariant and prints its wages and result.
+  - [x] [worker] Calculate the kitchen assistant's safe preparation quantity from the target, container space and reserved stock.
+  - [ ] [worker] Hire a waiter (TR §3.3 «T26 staff»): jobs, wage, look and errands, taking orders by Міра's board, stock and budget rules without greeting and carrying plated food to guests. Test races with Міра, a guest leaving while food is carried and reload mid-errand.
+  - [ ] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff»): wage, look, errands, washing and keeping a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins. Test reserved stock, a full container and reload mid-errand.
+  - [ ] [worker] Run a 30-day headless simulation with all four workers, checking every invariant and printing wages and result.
   - [ ] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost. If the book or the containers never pay back in 30 days, tune their price or the dishes' prices in src/content, and update the table in GDD §15. Done when: the runs keep all invariants, are part of simulation.test.ts without making it more than half as slow again, and GDD §15 has the numbers.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
@@ -87,9 +90,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Cook and F09 are built (schema 49); cook food, tasks, training and reservations survive reloads, and a working cook opens longer shifts.
-- T26 still needs the waiter, assistant and D12 (worker experience and priorities, mentor XP, auto stop-list, 1800 ₴).
+- Assistant preparation planning is pure and unwired; recheck it when a worker starts cutting, and reserve the board and ingredients during work.
+- T26 still needs the waiter, assistant, four-worker simulation and D12 (experience and priorities, mentor XP, auto stop-list).
 - T27 is data only; wiring replaces `startLayout` and applies its service reduction.
 - T36 is rules only; supplier, breakdown and forecast effects need wiring; D08 and D10 remain. T29 still needs F06, F08, D09, J02 and respec.
-- Тарас does not earn back his wage with two tables; supplier, repair and long-shift balance remain unmeasured.
 - Owner: phone checks, hosting, sound. WebGL remains provisional.
