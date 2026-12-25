@@ -22,3 +22,17 @@ export function heatNotices(stage: HeatStage | null, framing: 'kitchen' | 'dinin
   const notice = framing === 'dining' && stage ? stove[stage] : undefined;
   return notice ? [{ id: 'stove', ...notice }] : [];
 }
+
+/** Guests need attention only when the dining room is outside the current frame. */
+export function guestNotices(guests: readonly { id: string; phase: string; patience: number }[], framing: 'kitchen' | 'dining' | 'overview'): Notice[] {
+  if (framing !== 'kitchen') return [];
+  return guests.flatMap(({ id, phase, patience }) => {
+    const notices: Notice[] = [];
+    if (phase === 'ordering') notices.push({ id: `${id}-order`, urgency: 'warning', reason: 'Гість хоче замовити' });
+    if (phase === 'paying') notices.push({ id: `${id}-pay`, urgency: 'warning', reason: 'Гість хоче заплатити' });
+    if (['queue', 'ordering', 'waiting-food', 'paying'].includes(phase) && patience < 0.25) {
+      notices.push({ id: `${id}-patience`, urgency: 'critical', reason: 'У гостя закінчується терпіння' });
+    }
+    return notices;
+  });
+}

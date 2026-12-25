@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { aggregateNotices, heatNotices, type Notice } from '../../src/ui/notices';
+import { aggregateNotices, heatNotices, guestNotices, type Notice } from '../../src/ui/notices';
 import { createSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { Hud } from '../../src/ui/Hud';
@@ -69,5 +69,28 @@ describe('stove notices', () => {
     session.walkTo('cash-desk');
     while (session.heroes()[0]!.walk) session.frame(now += 100);
     expect(framings).toEqual(['kitchen', 'dining']);
+  });
+});
+
+
+describe('guest notices', () => {
+  it('reports ordering, paying and low patience with distinct reasons', () => {
+    const guests = [
+      { id: 'a', phase: 'ordering', patience: 0.25 },
+      { id: 'b', phase: 'paying', patience: 0.24 },
+      { id: 'c', phase: 'waiting-food', patience: 0.1 },
+      { id: 'd', phase: 'queue', patience: 0.1 },
+      { id: 'e', phase: 'eating', patience: 0.1 },
+      { id: 'f', phase: 'leaving', patience: 0 },
+    ];
+    expect(guestNotices(guests, 'kitchen')).toEqual([
+      { id: 'a-order', urgency: 'warning', reason: 'Гість хоче замовити' },
+      { id: 'b-pay', urgency: 'warning', reason: 'Гість хоче заплатити' },
+      { id: 'b-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
+      { id: 'c-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
+      { id: 'd-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
+    ]);
+    expect(guestNotices(guests, 'dining')).toEqual([]);
+    expect(guestNotices(guests, 'overview')).toEqual([]);
   });
 });

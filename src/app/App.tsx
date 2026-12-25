@@ -72,7 +72,8 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const message = useSyncExternalStore(session.subscribe, session.message);
   const stoveStage = useSyncExternalStore(session.subscribe, session.stoveStage);
   const framing = useSyncExternalStore(session.subscribe, session.framing);
-  const notices = [...fixtures, ...heatNotices(stoveStage, framing)];
+  const guestNotices = useSyncExternalStore(session.subscribe, session.guestNoticeSnapshot);
+  const notices = [...fixtures, ...heatNotices(stoveStage, framing), ...JSON.parse(guestNotices) as Notice[]];
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
   const task = progress === null ? null : { progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);

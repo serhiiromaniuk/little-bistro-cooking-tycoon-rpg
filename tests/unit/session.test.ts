@@ -438,3 +438,22 @@ test('hands and pass actions say what happened, and refusals say why', () => {
   session.discardFood('hero-1');
   expect(session.rejection()).toBe('У руках нічого немає');
 });
+
+
+test('guest notice snapshot publishes at the patience threshold and when the dining room comes into view', () => {
+  const state = awaitEggs(createGameState(0));
+  state.phase = 'service';
+  const guest = state.guests[0]!;
+  guest.phase = 'ordering';
+  state.orders = [];
+  guest.patience = 675; // One quarter of a student’s Day 1 patience.
+  const session = createSession(() => {}, { state });
+  const seen: string[] = [];
+  session.subscribe(() => seen.push(session.guestNoticeSnapshot()));
+  expect(JSON.parse(session.guestNoticeSnapshot())).toMatchObject([{ urgency: 'warning' }]);
+  session.frame(0);
+  session.frame(100);
+  expect(JSON.parse(seen.at(-1)!)).toMatchObject([{ urgency: 'warning' }, { urgency: 'critical' }]);
+  session.selectHero('hero-2');
+  expect(JSON.parse(seen.at(-1)!)).toEqual([]);
+});

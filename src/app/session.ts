@@ -13,6 +13,7 @@ import type { SaveWriter } from '../platform/writer';
 import type { GameState } from '../core/state';
 import type { Cell } from '../content/layout';
 import { createCheckpoints } from './checkpoints';
+import { guestNotices } from '../ui/notices';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
@@ -55,6 +56,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedCash = shownCash;
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
+  const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
+  let announcedGuestNotices = guestNoticeSnapshot();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const skipped: Record<string, string> = {
@@ -110,9 +113,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash) return false;
+      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices) return false;
+    announcedGuestNotices = nextGuestNotices;
     announcedCash = shownCash;
     announcedStage = nextStage;
     announcedFraming = nextFraming;
@@ -186,6 +190,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     rejection: () => rejection,
     message: () => message,
     stoveStage,
+    guestNoticeSnapshot,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
