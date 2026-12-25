@@ -795,3 +795,21 @@ test('phase screens wait for their critical writes and a failed write can be ret
   await retry;
   expect([session.strategy(), session.cash()]).toEqual(['night', 80_000]);
 });
+
+
+test('a full unattended Day 1 advances through the frame driver in 660 seconds plus closing', () => {
+  const session = createSession(() => {}, { seed: 0 });
+  session.frame(0);
+  for (let frame = 1; frame < 660 * 60; frame++) session.frame(frame * 1000 / 60);
+  expect(session.snapshot()).toMatchObject({ tick: 6599, phase: 'service' });
+  session.frame(660_000);
+  const atClose = session.snapshot();
+  expect(atClose.tick).toBe(6600);
+  expect(['closing', 'evening']).toContain(atClose.phase);
+  let frame = 660 * 60;
+  while (session.snapshot().phase === 'closing' && frame < 720 * 60) session.frame(++frame * 1000 / 60);
+  expect(session.snapshot().phase).toBe('evening');
+  expect(frame / 60).toBeGreaterThanOrEqual(660);
+  expect(frame / 60).toBeLessThanOrEqual(720);
+  expect(session.snapshot().tick).toBe(frame === 660 * 60 ? 6600 : Math.floor(frame / 6));
+});

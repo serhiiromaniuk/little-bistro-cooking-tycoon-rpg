@@ -36,6 +36,12 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
   game.events.once(Phaser.Core.Events.DESTROY, unsubscribe);
   if (__HARNESS__ && window.__bistro) {
     window.__bistro.session = () => session.snapshot();
+    // Test-only clock: bounded frames exercise the real driver and stop at critical commits.
+    window.__bistro.advanceFrames = (count) => {
+      let now = performance.now();
+      session.frame(now);
+      for (let i = 0; i < count && !session.worldHeld(); i++) session.frame(now += 100);
+    };
     // Count real draws here: `game.loop.actualFps` counts rAF callbacks even when capped.
     const sampler = new PerfSampler();
     const minutes = runMinutes(location.search);
@@ -79,7 +85,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     game.events.once(Phaser.Core.Events.DESTROY, () => {
       game.canvas.removeEventListener('pointerdown', input);
       unwatch();
-      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; window.__bistro.session = undefined; }
+      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; window.__bistro.session = undefined; window.__bistro.advanceFrames = undefined; }
     });
   }
   return game;
