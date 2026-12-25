@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { step, ticksToActiveMs, ticksToGameMinutes, ticksToGameSeconds } from '../../src/core/clock';
+import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type Phase } from '../../src/core/state';
 
 function run(state: GameState, ticks: number): void {
-  for (let i = 0; i < ticks; i += 1) step(state);
+  for (let i = 0; i < ticks; i += 1) step(state, createPauseController());
 }
 
 afterEach(() => {
@@ -62,7 +63,7 @@ describe('clock (Q01)', () => {
     const state = createGameState(1);
     state.phase = phase;
 
-    expect(step(state)).toBe(true);
+    expect(step(state, createPauseController())).toBe(true);
     expect(state).toEqual({ ...createGameState(1), phase, tick: 1 });
   });
 
@@ -70,7 +71,7 @@ describe('clock (Q01)', () => {
     const state = createGameState(1);
     state.phase = phase;
 
-    expect(step(state)).toBe(false);
+    expect(step(state, createPauseController())).toBe(false);
     expect(state).toEqual({ ...createGameState(1), phase });
   });
 

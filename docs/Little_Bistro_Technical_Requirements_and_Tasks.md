@@ -221,6 +221,7 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 - **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
 - **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
 - **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
+- **Reason types.** `hidden`, `blur` and `portrait` are ongoing conditions: only their matching signal clears them, and resume is rejected while any is active. `manual`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
 - **Ніч.** У нічній фазі не створювати окремий таймер.
 - **Реальні переривання.** Системні діалоги, блокування телефона, вхідний дзвінок, multitasking, reload мають пройти реальну перевірку.
 - **Blur.** `blur` може не означати hidden, але тут conservative pause — явна вимога.

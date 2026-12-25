@@ -1,4 +1,5 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { isPaused, type PauseController } from './pause.ts';
 import type { GameState, Phase } from './state.ts';
 
 export const TICK_MS = 100;
@@ -21,9 +22,9 @@ export function ticksToGameMinutes(ticks: number): number {
   return Math.floor(ticks / TICKS_PER_GAME_MINUTE);
 }
 
-/** Advances the state by one tick in a timed phase. Evening and night stay frozen. */
-export function step(state: GameState): boolean {
-  if (!timedPhases.has(state.phase)) return false;
+/** Advances one tick in a timed phase unless paused. Evening and night stay frozen. */
+export function step(state: GameState, pause: PauseController): boolean {
+  if (isPaused(pause) || !timedPhases.has(state.phase)) return false;
   state.tick += 1;
   return true;
 }
