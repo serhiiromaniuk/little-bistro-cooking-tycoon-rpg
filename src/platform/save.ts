@@ -1,0 +1,73 @@
+import Dexie, { type Table } from 'dexie';
+import { readSnapshot, type SaveEnvelope } from './snapshot.ts';
+
+type Slot = 'primary' | 'backup';
+type StoredSlot = { slot: Slot; value: unknown };
+type Inspected = { kind: 'empty' } | { kind: 'valid'; snapshot: SaveEnvelope } | { kind: 'corrupt' | 'unsupported-version' };
+
+export type SaveRead =
+  | { kind: 'empty' | 'corrupt' | 'unsupported-version' }
+  | { kind: 'saved'; source: Slot; snapshot: SaveEnvelope };
+
+function inspect(record: StoredSlot | undefined): Inspected {
+  if (!record) return { kind: 'empty' };
+  const result = readSnapshot(record.value);
+  return result.ok ? { kind: 'valid', snapshot: result.snapshot } : { kind: result.reason };
+}
+
+function select(primary: Inspected, backup: Inspected): SaveRead {
+  if (primary.kind === 'valid') return { kind: 'saved', source: 'primary', snapshot: primary.snapshot };
+  if (backup.kind === 'valid') return { kind: 'saved', source: 'backup', snapshot: backup.snapshot };
+  if (primary.kind === 'unsupported-version' || backup.kind === 'unsupported-version') return { kind: 'unsupported-version' };
+  return { kind: primary.kind === 'empty' && backup.kind === 'empty' ? 'empty' : 'corrupt' };
+}
+
+export class SaveConflictError extends Error {
+  constructor() { super('The saved revision has changed'); this.name = 'SaveConflictError'; }
+}
+
+export class SaveDataError extends Error {
+  constructor(public readonly reason: 'corrupt' | 'unsupported-version') {
+    super(`Cannot write ${reason} save data`); this.name = 'SaveDataError';
+  }
+}
+
+/** One database per origin, with primary and backup in the same transactional store. */
+export class SaveDatabase extends Dexie {
+  readonly slots!: Table<StoredSlot, Slot>;
+
+  constructor(name = 'little-bistro-save') {
+    super(name);
+    this.version(1).stores({ slots: 'slot' });
+  }
+
+  async read(): Promise<SaveRead> {
+    return this.transaction('r', this.slots, async () => {
+      const primary = inspect(await this.slots.get('primary'));
+      const backup = inspect(await this.slots.get('backup'));
+      return select(primary, backup);
+    });
+  }
+
+  /** expectedRevision is the revision observed by this writer (zero for a new game). */
+  async write(snapshot: SaveEnvelope, expectedRevision: number): Promise<void> {
+    const validated = readSnapshot(snapshot);
+    if (!validated.ok) throw new SaveDataError(validated.reason);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || validated.snapshot.saveRevision !== expectedRevision + 1) {
+      throw new SaveConflictError();
+    }
+    await this.transaction('rw', this.slots, async () => {
+      const primary = inspect(await this.slots.get('primary'));
+      const backup = inspect(await this.slots.get('backup'));
+      // Never replace a version this build cannot understand, even when the other slot is valid.
+      if (primary.kind === 'unsupported-version' || backup.kind === 'unsupported-version') throw new SaveDataError('unsupported-version');
+      const current = select(primary, backup);
+      if (current.kind === 'corrupt') throw new SaveDataError('corrupt');
+      const revision = current.kind === 'saved' ? current.snapshot.saveRevision : 0;
+      if (revision !== expectedRevision) throw new SaveConflictError();
+      // If the primary is damaged, the backup is already the last valid snapshot.
+      if (primary.kind === 'valid') await this.slots.put({ slot: 'backup', value: primary.snapshot });
+      await this.slots.put({ slot: 'primary', value: validated.snapshot });
+    });
+  }
+}
