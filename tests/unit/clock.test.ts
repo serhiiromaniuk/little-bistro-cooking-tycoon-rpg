@@ -21,7 +21,10 @@ describe('new game state', () => {
       phase: 'morning',
       phaseStartTick: 0,
       activeCharacterId: 'hero-1',
-      characters: [{ id: 'hero-1' }, { id: 'hero-2' }],
+      characters: [
+        { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null },
+        { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null },
+      ],
     });
   });
 });
@@ -65,6 +68,16 @@ describe('clock (Q01)', () => {
 
     expect(step(state, createPauseController())).toBe(true);
     expect(state).toEqual({ ...createGameState(1), phase, tick: 1 });
+  });
+
+  it('advances a walk by the tick it steps', () => {
+    const state = createGameState(1);
+    state.characters[0]!.walk = { targetId: 'stove', path: [{ x: 3, y: 3 }], stepTicks: 0 };
+
+    run(state, 1);
+
+    expect(state.tick).toBe(1);
+    expect(state.characters[0]!.walk?.stepTicks).toBe(1);
   });
 
   it.each<Phase>(['evening', 'night'])('leaves the state untouched in %s', (phase) => {

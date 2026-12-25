@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { step } from '../../src/core/clock';
+import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { drawInt } from '../../src/core/rng';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, type SaveEnvelope } from '../../src/platform/snapshot';
+
+import v1Save from '../fixtures/save-v1.json';
 
 const savedAt = '2026-12-25T10:00:00.000Z';
 
@@ -41,10 +44,10 @@ function accepted(data: unknown): SaveEnvelope {
   return result.snapshot;
 }
 
-describe('save envelope v1', () => {
+describe('save envelope v2', () => {
   it('carries the versions, revision, UI date and state', () => {
     expect(createSnapshot(playedState(), 3, savedAt)).toStrictEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       contentVersion: 1,
       saveRevision: 3,
       savedAt,
@@ -128,6 +131,8 @@ describe('rejected saves', () => {
     expectRejected((data) => { data.state.characters[0].extra = 1; });
   });
 
+  const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null };
+  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null };
   const uint32 = [-1, 2 ** 32, 1.5, NaN, '1', null];
   const count = [-1, 1.5, NaN, Infinity, 2 ** 53, '1', null];
   it.each<[string, unknown[]]>([
@@ -142,13 +147,14 @@ describe('rejected saves', () => {
       null,
       {},
       [],
-      [{ id: 'hero-1' }],
-      [{ id: 'hero-1' }, { id: 'hero-1' }],
-      [{ id: 'hero-2' }, { id: 'hero-2' }],
-      [{ id: 'hero-1' }, { id: 'hero-3' }],
-      [{ id: 'hero-1' }, null],
-      [{ id: 'hero-1' }, 'hero-2'],
-      [{ id: 'hero-1' }, { id: 'hero-2' }, { id: 'hero-1' }],
+      [hero1],
+      [hero1, hero1],
+      [hero2, hero2],
+      [hero1, { ...hero2, id: 'hero-3' }],
+      [hero1, null],
+      [hero1, 'hero-2'],
+      [hero1, { id: 'hero-2' }],
+      [hero1, hero2, hero1],
       new Array(2),
     ]],
   ])('rejects corrupt state.%s', (field, values) => {
@@ -163,12 +169,102 @@ describe('rejected saves', () => {
     for (const value of [null, [], 'state']) expectRejected((data) => { data.state = value; });
   });
 
-  it.each(['schemaVersion', 'contentVersion'])('tells an unsupported %s from a corrupt one', (field) => {
-    expectRejected((data) => { data[field] = 2; }, 'unsupported-version');
+  it.each([['schemaVersion', 3], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
+    expectRejected((data) => { data[field] = newer; }, 'unsupported-version');
     for (const value of [0, -1, 1.5, '1', null]) expectRejected((data) => { data[field] = value; });
   });
 
   it('reports a newer schema even when its fields differ', () => {
-    expect(readSnapshot({ schemaVersion: 2, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
+    expect(readSnapshot({ schemaVersion: 3, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
+  });
+});
+
+describe('saved walks', () => {
+  /** hero-1 heads for the stove over (3,3), (3,2), (3,1); hero-2 for the cash desk. */
+  function walking(): any {
+    const state = createGameState(1);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
+    step(state, pause);
+    return JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
+  }
+
+  function expectCorrupt(damage: (first: any, second: any) => void) {
+    const data = walking();
+    damage(data.state.characters[0], data.state.characters[1]);
+    const original = structuredClone(data);
+    expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
+    expect(data).toStrictEqual(original);
+  }
+
+  it('returns a copy of the walk that shares nothing with the input', () => {
+    const data = walking();
+    const walk = accepted(data).state.characters[0]!.walk!;
+    walk.path[0]!.x = 99;
+    walk.path.pop();
+    expect(data).toStrictEqual(walking());
+  });
+
+  it.each([
+    ['outside the room', { x: -1, y: 0 }],
+    ['past the far edge', { x: 12, y: 0 }],
+    ['inside a station', { x: 3, y: 0 }],
+    ['between cells', { x: 2.5, y: 3 }],
+    ['not a cell', { x: 2 }],
+    ['with an extra field', { x: 2, y: 3, z: 0 }],
+    ['missing', null],
+  ])('rejects a hero cell that is %s', (_, cell) => {
+    expectCorrupt((first) => { first.cell = cell; first.walk = null; });
+  });
+
+  it.each<[string, (walk: any) => void]>([
+    ['a missing field', (walk) => delete walk.stepTicks],
+    ['an extra field', (walk) => { walk.speed = 2; }],
+    ['a finished step', (walk) => { walk.stepTicks = 3; }],
+    ['a negative step', (walk) => { walk.stepTicks = -1; }],
+    ['a fraction of a tick', (walk) => { walk.stepTicks = 0.5; }],
+    ['no path', (walk) => { walk.path = []; }],
+    ['a path that is not a list', (walk) => { walk.path = 'stove'; }],
+    ['a hole in the path', (walk) => { walk.path = new Array(1); }],
+    ['an endless path', (walk) => { walk.path = Array.from({ length: 101 }, (_, i) => ({ x: i % 2 ? 2 : 3, y: 3 })); }],
+    ['a jump', (walk) => { walk.path.splice(1, 1); }],
+    ['a step on the spot', (walk) => { walk.path.unshift({ x: 2, y: 3 }); }],
+    ['a step into a station', (walk) => { walk.path.push({ x: 3, y: 0 }); }],
+    ['an unknown target', (walk) => { walk.targetId = 'piano'; }],
+    ['another target than the path leads to', (walk) => { walk.targetId = 'sink'; }],
+    ['a cancelled walk with more than the begun step', (walk) => { walk.targetId = null; }],
+    ['a cancelled walk with no begun step', (walk) => { Object.assign(walk, { targetId: null, stepTicks: 0, path: walk.path.slice(0, 1) }); }],
+  ])('rejects %s', (_, damage) => {
+    expectCorrupt((first) => damage(first.walk));
+  });
+
+  it('rejects two owners of one target', () => {
+    expectCorrupt((first, second) => {
+      Object.assign(second, { cell: first.cell, walk: first.walk });
+    });
+  });
+});
+
+describe('migration from v1', () => {
+  it('puts both heroes on their starting cells and keeps everything else', () => {
+    const original = structuredClone(v1Save);
+    const snapshot = accepted(freeze(structuredClone(v1Save)));
+
+    expect(snapshot).toStrictEqual({
+      ...original,
+      schemaVersion: 2,
+      state: { ...original.state, characters: createGameState(0).characters },
+    });
+    // The migrated snapshot is itself a valid current save.
+    expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
+    expect(v1Save).toStrictEqual(original);
+  });
+
+  it('rejects a damaged v1 save instead of repairing it', () => {
+    for (const characters of [createGameState(0).characters, [{ id: 'hero-1' }], [{ id: 'hero-1' }, { id: 'hero-1' }]]) {
+      const data = { ...v1Save, state: { ...v1Save.state, characters } };
+      expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+    }
   });
 });

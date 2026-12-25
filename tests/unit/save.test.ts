@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGameState } from '../../src/core/state';
 import { SaveConflictError, SaveDataError, SaveDatabase } from '../../src/platform/save';
-import { createSnapshot } from '../../src/platform/snapshot';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import v1Save from '../fixtures/save-v1.json';
 
 const name = `save-test-${crypto.randomUUID()}`;
 const connections: SaveDatabase[] = [];
@@ -92,7 +93,7 @@ describe('transactional save slots', () => {
 
   it('does not overwrite unsupported versions, even with a valid fallback', async () => {
     const db = connect();
-    await db.slots.put({ slot: 'primary', value: { schemaVersion: 2 } });
+    await db.slots.put({ slot: 'primary', value: { schemaVersion: 3 } });
     expect(await db.read()).toEqual({ kind: 'unsupported-version' });
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
     expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });
@@ -111,6 +112,20 @@ describe('transactional save slots', () => {
     await expect(first.restartUnreadable(snapshot(200))).rejects.toBeInstanceOf(SaveConflictError);
     expect(await slots(first)).toEqual(before);
     await expect(first.write(snapshot(1), 0)).rejects.toBeInstanceOf(SaveConflictError);
+  });
+
+  it('loads a stored v1 save as v2 and keeps it as the backup of the next write', async () => {
+    const db = connect();
+    await db.slots.put({ slot: 'primary', value: v1Save });
+    const migrated = readSnapshot(v1Save);
+    if (!migrated.ok) throw new Error(migrated.reason);
+    expect(await db.read()).toEqual({ kind: 'saved', source: 'primary', snapshot: migrated.snapshot });
+    // Reading alone rewrites nothing.
+    expect(await slots(db)).toEqual([{ slot: 'primary', value: v1Save }, undefined]);
+
+    const next = { ...migrated.snapshot, saveRevision: v1Save.saveRevision + 1 };
+    await db.write(next, v1Save.saveRevision);
+    expect(await slots(db)).toEqual([{ slot: 'primary', value: next }, { slot: 'backup', value: migrated.snapshot }]);
   });
 
   it('rejects malformed snapshots and nonconsecutive revisions', async () => {

@@ -66,5 +66,5 @@ export function createPaths(layout: Layout = startLayout) {
     }
     return best;
   }
-  return { findPath, pathToEntry };
+  return { findPath, pathToEntry, isFree: free };
 }

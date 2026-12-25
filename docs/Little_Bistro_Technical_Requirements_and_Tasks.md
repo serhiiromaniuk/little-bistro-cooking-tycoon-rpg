@@ -170,6 +170,7 @@ on frame: if paused/hidden/not timed phase -> no step
 - **Шляхи.** Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка.
 - **Актори.** Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів.
 - **Рух** займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
+- **Walks (T07).** Heroes start on free cells (hero-1 in the kitchen, hero-2 in the dining room) and take 3 ticks per cell (TUNE). A walk saves the remaining cells, the ticks spent on the current step and the reserved target; the walk itself is the reservation, so arrival and cancel release it. `WALK` rejects a target another hero is walking to and a repeated tap on the same target. Redirect and cancel apply at once to the reservation, but a begun step is always finished so the hero never jumps. `WALK` is accepted only unpaused in a ticking phase. Heroes may cross each other.
 
 Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
 
@@ -240,7 +241,8 @@ IndexedDB з одним active slot і одним попереднім валі�
 
 - **Метадані.** `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові.
 - `savedAt` лише для UI, не для часу.
-- **Envelope v1.** `{ schemaVersion, contentVersion, saveRevision, savedAt, state }`. The versions and revision live only here, not in `GameState`. `saveRevision` starts at 1 (0 means an empty slot); `savedAt` is an ISO 8601 string. Reading rejects unknown or missing fields and reports another version separately from corrupt data. Elapsed phase ticks are at most 600 in morning and closing, 18000 in service and 0 in evening and night.
+- **Envelope.** `{ schemaVersion, contentVersion, saveRevision, savedAt, state }`, current `schemaVersion` 2. The versions and revision live only here, not in `GameState`. `saveRevision` starts at 1 (0 means an empty slot); `savedAt` is an ISO 8601 string. Reading rejects unknown or missing fields and reports another version separately from corrupt data. Elapsed phase ticks are at most 600 in morning and closing, 18000 in service and 0 in evening and night.
+- **Schema 2.** Each hero is `{ id, cell, walk }`; `walk` is `null` or `{ targetId, path, stepTicks }` (§3.3). Reading checks free cells, single steps, an anchor of the target at the end and one owner per target. Schema 1 (`{ id }` only) is validated as it was and migrated on read to the starting cells with no walk; storage is rewritten only by the next save. A build that knows only schema 1 reports schema 2 as unsupported and leaves it alone.
 - **Вміст snapshot.** Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events.
 - **Не зберігати** поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input.
 - **Камера.** Відновити камеру за activeCharacter/overview, не raw tween.

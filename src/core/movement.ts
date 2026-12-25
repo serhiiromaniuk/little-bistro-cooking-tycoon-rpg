@@ -1,0 +1,52 @@
+// Hero walks and target reservations (TR §3.3). A walk is plain saved data that ticks advance.
+// A hero's walk is its reservation, so arrival and cancel release it. Heroes do not block each other.
+import { startLayout } from '../content/layout.ts';
+import { createPaths } from './paths.ts';
+import type { CharacterState, GameState } from './state.ts';
+
+/** TUNE: one cell in 0.3 s. */
+export const TICKS_PER_CELL = 3;
+
+/** Routes over the start layout, the only one so far. */
+export const paths = createPaths();
+
+export type WalkRejection = 'unknown-target' | 'target-reserved' | 'already-walking' | 'unreachable';
+
+/**
+ * Sends a hero to a target, replacing any current walk in one change. A begun step is finished
+ * first, so the hero never jumps. Returns whether anything changed, or why nothing did.
+ */
+export function orderWalk(state: GameState, character: CharacterState, targetId: string): boolean | WalkRejection {
+  if (!startLayout.entries.some(({ id }) => id === targetId)) return 'unknown-target';
+  const owner = state.characters.find(({ walk }) => walk?.targetId === targetId);
+  if (owner) return owner === character ? 'already-walking' : 'target-reserved';
+  const begun = character.walk && character.walk.stepTicks > 0 ? character.walk : null;
+  const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId);
+  if (!route) return 'unreachable';
+  const path = begun ? route : route.slice(1);
+  // Already standing where the target is used: there is nothing to walk or reserve.
+  if (path.length === 0 && !character.walk) return false;
+  character.walk = path.length > 0 ? { targetId, path, stepTicks: begun?.stepTicks ?? 0 } : null;
+  return true;
+}
+
+/** Releases the reserved target and returns its ID, or null if there was none. */
+export function cancelWalk(character: CharacterState): string | null {
+  const { walk } = character;
+  if (!walk || walk.targetId === null) return null;
+  character.walk = walk.stepTicks > 0 ? { targetId: null, path: [walk.path[0]!], stepTicks: walk.stepTicks } : null;
+  return walk.targetId;
+}
+
+/** Moves every walking hero by one tick. */
+export function advanceWalks(state: GameState): void {
+  for (const character of state.characters) {
+    const { walk } = character;
+    if (!walk) continue;
+    walk.stepTicks += 1;
+    if (walk.stepTicks < TICKS_PER_CELL) continue;
+    character.cell = walk.path.shift()!;
+    walk.stepTicks = 0;
+    if (walk.path.length === 0) character.walk = null;
+  }
+}

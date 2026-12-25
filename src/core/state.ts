@@ -1,11 +1,24 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
+import type { Cell } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
 
 export type HeroId = 'hero-1' | 'hero-2';
 
+export interface Walk {
+  /** Layout entry this hero reserves; null once cancelled, while the begun step is finished. */
+  targetId: string | null;
+  /** Cells still to reach, in order. The first is next to the hero's cell. */
+  path: Cell[];
+  /** Ticks already spent on the step to the first of them. */
+  stepTicks: number;
+}
+
 export interface CharacterState {
   id: HeroId;
+  /** The last cell reached. */
+  cell: Cell;
+  walk: Walk | null;
 }
 
 export interface GameState {
@@ -22,6 +35,11 @@ export interface GameState {
   characters: CharacterState[];
 }
 
+export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
+  'hero-1': { x: 2, y: 3 },
+  'hero-2': { x: 9, y: 3 },
+};
+
 export function createGameState(seed: number): GameState {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) {
     throw new RangeError('Seed must be an unsigned 32-bit integer');
@@ -34,6 +52,6 @@ export function createGameState(seed: number): GameState {
     phase: 'morning',
     phaseStartTick: 0,
     activeCharacterId: 'hero-1',
-    characters: [{ id: 'hero-1' }, { id: 'hero-2' }],
+    characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null })),
   };
 }

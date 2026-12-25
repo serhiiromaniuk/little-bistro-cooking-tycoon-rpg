@@ -1,7 +1,10 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
-import type { GameState, HeroId, Phase } from '../core/state.ts';
+import { startLayout, type Cell } from '../content/layout.ts';
+import { paths, TICKS_PER_CELL } from '../core/movement.ts';
+import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type Walk } from '../core/state.ts';
 
-export const SCHEMA_VERSION = 1;
+/** 2 added hero cells and walks. Version 1 is migrated on read. */
+export const SCHEMA_VERSION = 2;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -27,6 +30,9 @@ export function createSnapshot(state: GameState, saveRevision: number, savedAt =
 const maxPhaseTicks: Record<Phase, number> = { morning: 600, service: 18_000, closing: 600, evening: 0, night: 0 };
 const heroIds: readonly HeroId[] = ['hero-1', 'hero-2'];
 
+/** A route visits no cell twice, apart from the begun step it may have to come back over. */
+const maxPathLength = startLayout.size.w * startLayout.size.h + 1;
+
 /** An object with exactly these fields. An unknown field means the schema version is wrong or the data is damaged. */
 function isRecord<K extends string>(value: unknown, keys: readonly K[]): value is Record<K, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -51,17 +57,66 @@ function isIsoDate(value: unknown): value is string {
   return !Number.isNaN(time) && new Date(time).toISOString() === value;
 }
 
-/** Returns a new GameState built from valid data, or null. */
-function readState(value: unknown): GameState | null {
+function readCell(value: unknown): Cell | null {
+  if (!isRecord(value, ['x', 'y'])) return null;
+  const { x, y } = value;
+  return isInteger(x, 0) && isInteger(y, 0) && paths.isFree({ x, y }) ? { x, y } : null;
+}
+
+/** A walk from `from`: single steps over free cells that end where the reserved target is used. */
+function readWalk(value: unknown, from: Cell): Walk | null {
+  if (!isRecord(value, ['targetId', 'path', 'stepTicks'])) return null;
+  const { targetId, stepTicks } = value;
+  if (!isInteger(stepTicks, 0, TICKS_PER_CELL - 1)) return null;
+  if (!Array.isArray(value.path) || value.path.length < 1 || value.path.length > maxPathLength) return null;
+  const path: Cell[] = [];
+  for (const item of value.path) {
+    const cell = readCell(item);
+    const previous = path.at(-1) ?? from;
+    if (!cell || Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1) return null;
+    path.push(cell);
+  }
+  // A cancelled walk only finishes the step it had begun.
+  if (targetId === null) return path.length === 1 && stepTicks > 0 ? { targetId, path, stepTicks } : null;
+  const entry = startLayout.entries.find(({ id }) => id === targetId);
+  const end = path.at(-1)!;
+  if (!entry?.anchors.some(({ x, y }) => x === end.x && y === end.y)) return null;
+  return { targetId: entry.id, path, stepTicks };
+}
+
+/** Version 1 stored only the ID, so its heroes start from their starting cells. */
+function readHero(value: unknown, schemaVersion: number): CharacterState | null {
+  if (schemaVersion === 1) {
+    return isRecord(value, ['id']) && isHeroId(value.id) ? { id: value.id, cell: { ...heroStartCells[value.id] }, walk: null } : null;
+  }
+  if (!isRecord(value, ['id', 'cell', 'walk']) || !isHeroId(value.id)) return null;
+  const cell = readCell(value.cell);
+  if (!cell) return null;
+  if (value.walk === null) return { id: value.id, cell, walk: null };
+  const walk = readWalk(value.walk, cell);
+  return walk && { id: value.id, cell, walk };
+}
+
+function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | null {
+  if (!Array.isArray(value) || value.length !== heroIds.length) return null;
+  // Array.from visits the holes of a sparse array, which then fail like any other bad entry.
+  const heroes = Array.from(value, (item) => readHero(item, schemaVersion)).filter((hero) => hero !== null);
+  // Two heroes that include both IDs cannot hold a duplicate.
+  if (!heroIds.every((id) => heroes.some((hero) => hero.id === id))) return null;
+  // A target has one owner (Q06).
+  const targets = heroes.flatMap((hero) => hero.walk?.targetId ?? []);
+  return new Set(targets).size === targets.length ? heroes : null;
+}
+
+/** Returns a new current GameState built from valid data of a known schema version, or null. */
+function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
   if (!isInteger(tick, 0) || !isInteger(day, 1)) return null;
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
-  // Two entries that include both hero IDs cannot hold a duplicate or a stranger.
-  if (!Array.isArray(characters) || characters.length !== heroIds.length) return null;
-  if (!heroIds.every((id) => characters.some((character) => isRecord(character, ['id']) && character.id === id))) return null;
-  if (!isHeroId(activeCharacterId)) return null;
+  const heroes = readHeroes(characters, schemaVersion);
+  if (!heroes || !isHeroId(activeCharacterId)) return null;
   return {
     seed,
     rngState,
@@ -70,13 +125,13 @@ function readState(value: unknown): GameState | null {
     phase,
     phaseStartTick,
     activeCharacterId,
-    characters: characters.map(({ id }: { id: HeroId }) => ({ id })),
+    characters: heroes,
   };
 }
 
 /**
- * Validates data read from storage or an import. The input is never changed, and an accepted
- * snapshot shares no objects with it. Versions are checked first, because another version may
+ * Validates data read from storage or an import and migrates it to the current schema. The
+ * input is never changed, and an accepted snapshot shares no objects with it. Versions are checked first, because another version may
  * have other fields.
  */
 export function readSnapshot(data: unknown): SnapshotResult {
@@ -85,12 +140,12 @@ export function readSnapshot(data: unknown): SnapshotResult {
   if (typeof data !== 'object' || data === null) return corrupt;
   const { schemaVersion, contentVersion } = data as Partial<Record<'schemaVersion' | 'contentVersion', unknown>>;
   if (!isInteger(schemaVersion, 1)) return corrupt;
-  if (schemaVersion !== SCHEMA_VERSION) return unsupported;
+  if (schemaVersion > SCHEMA_VERSION) return unsupported;
   if (!isInteger(contentVersion, 1)) return corrupt;
   if (contentVersion !== CONTENT_VERSION) return unsupported;
   if (!isRecord(data, ['schemaVersion', 'contentVersion', 'saveRevision', 'savedAt', 'state'])) return corrupt;
   const { saveRevision, savedAt } = data;
-  const state = readState(data.state);
+  const state = readState(data.state, schemaVersion);
   if (!isInteger(saveRevision, 1) || !isIsoDate(savedAt) || !state) return corrupt;
-  return { ok: true, snapshot: { schemaVersion, contentVersion, saveRevision, savedAt, state } };
+  return { ok: true, snapshot: { schemaVersion: SCHEMA_VERSION, contentVersion, saveRevision, savedAt, state } };
 }

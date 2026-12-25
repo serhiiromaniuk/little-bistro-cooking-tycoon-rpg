@@ -26,7 +26,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
 - [ ] T07 Isometric projection
   - [x] [worker] Build a cached four-neighbor BFS over free cells of startLayout with stable tie order and a reachable anchor on the actor's side of the pass. Files: src/core/paths.ts, tests/unit/paths.test.ts. Done when: both zones reach their anchors, paths avoid every footprint, equal routes repeat, and disconnected targets fail cleanly.
-  - [ ] [worker] Give both heroes saved starting cells and tick-based walks. Add typed walk and cancel commands with exclusive target reservations, atomic redirection and release on arrival or cancel. Files: src/core/{state,commands,clock,movement}.ts, src/platform/snapshot.ts, tests/unit/{clock,movement,snapshot}.test.ts. Done when: Q06 tests reject a second claimant and duplicate taps, allow crossing, and prove a validated mid-walk round trip reaches the same cell with the same timing. Migrate v1 saves to the new schema with a fixture.
+  - [x] [worker] Give both heroes saved starting cells and tick-based walks. Add typed walk and cancel commands with exclusive target reservations, atomic redirection and release on arrival or cancel. Files: src/core/{state,commands,clock,movement}.ts, src/platform/snapshot.ts, tests/unit/{clock,movement,snapshot}.test.ts. Done when: Q06 tests reject a second claimant and duplicate taps, allow crossing, and prove a validated mid-walk round trip reaches the same cell with the same timing. Migrate v1 saves to the new schema with a fixture.
   - [ ] [worker] Render hero feet from core positions and driver interpolation using scene/iso.ts and stable depth ties. Wire visible target taps to walk commands with immediate feedback. Files: src/app/session.ts, src/platform/driver.ts, src/scene/{game,BistroScene}.ts, src/app/harness.ts, tests/e2e/{scene,render-cap}.spec.ts. Done when: real taps under zoom select the front target, only the active hero walks, and projected feet agree with logical positions at rest and during movement. Keep synthetic motion confined to explicit benchmark fixtures and retain the draw-rate checks.
   - [ ] [worker] Exercise walking, pause and reload in both browsers and at both caps. Files: tests/e2e/{movement,pause,lifecycle,render-cap}.spec.ts. Done when: Q11 reload mid-walk restores the committed path and reservation, pause freezes a moving hero, and measured walking speed agrees across caps.
 - [ ] T10 Hybrid camera
@@ -84,6 +84,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T07 paths are in `src/core/paths.ts`: `createPaths()` snapshots a layout; recreate it after layout changes.
-- `findPath` includes both endpoints and returns null for invalid or unreachable cells; `pathToEntry` chooses a reachable anchor, on the actor's side for the pass.
-- Next slice: saved hero positions, tick-based movement and reservations; renderer remains provisional and phone checks remain with the owner.
+- Heroes have saved `cell` + `walk` (`src/core/movement.ts`, TR §3.3); dispatch `WALK`/`CANCEL_WALK`. Saves are schema 2, v1 migrates on read.
+- `walk.path` excludes `cell`; feet are at `cell` + (`path[0]` − `cell`) × (`stepTicks` + driver fraction) / `TICKS_PER_CELL`.
+- Next slice: the driver must expose that fraction; `session.ts` must mark checkpoints dirty on walk events (now only on hero selection).
+- The temporary 600-tick morning limit in `session.ts` also freezes walks after 60 s, while `WALK` is still accepted: handle it when wiring taps.
+- Renderer remains provisional; phone checks remain with the owner.

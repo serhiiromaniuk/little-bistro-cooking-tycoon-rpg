@@ -1,4 +1,5 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { advanceWalks } from './movement.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import type { GameState, Phase } from './state.ts';
 
@@ -30,5 +31,6 @@ export function isTimedPhase(phase: Phase): boolean {
 export function step(state: GameState, pause: PauseController): boolean {
   if (isPaused(pause) || !isTimedPhase(state.phase)) return false;
   state.tick += 1;
+  advanceWalks(state);
   return true;
 }
