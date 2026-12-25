@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { skills } from '../../src/content/skills';
+import { validateSkills } from '../../scripts/validate-content';
+import { dispatch } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
+import { createGameState } from '../../src/core/state';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { stroke } from '../../src/core/tasks';
+import { heatOf } from '../../src/core/heat';
+import { greet, fullPatience, type Guest } from '../../src/core/guests';
+import { pan } from './waiting';
+
+const pause = createPauseController();
+describe('skills', () => {
+  it('checks duplicate IDs, missing prerequisites and cycles', () => {
+    expect(validateSkills(skills)).toEqual([]);
+    expect(validateSkills([...skills, skills[0]!])).not.toEqual([]);
+    expect(validateSkills([{ ...skills[0]!, prerequisites: ['missing'] }])).not.toEqual([]);
+    expect(validateSkills([{ ...skills[0]!, prerequisites: ['F03'] }, skills[1]!])).not.toEqual([]);
+  });
+  it('refuses without changing state and spends once across a reload', () => {
+    const state = createGameState(1);
+    const attempt = (id: string, reason: string) => { const before = structuredClone(state); expect(dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId: id })).toMatchObject({ accepted: false, reason }); expect(state).toEqual(before); };
+    attempt('D01', 'wrong-phase'); state.phase = 'night';
+    attempt('missing', 'unknown-skill'); attempt('F03', 'skill-locked'); attempt('D01', 'not-enough-sp');
+    state.growth['hero-2'].sp = 1;
+    expect(dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId: 'D01' }).accepted).toBe(true);
+    attempt('D01', 'already-owned');
+    const saved = readSnapshot(createSnapshot(state, 1));
+    expect(saved.ok).toBe(true);
+    if (saved.ok) { expect(saved.snapshot.state.skills).toEqual(['D01']); expect(saved.snapshot.state.growth['hero-2'].sp).toBe(0); }
+  });
+  it('extends only the specified strokes, the ready window and a single greeting', () => {
+    const state = createGameState(1), hero = state.characters[0]!;
+    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 0, boosted: 0, boostTicks: 0, dishId: null };
+    stroke(hero, state); expect(hero.task.boostTicks).toBe(6);
+    state.skills.push('F01'); stroke(hero, state); expect(hero.task.boostTicks).toBe(7);
+    hero.task.operationId = 'assemble'; hero.task.boostTicks = 0; stroke(hero, state); expect(hero.task.boostTicks).toBe(7);
+    hero.task.operationId = 'wash'; hero.task.boostTicks = 0; stroke(hero, state); expect(hero.task.boostTicks).toBe(5);
+    expect(heatOf(pan(0), 200).stage).toBe('overcooking');
+    expect(heatOf(pan(0), 200, ['F03']).stage).toBe('ready');
+    const guest = { id: 'g1-1', type: 'student', greeted: false, patience: fullPatience('student', 1) } as Guest;
+    const baseline = structuredClone(guest); greet(baseline, state); expect(baseline.patience).toBe(2700);
+    state.skills.push('D03'); greet(guest, state); greet(guest, state); expect(guest.patience).toBe(2970);
+  });
+});

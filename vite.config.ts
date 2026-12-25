@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
     },
     build: { outDir: harness ? 'dist-harness' : 'dist' },
     test: {
+      // Keep the wall-clock stress check from competing with other test workers.
+      maxWorkers: 1,
       // Playwright owns tests/e2e.
       exclude: [...configDefaults.exclude, 'tests/e2e/**'],
     },

@@ -1,3 +1,4 @@
+import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { buyItem, setMenu, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
@@ -31,6 +32,7 @@ export type Command =
   | { type: 'DISCARD_FOOD'; characterId: string }
   /** The night's basket, bought whole or not at all. */
   | { type: 'BUY_STOCK'; lines: BasketLine[] }
+  | { type: 'ALLOCATE_SKILL'; skillId: string }
   | { type: 'BUY_ITEM'; itemId: string }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'OPEN_BISTRO' }
@@ -56,7 +58,7 @@ export type DomainEvent =
   | { type: 'BISTRO_OPENED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | TaskEvent
+  | SkillEvent | TaskEvent
   | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | GrowthEvent | StoryEvent;
 
 export interface TickResult {
@@ -69,7 +71,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
+  | SkillRejection | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -148,6 +150,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       // There is nothing left to plate.
       return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
     }
+    case 'ALLOCATE_SKILL': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = allocateSkill(state, command.skillId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
     case 'BUY_ITEM': {
       if (isPaused(pause)) return rejected('paused');
       const result = buyItem(state, command.itemId);
@@ -185,7 +192,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (!character) return rejected('unknown-character');
       if (command.type !== 'ASSIGN_TASK' && !character.task) return rejected('no-task');
       const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
-        : command.type === 'GESTURE_PROGRESS' ? stroke(character)
+        : command.type === 'GESTURE_PROGRESS' ? stroke(character, state)
           : command.type === 'SET_PASSIVE' ? setPassive(character)
             : cancelTask(character);
       if (typeof events === 'string') return rejected(events);

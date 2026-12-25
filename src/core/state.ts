@@ -1,4 +1,5 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
+import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { Ledger } from './ledger.ts';
@@ -130,6 +131,8 @@ export interface GameState {
   growth: Growth;
   /** Which lessons are learned, and whether hints are shown. */
   story: Story;
+  skills: string[];
+  book: Book;
 }
 
 export const PASS_PLACES = 3;
@@ -175,6 +178,8 @@ export function createGameState(seed: number): GameState {
     reviews: [],
     growth: startGrowth(),
     story: startStory(),
+    skills: [],
+    book: startBook(),
   };
 }
 

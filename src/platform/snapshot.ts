@@ -1,3 +1,5 @@
+import { findSkill } from '../content/skills.ts';
+import { factIds, startBook } from '../core/book.ts';
 import { items } from '../content/items.ts';
 import { dishes } from '../content/dishes.ts';
 import { heroRoles } from '../content/heroes.ts';
@@ -21,8 +23,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 21;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 22;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -130,7 +132,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   const dishId = schemaVersion < 9 ? null : value.dishId;
   if (typeof targetId !== 'string' || !operation.stationIds.includes(targetId)) return null;
   if (schemaVersion < 11 && operation.id === 'clear') return null;
-  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks) || !isInteger(boosted, 0, progress)) return null;
+  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
   if (operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
   if (stage === 'walking') {
@@ -268,7 +270,7 @@ function readArrival(value: unknown, day: number, seated = false): Arrival | nul
   const tuning = guestTypes.find(item => item.id === type);
   if (typeof id !== 'string' || !guestIdPattern(day).test(id) || !tuning ||
       !isInteger(tick, 0) || !isInteger(budgetMinor, tuning.budgetMin, tuning.budgetMax) ||
-      typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * 30 * (seated ? 1.15 : 1))) return null;
+      typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * 30 * (seated ? 1.25 : 1.1))) return null;
   return { id, tick, type: tuning.id, budgetMinor, returnsDishes, patience };
 }
 function readArrivals(value: unknown, day: number, tick: number): Arrival[] | null {
@@ -346,7 +348,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -404,7 +406,26 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     growth: startGrowth(),
     // A game from before hints has had its first service; the pause screen can still turn them on.
     story: { learned: [], hints: false },
+    skills: [],
+    book: startBook(),
   };
+  if (schemaVersion >= 22) {
+    if (!Array.isArray(value.skills) || value.skills.some(id => typeof id !== 'string' || !findSkill(id)) || new Set(value.skills).size !== value.skills.length) return null;
+    const owned: string[] = value.skills;
+    if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
+    state.skills = [...owned];
+    if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
+    if (!isRecord(value.book, ['visits', 'facts']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
+    for (const [id, count] of Object.entries(value.book.visits)) {
+      if (!guestTypes.some(type => type.id === id) || !isInteger(count, 1)) return null;
+      state.book.visits[id as keyof typeof state.book.visits] = count;
+    }
+    for (const [id, fact] of Object.entries(value.book.facts)) {
+      if (!factIds.includes(id) || !isRecord(fact, ['count', 'day']) || !isInteger(fact.count, 1) || !isInteger(fact.day, 1, day)) return null;
+      state.book.facts[id] = { count: fact.count, day: fact.day };
+    }
+    if (!state.skills.includes('D01') && (Object.keys(state.book.facts).length || Object.keys(state.book.visits).length)) return null;
+  }
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !dishes.some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;

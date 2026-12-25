@@ -48,6 +48,8 @@ describe('new game state', () => {
       reviews: [],
       growth: { 'hero-1': { level: 1, xp: 0, sp: 0, today: 0 }, 'hero-2': { level: 1, xp: 0, sp: 0, today: 0 } },
       story: { learned: [], hints: true },
+      skills: [],
+      book: { visits: {}, facts: {} },
     });
   });
 });

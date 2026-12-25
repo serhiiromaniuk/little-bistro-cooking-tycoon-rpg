@@ -1,5 +1,7 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
+import { observe } from './book.ts';
+import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { findDish, type Dish } from '../content/dishes.ts';
@@ -53,7 +55,7 @@ type Covered = { at: Cover; next: string };
  */
 function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Covered | null>; spare: string[] } {
   const pan = state.stations.stove;
-  const stage = pan && heatOf(pan, state.tick).stage;
+  const stage = pan && heatOf(pan, state.tick, state.skills).stage;
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
   const food: ({ dishId: string } & Covered)[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
@@ -150,7 +152,7 @@ export function useTarget(state: GameState, hero: CharacterState, targetId: stri
 
 /** The daughter at the door says hello to everyone who is queueing. */
 function greetQueue(state: GameState): GuestEvent[] {
-  return state.guests.filter(guest => guest.phase === 'queue').flatMap(greet);
+  return state.guests.filter(guest => guest.phase === 'queue').flatMap(guest => greet(guest, state));
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
@@ -160,7 +162,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
     // Also when it turns out that there is nothing for them.
-    const events: (OrderEvent | GuestEvent)[] = greet(guest);
+    const events: (OrderEvent | GuestEvent)[] = greet(guest, state);
     // The scripted first guest draws like anyone, from a menu of one.
     let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
     if (dish && !canOrder(state, dish)) {
@@ -176,7 +178,8 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
     const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
     state.orders.push(order);
     guest.phase = 'waiting-food';
-    return [...events, { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
+    const likes = guestTypes.find(type => type.id === guest.type)!.likes;
+    return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
   }
   const skipped = (reason: 'nothing-to-serve' | 'wrong-dish' | 'not-plated'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
   if (guest?.phase !== 'waiting-food' || !hero.carrying) return skipped('nothing-to-serve');
@@ -188,6 +191,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
   hero.carrying = null;
+  if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
   // The cook earns it, though the daughter carried the dish.

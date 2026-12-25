@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { skills, type Skill } from '../src/content/skills.ts';
 import { items, type Item } from '../src/content/items.ts';
 import { heroRoles } from '../src/content/heroes.ts';
 import { reviewTexts } from '../src/content/reviews.ts';
@@ -140,12 +141,32 @@ export function validateItems(list: readonly Item[]): string[] {
   return errors;
 }
 
+export function validateSkills(list: readonly Skill[]): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const skill of list) {
+    if (!/^[FD]\d{2}$/.test(skill.id) || ids.has(skill.id)) errors.push(`${skill.id}: invalid or duplicate ID`);
+    ids.add(skill.id);
+    if (!Number.isInteger(skill.costSp) || skill.costSp < 1) errors.push(`${skill.id}: invalid cost`);
+  }
+  const active = new Set<string>(), done = new Set<string>();
+  const visit = (id: string) => {
+    if (active.has(id)) { errors.push(`${id}: cycle`); return; }
+    if (done.has(id)) return;
+    const skill = list.find(item => item.id === id);
+    if (!skill) { errors.push(`${id}: unknown prerequisite`); return; }
+    active.add(id); skill.prerequisites.forEach(visit); active.delete(id); done.add(id);
+  };
+  list.forEach(skill => visit(skill.id));
+  return errors;
+}
+
 /** Every text of the content that the player reads, by what it belongs to. */
 export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
   return [
     ...layout.entries.map(({ id, name }): [string, string] => [id, name]),
     ...Object.entries(heroes).flatMap(([id, { name, genitive, accusative }]): [string, string][] => [[id, name], [id, genitive], [id, accusative]]),
-    ...[...items, ...ingredients, ...dishes].map(({ id, name }): [string, string] => [id, name]),
+    ...[...items, ...ingredients, ...dishes, ...skills].map(({ id, name }): [string, string] => [id, name]),
     ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),
     ...(lessons as readonly Lesson[]).flatMap(({ id, title, text, at }): [string, string][] => [title, text, ...Object.values(at ?? {})].map(value => [id, value])),
     ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),
@@ -161,7 +182,7 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0) ? ['invalid ingredients'] : [];
-  const errors = [...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
+  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

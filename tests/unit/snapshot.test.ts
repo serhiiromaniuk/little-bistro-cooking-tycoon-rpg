@@ -318,7 +318,8 @@ const emptyStove = { stations: { stove: null } };
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
+const emptySkills = { skills: [], book: { visits: {}, facts: {} } };
+const defaultShop = { ...emptySkills, items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
 /** What a save from after Day 1 gets: the gift of that evening. */
 const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
 const noHistory = { ...defaultShop, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
@@ -1009,7 +1010,7 @@ describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
     expect(state).toStrictEqual({ ...v17Save.state, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
-      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught });
+      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
@@ -1052,7 +1053,7 @@ describe('schema 19 growth', () => {
   it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
     const state = accepted(freeze(structuredClone(v18Save))).state;
     expect(v18Save.state.day).toBe(2);
-    expect(state).toStrictEqual({ ...v18Save.state, growth: gifted(), story: untaught });
+    expect(state).toStrictEqual({ ...v18Save.state, growth: gifted(), story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1061,6 +1062,8 @@ describe('schema 19 growth', () => {
     data.schemaVersion = 18;
     delete data.state.growth;
     delete data.state.story;
+    delete data.state.skills;
+    delete data.state.book;
     Object.assign(data.state, { phase, phaseStartTick: data.state.tick, arrivals: [], guests: [] });
     expect(accepted(data).state.growth['hero-2']).toEqual({ level: 1, xp: 0, sp, today: 0 });
   });
@@ -1093,7 +1096,7 @@ describe('schema 20 story', () => {
   it('migrates v19 with hints off and nothing learned', () => {
     const state = accepted(freeze(structuredClone(v19Save))).state;
     expect(state.orders.length).toBeGreaterThan(0);
-    expect(state).toStrictEqual({ ...v19Save.state, story: untaught });
+    expect(state).toStrictEqual({ ...v19Save.state, story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1201,5 +1204,33 @@ describe('schema 21 split of work', () => {
     expect(readSnapshot(current).ok).toBe(true);
     damage(current.state, current.state.characters[0], current.state.characters[1]);
     expect(readSnapshot(freeze(current))).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('schema 22 skills and book', () => {
+  it('migrates schema 21 without granting a skill or fact', async () => {
+    const { default: old } = await import('../fixtures/save-v21.json');
+    const state = accepted(old).state;
+    expect(state.skills).toEqual([]);
+    expect(state.book).toEqual({ visits: {}, facts: {} });
+    expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
+  });
+  it('round trips an extended stroke and greeting', () => {
+    const state = createGameState(1);
+    state.skills = ['F01', 'D03'];
+    const hero = state.characters[0]!;
+    hero.cell = { x: 2, y: 1 };
+    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 0, boosted: 0, boostTicks: 7, dishId: null };
+    state.phase = 'service';
+    state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: true, patience: 2970, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 10, y: 2 }, path: [], stepTicks: 0 }];
+    expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
+  });
+  it.each([
+    (s: any) => { s.skills = ['F03']; },
+    (s: any) => { s.skills = ['D01', 'D01']; },
+    (s: any) => { s.book.facts['student:returns'] = { count: 1, day: 1 }; },
+    (s: any) => { s.skills = ['D01']; s.book.facts['bad'] = { count: 1, day: 1 }; },
+  ])('rejects malformed skill and book state', damage => {
+    const data = stored(); damage(data.state); expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
   });
 });

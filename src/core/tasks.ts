@@ -84,11 +84,11 @@ export function setPassive(character: CharacterState): TaskEvent[] {
 }
 
 /** One good stroke. Returns 'not-manual' unless the hero is at work by hand. */
-export function stroke(character: CharacterState): TaskEvent[] | TaskRejection {
+export function stroke(character: CharacterState, state?: GameState): TaskEvent[] | TaskRejection {
   const { task } = character;
   if (!task) return 'no-task';
   if (task.stage !== 'working' || task.mode !== 'manual') return 'not-manual';
-  const { boostTicks } = findOperation(task.operationId)!;
+  const boostTicks = findOperation(task.operationId)!.boostTicks + (state?.skills.includes('F01') && ['chop', 'assemble'].includes(task.operationId) ? 1 : 0);
   if (task.boostTicks === boostTicks) return [];
   task.boostTicks = boostTicks;
   return [{ type: 'TASK_BOOSTED', characterId: character.id }];

@@ -1,0 +1,16 @@
+import { findSkill } from '../content/skills.ts';
+import type { GameState } from './state.ts';
+
+export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' | 'skill-locked' | 'not-enough-sp';
+export type SkillEvent = { type: 'SKILL_ALLOCATED'; skillId: string };
+export function allocateSkill(state: GameState, id: string): SkillEvent[] | SkillRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  const skill = findSkill(id);
+  if (!skill) return 'unknown-skill';
+  if (state.skills.includes(id)) return 'already-owned';
+  if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite))) return 'skill-locked';
+  if (state.growth[skill.owner].sp < skill.costSp) return 'not-enough-sp';
+  state.growth[skill.owner].sp -= skill.costSp;
+  state.skills.push(id);
+  return [{ type: 'SKILL_ALLOCATED', skillId: id }];
+}

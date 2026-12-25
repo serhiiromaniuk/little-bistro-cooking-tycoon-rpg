@@ -95,7 +95,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   take: state => {
     const pan = state.stations.stove, cook = heroOf(state, 'hero-1');
     if (!pan || !idle(cook) || cook.carrying || !free(state, STOVE_ID)) return null;
-    const { stage } = heatOf(pan, state.tick);
+    const { stage } = heatOf(pan, state.tick, state.skills);
     return stage === 'ready' || stage === 'overcooking' ? walk(cook, STOVE_ID) : null;
   },
 

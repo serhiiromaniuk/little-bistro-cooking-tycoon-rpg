@@ -102,7 +102,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   // At the start there is no commit: the next checkpoint writes it, and every way out makes one.
   playScene();
-  const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
+  const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick, state.skills).stage : null;
   let previousStage = stoveStage();
   const stoveDish = () => state.stations.stove?.food.dishId ?? null;
   const nameOf = (dishId: string) => findDish(dishId)!.name;
@@ -337,7 +337,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU') {
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU' || command.type === 'ALLOCATE_SKILL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {

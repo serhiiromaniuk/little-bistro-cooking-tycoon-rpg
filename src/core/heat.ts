@@ -26,11 +26,11 @@ export type HeatEvent =
 export type HeatRejection = StartRejection | 'not-ready' | 'hands-full';
 
 /** The stage of a pan at a tick. */
-export function heatOf({ food, startTick }: Pan, tick: number): Heat {
+export function heatOf({ food, startTick }: Pan, tick: number, skills: readonly string[] = []): Heat {
   const { heatingTicks, readyTicks, overcookingTicks, burns } = findDish(food.dishId)!;
   const onStove = tick - startTick;
   if (onStove < heatingTicks) return { stage: 'heating', doneness: null };
-  const over = onStove - heatingTicks - readyTicks;
+  const over = onStove - heatingTicks - readyTicks - (skills.includes('F03') ? Math.floor(readyTicks * 0.15) : 0);
   if (over < 0) return { stage: 'ready', doneness: 100 };
   if (over < overcookingTicks) return { stage: 'overcooking', doneness: 100 - Math.floor((DONENESS_LOST * over) / overcookingTicks) };
   return burns ? { stage: 'burnt', doneness: null } : { stage: 'overcooking', doneness: 100 - DONENESS_LOST };
@@ -43,7 +43,7 @@ const holdsRaw = ({ carrying }: CharacterState) => carrying !== null && nextStep
 export function stoveRejection(state: GameState, cook: CharacterState): HeatRejection | null {
   const pan = state.stations.stove;
   if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
-  const { stage } = heatOf(pan, state.tick);
+  const { stage } = heatOf(pan, state.tick, state.skills);
   if (stage === 'heating') return 'not-ready';
   return stage !== 'burnt' && cook.carrying ? 'hands-full' : null;
 }
@@ -65,7 +65,7 @@ export function useStove(state: GameState, cook: CharacterState): HeatEvent[] {
     state.stations.stove = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }
-  const { doneness } = heatOf(pan, state.tick);
+  const { doneness } = heatOf(pan, state.tick, state.skills);
   state.stations.stove = null;
   const { food } = pan;
   const { dishId } = food;

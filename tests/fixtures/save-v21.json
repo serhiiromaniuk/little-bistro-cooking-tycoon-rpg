@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 21,
+  "contentVersion": 1,
+  "saveRevision": 3,
+  "savedAt": "2026-12-25T10:00:00.000Z",
+  "state": {
+    "seed": 19,
+    "rngState": 2775531187,
+    "tick": 74,
+    "day": 1,
+    "phase": "service",
+    "phaseStartTick": 0,
+    "activeCharacterId": "hero-1",
+    "view": "focus",
+    "characters": [
+      {
+        "id": "hero-1",
+        "cell": {
+          "x": 3,
+          "y": 1
+        },
+        "walk": null,
+        "task": null,
+        "carrying": null
+      },
+      {
+        "id": "hero-2",
+        "cell": {
+          "x": 7,
+          "y": 2
+        },
+        "walk": null,
+        "task": null,
+        "carrying": null
+      }
+    ],
+    "stations": {
+      "stove": {
+        "food": {
+          "dishId": "fried-eggs",
+          "stepsDone": 0,
+          "boosted": 0,
+          "worked": 0,
+          "doneness": null,
+          "platedTick": null,
+          "costMinor": 2400
+        },
+        "startTick": 43
+      }
+    },
+    "batches": [
+      {
+        "id": "day1-tea",
+        "ingredientId": "tea",
+        "count": 6,
+        "unitCostMinor": 500
+      },
+      {
+        "id": "day1-water",
+        "ingredientId": "water",
+        "count": 6,
+        "unitCostMinor": 100
+      },
+      {
+        "id": "day1-bread",
+        "ingredientId": "bread",
+        "count": 6,
+        "unitCostMinor": 700
+      },
+      {
+        "id": "day1-cheese",
+        "ingredientId": "cheese",
+        "count": 6,
+        "unitCostMinor": 1100
+      },
+      {
+        "id": "day1-eggs",
+        "ingredientId": "eggs",
+        "count": 5,
+        "unitCostMinor": 1800
+      },
+      {
+        "id": "day1-butter",
+        "ingredientId": "butter",
+        "count": 5,
+        "unitCostMinor": 600
+      }
+    ],
+    "wares": {
+      "plate": {
+        "clean": 6,
+        "dirty": 0
+      },
+      "cup": {
+        "clean": 2,
+        "dirty": 0
+      }
+    },
+    "tableWares": {
+      "table-1": null,
+      "table-2": null
+    },
+    "arrivals": [
+      {
+        "id": "g1-2",
+        "tick": 885,
+        "type": "student",
+        "budgetMinor": 5056,
+        "returnsDishes": true,
+        "patience": 2700
+      },
+      {
+        "id": "g1-3",
+        "tick": 1464,
+        "type": "student",
+        "budgetMinor": 7304,
+        "returnsDishes": true,
+        "patience": 2700
+      },
+      {
+        "id": "g1-4",
+        "tick": 2178,
+        "type": "student",
+        "budgetMinor": 7377,
+        "returnsDishes": true,
+        "patience": 2700
+      },
+      {
+        "id": "g1-5",
+        "tick": 2721,
+        "type": "grandma",
+        "budgetMinor": 9193,
+        "returnsDishes": true,
+        "patience": 3600
+      },
+      {
+        "id": "g1-6",
+        "tick": 3506,
+        "type": "grandma",
+        "budgetMinor": 9310,
+        "returnsDishes": true,
+        "patience": 3600
+      },
+      {
+        "id": "g1-7",
+        "tick": 4219,
+        "type": "student",
+        "budgetMinor": 6974,
+        "returnsDishes": false,
+        "patience": 2700
+      },
+      {
+        "id": "g1-8",
+        "tick": 4814,
+        "type": "student",
+        "budgetMinor": 4288,
+        "returnsDishes": false,
+        "patience": 2700
+      }
+    ],
+    "guests": [
+      {
+        "id": "g1-1",
+        "tick": 20,
+        "type": "student",
+        "budgetMinor": 7345,
+        "returnsDishes": false,
+        "patience": 2601,
+        "substituted": false,
+        "greeted": true,
+        "phase": "waiting-food",
+        "sinceTick": 0,
+        "quality": null,
+        "ware": null,
+        "tableId": "table-1",
+        "cell": {
+          "x": 9,
+          "y": 2
+        },
+        "path": [],
+        "stepTicks": 0
+      }
+    ],
+    "orders": [
+      {
+        "id": "g1-1",
+        "guestId": "g1-1",
+        "dishId": "fried-eggs",
+        "priceMinor": 7000
+      }
+    ],
+    "pass": [],
+    "cashMinor": 90000,
+    "ledger": {
+      "openingMinor": 90000,
+      "entries": []
+    },
+    "tally": {
+      "arrived": 1,
+      "paid": 0,
+      "lost": {},
+      "served": {}
+    },
+    "history": [],
+    "items": [],
+    "menu": [
+      "tea",
+      "toast",
+      "fried-eggs"
+    ],
+    "stopList": [],
+    "reputation": 6500,
+    "reviews": [],
+    "growth": {
+      "hero-1": {
+        "level": 1,
+        "xp": 0,
+        "sp": 0,
+        "today": 0
+      },
+      "hero-2": {
+        "level": 1,
+        "xp": 0,
+        "sp": 0,
+        "today": 0
+      }
+    },
+    "story": {
+      "learned": [],
+      "hints": false
+    }
+  }
+}

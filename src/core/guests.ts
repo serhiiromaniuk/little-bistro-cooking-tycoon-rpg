@@ -5,6 +5,8 @@ import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
 import { demandOffsets } from './demand.ts';
 import { reviewOf } from './reviews.ts';
+import { observe } from './book.ts';
+import type { GrowthEvent } from './growth.ts';
 import { firstGuest } from '../content/story.ts';
 import { drawInt } from './rng.ts';
 import type { GameState } from './state.ts';
@@ -87,14 +89,15 @@ export function leave(state: GameState, guest: Guest, reason: LeaveReason, event
 }
 
 /** Once per guest (TR §3.3 «T18 reputation»). */
-export function greet(guest: Guest): GuestEvent[] {
+export function greet(guest: Guest, state?: GameState): GuestEvent[] {
   if (guest.greeted) return [];
   guest.greeted = true;
+  if (state?.skills.includes('D03')) guest.patience += fullPatience(guest.type, state.day) * 0.1;
   return [{ type: 'GUEST_GREETED', guestId: guest.id }];
 }
 
-export function advanceGuests(state: GameState): GuestEvent[] {
-  const events: GuestEvent[] = [];
+export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
+  const events: (GuestEvent | GrowthEvent)[] = [];
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
@@ -137,6 +140,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       // Eating costs no patience, and frees the table only when it is over.
       if (state.tick - guest.sinceTick < EATING_TICKS) continue;
       if (guest.ware && !guest.returnsDishes) {
+        events.push(...observe(state, `${guest.type}:leaves`));
         state.tableWares[guest.tableId!] = guest.ware;
         guest.ware = null;
       }
@@ -149,6 +153,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
     } else if (guest.phase === 'to-desk') {
       const arrived = walk(guest);
       if (guest.ware && guest.cell.x === HATCH_CELL.x && guest.cell.y === HATCH_CELL.y) {
+        events.push(...observe(state, `${guest.type}:returns`));
         state.wares[guest.ware].dirty++;
         guest.ware = null;
       }
