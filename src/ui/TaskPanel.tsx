@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { findDish } from '../content/dishes';
+import { findOperation } from '../content/operations';
 import { createStroke } from './stroke';
 
 /** Hand work at a station. It is shown only while a task is manual (TR §3.3, T11). */
-export type ManualTask = { progress: number; stroke: () => void; letWork: () => void; cancel: () => void };
+export type ManualTask = { operationId: string; dishId: string | null; progress: number; stroke: () => void; letWork: () => void; cancel: () => void };
 
-export function TaskPanel({ progress, stroke, letWork, cancel, paused }: ManualTask & { paused: boolean }) {
+export function TaskPanel({ operationId, dishId, progress, stroke, letWork, cancel, paused }: ManualTask & { paused: boolean }) {
   const gesture = useRef(createStroke());
   useEffect(() => {
     const cancelGesture = () => gesture.current.cancel();
@@ -18,8 +20,10 @@ export function TaskPanel({ progress, stroke, letWork, cancel, paused }: ManualT
   }, []);
   useEffect(() => { if (paused) gesture.current.cancel(); }, [paused]);
   const percent = Math.floor(progress * 100);
-  return <section className="task-panel" aria-label="Нарізання">
-    <div className="task-progress" role="progressbar" aria-label="Порція" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
+  const { name, prompt } = findOperation(operationId)!;
+  const dish = dishId ? findDish(dishId)!.name : null;
+  return <section className="task-panel" aria-label={name}>
+    <div className="task-progress" role="progressbar" aria-label={dish ?? 'Порція'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
     <button type="button" className="task-pad"
       onPointerDown={(event) => {
         if (paused || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -34,7 +38,7 @@ export function TaskPanel({ progress, stroke, letWork, cancel, paused }: ManualT
       onPointerCancel={(event) => gesture.current.cancel(event.pointerId)}
       onLostPointerCapture={(event) => gesture.current.cancel(event.pointerId)}
       onClick={(event) => { if (event.detail === 0 && !paused) stroke(); }}
-    >Торкайся, щоб різати</button>
+    >{prompt}{dish && `: ${dish}`}</button>
     <div className="task-actions"><button type="button" onClick={letWork}>Хай робить сам</button><button type="button" onClick={cancel}>Скасувати</button></div>
   </section>;
 }

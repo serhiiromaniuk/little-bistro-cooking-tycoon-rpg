@@ -9,6 +9,8 @@ export interface Guest extends Arrival {
   phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
   /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
   sinceTick: number;
+  /** Quality of the dish served to this guest, for reputation (T18); null until then. */
+  quality: number | null;
   tableId: string | null;
   cell: Cell;
   path: Cell[];
@@ -67,7 +69,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, quality: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }

@@ -1,3 +1,4 @@
+import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes, type StepEvent } from '../core/clock';
@@ -42,7 +43,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     dishEvents(events);
     commitPayment(events);
     const stage = stoveStage();
-    if (stage !== previousStage && stage === 'ready') setMessage('Яєчня готова до зняття');
+    if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
     previousStage = stage;
     if (message && state.tick >= messageUntil) message = null;
     if (rejection && state.tick >= rejectionUntil) rejection = null;
@@ -59,9 +60,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let messageUntil = 0;
   const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
   let previousStage = stoveStage();
+  const stoveDish = () => state.stations.stove?.food.dishId ?? null;
+  const nameOf = (dishId: string) => findDish(dishId)!.name;
+  const readyText = (dishId: string) => `${nameOf(dishId)} ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
   let announcedStage = previousStage;
+  let announcedDish = stoveDish();
   let announcedCash = shownCash;
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
@@ -76,20 +81,31 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedKitchen = kitchenSnapshot();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
-  const skipped: Record<string, string> = {
+  const refusals: Record<string, string> = {
     'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
-    'not-ready': 'Яєчня ще готується', 'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
+    'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
+    'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
   };
+  /** Why nothing can be done, or undefined for a reason that has no words of its own. */
+  const refusal = (reason: string): string | undefined =>
+    reason === 'not-ready' ? `${nameOf(stoveDish()!)} ще готується` : refusals[reason];
   const news: Record<string, string> = {
-    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано',
-    FOOD_PASSED: 'Яєчня на видачі', FOOD_PICKED: 'Яєчня в руках', FOOD_DISCARDED: 'Страву викинуто',
-    DISH_LOADED: 'Яєчня на плиті', DISH_DISCARDED: 'Яєчня згоріла · викинуто',
+    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', FOOD_DISCARDED: 'Страву викинуто',
+  };
+  const dishNews: Record<string, (dishId: string) => string> = {
+    FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
+    FOOD_PICKED: (id) => `${nameOf(id)} в руках`,
+    DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
+    DISH_DISCARDED: (id) => `${nameOf(id)} ${agree(findDish(id)!, 'згоріла', 'згорів')} · викинуто`,
+    DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
+    DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     for (const event of events) {
-      if (event.type === 'ACTION_SKIPPED') setMessage(skipped[event.reason]!);
-      else if (event.type === 'DISH_TAKEN') setMessage(`Яєчня готова · ${event.doneness}`);
+      if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
+      else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (news[event.type]) setMessage(news[event.type]!);
+      else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
   };
   /** Food and order changes are saved at once. Payment has its own critical commit. */
@@ -112,7 +128,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Tells subscribers if anything they show has changed. */
   const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); };
-  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? 'chopping' : 'idle'}`).join(',');
+  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
   const manualProgress = () => {
@@ -120,6 +136,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return task ? task.progress / findOperation(task.operationId)!.work : null;
   };
   let announcedManual = manualProgress();
+  /** What is worked by hand, as `operation:dish`, the dish empty for work that makes none. */
+  const manualWork = () => {
+    const task = state.characters.find(({ task }) => task?.mode === 'manual')?.task;
+    return task ? `${task.operationId}:${task.dishId ?? ''}` : null;
+  };
+  let announcedWork = manualWork();
   /** Where a walker is drawn: between its cell and the next one of its path. */
   const footOf = (cell: Cell, path: readonly Cell[], stepTicks: number) => {
     const next = path[0] ?? cell;
@@ -129,13 +151,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen) return false;
+      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen) return false;
     announcedKitchen = nextKitchen;
     announcedGuestNotices = nextGuestNotices;
     announcedCash = shownCash;
     announcedStage = nextStage;
+    announcedDish = nextDish;
+    announcedWork = nextWork;
     announcedFraming = nextFraming;
     announcedMessage = message;
     announcedRejection = rejection;
@@ -183,7 +207,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left) return;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
-    if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : skipped[result.reason] ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     let notify = false;
     if (result.changed) {
@@ -207,6 +231,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     rejection: () => rejection,
     message: () => message,
     stoveStage,
+    stoveDish,
+    manualWork,
     guestNoticeSnapshot,
     kitchenSnapshot,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },

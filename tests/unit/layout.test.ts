@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateDishes, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { validateBudgets, validateDishes, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
 import { guestTypes } from '../../src/content/guests';
 import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
@@ -73,17 +73,21 @@ describe('operation validator', () => {
 });
 
 describe('dish validator', () => {
-  const eggs = dishes[0]!;
+  const eggs = dishes.find(dish => dish.id === 'fried-eggs')!;
 
   it('passes the content, with the GDD §5 windows of fried eggs', () => {
     expect(validateDishes(dishes)).toEqual([]);
-    expect(eggs).toEqual({ id: 'fried-eggs', name: 'Яєчня', heatingTicks: 120, readyTicks: 80, overcookingTicks: 80 });
+    expect(eggs).toMatchObject({ heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true });
   });
 
   it.each<[string, Partial<Dish>, string]>([
     ['no heating', { heatingTicks: 0 }, 'fried-eggs: heatingTicks must be a positive integer'],
     ['a fractional window', { readyTicks: 1.5 }, 'fried-eggs: readyTicks must be a positive integer'],
     ['a negative window', { overcookingTicks: -1 }, 'fried-eggs: overcookingTicks must be a positive integer'],
+    ['no price', { priceMinor: 0 }, 'fried-eggs: priceMinor must be a positive integer'],
+    ['no tag', { tags: [] }, 'fried-eggs: no tag'],
+    ['no plating', { steps: ['heat'] }, 'fried-eggs: unsupported steps'],
+    ['assembling after the heat', { steps: ['heat', 'assemble', 'plate'] }, 'fried-eggs: unsupported steps'],
   ])('rejects %s', (_rule, change, message) => {
     expect(validateDishes([{ ...eggs, ...change }])).toEqual([message]);
   });
@@ -97,6 +101,8 @@ describe('dish validator', () => {
 
 it('validates guest cells and tuning', () => {
   expect(validateGuestTypes(guestTypes)).toEqual([]);
+  expect(validateBudgets(guestTypes, dishes)).toEqual([]);
+  expect(validateBudgets([{ id: 'pupil', budgetMin: 2999 }], dishes)).toEqual(['pupil: budget below every price']);
   expect(validateGuestTypes([{ ...guestTypes[0], patienceSeconds: 0 }])).not.toEqual([]);
   expect(validateLayout({ ...startLayout, guestCells: { ...startLayout.guestCells, door: { x: 8, y: 2 } } })).toContain('guest cell 8,2: blocked or unreachable');
   const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };

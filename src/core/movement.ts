@@ -2,7 +2,6 @@
 // A hero's walk and task are its reservations, so ending them releases the target. Heroes do not
 // block each other.
 import { startLayout } from '../content/layout.ts';
-import { findOperation } from '../content/operations.ts';
 import { isTable } from './orders.ts';
 import { createPaths } from './paths.ts';
 import type { CharacterState, GameState } from './state.ts';
@@ -15,14 +14,18 @@ export const paths = createPaths();
 
 export type WalkRejection = 'unknown-target' | 'target-reserved' | 'already-walking' | 'unreachable';
 
+/** The hero whose walk or task holds the target. */
+export function ownerOf(state: GameState, targetId: string): CharacterState | undefined {
+  return state.characters.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
+}
+
 /**
  * Sends a hero to a target, replacing any current walk in one change. A begun step is finished
  * first, so the hero never jumps. Returns whether anything changed, or why nothing did.
  */
 export function orderWalk(state: GameState, character: CharacterState, targetId: string): boolean | WalkRejection {
   if (!startLayout.entries.some(({ id }) => id === targetId)) return 'unknown-target';
-  const owner = state.characters.find(({ walk, task }) =>
-    walk?.targetId === targetId || (task !== null && findOperation(task.operationId)?.stationId === targetId));
+  const owner = ownerOf(state, targetId);
   if (owner && owner !== character && !isTable(targetId)) return 'target-reserved';
   // A hero who owns the target without walking there is already at work on it.
   if (owner === character) return character.walk?.targetId === targetId ? 'already-walking' : false;

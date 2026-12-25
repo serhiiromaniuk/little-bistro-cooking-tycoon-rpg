@@ -1,9 +1,9 @@
-import { findOperation } from '../content/operations.ts';
 import { canAdvance } from './clock.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, refuseOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
+import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
 import { assignTask, cancelTask, followFocus, setPassive, stroke, type TaskEvent, type TaskRejection } from './tasks.ts';
@@ -32,7 +32,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | OrderEvent | GuestEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -89,7 +89,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       const events: DomainEvent[] = changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [];
       // An order to anywhere else replaces the task. Its walk has just been replaced above.
       const { task } = character;
-      if (task && findOperation(task.operationId)!.stationId !== command.targetId) {
+      if (task && task.targetId !== command.targetId) {
         character.task = null;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
@@ -107,7 +107,9 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
       const events = discardFood(character);
-      return typeof events === 'string' ? rejected(events) : accepted(events);
+      if (typeof events === 'string') return rejected(events);
+      // There is nothing left to plate.
+      return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };

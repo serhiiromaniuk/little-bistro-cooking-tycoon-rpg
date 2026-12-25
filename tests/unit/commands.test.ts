@@ -5,6 +5,7 @@ import { addPauseReason, clearPauseReason, createPauseController } from '../../s
 import { drawInt } from '../../src/core/rng.ts';
 import { createGameState, focusedZone } from '../../src/core/state.ts';
 import { awaitEggs } from './waiting.ts';
+import { pan } from './waiting';
 
 describe('command dispatch', () => {
   it('replays every result and final state through pause, rejection and resume', () => {
@@ -210,7 +211,7 @@ describe('stove orders', () => {
     expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_TAKEN', characterId: 'hero-1', dishId: 'fried-eggs', doneness: 100 }]);
     expect(state.stations.stove).toBeNull();
     expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_LOADED', characterId: 'hero-1', dishId: 'fried-eggs' }]);
-    expect(state.stations.stove).toEqual({ dishId: 'fried-eggs', startTick: state.tick });
+    expect(state.stations.stove).toEqual(pan(state.tick));
   });
 
   it('acts at once when the tap takes back a walk not yet begun', () => {

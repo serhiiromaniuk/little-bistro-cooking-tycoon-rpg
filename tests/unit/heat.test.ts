@@ -4,7 +4,7 @@ import { dispatch } from '../../src/core/commands';
 import { heatOf } from '../../src/core/heat';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
-import { awaitEggs } from './waiting';
+import { awaitEggs, pan } from './waiting';
 
 /** A new game with both heroes and everything that happens to the stove. */
 function game() {
@@ -55,7 +55,7 @@ describe('heat stages', () => {
     [280, 'burnt', null],
     [10_000, 'burnt', null],
   ])('after %i ticks on the stove is %s', (onStove, stage, doneness) => {
-    expect(heatOf({ dishId: 'fried-eggs', startTick: 7 }, 7 + onStove)).toEqual({ stage, doneness });
+    expect(heatOf(pan(7), 7 + onStove)).toEqual({ stage, doneness });
   });
 });
 
@@ -69,18 +69,18 @@ describe('using the stove', () => {
     expect(state.stations.stove).toBeNull();
     tick(1);
 
-    expect(state.stations.stove).toEqual({ dishId: 'fried-eggs', startTick: cells * 3 });
+    expect(state.stations.stove).toEqual(pan(cells * 3));
     expect(dishEvents()).toEqual([loaded]);
   });
 
   it('keeps the eggs heating while the cook leaves, holding no station', () => {
     const { state, walk, arrive, tick, dishEvents } = cooking();
-    const pan = structuredClone(state.stations.stove);
+    const before = structuredClone(state.stations.stove);
     walk('sink');
     arrive();
     tick(300);
 
-    expect(state.stations.stove).toEqual(pan);
+    expect(state.stations.stove).toEqual(before);
     expect(dishEvents()).toEqual([loaded]);
     expect(walk('stove', 'hero-2').accepted).toBe(true);
   });

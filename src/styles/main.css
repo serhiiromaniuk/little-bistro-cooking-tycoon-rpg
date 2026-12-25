@@ -43,7 +43,8 @@ button:disabled { opacity: .6; cursor: default; }
 .ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
 .ticket:last-child { margin-bottom: 0; }
 .ticket-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ticket-text strong { display: block; color: #ffe28b; }
+.ticket-text span { display: block; }
+.ticket-text strong { color: #ffe28b; }
 .hud .ticket button { flex: none; min-width: 4.75rem; padding: .2rem .4rem; font-size: .75rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 .notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }

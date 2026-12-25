@@ -85,7 +85,7 @@ export function validateOperations(list: readonly Operation[], layout: Layout): 
 
 export function validateDishes(list: readonly Dish[]): string[] {
   const errors: string[] = [];
-  // The stove takes the first dish, so there has to be one.
+  // A guest has to be able to order something.
   if (list.length === 0) errors.push('dishes: none');
   const ids = new Set<string>();
   for (const dish of list) {
@@ -95,6 +95,12 @@ export function validateDishes(list: readonly Dish[]): string[] {
     for (const field of ['heatingTicks', 'readyTicks', 'overcookingTicks'] as const) {
       if (!Number.isInteger(dish[field]) || dish[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
     }
+    if (!Number.isInteger(dish.priceMinor) || dish.priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
+    if (!dish.tags.length) errors.push(`${id}: no tag`);
+    // The core takes one heat step, assembling only as the start, and plating as the end.
+    const { steps } = dish;
+    if (steps.filter(step => step === 'heat').length !== 1 || steps.at(-1) !== 'plate'
+      || steps.indexOf('plate') !== steps.length - 1 || steps.lastIndexOf('assemble') > 0) errors.push(`${id}: unsupported steps`);
   }
   return errors;
 }
@@ -109,8 +115,14 @@ export function validateGuestTypes(list: readonly { id: string; weight: number; 
   return errors;
 }
 
+/** Every budget a guest can have buys at least one dish. */
+export function validateBudgets(types: readonly { id: string; budgetMin: number }[], list: readonly Dish[]): string[] {
+  const cheapest = Math.min(...list.map(dish => dish.priceMinor));
+  return types.filter(type => type.budgetMin < cheapest).map(type => `${type.id}: budget below every price`);
+}
+
 if (import.meta.main) {
-  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes)];
+  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

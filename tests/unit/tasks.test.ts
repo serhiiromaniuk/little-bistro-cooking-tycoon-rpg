@@ -42,7 +42,7 @@ describe('assigning the chop', () => {
 
     expect(assign()).toEqual({ accepted: true, changed: true, events: [{ type: 'TASK_ASSIGNED', characterId: 'hero-1', operationId: 'chop' }] });
     expect(hero().walk?.targetId).toBe('cutting-board');
-    expect(hero().task).toEqual({ operationId: 'chop', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0 });
+    expect(hero().task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null });
 
     tick(hero().walk!.path.length * 3);
     expect(hero()).toMatchObject({ cell: { x: 2, y: 1 }, walk: null, task: { stage: 'working', mode: 'manual', progress: 0 } });

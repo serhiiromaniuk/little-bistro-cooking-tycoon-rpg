@@ -1,5 +1,5 @@
 import { createGameState } from '../../src/core/state';
-import { awaitEggs } from '../unit/waiting';
+import { awaitEggs, plated } from '../unit/waiting';
 import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -115,8 +115,8 @@ async function chopByTaps(page: Page, side: 'left' | 'right', size: { width: num
 function busyKitchen() {
   const state = awaitEggs(createGameState(1), 2);
   Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600 });
-  for (const hero of state.characters) hero.carrying = { dishId: 'fried-eggs', doneness: 100 };
-  state.pass = [{ dishId: 'fried-eggs', doneness: 100 }];
+  for (const hero of state.characters) hero.carrying = plated();
+  state.pass = [plated()];
   return state;
 }
 

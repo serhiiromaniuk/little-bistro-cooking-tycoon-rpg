@@ -1,7 +1,9 @@
 // Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
 // until it ends, and ticks advance its progress.
 import { findOperation } from '../content/operations.ts';
-import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
+import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
+import type { OrderEvent } from './orders.ts';
+import { ASSEMBLE_ID, assembleDish, assembleRejection, finishAssemble, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import type { CharacterState, GameState, HeroId, TaskMode } from './state.ts';
 
 export type TaskEvent =
@@ -11,7 +13,7 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection;
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection;
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -35,6 +37,15 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
   if (character.task?.operationId === operationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  let dishId: string | null = null;
+  if (operationId === ASSEMBLE_ID) {
+    // A busy counter is the better reason than the dish its owner is already making.
+    const owner = ownerOf(state, operation.stationId);
+    if (owner && owner !== character) return 'target-reserved';
+    const reason = assembleRejection(state, character);
+    if (reason) return reason;
+    dishId = assembleDish(state, character);
+  }
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== operation.stationId) {
     const ordered = orderWalk(state, character, operation.stationId);
@@ -42,7 +53,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   }
   const working = !character.walk;
   const mode = working && handsOn(state, character) ? 'manual' : 'passive';
-  character.task = { operationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0 };
+  character.task = { operationId, targetId: operation.stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
 }
 
@@ -75,25 +86,46 @@ export function followFocus(state: GameState): TaskEvent[] {
   return state.characters.flatMap((character) => setMode(character, handsOn(state, character) ? 'manual' : 'passive'));
 }
 
+/**
+ * Judged on arrival, like the stove: the order to assemble for may have gone, or moved down the
+ * list. Returns the event of a task dropped for that, or null.
+ */
+function arrive(state: GameState, character: CharacterState): OrderEvent | null {
+  const task = character.task!;
+  task.stage = 'working';
+  if (task.operationId !== ASSEMBLE_ID) return null;
+  // Its own dish would otherwise count as already being made.
+  character.task = null;
+  const reason = assembleRejection(state, character);
+  if (reason) return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason };
+  task.dishId = assembleDish(state, character);
+  character.task = task;
+  return null;
+}
+
 /** Runs after the walks of a tick. Work starts on the tick after arrival. */
-export function advanceTasks(state: GameState): TaskEvent[] {
-  const events: TaskEvent[] = [];
+export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | OrderEvent)[] {
+  const events: (TaskEvent | RecipeEvent | OrderEvent)[] = [];
   for (const character of state.characters) {
     const { task } = character;
     if (!task) continue;
     if (task.stage === 'walking') {
       if (character.walk) continue;
-      task.stage = 'working';
-      if (handsOn(state, character)) events.push(...setMode(character, 'manual'));
+      const skipped = arrive(state, character);
+      if (skipped) events.push(skipped);
+      else if (handsOn(state, character)) events.push(...setMode(character, 'manual'));
       continue;
     }
     const { work, passiveRate, boostRate } = findOperation(task.operationId)!;
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
-    task.progress = Math.min(work, task.progress + (boosted ? boostRate : passiveRate));
+    const gain = Math.min(boosted ? boostRate : passiveRate, work - task.progress);
+    task.progress += gain;
+    if (boosted) task.boosted += gain;
     if (task.progress < work) continue;
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
+    if (task.operationId === ASSEMBLE_ID) events.push(finishAssemble(state, character, task, work));
   }
   return events;
 }

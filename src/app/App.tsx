@@ -71,13 +71,15 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const rejection = useSyncExternalStore(session.subscribe, session.rejection);
   const message = useSyncExternalStore(session.subscribe, session.message);
   const stoveStage = useSyncExternalStore(session.subscribe, session.stoveStage);
+  const stoveDish = useSyncExternalStore(session.subscribe, session.stoveDish);
   const framing = useSyncExternalStore(session.subscribe, session.framing);
   const guestNotices = useSyncExternalStore(session.subscribe, session.guestNoticeSnapshot);
-  const notices = [...fixtures, ...heatNotices(stoveStage, framing), ...JSON.parse(guestNotices) as Notice[]];
+  const notices = [...fixtures, ...heatNotices(stoveStage, stoveDish, framing), ...JSON.parse(guestNotices) as Notice[]];
   const kitchen = JSON.parse(useSyncExternalStore(session.subscribe, session.kitchenSnapshot)) as Kitchen;
   const cash = useSyncExternalStore(session.subscribe, session.cash);
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
-  const task = progress === null ? null : { progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
+  const [operationId, dishId] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
+  const task = progress === null || !operationId ? null : { operationId, dishId: dishId || null, progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   const switchPrompt = useSyncExternalStore(session.subscribe, session.switchPrompt);
   // The game never waits for this: the note appears only if the browser says no.

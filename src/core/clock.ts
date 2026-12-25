@@ -2,6 +2,7 @@
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { advanceWalks } from './movement.ts';
+import type { RecipeEvent } from './recipes.ts';
 import { useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, type TaskEvent } from './tasks.ts';
@@ -14,7 +15,7 @@ export const MORNING_TICKS = 600;
 export const SERVICE_TICKS = 6000;
 
 /** What can happen during a tick. */
-export type StepEvent = TaskEvent | HeatEvent | GuestEvent | OrderEvent;
+export type StepEvent = TaskEvent | HeatEvent | RecipeEvent | GuestEvent | OrderEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 

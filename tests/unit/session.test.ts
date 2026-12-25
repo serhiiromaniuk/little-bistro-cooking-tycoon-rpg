@@ -8,7 +8,8 @@ import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
 import type { SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
-import { awaitEggs } from './waiting';
+import { awaitEggs, pan, plated } from './waiting';
+import { heatNotices } from '../../src/ui/notices';
 
 test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
@@ -198,8 +199,8 @@ test('chop assignment, handoff and passive completion publish each status once a
   expect(session.heroes()[0]!.task).toBeNull();
   expect(saves.at(-1)!.characters[0]!.task).toBeNull();
   expect(statuses.filter((s, i) => i === 0 || s !== statuses[i - 1])).toEqual([
-    'hero-1:walking,hero-2:idle', 'hero-1:chopping,hero-2:idle',
-    'hero-1:chopping,hero-2:walking', 'hero-1:chopping,hero-2:idle', 'hero-1:idle,hero-2:idle',
+    'hero-1:walking,hero-2:idle', 'hero-1:chop,hero-2:idle',
+    'hero-1:chop,hero-2:walking', 'hero-1:chop,hero-2:idle', 'hero-1:idle,hero-2:idle',
   ]);
   expect(statuses.filter(s => s === 'hero-1:walking,hero-2:idle')).toHaveLength(1);
   expect(statuses.filter(s => s === 'hero-1:idle,hero-2:idle')).toHaveLength(1);
@@ -219,7 +220,7 @@ test('rejected orders explain the reason until the next accepted order', () => {
 test('a refusal gives way to news and goes away by itself', () => {
   const state = createGameState(0);
   state.tick = 110;
-  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.stations.stove = pan(0);
   const session = createSession(() => {}, { state });
   const shown: (string | null)[] = [];
   session.subscribe(() => shown.push(session.rejection()));
@@ -275,7 +276,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
 test('a burnt dish is discarded and the stove can be loaded again', () => {
   const state = awaitEggs(createGameState(0));
   state.tick = 280;
-  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.stations.stove = pan(0);
   const session = createSession(() => {}, { state });
   let now = 0;
   session.frame(now);
@@ -339,7 +340,7 @@ test('order events show messages and request checkpoints', () => {
   const state = createGameState(1); state.phase = 'service';
   state.characters[0].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 1000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0 }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null }];
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
@@ -421,9 +422,9 @@ test('a payment made on arrival is committed too, and an unsaved game shows it a
 
 test('hands and pass actions say what happened, and refusals say why', () => {
   const state = awaitEggs(createGameState(1));
-  state.pass = [1, 2, 3].map(() => ({ dishId: 'fried-eggs', doneness: 100 }));
-  state.characters[0]!.carrying = { dishId: 'fried-eggs', doneness: 100 };
-  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.pass = [1, 2, 3].map(() => plated());
+  state.characters[0]!.carrying = plated();
+  state.stations.stove = pan(0);
   state.tick = 120;
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
@@ -486,6 +487,9 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   go('stove');
   expect(states()).toEqual(['ready', 'waiting']);
   expect(kitchen().hands).toEqual(['fried-eggs', null]);
+  go('counter');
+  while (session.heroes()[0]!.task) run(1);
+  expect(session.message()).toBe('Яєчня: викладено');
   go('pass');
   expect(states()).toEqual(['pass', 'waiting']);
   expect(kitchen()).toMatchObject({ hands: [null, null], pass: ['fried-eggs'] });
@@ -504,7 +508,7 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
 
 test('a burnt pan covers no ticket, and a refused order leaves the list', () => {
   const state = awaitEggs(createGameState(1));
-  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.stations.stove = pan(0);
   state.tick = 280;
   const session = createSession(() => {}, { state });
   expect((JSON.parse(session.kitchenSnapshot()) as Kitchen).tickets[0]!.state).toBe('waiting');
@@ -530,4 +534,39 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   expect(hud).toContain('aria-label="Герой 2, готовий, у руках: Яєчня"');
   expect(hud).toContain('Викинути з рук героя 2');
   expect(hud).not.toContain('Викинути з рук героя 1');
+});
+
+test('the counter opens its own panel, and messages and the portrait use the names', () => {
+  const state = awaitEggs(createGameState(1));
+  state.orders[0]!.dishId = 'toast';
+  const session = createSession(() => {}, { state });
+  let now = 0;
+  session.frame(now);
+  const run = (done: () => boolean) => { while (!done()) session.frame(now += 100); };
+
+  session.walkTo('counter');
+  run(() => session.manualWork() !== null);
+  expect(session.manualWork()).toBe('assemble:toast');
+  expect(session.status()).toBe('hero-1:assemble,hero-2:idle');
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
+    task: { operationId: 'assemble', dishId: 'toast', progress: 0, stroke: () => {}, letWork: () => {}, cancel: () => {} } }));
+  expect(hud).toContain('aria-label="Збирання"');
+  expect(hud).toContain('Торкайся, щоб збирати: Тост із сиром');
+  expect(hud).toContain('Збирає');
+  run(() => session.manualWork() === null);
+  expect(session.message()).toBe('Тост із сиром: зібрано');
+  session.walkTo('pass');
+  expect(session.rejection()).toBe('Спершу виклади страву на стійці');
+  session.walkTo('counter');
+  expect(session.rejection()).toBe('Спершу приготуй на плиті');
+  session.walkTo('stove');
+  run(() => session.walking() === '');
+  expect([session.message(), session.stoveDish()]).toEqual(['Тост із сиром на плиті', 'toast']);
+  run(() => session.stoveStage() === 'ready');
+  expect(session.message()).toBe('Тост із сиром готовий до зняття');
+  expect(heatNotices(session.stoveStage(), session.stoveDish(), 'dining')[0]!.reason).toBe('Тост із сиром готовий: зніми з плити');
+  run(() => session.stoveStage() === 'burnt');
+  session.walkTo('stove');
+  run(() => session.walking() === '');
+  expect(session.message()).toBe('Тост із сиром згорів · викинуто');
 });

@@ -25,6 +25,8 @@ export type TaskMode = 'manual' | 'passive';
 export interface TaskState {
   /** Operation in the content; it names the station this hero holds. */
   operationId: string;
+  /** Layout entry this hero holds for it; one operation can have several stations. */
+  targetId: string;
   stage: TaskStage;
   /** Manual only while this hero works in front of the player. */
   mode: TaskMode;
@@ -32,6 +34,10 @@ export interface TaskState {
   progress: number;
   /** Ticks left of the last good stroke. */
   boostTicks: number;
+  /** How much of the progress was done under a boost. */
+  boosted: number;
+  /** The dish being assembled or plated; null for work that makes no food. */
+  dishId: string | null;
 }
 
 export interface CharacterState {
@@ -44,18 +50,24 @@ export interface CharacterState {
   carrying: Food | null;
 }
 
-/** A cooked dish off the heat. It belongs to no order. */
+/** A dish somewhere along its recipe. It belongs to no order (TR §3.3 «T14 recipes»). */
 export interface Food {
   /** Dish in the content. */
   dishId: string;
-  /** As it was when taken off the stove. */
-  doneness: number;
+  /** Steps of the recipe already done. */
+  stepsDone: number;
+  /** Work units of all counter steps done, and how many of them were boosted by hand. */
+  boosted: number;
+  worked: number;
+  /** As it was when taken off the stove; null before that. */
+  doneness: number | null;
+  /** Tick at which the last step finished; null until then. */
+  platedTick: number | null;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */
 export interface Pan {
-  /** Dish in the content. */
-  dishId: string;
+  food: Food;
   /** Tick at which it went on. */
   startTick: number;
 }

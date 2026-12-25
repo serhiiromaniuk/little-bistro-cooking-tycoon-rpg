@@ -105,7 +105,7 @@ test('the demo script: chop, switch, cook, hide and reload without losing or rep
   const hidden = await hideForAWhile(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(hidden);
   const pan = (await savedSlots(page)).primary!.state.stations.stove!;
-  expect(pan.dishId).toBe('fried-eggs');
+  expect(pan.food.dishId).toBe('fried-eggs');
   await button(page, 'Продовжити').tap();
   await expect.poll(async () => (await session(page)).tick).toBeGreaterThan(hidden);
   expect((await session(page)).tick).toBeLessThan(hidden + 20);

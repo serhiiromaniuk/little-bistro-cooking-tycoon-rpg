@@ -1,23 +1,41 @@
-// Dishes cooked over heat (TR §3.3, T12; windows from GDD §5). All numbers are TUNE.
+// The dishes and their recipes (TR §3.3, T14; windows and prices from GDD §5). All numbers are TUNE.
 // Node runs this file directly for validate:content, so keep it free of runtime imports.
+
+/** `assemble` and `plate` are done at the counter, `heat` on the stove. */
+export type Step = 'assemble' | 'heat' | 'plate';
+export type Tag = 'light' | 'traditional' | 'hearty' | 'homely';
 
 export interface Dish {
   id: string;
   /** Shown to the player. */
   name: string;
+  /** Grammatical gender of the name, for «готова» or «готовий». */
+  gender: 'f' | 'm';
+  /** In the order they are done. */
+  steps: readonly Step[];
+  priceMinor: number;
+  tags: readonly Tag[];
   /** Ticks on the stove before it is ready. */
   heatingTicks: number;
   /** Ticks it then stays at full doneness. */
   readyTicks: number;
-  /** Ticks it then loses doneness, before it is burnt. */
+  /** Ticks it then loses doneness. */
   overcookingTicks: number;
+  /** Whether it is lost after that; otherwise it stays at the lowest doneness. */
+  burns: boolean;
 }
 
-/** R1 has one dish, so the stove always takes the first. */
 export const dishes: readonly Dish[] = [
-  { id: 'fried-eggs', name: 'Яєчня', heatingTicks: 120, readyTicks: 80, overcookingTicks: 80 },
+  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, tags: ['light', 'traditional'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false },
+  { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true },
+  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', steps: ['heat', 'plate'], priceMinor: 7000, tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true },
 ];
 
 export function findDish(id: string): Dish | undefined {
   return dishes.find((dish) => dish.id === id);
+}
+
+/** The word that agrees with the dish's name. */
+export function agree(dish: Dish, feminine: string, masculine: string): string {
+  return dish.gender === 'f' ? feminine : masculine;
 }

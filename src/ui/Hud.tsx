@@ -1,4 +1,5 @@
 import { findDish } from '../content/dishes';
+import { findOperation } from '../content/operations';
 import { PASS_PLACES } from '../core/state';
 import type { Kitchen } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
@@ -15,11 +16,12 @@ export function Hud({ paused = false, minute, pause, selectHero, activeHero, tog
     <div className="hud-top"><div className="hud-info">День 1 · {clock}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {cash / 100} ₴ · Рейтинг: 0</div><button type="button" onClick={pause}>Пауза</button></div>
     <div className="hud-bottom">{['hero-1', 'hero-2'].map((id, index) => {
       const moving = walking.split(',').includes(id);
-      const chopping = status.split(',').includes(`${id}:chopping`);
+      // The status of a hero at work names the operation.
+      const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
       const held = kitchen.hands[index] ? findDish(kitchen.hands[index])!.name : null;
-      const description = moving ? 'у дорозі' : chopping ? 'нарізає' : 'готовий';
+      const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? 'готовий';
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`Герой ${index + 1}, ${description}${held ? `, у руках: ${held}` : ''}`}>Герой {index + 1}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : chopping ? 'Нарізає' : 'Готовий')}</small></button>
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`Герой ${index + 1}, ${description}${held ? `, у руках: ${held}` : ''}`}>Герой {index + 1}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? 'Готовий')}</small></button>
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук героя ${index + 1}`}>Викинути</button>}
       </div>;
     })}<button type="button" onClick={toggleOverview} aria-pressed={overview}>Огляд</button></div>

@@ -3,6 +3,7 @@
 import { startLayout } from '../content/layout.ts';
 import { leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
+import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
 import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
 
 export const PASS_ID = 'pass';
@@ -10,14 +11,14 @@ export const DESK_ID = 'cash-desk';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
 
-export type UseRejection = HeatRejection | 'pass-full';
+export type UseRejection = HeatRejection | 'pass-full' | 'not-plated';
 
 export type OrderEvent =
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId }
-  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId }
+  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; quality: number }
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId; priceMinor: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_DISCARDED'; characterId: HeroId; dishId: string }
-  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | UseRejection };
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | UseRejection };
 
 export function isTable(targetId: string): boolean { return Object.hasOwn(startLayout.guestCells.seats, targetId); }
 
@@ -38,10 +39,15 @@ type Cover = 'cooking' | 'ready' | 'pass';
 function coverage(state: GameState): Map<Order, Cover | null> {
   const pan = state.stations.stove;
   const stage = pan && heatOf(pan, state.tick).stage;
+  const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
   const food: { dishId: string; at: Cover }[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const })),
-    ...state.characters.flatMap(({ carrying }) => carrying ? [{ dishId: carrying.dishId, at: 'ready' as const }] : []),
-    ...(pan && stage !== 'burnt' ? [{ dishId: pan.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const }] : []),
+    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [] : [{ dishId, at: 'ready' as const }]),
+    ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const }] : []),
+    // Assembled and still to be heated, or being assembled now.
+    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const }] : []),
+    ...state.characters.flatMap(({ carrying, task }) =>
+      !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const }] : []),
   ];
   return new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
@@ -70,10 +76,12 @@ export function orderTickets(state: GameState): Ticket[] {
   });
 }
 
-/** Why a hero can do nothing at the target now, or null. Only the stove and a full pass refuse. */
+/** Why a hero can do nothing at the target now, or null. Only the stove and the pass refuse. */
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
   if (targetId === STOVE_ID) return stoveRejection(state, hero);
-  return targetId === PASS_ID && hero.carrying && state.pass.length >= PASS_PLACES ? 'pass-full' : null;
+  if (targetId !== PASS_ID || !hero.carrying) return null;
+  if (!isPlated(hero.carrying)) return 'not-plated';
+  return state.pass.length >= PASS_PLACES ? 'pass-full' : null;
 }
 
 /** What a hero does on arriving at a target, judged at this tick. */
@@ -91,19 +99,23 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): Ord
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
-    const order: Order = { id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 };
+    const dish = chooseDish(state, guest);
+    const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
     state.orders.push(order);
     guest.phase = 'waiting-food';
     return [{ type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
   }
-  const skipped = (reason: 'nothing-to-serve' | 'wrong-dish'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
+  const skipped = (reason: 'nothing-to-serve' | 'wrong-dish' | 'not-plated'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
   if (guest?.phase !== 'waiting-food' || !hero.carrying) return skipped('nothing-to-serve');
   const order = state.orders.find(o => o.guestId === guest.id)!;
   if (order.dishId !== hero.carrying.dishId) return skipped('wrong-dish');
+  if (!isPlated(hero.carrying)) return skipped('not-plated');
+  const quality = qualityOf(hero.carrying, state.tick);
+  guest.quality = quality;
   hero.carrying = null;
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
-  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId }];
+  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, quality }];
 }
 
 /** Puts down what the hero holds, or takes the oldest food somebody waits for, else the oldest. */

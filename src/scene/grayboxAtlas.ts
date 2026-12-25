@@ -91,5 +91,20 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   oval(eggs + 10, top + 8, 4, 3, '#ffb21f');
   oval(eggs + 15, top + 11, 3, 2.5, '#ffb21f');
   texture.add('food-fried-eggs', 0, eggs, top, 24, 18);
+  // A cup of tea.
+  const tea = 1230;
+  ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(tea + 17, top + 10, 4, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  box(tea + 4, top + 3, 13, 14, '#29343a');
+  box(tea + 5, top + 4, 11, 12, '#f4f6f4');
+  box(tea + 6, top + 5, 9, 3, '#a8561c');
+  texture.add('food-tea', 0, tea, top, 24, 18);
+  // A toast with cheese on a plate.
+  const toast = 1260;
+  oval(toast + 12, top + 11, 11, 6, '#29343a');
+  oval(toast + 12, top + 11, 10, 5, '#f4f6f4');
+  box(toast + 5, top + 4, 14, 10, '#8a5a2b');
+  box(toast + 7, top + 6, 10, 6, '#ffcf4a');
+  texture.add('food-toast', 0, toast, top, 24, 18);
   texture.refresh();
 }

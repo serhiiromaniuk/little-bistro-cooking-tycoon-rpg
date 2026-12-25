@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { startLayout } from '../../src/content/layout';
+import { findOperation } from '../../src/content/operations';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
+import { isPlated, nextStep } from '../../src/core/recipes';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -23,12 +25,26 @@ const serviceTargets = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk'];
 
 function command(next: (limit: number) => number, state: GameState): Command {
   const characterId = heroes[next(2)];
+  // Pure chance rarely takes a dish through every step, so half of the time the hero moves it on.
+  const hero = state.characters.find(({ id }) => id === characterId)!;
+  const { carrying } = hero;
+  if (carrying && next(2)) {
+    const step = nextStep(carrying);
+    if (step === 'plate') return { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' };
+    if (step === 'heat') return { type: 'WALK', characterId, targetId: 'stove' };
+    const order = state.orders.find(({ dishId }) => dishId === carrying.dishId);
+    const tableId = state.guests.find(({ id }) => id === order?.guestId)?.tableId;
+    if (tableId) return { type: 'WALK', characterId, targetId: tableId };
+  }
+  // And mostly lets the counter finish.
+  if (hero.task?.operationId === 'assemble' && next(4)) return { type: 'SELECT_CHARACTER', characterId };
   switch (next(18)) {
     case 0: case 1: return { type: 'WALK', characterId, targetId: targets[next(targets.length)] };
     case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[next(serviceTargets.length)] };
     case 14: return { type: 'DISCARD_FOOD', characterId };
     case 15: return { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' };
-    case 3: case 16: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
+    case 3: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
+    case 16: return { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' };
     case 4: case 17: return { type: 'GESTURE_PROGRESS', characterId };
     case 5: return { type: 'SELECT_CHARACTER', characterId };
     case 6: return { type: 'TOGGLE_OVERVIEW' };
@@ -45,11 +61,11 @@ function invariants(state: GameState, seed: number, tick: number) {
   for (const hero of state.characters) {
     const task = hero.task;
     if (task) {
-      if (task.progress < 0 || task.progress >= 240 || !Number.isInteger(task.progress)) throw Error(`progress: seed ${seed}, tick ${tick}`);
+      if (task.progress < 0 || task.progress >= findOperation(task.operationId)!.work || !Number.isInteger(task.progress)) throw Error(`progress: seed ${seed}, tick ${tick}`);
       if (task.mode === 'manual') manual++;
     }
     // A walk and task to the same station are the same owner.
-    const held = new Set([hero.walk?.targetId, task && 'cutting-board']);
+    const held = new Set([hero.walk?.targetId, task?.targetId]);
     for (const station of held) {
       if (!station || Object.hasOwn(startLayout.guestCells.seats, station)) continue;
       if (owners.has(station)) throw Error(`duplicate owner ${station}: seed ${seed}, tick ${tick}`);
@@ -59,7 +75,7 @@ function invariants(state: GameState, seed: number, tick: number) {
   if (manual > 1) throw Error(`multiple manual tasks: seed ${seed}, tick ${tick}`);
   const owing = state.guests.filter(({ phase }) => ['waiting-food', 'eating', 'to-desk', 'paying'].includes(phase)).map(({ id }) => id);
   if (owing.sort().join() !== state.orders.map(({ guestId }) => guestId).sort().join()) throw Error(`orders: seed ${seed}, tick ${tick}`);
-  if (state.pass.length > 3) throw Error(`pass: seed ${seed}, tick ${tick}`);
+  if (state.pass.length > 3 || !state.pass.every(isPlated)) throw Error(`pass: seed ${seed}, tick ${tick}`);
 }
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
@@ -124,7 +140,7 @@ it('preserves random sessions across saves without breaking task and station inv
   }
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
-    'ACTION_SKIPPED', 'CHARACTER_SELECTED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_TAKEN', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
+    'ACTION_SKIPPED', 'CHARACTER_SELECTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
     'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED',
   ]);
