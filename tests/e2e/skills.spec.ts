@@ -1,0 +1,197 @@
+// The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
+// Every move is a real tap on what the card names; only the rest of Day 1 is hurried by the test clock.
+import type { Page } from '@playwright/test';
+import { expect, savedSlots, targetPoint, test } from './fixtures';
+import { startLayout } from '../../src/content/layout';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
+const saved = async (page: Page) => (await savedSlots(page)).primary?.state;
+const card = (page: Page) => page.locator('.hint-card');
+const scene = (page: Page) => page.locator('.story-lines');
+
+/** No fullscreen here, so the Home Screen note comes up as on an iPhone; a player puts it away. */
+const dismissNote = (page: Page) => page.locator('.fullscreen-note button').tap();
+
+/** From a reloaded page back into the game, which waits on the pause screen. */
+async function reloadAndContinue(page: Page) {
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await dismissNote(page);
+}
+
+/** What the card asks for, or null while it shows nothing. */
+function readCard(page: Page) {
+  return page.evaluate(() => {
+    const card = document.querySelector('.hud .hint-card');
+    return card && { title: card.querySelector('strong')!.textContent!, text: card.querySelector('p')!.textContent! };
+  });
+}
+
+/** Does what the card says: picks the hero it asks for and taps the station it names. */
+async function followCard(page: Page, { title, text }: { title: string; text: string }) {
+  const [hero, station] = title.split(' → ');
+  const entry = startLayout.entries.find(({ name }) => name.toLowerCase() === station);
+  expect(entry, title).toBeDefined();
+  if (text.includes('Спершу обери')) await page.getByRole('button', { name: new RegExp(`^${hero},`) }).tap();
+  const point = await targetPoint(page, entry!.id);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+test('a two-day game unlocks and preserves the guest book', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  await button(page, 'Грати').tap();
+  await dismissNote(page);
+  await expect(scene(page)).toHaveAttribute('data-scene', 'first-morning');
+  await expect(card(page)).toHaveAttribute('data-lesson', 'open');
+  await page.screenshot({ path: test.info().outputPath('first-morning.png') });
+
+  await button(page, 'Відкрити').tap();
+  const opened = await tickNow(page);
+
+  // Work at the counter and the sink brings up the task panel, which has its own words for what to do.
+  const letWork = button(page, 'Хай робить сам');
+  const followed: string[] = [];
+  const paid = () => page.locator('.hud-info').textContent().then(text => !text!.includes('Каса: 900 ₴'));
+  while (!await paid()) {
+    expect(await tickNow(page) - opened, `no money yet after ${followed.join(', ')}`).toBeLessThanOrEqual(900);
+    if (await letWork.isVisible()) {
+      await letWork.tap();
+      await expect(letWork).toHaveCount(0);
+      continue;
+    }
+    const asked = await readCard(page);
+    if (!asked) {
+      await page.waitForTimeout(100);
+      continue;
+    }
+    followed.push(asked.title);
+    await followCard(page, asked);
+    // The next card, or none, takes its place once the tap is obeyed.
+    await expect.poll(async () => (await readCard(page))?.title).not.toBe(asked.title);
+  }
+  // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
+  expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
+  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стійка', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
+  await expect(scene(page)).toHaveAttribute('data-scene', 'first-payment');
+  await expect.poll(async () => (await saved(page))?.tally.paid).toBe(1);
+
+  await reloadAndContinue(page);
+  await expect(page.locator('.hud-info')).toContainText('День 1');
+  await expect(scene(page)).toHaveCount(0);
+
+  // The rest of the day runs by itself on the test clock.
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(8000));
+    return (await saved(page))?.phase;
+  }, { timeout: 30_000 }).toBe('evening');
+  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await expect(scene(page)).toHaveAttribute('data-scene', 'first-evening');
+  await page.screenshot({ path: test.info().outputPath('first-evening.png') });
+
+  await reloadAndContinue(page);
+  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await expect(scene(page)).toHaveCount(0);
+
+  await button(page, 'До ночі').tap();
+  await expect(card(page)).toHaveAttribute('data-lesson', 'shop');
+  await expect(card(page)).toContainText('зручні стільці');
+  // The outline is on the tab first, then on what to buy there.
+  const outlined = page.locator('.night-content [data-hinted]');
+  await expect(outlined).toHaveText('Магазин');
+  await page.screenshot({ path: test.info().outputPath('night-hint.png') });
+  await outlined.tap();
+  await expect(outlined).toHaveText('Купити: Зручні стільці');
+  await outlined.tap();
+  await expect(button(page, 'Куплено')).toBeVisible();
+  await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
+
+  await button(page, 'Книга').tap();
+  await expect(page.locator('.book-tab')).toHaveCount(0);
+  await expect(page.locator('.night-body')).toContainText('Книгу гостей відкриває');
+  await button(page, 'Навички').tap();
+  // F03 is the locked node in Lev's row.
+  await page.getByRole('button', { name: /Не перша моя сковорідка/ }).tap();
+  await expect(page.locator('.skill-details')).toContainText('Спершу вивчи «Точна рука»');
+  await button(page, 'Закрити').tap();
+  const map = page.getByRole('group', { name: 'Карта навичок' });
+  await button(page, 'Збільшити').tap();
+  await button(page, 'Збільшити').tap();
+  // Playwright's mobile WebKit cannot send wheel or swipe gestures; exercise the scroll container directly.
+  await map.evaluate(el => el.scrollBy(250, 150));
+  await expect.poll(() => map.evaluate(el => el.scrollLeft + el.scrollTop)).toBeGreaterThan(0);
+  await button(page, 'Зменшити').tap();
+  await button(page, 'Запаси').tap();
+  // The night's last hint leads on to the guest book: its tab, its node, then the button.
+  await expect(card(page)).toHaveAttribute('data-lesson', 'skill');
+  await expect(outlined).toHaveText('Навички');
+  await outlined.tap();
+  await expect(outlined).toContainText('Цікаві спостереження');
+  await outlined.tap();
+  await expect(outlined).toHaveText('Вивчити');
+  await outlined.tap();
+  await expect(card(page)).toHaveCount(0);
+  await expect.poll(async () => (await saved(page))?.skills).toEqual(['D01']);
+
+  await reloadAndContinue(page);
+  await expect(page.getByRole('heading', { name: 'Ніч · День 1' })).toBeVisible();
+  await expect(scene(page)).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+
+  await button(page, 'Книга').tap();
+  await expect(page.locator('.book-tab')).toContainText('Невідомих фактів: 3');
+  await button(page, 'Меню').tap();
+  await button(page, 'Прибрати: Тост із сиром').tap();
+  await expect(button(page, 'Додати: Тост із сиром')).toBeVisible();
+  await button(page, 'Прибрати: Яєчня').tap();
+  await expect(button(page, 'Додати: Яєчня')).toBeVisible();
+  await button(page, 'Перейти до ранку').tap();
+  await expect(scene(page)).toHaveAttribute('data-scene', 'second-morning');
+  await expect.poll(async () => (await saved(page))?.day).toBe(2);
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(100));
+    return (await saved(page))?.guests.some(g => g.phase === 'ordering');
+  }, { timeout: 30_000 }).toBe(true);
+  const guest = (await saved(page))!.guests.find(g => g.phase === 'ordering')!;
+  const tapTarget = async (id: string) => { const point = await targetPoint(page, id); await page.touchscreen.tap(point.x, point.y); };
+  await page.getByRole('button', { name: /^Міра,/ }).tap();
+  await tapTarget(guest.tableId!);
+  await expect(page.locator('.ticket')).toContainText('Чай', { timeout: 10000 });
+  await page.getByRole('button', { name: /^Лев,/ }).tap();
+  await tapTarget('stove');
+  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Готовий/, { timeout: 20000 });
+  await tapTarget('stove');
+  await tapTarget('counter');
+  await expect(button(page, 'Хай робить сам')).toBeVisible();
+  await button(page, 'Хай робить сам').tap();
+  await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.stepsDone, { timeout: 10000 }).toBe(2);
+  await tapTarget('pass');
+  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /На видачі/, { timeout: 10000 });
+  await page.getByRole('button', { name: /^Міра,/ }).tap();
+  await tapTarget('pass');
+  await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[1]!.carrying?.dishId).toBe('tea');
+  await tapTarget(guest.tableId!);
+  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Їсть/, { timeout: 10000 });
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(300));
+    return Object.keys((await saved(page))?.book.facts ?? {}).length;
+  }, { timeout: 30000 }).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(8000));
+    return (await saved(page))?.phase;
+  }, { timeout: 30000 }).toBe('evening');
+  await button(page, 'До ночі').tap();
+  await button(page, 'Книга').tap();
+  await expect(page.locator('.book-tab')).toContainText('день 2');
+  await page.screenshot({ path: test.info().outputPath('book.png') });
+  const bookText = await page.locator('.book-tab').innerText();
+  await reloadAndContinue(page);
+  await button(page, 'Книга').tap();
+  await expect.poll(() => page.locator('.book-tab').innerText()).toBe(bookText);
+
+});

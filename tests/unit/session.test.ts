@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
 import { NightScreen, type NightData } from '../../src/ui/NightScreen';
 import { SkillDetails } from '../../src/ui/SkillTab';
+import { BookTab } from '../../src/ui/BookTab';
 import { findSkill } from '../../src/content/skills';
 import { createSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
@@ -1088,4 +1089,35 @@ test('the skill details say the effect, the price and what is missing', () => {
   session.learnSkill('D01');
   expect(panel('D01')).toContain('✓ Вивчено');
   expect(panel('D01')).not.toContain('skill-learn');
+});
+
+test('the book explains its lock and shows only observed facts, their counts and first day', () => {
+  const state = skillNight();
+  const session = createSession(() => {}, { state });
+  const render = (data: NightData) => renderToStaticMarkup(createElement(BookTab, { data }));
+  expect(render(night(session))).toContain('Книгу гостей відкриває');
+  state.skills = ['D01'];
+  state.book.visits.grandma = 2;
+  state.book.facts['grandma:traditional'] = { day: 2, count: 3 };
+  const open = render(night(createSession(() => {}, { state })));
+  expect(open).toContain('Як пахне домашнім супом!');
+  expect(open).toContain('Обслужено: 2');
+  expect(open).toContain('Обирає традиційні страви · день 2 · спостережень: 3 · типово');
+  expect(open).toContain('Невідомих фактів: 3');
+  expect(open).not.toContain('Обирає домашні страви');
+});
+
+test('a new fact announces itself once alongside the order, and survives a save', () => {
+  const state = createGameState(1); state.phase = 'service'; state.skills = ['D01']; state.menu = ['tea'];
+  state.activeCharacterId = 'hero-2'; state.characters[1].cell = { x: 7, y: 2 };
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 1000,
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+  const saves: typeof state[] = [];
+  const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { state, writer });
+  session.walkTo('table-1');
+  expect(session.message()).toContain('Нове спостереження');
+  expect(saves.at(-1)!.book.facts['grandma:traditional']).toEqual({ day: 1, count: 1 });
+  const restored = createSession(() => {}, { state: saves.at(-1)!, restored: true });
+  expect(restored.message()).toBeNull();
 });

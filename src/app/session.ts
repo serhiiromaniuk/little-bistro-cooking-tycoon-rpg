@@ -170,6 +170,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** The levels reached among these events, or an empty string. */
   const levelNews = (events: readonly { type: string }[]) => (events as readonly DomainEvent[])
     .flatMap(event => event.type === 'LEVEL_UP' ? [`${heroRoles[event.characterId].name}: рівень ${event.level} · +1 очко навичок`] : []).join(' · ');
+  let knownFacts = new Set(Object.keys(state.book.facts));
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
@@ -189,6 +190,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'DAY_STARTED') { message = null; rejection = null; }
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
+    }
+    const fresh = Object.keys(state.book.facts).filter(id => !knownFacts.has(id));
+    if (fresh.length) {
+      knownFacts = new Set(Object.keys(state.book.facts));
+      setMessage([message, 'Нове спостереження · дивись у книзі гостей'].filter(Boolean).join(' · '));
     }
   };
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
@@ -436,7 +442,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills,
+      batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills, book: committedState.book,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
     }),
     strategy,

@@ -8,12 +8,13 @@ import { StockTab } from './StockTab';
 import { ShopTab } from './ShopTab';
 import { MenuTab } from './MenuTab';
 import { SkillTab } from './SkillTab';
+import { BookTab } from './BookTab';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'batches' | 'items' | 'menu' | 'skills'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
+export type NightData = Pick<GameState, 'batches' | 'items' | 'menu' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
 
 export function NightScreen({ day, cash, next, session, data, hint = null }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null }) {
-  const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills'>('stock');
+  const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills' | 'book'>('stock');
   // The hint leads one tap at a time: first to its tab, then to what to take there.
   const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
@@ -26,13 +27,14 @@ export function NightScreen({ day, cash, next, session, data, hint = null }: { d
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
-      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('skills', 'Навички')}</nav>
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
       {tab === 'menu' && <MenuTab data={data} session={session} />}
+      {tab === 'book' && <BookTab data={data} />}
       {tab === 'skills' && <SkillTab data={data} session={session} hinted={hinted('skills')} />}
     </div>
   </section>;
