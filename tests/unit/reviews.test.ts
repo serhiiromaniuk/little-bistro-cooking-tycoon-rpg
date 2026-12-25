@@ -17,7 +17,7 @@ const { seats, desk, queue } = startLayout.guestCells;
 function guest(phase: Guest['phase'], patience: number, over: Partial<Guest> = {}): Guest {
   const tableId = ['to-table', 'ordering', 'waiting-food', 'eating'].includes(phase) ? 'table-1' : null;
   const cell = phase === 'queue' ? queue[0]! : phase === 'paying' ? desk : seats['table-1']!;
-  return { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience,
+  return { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience,
     phase, sinceTick: 0, quality: null, ware: null, tableId, cell: { ...cell }, path: [], stepTicks: 0, ...over };
 }
 
@@ -68,7 +68,7 @@ describe('the review of each way of leaving', () => {
   });
 
   it('counts the greeting and the substitution, and weighs them as the type does', () => {
-    const state = house(guest('paying', 900, { type: 'grandma', quality: 79, greeted: true, substituted: true }));
+    const state = house(guest('paying', 900, { type: 'grandma', quality: 79, greeted: true, warned: false, substituted: true }));
     pay(state);
     // 30*79 + 5*50 + 30*85 + 15*50 + 10*80 + 10*40 = 7120
     expect(state.reviews).toMatchObject([{ scores: { quality: 79, speed: 50, hospitality: 85, atmosphere: 50, price: 80, reliability: 40 }, score: 71 }]);
@@ -114,6 +114,13 @@ describe('the review of each way of leaving', () => {
     expect(dispatch(state, createPauseController(), { type: 'REFUSE_ORDER', orderId: 'g1-1' }).accepted).toBe(true);
     // (15*100 + 10*55 + 10*50 + 10*0) / 45 = 56.7
     expect(state.reviews).toMatchObject([{ scores: { speed: 100, hospitality: 55, atmosphere: 50, reliability: 0 }, score: 57 }]);
+  });
+
+  it('counts a warning of a delay as 15 more of hospitality (D04)', () => {
+    const state = house(guest('waiting-food', 1350, { greeted: true, warned: true }));
+    dispatch(state, createPauseController(), { type: 'REFUSE_ORDER', orderId: 'g1-1' });
+    // (15*100 + 10*70 + 10*50 + 10*0) / 45 = 60
+    expect(state.reviews).toMatchObject([{ scores: { hospitality: 70 }, score: 60 }]);
   });
 
   it('judges a guest for whom there was nothing to cook', () => {

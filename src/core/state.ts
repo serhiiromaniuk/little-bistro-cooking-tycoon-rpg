@@ -47,6 +47,8 @@ export interface TaskState {
   boosted: number;
   /** The dish being assembled or plated; null for work that makes no food. */
   dishId: string | null;
+  /** The guest a warning (D04) is for; only that task has it. */
+  guestId?: string;
 }
 
 export interface CharacterState {

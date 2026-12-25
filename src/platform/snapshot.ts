@@ -13,7 +13,7 @@ import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
-import { HATCH_CELL, mealTicks, planDay, type Arrival, type Guest } from '../core/guests.ts';
+import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { dishes as dishesForPrices, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
@@ -21,11 +21,11 @@ import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
-import { workOf } from '../core/tasks.ts';
+import { WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 30;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 31;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -130,7 +130,8 @@ const isChopping = (dishId: unknown, carrying: Food | null) =>
 /** A task that fits the hero: on the way there with a walk to its station, or standing at it. */
 function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, schemaVersion: number, owned: readonly string[]): TaskState | null {
   const keys = ['operationId', 'stage', 'mode', 'progress', 'boostTicks'] as const;
-  if (!isRecord(value, schemaVersion < 9 ? keys : [...keys, 'targetId', 'boosted', 'dishId'])) return null;
+  const warns = schemaVersion >= 31 && (value as { operationId?: unknown } | null)?.operationId === WARN_ID;
+  if (!isRecord(value, schemaVersion < 9 ? keys : [...keys, 'targetId', 'boosted', 'dishId', ...(warns ? ['guestId'] as const : [])])) return null;
   const { operationId, stage, mode, progress, boostTicks } = value;
   const operation = typeof operationId === 'string' ? findOperation(operationId) : undefined;
   if (!operation || (mode !== 'manual' && mode !== 'passive')) return null;
@@ -144,12 +145,15 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   if (!isInteger(progress, 0, workOf(operation.id, owned) - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
   if (operation.id === MIX_ID ? !(typeof dishId === 'string' && !carrying && findDish(dishId)?.steps[0] === 'mix') : operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
+  // Which guest it is for is checked once the guests are read.
+  const guestId = warns ? (value as Record<string, unknown>).guestId : undefined;
+  if (operation.id === WARN_ID && (!warns || typeof guestId !== 'string' || mode !== 'passive')) return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || mode !== 'passive' || progress > 0) return null;
   } else if (stage !== 'working' || walk || !isAnchor(targetId, cell)) {
     return null;
   }
-  return { operationId: operation.id, targetId, stage, mode, progress, boostTicks, boosted, dishId: dishId as string | null };
+  return { operationId: operation.id, targetId, stage, mode, progress, boostTicks, boosted, dishId: dishId as string | null, ...(warns && { guestId: guestId as string }) };
 }
 
 /** Steps done after the heat include it; the others were counter work. */
@@ -287,13 +291,14 @@ function readStations(value: unknown, tick: number, schemaVersion: number): Stat
 
 const guestIdPattern = (day: number) => new RegExp(day === 1 ? `^g${day}-[1-8]$` : `^g${day}-[1-9][0-9]*$`);
 
-function readArrival(value: unknown, day: number, seated = false): Arrival | null {
+/** `perSecond` is the most ticks of patience a second of the type's tuning can have become. */
+function readArrival(value: unknown, day: number, perSecond = 33): Arrival | null {
   if (!isRecord(value, ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience'])) return null;
   const { id, tick, type, budgetMinor, returnsDishes, patience } = value;
   const tuning = guestTypes.find(item => item.id === type);
   if (typeof id !== 'string' || !guestIdPattern(day).test(id) || !tuning ||
       !isInteger(tick, 0) || !isInteger(budgetMinor, tuning.budgetMin, tuning.budgetMax) ||
-      typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * 30 * (seated ? 1.25 : 1.1))) return null;
+      typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * perSecond)) return null;
   return { id, tick, type: tuning.id, budgetMinor, returnsDishes, patience };
 }
 function readArrivals(value: unknown, day: number, tick: number): Arrival[] | null {
@@ -317,10 +322,13 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
   const keys = ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience', 'phase', 'tableId', 'cell', 'path', 'stepTicks'] as const;
   const guests: Guest[] = [];
   for (const item of value) {
-    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const), ...(schemaVersion < 17 ? [] : ['substituted'] as const), ...(schemaVersion < 18 ? [] : ['greeted'] as const)])) return null;
+    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const), ...(schemaVersion < 17 ? [] : ['substituted'] as const), ...(schemaVersion < 18 ? [] : ['greeted'] as const), ...(schemaVersion < 31 ? [] : ['warned'] as const)])) return null;
+    if (schemaVersion >= 31 && typeof item.warned !== 'boolean') return null;
     if (schemaVersion >= 18 && typeof item.greeted !== 'boolean') return null;
     if (schemaVersion >= 17 && typeof item.substituted !== 'boolean') return null;
-    const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day, schemaVersion >= 16);
+    const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day,
+      // A greeting and chairs raise it from schema 16, a warning too from schema 31.
+      schemaVersion < 16 ? 33 : schemaVersion < 31 ? 37.5 : 30 * PATIENCE_CAP);
     const cell = readCell(item.cell);
     if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength) return null;
     if (typeof item.phase !== 'string' || !Object.hasOwn(guestPhases, item.phase)) return null;
@@ -353,7 +361,7 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
     const target = seated ? seats[tableId as string] : phase === 'to-desk' || phase === 'paying' ? desk : phase === 'leaving' ? door : null;
     const end = path.at(-1) ?? cell;
     if (target && (target.x !== end.x || target.y !== end.y)) return null;
-    guests.push({ ...arrival, substituted: schemaVersion < 17 ? false : item.substituted as boolean, greeted: schemaVersion < 18 ? false : item.greeted as boolean, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
+    guests.push({ ...arrival, substituted: schemaVersion < 17 ? false : item.substituted as boolean, greeted: schemaVersion < 18 ? false : item.greeted as boolean, warned: schemaVersion < 31 ? false : item.warned as boolean, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
   return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
 }
@@ -555,6 +563,9 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     }
     if (state.guests.some(g => hasOrder(g.phase) && !state.orders.some(o => o.guestId === g.id))) return null;
   }
+  // A warning is only on its way to the guest still waiting for food at that table.
+  if (state.characters.some(({ task }) => task?.guestId !== undefined && !(state.skills.includes('D04')
+    && state.guests.some(g => g.id === task.guestId && g.tableId === task.targetId && canWarn(g))))) return null;
   if (schemaVersion >= 14) {
     const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
     if (!ledger) return null;

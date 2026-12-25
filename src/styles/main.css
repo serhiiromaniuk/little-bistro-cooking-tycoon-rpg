@@ -59,6 +59,9 @@ button:disabled { opacity: .6; cursor: default; }
 .ticket-text strong { color: #ffe28b; }
 .hud .ticket button { flex: none; min-width: 4.75rem; padding: .2rem .4rem; font-size: .75rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
+/* A third button needs a wider column; the camera frames the room from where the tickets end. */
+.side-column:has(.ticket-warn) { width: 17.5rem; }
+.hud .ticket:has(.ticket-warn) button:not(.ticket-text) { min-width: 4rem; padding: .2rem; font-size: .65rem; }
 .notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
 .notice-critical { border-color: #ff8d7e; }
 .notice-info { border-color: #a9d5f7; }

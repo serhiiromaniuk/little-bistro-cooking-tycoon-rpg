@@ -403,7 +403,7 @@ test('order events show messages and request checkpoints', () => {
   const state = createGameState(1); state.phase = 'service';
   state.activeCharacterId = 'hero-2';
   state.characters[1].cell = { x: 7, y: 2 };
-  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 1000,
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 1000,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
@@ -850,7 +850,7 @@ test('a full unattended Day 1 advances through the frame driver in 660 seconds p
 
 test('the seated guest patience bar never exceeds full with comfy chairs', () => {
   const state = createGameState(1); state.phase = 'service'; state.items = ['comfy-chairs'];
-  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 3105,
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 3105,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const session = createSession(() => {}, { state });
   expect(session.guests()[0]!.patience).toBe(1);
@@ -902,7 +902,7 @@ test('a greeted guest smiles for a moment', () => {
   const state = createGameState(1);
   Object.assign(state, { phase: 'service', tick: 700, arrivals: [], activeCharacterId: 'hero-2' });
   state.characters[1]!.cell = { x: 7, y: 2 };
-  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2000,
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2000,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const session = createSession(() => {}, { state });
   expect(session.guests()[0]!.smiling).toBe(false);
@@ -1132,7 +1132,7 @@ test('a new fact announces itself once alongside the order, and survives a save'
   const state = createGameState(1); state.phase = 'service'; state.skills = ['D01']; state.menu = ['tea'];
   state.growth['hero-2'].xp = 20;
   state.activeCharacterId = 'hero-2'; state.characters[1].cell = { x: 7, y: 2 };
-  state.guests = [{ id: 'g1-1', tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 1000,
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 1000,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: typeof state[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;

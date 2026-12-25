@@ -51,7 +51,7 @@ describe('skills', () => {
     hero.task.operationId = 'wash'; hero.task.boostTicks = 0; stroke(hero, state); expect(hero.task.boostTicks).toBe(5);
     expect(heatOf(pan(0), 200).stage).toBe('overcooking');
     expect(heatOf(pan(0), 200, ['F03']).stage).toBe('ready');
-    const guest = { id: 'g1-1', type: 'student', greeted: false, patience: fullPatience('student', 1) } as Guest;
+    const guest = { id: 'g1-1', type: 'student', greeted: false, warned: false, patience: fullPatience('student', 1) } as Guest;
     const baseline = structuredClone(guest); greet(baseline, state); expect(baseline.patience).toBe(2700);
     state.skills.push('D03'); greet(guest, state); greet(guest, state); expect(guest.patience).toBe(2970);
   });
@@ -92,4 +92,14 @@ it('requires D01 for D02 and spends the point only once across reload', () => {
   const saved = readSnapshot(createSnapshot(state, 1));
   expect(saved.ok && saved.snapshot.state.growth['hero-2'].sp).toBe(0);
   expect(saved.ok && saved.snapshot.state.skills).toEqual(['D01', 'D02']);
+});
+
+it('takes D04 only after D03 and keeps it across a reload', () => {
+  const state = createGameState(1); state.phase = 'night'; state.growth['hero-2'].sp = 2;
+  const learn = (skillId: string) => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId });
+  expect(learn('D04')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+  expect(learn('D03').accepted).toBe(true);
+  expect(learn('D04').accepted).toBe(true);
+  const saved = readSnapshot(createSnapshot(state, 1));
+  expect(saved.ok && saved.snapshot.state.skills).toEqual(['D03', 'D04']);
 });

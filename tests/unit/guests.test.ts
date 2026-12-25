@@ -6,6 +6,7 @@ import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { guestTypes } from '../../src/content/guests';
 import { findDish } from '../../src/content/dishes';
+import { startLayout } from '../../src/content/layout';
 import { orderTickets, useTarget } from '../../src/core/orders';
 import { plated, takeWares } from './waiting';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -14,7 +15,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
 function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
-  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience, phase, tableId,
+  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase, tableId,
     cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 };
 }
 
@@ -292,4 +293,119 @@ it('records a guest priced out at the board separately from stockouts', () => {
   step(s, pause);
   expect(s.tally.lost).toEqual({ 'priced-out': 1 });
   expect(s.reviews).toEqual([]);
+});
+
+describe('a warning of a delay (D04)', () => {
+  /** A student waiting for eggs at table 1, with Міра standing beside it. */
+  function waiting(patience = 2000) {
+    const state = createGameState(1);
+    state.phase = 'service';
+    state.skills = ['D03', 'D04'];
+    state.guests = [guest('g1-1', 'waiting-food', patience, 'table-1')];
+    state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000 }];
+    const daughter = state.characters[1]!;
+    daughter.cell = { ...startLayout.entries.find(({ id }) => id === 'table-1')!.anchors[0]! };
+    return { state, daughter };
+  }
+  const warn = (state: GameState, characterId = 'hero-2') =>
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId, operationId: 'warn', targetId: 'table-1' });
+  const run = (state: GameState, ticks: number) => { for (let i = 0; i < ticks; i++) step(state, pause); };
+
+  it('walks to the table, takes 20 ticks and gives a fifth of the full patience once', () => {
+    const { state, daughter } = waiting();
+    daughter.cell = { x: 9, y: 3 };
+    state.view = 'focus';
+    state.activeCharacterId = 'hero-2';
+    expect(warn(state).accepted).toBe(true);
+    expect(orderTickets(state)[0]!.warning).toBe('going');
+    while (daughter.walk) run(state, 1);
+    run(state, 19);
+    expect(state.guests[0]!.warned).toBe(false);
+    // Also in front of the player it is not work done by hand.
+    expect(daughter.task).toMatchObject({ operationId: 'warn', mode: 'passive', progress: 19 });
+    const before = state.guests[0]!.patience;
+    run(state, 1);
+    expect(state.guests[0]).toMatchObject({ warned: true, patience: before + 540 - 2 });
+    expect(daughter.task).toBeNull();
+    expect(orderTickets(state)[0]!.warning).toBe('done');
+    expect(warn(state)).toMatchObject({ accepted: false, reason: 'nothing-to-warn' });
+  });
+
+  it('is Міра\'s, needs the skill and a guest who waits for food', () => {
+    const { state } = waiting();
+    expect(warn(state, 'hero-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    state.guests[0]!.phase = 'ordering';
+    expect(warn(state)).toMatchObject({ accepted: false, reason: 'nothing-to-warn' });
+    state.guests[0]!.phase = 'waiting-food';
+    expect(orderTickets(state)[0]!.warning).toBe('offer');
+    state.skills = ['D03'];
+    expect(warn(state)).toMatchObject({ accepted: false, reason: 'nothing-to-warn' });
+    expect(orderTickets(state)[0]).not.toHaveProperty('warning');
+  });
+
+  it('gives nothing when cancelled, and can then be given after all', () => {
+    const { state, daughter } = waiting();
+    warn(state);
+    run(state, 10);
+    dispatch(state, pause, { type: 'CANCEL_TASK', characterId: 'hero-2' });
+    run(state, 20);
+    expect(state.guests[0]).toMatchObject({ warned: false, patience: 2000 - 60 });
+    expect(warn(state).accepted).toBe(true);
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
+    expect(daughter.task).toBeNull();
+    expect(state.guests[0]!.warned).toBe(false);
+  });
+
+  it('is called off when the dish is brought to the table first', () => {
+    const { state, daughter } = waiting();
+    warn(state);
+    daughter.carrying = plated();
+    takeWares(state);
+    const result = dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
+    expect(result.events.map(({ type }) => type)).toEqual(expect.arrayContaining(['TASK_CANCELLED', 'FOOD_SERVED']));
+    run(state, 30);
+    expect(state.guests[0]).toMatchObject({ phase: 'eating', warned: false });
+    expect(daughter.task).toBeNull();
+  });
+
+  it('does not pass to the guest who takes the place of the one refused', () => {
+    const { state, daughter } = waiting();
+    daughter.cell = { x: 9, y: 3 };
+    warn(state);
+    dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: 'g1-1' });
+    expect(daughter.task).toBeNull();
+    expect(daughter.walk?.targetId ?? null).toBeNull();
+    state.guests = [guest('g1-2', 'waiting-food', 2000, 'table-1')];
+    state.orders = [{ id: 'g1-2', guestId: 'g1-2', dishId: 'fried-eggs', priceMinor: 7000 }];
+    run(state, 40);
+    expect(state.guests[0]).toMatchObject({ warned: false, patience: 2000 - 80 });
+  });
+
+  it('saves a guest it is finished for in time, and not one who has already gone', () => {
+    const inTime = waiting(40);
+    warn(inTime.state);
+    // Two units of patience a tick: 2 are left when the twentieth tick of work begins.
+    run(inTime.state, 20);
+    expect(inTime.state.guests[0]).toMatchObject({ phase: 'waiting-food', warned: true, patience: 540 });
+
+    const late = waiting(38);
+    warn(late.state);
+    run(late.state, 19);
+    expect(late.state.guests[0]).toMatchObject({ phase: 'leaving', warned: false, patience: 0 });
+    expect(late.daughter.task).toBeNull();
+    run(late.state, 1);
+    expect(late.state.guests.every(one => !one.warned)).toBe(true);
+  });
+
+  it('stays under 1.6 of the full patience, chairs and greeting included', () => {
+    // Full 2700, a greeting 270 and chairs 405: 3375, and the warning's 540 still fit under 4320.
+    const { state } = waiting(3375);
+    warn(state);
+    run(state, 20);
+    expect(state.guests[0]!.patience).toBe(3375 - 38 + 540 - 2);
+    const full = waiting(4200);
+    warn(full.state);
+    run(full.state, 20);
+    expect(full.state.guests[0]!.patience).toBe(4320 - 2);
+  });
 });

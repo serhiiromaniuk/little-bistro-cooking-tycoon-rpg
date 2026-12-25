@@ -38,7 +38,7 @@ test('shows served dishes and every loss reason counted from events', () => {
 });
 
 function guest(id: string, over: Partial<Guest>): Guest {
-  return { id, tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 3600,
+  return { id, tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 3600,
     phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 0, y: 0 }, path: [], stepTicks: 0, ...over };
 }
 
@@ -50,7 +50,7 @@ test('tells what moved the rating after a slow, a refused and a happy guest, and
     // A grandma refused at once: hospitality 40 pulls 30 * 30, the missing dish 10 * 70.
     reviewOf(guest('g1-2', {}), 'refused', 1)!,
     // A greeted grandma with a perfect dish: quality pulls 30 * 30, the greeting 30 * 15.
-    reviewOf(guest('g1-3', { greeted: true, phase: 'paying', quality: 100 }), 'paid', 1)!,
+    reviewOf(guest('g1-3', { greeted: true, warned: false, phase: 'paying', quality: 100 }), 'paid', 1)!,
   ];
   state.reputation = reputationAfter(6500, state.reviews);
   const report = eveningReport(state);

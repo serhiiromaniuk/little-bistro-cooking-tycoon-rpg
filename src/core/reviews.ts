@@ -32,7 +32,7 @@ function weighedScore(type: GuestTypeId, scores: Scores): number {
 export function reviewOf(guest: Guest, reason: LeaveReason, day: number, owned: readonly string[] = [], order?: Order): Review | null {
   const atmosphere = atmosphereOf(owned);
   const speed = Math.min(100, Math.floor(200 * guest.patience / fullPatience(guest.type, day)));
-  const hospitality = 70 + (guest.greeted ? 15 : 0) - (reason === 'refused' ? 30 : 0);
+  const hospitality = 70 + (guest.greeted ? 15 : 0) + (guest.warned ? 15 : 0) - (reason === 'refused' ? 30 : 0);
   let scores: Scores;
   if (reason === 'queue') scores = { speed };
   else if (reason === 'service') scores = { speed, atmosphere };

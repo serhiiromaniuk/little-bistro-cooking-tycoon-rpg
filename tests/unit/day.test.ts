@@ -186,7 +186,7 @@ function house(phase: GuestPhase, boundary: 'service' | 'closing'): GameState {
   state.tick = 10_000;
   state.phase = boundary;
   state.phaseStartTick = state.tick - (boundary === 'service' ? 6000 : 600) + 1;
-  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2000,
+  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2000,
     phase, sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...seats['table-1']! }, path: [], stepTicks: 0 };
   if (['to-table', 'ordering', 'waiting-food', 'eating'].includes(phase)) guest.tableId = 'table-1';
   if (phase === 'queue') guest.cell = { ...queue[0]! };

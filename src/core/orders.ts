@@ -7,7 +7,7 @@ import { post, writeOff } from './ledger.ts';
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
-import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
+import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
@@ -108,7 +108,16 @@ export function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
 export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
-export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string }
+export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning }
+/** The D04 warning of a guest still waiting: to be given, on its way, or spent. */
+export type Warning = 'offer' | 'going' | 'done';
+
+function warningOf(state: GameState, guest: Guest): Warning | undefined {
+  if (guest.phase !== 'waiting-food') return undefined;
+  if (guest.warned) return 'done';
+  if (!state.skills.includes('D04') || !canWarn(guest)) return undefined;
+  return state.characters.some(({ task }) => task?.guestId === guest.id) ? 'going' : 'offer';
+}
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
@@ -130,7 +139,8 @@ export function orderTickets(state: GameState): Ticket[] {
     } else if (ticketState === 'cooking' || ticketState === 'ready' || ticketState === 'pass') next = covers.get(order)!.next;
     else if (ticketState === 'eating') next = 'Гість їсть';
     else next = 'Прийняти оплату';
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next };
+    const warning = warningOf(state, guest);
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(warning && { warning }) };
   });
 }
 
@@ -164,7 +174,7 @@ function greetQueue(state: GameState): GuestEvent[] {
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
-  // Arriving to clear the table is not a tap on it.
+  // Arriving to clear or to warn is not a tap on the table.
   if (hero.task?.targetId === targetId) return [];
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
@@ -205,6 +215,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   recordDelivery(state, order);
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
+  callOffWarning(state, guest.id);
   // The cook earns it, though the daughter carried the dish.
   return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality }, ...gainXp(state, 'hero-1', servedXp(quality))];
 }

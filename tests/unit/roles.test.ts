@@ -59,7 +59,7 @@ describe('the other hero\'s work', () => {
 function tryEverything(team: HeroId[]) {
   const state = createGameState(1);
   state.phase = 'service';
-  state.guests = [{ id: 'g1-2', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2700,
+  state.guests = [{ id: 'g1-2', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2700,
     phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
   // Tea does not burn, so no order of trying can spoil it.
   wantDish(state, state.guests[0]!, 'tea');

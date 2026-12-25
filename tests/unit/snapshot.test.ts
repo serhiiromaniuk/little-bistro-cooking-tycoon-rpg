@@ -363,6 +363,7 @@ describe('saved stove', () => {
     delete old.state.dishwasher;
     delete old.state.prices;
     delete old.state.stations.stove2;
+    for (const guest of old.state.guests) delete guest.warned;
     const migrated = accepted(old).state;
     expect(migrated.stations).toEqual({ stove: old.state.stations.stove, stove2: null });
     migrated.items.push('second-burner');
@@ -575,7 +576,7 @@ describe('migration from v7', () => {
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
     expect(state).toStrictEqual({ ...original.state, dishwasher: null, characters: emptyHanded(original.state.characters),
-      stations: { stove: freePan(pan(750)), stove2: null }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
+      stations: { stove: freePan(pan(750)), stove2: null }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false, warned: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
 
@@ -718,6 +719,7 @@ describe('saved food and cash', () => {
     const data = serving();
     data.schemaVersion = 28;
     delete data.state.book.totals;
+    for (const guest of data.state.guests) delete guest.warned;
     data.state.tick = 310;
     const { state } = accepted(data);
     expect(state.guests[0]!.phase).toBe('eating');
@@ -968,7 +970,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, dishwasher: null, stations: { ...original.state.stations, stove2: null }, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
+    expect(state).toStrictEqual({ ...original.state, dishwasher: null, stations: { ...original.state.stations, stove2: null }, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false, warned: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -1031,7 +1033,7 @@ describe('tally and history', () => {
 describe('schema 16 shop', () => {
   it('migrates v15 with all dishes and no items', () => {
     const state = accepted(v15Save).state;
-    expect(state).toStrictEqual({ ...v15Save.state, dishwasher: null, stations: { ...v15Save.state.stations, stove2: null }, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
+    expect(state).toStrictEqual({ ...v15Save.state, dishwasher: null, stations: { ...v15Save.state.stations, stove2: null }, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false, warned: false })), ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it.each([
@@ -1069,7 +1071,7 @@ describe('schema 17 unavailable orders', () => {
 describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
-    expect(state).toStrictEqual({ ...v17Save.state, dishwasher: null, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
+    expect(state).toStrictEqual({ ...v17Save.state, dishwasher: null, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false, warned: false })),
       history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
@@ -1113,7 +1115,7 @@ describe('schema 19 growth', () => {
   it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
     const state = accepted(freeze(structuredClone(v18Save))).state;
     expect(v18Save.state.day).toBe(2);
-    expect(state).toStrictEqual({ ...v18Save.state, dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v18Save.state, guests: v18Save.state.guests.map(guest => ({ ...guest, warned: false })), dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1159,7 +1161,7 @@ describe('schema 20 story', () => {
   it('migrates v19 with hints off and nothing learned', () => {
     const state = accepted(freeze(structuredClone(v19Save))).state;
     expect(state.orders.length).toBeGreaterThan(0);
-    expect(state).toStrictEqual({ ...v19Save.state, dishwasher: null, stations: { ...v19Save.state.stations, stove2: null }, story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v19Save.state, guests: v19Save.state.guests.map(guest => ({ ...guest, warned: false })), dishwasher: null, stations: { ...v19Save.state.stations, stove2: null }, story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1285,7 +1287,7 @@ describe('schema 22 skills and book', () => {
     hero.cell = { x: 2, y: 1 };
     hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 0, boosted: 0, boostTicks: 7, dishId: null };
     state.phase = 'service';
-    state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: true, patience: 2970, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 10, y: 2 }, path: [], stepTicks: 0 }];
+    state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: true, warned: false, patience: 2970, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 10, y: 2 }, path: [], stepTicks: 0 }];
     expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
   });
   it.each([
@@ -1434,4 +1436,35 @@ it('rejects lifetime totals that cannot hold the orders still kept, and detail o
     damage(damaged.state.book);
     expect(readSnapshot(damaged)).toEqual({ ok: false, reason: 'corrupt' });
   }
+});
+
+it('keeps a warning on its way and one already given, and migrates schema 30 with neither', () => {
+  const state = awaitEggs(createGameState(1));
+  state.phase = 'service';
+  state.skills = ['D03', 'D04'];
+  state.guests[0]!.patience = 4320;
+  state.characters[1]!.cell = { ...startLayout.entries.find(({ id }) => id === 'table-1')!.anchors[0]! };
+  expect(dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'warn', targetId: 'table-1' }).accepted).toBe(true);
+  expect(state.characters[1]!.task).toMatchObject({ stage: 'working', mode: 'passive', guestId: 'g1-1' });
+  const data = () => JSON.parse(JSON.stringify(createSnapshot(state, 1)));
+  expect(accepted(data()).state).toStrictEqual(state);
+  for (const damage of [
+    (saved: any) => { delete saved.characters[1].task.guestId; },
+    (saved: any) => { saved.characters[1].task.guestId = 'g1-2'; },
+    (saved: any) => { saved.characters[1].task.mode = 'manual'; },
+    (saved: any) => { saved.guests[0].warned = true; },
+    (saved: any) => { saved.guests[0].patience = 4321; },
+    (saved: any) => { delete saved.guests[0].warned; },
+    (saved: any) => { saved.skills = ['D03']; },
+  ]) expectRejected(envelope => { envelope.state = data().state; damage(envelope.state); });
+
+  for (let i = 0; i < 20; i += 1) step(state, createPauseController());
+  expect(state.guests[0]!.warned).toBe(true);
+  expect(accepted(data()).state).toStrictEqual(state);
+
+  const old = data();
+  old.schemaVersion = 30;
+  old.state.guests[0].patience = 100;
+  delete old.state.guests[0].warned;
+  expect(accepted(old).state.guests[0]!.warned).toBe(false);
 });

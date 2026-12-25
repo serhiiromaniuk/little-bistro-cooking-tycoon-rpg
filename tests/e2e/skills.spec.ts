@@ -1,12 +1,12 @@
 // The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
 // Every move is a real tap on what the card names; only the rest of Day 1 is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
 import { createGameState } from '../../src/core/state';
-import { plated, takeWares } from '../unit/waiting';
+import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
@@ -220,7 +220,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   Object.assign(state, { day: 2, phase: 'service', skills: ['D01', 'D02'], menu: ['tea'], activeCharacterId: 'hero-2' });
   const { seats, queue } = startLayout.guestCells;
   const guest = (n: number, type: Guest['type'], patience: number, tableId: 'table-1' | 'table-2' | null): Guest => ({ id: `g2-${n}`, tick: 0, type,
-    budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
+    budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, warned: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
     ware: null, tableId, cell: { ...(tableId ? seats[tableId] : queue[0]!) }, path: [], stepTicks: 0 });
   state.guests = [guest(1, 'office', 1400, 'table-1'), guest(2, 'couple', 2200, 'table-2'), guest(3, 'gourmet', 2000, null)];
   // The tea is already in Міра's hands: the kitchen is played through by the test above.
@@ -257,4 +257,32 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await button(page, 'Книга').tap();
   await section.getByText('Замовлення та вподобання').tap();
   await expect(section).toContainText('День 2: Чай');
+});
+
+test('Міра warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = awaitEggs(createGameState(0));
+  Object.assign(state, { phase: 'service', skills: ['D03', 'D04'] });
+  state.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  const ticket = page.locator('.ticket');
+  const warn = button(page, 'Попередити');
+  // Лев is in front, and the hall is not his.
+  await warn.tap();
+  await expect(page.locator('.switch-prompt')).toContainText('Це робота Міри');
+  await button(page, 'Перемкнути').tap();
+  await page.setViewportSize({ width: 667, height: 320 });
+  await cameraSettled(page);
+  await page.screenshot({ path: test.info().outputPath('warning-offer.png') });
+  await warn.tap();
+  await expect(button(page, 'Міра йде')).toBeDisabled();
+  await expect(ticket).toHaveAttribute('aria-label', /попереджено/, { timeout: 15_000 });
+  await expect(warn).toHaveCount(0);
+  await expect.poll(async () => (await saved(page))?.guests[0]?.warned).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('warning-spent.png') });
+  await reloadAndContinue(page);
+  await expect(ticket).toHaveAttribute('aria-label', /попереджено/);
+  await expect(warn).toHaveCount(0);
 });

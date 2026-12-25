@@ -2,7 +2,7 @@ import { dishes } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
-import { paths, TICKS_PER_CELL } from './movement.ts';
+import { cancelWalk, paths, TICKS_PER_CELL } from './movement.ts';
 import { demandOffsets } from './demand.ts';
 import { reviewOf } from './reviews.ts';
 import { observe } from './book.ts';
@@ -16,6 +16,8 @@ export interface Guest extends Arrival {
   substituted: boolean;
   /** Whether the daughter has said hello to this guest. */
   greeted: boolean;
+  /** Whether this visit's one warning of a delay (D04) has been given. */
+  warned: boolean;
   phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
   /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
   sinceTick: number;
@@ -34,6 +36,7 @@ export type GuestEvent =
   | { type: 'GUEST_ARRIVED'; guestId: string }
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
   | { type: 'GUEST_GREETED'; guestId: string }
+  | { type: 'GUEST_WARNED'; guestId: string }
   | { type: 'GUEST_LEFT'; guestId: string; reason: LeaveReason };
 
 /** A meal runs at 10 ticks per second. Patience uses two units per tick at the table. */
@@ -91,6 +94,7 @@ function walk(guest: Guest): boolean {
 }
 export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
   const order = state.orders.find(order => order.guestId === guest.id);
+  callOffWarning(state, guest.id);
   const review = reviewOf(guest, reason, state.day, state.items, order);
   if (review) state.reviews.push(review);
   guest.phase = 'leaving';
@@ -108,6 +112,30 @@ export function greet(guest: Guest, state?: GameState): GuestEvent[] {
   return [{ type: 'GUEST_GREETED', guestId: guest.id }];
 }
 
+/** The most patience one visit can be raised to, as a share of the full one (TR §3.3 «D04»). */
+export const PATIENCE_CAP = 1.6;
+
+/** A guest is warned once, and only while the food is still to come. */
+export const canWarn = (guest: Guest) => guest.phase === 'waiting-food' && !guest.warned;
+
+export function warnGuest(state: GameState, guestId: string): GuestEvent[] {
+  const guest = state.guests.find(g => g.id === guestId);
+  if (!guest || !canWarn(guest)) return [];
+  const full = fullPatience(guest.type, state.day);
+  guest.warned = true;
+  guest.patience = Math.min(Math.round(full * PATIENCE_CAP), guest.patience + Math.round(full * 0.2));
+  return [{ type: 'GUEST_WARNED', guestId }];
+}
+
+/** Nobody goes on to warn a guest who has been served or is leaving. */
+export function callOffWarning(state: GameState, guestId: string): void {
+  for (const hero of state.characters) {
+    if (hero.task?.guestId !== guestId) continue;
+    if (hero.task.stage === 'walking') cancelWalk(hero);
+    hero.task = null;
+  }
+}
+
 export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   const events: (GuestEvent | GrowthEvent)[] = [];
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
@@ -123,7 +151,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, substituted: false, greeted: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, substituted: false, greeted: false, warned: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }

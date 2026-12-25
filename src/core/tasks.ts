@@ -5,6 +5,7 @@ import { items } from '../content/items.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
+import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type TaskMode } from './state.ts';
@@ -16,7 +17,9 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board';
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
+
+export const WARN_ID = 'warn';
 
 /** Progress units of one finished operation: less of a chop with a better knife. */
 export function workOf(operationId: string, owned: readonly string[]): number {
@@ -34,7 +37,8 @@ function handsOn(state: GameState, character: CharacterState): boolean {
 /** Changes a working task's mode. Leaving manual drops the boost and keeps the progress. */
 function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
   const { task } = character;
-  if (!task || task.stage !== 'working' || task.mode === mode) return [];
+  // A warning takes its own time, so there is nothing to do by hand.
+  if (!task || task.stage !== 'working' || task.mode === mode || (mode === 'manual' && task.operationId === WARN_ID)) return [];
   task.mode = mode;
   task.boostTicks = 0;
   return [{ type: 'TASK_MODE_CHANGED', characterId: character.id, mode }];
@@ -59,6 +63,12 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     // A walk to a table reserves nothing, but two heroes cannot clear one.
     if (state.characters.some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
   }
+  let guestId: string | undefined;
+  if (operationId === WARN_ID) {
+    const guest = state.guests.find(g => g.tableId === stationId);
+    if (!state.skills.includes('D04') || !guest || !canWarn(guest)) return 'nothing-to-warn';
+    guestId = guest.id;
+  }
   let dishId: string | null = null;
   if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
     // A busy counter is the better reason than the dish its owner is already making.
@@ -81,8 +91,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     if (typeof ordered === 'string') return ordered;
   }
   const working = !character.walk;
-  const mode = working && handsOn(state, character) ? 'manual' : 'passive';
-  character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId };
+  const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
+  character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
 }
 
@@ -135,8 +145,8 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
 }
 
 /** Runs after the walks of a tick. Work starts on the tick after arrival. */
-export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | OrderEvent)[] {
-  const events: (TaskEvent | RecipeEvent | OrderEvent)[] = [];
+export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | OrderEvent | GuestEvent)[] {
+  const events: (TaskEvent | RecipeEvent | OrderEvent | GuestEvent)[] = [];
   for (const character of state.characters) {
     const { task } = character;
     if (!task) continue;
@@ -161,6 +171,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === 'wash') washWare(state);
     if (task.operationId === 'clear') clearTable(state, task.targetId);
+    if (task.guestId) events.push(...warnGuest(state, task.guestId));
   }
   return events;
 }

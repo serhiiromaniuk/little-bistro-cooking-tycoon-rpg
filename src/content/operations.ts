@@ -28,6 +28,8 @@ export const operations: readonly Operation[] = [
   { id: 'clear', name: 'Прибирання столу', verb: 'Прибирає стіл', prompt: 'Торкайся, щоб прибрати', stationIds: ['table-1', 'table-2'], work: 300, passiveRate: 6, boostRate: 15, boostTicks: 5 },
   // Assembling a dish and plating it (TR §3.3, T14).
   { id: 'assemble', name: 'Збирання', verb: 'Збирає', prompt: 'Торкайся, щоб збирати', stationIds: ['counter'], work: 210, passiveRate: 3, boostRate: 7, boostTicks: 6 },
+  // D04: always this long, and never worked by hand. After `clear`, which is what a tap on a table picks.
+  { id: 'warn', name: 'Попередження', verb: 'Попереджає', prompt: 'Пояснює затримку', stationIds: ['table-1', 'table-2'], work: 20, passiveRate: 1, boostRate: 1, boostTicks: 1 },
 ];
 
 export function findOperation(id: string): Operation | undefined {

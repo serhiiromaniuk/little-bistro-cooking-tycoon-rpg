@@ -126,8 +126,9 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (typeof changed === 'string') return { accepted: false, reason: changed, changed: false, events: [] };
       const events: DomainEvent[] = changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [];
       // An order to anywhere else replaces the task. Its walk has just been replaced above.
+      // A dish brought to the table she is warning is served, so the tap ends the warning too.
       const { task } = character;
-      if (task && task.targetId !== command.targetId) {
+      if (task && (task.targetId !== command.targetId || (task.guestId && character.carrying))) {
         character.task = null;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }

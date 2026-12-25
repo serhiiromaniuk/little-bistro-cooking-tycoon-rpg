@@ -13,7 +13,7 @@ import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { startRejection } from '../core/recipes';
-import { workOf } from '../core/tasks';
+import { WARN_ID, workOf } from '../core/tasks';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -164,7 +164,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
     'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
-    'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
+    'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
@@ -173,7 +173,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const refusal = (reason: string, targetId?: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується` : refusals[reason];
   const news: Record<string, string> = {
-    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене',
+    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
   };
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
@@ -462,6 +462,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
+    /** An order for the hero in front, like a tap on the table: Лев is offered the switch to Міра. */
+    warnGuest(orderId: string) {
+      const tableId = state.guests.find(g => g.id === orderId)?.tableId;
+      if (left || isPaused(pause) || !tableId) return;
+      setPrompt(null);
+      send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: WARN_ID, targetId: tableId });
+    },
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
     buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
     changeBasket(id: IngredientId, delta: number) {

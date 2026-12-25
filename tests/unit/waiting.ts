@@ -45,7 +45,7 @@ export function pan(startTick: number, dishId = 'fried-eggs'): Pan {
 export function awaitEggs(state: GameState, count = 1): GameState {
   for (const [tableId, cell] of Object.entries(startLayout.guestCells.seats).slice(0, count)) {
     const id = `g${state.day}-${state.guests.length + 1}`;
-    state.guests.push({ id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2700,
+    state.guests.push({ id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2700,
       phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId, cell: { ...cell }, path: [], stepTicks: 0 });
     state.orders.push({ id, guestId: id, dishId: 'fried-eggs', priceMinor: 7000 });
   }
