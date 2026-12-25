@@ -308,7 +308,7 @@ describe('F07 and the containers', () => {
     state = reload(state);
     expect(send(state, { type: 'ALLOCATE_SKILL', skillId: 'F07' })).toMatchObject({ accepted: true });
     expect(send(state, { type: 'BUY_ITEM', itemId: 'containers' })).toMatchObject({ accepted: true });
-    expect(state.cashMinor).toBe(30_000);
+    expect(state.cashMinor).toBe(65_000);
     reload(state);
   });
 

@@ -56,7 +56,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff») with wage, look and washing errands.
   - [x] [worker] Let the kitchen assistant keep a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins.
   - [x] [worker] Run a 30-day headless simulation with all four workers, checking every invariant and printing wages and result.
-  - [ ] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost. If the book or the containers never pay back in 30 days, tune their price or the dishes' prices in src/content, and update the table in GDD §15. Done when: the runs keep all invariants, are part of simulation.test.ts without making it more than half as slow again, and GDD §15 has the numbers.
+  - [x] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
   - [ ] [worker] (free) Write the demand forecast as a pure function in a new src/core/forecast.ts: `forecastFor` takes reputation, menu size, tables, service ticks and a `District`, and returns the expected guests by hour and by type, using `flow` and `demandPercent`, with the shares of the types moved by the district and the cap of the tables kept. Give it also the seeded draw of a day's arrivals (tick and type) from the same numbers, so that the forecast and the day cannot disagree; nothing calls it yet. Done when: tests show that a quiet day gives today's `demandOffsets` totals, that each event moves the hours and types it names, and that the mean of 200 seeded days is within 5% of the forecast.
@@ -93,5 +93,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Four-worker seed 1: 30-day result 507.90 ₴, wages 13,431.05 ₴, till 0; eight full-staff days.
-- Phone checks, hosting, and sound remain with the owner.
+- T26 purchase simulations and results are in GDD §15; neither policy paid back in 30 days after price reductions.

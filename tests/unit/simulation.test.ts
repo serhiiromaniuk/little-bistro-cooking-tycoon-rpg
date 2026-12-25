@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allStaffRun, familyRun, hiringRun, prepRun, simulate } from './simulation';
+import { allStaffRun, familyRun, hiringRun, italianRun, paybackDay, prepRun, simulate } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -8,6 +8,28 @@ describe('long-running player simulations', () => {
     const family = seeds.map(seed => simulate(seed, 30, familyRun, { interval }));
     const hiring = seeds.map(seed => simulate(seed, 30, hiringRun, { interval }));
     console.table([...family, ...hiring].map(run => run.row));
+    if (interval === 5) {
+      for (const [index, baseline] of family.entries()) {
+        const seed = seeds[index]!;
+        for (const [strategy, item] of [[italianRun, 'italian-book'], [prepRun, 'containers']] as const) {
+          const run = simulate(seed, 30, strategy);
+          const payback = paybackDay(baseline, run, item);
+          console.log({ seed, strategy: strategy.name, bought: run.purchaseDays[item], payback, waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
+          expect(run.purchaseDays[item]).toBeGreaterThan(0);
+          expect(payback === null || (payback > run.purchaseDays[item]! && payback <= 30)).toBe(true);
+          expect(run.state.items).toContain(item);
+          expect(run.state.history).toHaveLength(30);
+          if (strategy === prepRun) {
+            expect(run.state.skills).toContain('F07');
+            expect(run.log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
+            expect(run.row.result).toBeGreaterThan(0);
+            expect(run.row.till).toBeGreaterThan(0);
+            expect(run.row.prepDays).toBeGreaterThanOrEqual(20);
+            expect(run.row.prepped).toBeGreaterThan(40);
+          }
+        }
+      }
+    }
     for (const { row, state } of [...family, ...hiring]) {
       expect(row.result).toBeGreaterThan(0);
       expect(row.till).toBeGreaterThan(0);
@@ -28,19 +50,14 @@ describe('long-running player simulations', () => {
     }
   }, 30_000);
 
-  it('keeps exact books for 30 days of preparing every morning', () => {
-    const { row, state, log } = simulate(1, 30, prepRun);
-    console.table([row]);
-    expect(state.skills).toContain('F07');
-    expect(state.items).toContain('containers');
-    // Day 1 has no dish for the board.
-    expect(row.prepDays).toBeGreaterThanOrEqual(20);
-    expect(row.prepped).toBeGreaterThan(40);
-    expect(log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
-    expect(row.result).toBeGreaterThan(0);
-    expect(row.till).toBeGreaterThan(0);
-    expect(state.history).toHaveLength(30);
-  }, 30_000);
+  it('counts payback only from the morning after the purchase', () => {
+    const daily = (results: number[]) => results.map(resultMinor => ({ resultMinor, wasteMinor: 0, lost: 0 }));
+    const baseline = { daily: daily([0, 0, 10_000, 10_000, 10_000]) };
+    const run = { daily: daily([100_000, 100_000, 20_000, 20_000, 20_000]), purchaseDays: { 'italian-book': 2 } };
+    expect(paybackDay(baseline, run, 'italian-book')).toBe(5);
+    expect(paybackDay(baseline, { ...run, daily: run.daily.slice(0, 4) }, 'italian-book')).toBeNull();
+    expect(paybackDay(baseline, { ...run, purchaseDays: {} }, 'italian-book')).toBeNull();
+  });
 
   it('runs 30 days with all four workers', () => {
     const { row, state, log } = simulate(1, 30, allStaffRun);

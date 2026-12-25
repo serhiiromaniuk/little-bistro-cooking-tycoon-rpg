@@ -20,7 +20,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Both players decide once per interval and leave all work passive. They differ in what they buy. */
 export interface Strategy {
-  name: 'family' | 'hiring' | 'prep' | 'all-staff';
+  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff';
   /** Learned in this order, each as soon as its owner has the SP. */
   skills: readonly string[];
   /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
@@ -29,7 +29,7 @@ export interface Strategy {
   pricePercent: number;
   /** Hires Тарас and leaves the tables and the dishes to him. */
   hires: boolean;
-  /** Cuts portions ahead every morning, as many as fit, of one chop dish after another. */
+  /** Cuts portions ahead every morning, up to two portions, of one chop dish after another. */
   preps?: boolean;
   allStaff?: boolean;
 }
@@ -51,6 +51,11 @@ export const prepRun: Strategy = {
   ...familyRun, name: 'prep', preps: true,
   skills: ['F07', ...familyRun.skills],
   items: ['containers', ...familyRun.items],
+};
+
+export const italianRun: Strategy = {
+  ...familyRun, name: 'italian',
+  items: ['italian-book', ...familyRun.items],
 };
 
 export const allStaffRun: Strategy = {
@@ -77,6 +82,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
   const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0 };
+  const daily: { resultMinor: number; wasteMinor: number; lost: number }[] = [];
+  const purchaseDays: Record<string, number> = {};
   /** The last day the bot asked for a prep. */
   let preppedOn = 0;
   /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
@@ -106,6 +113,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       else if (event.type === 'STOCK_BOUGHT') till -= event.totalMinor;
       else if (event.type === 'ITEM_BOUGHT') {
         till -= event.priceMinor;
+        purchaseDays[event.itemId] = state.day;
         // Each recipe of a book is worth 25 XP, the first time it is bought.
         if (!boughtBooks.has(event.itemId)) xp['hero-1'].earned += 25 * dishes.filter(dish => dish.book === event.itemId).length;
         boughtBooks.add(event.itemId);
@@ -204,7 +212,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const dishesToday = [...chops.slice(state.day % chops.length), ...chops.slice(0, state.day % chops.length)];
     const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
     for (const dish of dishesToday) {
-      for (let portions = room; portions > 0; portions--) {
+      for (let portions = Math.min(room, 2); portions > 0; portions--) {
         if (prepRejection(state, cook, dish.id, portions)) continue;
         send({ type: 'PREP', characterId: cook.id, dishId: dish.id, portions });
         totals.prepDays += 1;
@@ -352,6 +360,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (resultMinor > 0) for (const hero of Object.values(xp)) hero.earned += 15;
     audit();
 
+    daily.push({ resultMinor, wasteMinor: Object.values(report.tally.wasted).reduce((sum, amount) => sum + amount, 0), lost: Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0) });
     totals.arrived += report.tally.arrived;
     totals.paid += paidToday;
     totals.lost += Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0);
@@ -382,7 +391,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   }
 
   return {
-    state, log,
+    state, log, daily, purchaseDays,
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
       revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
@@ -391,4 +400,17 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       prepped: totals.prepped, prepDays: totals.prepDays, assistantPrepped: totals.assistantPrepped, fullStaffDays: totals.fullStaffDays,
     },
   };
+}
+
+/** First day that extra operating result since purchase covers its price, against the same seed. */
+export function paybackDay(baseline: Pick<ReturnType<typeof simulate>, 'daily'>, run: Pick<ReturnType<typeof simulate>, 'daily' | 'purchaseDays'>, itemId: string): number | null {
+  const bought = run.purchaseDays[itemId];
+  if (bought === undefined) return null;
+  const price = items.find(item => item.id === itemId)!.priceMinor;
+  let gain = 0;
+  for (let index = bought; index < run.daily.length; index++) {
+    gain += run.daily[index]!.resultMinor - baseline.daily[index]!.resultMinor;
+    if (gain >= price) return index + 1;
+  }
+  return null;
 }
