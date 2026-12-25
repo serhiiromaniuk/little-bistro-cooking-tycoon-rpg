@@ -21,6 +21,7 @@ case "$(cat "$T/mode-$me")" in
       sed -i '0,/- \[ \] \[/s//- [x] [/' $p
     fi
     commit ;;
+  server) setsid sleep 300 >/dev/null 2>&1 & echo $! >"$T/server"; echo '<<LOOP:BLOCKED>>' >"$final" ;;
   same) commit ;;
   blocked) echo '<<LOOP:BLOCKED>>' >"$final" ;;
   idle) echo '<<LOOP:CONTINUE>>' >"$final" ;;
@@ -67,6 +68,8 @@ grep -lq 'Co-Authored-By: Codex gpt' loop/logs/*-codex.prompt && ! grep -lq 'Co-
 t "nothing left to do" 0 "" ok ok 5
 history "worker claude"; slices worker
 t "blocked stops" 3 "$W" ok blocked 5
+t "a server left behind is stopped" 3 "$W" ok server 5
+! kill -0 "$(cat "$T/server")" 2>/dev/null || { echo "FAIL server still runs"; exit 1; }
 t "a turn without a commit fails, same agent retries" 1 "$W $W" ok idle 5
 t "a commit without progress fails" 1 "$W $W" ok same 5
 t "a dirty tree fails" 1 "$W $W" ok dirty 5

@@ -6,7 +6,7 @@ You start the loop, handle its errors and talk to the owner. You do not plan or 
 
 1. Start with a clean tree. Run `loop/run.sh 10` as a background command and wait for it to exit. Do not poll it, and do not touch the repo while it runs.
 2. Act on the exit code:
-   - **0**: skim the output and `git log --oneline`, then start the next run. Stop when it says all tickets are done.
+   - **0**: skim the output, `git log --oneline` and `gh run list` (fix a red CI first), then start the next run. Stop when it says all tickets are done.
    - **1**: the same agent failed twice in a row, or stayed at its limit for hours. For a limit, tell the owner and start again when it resets. For a failure, read the reason, then the newest `.final` and `.check` files in `loop/logs/` and the tail of the `.log`. Fix the cause: rewrite or split the slice, raise its tag one step (`simple`, `worker`, `hard`), or repair a small break yourself. Commit, then run again.
    - **3**: tell the owner what "Needs owner" asks for, and wait.
 3. If the same slice comes back after two of your fixes, stop and ask the owner.

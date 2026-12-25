@@ -52,8 +52,16 @@ done
 exec 9>"$(git rev-parse --git-path loop.lock)"
 flock -n 9 || { echo "another loop is already running here" >&2; exit 1; }
 trap 'echo; echo ">> interrupted; the next run reconciles leftovers"; exit 130' INT TERM
-trap split EXIT
+trap 'sweep; split' EXIT
 
+# Agents and gates run with LOOP_TURN set, so a server one of them left behind can be found and stopped.
+leftovers() { grep -lzsx "LOOP_TURN=$$" /proc/[0-9]*/environ | cut -d/ -f3; }
+sweep() {
+  local pids; pids="$(leftovers)"; [[ -n $pids ]] || return 0
+  echo ">> stopping processes left behind: "$pids
+  kill $pids 2>/dev/null; sleep 1
+  pids="$(leftovers)"; [[ -z $pids ]] || kill -9 $pids 2>/dev/null
+}
 boxes() { grep -E '^ *- \[[ xX]\]' loop/PROGRESS.md; }
 mkdir -p loop/logs
 
@@ -64,11 +72,11 @@ run_agent() { # run_agent <agent> <tier> <prompt file> <log> <final message file
     cmd=(claude -p --model "$m" --effort "$e"
       --setting-sources project,local --disallowedTools=ScheduleWakeup,CronCreate)
     if ((yolo)); then cmd+=(--dangerously-skip-permissions); else cmd+=(--permission-mode auto); fi
-    timeout --foreground -k 30 "${TURN_TIMEOUT:-90m}" "${cmd[@]}" <"$3" >"$5" 2>"$4" 9>&-
+    LOOP_TURN=$$ timeout --foreground -k 30 "${TURN_TIMEOUT:-90m}" "${cmd[@]}" <"$3" >"$5" 2>"$4" 9>&-
   else
     cmd=(codex exec -m "$m" --effort "$e" -o "$5")
     if ((yolo)); then cmd+=(--dangerously-bypass-approvals-and-sandbox); else cmd+=(--approve-for-me); fi
-    timeout --foreground -k 30 "${TURN_TIMEOUT:-90m}" "${cmd[@]}" - <"$3" >"$4" 2>&1 9>&-
+    LOOP_TURN=$$ timeout --foreground -k 30 "${TURN_TIMEOUT:-90m}" "${cmd[@]}" - <"$3" >"$4" 2>&1 9>&-
   fi
 }
 
@@ -77,7 +85,7 @@ check() { # the project's own gates, each used once its npm script exists
   : >"$1"
   for s in check test:e2e; do
     [[ -f package.json ]] && jq -e --arg s "$s" '.scripts[$s]' package.json >/dev/null || continue
-    timeout --foreground -k 30 20m npm run "$s" >>"$1" 2>&1 9>&- || { failed="npm run $s"; return 1; }
+    LOOP_TURN=$$ timeout --foreground -k 30 20m npm run "$s" >>"$1" 2>&1 9>&- || { failed="npm run $s"; return 1; }
   done
 }
 
@@ -105,6 +113,7 @@ for ((i = 1; i <= turns; i++)); do
   why="" failed=""
   run_agent "$agent" "$tier" "$base.prompt" "$base.log" "$base.final"
   rc=$?
+  sweep
   cat "$base.final"; echo
   marker="$(awk 'NF {l = $0} END {print l}' "$base.final" | grep -oE '<<LOOP:(CONTINUE|BLOCKED)>>')"
 

@@ -83,5 +83,5 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T06: save from `session.onPause(reason => ...)`; it fires for every new reason, also while already paused.
 - Tests: `setHidden` is in `tests/e2e/fixtures.ts`; stub `requestFullscreen` before resizing, since leaving fullscreen now pauses.
 - `docs/Device_Testing.md` §5–6 do not mention «Продовжити» yet; the Q02/Q27 slice updates them.
-- A `vite preview` from this repo, started before the last turn's work, still held port 4318 (PID 377070) and was left running. If `test:e2e` says the port is used, check it; e2e then ran via a temporary config on 4418 with `--bypass-lock`.
+- The loop now stops servers that a turn left behind, so ports 4317 and 4318 are free at the start of a turn.
 - Physical checks remain under Needs owner; renderer selection is provisional. Sound is postponed.
