@@ -1,10 +1,14 @@
-import { expect, test } from './fixtures';
+import { expect, heroes, targetPoint, test } from './fixtures';
+import type { Page } from '@playwright/test';
 
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
   for (const side of ['left', 'right'] as const) {
     test(`${size.width}x${size.height}, inset ${side}: controls fit`, async ({ page }) => {
       await page.setViewportSize(size);
-      await page.goto('/?renderer=canvas');
+      // The tightest phone also has the worst case around the task panel: an alert and the fullscreen note.
+      const tight = size.width === 667;
+      await page.goto(tight ? '/?renderer=canvas&notice-fixture' : '/?renderer=canvas');
+      if (tight) await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
       await page.getByRole('button', { name: 'Грати' }).tap();
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(12);
       await page.locator('.game-screen').evaluate((el, side) => {
@@ -30,8 +34,79 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y).toBe(true);
       }
       expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
+      if (tight) await chopByTaps(page, side, size);
     });
   }
+}
+
+/** Every panel control is large and, with the panel itself, clear of everything else on screen. */
+async function expectPanelClear(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
+  const rects = (selector: string) => page.locator(selector).evaluateAll(elements => elements.map(element => {
+    const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
+    return { x, y, right, bottom, width, height };
+  }));
+  const [panel] = await rects('.task-panel');
+  const controls = await rects('.task-panel button');
+  const others = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .notice, .fullscreen-note');
+  const apart = (a: typeof controls[number], b: typeof controls[number]) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
+  expect(controls).toHaveLength(3);
+  for (const box of controls) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(panel!.x);
+    expect(box.right).toBeLessThanOrEqual(panel!.right);
+    expect(box.y).toBeGreaterThanOrEqual(panel!.y);
+    expect(box.bottom).toBeLessThanOrEqual(panel!.bottom);
+  }
+  for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) expect(apart(controls[i]!, controls[j]!)).toBe(true);
+  for (const other of others) expect(apart(panel!, other)).toBe(true);
+  expect(panel!.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+  expect(panel!.right).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+  expect(panel!.y).toBeGreaterThanOrEqual(12);
+  expect(panel!.bottom).toBeLessThanOrEqual(size.height - 12);
+}
+
+async function chopByTaps(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
+  const panel = page.locator('.task-panel');
+  const pad = panel.getByRole('button', { name: 'Торкайся, щоб різати' });
+  const task = async () => (await heroes(page))[0]!.task;
+  const tapBoard = async () => {
+    const board = await targetPoint(page, 'cutting-board');
+    await page.touchscreen.tap(board.x, board.y);
+  };
+  await expect(panel).toHaveCount(0);
+  await page.locator('.notice summary').tap();
+  await tapBoard();
+  await expect(panel).toBeVisible();
+  await expectPanelClear(page, side, size);
+  await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+  await expect(page.locator('.fullscreen-note')).toHaveCount(0);
+  await expectPanelClear(page, side, size);
+  if (side === 'left') await page.screenshot({ path: test.info().outputPath('task-panel.png') });
+
+  const start = { tick: await page.evaluate(() => window.__bistro!.session!().tick), progress: (await task())!.progress };
+  for (let stroke = 0; stroke < 5; stroke++) {
+    await pad.tap();
+    // A stroke never stacks, so the next one waits until this boost is spent.
+    await expect.poll(async () => (await task())?.boostTicks ?? 0).toBeGreaterThan(0);
+    await expect.poll(async () => (await task())?.boostTicks ?? 0, { intervals: [20] }).toBe(0);
+  }
+  await expect(panel).toHaveCount(0);
+  expect(await task()).toBeNull();
+  const passiveTicks = (240 - start.progress) / 3;
+  expect(await page.evaluate(() => window.__bistro!.session!().tick) - start.tick).toBeLessThan(passiveTicks * 0.75);
+  // None of the taps on the card reached the room.
+  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('cutting-board');
+  expect((await heroes(page))[0]!.walk).toBeNull();
+
+  await tapBoard();
+  await panel.getByRole('button', { name: 'Хай робить сам' }).tap();
+  await expect(panel).toHaveCount(0);
+  expect(await task()).toMatchObject({ stage: 'working', mode: 'passive' });
+  await tapBoard();
+  await panel.getByRole('button', { name: 'Скасувати' }).tap();
+  await expect(panel).toHaveCount(0);
+  expect(await task()).toBeNull();
 }
 
 test('starting in portrait stops draws until the first landscape resize', async ({ page }) => {

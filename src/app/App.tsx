@@ -63,6 +63,8 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const walking = useSyncExternalStore(session.subscribe, session.walking);
   const status = useSyncExternalStore(session.subscribe, session.status);
   const rejection = useSyncExternalStore(session.subscribe, session.rejection);
+  const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
+  const task = progress === null ? null : { progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   const switchPrompt = useSyncExternalStore(session.subscribe, session.switchPrompt);
   // The game never waits for this: the note appears only if the browser says no.
@@ -120,7 +122,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud notices={notices} walking={walking} status={status} rejection={rejection} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud notices={notices} task={task} walking={walking} status={status} rejection={rejection} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

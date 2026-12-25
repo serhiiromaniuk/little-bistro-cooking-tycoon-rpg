@@ -44,6 +44,17 @@ button:disabled { opacity: .6; cursor: default; }
 
 .order-rejection { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
 
+/* In the right-hand strip between «Пауза» and the dev panel; the whole card stops taps from reaching the room. */
+.task-panel { position: absolute; display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); width: 12rem; height: min(14rem, calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem)); padding: .375rem; border-radius: .6rem; background: #29343af5; }
+.task-progress { flex: none; height: .6rem; overflow: hidden; border-radius: .3rem; background: #5b676d; }
+.task-progress span { display: block; height: 100%; background: #ffdf71; }
+.hud .task-pad { flex: 1; min-height: 44px; border: 2px dashed #ffdf71; }
+.task-actions { display: flex; gap: .375rem; }
+.hud .task-actions button { flex: 1; padding: .2rem .3rem; font-size: .8rem; line-height: 1.15; }
+/* The fullscreen note takes the right edge until it is closed. */
+.game-screen:has(.fullscreen-note) .task-panel { right: calc(var(--safe-right) + 9.5rem); }
+.game-screen:has(.fullscreen-note):has(.task-panel) .notice { max-width: 16rem; }
+
 .dev-panel { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); z-index: 3; color: #fffaf0; font-size: .75rem; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
 .dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: min(72vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 4rem)); overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }

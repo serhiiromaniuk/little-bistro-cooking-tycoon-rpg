@@ -1,4 +1,4 @@
-import { operations } from '../content/operations';
+import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
@@ -34,13 +34,20 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let rejection: string | null = null;
   const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? 'chopping' : 'idle'}`).join(',');
   let announcedStatus = status();
+  /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
+  const manualProgress = () => {
+    const task = state.characters.find(({ task }) => task?.mode === 'manual')?.task;
+    return task ? task.progress / findOperation(task.operationId)!.work : null;
+  };
+  let announcedManual = manualProgress();
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
-  const announceStatus = () => {
-    const next = status();
-    if (next !== announcedStatus) {
-      announcedStatus = next;
-      for (const listener of listeners) listener();
-    }
+  /** Whether the portraits or the task panel have something new to show. */
+  const takeChanges = () => {
+    const nextStatus = status(), nextManual = manualProgress();
+    if (nextStatus === announcedStatus && nextManual === announcedManual) return false;
+    announcedStatus = nextStatus;
+    announcedManual = nextManual;
+    return true;
   };
   const pauseListeners = new Set<(reason: PauseReason) => void>();
   const known = new Set<PauseReason>(pause.reasons);
@@ -91,8 +98,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
-    const nextStatus = status();
-    if (nextStatus !== announcedStatus) { announcedStatus = nextStatus; notify = true; }
+    if (takeChanges()) notify = true;
     if (notify) for (const listener of listeners) listener();
     announce();
   };
@@ -122,6 +128,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }
     },
     switchPrompt: () => foreignZone,
+    manualProgress,
+    /** The panel's controls. Only the active hero can be at work by hand. */
+    stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
+    letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
+    cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task }) => {
       const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
       const next = walk?.path[0] ?? cell;
@@ -172,7 +183,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       driver.frame(now);
-      announceStatus();
+      if (takeChanges()) for (const listener of listeners) listener();
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }
