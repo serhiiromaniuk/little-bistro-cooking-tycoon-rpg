@@ -1,7 +1,7 @@
 import { items, type Item } from '../src/content/items.ts';
 /// <reference types="node" />
 import { ingredients } from '../src/content/ingredients.ts';
-import { guestTypes } from '../src/content/guests.ts';
+import { factors, guestTypes } from '../src/content/guests.ts';
 import { dishes, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
@@ -111,12 +111,15 @@ export function validateDishes(list: readonly Dish[]): string[] {
   return errors;
 }
 
-export function validateGuestTypes(list: readonly { id: string; weight: number; patienceSeconds: number; budgetMin: number; budgetMax: number; returnChance: number }[]): string[] {
+export function validateGuestTypes(list: readonly { id: string; weight: number; patienceSeconds: number; budgetMin: number; budgetMax: number; returnChance: number; weights: Readonly<Record<string, number>> }[]): string[] {
   const errors: string[] = [];
   if (!list.length || list.reduce((sum, type) => sum + type.weight, 0) !== 100) errors.push('guest weights must total 100');
   if (new Set(list.map(type => type.id)).size !== list.length) errors.push('duplicate guest type');
   for (const type of list) {
     if (!type.id || ![type.weight, type.patienceSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.weight < 1 || type.patienceSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
+    const weights = Object.values(type.weights);
+    if (Object.keys(type.weights).sort().join() !== [...factors].sort().join() || !weights.every(weight => Number.isInteger(weight) && weight >= 0)
+      || weights.reduce((sum, weight) => sum + weight, 0) !== 100) errors.push(`${type.id}: review weights must cover every factor and total 100`);
   }
   return errors;
 }

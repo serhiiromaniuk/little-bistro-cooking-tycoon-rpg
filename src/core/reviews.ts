@@ -1,0 +1,51 @@
+// What a guest makes of the visit, and what that does to the rating (GDD §7, TR §3.3 «T18 reputation»).
+import { guestTypes, type Factor, type GuestTypeId } from '../content/guests.ts';
+import { fullPatience, type Guest, type LeaveReason } from './guests.ts';
+
+/** Hundredths of the GDD §7 rating of 0..100. */
+export const START_REPUTATION = 6500;
+/** Until the room has decor (T22). */
+const ATMOSPHERE = 50;
+
+/** Only what the guest lived through has a key. */
+export type Scores = Partial<Record<Factor, number>>;
+export interface Review { guestId: string; type: GuestTypeId; scores: Scores; score: number }
+
+/** The mean of the factors present, weighed as this type of guest weighs them. */
+function weighedScore(type: GuestTypeId, scores: Scores): number {
+  const { weights } = guestTypes.find(item => item.id === type)!;
+  const present = Object.entries(scores) as [Factor, number][];
+  const total = present.reduce((sum, [factor]) => sum + weights[factor], 0);
+  return Math.round(present.reduce((sum, [factor, score]) => sum + weights[factor] * score, 0) / total);
+}
+
+/**
+ * The review of a guest about to leave, judged before anything about them changes. Null when there
+ * is nothing to judge: they never came in, or closing sent them home before they had ordered.
+ */
+export function reviewOf(guest: Guest, reason: LeaveReason, day: number): Review | null {
+  const speed = Math.min(100, Math.floor(200 * guest.patience / fullPatience(guest.type, day)));
+  const hospitality = 70 + (guest.greeted ? 15 : 0) - (reason === 'refused' ? 30 : 0);
+  let scores: Scores;
+  if (reason === 'queue') scores = { speed };
+  else if (reason === 'service') scores = { speed, atmosphere: ATMOSPHERE };
+  else if (reason === 'food' || reason === 'refused' || reason === 'stockout' || (reason === 'closed' && guest.phase === 'waiting-food')) {
+    scores = { speed, hospitality, atmosphere: ATMOSPHERE, reliability: 0 };
+  } else if (reason === 'paid') {
+    // A guest served before recipes has no quality to judge the dish or its price by.
+    const { quality } = guest;
+    // Prices are fixed until T22, so only the quality moves what the price is worth.
+    const price = quality === null ? null : Math.max(0, Math.min(100, Math.round(80 + 0.4 * (quality - 80))));
+    scores = { ...(quality === null ? {} : { quality }), speed, hospitality, atmosphere: ATMOSPHERE,
+      ...(price === null ? {} : { price }), reliability: guest.substituted ? 40 : 100 };
+  } else return null;
+  return { guestId: guest.id, type: guest.type, scores, score: weighedScore(guest.type, scores) };
+}
+
+/** `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. */
+export function reputationAfter(reputation: number, reviews: readonly Review[]): number {
+  if (!reviews.length) return reputation;
+  const total = reviews.reduce((sum, review) => sum + review.score, 0);
+  // Whole numbers up to the one division, so no fraction is rounded on the way.
+  return Math.round((85 * reputation * reviews.length + 1500 * total) / (100 * reviews.length));
+}

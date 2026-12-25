@@ -23,7 +23,7 @@ const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^Герой ${n}
 function seededEvening(seed: number) {
   const state = createGameState(seed);
   Object.assign(state, { tick: 6599, phase: 'service', phaseStartTick: 600 });
-  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience: 2000,
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2000,
     phase: 'eating', sinceTick: 6599, quality: 80, ware: 'plate', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
   state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000 }];
   takeWares(state);

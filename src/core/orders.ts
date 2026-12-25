@@ -3,7 +3,7 @@
 import { post, writeOff } from './ledger.ts';
 import { findDish, type Dish } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
-import { fullPatience, leave, type Guest, type GuestEvent } from './guests.ts';
+import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
@@ -13,6 +13,7 @@ import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroI
 
 export const PASS_ID = 'pass';
 export const DESK_ID = 'cash-desk';
+export const ENTRANCE_ID = 'entrance';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
 
@@ -32,7 +33,7 @@ export function isTable(targetId: string): boolean { return Object.hasOwn(startL
 
 /** A walk to one of these is the tap on it: something is done when the hero arrives. */
 export function isUsedOnArrival(targetId: string): boolean {
-  return isTable(targetId) || targetId === STOVE_ID || targetId === PASS_ID || targetId === DESK_ID;
+  return isTable(targetId) || targetId === STOVE_ID || targetId === PASS_ID || targetId === DESK_ID || targetId === ENTRANCE_ID;
 }
 
 const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food');
@@ -138,7 +139,13 @@ export function useTarget(state: GameState, hero: CharacterState, targetId: stri
   if (targetId === STOVE_ID) return useStove(state, hero);
   if (targetId === PASS_ID) return usePass(state, hero);
   if (targetId === DESK_ID) return useDesk(state, hero);
+  if (targetId === ENTRANCE_ID) return greetQueue(state, hero);
   return useTable(state, hero, targetId);
+}
+
+/** The daughter at the door says hello to everyone who is queueing. */
+function greetQueue(state: GameState, hero: CharacterState): GuestEvent[] {
+  return hero.id === 'hero-2' ? state.guests.filter(guest => guest.phase === 'queue').flatMap(greet) : [];
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent)[] {
@@ -147,8 +154,9 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
+    // Also when it turns out that there is nothing for them.
+    const events: (OrderEvent | GuestEvent)[] = characterId === 'hero-2' ? greet(guest) : [];
     let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id));
-    const events: (OrderEvent | GuestEvent)[] = [];
     if (dish && !canOrder(state, dish)) {
       events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
       if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
@@ -156,7 +164,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
       dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
     }
     if (!dish) {
-      leave(guest, 'stockout', events);
+      leave(state, guest, 'stockout', events);
       return events;
     }
     const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: dish.priceMinor };
@@ -204,7 +212,7 @@ function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEve
   if (!post(state, 'sale', order.priceMinor, order.id)) return [];
   state.orders = state.orders.filter(o => o !== order);
   const events: GuestEvent[] = [];
-  leave(guest, 'paid', events);
+  leave(state, guest, 'paid', events);
   return [{ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: hero.id, priceMinor: order.priceMinor }, ...events];
 }
 
@@ -223,7 +231,7 @@ export function refuseOrder(state: GameState, orderId: string): GuestEvent[] | '
   if (!guest) return 'unknown-order';
   state.orders = state.orders.filter(o => o !== order);
   const events: GuestEvent[] = [{ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id }];
-  leave(guest, 'refused', events);
+  leave(state, guest, 'refused', events);
   return events;
 }
 

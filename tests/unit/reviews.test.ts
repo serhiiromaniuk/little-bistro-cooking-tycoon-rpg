@@ -1,0 +1,143 @@
+// Every score here is worked out by hand from the weights of GDD §7.
+//   student: quality 20, speed 15, hospitality 10, atmosphere 10, price 35, reliability 10
+//   grandma: quality 30, speed 5, hospitality 30, atmosphere 15, price 10, reliability 10
+// On Day 1 a student waits 2700 ticks and a grandma 3600.
+import { describe, expect, it } from 'vitest';
+import { beginClosing, lastCall } from '../../src/core/day';
+import { dispatch } from '../../src/core/commands';
+import { advanceGuests, type Guest, type GuestEvent } from '../../src/core/guests';
+import { useTarget } from '../../src/core/orders';
+import { createPauseController } from '../../src/core/pause';
+import { reputationAfter } from '../../src/core/reviews';
+import { createGameState, type GameState } from '../../src/core/state';
+import { startLayout } from '../../src/content/layout';
+
+const { seats, desk, queue } = startLayout.guestCells;
+
+function guest(phase: Guest['phase'], patience: number, over: Partial<Guest> = {}): Guest {
+  const tableId = ['to-table', 'ordering', 'waiting-food', 'eating'].includes(phase) ? 'table-1' : null;
+  const cell = phase === 'queue' ? queue[0]! : phase === 'paying' ? desk : seats['table-1']!;
+  return { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience,
+    phase, sinceTick: 0, quality: null, ware: null, tableId, cell: { ...cell }, path: [], stepTicks: 0, ...over };
+}
+
+function house(...guests: Guest[]): GameState {
+  const state = createGameState(1);
+  state.phase = 'service';
+  state.guests = guests;
+  for (const one of guests) {
+    if (['waiting-food', 'eating', 'to-desk', 'paying'].includes(one.phase)) {
+      state.orders.push({ id: one.id, guestId: one.id, dishId: 'fried-eggs', priceMinor: 7000 });
+    }
+  }
+  return state;
+}
+
+function pay(state: GameState) {
+  useTarget(state, state.characters[1]!, 'cash-desk');
+}
+
+describe('the review of each way of leaving', () => {
+  it('judges all six factors of a guest who paid', () => {
+    const state = house(guest('paying', 810, { quality: 90 }));
+    pay(state);
+    // 20*90 + 15*60 + 10*70 + 10*50 + 35*84 + 10*100 = 7840
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'student',
+      scores: { quality: 90, speed: 60, hospitality: 70, atmosphere: 50, price: 84, reliability: 100 }, score: 78 }]);
+  });
+
+  it('counts the greeting and the substitution, and weighs them as the type does', () => {
+    const state = house(guest('paying', 900, { type: 'grandma', quality: 79, greeted: true, substituted: true }));
+    pay(state);
+    // 30*79 + 5*50 + 30*85 + 15*50 + 10*80 + 10*40 = 7120
+    expect(state.reviews).toMatchObject([{ scores: { quality: 79, speed: 50, hospitality: 85, atmosphere: 50, price: 80, reliability: 40 }, score: 71 }]);
+  });
+
+  it('never counts more than full speed', () => {
+    const state = house(guest('paying', 3105, { quality: 40 }));
+    pay(state);
+    expect(state.reviews[0]!.scores).toMatchObject({ speed: 100, price: 64 });
+  });
+
+  it('judges only the speed of a guest who gave up in the queue', () => {
+    const state = house(guest('ordering', 100, { id: 'g1-2', tableId: 'table-1' }), guest('ordering', 100, { id: 'g1-3', tableId: 'table-2', cell: { ...seats['table-2']! } }), guest('queue', 1));
+    advanceGuests(state);
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'student', scores: { speed: 0 }, score: 0 }]);
+  });
+
+  it('judges speed and atmosphere of a guest whose order nobody took', () => {
+    const state = house(guest('ordering', 2));
+    advanceGuests(state);
+    // (15*0 + 10*50) / 25 = 20
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'student', scores: { speed: 0, atmosphere: 50 }, score: 20 }]);
+  });
+
+  it('holds the missing food against the reliability', () => {
+    const state = house(guest('waiting-food', 2));
+    advanceGuests(state);
+    // (15*0 + 10*70 + 10*50 + 10*0) / 45 = 26.7
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'student', scores: { speed: 0, hospitality: 70, atmosphere: 50, reliability: 0 }, score: 27 }]);
+  });
+
+  it('takes a refusal out on the hospitality', () => {
+    const state = house(guest('waiting-food', 1350, { greeted: true }));
+    expect(dispatch(state, createPauseController(), { type: 'REFUSE_ORDER', orderId: 'g1-1' }).accepted).toBe(true);
+    // (15*100 + 10*55 + 10*50 + 10*0) / 45 = 56.7
+    expect(state.reviews).toMatchObject([{ scores: { speed: 100, hospitality: 55, atmosphere: 50, reliability: 0 }, score: 57 }]);
+  });
+
+  it('judges a guest for whom there was nothing to cook', () => {
+    const state = house(guest('ordering', 2700, { type: 'grandma' }));
+    state.batches = [];
+    useTarget(state, state.characters[0]!, 'table-1');
+    // The unavailable dish costs a quarter of the full patience: 2700 - 900 = 1800 of 3600.
+    // (5*100 + 30*70 + 15*50 + 10*0) / 60 = 55.8
+    expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'grandma', scores: { speed: 100, hospitality: 70, atmosphere: 50, reliability: 0 }, score: 56 }]);
+  });
+
+  it('judges an order that closing cancelled', () => {
+    const state = house(guest('waiting-food', 405));
+    state.phase = 'closing';
+    lastCall(state, []);
+    // (15*30 + 10*70 + 10*50 + 10*0) / 45 = 36.7
+    expect(state.reviews).toMatchObject([{ scores: { speed: 30, hospitality: 70, atmosphere: 50, reliability: 0 }, score: 37 }]);
+  });
+
+  it('judges the whole visit of a guest who pays at the deadline', () => {
+    const state = house(guest('eating', 810, { quality: 90, ware: 'plate' }));
+    state.phase = 'closing';
+    lastCall(state, []);
+    expect(state.reviews).toMatchObject([{ score: 78 }]);
+    expect(Object.keys(state.reviews[0]!.scores)).toHaveLength(6);
+  });
+});
+
+describe('no review', () => {
+  const arrival = { id: 'g1-9', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 } as const;
+
+  it.each(['full', 'informed'])('comes from a guest turned away as %s', (reason) => {
+    const state = house(...[1, 2, 3].map(n => guest('queue', 900, { id: `g1-${n}`, cell: { ...queue[n - 1]! } })),
+      guest('ordering', 900, { id: 'g1-4' }), guest('ordering', 900, { id: 'g1-5', tableId: 'table-2' }));
+    state.arrivals = [{ ...arrival }];
+    if (reason === 'informed') Object.assign(state, { items: ['chalkboard'], stopList: ['tea', 'toast', 'fried-eggs'] });
+    expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-9', reason });
+    expect(state.reviews).toEqual([]);
+  });
+
+  it.each(['queue', 'to-table', 'ordering'] as const)('comes from a guest in %s sent home at closing', (phase) => {
+    const state = house(guest(phase, 900));
+    const events: (GuestEvent | { type: string })[] = [];
+    beginClosing(state, events);
+    expect(events).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'closed' });
+    expect(state.reviews).toEqual([]);
+  });
+});
+
+it('moves the rating by a fifteenth of the way to the mean, and not at all without reviews', () => {
+  const review = (score: number) => ({ guestId: 'g1-1', type: 'student' as const, scores: { speed: score }, score });
+  // 0.85 * 65 + 0.15 * (78 + 20) / 2 = 62.6
+  expect(reputationAfter(6500, [review(78), review(20)])).toBe(6260);
+  expect(reputationAfter(6500, [])).toBe(6500);
+  expect(reputationAfter(0, [review(0)])).toBe(0);
+  expect(reputationAfter(10_000, [review(100)])).toBe(10_000);
+});

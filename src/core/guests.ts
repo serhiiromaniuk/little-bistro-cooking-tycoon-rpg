@@ -4,12 +4,15 @@ import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
 import { demandOffsets } from './demand.ts';
+import { reviewOf } from './reviews.ts';
 import { drawInt } from './rng.ts';
 import type { GameState } from './state.ts';
 
 export interface Arrival { id: string; tick: number; type: GuestTypeId; budgetMinor: number; returnsDishes: boolean; patience: number }
 export interface Guest extends Arrival {
   substituted: boolean;
+  /** Whether the daughter has said hello to this guest. */
+  greeted: boolean;
   phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
   /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
   sinceTick: number;
@@ -27,6 +30,7 @@ export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
+  | { type: 'GUEST_GREETED'; guestId: string }
   | { type: 'GUEST_LEFT'; guestId: string; reason: LeaveReason };
 
 /** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
@@ -35,7 +39,7 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 export function planDay(state: GameState): void {
-  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandOffsets(65, state.menu.length, Object.keys(startLayout.guestCells.seats).length, 7200);
+  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandOffsets(state.reputation / 100, state.menu.length, Object.keys(startLayout.guestCells.seats).length, 7200);
   let previous = 0;
   state.arrivals = offsets.map((offset, i) => {
     const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
@@ -64,12 +68,21 @@ function walk(guest: Guest): boolean {
   }
   return guest.path.length === 0;
 }
-export function leave(guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
+export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
+  const review = reviewOf(guest, reason, state.day);
+  if (review) state.reviews.push(review);
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;
   route(guest, startLayout.guestCells.door);
   events.push({ type: 'GUEST_LEFT', guestId: guest.id, reason });
+}
+
+/** Once per guest (TR §3.3 «T18 reputation»). */
+export function greet(guest: Guest): GuestEvent[] {
+  if (guest.greeted) return [];
+  guest.greeted = true;
+  return [{ type: 'GUEST_GREETED', guestId: guest.id }];
 }
 
 export function advanceGuests(state: GameState): GuestEvent[] {
@@ -86,7 +99,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, substituted: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, substituted: false, greeted: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }
@@ -94,7 +107,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
     if (guest.phase === 'leaving') { walk(guest); continue; }
     if (guest.phase === 'queue') {
       guest.patience = Math.max(0, guest.patience - 1);
-      if (!guest.patience) { leave(guest, 'queue', events); continue; }
+      if (!guest.patience) { leave(state, guest, 'queue', events); continue; }
       // The line closes up behind whoever sat down or gave up.
       const spot = startLayout.guestCells.queue[state.guests.filter(g => g.phase === 'queue').indexOf(guest)]!;
       const heading = guest.path.at(-1) ?? guest.cell;
@@ -143,7 +156,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       if (!guest.patience) {
         const order = state.orders.find(o => o.guestId === guest.id);
         if (order) { state.orders = state.orders.filter(o => o !== order); events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id }); }
-        leave(guest, guest.phase === 'waiting-food' ? 'food' : 'service', events);
+        leave(state, guest, guest.phase === 'waiting-food' ? 'food' : 'service', events);
       }
     }
   }

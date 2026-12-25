@@ -5,7 +5,8 @@ import { cashDirection, isOnce, type DaySums, type Ledger, type LedgerKind } fro
 import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
-import { EATING_TICKS, guestTypes } from '../content/guests.ts';
+import { EATING_TICKS, factors, guestTypes } from '../content/guests.ts';
+import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
@@ -15,8 +16,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 17;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 18;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -218,11 +219,13 @@ function readStations(value: unknown, tick: number, schemaVersion: number): Stat
   return food && nextStep(food) === 'heat' && isInteger(pan.startTick, 0, tick) ? { stove: { food, startTick: pan.startTick } } : null;
 }
 
+const guestIdPattern = (day: number) => new RegExp(day === 1 ? `^g${day}-[1-8]$` : `^g${day}-[1-9][0-9]*$`);
+
 function readArrival(value: unknown, day: number, seated = false): Arrival | null {
   if (!isRecord(value, ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience'])) return null;
   const { id, tick, type, budgetMinor, returnsDishes, patience } = value;
   const tuning = guestTypes.find(item => item.id === type);
-  if (typeof id !== 'string' || !new RegExp(day === 1 ? `^g${day}-[1-8]$` : `^g${day}-[1-9][0-9]*$`).test(id) || !tuning ||
+  if (typeof id !== 'string' || !guestIdPattern(day).test(id) || !tuning ||
       !isInteger(tick, 0) || !isInteger(budgetMinor, tuning.budgetMin, tuning.budgetMax) ||
       typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * 30 * (seated ? 1.15 : 1))) return null;
   return { id, tick, type: tuning.id, budgetMinor, returnsDishes, patience };
@@ -248,7 +251,8 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
   const keys = ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience', 'phase', 'tableId', 'cell', 'path', 'stepTicks'] as const;
   const guests: Guest[] = [];
   for (const item of value) {
-    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const), ...(schemaVersion < 17 ? [] : ['substituted'] as const)])) return null;
+    if (!isRecord(item, [...keys, ...(schemaVersion < 8 ? [] : ['sinceTick'] as const), ...(schemaVersion < 9 ? [] : ['quality'] as const), ...(schemaVersion < 11 ? [] : ['ware'] as const), ...(schemaVersion < 17 ? [] : ['substituted'] as const), ...(schemaVersion < 18 ? [] : ['greeted'] as const)])) return null;
+    if (schemaVersion >= 18 && typeof item.greeted !== 'boolean') return null;
     if (schemaVersion >= 17 && typeof item.substituted !== 'boolean') return null;
     const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day, schemaVersion >= 16);
     const cell = readCell(item.cell);
@@ -279,7 +283,7 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
     const target = seated ? seats[tableId as string] : phase === 'to-desk' || phase === 'paying' ? desk : phase === 'leaving' ? door : null;
     const end = path.at(-1) ?? cell;
     if (target && (target.x !== end.x || target.y !== end.y)) return null;
-    guests.push({ ...arrival, substituted: schemaVersion < 17 ? false : item.substituted as boolean, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
+    guests.push({ ...arrival, substituted: schemaVersion < 17 ? false : item.substituted as boolean, greeted: schemaVersion < 18 ? false : item.greeted as boolean, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
   return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
 }
@@ -301,7 +305,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -353,6 +357,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     items: [],
     menu: dishes.map(dish => dish.id),
     stopList: [],
+    reputation: START_REPUTATION,
+    reviews: [],
   };
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
@@ -379,6 +385,14 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     state.arrivals = arrivals;
     state.guests = guests;
   }
+  if (schemaVersion >= 18) {
+    const reviews = readReviews(value.reviews, day);
+    // Only somebody who is leaving or gone has judged the visit.
+    const inside = new Set([...state.arrivals, ...state.guests.filter(guest => guest.phase !== 'leaving')].map(({ id }) => id));
+    if (!isInteger(value.reputation, 0, 10_000) || !reviews || reviews.some(review => inside.has(review.guestId))) return null;
+    state.reputation = value.reputation;
+    state.reviews = reviews;
+  }
   if (schemaVersion >= 7) {
     if (!Array.isArray(value.orders) || value.orders.length > 8) return null;
     for (const item of value.orders) {
@@ -397,7 +411,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   }
   if (schemaVersion >= 15) {
     const tally = readTally(value.tally);
-    const history = readHistory(value.history, day);
+    const history = readHistory(value.history, day, schemaVersion);
     // The evening begins only once the house is empty.
     if (!tally || !history || ((phase === 'evening' || phase === 'night') && (state.arrivals.length || state.guests.length || state.orders.length))) return null;
     state.tally = tally;
@@ -432,15 +446,34 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
 
 const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'informed', 'closed'];
 
-/** Counts under known names only; a name that never happened is absent. */
-function readCounts(value: unknown, known: (name: string) => boolean): Record<string, number> | null {
+/** Numbers under known names only; a name that never happened is absent. */
+function readCounts(value: unknown, known: (name: string) => boolean, min = 1, max = Number.MAX_SAFE_INTEGER): Record<string, number> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const counts: Record<string, number> = {};
   for (const [name, count] of Object.entries(value)) {
-    if (!known(name) || !isInteger(count, 1)) return null;
+    if (!known(name) || !isInteger(count, min, max)) return null;
     counts[name] = count;
   }
   return counts;
+}
+
+/**
+ * One review per guest. The score is not worked out again: a save must outlive a change of the
+ * weights. Every review says something of the speed.
+ */
+function readReviews(value: unknown, day: number): Review[] | null {
+  if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
+  const reviews: Review[] = [];
+  for (const item of value) {
+    if (!isRecord(item, ['guestId', 'type', 'scores', 'score'])) return null;
+    const { guestId, score } = item;
+    const type = guestTypes.find(({ id }) => id === item.type)?.id;
+    const scores = readCounts(item.scores, name => factors.some(factor => factor === name), 0, 100);
+    if (typeof guestId !== 'string' || !guestIdPattern(day).test(guestId) || reviews.some(review => review.guestId === guestId)
+      || !type || !scores || !Object.hasOwn(scores, 'speed') || !isInteger(score, 0, 100)) return null;
+    reviews.push({ guestId, type, scores, score });
+  }
+  return reviews;
 }
 
 function readTally(value: unknown): Tally | null {
@@ -453,18 +486,22 @@ function readTally(value: unknown): Tally | null {
 const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor'];
 
 /** Finished days in order, each with sums that lead from its opening cash to its closing cash. */
-function readHistory(value: unknown, today: number): DayRecord[] | null {
+function readHistory(value: unknown, today: number, schemaVersion: number): DayRecord[] | null {
   if (!Array.isArray(value) || value.length > HISTORY_DAYS) return null;
   const history: DayRecord[] = [];
   for (const item of value) {
-    if (!isRecord(item, ['day', 'openingMinor', 'closingMinor', 'tally', ...sumKeys])) return null;
+    if (!isRecord(item, ['day', 'openingMinor', 'closingMinor', 'tally', ...sumKeys, ...(schemaVersion < 18 ? [] : ['reputation', 'reviewCount'] as const)])) return null;
+    // Before reviews the rating stood where it starts.
+    const reputation = schemaVersion < 18 ? START_REPUTATION : item.reputation;
+    const reviewCount = schemaVersion < 18 ? 0 : item.reviewCount;
+    if (!isInteger(reputation, 0, 10_000) || !isInteger(reviewCount, 0)) return null;
     const { day, openingMinor, closingMinor } = item;
     const tally = readTally(item.tally);
     if (!tally || !isInteger(day, (history.at(-1)?.day ?? 0) + 1, today - 1) || !isInteger(openingMinor, 0) || !isInteger(closingMinor, 0)
       || sumKeys.some(key => !isInteger(item[key], 0))) return null;
     const sums = Object.fromEntries(sumKeys.map(key => [key, item[key]])) as unknown as DaySums;
     if (openingMinor + sums.revenueMinor - sums.upkeepMinor - sums.purchasesMinor - sums.equipmentMinor !== closingMinor) return null;
-    history.push({ day, openingMinor, closingMinor, ...sums, tally });
+    history.push({ day, openingMinor, closingMinor, ...sums, tally, reputation, reviewCount });
   }
   return history;
 }

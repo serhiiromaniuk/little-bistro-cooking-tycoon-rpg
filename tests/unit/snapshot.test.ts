@@ -23,6 +23,7 @@ import v11Save from '../fixtures/save-v11.json';
 import v13Save from '../fixtures/save-v13.json';
 import v14Save from '../fixtures/save-v14.json';
 import v15Save from '../fixtures/save-v15.json';
+import v17Save from '../fixtures/save-v17.json';
 import v12Save from '../fixtures/save-v12.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
@@ -310,7 +311,7 @@ const emptyHanded = <T extends { task: object | null }>(characters: T[]) => char
 const emptyStove = { stations: { stove: null } };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [] };
+const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [] };
 const noHistory = { ...defaultShop, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
 const noService = { ...startingWares, ...noHistory, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
 
@@ -549,7 +550,7 @@ describe('migration from v7', () => {
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
     expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
-      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
+      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
 
@@ -894,7 +895,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, guests: original.state.guests.map(guest => ({ ...guest, substituted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
+    expect(state).toStrictEqual({ ...original.state, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -917,7 +918,7 @@ describe('tally and history', () => {
       day: 3,
       tally: { arrived: 2, paid: 1, lost: { closed: 1 }, served: { tea: 1 } },
       history: [1, 2].map(day => ({ day, openingMinor: 90_000, closingMinor: day === 1 ? 83_000 : 79_500, revenueMinor: day === 1 ? 3000 : 0,
-        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 } } })),
+        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 } }, reputation: 6700, reviewCount: day })),
     });
     return data;
   }
@@ -937,6 +938,8 @@ describe('tally and history', () => {
     ['sums that do not lead to the closing cash', state => { state.history[0].closingMinor += 1; }],
     ['a day twice', state => { state.history[1].day = 1; }],
     ['today already finished', state => { state.history[1].day = 3; }],
+    ['a rating past the top after a day', state => { state.history[0].reputation = 10_001; }],
+    ['a fraction of a review', state => { state.history[0].reviewCount = 1.5; }],
     ['more than 30 days', state => { state.day = 40; state.history = Array.from({ length: 31 }, (_, i) => ({ ...state.history[0], day: i + 1 })); }],
   ])('rejects %s', (_, damage) => {
     const data = thirdDay();
@@ -955,7 +958,7 @@ describe('tally and history', () => {
 describe('schema 16 shop', () => {
   it('migrates v15 with all dishes and no items', () => {
     const state = accepted(v15Save).state;
-    expect(state).toStrictEqual({ ...v15Save.state, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false })), ...defaultShop });
+    expect(state).toStrictEqual({ ...v15Save.state, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it.each([
@@ -987,5 +990,48 @@ describe('schema 17 unavailable orders', () => {
     save.state.stopList = [];
     (save.state.guests[0] as any).substituted = 'yes';
     expect(readSnapshot(save).ok).toBe(false);
+  });
+});
+
+describe('schema 18 reputation', () => {
+  it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
+    const state = accepted(freeze(structuredClone(v17Save))).state;
+    expect(state).toStrictEqual({ ...v17Save.state, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
+      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [] });
+    expect(state.guests.length).toBeGreaterThan(0);
+    expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
+  });
+
+  /** A morning with one guest gone and judged, and one still waiting for food. */
+  function judged(): any {
+    const state = awaitEggs(createGameState(1));
+    state.reputation = 7012;
+    state.reviews = [{ guestId: 'g1-2', type: 'grandma', scores: { speed: 0 }, score: 0 }];
+    state.guests[0]!.greeted = true;
+    return JSON.parse(JSON.stringify(createSnapshot(takeWares(state), 1, savedAt)));
+  }
+
+  it('round trips the rating, the reviews and the greeting', () => {
+    const data = judged();
+    expect(accepted(data).state).toStrictEqual(data.state);
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['no rating', state => { delete state.reputation; }],
+    ['a rating past the top', state => { state.reputation = 10_001; }],
+    ['a fractional rating', state => { state.reputation = 6500.5; }],
+    ['a greeting that is not a flag', state => { state.guests[0].greeted = 1; }],
+    ['an unknown factor', state => { state.reviews[0].scores.smell = 1; }],
+    ['no speed', state => { state.reviews[0].scores = {}; }],
+    ['a factor past 100', state => { state.reviews[0].scores.speed = 101; }],
+    ['a score past 100', state => { state.reviews[0].score = 101; }],
+    ['an unknown type', state => { state.reviews[0].type = 'critic'; }],
+    ['a review of another day', state => { state.reviews[0].guestId = 'g2-2'; }],
+    ['two reviews by one guest', state => { state.reviews.push(structuredClone(state.reviews[0])); }],
+    ['a review by a guest still at the table', state => { state.reviews[0].guestId = 'g1-1'; }],
+  ])('rejects %s', (_, damage) => {
+    const data = judged();
+    damage(data.state);
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
   });
 });

@@ -120,6 +120,8 @@ function invariants(state: GameState, seed: number, tick: number) {
     const { clean, dirty } = state.wares[kind];
     if (clean < 0 || dirty < 0 || clean + dirty + used[kind] !== WARE_SUPPLY[kind]) throw Error(`${kind}: seed ${seed}, tick ${tick}`);
   }
+  if (!Number.isInteger(state.reputation) || state.reputation < 0 || state.reputation > 10_000) throw Error(`reputation: seed ${seed}, tick ${tick}`);
+  if (new Set(state.reviews.map(({ guestId }) => guestId)).size !== state.reviews.length) throw Error(`reviews: seed ${seed}, tick ${tick}`);
   if (state.pass.length > 3 || !state.pass.every(isPlated)) throw Error(`pass: seed ${seed}, tick ${tick}`);
 }
 
@@ -210,7 +212,7 @@ it('preserves random sessions across saves without breaking task and station inv
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
     'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
-    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
+    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);

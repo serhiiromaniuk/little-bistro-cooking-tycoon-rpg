@@ -12,7 +12,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 const pause = createPauseController();
 function setup(patience = 1000) {
   const state = createGameState(1); state.phase = 'service';
-  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience,
+  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null };
   state.guests = [guest]; return state;
 }

@@ -4,7 +4,7 @@ import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
-import { discardFood, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
+import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
@@ -179,7 +179,10 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
         : command.type === 'GESTURE_PROGRESS' ? stroke(character)
           : command.type === 'SET_PASSIVE' ? setPassive(character)
             : cancelTask(character);
-      return typeof events === 'string' ? rejected(events) : accepted(events);
+      if (typeof events === 'string') return rejected(events);
+      // Sent to write the board where they already stand, a hero has arrived at the door all the same.
+      const atDoor = command.type === 'ASSIGN_TASK' && character.task?.targetId === ENTRANCE_ID && !character.walk;
+      return accepted(atDoor ? [...events, ...useTarget(state, character, ENTRANCE_ID)] : events);
     }
     case 'OPEN_BISTRO': {
       if (isPaused(pause)) return rejected('paused');

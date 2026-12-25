@@ -4,6 +4,7 @@ import type { Order } from './orders.ts';
 import type { Ledger } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
+import { START_REPUTATION, type Review } from './reviews.ts';
 import { dishes, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
@@ -118,6 +119,10 @@ export interface GameState {
   items: string[];
   menu: string[];
   stopList: string[];
+  /** Hundredths of the GDD §7 rating, 0..10000. It moves once, on entering the evening. */
+  reputation: number;
+  /** Today's reviews, in the order the guests left. */
+  reviews: Review[];
 }
 
 export const PASS_PLACES = 3;
@@ -159,6 +164,8 @@ export function createGameState(seed: number): GameState {
     items: [],
     menu: dishes.map(dish => dish.id),
     stopList: [],
+    reputation: START_REPUTATION,
+    reviews: [],
   };
 }
 

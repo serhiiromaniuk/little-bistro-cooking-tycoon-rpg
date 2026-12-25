@@ -3,6 +3,7 @@
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledger.ts';
 import type { OrderEvent } from './orders.ts';
+import { reputationAfter } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 
 export const CLOSING_TICKS = 600;
@@ -27,6 +28,9 @@ export interface DayRecord extends DaySums {
   openingMinor: number;
   closingMinor: number;
   tally: Tally;
+  /** The rating after the day, in hundredths, and the number of reviews behind the change. */
+  reputation: number;
+  reviewCount: number;
 }
 
 export interface DayReport extends DayRecord {
@@ -55,7 +59,8 @@ export function countEvents(tally: Tally, events: readonly { type: string }[]): 
 
 /** The day being played, as it would be kept if it ended now. */
 export function todayRecord(state: GameState): DayRecord {
-  return { day: state.day, openingMinor: state.ledger.openingMinor, closingMinor: state.cashMinor, ...daySums(state.ledger), tally: structuredClone(state.tally) };
+  return { day: state.day, openingMinor: state.ledger.openingMinor, closingMinor: state.cashMinor, ...daySums(state.ledger), tally: structuredClone(state.tally),
+    reputation: state.reputation, reviewCount: state.reviews.length };
 }
 
 export function dayReport(record: DayRecord): DayReport {
@@ -71,7 +76,7 @@ export function beginClosing(state: GameState, events: Sink<DayEvent | GuestEven
   state.arrivals = [];
   events.push({ type: 'CLOSING_STARTED' });
   for (const guest of state.guests) {
-    if (guest.phase === 'queue' || guest.phase === 'to-table' || guest.phase === 'ordering') leave(guest, 'closed', events);
+    if (guest.phase === 'queue' || guest.phase === 'to-table' || guest.phase === 'ordering') leave(state, guest, 'closed', events);
   }
 }
 
@@ -83,11 +88,11 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent>
   for (const guest of state.guests) {
     const order = state.orders.find(o => o.guestId === guest.id);
     if (!order) {
-      if (guest.phase !== 'leaving') leave(guest, 'closed', events);
+      if (guest.phase !== 'leaving') leave(state, guest, 'closed', events);
     } else if (guest.phase === 'waiting-food') {
       state.orders = state.orders.filter(o => o !== order);
       events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id });
-      leave(guest, 'closed', events);
+      leave(state, guest, 'closed', events);
     } else if (post(state, 'sale', order.priceMinor, order.id)) {
       state.orders = state.orders.filter(o => o !== order);
       if (guest.ware) {
@@ -95,19 +100,20 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent>
         guest.ware = null;
       }
       events.push({ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: null, priceMinor: order.priceMinor });
-      leave(guest, 'paid', events);
+      leave(state, guest, 'paid', events);
     }
   }
   state.guests = [];
 }
 
-/** Once, on the way into the evening: work stops and the books are closed. */
+/** Once, on the way into the evening: work stops, the books are closed and the rating moves. */
 export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent>): void {
   for (const hero of state.characters) {
     hero.walk = null;
     hero.task = null;
   }
   events.push(...closeBooks(state));
+  state.reputation = reputationAfter(state.reputation, state.reviews);
   state.phase = 'evening';
   state.phaseStartTick = state.tick;
   events.push({ type: 'EVENING_STARTED' });
@@ -128,6 +134,7 @@ export function startNextDay(state: GameState): boolean {
   state.ledger = { openingMinor: state.cashMinor, entries: [] };
   state.tally = emptyTally();
   state.stopList = [];
+  state.reviews = [];
   state.batches = state.batches.filter(batch => batch.count > 0);
   for (const hero of state.characters) {
     hero.cell = { ...heroStartCells[hero.id] };

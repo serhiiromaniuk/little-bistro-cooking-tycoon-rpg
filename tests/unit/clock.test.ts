@@ -44,6 +44,8 @@ describe('new game state', () => {
       items: [],
       menu: ['tea', 'toast', 'fried-eggs'],
       stopList: [],
+      reputation: 6500,
+      reviews: [],
     });
   });
 });

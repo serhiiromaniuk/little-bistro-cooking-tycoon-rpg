@@ -8,6 +8,7 @@ import { nextStep } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
 import { dayReport, todayRecord } from '../../src/core/day';
 import { closeBooks } from '../../src/core/ledger';
+import { reputationAfter } from '../../src/core/reviews';
 import { paths } from '../../src/core/movement';
 import { HATCH_CELL, type Guest } from '../../src/core/guests';
 import { startLayout, type Cell } from '../../src/content/layout';
@@ -180,7 +181,7 @@ function house(phase: GuestPhase, boundary: 'service' | 'closing'): GameState {
   state.tick = 10_000;
   state.phase = boundary;
   state.phaseStartTick = state.tick - (boundary === 'service' ? 6000 : 600) + 1;
-  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience: 2000,
+  const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 2000,
     phase, sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...seats['table-1']! }, path: [], stepTicks: 0 };
   if (['to-table', 'ordering', 'waiting-food', 'eating'].includes(phase)) guest.tableId = 'table-1';
   if (phase === 'queue') guest.cell = { ...queue[0]! };
@@ -362,3 +363,50 @@ describe('evening, night and the next day', () => {
     reload(state);
   });
 });
+
+describe('the rating', () => {
+  /** A closing whose last guest is about to run out of time with the food still to come. */
+  function lastGuest() {
+    const state = house('waiting-food', 'closing');
+    state.reviews = [{ guestId: 'g1-2', type: 'student', scores: { speed: 100 }, score: 100 }];
+    return state;
+  }
+
+  it('moves once, on entering the evening, with the last guest counted', () => {
+    let state = reload(lastGuest());
+    tick(state);
+    // The last guest has 2000 of 2700 left: (15*100 + 10*70 + 10*50 + 10*0) / 45 = 60.
+    expect(state.reviews.map(review => review.score)).toEqual([100, 60]);
+    // 0.85 * 65 + 0.15 * 80 = 67.25
+    expect(state).toMatchObject({ phase: 'evening', reputation: 6725 });
+    for (let i = 0; i < 3; i += 1) {
+      state = reload(state);
+      expect(step(state, createPauseController())).toBe(false);
+    }
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'GO_TO_NIGHT' });
+    state = reload(state);
+    expect(state.reputation).toBe(6725);
+    dispatch(state, pause, { type: 'START_NEXT_DAY' });
+    state = reload(state);
+    expect(state).toMatchObject({ reputation: 6725, reviews: [], history: [{ reputation: 6725, reviewCount: 2 }] });
+  });
+
+  it('stays without reviews', () => {
+    const state = house('leaving', 'service');
+    state.reputation = 7100;
+    state.guests = [];
+    tick(state);
+    expect(state).toMatchObject({ phase: 'evening', reputation: 7100, reviews: [] });
+    expect(todayRecord(state)).toMatchObject({ reputation: 7100, reviewCount: 0 });
+  });
+
+  it('follows from the reviews of a whole played day', () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const { state } = play(seed, true);
+      expect(state.reviews.length, `seed ${seed}`).toBeGreaterThanOrEqual(state.tally.paid);
+      expect(state.reputation, `seed ${seed}`).toBe(reputationAfter(6500, state.reviews));
+    }
+  });
+});
+

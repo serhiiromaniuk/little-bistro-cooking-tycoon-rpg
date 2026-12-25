@@ -104,6 +104,7 @@ it('validates guest cells and tuning', () => {
   expect(validateBudgets(guestTypes, dishes)).toEqual([]);
   expect(validateBudgets([{ id: 'pupil', budgetMin: 2999 }], dishes)).toEqual(['pupil: budget below every price']);
   expect(validateGuestTypes([{ ...guestTypes[0], patienceSeconds: 0 }])).not.toEqual([]);
+  expect(validateGuestTypes([{ ...guestTypes[0], weight: 100, weights: { ...guestTypes[0].weights, price: 30 } }])).toEqual(['student: review weights must cover every factor and total 100']);
   expect(validateLayout({ ...startLayout, guestCells: { ...startLayout.guestCells, door: { x: 8, y: 2 } } })).toContain('guest cell 8,2: blocked or unreachable');
   const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };
   expect(validateLayout(isolated)).toContain('guest cell 6,7: blocked or unreachable');

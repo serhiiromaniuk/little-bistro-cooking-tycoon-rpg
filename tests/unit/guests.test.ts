@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { step } from '../../src/core/clock';
+import { step, type StepEvent } from '../../src/core/clock';
+import { dispatch } from '../../src/core/commands';
+import { demandOffsets, flow } from '../../src/core/demand';
 import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState } from '../../src/core/state';
+import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
 function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
-  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience, phase, tableId,
+  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience, phase, tableId,
     cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 };
 }
 
@@ -115,3 +117,78 @@ it('uses the size of the selected menu for the next day demand', () => {
   const one = createGameState(4); one.day = 2; one.phase = 'service'; one.menu = ['tea']; planDay(one);
   expect(one.arrivals.length).toBeLessThan(all.arrivals.length);
 });
+
+describe('demand by reputation', () => {
+  const dayTwo = (reputation: number) => { const state = service(); state.day = 2; state.reputation = reputation; planDay(state); return state.arrivals.length; };
+
+  it('plans the day from the rating the last one ended with', () => {
+    expect([0, 6500, 10_000].map(dayTwo)).toEqual([6, 12, 15]);
+  });
+
+  it('holds the flow at 1.8 guests per table and hour at a rating of 100', () => {
+    // Without the cap the noon wave would bring 3.8 an hour to the two tables.
+    expect(flow(100, 3, 2, 12 * 60)).toBe(3.6);
+    expect(flow(100, 8, 2, 18 * 60)).toBe(3.6);
+    expect(flow(100, 3, 1, 12 * 60)).toBe(1.8);
+    // 12:00 to 14:00: at the cap a guest is due every 333 ticks, without it every 315.
+    const noon = demandOffsets(100, 3, 2, 7200).filter(tick => tick > 3600 && tick <= 6000);
+    expect(noon.length).toBeGreaterThan(5);
+    noon.slice(1).forEach((tick, i) => expect(tick - noon[i]!).toBeGreaterThanOrEqual(333));
+  });
+});
+
+describe('greeting', () => {
+  /** Both tables taken, two more at the door. */
+  function crowded() {
+    const state = service(); state.arrivals = [];
+    state.guests = [guest('g1-1', 'ordering', 900, 'table-1'), guest('g1-2', 'ordering', 900, 'table-2'),
+      guest('g1-3', 'queue', 900), { ...guest('g1-4', 'queue', 900), cell: { x: 10, y: 1 } }];
+    return state;
+  }
+  const greeted = (state: GameState) => state.guests.filter(g => g.greeted).map(g => g.id);
+  const hellos = (events: { type: string }[]) => events.filter(event => event.type === 'GUEST_GREETED');
+  function arrive(state: GameState) {
+    const events: StepEvent[] = [];
+    while (state.characters.some(hero => hero.walk)) step(state, pause, events);
+    return events;
+  }
+
+  it.each([['hero-1', []], ['hero-2', ['g1-1']]] as const)('happens when %s takes an order only if that is the daughter', (characterId, expected) => {
+    const state = crowded();
+    dispatch(state, pause, { type: 'WALK', characterId, targetId: 'table-1' });
+    const events = arrive(state);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN', guestId: 'g1-1' }));
+    expect(greeted(state)).toEqual(expected);
+    expect(hellos(events)).toHaveLength(expected.length);
+  });
+
+  it('reaches the whole queue when the daughter arrives at the entrance, once per guest', () => {
+    const state = crowded();
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'entrance' });
+    expect(greeted(state)).toEqual([]);
+    expect(hellos(arrive(state))).toEqual([{ type: 'GUEST_GREETED', guestId: 'g1-3' }, { type: 'GUEST_GREETED', guestId: 'g1-4' }]);
+    expect(greeted(state)).toEqual(['g1-3', 'g1-4']);
+    // Tapping again where she stands greets nobody twice.
+    expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'entrance' })).toMatchObject({ accepted: true, events: [] });
+    const loaded = readSnapshot(createSnapshot(state, 1));
+    expect(loaded.ok && greeted(loaded.snapshot.state)).toEqual(['g1-3', 'g1-4']);
+  });
+
+  it('also happens when she is there to write the board', () => {
+    const state = crowded(); state.items = ['chalkboard'];
+    state.characters[1]!.cell = { x: 10, y: 3 };
+    const result = dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board' });
+    expect(hellos(result.events)).toHaveLength(2);
+    const walking = crowded(); walking.items = ['chalkboard'];
+    dispatch(walking, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board' });
+    expect(hellos(arrive(walking))).toHaveLength(2);
+  });
+
+  it('is nothing the father does at the door', () => {
+    const state = crowded();
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'entrance' });
+    expect(hellos(arrive(state))).toEqual([]);
+    expect(greeted(state)).toEqual([]);
+  });
+});
+

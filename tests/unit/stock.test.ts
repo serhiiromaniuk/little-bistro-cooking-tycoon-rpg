@@ -54,7 +54,7 @@ function waiting(...dishIds: string[]): GameState {
 /** A guest at a table who is about to order. */
 function ordering(state: GameState, tableId: 'table-1' | 'table-2', budgetMinor = 9000): void {
   state.phase = 'service';
-  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, substituted: false, patience: 2700, phase: 'ordering',
+  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, substituted: false, greeted: false, patience: 2700, phase: 'ordering',
     sinceTick: 0, quality: null, ware: null, tableId, cell: { ...startLayout.guestCells.seats[tableId] }, path: [], stepTicks: 0 });
 }
 const left = (state: GameState, ingredientId: string) =>
