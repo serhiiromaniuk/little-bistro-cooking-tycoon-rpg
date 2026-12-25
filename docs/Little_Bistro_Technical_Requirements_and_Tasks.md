@@ -175,6 +175,7 @@ on frame: if paused/hidden/not timed phase -> no step
 Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
 
 - **Overview.** В overview не можна тихо призначити задачу іншому герою.
+- **T10 focus.** The active hero’s last reached cell determines the focused zone. The camera stays fixed within that zone. A portrait tap returns to focus, including a tap on the active hero. Overview toggles independently of selection. A foreign-zone tap in overview prompts a switch without ordering a walk. The pass is shared. Timed benchmarks keep the full room in view.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.
 - **Перемикання** активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input.
@@ -262,7 +263,7 @@ IndexedDB з одним active slot і одним попереднім валі�
 Restore: load primary → validate schema + invariants → migrate old versions sequentially → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично).
 
 - **Після restore** pause.
-- **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. Timed benchmark runs neither read nor write the slot.
+- **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. The title reads the slot as usual. Timed benchmark sessions start fresh and neither restore nor write the slot.
 - **Unreadable slots and conflicts.** If neither slot can be read, block normal play and require confirmation before replacing them with a fresh snapshot; recheck in the transaction so a concurrently repaired save is kept. A fresh random revision makes a collision with an old writer unlikely. Unsupported versions receive a distinct message. A stale revision or unreadable data during a write freezes the session and offers export or reload instead of retry.
 - **Unavailable on read.** If storage cannot be opened or read, block normal play and offer a retry of the read; do not treat the slot as empty. Isolated timed benchmark runs remain available.
 - **Помилка сховища.** `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export.
@@ -277,7 +278,8 @@ Restore: load primary → validate schema + invariants → migrate old versions 
 Export JSON: human-readable envelope з версією, дата UI, state; import перевіряє schema/refs/ranges і migrations, показує summary day/cash, потребує підтвердження заміни; backup поточного перед імпортом.
 
 - **Мережа.** Немає зовнішніх завантажень.
-- **Дві вкладки.** Два одночасні tabs не повинні беззвучно перезаписати прогрес: мінімально — перевірка persisted revision у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service.
+- **Дві вкладки.** Два одночасні tabs не повинні беззвучно перезаписати прогрес: перевірка persisted revision та ідентичності прочитаного snapshot у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service.
+- **Backup repair.** A damaged primary can cause a revision to be reused when the backup becomes current. Compare the observed snapshot with the current one inside the write transaction, even when revisions match. After a successful write the writer observes its own committed snapshot.
 - **Конфлікт.** Залишити поточний сейв доступним через export, запропонувати перезавантаження свіжого.
 - **Регресії**: нормальний reload, kill, migration, backup fallback, import invalid, stale revision, tab visibility, offline.
 

@@ -1,5 +1,7 @@
 // The real IndexedDB of each browser across reloads, leaving and timed runs (TR §4.2, Q11/Q12).
 import type { Page } from '@playwright/test';
+import { createGameState } from '../../src/core/state';
+import { createSnapshot } from '../../src/platform/snapshot';
 import { expect, savedSlots, test } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
@@ -41,6 +43,30 @@ async function continueFrom(page: Page, expected: number) {
   // Far fewer ticks than the time spent away would hold.
   expect(await tick(page)).toBeLessThan(expected + 20);
 }
+
+test('the paused first frame places heroes by ID even when the save lists hero-2 first', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await expect(button(page, 'Грати')).toBeEnabled();
+  const state = createGameState(0);
+  state.characters.reverse();
+  await page.evaluate((value) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('little-bistro-save');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('slots', 'readwrite');
+      tx.objectStore('slots').put({ slot: 'primary', value });
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), createSnapshot(state, 1));
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await expect(pauseDialog(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+  const positions = await page.evaluate(() => window.__bistro!.heroes!().map(({ id }) =>
+    window.__bistro!.spritePosition!(id)));
+  expect(positions).toEqual([{ x: 592, y: 297 }, { x: 368, y: 185 }]);
+});
 
 test('a reload between autosaves restores the last autosave without catch-up', async ({ page }) => {
   await newGame(page);

@@ -1,4 +1,15 @@
 import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
+
+async function zoomAfterDraw(page: Page) {
+  const before = await page.evaluate(() => {
+    const game = window.__bistro!;
+    game.setCamera!(1.1, 20, 10);
+    return game.loopCounts!().draws;
+  });
+  // Phaser updates its camera matrix on render. A capped frame may skip a browser callback.
+  await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before);
+}
 
 for (const renderer of ['webgl', 'canvas'] as const) {
   for (const scene of ['base', 'stress'] as const) {
@@ -23,8 +34,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       expect(overlap!.behind).toBe('fridge');
       await page.touchscreen.tap(overlap!.x, overlap!.y);
       await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(overlap!.front);
-      await page.evaluate(() => window.__bistro!.setCamera!(1.1, 20, 10));
-      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await zoomAfterDraw(page);
       const zoomedOverlap = await page.evaluate(() => window.__bistro!.overlap!());
       expect(zoomedOverlap).not.toBeNull();
       await page.touchscreen.tap(zoomedOverlap!.x, zoomedOverlap!.y);
@@ -43,7 +53,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.heroes?.().length)).toBe(2);
-  await page.evaluate(() => window.__bistro!.setCamera!(1.1, 20, 10));
+  await zoomAfterDraw(page);
   const tap = async (id: string) => {
     const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
     expect(point).not.toBeNull();
@@ -62,7 +72,11 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   verify(await sample());
   await tap('fridge');
   await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('fridge');
-  await expect.poll(async () => (await sample())[0]!.walk?.targetId).toBe('fridge');
+  // A tap creates the walk immediately, before the first frame can draw its new foot.
+  await page.waitForFunction(() => {
+    const walk = window.__bistro!.heroes!()[0]!.walk;
+    return walk?.targetId === 'fridge' && walk.stepTicks > 0;
+  });
   const moving = await sample();
   verify(moving);
   expect(moving[1]!.walk).toBeNull();
@@ -74,8 +88,10 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
   await expect(page.getByRole('button', { name: 'Герой 2, готовий' })).toHaveAttribute('aria-pressed', 'true');
   await tap('table-2');
-  await expect.poll(async () => (await sample())[1]!.walk?.targetId).toBe('table-2');
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.waitForFunction(() => {
+    const walk = window.__bistro!.heroes!()[1]!.walk;
+    return walk?.targetId === 'table-2' && walk.stepTicks > 0;
+  });
   const second = await sample();
   verify(second);
   expect(second[0]!.walk).toBeNull();

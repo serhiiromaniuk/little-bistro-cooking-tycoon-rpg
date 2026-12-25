@@ -31,17 +31,18 @@ export class BistroScene extends Phaser.Scene {
       this.targets.push({ id: entry.id, image, moving: false, phase: 0, baseX: x, baseY: y });
     }
     const count = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress' ? 22 : 12;
+    const heroes = this.session.heroes();
     for (let i = 0; i < count; i++) {
-      const id = i < 2 ? `hero-${i + 1}` : `npc-${i - 1}`;
-      const hero = this.session.heroes()[i];
-      const baseX = i < 2 ? hero.foot.x : 6.4 + (i % 5) * 0.85;
-      const baseY = i < 2 ? hero.foot.y : 0.8 + Math.floor((i - 2) / 5) * 1.5;
+      const hero = heroes[i];
+      const id = hero?.id ?? `npc-${i - 1}`;
+      const baseX = hero?.foot.x ?? 6.4 + (i % 5) * 0.85;
+      const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const image = this.add.image(p.x, p.y, atlasKey, i < 2 ? 'hero' : 'npc').setOrigin(0.5, 1);
+      const image = this.add.image(p.x, p.y, atlasKey, hero ? 'hero' : 'npc').setOrigin(0.5, 1);
       const actor = { id, image, moving: true, phase: i * 0.71, baseX, baseY };
       this.actors.push(actor);
-      if (i < 2) this.targets.push(actor);
+      if (hero) this.targets.push(actor);
     }
     this.sortDepth();
     this.outline = this.add.graphics().setDepth(100000);
