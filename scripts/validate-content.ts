@@ -1,3 +1,4 @@
+import { items, type Item } from '../src/content/items.ts';
 /// <reference types="node" />
 import { ingredients } from '../src/content/ingredients.ts';
 import { guestTypes } from '../src/content/guests.ts';
@@ -126,9 +127,16 @@ export function validateBudgets(types: readonly { id: string; budgetMin: number 
   return types.filter(type => type.budgetMin < cheapest).map(type => `${type.id}: budget below every price`);
 }
 
+export function validateItems(list: readonly Item[]): string[] {
+  const errors: string[] = [];
+  if (new Set(list.map(item => item.id)).size !== list.length) errors.push('duplicate item');
+  for (const item of list) if (!item.id || !item.name || !Number.isSafeInteger(item.priceMinor) || item.priceMinor < 1) errors.push(`${item.id}: invalid item`);
+  return errors;
+}
+
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0) ? ['invalid ingredients'] : [];
-  const errors = [...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
+  const errors = [...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

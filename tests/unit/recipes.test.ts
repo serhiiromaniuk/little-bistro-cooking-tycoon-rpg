@@ -257,3 +257,10 @@ describe('the choice of a guest', () => {
     expect([...chosen].sort()).toEqual(['fried-eggs', 'tea', 'toast']);
   });
 });
+
+it('draws only dishes on the menu over 1000 choices', () => {
+  const state = createGameState(123); state.menu = ['tea', 'toast'];
+  for (let i = 0; i < 1000; i++) {
+    expect(state.menu).toContain(chooseDish(state, { type: 'grandma', budgetMinor: 9500 })!.id);
+  }
+});

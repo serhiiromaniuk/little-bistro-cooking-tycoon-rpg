@@ -41,6 +41,8 @@ describe('new game state', () => {
       ledger: { openingMinor: 90_000, entries: [] },
       tally: { arrived: 0, paid: 0, lost: {}, served: {} },
       history: [],
+      items: [],
+      menu: ['tea', 'toast', 'fried-eggs'],
     });
   });
 });

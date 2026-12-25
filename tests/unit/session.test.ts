@@ -813,3 +813,11 @@ test('a full unattended Day 1 advances through the frame driver in 660 seconds p
   expect(frame / 60).toBeLessThanOrEqual(720);
   expect(session.snapshot().tick).toBe(frame === 660 * 60 ? 6600 : Math.floor(frame / 6));
 });
+
+test('the seated guest patience bar never exceeds full with comfy chairs', () => {
+  const state = createGameState(1); state.phase = 'service'; state.items = ['comfy-chairs'];
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 3105,
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+  const session = createSession(() => {}, { state });
+  expect(session.guests()[0]!.patience).toBe(1);
+});

@@ -149,7 +149,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (cashMinor > shownCash) setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
     shownCash = cashMinor;
   };
-  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'BOOKS_CLOSED']);
+  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'MENU_SET', 'BOOKS_CLOSED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
   const commitMoney = (events: readonly { type: string }[]) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;

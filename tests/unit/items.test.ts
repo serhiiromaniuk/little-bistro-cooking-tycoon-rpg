@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { items } from '../../src/content/items';
+import { validateItems } from '../../scripts/validate-content';
+import { dispatch, type Command } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
+import { createGameState } from '../../src/core/state';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+
+const send = (state: ReturnType<typeof createGameState>, command: Command) => dispatch(state, createPauseController(), command);
+
+describe('night equipment and menu', () => {
+  it.each(items)('buys $id once and retains it after a reload', item => {
+    const state = createGameState(1); state.phase = 'night';
+    expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
+    expect(state.cashMinor).toBe(90_000 - item.priceMinor);
+    expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
+    const loaded = readSnapshot(createSnapshot(state, 1));
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw Error('save rejected');
+    for (const s of [state, loaded.snapshot.state]) {
+      const before = structuredClone(s);
+      expect(send(s, { type: 'BUY_ITEM', itemId: item.id })).toMatchObject({ accepted: false, reason: 'already-owned' });
+      expect(s).toEqual(before);
+    }
+  });
+  it('rejects day, insufficient money and invalid requests without changing state', () => {
+    const s = createGameState(1);
+    for (const [phase, cash, id, reason] of [['morning', 90000, 'chalkboard', 'wrong-phase'], ['night', 0, 'chalkboard', 'not-enough-money'], ['night', 90000, 'unknown', 'unknown-item']] as const) {
+      s.phase = phase; s.cashMinor = cash;
+      const before = structuredClone(s);
+      expect(send(s, { type: 'BUY_ITEM', itemId: id })).toMatchObject({ accepted: false, reason });
+      expect(s).toEqual(before);
+    }
+  });
+  it('requires a nonempty, unique menu of known dishes at night', () => {
+    const s = createGameState(1);
+    expect(send(s, { type: 'SET_MENU', dishIds: ['tea'] })).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    s.phase = 'night';
+    for (const [dishIds, reason] of [[[], 'empty-menu'], [['soup'], 'unknown-dish'], [['tea', 'tea'], 'duplicate-dish']] as const) {
+      const before = structuredClone(s);
+      expect(send(s, { type: 'SET_MENU', dishIds: [...dishIds] })).toMatchObject({ accepted: false, reason });
+      expect(s).toEqual(before);
+    }
+    expect(send(s, { type: 'SET_MENU', dishIds: ['toast'] }).accepted).toBe(true);
+    expect(readSnapshot(createSnapshot(s, 1))).toMatchObject({ ok: true, snapshot: { state: { menu: ['toast'] } } });
+  });
+  it('validates equipment content', () => {
+    expect(validateItems(items)).toEqual([]);
+    expect(validateItems([items[0]!, items[0]!, { id: '', name: '', priceMinor: -1 }])).toHaveLength(2);
+  });
+});

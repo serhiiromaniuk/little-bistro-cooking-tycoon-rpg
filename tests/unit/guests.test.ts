@@ -96,3 +96,22 @@ it('plans twelve ordered Day 2 arrivals deterministically', () => {
     expect(readSnapshot(createSnapshot(s, 1)).ok).toBe(true);
   }
 });
+
+it('adds exactly 15% of full patience when the guest sits, once, and preserves it on reload', () => {
+  const state = service(); state.arrivals = []; state.items = ['comfy-chairs'];
+  state.guests = [guest('g1-1', 'to-table', 2600, 'table-1')];
+  state.guests[0]!.cell = { x: 9, y: 2 };
+  expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_SEATED', guestId: 'g1-1', tableId: 'table-1' });
+  expect(state.guests[0]!.patience).toBe(2600 + 2700 * 0.15);
+  const loaded = readSnapshot(createSnapshot(state, 1));
+  expect(loaded.ok).toBe(true);
+  if (!loaded.ok) throw Error('save rejected');
+  advanceGuests(loaded.snapshot.state);
+  expect(loaded.snapshot.state.guests[0]!.patience).toBe(3003);
+});
+
+it('uses the size of the selected menu for the next day demand', () => {
+  const all = createGameState(4); all.day = 2; all.phase = 'service'; planDay(all);
+  const one = createGameState(4); one.day = 2; one.phase = 'service'; one.menu = ['tea']; planDay(one);
+  expect(one.arrivals.length).toBeLessThan(all.arrivals.length);
+});

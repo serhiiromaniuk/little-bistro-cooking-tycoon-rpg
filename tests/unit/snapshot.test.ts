@@ -22,6 +22,7 @@ import v10Save from '../fixtures/save-v10.json';
 import v11Save from '../fixtures/save-v11.json';
 import v13Save from '../fixtures/save-v13.json';
 import v14Save from '../fixtures/save-v14.json';
+import v15Save from '../fixtures/save-v15.json';
 import v12Save from '../fixtures/save-v12.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
@@ -309,7 +310,8 @@ const emptyHanded = <T extends { task: object | null }>(characters: T[]) => char
 const emptyStove = { stations: { stove: null } };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const noHistory = { tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
+const defaultShop = { items: [], menu: ['tea', 'toast', 'fried-eggs'] };
+const noHistory = { ...defaultShop, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] };
 const noService = { ...startingWares, ...noHistory, arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] } };
 
 describe('saved stove', () => {
@@ -892,7 +894,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [] });
+    expect(state).toStrictEqual({ ...original.state, tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -947,4 +949,20 @@ describe('tally and history', () => {
     state.phase = phase as 'evening' | 'night';
     expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
   });
+});
+
+
+describe('schema 16 shop', () => {
+  it('migrates v15 with all dishes and no items', () => {
+    const state = accepted(v15Save).state;
+    expect(state).toStrictEqual({ ...v15Save.state, ...defaultShop });
+    expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
+  });
+  it.each([
+    (s: any) => { s.items = ['chalkboard', 'chalkboard']; },
+    (s: any) => { s.items = ['unknown']; },
+    (s: any) => { s.menu = []; },
+    (s: any) => { s.menu = ['tea', 'tea']; },
+    (s: any) => { s.menu = ['unknown']; },
+  ])('rejects invalid item and menu data', damage => expectRejected(data => damage(data.state)));
 });

@@ -4,7 +4,7 @@ import type { Order } from './orders.ts';
 import type { Ledger } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
-import type { WareKind } from '../content/dishes.ts';
+import { dishes, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
@@ -115,6 +115,8 @@ export interface GameState {
   tally: Tally;
   /** Finished days, oldest first; the last 30. */
   history: DayRecord[];
+  items: string[];
+  menu: string[];
 }
 
 export const PASS_PLACES = 3;
@@ -153,6 +155,8 @@ export function createGameState(seed: number): GameState {
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },
     tally: emptyTally(),
     history: [],
+    items: [],
+    menu: dishes.map(dish => dish.id),
   };
 }
 

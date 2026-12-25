@@ -1,3 +1,4 @@
+import { buyItem, setMenu, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
@@ -28,6 +29,8 @@ export type Command =
   | { type: 'DISCARD_FOOD'; characterId: string }
   /** The night's basket, bought whole or not at all. */
   | { type: 'BUY_STOCK'; lines: BasketLine[] }
+  | { type: 'BUY_ITEM'; itemId: string }
+  | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'OPEN_BISTRO' }
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
@@ -46,7 +49,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -58,7 +61,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection;
+  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -135,6 +138,16 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (typeof events === 'string') return rejected(events);
       // There is nothing left to plate.
       return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
+    }
+    case 'BUY_ITEM': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = buyItem(state, command.itemId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'SET_MENU': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setMenu(state, command.dishIds);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'BUY_STOCK': {
       if (isPaused(pause)) return rejected('paused');

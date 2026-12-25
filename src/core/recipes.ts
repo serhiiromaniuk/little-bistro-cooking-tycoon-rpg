@@ -89,7 +89,7 @@ export function finishAssemble(state: GameState, hero: CharacterState, task: Tas
 /** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */
 export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetMinor: number }, canMake: (dish: Dish) => boolean = () => true): Dish | undefined {
   const likes: readonly string[] = guestTypes.find(({ id }) => id === guest.type)!.likes;
-  const menu = dishes.filter(dish => dish.priceMinor <= guest.budgetMinor && canMake(dish))
+  const menu = dishes.filter(dish => state.menu.includes(dish.id) && dish.priceMinor <= guest.budgetMinor && canMake(dish))
     .map(dish => ({ dish, weight: dish.tags.some(tag => likes.includes(tag)) ? LIKED_WEIGHT : 1 }));
   if (!menu.length) return undefined;
   let roll = drawInt(state, menu.reduce((sum, { weight }) => sum + weight, 0));
