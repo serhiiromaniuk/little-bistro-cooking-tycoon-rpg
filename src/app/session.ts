@@ -43,6 +43,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
   let previousStage = stoveStage();
   let announcedMessage: string | null = null;
+  let announcedStage = previousStage;
+  const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
+  let announcedFraming = framing();
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; };
   const dishEvents = (events: readonly { type: string }[]) => {
     for (const event of events) {
@@ -60,10 +63,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   let announcedManual = manualProgress();
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
-  /** Whether the portraits or the task panel have something new to show. */
+  /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress();
-    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage) return false;
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing();
+    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage
+      && nextStage === announcedStage && nextFraming === announcedFraming) return false;
+    announcedStage = nextStage;
+    announcedFraming = nextFraming;
     announcedMessage = message;
     announcedStatus = nextStatus;
     announcedManual = nextManual;
@@ -136,7 +142,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
-    framing: () => state.view === 'overview' ? 'overview' as const : focusedZone(state),
+    framing,
     /** Orders the active hero. In overview a target in the other hero's zone only asks for a portrait switch. */
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;

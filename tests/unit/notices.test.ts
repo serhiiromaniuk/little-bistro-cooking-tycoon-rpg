@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { aggregateNotices, type Notice } from '../../src/ui/notices';
+import { aggregateNotices, heatNotices, type Notice } from '../../src/ui/notices';
+import { createSession } from '../../src/app/session';
+import { createGameState } from '../../src/core/state';
 import { Hud } from '../../src/ui/Hud';
 
 const fixtures: Notice[] = [
@@ -24,5 +26,48 @@ describe('offscreen notices', () => {
     expect(html).toContain('Терміново · 2');
     expect(html).toContain('Перша причина');
     expect(html).toContain('Друга причина');
+  });
+});
+
+describe('stove notices', () => {
+  it('raises the urgency of each stage while the dining room is framed', () => {
+    expect(heatNotices(null, 'dining')).toEqual([]);
+    expect(heatNotices('heating', 'dining')).toEqual([]);
+    for (const [stage, urgency] of [['ready', 'warning'], ['overcooking', 'critical'], ['burnt', 'info']] as const) {
+      expect(heatNotices(stage, 'dining')).toMatchObject([{ id: 'stove', urgency }]);
+    }
+  });
+
+  it('says nothing while the kitchen or the overview shows the stove', () => {
+    for (const stage of [null, 'heating', 'ready', 'overcooking', 'burnt'] as const) {
+      expect(heatNotices(stage, 'kitchen')).toEqual([]);
+      expect(heatNotices(stage, 'overview')).toEqual([]);
+    }
+  });
+
+  it('the session tells the HUD about every later stage, after the ready message is gone', () => {
+    const state = createGameState(0);
+    state.tick = 119;
+    state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+    state.activeCharacterId = 'hero-2';
+    const session = createSession(() => {}, { state });
+    const seen: string[] = [];
+    session.subscribe(() => {
+      const urgency = heatNotices(session.stoveStage(), session.framing())[0]?.urgency ?? 'none';
+      if (seen.at(-1) !== urgency) seen.push(urgency);
+    });
+    for (let now = 0; now <= 17_000; now += 100) session.frame(now);
+    expect(seen).toEqual(['warning', 'critical', 'info']);
+  });
+
+  it('the session tells the HUD when a walk takes the camera to the other zone', () => {
+    const session = createSession(() => {});
+    const framings: string[] = [];
+    session.subscribe(() => { if (framings.at(-1) !== session.framing()) framings.push(session.framing()); });
+    let now = 0;
+    session.frame(now);
+    session.walkTo('cash-desk');
+    while (session.heroes()[0]!.walk) session.frame(now += 100);
+    expect(framings).toEqual(['kitchen', 'dining']);
   });
 });

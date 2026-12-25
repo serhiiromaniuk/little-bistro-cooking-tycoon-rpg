@@ -12,7 +12,7 @@ import { createSnapshot } from '../platform/snapshot';
 import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
-import type { Notice } from '../ui/notices';
+import { heatNotices, type Notice } from '../ui/notices';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { SaveErrorOverlay } from '../ui/SaveError';
 import { DevPanel } from '../ui/DevPanel';
@@ -48,8 +48,8 @@ function exportSave(session: Session) {
 }
 
 function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { minute: number; leave: () => void; finish: (report: RunReport) => void }) {
-  // Harness-only fixtures exercise the shared notice UI before T12 has heat events.
-  const notices: Notice[] = __HARNESS__ && new URLSearchParams(location.search).has('notice-fixture') ? [
+  // A harness-only fixture for the layout of a notice with two reasons, which one stove cannot raise.
+  const fixtures: Notice[] = __HARNESS__ && new URLSearchParams(location.search).has('notice-fixture') ? [
     { id: 'fixture-a', urgency: 'critical', reason: 'Перша причина' },
     { id: 'fixture-b', urgency: 'critical', reason: 'Друга причина' },
   ] : [];
@@ -64,6 +64,9 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const status = useSyncExternalStore(session.subscribe, session.status);
   const rejection = useSyncExternalStore(session.subscribe, session.rejection);
   const message = useSyncExternalStore(session.subscribe, session.message);
+  const stoveStage = useSyncExternalStore(session.subscribe, session.stoveStage);
+  const framing = useSyncExternalStore(session.subscribe, session.framing);
+  const notices = [...fixtures, ...heatNotices(stoveStage, framing)];
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
   const task = progress === null ? null : { progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
