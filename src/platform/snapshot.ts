@@ -15,17 +15,17 @@ import { findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { dishes as dishesForPrices, findDish, type Dish, type WareKind } from '../content/dishes.ts';
-import { startLayout, type Cell } from '../content/layout.ts';
+import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { workOf } from '../core/tasks.ts';
-import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
+import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 25;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 26;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -261,16 +261,28 @@ function splitWork(state: GameState): void {
   }
 }
 
-/** The pan went on at a tick already played, with a food whose next step is the stove. */
-function readStations(value: unknown, tick: number, schemaVersion: number): Stations | null {
-  if (!isRecord(value, ['stove'])) return null;
-  if (value.stove === null) return { stove: null };
-  if (!isRecord(value.stove, [schemaVersion < 9 ? 'dishId' : 'food', 'startTick'])) return null;
-  const pan = value.stove as Record<string, unknown>;
+/** A pan went on at a tick already played, with a food whose next step is the stove. */
+function readPan(value: unknown, tick: number, schemaVersion: number): Pan | null {
+  if (!isRecord(value, [schemaVersion < 9 ? 'dishId' : 'food', 'startTick'])) return null;
+  const pan = value as Record<string, unknown>;
   let food: Food | null = null;
   if (schemaVersion >= 9) food = readFood(pan.food, tick, schemaVersion);
   else if (typeof pan.dishId === 'string' && findDish(pan.dishId)?.steps[0] === 'heat') food = newFood(pan.dishId, 0);
-  return food && nextStep(food) === 'heat' && isInteger(pan.startTick, 0, tick) ? { stove: { food, startTick: pan.startTick } } : null;
+  return food && nextStep(food) === 'heat' && isInteger(pan.startTick, 0, tick) ? { food, startTick: pan.startTick } : null;
+}
+
+/** Before schema 26 there was one stove. */
+function readStations(value: unknown, tick: number, schemaVersion: number): Stations | null {
+  const slots = schemaVersion < 26 ? STOVE_SLOTS.slice(0, 1) : STOVE_SLOTS;
+  if (!isRecord(value, slots)) return null;
+  const stations: Stations = { stove: null, stove2: null };
+  for (const slot of slots) {
+    if (value[slot] === null) continue;
+    const pan = readPan(value[slot], tick, schemaVersion);
+    if (!pan) return null;
+    stations[slot] = pan;
+  }
+  return stations;
 }
 
 const guestIdPattern = (day: number) => new RegExp(day === 1 ? `^g${day}-[1-8]$` : `^g${day}-[1-9][0-9]*$`);
@@ -373,7 +385,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (schemaVersion >= 21 && !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
-  const stations = schemaVersion < 5 ? { stove: null } : readStations(value.stations, tick, schemaVersion);
+  const stations = schemaVersion < 5 ? { stove: null, stove2: null } : readStations(value.stations, tick, schemaVersion);
   if (!stations) return null;
   const readPassed = (item: unknown) => schemaVersion < 9 ? upgradeFood(item, 'pass', tick) : readFood(item, tick, schemaVersion);
   const pass: (Food | null)[] | null = schemaVersion < 8 ? [] : Array.isArray(value.pass) && value.pass.length <= PASS_PLACES ? Array.from(value.pass, readPassed) : null;
@@ -450,10 +462,13 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
     if (schemaVersion < 25 && value.items.some(id => itemsSince25.includes(id as string))) return null;
+    if (schemaVersion < 26 && value.items.includes('second-burner')) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];
   }
+  // Only what is in the room holds a pan or is walked to.
+  if (STOVE_SLOTS.some(slot => !isInstalled(state.items, slot) && (state.stations[slot] || state.characters.some(({ walk }) => walk?.targetId === slot)))) return null;
   if (schemaVersion >= 17) {
     if (!Array.isArray(value.stopList) || value.stopList.some(id => typeof id !== 'string' || !state.menu.includes(id)) || new Set(value.stopList).size !== value.stopList.length) return null;
     state.stopList = [...value.stopList];

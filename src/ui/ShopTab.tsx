@@ -1,4 +1,5 @@
 import { items, type Item } from '../content/items';
+import { startLayout } from '../content/layout';
 import { findOperation } from '../content/operations';
 import { MAX_ATMOSPHERE } from '../content/reviews';
 import { findSkill } from '../content/skills';
@@ -6,6 +7,7 @@ import type { Session } from '../app/session';
 import { ticksToActiveMs } from '../core/clock';
 import { atmosphereOf } from '../core/reviews';
 import { workOf } from '../core/tasks';
+import { stoveSlots } from '../core/state';
 import { money, type NightData } from './NightScreen';
 
 const about: Record<string, string> = {
@@ -16,6 +18,7 @@ const about: Record<string, string> = {
   lamp: 'Прикраса залу',
   'record-player': 'Прикраса залу',
   'pro-knife': 'Нарізання на 20% швидше',
+  'second-burner': 'Дві страви гріються водночас',
 };
 
 /** The figure an item changes, without it and with it. */
@@ -24,6 +27,10 @@ function change(item: Item, owned: string[]): string | null {
   if (item.atmosphere) {
     const [base, result] = both.map(atmosphereOf);
     return `Атмосфера: без неї ${base}, з нею ${result} (стеля ${MAX_ATMOSPHERE})`;
+  }
+  if (startLayout.entries.some(entry => entry.item === item.id)) {
+    const [base, result] = both.map(list => stoveSlots(list).length);
+    return `Страв на вогні водночас: без неї ${base}, з нею ${result}`;
   }
   if (!item.chopCutPercent) return null;
   const { passiveRate, boostRate } = findOperation('chop')!;

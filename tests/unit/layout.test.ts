@@ -18,7 +18,7 @@ describe('start layout', () => {
   it('has the GDD §4 stations in their zones', () => {
     const ids = (zone: string) => startLayout.entries.filter((entry) => entry.zone === zone).map((entry) => entry.id);
 
-    expect(ids('kitchen')).toEqual(['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']);
+    expect(ids('kitchen')).toEqual(['fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass']);
     expect(ids('dining')).toEqual(['table-1', 'table-2', 'entrance', 'cash-desk', 'dish-return']);
   });
 

@@ -28,7 +28,7 @@ import { RunResult } from '../ui/RunResult';
 import { OfflineNote, StartButtons, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
 import { harnessSeed } from './harness';
-import { createSession, type Kitchen, type Session } from './session';
+import { createSession, type Kitchen, type Session, type Stove } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
 let store = new SaveDatabase();
@@ -77,11 +77,10 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const status = useSyncExternalStore(session.subscribe, session.status);
   const rejection = useSyncExternalStore(session.subscribe, session.rejection);
   const message = useSyncExternalStore(session.subscribe, session.message);
-  const stoveStage = useSyncExternalStore(session.subscribe, session.stoveStage);
-  const stoveDish = useSyncExternalStore(session.subscribe, session.stoveDish);
+  const stoves = JSON.parse(useSyncExternalStore(session.subscribe, session.stoveSnapshot)) as Stove[];
   const framing = useSyncExternalStore(session.subscribe, session.framing);
   const guestNotices = useSyncExternalStore(session.subscribe, session.guestNoticeSnapshot);
-  const notices = [...fixtures, ...heatNotices(stoveStage, stoveDish, framing), ...JSON.parse(guestNotices) as Notice[]];
+  const notices = [...fixtures, ...stoves.flatMap(({ slot, stage, dishId }) => heatNotices(stage, dishId, framing, slot)), ...JSON.parse(guestNotices) as Notice[]];
   const kitchen = JSON.parse(useSyncExternalStore(session.subscribe, session.kitchenSnapshot)) as Kitchen;
   const cash = useSyncExternalStore(session.subscribe, session.cash);
   const reputation = useSyncExternalStore(session.subscribe, session.reputation);

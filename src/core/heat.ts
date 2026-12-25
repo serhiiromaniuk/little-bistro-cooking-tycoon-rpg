@@ -5,10 +5,7 @@ import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
 import { firstWanted, nextStep, startFood, startRejection, type StartRejection } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
-
-/** Layout entry of the stove; a walk to it is the order to use it. */
-export const STOVE_ID = 'stove';
-export type StoveSlot = 'stove' | 'stove2';
+import type { StoveSlot } from '../content/layout.ts';
 
 /** GDD §5: doneness is 100 while ready and falls to 40 at the edge of burning, where tea stays. */
 const DONENESS_LOST = 60;

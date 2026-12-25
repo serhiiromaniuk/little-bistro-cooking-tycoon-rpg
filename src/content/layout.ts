@@ -3,6 +3,10 @@
 
 export type ZoneId = 'kitchen' | 'dining';
 
+/** The places a pan can go; the second is there only once its burner is bought. */
+export const STOVE_SLOTS = ['stove', 'stove2'] as const;
+export type StoveSlot = typeof STOVE_SLOTS[number];
+
 export interface Cell {
   x: number;
   y: number;
@@ -23,6 +27,8 @@ export interface LayoutEntry {
   footprint: Size;
   /** Free cells where an actor stands to use the entry. */
   anchors: readonly Cell[];
+  /** The equipment that puts it in the room; without it the entry is neither seen nor used. */
+  item?: string;
 }
 
 export interface Layout {
@@ -45,6 +51,7 @@ export const startLayout: Layout = {
     { id: 'fridge', name: 'Холодильник', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
     { id: 'cutting-board', name: 'Нарізання', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
     { id: 'stove', name: 'Плита', zone: 'kitchen', position: { x: 3, y: 0 }, footprint: one, anchors: [{ x: 3, y: 1 }] },
+    { id: 'stove2', name: 'Плита 2', zone: 'kitchen', position: { x: 4, y: 0 }, footprint: one, anchors: [{ x: 4, y: 1 }], item: 'second-burner' },
     { id: 'sink', name: 'Мийка', zone: 'kitchen', position: { x: 0, y: 2 }, footprint: one, anchors: [{ x: 1, y: 2 }] },
     { id: 'counter', name: 'Стійка', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 1, y: 4 }] },
     // The pass is the shared border: the first anchor is the kitchen side, the second the dining side.

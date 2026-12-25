@@ -10,7 +10,7 @@ import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
 import { dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
-import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
+import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
 
@@ -85,8 +85,8 @@ export interface Pan {
 
 export interface Stations {
   stove: Pan | null;
-  /** Independent pan reserved for the second burner. */
-  stove2?: Pan | null;
+  /** Always null without the second burner. */
+  stove2: Pan | null;
 }
 
 /** Wares not in use. The others are under plated food, with a guest or on a table. */
@@ -162,7 +162,7 @@ export function createGameState(seed: number): GameState {
     activeCharacterId: 'hero-1',
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
-    stations: { stove: null },
+    stations: { stove: null, stove2: null },
     batches: startingBatches(),
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
@@ -194,6 +194,17 @@ const within = ({ x, y }: Cell, zone: ZoneId) => {
 
 export function inHomeZone(heroId: HeroId, cell: Cell): boolean {
   return within(cell, heroRoles[heroId].zone);
+}
+
+/** Whether this layout entry is in the room: some are only there once their equipment is bought. */
+export function isInstalled(items: readonly string[], targetId: string): boolean {
+  const entry = startLayout.entries.find(({ id }) => id === targetId);
+  return !!entry && (!entry.item || items.includes(entry.item));
+}
+
+/** The stoves in the room. */
+export function stoveSlots(items: readonly string[]): StoveSlot[] {
+  return STOVE_SLOTS.filter(slot => isInstalled(items, slot));
 }
 
 /** Whether work at this layout entry is this hero's (TR §3.3 «T19 roles»). An unknown target is nobody's to refuse. */

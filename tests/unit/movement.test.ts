@@ -61,7 +61,8 @@ describe('tick-based walks', () => {
 
   it.each<HeroId>(['hero-1', 'hero-2'])('can send %s to every target of their zone, never leaving it', (id) => {
     for (const { id: targetId, anchors } of startLayout.entries.filter(entry => worksAt(id, entry.id))) {
-      const { hero, walk, run } = game();
+      const { hero, walk, run, state } = game();
+      state.items.push('second-burner');
       expect(walk(id, targetId).accepted, targetId).toBe(true);
       for (let i = 0; i < TICKS_PER_CELL * 100; i += 1) {
         run(1);

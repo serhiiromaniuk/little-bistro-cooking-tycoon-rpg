@@ -5,6 +5,7 @@ import { dispatch, type Command } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { awaitEggs } from './waiting';
 
 const send = (state: ReturnType<typeof createGameState>, command: Command) => dispatch(state, createPauseController(), command);
 
@@ -103,8 +104,21 @@ it('requires F05, then unlocks pancakes once without supplying ingredients', () 
 it('migrates the old price map with the recommended pancake price', () => {
   const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
   old.schemaVersion = 23;
+  delete (old.state.stations as any).stove2;
   delete old.state.prices.pancakes;
   const loaded = readSnapshot(old);
   expect(loaded.ok).toBe(true);
   if (loaded.ok) expect(loaded.snapshot.state.prices.pancakes).toBe(9500);
+});
+
+it('exposes the second stove only after buying it for 800 hryvnias', () => {
+  const state = createGameState(1);
+  const walk = () => send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' });
+  expect(walk()).toMatchObject({ accepted: false, reason: 'unknown-target' });
+  state.phase = 'night';
+  expect(send(state, { type: 'BUY_ITEM', itemId: 'second-burner' }).accepted).toBe(true);
+  expect(state.cashMinor).toBe(10_000);
+  state.phase = 'morning';
+  awaitEggs(state);
+  expect(walk().accepted).toBe(true);
 });

@@ -409,6 +409,19 @@ describe('a dish begun and not yet paid for', () => {
       expect(left(state, 'bread')).toBe(0);
     });
 
+    it('also protects the held bread from the purchased second burner', () => {
+      const state = begin(lastToast('fried-eggs'));
+      state.items.push('second-burner');
+      refuse(state);
+      const before = structuredClone(state);
+      expect(walk(state, 'stove2')).toMatchObject({ accepted: false, reason: 'no-stock' });
+      expect(state).toEqual(before);
+      cancel(state);
+      go(state, 'stove2');
+      expect(state.stations.stove2!.food.dishId).toBe('fried-eggs');
+      expect(left(state, 'bread')).toBe(0);
+    });
+
     it('is not offered to a new guest', () => {
       const state = begin(lastToast());
       refuse(state);

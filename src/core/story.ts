@@ -6,12 +6,12 @@ import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { findSkill } from '../content/skills.ts';
 import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
-import { heatOf, STOVE_ID, stoveRejection } from './heat.ts';
+import { heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { hasDirtyWare } from './wares.ts';
-import type { CharacterState, GameState, HeroId } from './state.ts';
+import { stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
@@ -93,13 +93,14 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   load: state => {
     const cook = heroOf(state, 'hero-1');
     if (!idle(cook)) return null;
+    const empty = stoveSlots(state.items).find(slot => !state.stations[slot] && free(state, slot));
     // Food begun and in his hands goes on first: to the counter if it is still to be assembled.
     if (cook.carrying) {
       const next = nextStep(cook.carrying);
       if (next === 'assemble' || next === 'mix') return free(state, 'counter') ? work(cook, 'counter', 'assemble') : null;
-      return next === 'heat' && !state.stations.stove && free(state, STOVE_ID) ? walk(cook, STOVE_ID) : null;
+      return next === 'heat' && empty ? walk(cook, empty) : null;
     }
-    if (!state.stations.stove && free(state, STOVE_ID) && !stoveRejection(state, cook)) return walk(cook, STOVE_ID);
+    if (empty && !stoveRejection(state, cook, empty)) return walk(cook, empty);
     return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },
 
@@ -109,10 +110,15 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   },
 
   take: state => {
-    const pan = state.stations.stove, cook = heroOf(state, 'hero-1');
-    if (!pan || !idle(cook) || cook.carrying || !free(state, STOVE_ID)) return null;
-    const { stage } = heatOf(pan, state.tick, state.skills);
-    return stage === 'ready' || stage === 'overcooking' ? walk(cook, STOVE_ID) : null;
+    const cook = heroOf(state, 'hero-1');
+    if (!idle(cook) || cook.carrying) return null;
+    const at = (stage: 'ready' | 'overcooking') => stoveSlots(state.items).find(slot => {
+      const pan = state.stations[slot];
+      return pan && free(state, slot) && heatOf(pan, state.tick, state.skills).stage === stage;
+    });
+    // The pan that is already losing comes first.
+    const due = at('overcooking') ?? at('ready');
+    return due ? walk(cook, due) : null;
   },
 
   plate: state => {

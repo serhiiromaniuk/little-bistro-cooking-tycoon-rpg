@@ -6,6 +6,7 @@ export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 
 export const atlasKey = 'graybox';
 /** The widest line of a station sign; wider would hide under the neighbouring station. */
 const SIGN_TEXT = 58;
+const ENTRIES_ACROSS = 11;
 
 /** Build the same raster atlas once for either Phaser renderer. */
 export function createGrayboxAtlas(scene: Phaser.Scene) {
@@ -33,7 +34,8 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   }
   texture.add('room', 0, 0, 0, 960, 540);
   startLayout.entries.forEach((entry, i) => {
-    const x = 960 + i * 96, y = 0;
+    // Beside the room picture; what does not fit across starts a row under the small frames.
+    const x = 960 + (i % ENTRIES_ACROSS) * 96, y = Math.floor(i / ENTRIES_ACROSS) * 300;
     const table = entry.id.startsWith('table');
     const color = table ? '#806c5b' : entry.id === 'entrance' ? '#758673' : '#7f9095';
     // Every frame's bottom centre is the footprint's foot point.

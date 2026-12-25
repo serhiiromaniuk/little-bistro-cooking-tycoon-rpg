@@ -315,7 +315,7 @@ const withTasks = <T>(characters: T[]) => characters.map((hero) => ({ ...hero, t
 /** Old saves knew only the chop, and counted no boost. */
 const emptyHanded = <T extends { task: object | null }>(characters: T[]) => characters.map((hero) => (
   { ...hero, task: hero.task && { ...hero.task, targetId: 'cutting-board', boosted: 0, dishId: null }, carrying: null }));
-const emptyStove = { stations: { stove: null } };
+const emptyStove = { stations: { stove: null, stove2: null } };
 /** A save from before hints stays without them. */
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
@@ -343,7 +343,7 @@ describe('saved stove', () => {
 
   it('round trips mid-heating and is ready, overcooks and burns on the same ticks', () => {
     const { state, pause } = heating();
-    expect(state.stations).toEqual({ stove: pan(9) });
+    expect(state.stations).toEqual({ stove: pan(9), stove2: null });
     const restored = accepted(stored()).state;
     expect(restored).toStrictEqual(state);
 
@@ -353,6 +353,20 @@ describe('saved stove', () => {
       expect(heatOf(restored.stations.stove!, restored.tick)).toEqual(heatOf(state.stations.stove!, state.tick));
     }
     expect(restored).toStrictEqual(state);
+  });
+
+  it('migrates a v22 pan and round trips two purchased pans', () => {
+    const old = stored();
+    old.schemaVersion = 22;
+    delete old.state.prices;
+    delete old.state.stations.stove2;
+    const migrated = accepted(old).state;
+    expect(migrated.stations).toEqual({ stove: old.state.stations.stove, stove2: null });
+    migrated.items.push('second-burner');
+    migrated.stations.stove2 = pan(10);
+    expect(accepted(createSnapshot(migrated, 2)).state.stations).toEqual(migrated.stations);
+    migrated.items = [];
+    expect(readSnapshot(createSnapshot(migrated, 3))).toEqual({ ok: false, reason: 'corrupt' });
   });
 
   it('shares nothing with the input', () => {
@@ -558,7 +572,7 @@ describe('migration from v7', () => {
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
     expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
-      stations: { stove: freePan(pan(750)) }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
+      stations: { stove: freePan(pan(750)), stove2: null }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
 
@@ -938,7 +952,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
+    expect(state).toStrictEqual({ ...original.state, stations: { ...original.state.stations, stove2: null }, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -1001,7 +1015,7 @@ describe('tally and history', () => {
 describe('schema 16 shop', () => {
   it('migrates v15 with all dishes and no items', () => {
     const state = accepted(v15Save).state;
-    expect(state).toStrictEqual({ ...v15Save.state, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
+    expect(state).toStrictEqual({ ...v15Save.state, stations: { ...v15Save.state.stations, stove2: null }, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it.each([
@@ -1039,7 +1053,7 @@ describe('schema 17 unavailable orders', () => {
 describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
-    expect(state).toStrictEqual({ ...v17Save.state, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
+    expect(state).toStrictEqual({ ...v17Save.state, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
       history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
@@ -1083,13 +1097,14 @@ describe('schema 19 growth', () => {
   it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
     const state = accepted(freeze(structuredClone(v18Save))).state;
     expect(v18Save.state.day).toBe(2);
-    expect(state).toStrictEqual({ ...v18Save.state, growth: gifted(), story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v18Save.state, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
   it.each([['service', 0], ['closing', 0], ['evening', 1], ['night', 1]] as const)('gives a v18 save in the %s of Day 1 %i SP', (phase, sp) => {
     const data: any = stored();
     data.schemaVersion = 18;
+    delete data.state.stations.stove2;
     delete data.state.growth;
     delete data.state.prices;
     delete data.state.story;
@@ -1106,7 +1121,7 @@ describe('schema 19 growth', () => {
   });
 
   it('rejects a v18 save that already has growth', () => {
-    expect(readSnapshot({ ...v18Save, state: { ...v18Save.state, growth: startGrowth() } })).toEqual({ ok: false, reason: 'corrupt' });
+    expect(readSnapshot({ ...v18Save, state: { ...v18Save.state, stations: { ...v18Save.state.stations, stove2: null }, growth: startGrowth() } })).toEqual({ ok: false, reason: 'corrupt' });
   });
 
   it.each<[string, (state: any) => void]>([
@@ -1127,7 +1142,7 @@ describe('schema 20 story', () => {
   it('migrates v19 with hints off and nothing learned', () => {
     const state = accepted(freeze(structuredClone(v19Save))).state;
     expect(state.orders.length).toBeGreaterThan(0);
-    expect(state).toStrictEqual({ ...v19Save.state, story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v19Save.state, stations: { ...v19Save.state.stations, stove2: null }, story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1322,6 +1337,7 @@ describe('a sandwich at the counter in a save', () => {
 it('migrates v22 prices to recommendations and validates saved prices', () => {
   const data = stored();
   data.schemaVersion = 22;
+  delete data.state.stations.stove2;
   delete data.state.prices;
   expect(accepted(data).state.prices).toEqual(createGameState(0).prices);
   for (const price of [2300, 4501, 4600]) expectRejected(d => { d.state.prices.tea = price; });
@@ -1332,8 +1348,9 @@ describe('schema 25 decorations and knife', () => {
   it('accepts a v24 save without them and refuses one that already has them', () => {
     const data = stored();
     data.schemaVersion = 24;
+    delete data.state.stations.stove2;
     expect(accepted(data).state.items).toEqual([]);
-    for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; d.state.items = [id]; });
+    for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; delete d.state.stations.stove2; d.state.items = [id]; });
   });
 
   it('holds a chop to the shorter work of the knife', () => {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { dishes, findDish } from '../content/dishes';
 import { workOf } from '../core/tasks';
-import { startLayout } from '../content/layout';
+import { startLayout, STOVE_SLOTS } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
@@ -278,6 +278,7 @@ export class BistroScene extends Phaser.Scene {
       if (eating) wanted.set(`meal-${id}`, { x: table.x, y: table.y - 46, frame: `food-${eating}`, depth: table.depth + 0.5 });
     }
     const owned = this.session.equipment();
+    for (const { id, item } of startLayout.entries) if (item) this.station(id).setVisible(owned.includes(item));
     for (const { id, x, y } of decorSpots) {
       if (!owned.includes(id)) continue;
       const foot = project({ x, y }, view);
@@ -327,7 +328,7 @@ export class BistroScene extends Phaser.Scene {
     return { left: image.x - width / 2, right: image.x + width / 2, top: image.y - image.height - 6, bottom: image.y + 6, height };
   }
   private hits(x: number, y: number) {
-    return this.targets.filter(t => { const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
+    return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
   }
   /** The frontmost target, except that the active hero wins over any station drawn across them. */
   private hit(x: number, y: number) {
@@ -387,10 +388,11 @@ export class BistroScene extends Phaser.Scene {
       });
     }
     this.heat.clear();
-    const stage = this.session.stoveStage();
-    const stove = this.targets.find(({ id }) => id === 'stove');
-    if (stage && stove) {
-      const x = stove.image.x, y = stove.image.y - stove.image.height - 14;
+    for (const slot of STOVE_SLOTS) {
+      const stage = this.session.stoveStage(slot);
+      if (!stage) continue;
+      const stove = this.station(slot);
+      const x = stove.x, y = stove.y - stove.height - 14;
       this.heat.fillStyle(0x29343a, 0.95).fillCircle(x, y, 14);
       if (stage === 'heating') this.heat.fillStyle(0x83c9f4).fillCircle(x, y, 8);
       // Almost ready: the outline of the ready triangle.

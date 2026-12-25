@@ -5,16 +5,16 @@ import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
-import { startLayout } from '../content/layout.ts';
+import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
 import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
-import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
+import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
-import { PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
+import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
 
 export const PASS_ID = SHARED_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
@@ -36,9 +36,11 @@ export type OrderEvent =
 
 export function isTable(targetId: string): boolean { return Object.hasOwn(startLayout.guestCells.seats, targetId); }
 
+const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
+
 /** A walk to one of these is the tap on it: something is done when the hero arrives. */
 export function isUsedOnArrival(targetId: string): boolean {
-  return isTable(targetId) || targetId === STOVE_ID || targetId === PASS_ID || targetId === DESK_ID || targetId === ENTRANCE_ID;
+  return isTable(targetId) || isStove(targetId) || targetId === PASS_ID || targetId === DESK_ID || targetId === ENTRANCE_ID;
 }
 
 const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food');
@@ -56,7 +58,8 @@ const startAt: Record<Step, string> = { chop: 'Нарізати на дошці'
  * food is none. A new dish being worked on counts as food, the least advanced.
  */
 function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare: string[] } {
-  const pans = [state.stations.stove, state.stations.stove2].flatMap(pan => {
+  const pans = STOVE_SLOTS.flatMap(slot => {
+    const pan = state.stations[slot];
     if (!pan) return [];
     const stage = heatOf(pan, state.tick, state.skills).stage;
     return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
@@ -134,7 +137,9 @@ export function orderTickets(state: GameState): Ticket[] {
 /** Why a hero can do nothing at the target now, or null. Besides another hero's work, only the stove and the pass refuse. */
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
   if (!worksAt(hero.id, targetId)) return 'other-hero';
-  if (targetId === STOVE_ID) return stoveRejection(state, hero);
+  // Nothing to say about what is not in the room: the walk there is refused as unknown.
+  if (!isInstalled(state.items, targetId)) return null;
+  if (isStove(targetId)) return stoveRejection(state, hero, targetId);
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';
   return state.pass.length >= PASS_PLACES ? 'pass-full' : null;
@@ -143,10 +148,10 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
 /** What a hero does on arriving at a target, judged at this tick. */
 export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent)[] {
   // Work of the other hero is refused also where arriving does nothing.
-  if (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId)) return [];
+  if (!isInstalled(state.items, targetId) || (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId))) return [];
   const reason = useRejection(state, hero, targetId);
   if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
-  if (targetId === STOVE_ID) return useStove(state, hero);
+  if (isStove(targetId)) return useStove(state, hero, targetId);
   if (targetId === PASS_ID) return usePass(state, hero);
   if (targetId === DESK_ID) return useDesk(state, hero);
   if (targetId === ENTRANCE_ID) return greetQueue(state);

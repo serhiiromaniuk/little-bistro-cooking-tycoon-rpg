@@ -231,7 +231,7 @@ describe('from the door to the money', () => {
     state.stations.stove = pan(state.tick);
     state.tick += 120;
     expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'hands-full' });
-    expect(state).toEqual({ ...before, tick: 120, stations: { stove: pan(0) } });
+    expect(state).toEqual({ ...before, tick: 120, stations: { stove: pan(0), stove2: null } });
     // A burnt dish needs no hands: it is thrown away.
     state.tick += 160;
     expect(go(state, 'hero-1', 'stove')).toContainEqual(expect.objectContaining({ type: 'DISH_DISCARDED' }));

@@ -20,7 +20,8 @@ export function validateLayout(layout: Layout): string[] {
   const ids = new Set<string>();
   const occupied = new Map<string, string>();
 
-  for (const { id, zone, position, footprint } of layout.entries) {
+  for (const { id, zone, position, footprint, item } of layout.entries) {
+    if (item && !items.some(known => known.id === item)) errors.push(`${id}: unknown item ${item}`);
     if (ids.has(id)) errors.push(`${id}: duplicate ID`);
     ids.add(id);
 

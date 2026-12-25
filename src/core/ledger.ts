@@ -1,4 +1,5 @@
 import { ASSEMBLE_ID, isPlated } from './recipes.ts';
+import { STOVE_SLOTS } from '../content/layout.ts';
 import { wareOf } from './wares.ts';
 import type { Food, GameState } from './state.ts';
 
@@ -52,10 +53,11 @@ export function closeBooks(state: GameState): BooksEvent[] {
   const { day } = state;
   if (state.ledger.entries.some(e => e.kind === 'upkeep' && e.entityId === String(day))) return [];
   const first = state.ledger.entries.length;
-  if (state.stations.stove) writeOff(state, state.stations.stove.food);
-  state.stations.stove = null;
-  if (state.stations.stove2) writeOff(state, state.stations.stove2.food);
-  if (state.stations.stove2 !== undefined) state.stations.stove2 = null;
+  for (const slot of STOVE_SLOTS) {
+    const pan = state.stations[slot];
+    if (pan) writeOff(state, pan.food);
+    state.stations[slot] = null;
+  }
   for (const hero of state.characters) {
     if (!hero.carrying) continue;
     writeOff(state, hero.carrying);

@@ -46,6 +46,15 @@ describe('stove notices', () => {
     }
   });
 
+  it('reports both pans separately in the hall', () => {
+    const first = heatNotices('ready', 'fried-eggs', 'dining', 'stove');
+    const second = heatNotices('burnt', 'fried-eggs', 'dining', 'stove2');
+    expect(first[0]!.id).toBe('stove');
+    expect(second[0]!.id).toBe('stove2');
+    expect(second[0]!.reason).toContain('Плита 2');
+    expect(aggregateNotices([...first, ...second])!.reasons).toHaveLength(2);
+  });
+
   it('words the F04 warning by the gender of the dish', () => {
     expect(heatNotices('soon', 'fried-eggs', 'dining')[0]!.reason).toBe('Яєчня ось-ось буде готова');
     expect(heatNotices('soon', 'toast', 'dining')[0]!.reason).toBe('Тост із сиром ось-ось буде готовий');

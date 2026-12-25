@@ -1,4 +1,5 @@
 import { agree, findDish, type Dish } from '../content/dishes';
+import { startLayout, type StoveSlot } from '../content/layout';
 import type { StoveSign } from '../core/heat';
 
 export type Notice = { id: string; urgency: 'critical' | 'warning' | 'info'; reason: string };
@@ -20,9 +21,11 @@ const stove: Partial<Record<StoveSign, { urgency: Notice['urgency']; reason: (di
 };
 
 /** The stove is offscreen only while the dining room is framed: the kitchen and the overview show it. */
-export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview'): Notice[] {
+export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview', slot: StoveSlot = 'stove'): Notice[] {
   const notice = framing === 'dining' && stage ? stove[stage] : undefined;
-  return notice && dishId ? [{ id: 'stove', urgency: notice.urgency, reason: notice.reason(findDish(dishId)!) }] : [];
+  // The second pan is named, or two of the same dish would read alike.
+  const where = slot === 'stove' ? '' : ` (${startLayout.entries.find(({ id }) => id === slot)!.name})`;
+  return notice && dishId ? [{ id: slot, urgency: notice.urgency, reason: notice.reason(findDish(dishId)!) + where }] : [];
 }
 
 /** Guests need attention only when the dining room is outside the current frame. */
