@@ -1,4 +1,6 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
+import { ingredients } from '../content/ingredients.ts';
+import { startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, guestTypes } from '../content/guests.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
@@ -9,8 +11,8 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 11;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 12;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -274,10 +276,23 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
 }
 
 /** Returns a new current GameState built from valid data of a known schema version, or null. */
+function readBatches(value: unknown): Batch[] | null {
+  if (!Array.isArray(value)) return null;
+  const result: Batch[] = [];
+  for (const item of value) {
+    if (!isRecord(item, ['id', 'ingredientId', 'count', 'unitCostMinor']) ||
+        typeof item.id !== 'string' || !item.id || result.some(batch => batch.id === item.id) ||
+        !ingredients.some(ingredient => ingredient.id === item.ingredientId) ||
+        !isInteger(item.count, 0) || !isInteger(item.unitCostMinor, 0)) return null;
+    result.push({ id: item.id, ingredientId: item.ingredientId as Batch['ingredientId'], count: item.count, unitCostMinor: item.unitCostMinor });
+  }
+  return result;
+}
+
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -299,6 +314,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   const wares = schemaVersion < 10 ? createGameState(0).wares : readWares(value.wares);
   const tableWares = schemaVersion < 11 ? createGameState(0).tableWares : readTableWares(value.tableWares);
   if (!wares || !tableWares) return null;
+  const batches = schemaVersion < 12 ? startingBatches() : readBatches(value.batches);
+  if (!batches) return null;
   const state: GameState = {
     seed,
     rngState,
@@ -310,6 +327,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     view,
     characters: heroes,
     stations,
+    batches,
     wares,
     tableWares,
     arrivals: [],

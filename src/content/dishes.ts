@@ -6,6 +6,8 @@ export type Step = 'assemble' | 'heat' | 'plate';
 export type Tag = 'light' | 'traditional' | 'hearty' | 'homely';
 export type WareKind = 'plate' | 'cup';
 
+import type { IngredientId } from './ingredients.ts';
+
 export interface Dish {
   id: string;
   /** Shown to the player. */
@@ -15,6 +17,7 @@ export interface Dish {
   /** In the order they are done. */
   steps: readonly Step[];
   priceMinor: number;
+  ingredients: readonly IngredientId[];
   /** What it is served in. */
   ware: WareKind;
   tags: readonly Tag[];
@@ -29,9 +32,9 @@ export interface Dish {
 }
 
 export const dishes: readonly Dish[] = [
-  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ware: 'cup', tags: ['light', 'traditional'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false },
-  { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true },
-  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', steps: ['heat', 'plate'], priceMinor: 7000, ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true },
+  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false },
+  { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true },
+  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', steps: ['heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true },
 ];
 
 export function findDish(id: string): Dish | undefined {

@@ -1,3 +1,4 @@
+import { startingBatches } from '../../src/core/stock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { step, ticksToActiveMs, ticksToGameMinutes, ticksToGameSeconds } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
@@ -28,6 +29,7 @@ describe('new game state', () => {
         { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null },
       ],
       stations: { stove: null },
+      batches: startingBatches(),
       wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
       tableWares: { 'table-1': null, 'table-2': null },
       arrivals: [],

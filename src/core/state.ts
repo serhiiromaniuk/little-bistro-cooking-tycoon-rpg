@@ -1,4 +1,5 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
+import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { Arrival, Guest } from './guests.ts';
 import type { WareKind } from '../content/dishes.ts';
@@ -95,6 +96,7 @@ export interface GameState {
   characters: CharacterState[];
   stations: Stations;
   wares: Wares;
+  batches: Batch[];
   /** The dirty dish left on each table, or null for a clean table. */
   tableWares: Record<string, WareKind | null>;
   arrivals: Arrival[];
@@ -131,6 +133,7 @@ export function createGameState(seed: number): GameState {
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     stations: { stove: null },
+    batches: startingBatches(),
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],

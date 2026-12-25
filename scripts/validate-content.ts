@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { ingredients } from '../src/content/ingredients.ts';
 import { guestTypes } from '../src/content/guests.ts';
 import { dishes, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
@@ -99,6 +100,7 @@ export function validateDishes(list: readonly Dish[]): string[] {
       if (!Number.isInteger(dish[field]) || dish[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
     }
     if (!Number.isInteger(dish.priceMinor) || dish.priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
+    if (!dish.ingredients.length || dish.ingredients.some(id => !ingredients.some(ingredient => ingredient.id === id))) errors.push(`${id}: invalid ingredients`);
     if (!dish.tags.length) errors.push(`${id}: no tag`);
     // The core takes one heat step, assembling only as the start, and plating as the end.
     const { steps } = dish;
@@ -125,7 +127,8 @@ export function validateBudgets(types: readonly { id: string; budgetMin: number 
 }
 
 if (import.meta.main) {
-  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
+  const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0) ? ['invalid ingredients'] : [];
+  const errors = [...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
