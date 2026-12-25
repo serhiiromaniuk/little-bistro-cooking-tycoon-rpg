@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, test } from './fixtures';
+import { expect, setHidden, startNewGame, test } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -95,7 +95,7 @@ test('leaving a paused game destroys it, and the next visit plays', async ({ pag
     await page.getByRole('button', { name: 'Назад' }).tap();
     await expect.poll(() => page.evaluate(() => window.__bistro!.games)).toBe(0);
     await expect(page.locator('canvas')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await startNewGame(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => window.__bistro!.games)).toBe(1);
     await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(3);

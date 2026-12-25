@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { runMinutes } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
+import { StartButtons, type SlotStatus, type StartChoice } from './StartButtons';
 
 /** Each choice is one query parameter, so the game reads the same values as from a typed URL. */
 const groups = [
@@ -25,16 +26,16 @@ function readSettings(search: string): Settings {
   };
 }
 
-export function HarnessStart({ play }: { play: () => void }) {
+export function HarnessStart({ slot, play }: { slot: SlotStatus; play: (choice: StartChoice) => void }) {
   const [settings, setSettings] = useState(() => readSettings(location.search));
-  function start() {
+  function start(choice: StartChoice) {
     const query = new URLSearchParams(location.search);
     for (const [key, value] of Object.entries(settings)) {
       if (value) query.set(key, value);
       else query.delete(key);
     }
     history.replaceState(null, '', `?${query}`);
-    play();
+    play(choice);
   }
   return <main className="harness-start">
     <h1>Little Bistro · тест</h1>
@@ -42,6 +43,7 @@ export function HarnessStart({ play }: { play: () => void }) {
       <span>{label}</span>
       {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}
     </div>)}
-    <button className="harness-play" type="button" onClick={start}>Грати</button>
+    {/* A timed run is isolated from the save, so it only ever offers a fresh game. */}
+    <StartButtons slot={settings.run ? 'empty' : slot} play={start} />
   </main>;
 }

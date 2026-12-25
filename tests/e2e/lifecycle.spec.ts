@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, startNewGame, test } from './fixtures';
 
 test('20 leave and re-entry cycles keep one game and bounded scene resources', async ({ page }) => {
   test.setTimeout(120_000);
@@ -7,7 +7,8 @@ test('20 leave and re-entry cycles keep one game and bounded scene resources', a
 
   for (let visit = 0; visit < 20; visit++) {
     await test.step(`visit ${visit + 1}`, async () => {
-      await page.getByRole('button', { name: 'Грати' }).tap();
+      if (visit === 0) await page.getByRole('button', { name: 'Грати' }).tap();
+      else await startNewGame(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(1);
       await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(0);
       await expect(page.locator('canvas')).toHaveCount(1);

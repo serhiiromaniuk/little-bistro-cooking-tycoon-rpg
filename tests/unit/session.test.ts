@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { createSession } from '../../src/app/session';
+import { createGameState } from '../../src/core/state';
 
 test('session publishes minute changes and stops precisely at the morning boundary', () => {
   const minutes: number[] = [];
@@ -127,4 +128,22 @@ test('pause listeners hear every new reason, also while already paused, for chec
   stop();
   session.interrupt('blur');
   expect(reasons).toHaveLength(4);
+});
+
+test('a restored game stays paused at its saved tick until the user resumes', () => {
+  const state = { ...createGameState(0), tick: 47 };
+  const session = createSession(() => {}, { state, restored: true });
+  const reasons: string[] = [];
+  session.onPause((reason) => reasons.push(reason));
+  // Neither frames nor an upright start resume it.
+  session.interrupt('portrait');
+  session.clear('portrait');
+  session.frame(0);
+  session.frame(100);
+  expect(session.snapshot()).toEqual({ tick: 47, phase: 'morning', paused: true, reasons: ['restored'] });
+  expect(reasons).toEqual(['portrait']);
+  session.resume();
+  session.frame(1000);
+  session.frame(1100);
+  expect(session.snapshot()).toEqual({ tick: 48, phase: 'morning', paused: false, reasons: [] });
 });

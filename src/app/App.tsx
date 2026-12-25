@@ -1,19 +1,29 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { ticksToGameMinutes } from '../core/clock';
 import { enterFullscreen, isStandalone } from '../platform/fullscreen';
 import { watchViewport } from '../platform/viewport';
 import { watchLifecycle } from '../platform/lifecycle';
 import { FullscreenNote } from '../ui/FullscreenNote';
 import { RotateHint } from '../ui/RotateHint';
-import type { RunReport } from '../platform/perfRun';
+import { runMinutes, type RunReport } from '../platform/perfRun';
+import { SaveDatabase, type SaveRead } from '../platform/save';
+import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { DevPanel } from '../ui/DevPanel';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
-import { createSession } from './session';
+import { StartButtons, type SlotStatus, type StartChoice } from '../ui/StartButtons';
+import { createSessionCoordinator } from './checkpoints';
+import { createSession, type Session } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
+const store = new SaveDatabase();
+const sessions = createSessionCoordinator<Session>();
+
+type Slot = SaveRead | { kind: 'unavailable' };
+type Game = { session: Session; fullscreen: Promise<boolean> };
 
 export type Screen = 'title' | 'game';
 export type Action = { type: 'play' } | { type: 'leave' };
@@ -25,18 +35,16 @@ export function screenReducer(screen: Screen, action: Action): Screen {
   }
 }
 
-function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean> | undefined; leave: () => void; finish: (report: RunReport) => void }) {
+function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { minute: number; leave: () => void; finish: (report: RunReport) => void }) {
   const parent = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [note, setNote] = useState(false);
-  const [minute, setMinute] = useState(0);
-  const [session] = useState(() => createSession(setMinute));
   const paused = useSyncExternalStore(session.subscribe, session.paused);
   // The game never waits for this: the note appears only if the browser says no.
   useEffect(() => {
     let cancelled = false;
-    void fullscreen?.then((entered) => { if (!cancelled && !entered && !isStandalone()) setNote(true); });
+    void fullscreen.then((entered) => { if (!cancelled && !entered && !isStandalone()) setNote(true); });
     return () => { cancelled = true; };
   }, [fullscreen]);
   useEffect(() => {
@@ -94,21 +102,50 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
 export function App() {
   const [screen, dispatch] = useReducer(screenReducer, 'title');
   const [report, setReport] = useState<RunReport>();
-  const [fullscreen, setFullscreen] = useState<Promise<boolean>>();
-  const play = () => {
-    setFullscreen(enterFullscreen());
-    dispatch({ type: 'play' });
+  const [slot, setSlot] = useState<Slot>();
+  const [game, setGame] = useState<Game>();
+  const [minute, setMinute] = useState(0);
+  // Play is offered only once the slot is read, after the previous game's final write.
+  useEffect(() => {
+    if (screen !== 'title') return;
+    let cancelled = false;
+    void sessions.leave()
+      .then(() => store.read().catch((): Slot => ({ kind: 'unavailable' })))
+      // A failed final write keeps play disabled, so nothing can replace the last saved game.
+      .then((read) => { if (!cancelled) setSlot(read); }, () => {});
+    return () => { cancelled = true; };
+  }, [screen]);
+  const play = (choice: StartChoice) => {
+    // First, while the tap still counts as a user gesture.
+    const fullscreen = enterFullscreen();
+    // A timed benchmark run neither reads nor writes the player's slot.
+    const read = __HARNESS__ && runMinutes(location.search) !== null ? undefined : slot;
+    const state = choice === 'continue' && read?.kind === 'saved' ? read.snapshot.state : undefined;
+    // An unreadable slot or unavailable storage is never written over: that game is not saved.
+    const revision = read?.kind === 'saved' ? read.snapshot.saveRevision : read?.kind === 'empty' ? 0 : undefined;
+    setSlot(undefined);
+    void sessions.start(() => createSession(setMinute, { state, restored: state !== undefined, writer: revision === undefined ? undefined : createSaveWriter(store, revision) }))
+      .then((session) => {
+        setMinute(ticksToGameMinutes(session.snapshot().tick));
+        setGame({ session, fullscreen });
+        dispatch({ type: 'play' });
+      }, () => {});
   };
-  const leave = () => dispatch({ type: 'leave' });
+  const leave = () => {
+    // Stops the frames at once; the write finishes before the title reads the slot.
+    void sessions.leave().catch(() => {});
+    dispatch({ type: 'leave' });
+  };
+  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' ? 'saved' : 'empty';
   // A finished timed run leaves the game, which stops rendering, and shows its report.
-  if (screen === 'game') return <GameScreen fullscreen={fullscreen} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart play={play} />;
+  if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Сімейне бістро</p>
         <h1>Little Bistro</h1>
-        <button type="button" onClick={play}>Грати</button>
+        <StartButtons slot={status} play={play} />
       </div>
     </main>
   );

@@ -1,10 +1,11 @@
-import { expect, test } from './fixtures';
+import { expect, startNewGame, test } from './fixtures';
 
 for (const renderer of ['webgl', 'canvas'] as const) {
   test(`${renderer} draws the graybox and survives repeated visits`, async ({ page }) => {
     await page.goto(`/?renderer=${renderer}`);
     for (let visit = 0; visit < 5; visit++) {
-      await page.getByRole('button', { name: 'Грати' }).tap();
+      if (visit === 0) await page.getByRole('button', { name: 'Грати' }).tap();
+      else await startNewGame(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.renderer)).toBe(renderer);
       await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(1);
       await expect(page.locator('canvas')).toHaveCount(1);
@@ -29,7 +30,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await expect(page.locator('canvas')).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(0);
     }
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await startNewGame(page);
     await expect.poll(() => page.evaluate(() => window.__bistro?.renderer)).toBe(renderer);
     await expect(page.locator('canvas')).toHaveCount(1);
     await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(1);

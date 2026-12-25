@@ -9,19 +9,21 @@ import { createCheckpoints } from './checkpoints';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; writer?: SaveWriter } = {}) {
+export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; writer?: SaveWriter; restored?: boolean } = {}) {
   const state = options.state ? structuredClone(options.state) : createGameState(0);
   const checkpoints = options.writer && createCheckpoints(state, options.writer);
   let left = false;
   let leaving: Promise<void> | undefined;
   const pause = createPauseController();
+  // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
+  if (options.restored) addPauseReason(pause, 'restored');
   // T16 will replace this temporary boundary with the morning-to-service transition.
   const driver = createFrameDriver(state, pause, () => state.phase !== 'morning' || state.tick - state.phaseStartTick < 600, () => checkpoints?.tick());
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
-  let announced = false;
+  let announced = isPaused(pause);
   const pauseListeners = new Set<(reason: PauseReason) => void>();
-  const known = new Set<PauseReason>();
+  const known = new Set<PauseReason>(pause.reasons);
   /**
    * Tells subscribers once per change, and pause listeners once per new reason,
    * whether a command, a lifecycle signal or a long frame gap caused it.

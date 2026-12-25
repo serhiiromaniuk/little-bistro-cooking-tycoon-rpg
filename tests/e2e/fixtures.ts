@@ -43,4 +43,10 @@ export function setHidden(page: Page, hidden: boolean) {
   }, hidden);
 }
 
+/** From the title of a saved game: starts over, confirming as a player does. */
+export async function startNewGame(page: Page) {
+  await page.getByRole('button', { name: 'Нова гра' }).tap();
+  await page.getByRole('button', { name: 'Почати заново' }).tap();
+}
+
 export { expect };

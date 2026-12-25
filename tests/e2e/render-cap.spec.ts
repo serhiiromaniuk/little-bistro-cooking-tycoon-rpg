@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, startNewGame, test } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -24,9 +24,16 @@ function simulateScreen(hz: number) {
   setTimeout(frame, period);
 }
 
+/** A second call leaves the first game, so that it is surely saved, and starts a new one. */
 async function play(page: Page, query: string) {
+  const again = await page.locator('.game-screen').count() > 0;
+  if (again) {
+    await page.getByRole('button', { name: 'Назад' }).tap();
+    await expect(page.getByRole('button', { name: 'Нова гра' })).toBeVisible();
+  }
   await page.goto(`/${query}`);
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  if (again) await startNewGame(page);
+  else await page.getByRole('button', { name: 'Грати' }).tap();
   // Skip the loop's start-up frames before measuring.
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(30);
 }
