@@ -17,7 +17,7 @@ import { isSpent } from './shift.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
-import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
+import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
 
 export const PASS_ID = SHARED_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
@@ -79,7 +79,7 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
   const food: ({ dishId: string } & Covered)[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
     // Plated, or off the stove. A cook brings his own to the pass.
-    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: state.staff.some(({ carrying }) => carrying === food) ? cooks(state) : 'Подати гостю' }]
+    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: state.staff.some(({ carrying, id }) => carrying === food && findWorker(id)?.jobs.includes('cook')) ? cooks(state) : 'Подати гостю' }]
       : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стійці' }] : []),
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
@@ -244,15 +244,24 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   const order = state.orders.find(o => o.guestId === guest.id)!;
   if (order.dishId !== hero.carrying.dishId) return skipped('wrong-dish');
   if (!isPlated(hero.carrying)) return skipped('not-plated');
-  if (hero.carrying.costMinor && !post(state, 'cogs', hero.carrying.costMinor, order.id)) return [];
+  return serveAtTable(state, hero, targetId);
+}
+
+/** Deliver only if the guest still wants this food; a worker may arrive after Міра. */
+export function serveAtTable(state: GameState, actor: CharacterState | WorkerState, targetId: string): (OrderEvent | GrowthEvent)[] {
+  const guest = state.guests.find(g => g.tableId === targetId && g.phase === 'waiting-food');
+  const order = guest && state.orders.find(o => o.guestId === guest.id && o.dishId === actor.carrying?.dishId);
+  if (!guest || !order || !actor.carrying || !isPlated(actor.carrying)) return [];
+  const characterId = 'id' in actor && (actor.id === 'hero-1' || actor.id === 'hero-2') ? actor.id : 'hero-2';
+  if (actor.carrying.costMinor && !post(state, 'cogs', actor.carrying.costMinor, order.id)) return [];
   // The bonus is what Лев knew before this serving. A cook's food has none and teaches Лев nothing.
-  const byStaff = !!hero.carrying.byStaff;
+  const byStaff = !!actor.carrying.byStaff;
   const servings = state.mastery[order.dishId] ?? 0;
-  const quality = qualityOf(hero.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus);
+  const quality = qualityOf(actor.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus);
   if (!byStaff) state.mastery[order.dishId] = servings + 1;
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
-  hero.carrying = null;
+  actor.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   recordDelivery(state, order);
   guest.phase = 'eating';

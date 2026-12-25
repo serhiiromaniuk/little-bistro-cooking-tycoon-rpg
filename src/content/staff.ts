@@ -3,9 +3,9 @@
 import type { Cell, ZoneId } from './layout.ts';
 
 /** What a day's tally counts of them: tables cleared, wares washed, dishes brought to the pass. */
-export type WorkerJob = 'clear' | 'wash' | 'cook' | 'order';
+export type WorkerJob = 'clear' | 'wash' | 'cook' | 'order' | 'deliver';
 /** What a worker is at right now. A cook goes through the steps of a recipe and ends at the pass. */
-export type WorkerOperation = 'clear' | 'wash' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order';
+export type WorkerOperation = 'clear' | 'wash' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
 
 export interface Worker {
   id: string;
@@ -37,8 +37,8 @@ export const staff: readonly Worker[] = [
     about: 'Сам прибирає брудні столи й миє посуд, у залі та на кухні. Не готує, не подає, не бере замовлень і грошей.',
     wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'wash'], startCell: { x: 3, y: 6 }, frame: 'helper' },
   { id: 'waiter-1', name: 'Софія', role: 'офіціантка',
-    about: 'Сама приймає замовлення за столами. Привітання, подача страв і оплата поки залишаються за Мірою.',
-    wageMinor: 22_000, requires: 'D11', jobs: ['order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
+    about: 'Сама приймає замовлення і подає готові страви. Привітання та оплата залишаються за Мірою.',
+    wageMinor: 22_000, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
   { id: 'cook-1', name: 'Остап', role: 'кухар',
     about: 'Сам бере замовлення на страви, які знає, і доводить їх від першого кроку до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
     wageMinor: 30_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
@@ -47,6 +47,7 @@ export const staff: readonly Worker[] = [
 /** What is said over a worker on the way to each job, and at it. */
 export const errands: Readonly<Record<WorkerOperation, readonly [going: string, at: string]>> = {
   order: ['іде до гостя', 'приймає замовлення'],
+  pickup: ['іде до видачі', 'бере страву'], deliver: ['несе гостю', 'подає страву'], return: ['повертає на видачу', 'ставить на видачу'],
   clear: ['іде прибирати', 'прибирає стіл'], wash: ['іде мити', 'миє посуд'],
   chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стійки', 'збирає'],
   heat: ['іде до плити', 'стежить за плитою'], pass: ['несе на видачу', 'ставить на видачу'],

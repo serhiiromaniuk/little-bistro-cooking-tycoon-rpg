@@ -265,7 +265,7 @@ function playHeroes(state: GameState): void {
 it('keeps the wares, the stations and one wage a day over ten seeded days with him', () => {
   let state = hired('morning', 7);
   state.skills.push('F05', 'F14');
-  const jobs = { clear: 0, wash: 0, cook: 0, order: 0, loaded: 0 };
+  const jobs = { clear: 0, wash: 0, cook: 0, order: 0, deliver: 0, loaded: 0 };
   for (let day = 1; day <= 10; day += 1) {
     expect(state.day).toBe(day);
     while (state.phase !== 'evening') {

@@ -28,7 +28,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 50;
+export const SCHEMA_VERSION = 51;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -274,7 +274,7 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   let carrying: Food | null = null;
   if (value.carrying !== null) {
     carrying = readFood(value.carrying, tick);
-    if (!shift || !cooks || !carrying?.byStaff || carrying.stepsDone === 0) return null;
+    if (!shift || !carrying || (cooks ? !carrying.byStaff || carrying.stepsDone === 0 : !worker.jobs.includes('order') || !isPlated(carrying))) return null;
   }
   const inKitchen = (step: Cell) => !worker.zone || inZone(worker.zone, step);
   if (!inKitchen(cell)) return null;
@@ -285,8 +285,12 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   if (worker.jobs.includes('order')) {
     if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
     const { operationId, targetId, stage, progress } = value.task;
-    if (operationId !== 'order' || typeof targetId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, targetId) || stage !== 'walking' || progress !== 0 || walk?.targetId !== targetId) return null;
-    return { id: worker.id, works, cell, walk, task: { operationId, targetId, stage, progress }, carrying };
+    if (typeof targetId !== 'string' || stage !== 'walking' || progress !== 0 || walk?.targetId !== targetId) return null;
+    if (operationId === 'order' ? carrying !== null || !Object.hasOwn(startLayout.guestCells.seats, targetId)
+      : operationId === 'deliver' ? !carrying || !Object.hasOwn(startLayout.guestCells.seats, targetId)
+      : operationId === 'pickup' ? carrying !== null || targetId !== 'pass'
+      : operationId === 'return' ? !carrying || targetId !== 'pass' : true) return null;
+    return { id: worker.id, works, cell, walk, task: { operationId: operationId as WorkerOperation, targetId, stage, progress }, carrying };
   }
   if (cooks) {
     const task = readCookTask(value.task, cell, walk, carrying, owned);

@@ -8,7 +8,7 @@ import type { GrowthEvent } from './growth.ts';
 import { heatOf } from './heat.ts';
 import { post } from './ledger.ts';
 import { ownerOf, paths } from './movement.ts';
-import { openOrders, PASS_ID, takeOrderAtTable, type OrderEvent } from './orders.ts';
+import { openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
 import { advanceFood, beginFood, CHOP_ID, heldIngredients, nextStep } from './recipes.ts';
 import { hasIngredients } from './stock.ts';
 import { workOf } from './tasks.ts';
@@ -185,6 +185,14 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
 
 function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   if (findWorker(worker.id)!.jobs.includes('order')) {
+    const food = worker.carrying;
+    const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
+    const tableId = order && state.guests.find(g => g.id === order.guestId)!.tableId!;
+    const passOwner = ownerOf(state, PASS_ID);
+    const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : state.pass.length < PASS_PLACES && (!passOwner || passOwner === worker) ? { operationId: 'return', targetId: PASS_ID } : null)
+      : state.pass.some(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) && (!passOwner || passOwner === worker) ? { operationId: 'pickup', targetId: PASS_ID } : null;
+    if (move) return setOff(worker, move) && !worker.walk ? waiterArrives(state, worker) : [];
+    if (food) return [];
     const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
     if (guest?.tableId && setOff(worker, { operationId: 'order', targetId: guest.tableId }) && !worker.walk) return waiterArrives(state, worker);
     return [];
@@ -203,8 +211,21 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
 }
 
 function waiterArrives(state: GameState, worker: WorkerState): StaffEvent[] {
-  const targetId = worker.task!.targetId;
+  const { targetId, operationId } = worker.task!;
   worker.task = null;
+  if (operationId === 'pickup') {
+    const index = state.pass.findIndex(food => state.orders.some(o => o.dishId === food.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
+    if (index >= 0) worker.carrying = state.pass.splice(index, 1)[0]!;
+    return [];
+  }
+  if (operationId === 'return') {
+    if (worker.carrying && state.pass.length < PASS_PLACES) { state.pass.push(worker.carrying); worker.carrying = null; }
+    return [];
+  }
+  if (operationId === 'deliver') {
+    const events = serveAtTable(state, worker, targetId);
+    return events.some(event => event.type === 'FOOD_SERVED') ? [...events, { type: 'WORKER_DONE', workerId: worker.id, operationId: 'deliver', count: 1 }] : events;
+  }
   const events = takeOrderAtTable(state, targetId);
   return events.some(event => event.type === 'ORDER_TAKEN')
     ? [...events, { type: 'WORKER_DONE', workerId: worker.id, operationId: 'order', count: 1 }] : events;
@@ -213,7 +234,7 @@ function waiterArrives(state: GameState, worker: WorkerState): StaffEvent[] {
 /** One tick at his task, at the passive rate. Work starts on the tick after arrival, as a hero's does. */
 function work(state: GameState, worker: WorkerState): StaffEvent[] {
   if (isCook(worker.id)) return cook(state, worker);
-  if (worker.task!.operationId === 'order') return worker.walk ? [] : waiterArrives(state, worker);
+  if (['order', 'pickup', 'deliver', 'return'].includes(worker.task!.operationId)) return worker.walk ? [] : waiterArrives(state, worker);
   const task = worker.task!;
   if (task.stage === 'walking') {
     if (!worker.walk) task.stage = 'working';
