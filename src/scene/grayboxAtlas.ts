@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { startLayout } from '../content/layout';
 import { project } from './iso';
+import { drawCharacters } from './characterArt';
 
 export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
 export const atlasKey = 'graybox';
@@ -109,17 +110,8 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 7.5 + n * 11, SIGN_TEXT));
     texture.add(entry.id, 0, x, y, 96, 76);
   });
-  for (const [i, frame] of ['hero', 'npc'].entries()) {
-    const x = 960 + i * 48, y = 100;
-    ctx.fillStyle = i === 0 ? '#d58b5e' : '#829f80';
-    ctx.beginPath(); ctx.arc(x + 24, y + 12, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = i === 0 ? '#f0d4a2' : '#c7d5be';
-    ctx.fillRect(x + 12, y + 23, 24, 23);
-    ctx.fillStyle = '#455451'; ctx.fillRect(x + 13, y + 46, 8, 8); ctx.fillRect(x + 27, y + 46, 8, 8);
-    texture.add(frame, 0, x, y, 48, 54);
-  }
-  // Guests differ by outline as well as colour: a capped student with a backpack, a grandma in a wide dress and headscarf,
-  // an office worker in a suit with a briefcase, two people side by side, a gourmet in a top hat.
+  drawCharacters(texture);
+  const top = 100;
   const circle = (x: number, y: number, radius: number, color: string) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   };
@@ -127,54 +119,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
   };
-  const student = 1056, grandma = 1104, top = 100;
-  box(student + 6, top + 25, 9, 17, '#c9772f');
-  box(student + 13, top + 23, 22, 22, '#3f7fd0');
-  box(student + 15, top + 45, 7, 9, '#27384f'); box(student + 26, top + 45, 7, 9, '#27384f');
-  circle(student + 24, top + 14, 9, '#f1cda6');
-  box(student + 14, top + 3, 20, 8, '#23569b'); box(student + 30, top + 8, 11, 3, '#23569b');
-  texture.add('student', 0, student, top, 48, 54);
-  polygon([{ x: grandma + 24, y: top + 18 }, { x: grandma + 42, y: top + 52 }, { x: grandma + 6, y: top + 52 }], '#8e4f9e');
-  circle(grandma + 24, top + 15, 12, '#d8566a');
-  circle(grandma + 24, top + 4, 4, '#d8566a');
-  circle(grandma + 24, top + 17, 8, '#f1cda6');
-  texture.add('grandma', 0, grandma, top, 48, 54);
-  const office = 1460;
-  box(office + 12, top + 23, 22, 22, '#4b525c');
-  polygon([{ x: office + 18, y: top + 23 }, { x: office + 28, y: top + 23 }, { x: office + 23, y: top + 36 }], '#f4f6f4');
-  box(office + 22, top + 25, 3, 13, '#d0342c');
-  box(office + 14, top + 45, 7, 9, '#23272e'); box(office + 25, top + 45, 7, 9, '#23272e');
-  circle(office + 23, top + 13, 9, '#f1cda6');
-  box(office + 14, top + 3, 18, 6, '#4a3020');
-  box(office + 36, top + 33, 6, 3, '#29343a'); box(office + 32, top + 36, 14, 11, '#a0662f');
-  texture.add('office', 0, office, top, 48, 54);
-  const couple = 1508;
-  box(couple + 3, top + 24, 19, 22, '#1f9a8a');
-  box(couple + 6, top + 46, 5, 8, '#27384f'); box(couple + 14, top + 46, 5, 8, '#27384f');
-  circle(couple + 12, top + 14, 9, '#f1cda6');
-  box(couple + 3, top + 4, 18, 6, '#3a2a20');
-  polygon([{ x: couple + 35, y: top + 24 }, { x: couple + 47, y: top + 50 }, { x: couple + 24, y: top + 50 }], '#e56a9a');
-  box(couple + 30, top + 50, 4, 4, '#27384f'); box(couple + 37, top + 50, 4, 4, '#27384f');
-  circle(couple + 36, top + 18, 11, '#c9772f');
-  circle(couple + 35, top + 19, 8, '#f1cda6');
-  texture.add('couple', 0, couple, top, 48, 54);
-  const gourmet = 1556;
-  oval(gourmet + 24, top + 36, 17, 14, '#2f6b45');
-  box(gourmet + 23, top + 25, 2, 20, '#e8c95a');
-  box(gourmet + 15, top + 48, 7, 6, '#23272e'); box(gourmet + 26, top + 48, 7, 6, '#23272e');
-  circle(gourmet + 24, top + 19, 8, '#f1cda6');
-  box(gourmet + 18, top + 21, 12, 3, '#5e3a18');
-  box(gourmet + 17, top, 14, 12, '#17191d'); box(gourmet + 12, top + 11, 24, 3, '#17191d'); box(gourmet + 17, top + 8, 14, 3, '#d0342c');
-  texture.add('gourmet', 0, gourmet, top, 48, 54);
-  // The hired helper: a green cap, a shirt with rolled sleeves and a long apron, unlike either hero.
-  const helper = 1700;
-  box(helper + 11, top + 23, 26, 20, '#4f6d8f');
-  box(helper + 7, top + 32, 5, 10, '#f1cda6'); box(helper + 36, top + 32, 5, 10, '#f1cda6');
-  box(helper + 16, top + 27, 16, 22, '#e8e4d6'); box(helper + 18, top + 23, 2, 5, '#e8e4d6'); box(helper + 28, top + 23, 2, 5, '#e8e4d6');
-  box(helper + 14, top + 49, 8, 5, '#27384f'); box(helper + 26, top + 49, 8, 5, '#27384f');
-  circle(helper + 24, top + 14, 9, '#f1cda6');
-  box(helper + 14, top + 3, 20, 8, '#2f7d4f'); box(helper + 8, top + 8, 10, 3, '#2f7d4f');
-  texture.add('helper', 0, helper, top, 48, 54);
   // The bubble of a guest who wants to order: a notepad with a pencil.
   const bubble = 1152;
   ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;

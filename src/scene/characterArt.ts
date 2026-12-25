@@ -1,0 +1,65 @@
+import type Phaser from 'phaser';
+
+/** All figures share a 48×54 frame and a foot at (24, 54). */
+export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
+  const c = texture.context;
+  const ink = '#443d38', skin = '#f1cda6';
+  const rect = (x: number, y: number, w: number, h: number, color: string) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
+    c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+  };
+  const shape = (points: [number, number][], color: string) => {
+    c.fillStyle = color; c.beginPath(); points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill();
+  };
+  const legs = (color: string) => { rect(14, 42, 8, 10, color); rect(26, 42, 8, 10, color); oval(17, 52, 6, 2, ink); oval(30, 52, 6, 2, ink); };
+  const face = (x: number, y: number, r: number) => {
+    oval(x, y, r, r, skin); oval(x - 3, y, 1, 1.2, ink); oval(x + 3, y, 1, 1.2, ink);
+  };
+  const frame = (name: string, x: number, draw: () => void) => {
+    c.save(); c.translate(x, 100); draw(); c.restore(); texture.add(name, 0, x, 100, 48, 54);
+  };
+  frame('lev', 960, () => {
+    legs('#4a545c'); oval(24, 36, 17, 15, '#fffaf0');
+    shape([[13, 30], [35, 30], [37, 48], [11, 48]], '#c2553f');
+    oval(24, 18, 10, 10, skin); oval(14, 17, 3, 5, '#d9d9d4'); oval(34, 17, 3, 5, '#d9d9d4');
+    face(24, 19, 8); oval(20, 23, 4, 1.5, '#dddcd5'); oval(28, 23, 4, 1.5, '#dddcd5');
+    oval(18, 5, 6, 4, '#fffaf0'); oval(25, 4, 7, 4, '#fffaf0'); oval(31, 6, 5, 4, '#fffaf0'); rect(15, 7, 19, 4, '#fffaf0');
+    oval(8, 38, 3, 4, skin); oval(40, 38, 3, 4, skin);
+  });
+  frame('mira', 1008, () => {
+    legs('#35495e'); shape([[16, 28], [32, 28], [37, 46], [11, 46]], '#4f8a73');
+    rect(15, 39, 18, 8, '#efc997'); oval(24, 17, 11, 12, '#6b3f28'); oval(29, 5, 5, 5, '#6b3f28');
+    rect(30, 1, 3, 9, '#ffdf71'); face(24, 19, 8);
+    oval(20, 19, 3, 3, ink); oval(28, 19, 3, 3, ink); oval(20, 19, 2, 2, skin); oval(28, 19, 2, 2, skin); rect(22, 18, 4, 1, ink);
+    oval(10, 39, 3, 4, skin); oval(38, 39, 3, 4, skin);
+  });
+  frame('student', 1056, () => {
+    legs('#35495e'); rect(6, 27, 10, 17, '#c97747'); shape([[14, 26], [34, 26], [37, 44], [11, 44]], '#618fad');
+    face(24, 17, 9); oval(24, 9, 11, 5, '#3e6c86'); rect(25, 9, 15, 3, '#3e6c86');
+  });
+  frame('grandma', 1104, () => {
+    oval(24, 52, 12, 2, ink); shape([[18, 26], [30, 26], [42, 51], [6, 51]], '#a76c80');
+    oval(24, 17, 12, 13, '#d78473'); oval(24, 5, 4, 4, '#d78473'); face(24, 19, 8);
+    rect(14, 35, 20, 3, '#e9c6ad');
+  });
+  frame('office', 1460, () => {
+    legs('#394b50'); shape([[15, 26], [33, 26], [37, 44], [11, 44]], '#667b79');
+    shape([[18, 27], [30, 27], [24, 40]], '#f5efdf'); shape([[23, 29], [26, 29], [25, 38], [23, 38]], '#bd6554');
+    face(24, 17, 9); oval(24, 9, 10, 4, '#58443a'); rect(36, 36, 10, 9, '#9b6b45'); rect(38, 33, 6, 3, '#674b39');
+  });
+  frame('couple', 1508, () => {
+    rect(6, 44, 6, 9, ink); rect(16, 44, 6, 9, ink); rect(29, 46, 5, 7, ink); rect(38, 46, 5, 7, ink);
+    shape([[4, 27], [21, 27], [23, 46], [3, 46]], '#629c89'); face(13, 18, 8); oval(13, 10, 9, 4, '#51403a');
+    shape([[31, 28], [40, 28], [47, 49], [24, 49]], '#ce8996'); oval(36, 19, 10, 11, '#a75e3e'); face(36, 20, 7);
+  });
+  frame('gourmet', 1556, () => {
+    legs('#3e4941'); oval(24, 37, 17, 13, '#718e65'); rect(23, 28, 2, 17, '#e6c976');
+    face(24, 21, 8); oval(24, 24, 6, 1.5, '#6b4936'); rect(16, 1, 16, 12, '#393b37'); rect(12, 11, 24, 3, '#393b37'); rect(16, 8, 16, 3, '#bd6554');
+  });
+  frame('helper', 1700, () => {
+    legs('#27384f'); shape([[13, 27], [35, 27], [39, 44], [9, 44]], '#4f6d8f');
+    rect(16, 30, 16, 19, '#e8e4d6'); rect(18, 26, 3, 5, '#e8e4d6'); rect(27, 26, 3, 5, '#e8e4d6');
+    face(24, 17, 9); oval(24, 9, 10, 5, '#2f7d4f'); rect(8, 9, 15, 3, '#2f7d4f');
+    oval(8, 39, 3, 4, skin); oval(40, 39, 3, 4, skin);
+  });
+}

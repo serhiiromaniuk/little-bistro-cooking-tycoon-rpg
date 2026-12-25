@@ -42,7 +42,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T37 Comic story screens, starting money, light explanations
 - [ ] T28 Art and controls (GDD §12, TR §5.1–5.2)
   - [x] [worker] (free) Give the room and each station its own recognizable silhouette, wooden surfaces, pastel greens and static shadows.
-  - [ ] [worker] (free) Draw distinct Лев, Міра, Тарас and all five guest types for the atlas. Files: src/scene/characterArt.ts, the actor block of grayboxAtlas.ts and actor frame selection in BistroScene.ts. Keep feet and guest bubbles aligned, with distinct silhouettes at overview scale. Done when scene.spec.ts and staff.spec.ts show the right people through a walk, a seated order and a helper shift.
+  - [x] [worker] (free) Draw distinct Лев, Міра, Тарас and all five guest types for the atlas.
   - [ ] [worker] (free) Finish the four strips in src/content/comics.ts in the warm wood and pastel green style of GDD §12. Keep the story, IDs and panel counts, match the heroes across panels and make the action legible at 667×320. Done when comics.test.ts and comic.spec.ts pass and screenshots of the four strips show the pictures and text clear of the controls.
   - [ ] [worker] (free) Give the skill map and its details panel clear, readable nodes and connectors, with drawn marks for locked, available and learned states. Files: src/ui/SkillTab.tsx and its own CSS. Done when skills.spec.ts covers all 13 nodes at minimum zoom, the longest details, pan and zoom without page scroll, and reachable controls at 667×320 with side insets (Q28).
   - [ ] [worker] Add Ukrainian graphics settings on pause, with 30/60 FPS, reduced motion, opaque controls and the data-loss note. Files: src/scene/profile.ts, src/scene/game.ts, src/app/App.tsx, src/ui/PauseOverlay.tsx, src/platform/settings.ts. Persist preferences separately from the game, respect system motion by default and keep harness overrides. Done when a browser test switches modes, checks actual draws and camera motion, reloads and resumes the same save, and storage denial keeps play possible.
@@ -87,6 +87,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T28 room and station art is complete; the parent remains open for planner review.
+- T28 character art is complete; the parent remains open for planner review.
 - Queue food, ware, work and equipment art after the actor slice.
 - Sound and real phones are postponed. WebGL remains provisional.

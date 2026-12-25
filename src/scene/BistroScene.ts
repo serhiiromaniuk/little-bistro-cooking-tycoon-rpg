@@ -88,7 +88,7 @@ export class BistroScene extends Phaser.Scene {
       const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const image = this.add.image(p.x, p.y, atlasKey, hero ? 'hero' : 'npc').setOrigin(0.5, 1);
+      const image = this.add.image(p.x, p.y, atlasKey, hero ? (hero.id === 'hero-1' ? 'lev' : 'mira') : (['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!)).setOrigin(0.5, 1);
       const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
@@ -155,6 +155,7 @@ export class BistroScene extends Phaser.Scene {
         const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
+      window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
@@ -164,7 +165,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.staff = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }

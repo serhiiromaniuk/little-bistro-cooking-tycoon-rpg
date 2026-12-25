@@ -48,6 +48,7 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
 
   // Nothing is tapped from here on: he does both jobs by himself.
   await expect.poll(() => says(page)).toMatch(/^Тарас · прибирає/);
+  expect(await page.evaluate(() => window.__bistro!.spriteFrame!('helper-1'))).toBe('helper');
   await page.screenshot({ path: test.info().outputPath('helper-clears.png') });
   // Clearing alone takes five active seconds, plus the time to commit the change.
   await expect.poll(async () => (await saved(page))?.tableWares['table-1'], { timeout: 10_000 }).toBeNull();

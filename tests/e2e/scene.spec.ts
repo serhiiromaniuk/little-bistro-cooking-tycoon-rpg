@@ -90,6 +90,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
     }
   };
   verify(await sample());
+  expect(await page.evaluate(() => [window.__bistro!.spriteFrame!('hero-1'), window.__bistro!.spriteFrame!('hero-2')])).toEqual(['lev', 'mira']);
   await tap('fridge');
   await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('fridge');
   // A tap creates the walk immediately, before the first frame can draw its new foot.
@@ -99,6 +100,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   });
   const moving = await sample();
   verify(moving);
+  expect(await page.evaluate(() => window.__bistro!.spriteFrame!('hero-1'))).toBe('lev');
   expect(moving[1]!.walk).toBeNull();
   expect(moving[1]!.cell).toEqual({ x: 9, y: 3 });
   await expect.poll(async () => (await sample())[0]!.walk, { timeout: 5000 }).toBeNull();
@@ -198,10 +200,10 @@ test('guests are drawn from the state, and the sprites of one who left are destr
   const state = createGameState(0);
   Object.assign(state, { tick: 700, phase: 'service', phaseStartTick: 600 });
   const guest = (n: number, type: Guest['type'], phase: Guest['phase'], x: number, y: number, patience: number, tableId: string | null = null): Guest =>
-    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 });
+    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: type === 'couple' ? 9000 : type === 'gourmet' ? 10000 : 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 });
   // The first one has 8 s left; the two in the queue show a half and a nearly spent bar.
   state.guests = [guest(1, 'student', 'ordering', 9, 2, 160, 'table-1'), guest(2, 'grandma', 'ordering', 9, 5, 3600, 'table-2'),
-    guest(3, 'student', 'queue', 10, 2, 1200), guest(4, 'grandma', 'queue', 10, 1, 500)];
+    guest(3, 'office', 'queue', 10, 2, 1200), guest(4, 'couple', 'queue', 10, 1, 500), guest(5, 'gourmet', 'queue', 11, 1, 1200)];
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
@@ -210,6 +212,7 @@ test('guests are drawn from the state, and the sprites of one who left are destr
   const objects = () => page.evaluate(() => window.__bistro!.perf!().liveObjects);
   // The restored game waits paused and already shows everyone.
   await expect.poll(() => sprite('g1-4')).not.toBeNull();
+  expect(await page.evaluate(() => [1, 2, 3, 4, 5].map(n => window.__bistro!.spriteFrame!(`g1-${n}`)))).toEqual(['student', 'grandma', 'office', 'couple', 'gourmet']);
   const before = await objects();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();
