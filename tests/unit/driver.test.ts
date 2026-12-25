@@ -86,6 +86,12 @@ describe('frame driver (TR §3.2)', () => {
     expect(driver.frame(650)).toBe(1);
   });
 
+  it('owes nothing for a frame stamped before the last one', () => {
+    const { driver } = started(5000);
+    expect(driver.frame(1000)).toBe(0);
+    expect(driver.frame(1100)).toBe(1);
+  });
+
   it('discards the debt and latches unexpected-gap above 500 ms', () => {
     const { state, pause, driver } = started(0);
     driver.frame(90);

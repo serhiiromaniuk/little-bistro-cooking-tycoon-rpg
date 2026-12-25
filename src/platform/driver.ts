@@ -52,7 +52,8 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
       reset();
       return 0;
     }
-    accumulator += Math.min(delta, MAX_FRAME_MS);
+    // A timestamp behind the last one (the test clock runs ahead of the real one) adds nothing.
+    accumulator += Math.max(0, Math.min(delta, MAX_FRAME_MS));
     let steps = 0;
     while (steps < MAX_STEPS_PER_FRAME && accumulator >= TICK_MS - EPSILON_MS && canStep()) {
       const events: StepEvent[] = [];

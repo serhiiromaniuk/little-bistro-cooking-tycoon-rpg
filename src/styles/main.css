@@ -104,7 +104,9 @@ button:disabled { opacity: .6; cursor: default; }
 .hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .65rem; background: transparent; border: 0; padding: .15rem; }
 
 .strategy-screen { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; background: #172126; color: #fffaf0; padding: calc(var(--safe-top) + .75rem) calc(var(--safe-right) + 1rem) calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem); }
-.strategy-content { max-width: 56rem; margin: 0 auto; }
+.strategy-content { max-width: 56rem; margin: 0 auto; padding-right: 5.5rem; }
+/* «Назад» keeps to the corner, in that gutter, so rows that scroll up never pass under it. */
+.game-screen:has(.strategy-screen) .back-button { right: calc(var(--safe-right) + .5rem); }
 .strategy-content h2 { margin: 0 10rem .7rem 0; font: 700 1.5rem Georgia, serif; }
 .strategy-content h3 { margin: .35rem 0; font-size: 1rem; color: #efc997; }
 .strategy-content button { min-height: 44px; margin-top: .8rem; padding: .5rem 1rem; }

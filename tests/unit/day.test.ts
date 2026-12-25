@@ -11,6 +11,7 @@ import { closeBooks } from '../../src/core/ledger';
 import { paths } from '../../src/core/movement';
 import { HATCH_CELL, type Guest } from '../../src/core/guests';
 import { startLayout, type Cell } from '../../src/content/layout';
+import { ingredients } from '../../src/content/ingredients';
 import type { GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { pan, plated, takeWares } from './waiting';
@@ -23,8 +24,8 @@ function reload(state: GameState): GameState {
   return result.snapshot.state;
 }
 
-function play(seed: number, player: boolean, reloads = false) {
-  let state = createGameState(seed);
+/** Plays the timed phases of the day `state` is in, up to its evening. */
+function play(seed: number, player: boolean, reloads = false, state = createGameState(seed)) {
   const phases: string[] = [];
   const pause = createPauseController();
   const events: (StepEvent | DomainEvent)[] = [];
@@ -124,6 +125,46 @@ describe('a whole seeded Day 1', () => {
       expect(state.arrivals, `seed ${seed}`).toHaveLength(0);
       expect(state.guests, `seed ${seed}`).toHaveLength(0);
       expect(Object.values(state.tableWares).every(ware => ware === null)).toBe(true);
+    }
+  });
+});
+
+const stockValue = (state: GameState) => state.batches.reduce((sum, batch) => sum + batch.count * batch.unitCostMinor, 0);
+
+/** Portions of each ingredient the scripted player opens a day with. */
+const RESTOCK_TO = 8;
+
+describe('three seeded days with a night of shopping between them', () => {
+  it('earns money, each day reconciled, over 20 seeds', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      let state = createGameState(seed);
+      const pause = createPauseController();
+      for (let day = 1; day <= 3; day++) {
+        const note = `seed ${seed} day ${day}`;
+        const stock = stockValue(state);
+        const played = play(seed, true, false, state);
+        state = reload(played.state);
+        expect(state, note).toMatchObject({ day, phase: 'evening' });
+        const report = dayReport(todayRecord(state));
+        const sales = played.events.filter(e => e.type === 'ORDER_PAID').reduce((sum, e) => sum + e.priceMinor, 0);
+        expect(report.revenueMinor, note).toBe(sales);
+        expect(state.cashMinor, note).toBe(report.openingMinor + sales - report.upkeepMinor);
+        expect(stock - stockValue(state), note).toBe(report.cogsMinor + report.wasteMinor);
+        if (day === 3) break;
+        expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted, note).toBe(true);
+        const lines = ingredients.flatMap(({ id }) => {
+          const count = RESTOCK_TO - state.batches.reduce((sum, b) => b.ingredientId === id ? sum + b.count : sum, 0);
+          return count > 0 ? [{ ingredientId: id, count }] : [];
+        });
+        const before = state.cashMinor;
+        expect(dispatch(state, pause, { type: 'BUY_STOCK', lines }).accepted, note).toBe(true);
+        const bought = before - state.cashMinor;
+        expect(stockValue(state), note).toBe(stock - report.cogsMinor - report.wasteMinor + bought);
+        expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted, note).toBe(true);
+        expect(state.history.at(-1), note).toMatchObject({ day, purchasesMinor: bought, closingMinor: before - bought });
+        expect(state.ledger, note).toEqual({ openingMinor: before - bought, entries: [] });
+      }
+      expect(state.cashMinor, `seed ${seed}`).toBeGreaterThan(90_000);
     }
   });
 });

@@ -18,6 +18,9 @@ const workFrames: Record<string, string> = { wash: 'work-wash', clear: 'work-cle
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
 
+/** The board hangs past the room's edge beside the entrance, where it hides nobody at a table or in the queue. */
+const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 52 });
+
 /** Graybox scene with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
@@ -80,7 +83,7 @@ export class BistroScene extends Phaser.Scene {
       if (hero) this.targets.push(actor);
     }
     const entrance = this.targets.find(target => target.id === 'entrance')!;
-    const bx = entrance.image.x - 45, by = entrance.image.y - 122;
+    const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk = this.add.graphics().setDepth(99998);
     this.boardLabels = Array.from({ length: 3 }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.patience = this.add.graphics().setDepth(99999);
@@ -338,7 +341,7 @@ export class BistroScene extends Phaser.Scene {
     this.updateCamera(delta);
     const board = this.session.board();
     const entrance = this.targets.find(target => target.id === 'entrance')!;
-    const bx = entrance.image.x - 45, by = entrance.image.y - 122;
+    const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk.clear();
     if (board.owned) this.boardInk.fillStyle(0x64462e).fillRoundedRect(bx - 3, by - 3, 96, 55, 3).fillStyle(0x234339).fillRect(bx, by, 90, 49);
     this.boardLabels.forEach((label, i) => {

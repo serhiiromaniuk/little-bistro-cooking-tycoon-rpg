@@ -1,0 +1,173 @@
+// The Roadmap §5 demo from the evening on: the report, a night's shopping that falls short, and a
+// Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
+// the waiting is hurried by the test clock.
+import type { Page } from '@playwright/test';
+import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { findDish } from '../../src/content/dishes';
+import { step } from '../../src/core/clock';
+import { dispatch, type Command } from '../../src/core/commands';
+import { post } from '../../src/core/ledger';
+import { createPauseController } from '../../src/core/pause';
+import { chooseDish } from '../../src/core/recipes';
+import { createGameState } from '../../src/core/state';
+import { consumeIngredients } from '../../src/core/stock';
+import { takeWares } from '../unit/waiting';
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const ticket = (page: Page) => page.locator('.ticket');
+const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
+const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
+const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^Герой ${n}`)).tap();
+
+/** The end of Day 1: one meal sold, and of everything only one portion of tea left. */
+function seededEvening(seed: number) {
+  const state = createGameState(seed);
+  Object.assign(state, { tick: 6599, phase: 'service', phaseStartTick: 600 });
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, patience: 2000,
+    phase: 'eating', sinceTick: 6599, quality: 80, ware: 'plate', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
+  state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000 }];
+  takeWares(state);
+  post(state, 'cogs', consumeIngredients(state.batches, findDish('fried-eggs')!.ingredients)!, 'g1-1');
+  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 } };
+  for (const batch of state.batches) batch.count = batch.ingredientId === 'tea' || batch.ingredientId === 'water' ? 1 : 0;
+  while (state.phase !== 'evening') step(state, createPauseController());
+  return state;
+}
+
+/** A seed whose first guest of Day 2 asks for eggs and hands the plate in, leaving the table clean. */
+function findSeed(): number {
+  for (let seed = 0; ; seed++) {
+    const state = seededEvening(seed);
+    const pause = createPauseController();
+    for (const command of [{ type: 'GO_TO_NIGHT' }, { type: 'BUY_ITEM', itemId: 'chalkboard' },
+      { type: 'BUY_STOCK', lines: [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'butter', count: 1 }] },
+      { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
+    while (state.guests[0]?.phase !== 'ordering') step(state, pause);
+    const guest = state.guests[0];
+    if (guest.returnsDishes && chooseDish(structuredClone(state), guest)?.id === 'fried-eggs') return seed;
+  }
+}
+
+async function tap(page: Page, id: string) {
+  const point = await targetPoint(page, id);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+async function resume(page: Page) {
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  // No fullscreen here, so the Home Screen note comes up as on an iPhone; a player puts it away.
+  await button(page, 'Зрозуміло').tap();
+}
+
+/** Hurries the real frame driver on to that tick. */
+async function skipTo(page: Page, tick: number) {
+  const left = tick - await tickNow(page);
+  if (left > 0) await page.evaluate((count) => window.__bistro!.advanceFrames!(count), left);
+}
+
+/** Hero 1 cooks and plates, hero 2 takes the order to table 1 and then the money at the desk. */
+async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
+  const { name, heatingTicks } = findDish(dishId)!;
+  await hero(page, 1);
+  await tap(page, 'stove');
+  await expect.poll(async () => (await saved(page)).stations.stove?.food.dishId).toBe(dishId);
+  await skipTo(page, (await saved(page)).stations.stove!.startTick + heatingTicks);
+  await tap(page, 'stove');
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
+  await tap(page, 'counter');
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 15_000 }).toBe(2);
+  await tap(page, 'pass');
+  await expect(ticket(page)).toHaveAttribute('aria-label', new RegExp(`${name}.*На видачі`), { timeout: 10_000 });
+  await hero(page, 2);
+  await tap(page, 'pass');
+  await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe(dishId);
+  await tap(page, 'table-1');
+  await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
+  await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 20_000 });
+  // The ticket says so while the guest is still on the way, by the hatch, to the desk.
+  await skipTo(page, await tickNow(page) + 60);
+  await tap(page, 'cash-desk');
+  await expect(ticket(page)).toHaveCount(0, { timeout: 10_000 });
+}
+
+async function writeBoard(page: Page, crossed: string[]) {
+  await tap(page, 'entrance');
+  await expect.poll(async () => (await saved(page)).stopList, { timeout: 20_000 }).toEqual(crossed);
+}
+
+test('the demo from the evening: shop short, run out, write the board and serve what is left', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, seededEvening(findSeed()));
+  await page.reload();
+  await resume(page);
+
+  // The report of Day 1.
+  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  const figure = (term: string) => page.locator('.report-grid dl > div', { has: page.locator('dt', { hasText: term }) }).locator('dd');
+  await expect(figure('Виручка')).toHaveText('70 ₴');
+  await expect(figure('Обслуговано')).toHaveText('1');
+  await expect(figure('Каса зараз')).toHaveText('870 ₴');
+  await button(page, 'До ночі').tap();
+
+  // The night: the chalkboard, and eggs for one portion only.
+  await button(page, 'Магазин').tap();
+  await button(page, 'Купити: Дошка').tap();
+  await expect(button(page, 'Куплено')).toBeVisible();
+  await button(page, 'Запаси').tap();
+  const back = (await button(page, 'Назад').boundingBox())!;
+  for (const plus of await button(page, /^Більше:/).all()) {
+    const box = (await plus.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(back.x);
+  }
+  await button(page, 'Більше: Яйця').tap();
+  await button(page, 'Більше: Масло').tap();
+  await page.screenshot({ path: test.info().outputPath('night.png') });
+  await button(page, 'Купити запаси').tap();
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(59_600);
+  await page.reload();
+  await resume(page);
+  await expect(page.getByText('Каса: 596 ₴')).toBeVisible();
+  await expect(page.getByText('Яйця: 1', { exact: false })).toBeVisible();
+  await button(page, 'Магазин').tap();
+  await expect(button(page, 'Куплено')).toBeVisible();
+
+  // Day 2.
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('service');
+  const [first, second, third] = (await saved(page)).arrivals;
+  await skipTo(page, first!.tick + 60);
+  await hero(page, 2);
+  await tap(page, 'table-1');
+  await expect(ticket(page)).toContainText('Яєчня', { timeout: 10_000 });
+  await serveAndCharge(page, 'fried-eggs');
+  await expect(page.locator('.hud-info')).toContainText('Каса: 666 ₴');
+
+  // The eggs are gone, and there never was bread: the daughter says so on the board.
+  await writeBoard(page, ['toast', 'fried-eggs']);
+  await page.reload();
+  await resume(page);
+  expect(await saved(page)).toMatchObject({ day: 2, phase: 'service', stopList: ['toast', 'fried-eggs'], items: ['chalkboard'] });
+
+  // The next guest reads it and orders what is left.
+  await skipTo(page, second!.tick + 60);
+  await hero(page, 2);
+  await tap(page, 'table-1');
+  await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
+  await page.screenshot({ path: test.info().outputPath('board.png') });
+  await serveAndCharge(page, 'tea');
+  await expect(page.locator('.hud-info')).toContainText('Каса: 696 ₴');
+
+  // Now nothing is left, and whoever comes next is turned away by the board.
+  await writeBoard(page, ['tea', 'toast', 'fried-eggs']);
+  await skipTo(page, third!.tick);
+  await expect(page.getByText('Гість прочитав дошку · доступних страв немає')).toBeVisible();
+  await expect.poll(async () => (await saved(page)).tally).toEqual({ arrived: 3, paid: 2, lost: { informed: 1 }, served: { 'fried-eggs': 1, tea: 1 } });
+  const end = await saved(page);
+  expect(end.orders).toEqual([]);
+  expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['cogs', 'sale', 'cogs', 'sale']);
+  expect(end.cashMinor).toBe(end.ledger.openingMinor + 7000 + 3000);
+});

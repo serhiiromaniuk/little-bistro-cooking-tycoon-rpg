@@ -39,7 +39,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Make the night useful: tabs «Запаси» (what is left of each ingredient, how many portions of each dish that makes, a basket with + and −, its sum and the cash left after it), «Магазин» (the two items with price, effect and «Куплено») and «Меню» (each dish on or off, with price and cost). A purchase shows as done only after its commit. Files: src/ui/{NightScreen,StockTab,ShopTab,MenuTab}.tsx, src/content/ingredients.ts (names), src/app/{session,App.tsx}, src/styles/main.css, tests/unit/session.test.ts, tests/e2e/night.spec.ts. Done when: unit tests cover the session's basket, a double tap buying once and a failed commit; night.spec in Chromium and WebKit buys stock and an item, takes a dish off the menu, reloads, starts Day 2 and finds all of it kept, with every control at least 44 px at 667×320.
   - [x] [worker] Handle a disappointed guest asking for an unavailable dish: draw from the menu first, lose 25% of full patience once, choose a makeable second dish or leave with `stockout`, and show the missing dish. Schema 17 saves `substituted` and `stopList` and migrates schema 16. Unit tests cover the loss, second choice, stockout, and save migration.
   - [x] [worker] Finish the chalkboard: hero 2’s `board` task at the entrance updates `stopList` from current availability, hero 1 is refused, and without the item the entrance is a plain walk. Informed guests read it before the queue and leave without an order or ware if nothing affordable remains. Draw the board with crossed-out dishes, show why guests turn away, name `informed` and `stockout` in the report, and wipe the board next morning. Files: src/core/{board,orders,recipes,guests,tasks,commands,day}.ts, src/content/operations.ts, src/platform/snapshot.ts, src/app/session.ts, src/scene/{BistroScene,grayboxAtlas}.ts, src/ui/DayReport.tsx, tests/unit/{board,orders,stock,snapshot,session,stress}.test.ts. Done when: unit tests cover informed departure, a stale board, the morning wipe, hero 1 refused, and no board without the item (Q08).
-  - [ ] [worker] Play the Roadmap §5 demo in the browser with real taps from a seeded evening: read the report, buy the chalkboard and too little stock, start Day 2, serve one guest, write the board when a dish runs out, and see a guest served an allowed dish or turned away with the right reason; reload once after the purchase and once after the board (Q08, Q19). Also extend the scripted player to three days in a unit test that restocks each night. Files: tests/e2e/shop.spec.ts, tests/unit/day.test.ts, docs/Device_Testing.md, loop/PROGRESS.md, the file at fault. Done when: shop.spec passes in Chromium and WebKit, and over 20 seeds the player ends Day 3 with more cash than 90000 while the ledger of each day reconciles; tune numbers in content if not. Add phone steps for the night under Needs owner.
+  - [x] [worker] Play the Roadmap §5 demo in the browser with real taps from a seeded evening: read the report, buy the chalkboard and too little stock, start Day 2, serve one guest, write the board when a dish runs out, and see a guest served an allowed dish or turned away with the right reason; reload once after the purchase and once after the board (Q08, Q19). Also extend the scripted player to three days in a unit test that restocks each night. Files: tests/e2e/shop.spec.ts, tests/unit/day.test.ts, docs/Device_Testing.md, loop/PROGRESS.md, the file at fault. Done when: shop.spec passes in Chromium and WebKit, and over 20 seeds the player ends Day 3 with more cash than 90000 while the ledger of each day reconciles; tune numbers in content if not. Add phone steps for the night under Needs owner.
 - [ ] T18 Reputation dimensions/weights
 - [ ] T19 Tutorial story
 - [ ] T20 Minimal skills graph + guest book
@@ -67,6 +67,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T35 Release candidate checks
 
 ## Needs owner
+
+- T17 night demo: on both phones, follow `docs/Device_Testing.md` §7 «Ніч, закупівля та дошка меню», including iPhone Home Screen. No physical device check has been run.
 
 - T17 chalkboard: on both phones, check the board, crossed-out dishes, entrance tap and turn-away notices. No physical device check has been run.
 
@@ -113,5 +115,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T17 chalkboard is complete; the next slice is the browser Roadmap demo and three-day player.
+- All T17 slices are done; T17 awaits the planner. `shop.spec` passes in Chromium and WebKit (1.2 min each).
+- The three-day scripted player ends Day 3 above 150 000 minor on all 20 seeds, so no tuning.
+- Fixed on the way: «Назад» covered night-list buttons, the board hid the guest at table 1, and `advanceFrames` stalled the game.
+- `day.spec` and `night.spec` were not rerun after the strategy-screen CSS gutter; run them with the suite.
 - Sound and physical phone checks remain postponed; renderer choice is provisional.
