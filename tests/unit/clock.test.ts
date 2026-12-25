@@ -29,6 +29,7 @@ describe('new game state', () => {
       ],
       stations: { stove: null },
       wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
+      tableWares: { 'table-1': null, 'table-2': null },
       arrivals: [],
       guests: [],
       orders: [],

@@ -4,6 +4,7 @@ import { startLayout } from '../content/layout.ts';
 import { leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
+import { wareOf } from './wares.ts';
 import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
 
 export const PASS_ID = 'pass';
@@ -18,7 +19,7 @@ export type OrderEvent =
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; quality: number }
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId; priceMinor: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_DISCARDED'; characterId: HeroId; dishId: string }
-  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | UseRejection };
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection };
 
 export function isTable(targetId: string): boolean { return Object.hasOwn(startLayout.guestCells.seats, targetId); }
 
@@ -96,6 +97,8 @@ export function useTarget(state: GameState, hero: CharacterState, targetId: stri
 }
 
 function useTable(state: GameState, hero: CharacterState, targetId: string): OrderEvent[] {
+  // Arriving to clear the table is not a tap on it.
+  if (hero.task?.targetId === targetId) return [];
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
   if (guest?.phase === 'ordering') {
@@ -112,6 +115,7 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): Ord
   if (!isPlated(hero.carrying)) return skipped('not-plated');
   const quality = qualityOf(hero.carrying, state.tick);
   guest.quality = quality;
+  guest.ware = wareOf(order.dishId);
   hero.carrying = null;
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
@@ -147,9 +151,10 @@ function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEve
   return [{ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: hero.id, priceMinor: order.priceMinor }, ...events];
 }
 
-export function discardFood(hero: CharacterState): OrderEvent[] | 'empty-hands' {
+export function discardFood(state: GameState, hero: CharacterState): OrderEvent[] | 'empty-hands' {
   if (!hero.carrying) return 'empty-hands';
   const { dishId } = hero.carrying;
+  if (isPlated(hero.carrying)) state.wares[wareOf(dishId)].dirty += 1;
   hero.carrying = null;
   return [{ type: 'FOOD_DISCARDED', characterId: hero.id, dishId }];
 }

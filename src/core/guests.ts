@@ -1,4 +1,5 @@
 import { EATING_TICKS, guestTypes, type GuestTypeId } from '../content/guests.ts';
+import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
 import { drawInt } from './rng.ts';
@@ -11,6 +12,8 @@ export interface Guest extends Arrival {
   sinceTick: number;
   /** Quality of the dish served to this guest, for reputation (T18); null until then. */
   quality: number | null;
+  /** The ware this guest is eating from or taking to the hatch; null otherwise. */
+  ware: WareKind | null;
   tableId: string | null;
   cell: Cell;
   path: Cell[];
@@ -37,6 +40,9 @@ export function planDay(state: GameState): void {
       patience: fullPatience(type.id, state.day) };
   });
 }
+
+/** Where guests who return their dishes hand them in. */
+export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === 'dish-return')!.anchors[0]!;
 
 /** A begun step is finished first, so a guest never jumps. */
 function route(guest: Guest, destination: Cell): void {
@@ -69,7 +75,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, quality: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }
@@ -83,7 +89,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       const heading = guest.path.at(-1) ?? guest.cell;
       if (heading.x !== spot.x || heading.y !== spot.y) route(guest, spot);
       walk(guest);
-      const tableId = Object.keys(startLayout.guestCells.seats).sort().find(id => !state.guests.some(g => g.tableId === id));
+      const tableId = Object.keys(startLayout.guestCells.seats).sort().find(id => !state.tableWares[id] && !state.guests.some(g => g.tableId === id));
       if (tableId && state.guests.find(g => g.phase === 'queue') === guest) {
         guest.tableId = tableId;
         guest.phase = 'to-table';
@@ -97,12 +103,23 @@ export function advanceGuests(state: GameState): GuestEvent[] {
     } else if (guest.phase === 'eating') {
       // Eating costs no patience, and frees the table only when it is over.
       if (state.tick - guest.sinceTick < EATING_TICKS) continue;
+      if (guest.ware && !guest.returnsDishes) {
+        state.tableWares[guest.tableId!] = guest.ware;
+        guest.ware = null;
+      }
       guest.phase = 'to-desk';
       guest.sinceTick = 0;
       guest.tableId = null;
-      route(guest, startLayout.guestCells.desk);
+      const { desk } = startLayout.guestCells;
+      route(guest, guest.ware ? HATCH_CELL : desk);
+      if (guest.ware) guest.path.push(...paths.findPath(HATCH_CELL, desk)!.slice(1));
     } else if (guest.phase === 'to-desk') {
-      if (walk(guest)) {
+      const arrived = walk(guest);
+      if (guest.ware && guest.cell.x === HATCH_CELL.x && guest.cell.y === HATCH_CELL.y) {
+        state.wares[guest.ware].dirty++;
+        guest.ware = null;
+      }
+      if (arrived) {
         guest.phase = 'paying';
         guest.sinceTick = state.tick;
       }

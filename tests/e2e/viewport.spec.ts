@@ -1,5 +1,5 @@
 import { createGameState } from '../../src/core/state';
-import { awaitEggs, plated } from '../unit/waiting';
+import { awaitEggs, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -117,6 +117,7 @@ function busyKitchen() {
   Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600 });
   for (const hero of state.characters) hero.carrying = plated();
   state.pass = [plated()];
+  takeWares(state);
   return state;
 }
 

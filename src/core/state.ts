@@ -1,6 +1,7 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
 import type { Order } from './orders.ts';
 import type { Arrival, Guest } from './guests.ts';
+import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
@@ -76,7 +77,8 @@ export interface Stations {
   stove: Pan | null;
 }
 
-export interface Wares { plate: { clean: number; dirty: number }; cup: { clean: number; dirty: number } }
+/** Wares not in use. The others are under plated food, with a guest or on a table. */
+export type Wares = Record<WareKind, { clean: number; dirty: number }>;
 
 export interface GameState {
   /** Seed the run started from. */
@@ -93,6 +95,8 @@ export interface GameState {
   characters: CharacterState[];
   stations: Stations;
   wares: Wares;
+  /** The dirty dish left on each table, or null for a clean table. */
+  tableWares: Record<string, WareKind | null>;
   arrivals: Arrival[];
   guests: Guest[];
   orders: Order[];
@@ -103,6 +107,8 @@ export interface GameState {
 }
 
 export const PASS_PLACES = 3;
+/** How many of each ware the restaurant owns: clean, dirty and in use together. */
+export const WARE_SUPPLY: Readonly<Record<WareKind, number>> = { plate: 6, cup: 2 };
 export const START_CASH_MINOR = 90_000;
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
@@ -125,7 +131,8 @@ export function createGameState(seed: number): GameState {
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     stations: { stove: null },
-    wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
+    wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
+    tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],
     guests: [],
     orders: [],

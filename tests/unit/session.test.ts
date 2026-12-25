@@ -340,7 +340,7 @@ test('order events show messages and request checkpoints', () => {
   const state = createGameState(1); state.phase = 'service';
   state.characters[0].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 1000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
@@ -576,4 +576,27 @@ test('the sink reports when there is nothing to wash', () => {
   const session = createSession(() => {});
   session.walkTo('sink');
   expect(session.rejection()).toBe('Немає посуду для миття');
+});
+
+test('a table tap clears a dirty table, and plating says when no ware is clean', () => {
+  const state = createGameState(1);
+  state.tableWares['table-1'] = 'plate';
+  state.wares.plate = { clean: 0, dirty: 5 };
+  state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 1, boosted: 0, worked: 0, doneness: 100, platedTick: null };
+  const session = createSession(() => {}, { state });
+  let now = 0;
+  session.frame(now);
+  const run = (done: () => boolean) => { while (!done()) session.frame(now += 100); };
+
+  session.walkTo('counter');
+  expect(session.rejection()).toBe('Немає чистого посуду');
+  session.walkTo('table-1');
+  expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
+  run(() => session.manualWork() !== null);
+  expect(session.manualWork()).toBe('clear:');
+  expect(session.status()).toBe('hero-1:clear,hero-2:idle');
+  run(() => session.heroes()[0]!.task === null);
+  // A clean table takes a plain walk.
+  session.walkTo('table-2');
+  expect(session.heroes()[0]!).toMatchObject({ task: null, walk: { targetId: 'table-2' } });
 });

@@ -4,6 +4,7 @@ import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { uncoveredOrders } from './orders.ts';
 import { drawInt } from './rng.ts';
+import { wareOf } from './wares.ts';
 import type { CharacterState, Food, GameState, HeroId, TaskState } from './state.ts';
 
 /** The counter's operation: it assembles a dish and plates it. */
@@ -18,7 +19,7 @@ const FRESHNESS_FLOOR = 40;
 
 export type RecipeEvent = { type: 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
 
-export type AssembleRejection = 'nothing-to-cook' | 'needs-heat' | 'hands-full';
+export type AssembleRejection = 'nothing-to-cook' | 'needs-heat' | 'hands-full' | 'no-ware';
 
 /** The step this food needs next, or null once it is plated. */
 export function nextStep({ dishId, stepsDone }: Food): Step | null {
@@ -43,6 +44,7 @@ export function assembleRejection(state: GameState, hero: CharacterState): Assem
   if (!hero.carrying) return firstWanted(state, 'assemble') ? null : 'nothing-to-cook';
   const step = nextStep(hero.carrying);
   if (step === 'heat') return 'needs-heat';
+  if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return 'no-ware';
   return step === null ? 'hands-full' : null;
 }
 
@@ -58,7 +60,11 @@ export function finishAssemble(state: GameState, hero: CharacterState, task: Tas
   food.worked += work;
   food.boosted += task.boosted;
   const done = isPlated(food);
-  if (done) food.platedTick = state.tick;
+  if (done) {
+    food.platedTick = state.tick;
+    // Taken only now, so cancelled plating moves no ware.
+    state.wares[wareOf(food.dishId)].clean -= 1;
+  }
   return { type: done ? 'DISH_PLATED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
 }
 

@@ -5,7 +5,7 @@ import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { uncoveredOrders } from '../../src/core/orders';
-import { awaitEggs, cooked, pan, plated, wantDish } from './waiting';
+import { awaitEggs, cooked, pan, plated, wantDish, takeWares } from './waiting';
 import { findDish } from '../../src/content/dishes';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -13,7 +13,7 @@ const pause = createPauseController();
 function setup(patience = 1000) {
   const state = createGameState(1); state.phase = 'service';
   const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null };
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null };
   state.guests = [guest]; return state;
 }
 function walk(state: ReturnType<typeof setup>, characterId: string) {
@@ -202,6 +202,7 @@ describe('from the door to the money', () => {
   it.each([[false], [true]])('pays once for a repeated tap, reloaded before and after: %s', (reloaded) => {
     let state = service();
     state.characters[0]!.carrying = { ...egg };
+    takeWares(state);
     go(state, 'hero-1', 'table-1');
     until(state, () => state.guests[0]!.phase === 'paying');
     if (reloaded) state = reload(state);

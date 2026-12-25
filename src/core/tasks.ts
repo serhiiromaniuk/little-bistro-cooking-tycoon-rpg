@@ -4,7 +4,7 @@ import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
 import { ASSEMBLE_ID, assembleDish, assembleRejection, finishAssemble, type AssembleRejection, type RecipeEvent } from './recipes.ts';
-import { hasDirtyWare, washWare } from './wares.ts';
+import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import type { CharacterState, GameState, HeroId, TaskMode } from './state.ts';
 
 export type TaskEvent =
@@ -14,7 +14,7 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash';
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear';
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -34,28 +34,36 @@ function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
  * Gives a hero the operation: reserves its station and sends the hero there, replacing any other
  * walk or task. Asking again for the task the hero already has takes it back into their hands.
  */
-export function assignTask(state: GameState, character: CharacterState, operationId: string): TaskEvent[] | TaskRejection {
+export function assignTask(state: GameState, character: CharacterState, operationId: string, targetId?: string): TaskEvent[] | TaskRejection {
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
-  if (character.task?.operationId === operationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  const stationId = targetId ?? operation.stationIds[0]!;
+  if (!operation.stationIds.includes(stationId)) return 'unknown-target';
+  const { task } = character;
+  if (task?.operationId === operationId && task.targetId === stationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
+  if (operationId === 'clear') {
+    if (!state.tableWares[stationId]) return 'nothing-to-clear';
+    // A walk to a table reserves nothing, but two heroes cannot clear one.
+    if (state.characters.some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
+  }
   let dishId: string | null = null;
   if (operationId === ASSEMBLE_ID) {
     // A busy counter is the better reason than the dish its owner is already making.
-    const owner = ownerOf(state, operation.stationId);
+    const owner = ownerOf(state, stationId);
     if (owner && owner !== character) return 'target-reserved';
     const reason = assembleRejection(state, character);
     if (reason) return reason;
     dishId = assembleDish(state, character);
   }
   // A hero already walking to the station keeps that walk.
-  if (character.walk?.targetId !== operation.stationId) {
-    const ordered = orderWalk(state, character, operation.stationId);
+  if (character.walk?.targetId !== stationId) {
+    const ordered = orderWalk(state, character, stationId);
     if (typeof ordered === 'string') return ordered;
   }
   const working = !character.walk;
   const mode = working && handsOn(state, character) ? 'manual' : 'passive';
-  character.task = { operationId, targetId: operation.stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId };
+  character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
 }
 
@@ -129,6 +137,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
     if (task.operationId === ASSEMBLE_ID) events.push(finishAssemble(state, character, task, work));
     if (task.operationId === 'wash') washWare(state);
+    if (task.operationId === 'clear') clearTable(state, task.targetId);
   }
   return events;
 }

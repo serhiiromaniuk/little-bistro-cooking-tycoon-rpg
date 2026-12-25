@@ -5,7 +5,8 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { isPlated, nextStep } from '../../src/core/recipes';
-import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { createGameState, WARE_SUPPLY, type GameState, type HeroId } from '../../src/core/state';
+import { waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const heroes: HeroId[] = ['hero-1', 'hero-2'];
@@ -38,7 +39,10 @@ function command(next: (limit: number) => number, state: GameState): Command {
   }
   // And mostly lets the counter finish.
   if (hero.task?.operationId === 'assemble' && next(4)) return { type: 'SELECT_CHARACTER', characterId };
-  switch (next(18)) {
+  const dirtyTable = Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]);
+  if (dirtyTable && next(4) === 0) return { type: 'ASSIGN_TASK', characterId, operationId: 'clear', targetId: dirtyTable };
+  switch (next(19)) {
+    case 18: return { type: 'ASSIGN_TASK', characterId, operationId: 'wash' };
     case 0: case 1: return { type: 'WALK', characterId, targetId: targets[next(targets.length)] };
     case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[next(serviceTargets.length)] };
     case 14: return { type: 'DISCARD_FOOD', characterId };
@@ -75,12 +79,17 @@ function invariants(state: GameState, seed: number, tick: number) {
   if (manual > 1) throw Error(`multiple manual tasks: seed ${seed}, tick ${tick}`);
   const owing = state.guests.filter(({ phase }) => ['waiting-food', 'eating', 'to-desk', 'paying'].includes(phase)).map(({ id }) => id);
   if (owing.sort().join() !== state.orders.map(({ guestId }) => guestId).sort().join()) throw Error(`orders: seed ${seed}, tick ${tick}`);
+  const used = waresInUse(state);
+  for (const kind of ['plate', 'cup'] as const) {
+    const { clean, dirty } = state.wares[kind];
+    if (clean < 0 || dirty < 0 || clean + dirty + used[kind] !== WARE_SUPPLY[kind]) throw Error(`${kind}: seed ${seed}, tick ${tick}`);
+  }
   if (state.pass.length > 3 || !state.pass.every(isPlated)) throw Error(`pass: seed ${seed}, tick ${tick}`);
 }
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
   const start = performance.now();
-  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0 };
+  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0 };
   const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
   for (let seed = 1; seed <= 200; seed++) {
@@ -131,6 +140,10 @@ it('preserves random sessions across saves without breaking task and station inv
         if (reloaded.pass.length) counts.passed++;
         if (reloaded.guests.some(({ phase }) => phase === 'eating')) counts.eating++;
         if (reloaded.guests.some(({ phase }) => phase === 'paying')) counts.paying++;
+        if (Object.values(reloaded.tableWares).some(Boolean)) counts.dirtyTable++;
+        if (reloaded.guests.some(({ phase, ware }) => phase === 'to-desk' && ware)) counts.returning++;
+        if (reloaded.characters.some(({ task }) => task?.operationId === 'clear')) counts.clearing++;
+        if (reloaded.wares.plate.dirty + reloaded.wares.cup.dirty) counts.dirtyWare++;
         if (pauseB.latched) counts.paused++;
       }
     }

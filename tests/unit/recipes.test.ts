@@ -23,7 +23,7 @@ function service(count = 0) {
 /** A guest who has just sat down at table 1 and can afford everything. */
 function seated(state = service()) {
   state.guests.push({ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 8000, returnsDishes: true, patience: fullPatience('student', 1),
-    phase: 'ordering', sinceTick: 0, quality: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
+    phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
   return state;
 }
 

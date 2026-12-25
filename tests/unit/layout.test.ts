@@ -57,7 +57,7 @@ describe('operation validator', () => {
   });
 
   it.each<[string, Partial<Operation>, string]>([
-    ['an unknown station', { stationId: 'piano' }, 'chop: unknown station piano'],
+    ['an unknown station', { stationIds: ['piano'] }, 'chop: unknown station piano'],
     ['no work', { work: 0 }, 'chop: work must be a positive integer'],
     ['a fractional rate', { passiveRate: 1.5 }, 'chop: passiveRate must be a positive integer'],
     ['a negative boost rate', { boostRate: -8, passiveRate: -9 }, 'chop: boostRate must be a positive integer'],

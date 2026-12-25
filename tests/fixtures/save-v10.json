@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 10,
+  "contentVersion": 1,
+  "saveRevision": 1,
+  "savedAt": "2026-12-25T10:00:00.000Z",
+  "state": {
+    "seed": 12345,
+    "rngState": 2946217,
+    "tick": 900,
+    "day": 1,
+    "phase": "service",
+    "phaseStartTick": 600,
+    "activeCharacterId": "hero-1",
+    "view": "focus",
+    "characters": [
+      {
+        "id": "hero-1",
+        "cell": {
+          "x": 2,
+          "y": 1
+        },
+        "walk": null,
+        "task": {
+          "operationId": "chop",
+          "stage": "working",
+          "mode": "manual",
+          "progress": 50,
+          "boostTicks": 4,
+          "targetId": "cutting-board",
+          "boosted": 0,
+          "dishId": null
+        },
+        "carrying": null
+      },
+      {
+        "id": "hero-2",
+        "cell": {
+          "x": 9,
+          "y": 3
+        },
+        "walk": null,
+        "task": null,
+        "carrying": {
+          "dishId": "fried-eggs",
+          "stepsDone": 1,
+          "boosted": 0,
+          "worked": 0,
+          "doneness": 85,
+          "platedTick": null
+        }
+      }
+    ],
+    "stations": {
+      "stove": {
+        "food": {
+          "dishId": "fried-eggs",
+          "stepsDone": 0,
+          "boosted": 0,
+          "worked": 0,
+          "doneness": null,
+          "platedTick": null
+        },
+        "startTick": 750
+      }
+    },
+    "arrivals": [],
+    "guests": [
+      {
+        "id": "g1-1",
+        "tick": 620,
+        "type": "student",
+        "budgetMinor": 7000,
+        "returnsDishes": true,
+        "patience": 2400,
+        "phase": "eating",
+        "tableId": "table-1",
+        "cell": {
+          "x": 9,
+          "y": 2
+        },
+        "path": [],
+        "stepTicks": 0,
+        "sinceTick": 850,
+        "quality": null
+      }
+    ],
+    "orders": [
+      {
+        "id": "g1-1",
+        "guestId": "g1-1",
+        "dishId": "fried-eggs",
+        "priceMinor": 7000
+      }
+    ],
+    "pass": [
+      {
+        "dishId": "fried-eggs",
+        "stepsDone": 2,
+        "boosted": 0,
+        "worked": 210,
+        "doneness": 100,
+        "platedTick": 900
+      }
+    ],
+    "cashMinor": 97000,
+    "wares": {
+      "plate": {
+        "clean": 1,
+        "dirty": 5
+      },
+      "cup": {
+        "clean": 2,
+        "dirty": 0
+      }
+    }
+  }
+}

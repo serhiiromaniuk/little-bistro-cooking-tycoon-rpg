@@ -1,4 +1,8 @@
-import type { GameState } from './state.ts';
+// Plates and cups (TR §3.3 «T14 wares»). Clean and dirty ones are counted; one in use is wherever
+// it is: under plated food, with a guest or on a table.
+import { findDish, type WareKind } from '../content/dishes.ts';
+import { isPlated } from './recipes.ts';
+import type { Food, GameState } from './state.ts';
 
 /** Wash plates first, unless the last clean cup is already in use. */
 export function washWare(state: GameState): boolean {
@@ -8,6 +12,26 @@ export function washWare(state: GameState): boolean {
   ware.dirty--;
   ware.clean++;
   return true;
+}
+
+export function wareOf(dishId: string): WareKind {
+  return findDish(dishId)!.ware;
+}
+
+export function waresInUse(state: GameState): Record<WareKind, number> {
+  const used: Record<WareKind, number> = { plate: 0, cup: 0 };
+  const food: (Food | null)[] = [...state.pass, ...state.characters.map(({ carrying }) => carrying)];
+  for (const item of food) if (item && isPlated(item)) used[wareOf(item.dishId)] += 1;
+  for (const ware of [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares)]) if (ware) used[ware] += 1;
+  return used;
+}
+
+/** Takes the dirty dish off the table, if there is one. */
+export function clearTable(state: GameState, tableId: string): void {
+  const ware = state.tableWares[tableId];
+  if (!ware) return;
+  state.wares[ware].dirty++;
+  state.tableWares[tableId] = null;
 }
 
 export function hasDirtyWare(state: GameState): boolean {

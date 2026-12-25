@@ -70,10 +70,13 @@ export function validateOperations(list: readonly Operation[], layout: Layout): 
   const errors: string[] = [];
   const ids = new Set<string>();
   for (const operation of list) {
-    const { id, stationId } = operation;
+    const { id, stationIds } = operation;
     if (ids.has(id)) errors.push(`${id}: duplicate ID`);
     ids.add(id);
-    if (!layout.entries.some((entry) => entry.id === stationId)) errors.push(`${id}: unknown station ${stationId}`);
+    if (!stationIds.length) errors.push(`${id}: no station`);
+    for (const stationId of stationIds) {
+      if (!layout.entries.some((entry) => entry.id === stationId)) errors.push(`${id}: unknown station ${stationId}`);
+    }
     for (const field of ['work', 'passiveRate', 'boostRate', 'boostTicks'] as const) {
       if (!Number.isInteger(operation[field]) || operation[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
     }

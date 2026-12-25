@@ -13,7 +13,8 @@ export type Command =
   | { type: 'TOGGLE_OVERVIEW' }
   | { type: 'WALK'; characterId: string; targetId: string }
   | { type: 'CANCEL_WALK'; characterId: string }
-  | { type: 'ASSIGN_TASK'; characterId: string; operationId: string }
+  /** `targetId` picks the station of an operation that has several, like the table to clear. */
+  | { type: 'ASSIGN_TASK'; characterId: string; operationId: string; targetId?: string }
   /** One good stroke by the hero working by hand. */
   | { type: 'GESTURE_PROGRESS'; characterId: string }
   | { type: 'SET_PASSIVE'; characterId: string }
@@ -106,7 +107,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (isPaused(pause)) return rejected('paused');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
-      const events = discardFood(character);
+      const events = discardFood(state, character);
       if (typeof events === 'string') return rejected(events);
       // There is nothing left to plate.
       return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
@@ -132,7 +133,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
       if (command.type !== 'ASSIGN_TASK' && !character.task) return rejected('no-task');
-      const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId)
+      const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
         : command.type === 'GESTURE_PROGRESS' ? stroke(character)
           : command.type === 'SET_PASSIVE' ? setPassive(character)
             : cancelTask(character);

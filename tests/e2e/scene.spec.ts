@@ -183,7 +183,7 @@ test('guests are drawn from the state, and the sprites of one who left are destr
   const state = createGameState(0);
   Object.assign(state, { tick: 700, phase: 'service', phaseStartTick: 600 });
   const guest = (n: number, type: Guest['type'], phase: Guest['phase'], x: number, y: number, patience: number, tableId: string | null = null): Guest =>
-    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: 7000, returnsDishes: true, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0, quality: null, sinceTick: 0 });
+    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: 7000, returnsDishes: true, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 });
   // The first one has 8 s left; the two in the queue show a half and a nearly spent bar.
   state.guests = [guest(1, 'student', 'ordering', 9, 2, 160, 'table-1'), guest(2, 'grandma', 'ordering', 9, 5, 3600, 'table-2'),
     guest(3, 'student', 'queue', 10, 2, 1200), guest(4, 'grandma', 'queue', 10, 1, 500)];

@@ -82,7 +82,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
-    'nothing-to-wash': 'Немає посуду для миття',
+    'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
@@ -251,8 +251,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         && state.characters.some((hero) => heroZone(hero) === zone);
       setPrompt(foreign ? zone : null);
       if (!foreign) {
-        const operation = operations.find(({ stationId }) => stationId === targetId);
-        if (operation) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id });
+        const operation = operations.find(({ stationIds }) => stationIds.includes(targetId));
+        // A tap on a table clears it only when a dish was left there.
+        if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
         else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
       }
     },

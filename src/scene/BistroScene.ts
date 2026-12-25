@@ -302,7 +302,7 @@ export class BistroScene extends Phaser.Scene {
     for (const hero of heroes) {
       if (hero.task?.stage !== 'working') continue;
       const operation = findOperation(hero.task.operationId);
-      const station = this.targets.find(({ id }) => id === operation?.stationId);
+      const station = this.targets.find(({ id }) => id === hero.task?.targetId);
       if (!station || !operation) continue;
       const x = station.image.x - 25, y = station.image.y - station.image.height - 12;
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
