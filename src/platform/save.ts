@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { readSnapshot, type SaveEnvelope } from './snapshot.ts';
+import { readSnapshot, type SaveEnvelope, type SnapshotResult } from './snapshot.ts';
 
 type Slot = 'primary' | 'backup';
 type StoredSlot = { slot: Slot; value: unknown };
@@ -22,6 +22,13 @@ function select(primary: Inspected, backup: Inspected): SaveRead {
   return { kind: primary.kind === 'empty' && backup.kind === 'empty' ? 'empty' : 'corrupt' };
 }
 
+/** A file the player chose as a copy of the game (TR §4.2), checked as a stored slot is. */
+export function readCopy(text: string): SnapshotResult {
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return { ok: false, reason: 'corrupt' }; }
+  return readSnapshot(data);
+}
+
 export class SaveConflictError extends Error {
   constructor() { super('The saved snapshot has changed'); this.name = 'SaveConflictError'; }
 }
@@ -35,6 +42,7 @@ export class SaveDataError extends Error {
 /** One database per origin, with primary and backup in the same transactional store. */
 export class SaveDatabase extends Dexie {
   readonly slots!: Table<StoredSlot, Slot>;
+  private askedToPersist = false;
 
   constructor(name = 'little-bistro-save') {
     super(name);
@@ -59,6 +67,33 @@ export class SaveDatabase extends Dexie {
       await this.slots.clear();
       await this.slots.put({ slot: 'primary', value: validated.snapshot });
     });
+    this.askToPersist();
+  }
+
+  /**
+   * Puts a copy the player chose in the place of what the title read (TR §4.2). A readable save
+   * moves to the backup and is rechecked as for any write; unreadable slots are dropped.
+   */
+  async replace(copy: SaveEnvelope, observed: SaveRead): Promise<void> {
+    if (observed.kind === 'saved') await this.write({ ...copy, saveRevision: observed.snapshot.saveRevision + 1 }, observed.snapshot);
+    else if (observed.kind === 'empty') await this.write({ ...copy, saveRevision: 1 }, null);
+    else await this.restartUnreadable(copy);
+  }
+
+  /** What an unreadable or older save holds, as it is, for the player to keep before it is replaced. */
+  async unreadable(): Promise<unknown> {
+    return this.transaction('r', this.slots, async () => {
+      const records = [await this.slots.get('primary'), await this.slots.get('backup')].filter((record) => record !== undefined);
+      // An older save says more than a damaged one beside it.
+      return (records.find((record) => inspect(record).kind === 'unsupported-version') ?? records[0])?.value;
+    });
+  }
+
+  /** Asked once, at the first save. A refusal, or a browser without it, changes nothing. */
+  private askToPersist(): void {
+    if (this.askedToPersist) return;
+    this.askedToPersist = true;
+    try { void navigator.storage.persist().catch(() => {}); } catch { /* Not supported. */ }
   }
 
   /** Compare the last observed snapshot (null for an empty slot) inside the transaction. */
@@ -86,5 +121,6 @@ export class SaveDatabase extends Dexie {
       if (primary.kind === 'valid') await this.slots.put({ slot: 'backup', value: primary.snapshot });
       await this.slots.put({ slot: 'primary', value: validated.snapshot });
     });
+    this.askToPersist();
   }
 }

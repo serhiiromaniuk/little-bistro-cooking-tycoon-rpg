@@ -25,7 +25,7 @@ import { DevPanel } from '../ui/DevPanel';
 import { downloadJson } from '../ui/exportJson';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
-import { OfflineNote, StartButtons, type SlotStatus, type StartChoice } from '../ui/StartButtons';
+import { DataNote, OfflineNote, StartButtons, type Copies, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
 import { harnessSeed } from './harness';
 import { createSession, type Kitchen, type Queue, type Session, type Stove } from './session';
@@ -37,6 +37,9 @@ const sessions = createSessionCoordinator<Session>();
 /** `unsaved`: the game just left could not be written and is still held for a retry. */
 type Slot = SaveRead | { kind: 'unavailable' | 'unsaved' };
 type Game = { session: Session; fullscreen: Promise<boolean> };
+
+/** Whether the title could read the slot at all. */
+const wasRead = (slot: Slot | undefined): slot is SaveRead => slot !== undefined && slot.kind !== 'unavailable' && slot.kind !== 'unsaved';
 
 export type Screen = 'title' | 'game';
 export type Action = { type: 'play' } | { type: 'leave' };
@@ -55,8 +58,10 @@ function newSeed(): number {
 
 function isConflict(error: unknown) { return error instanceof SaveConflictError || error instanceof SaveDataError; }
 
+const keepFile = (data: unknown) => downloadJson(data, 'bistro-save.json');
+
 function exportSave(session: Session) {
-  downloadJson(session.exportSave(), 'bistro-save.json');
+  keepFile(session.exportSave());
 }
 
 function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { minute: number; leave: () => void; finish: (report: RunReport) => void }) {
@@ -153,7 +158,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} warnGuest={session.warnGuest} discardFood={session.discardFood} queue={queue} queueTask={session.queueTask} cancelQueued={session.cancelQueued} hintCard={hint && !paused && !task && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={scene && <StoryLines sceneId={scene} />} />}{strategy === 'evening' && <DayReport report={session.report()} week={session.week()} advice={session.advice()} scene={scene} next={(tab = 'stock') => { nightTab.current = tab; session.goToNight(); }} save={session.saveForUpdate} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} scene={scene} openTab={nightTab.current} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} hints={hintsOn} setHints={session.setHints} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} warnGuest={session.warnGuest} discardFood={session.discardFood} queue={queue} queueTask={session.queueTask} cancelQueued={session.cancelQueued} hintCard={hint && !paused && !task && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={scene && <StoryLines sceneId={scene} />} />}{strategy === 'evening' && <DayReport report={session.report()} week={session.week()} advice={session.advice()} scene={scene} next={(tab = 'stock') => { nightTab.current = tab; session.goToNight(); }} save={session.saveForUpdate} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} scene={scene} openTab={nightTab.current} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} keepCopy={() => exportSave(session)} hints={hintsOn} setHints={session.setHints} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {
@@ -221,15 +226,29 @@ export function App() {
     }
     setReadAttempt((attempt) => attempt + 1);
   };
+  const copies: Copies = {
+    keep: async () => keepFile(slot?.kind === 'saved' ? slot.snapshot : await store.unreadable()),
+    open: async (copy) => {
+      if (!wasRead(slot)) return;
+      setSlot(undefined);
+      try {
+        await store.replace(copy, slot);
+      } finally {
+        // Whether or not it was written, the title shows what the slot holds now.
+        setReadAttempt((attempt) => attempt + 1);
+      }
+    },
+  };
   // A finished timed run leaves the game, which stops rendering, and shows its report.
   if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Лев і Міра</p>
         <h1>Маленьке бістро</h1>
-        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />
+        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />
+        <DataNote />
         <OfflineNote />
         {/* Not while the game just left is still being written, or is held for a retry. */}
         {status !== 'loading' && status !== 'unsaved' && <UpdateNote />}

@@ -61,3 +61,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T32: on both phones, play the Roadmap §4 demo script once on a toast (assemble half, switch, send hero 2, return and finish, heat, lock for a minute, reload mid-walk and mid-plating).
 - T14 kitchen scene: on both phones, check that the plate and cup counts on the signs are legible in the kitchen view and «Огляд», that dirty tables stand out, and that the dish, foam and cloth show which station is being worked.
 - T23: on both phones, check that the helper's name and job over his head can be read, that he is told apart from Лев and Міра, and that «Персонал» scrolls to its buttons.
+- T24: on both phones (Safari tab and Home Screen app), «Зберегти копію» must end in a file that «Відкрити копію» can pick, also after moving it to the other phone.

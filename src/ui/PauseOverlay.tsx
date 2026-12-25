@@ -1,11 +1,12 @@
 import { lessons, type Lesson } from '../content/story';
 
 /** Covers the world and the HUD; «Назад» and the diagnostics stay above it. */
-export function PauseOverlay({ resume, hints, setHints }: { resume: () => void; hints: boolean; setHints: (on: boolean) => void }) {
+export function PauseOverlay({ resume, keepCopy, hints, setHints }: { resume: () => void; keepCopy: () => void; hints: boolean; setHints: (on: boolean) => void }) {
   return <div className="pause-overlay" role="dialog" aria-labelledby="pause-title">
     <h2 id="pause-title">Пауза</h2>
     <div className="pause-actions">
       <button type="button" autoFocus onClick={resume}>Продовжити</button>
+      <button type="button" onClick={keepCopy}>Зберегти копію</button>
       <button type="button" onClick={() => setHints(!hints)}>Підказки: {hints ? 'увімкнено' : 'вимкнено'}</button>
     </div>
     <ul className="hint-list" aria-label="Усі підказки" tabIndex={0}>

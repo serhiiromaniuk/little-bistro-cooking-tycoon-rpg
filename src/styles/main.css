@@ -18,6 +18,9 @@ button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
 button:disabled { opacity: .6; cursor: default; }
 .start-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .start-buttons p { flex-basis: 100%; margin: 0; text-align: center; }
+.copy-actions { display: flex; flex-basis: 100%; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.start-buttons .copy-actions button { flex: 0 0 auto; min-height: 44px; border: 2px solid #855038; background: #fffaf0; color: #3e3028; }
+.data-note { max-width: 24rem; margin: 1rem auto 0; font-size: .85rem; }
 .offline-note { max-width: 24rem; margin: 1rem auto 0; font-size: .85rem; }
 .offline-note p { margin: 0 0 .5rem; }
 .update-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .6rem; font-size: .85rem; }
@@ -112,6 +115,14 @@ button:disabled { opacity: .6; cursor: default; }
 .save-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .start-buttons h2 { flex-basis: 100%; margin: 0; text-align: center; }
 .start-buttons .save-error-actions { flex-basis: 100%; }
+/* A low phone screen keeps the title's buttons and notes in sight. */
+@media (max-height: 430px) {
+  .title-screen { padding: .75rem; }
+  .title-card h1 { margin-bottom: .75rem; font-size: 2.5rem; }
+  .title-card .eyebrow { margin: 0; }
+  .title-card .data-note { margin-top: .5rem; }
+  .title-card .offline-note { margin-top: .5rem; }
+}
 
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
 .fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
