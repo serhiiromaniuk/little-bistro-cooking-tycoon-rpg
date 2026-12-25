@@ -32,6 +32,7 @@ button:disabled { opacity: .6; cursor: default; }
 .hero { display: flex; gap: .25rem; }
 .hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
+.open-bistro { margin-right: 6rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
 .hero-idle { color: #d6f3c8; }

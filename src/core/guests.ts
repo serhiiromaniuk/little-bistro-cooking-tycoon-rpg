@@ -2,6 +2,8 @@ import { EATING_TICKS, guestTypes, type GuestTypeId } from '../content/guests.ts
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
+import { demandOffsets } from './demand.ts';
+import { dishes } from '../content/dishes.ts';
 import { drawInt } from './rng.ts';
 import type { GameState } from './state.ts';
 
@@ -32,8 +34,11 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 export function planDay(state: GameState): void {
-  state.arrivals = [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].map((offset, i) => {
-    const tick = state.phaseStartTick + offset + (i ? drawInt(state, 200) : 0);
+  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandOffsets(65, dishes.length, Object.keys(startLayout.guestCells.seats).length, 7200);
+  let previous = 0;
+  state.arrivals = offsets.map((offset, i) => {
+    const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
+    previous = tick;
     const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
     return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
       budgetMinor: type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1),

@@ -220,13 +220,13 @@ function readArrival(value: unknown, day: number): Arrival | null {
   if (!isRecord(value, ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience'])) return null;
   const { id, tick, type, budgetMinor, returnsDishes, patience } = value;
   const tuning = guestTypes.find(item => item.id === type);
-  if (typeof id !== 'string' || !new RegExp(`^g${day}-[1-8]$`).test(id) || !tuning ||
+  if (typeof id !== 'string' || !new RegExp(day === 1 ? `^g${day}-[1-8]$` : `^g${day}-[1-9][0-9]*$`).test(id) || !tuning ||
       !isInteger(tick, 0) || !isInteger(budgetMinor, tuning.budgetMin, tuning.budgetMax) ||
       typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * 30)) return null;
   return { id, tick, type: tuning.id, budgetMinor, returnsDishes, patience };
 }
 function readArrivals(value: unknown, day: number, tick: number): Arrival[] | null {
-  if (!Array.isArray(value) || value.length > 8) return null;
+  if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
   const arrivals = value.map(item => readArrival(item, day));
   if (arrivals.some((item, i) => !item || item.tick <= tick || (i > 0 && item.tick <= arrivals[i - 1]!.tick))) return null;
   return arrivals as Arrival[];
@@ -242,7 +242,7 @@ const guestPhases: Record<GuestPhase, { seated: boolean; since: number }> = {
 const hasOrder = (phase: GuestPhase) => phase === 'waiting-food' || phase === 'eating' || phase === 'to-desk' || phase === 'paying';
 
 function readGuests(value: unknown, day: number, tick: number, schemaVersion: number): Guest[] | null {
-  if (!Array.isArray(value) || value.length > 8) return null;
+  if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
   const keys = ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience', 'phase', 'tableId', 'cell', 'path', 'stepTicks'] as const;
   const guests: Guest[] = [];
   for (const item of value) {

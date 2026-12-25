@@ -8,12 +8,12 @@ import { TaskPanel, type ManualTask } from './TaskPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 
-export function Hud({ paused = false, minute, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, discardFood = () => {} }: { paused?: boolean; minute: number; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: 'kitchen' | 'dining' | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void }) {
-  const time = 8 * 60 + 30 + minute;
+export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, discardFood = () => {} }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: 'kitchen' | 'dining' | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void }) {
+  const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
   return <div className="hud" aria-label="Ігрова панель">
-    <div className="hud-top"><div className="hud-info">День 1 · {clock}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {cash / 100} ₴ · Рейтинг: 0</div><button type="button" onClick={pause}>Пауза</button></div>
+    <div className="hud-top"><div className="hud-info">День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {cash / 100} ₴ · Рейтинг: 0</div><div>{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
     <div className="hud-bottom">{['hero-1', 'hero-2'].map((id, index) => {
       const moving = walking.split(',').includes(id);
       // The status of a hero at work names the operation.

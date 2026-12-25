@@ -39,6 +39,15 @@ export function ticksToGameMinutes(ticks: number): number {
   return Math.floor(ticks / TICKS_PER_GAME_MINUTE);
 }
 
+/** Display time is tied to the phase, including when service starts early. */
+export function clockMinutes(state: Pick<GameState, 'day' | 'phase' | 'tick' | 'phaseStartTick'>): number | null {
+  const elapsed = ticksToGameMinutes(state.tick - state.phaseStartTick);
+  if (state.phase === 'morning') return 8 * 60 + 30 + elapsed;
+  if (state.phase === 'service') return 9 * 60 + elapsed;
+  if (state.phase === 'closing') return 9 * 60 + ticksToGameMinutes(serviceTicks(state.day)) + elapsed;
+  return null;
+}
+
 export function isTimedPhase(phase: Phase): boolean {
   return timedPhases.has(phase);
 }

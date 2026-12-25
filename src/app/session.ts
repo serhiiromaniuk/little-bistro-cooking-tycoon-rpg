@@ -1,3 +1,4 @@
+import { clockMinutes } from '../core/clock';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
@@ -75,6 +76,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** The screen that stands in for the room once the day is over. */
   const strategy = () => state.phase === 'evening' || state.phase === 'night' ? state.phase : null;
   let announcedStrategy = strategy();
+  const clock = () => JSON.stringify({ day: state.day, phase: state.phase, minute: clockMinutes(state) });
+  let announcedClock = clock();
+  const clockListeners = new Set<() => void>();
+  const publishClock = () => {
+    const next = clock();
+    if (next !== announcedClock) { announcedClock = next; for (const listener of clockListeners) listener(); }
+  };
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
   const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
@@ -146,7 +154,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     });
   };
   /** Tells subscribers if anything they show has changed. */
-  const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); };
+  const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); publishClock(); };
   const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
@@ -243,6 +251,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }
     if (takeChanges()) notify = true;
     if (notify) for (const listener of listeners) listener();
+    publishClock();
     announce();
   };
   return {
@@ -302,6 +311,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
     buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
     strategy,
+    clock,
+    subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
+    openBistro: () => send({ type: 'OPEN_BISTRO' }),
     day: () => state.day,
     goToNight: () => send({ type: 'GO_TO_NIGHT' }),
     startNextDay: () => send({ type: 'START_NEXT_DAY' }),

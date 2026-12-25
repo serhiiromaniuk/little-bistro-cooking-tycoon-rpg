@@ -22,7 +22,7 @@ describe('offscreen notices', () => {
   });
 
   it('renders one expandable summary containing every reason', () => {
-    const html = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', notices: fixtures.slice(0, 2) }));
+    const html = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', notices: fixtures.slice(0, 2) }));
     expect(html.match(/<details/g)).toHaveLength(1);
     expect(html).toContain('Терміново · 2');
     expect(html).toContain('Перша причина');

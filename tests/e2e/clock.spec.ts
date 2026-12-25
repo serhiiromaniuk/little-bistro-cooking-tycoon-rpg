@@ -98,3 +98,14 @@ test('a timed benchmark run starts fresh and leaves the save alone', async ({ pa
   await expect(button(page, 'Продовжити')).toBeVisible();
   expect(await savedSlot(page)).toEqual(saved);
 });
+
+test('opening early starts the service clock at nine', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await button(page, 'Грати').tap();
+  await expect(page.getByText(/День 1 · 08:30/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('morning-hud.png') });
+  await button(page, 'Відкрити').tap();
+  await expect(page.getByText(/День 1 · 09:00/)).toBeVisible();
+  await expect(button(page, 'Відкрити')).toHaveCount(0);
+  expect((await page.evaluate(() => window.__bistro!.session!())).phase).toBe('service');
+});

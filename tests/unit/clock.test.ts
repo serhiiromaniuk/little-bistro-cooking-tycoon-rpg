@@ -186,3 +186,23 @@ describe('opening the bistro', () => {
     expect(state).toEqual(automatic);
   });
 });
+
+it('displays the phase clock at boundaries and when opening early', async () => {
+  const { clockMinutes } = await import('../../src/core/clock');
+  const state = createGameState(1);
+  expect(clockMinutes(state)).toBe(510);
+  state.tick = 200;
+  expect(clockMinutes(state)).toBe(520);
+  dispatch(state, createPauseController(), { type: 'OPEN_BISTRO' });
+  expect(clockMinutes(state)).toBe(540);
+  state.tick += 6000;
+  expect(clockMinutes(state)).toBe(840);
+  state.phase = 'closing'; state.phaseStartTick = state.tick;
+  expect(clockMinutes(state)).toBe(840);
+  state.tick += 600;
+  expect(clockMinutes(state)).toBe(870);
+  state.phase = 'evening'; expect(clockMinutes(state)).toBeNull();
+  state.phase = 'night'; expect(clockMinutes(state)).toBeNull();
+  state.day = 2; state.phase = 'closing'; state.phaseStartTick = state.tick;
+  expect(clockMinutes(state)).toBe(900);
+});

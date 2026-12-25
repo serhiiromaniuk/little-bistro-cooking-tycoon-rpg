@@ -26,7 +26,7 @@ test('session publishes minutes through the morning and into service', () => {
   for (let now = 2250; now <= 62500; now += 250) session.frame(now);
   expect(session.snapshot()).toMatchObject({ tick: 625, phase: 'service', paused: false });
   expect(minutes.at(-1)).toBe(31);
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: minutes.at(-1)!, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: minutes.at(-1)!, clock: { day: 1, phase: 'morning', minute: 510 + minutes.at(-1)! }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' }));
   expect(hud).toContain('09:01');
   expect(createSession(() => {}).snapshot().tick).toBe(0);
 });
@@ -193,7 +193,7 @@ test('counter assignment, handoff and passive completion publish each status onc
   while (session.heroes()[0]!.task?.stage === 'walking') session.frame(now += 100);
   expect(session.heroes()[0]!.task?.mode).toBe('manual');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('manual');
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
   expect(hud).toContain('Збирає');
   session.selectHero('hero-2');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('passive');
@@ -581,7 +581,7 @@ test('a burnt pan covers no ticket, and a refused order leaves the list', () => 
 test('the HUD names every ticket state, offers refusal until serving, and shows hands, pass and cash', () => {
   const states = ['waiting', 'cooking', 'ready', 'pass', 'eating', 'paying'] as const;
   const names = ['Чекає', 'Готується', 'Готова', 'На видачі', 'Їсть', 'Платить'];
-  const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
+  const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
     const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок' }], hands: [null, null], pass: [] });
@@ -610,7 +610,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.manualWork() !== null);
   expect(session.manualWork()).toBe('assemble:toast');
   expect(session.status()).toBe('hero-1:assemble,hero-2:idle');
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
     task: { operationId: 'assemble', dishId: 'toast', progress: 0, stroke: () => {}, letWork: () => {}, cancel: () => {} } }));
   expect(hud).toContain('aria-label="Збирання"');
   expect(hud).toContain('Торкайся, щоб збирати: Тост із сиром');
@@ -689,7 +689,7 @@ test('ticket prioritization updates the session and the rendered next step', () 
   session.prioritizeOrder('g1-2');
   const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
   expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
   expect(hud).toContain('Поставити на плиту');
   expect(hud).toContain('На початок черги');
 });
@@ -754,4 +754,18 @@ test('the plain panel names the phase and leads on to the next one', () => {
   expect(panel('evening')).toContain('До ночі');
   expect(panel('night')).toContain('Перейти до ранку');
   expect(panel('night')).toContain('810 ₴');
+});
+
+test('opening early publishes the new phase clock immediately', () => {
+  const s = createSession(() => {});
+  s.frame(0);
+  for (let t = 100; t <= 2100; t += 100) s.frame(t);
+  expect(JSON.parse(s.clock())).toEqual({ day: 1, phase: 'morning', minute: 511 });
+  const changes: string[] = [];
+  s.subscribeClock(() => changes.push(s.clock()));
+  s.openBistro();
+  expect(JSON.parse(s.clock())).toEqual({ day: 1, phase: 'service', minute: 540 });
+  expect(changes).toContain(s.clock());
+  for (let t = 2200; t <= 4100; t += 100) s.frame(t);
+  expect(JSON.parse(s.clock()).minute).toBe(541);
 });

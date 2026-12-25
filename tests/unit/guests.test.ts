@@ -81,3 +81,18 @@ describe('guest service', () => {
     expect([...seen].sort()).toEqual(['leaving', 'ordering', 'queue', 'to-table']);
   });
 });
+
+it('plans twelve ordered Day 2 arrivals deterministically', () => {
+  const make = (seed: number) => { const s = createGameState(seed); s.day = 2; s.phase = 'service'; planDay(s); return s; };
+  for (let seed = 0; seed < 100; seed++) {
+    const s = make(seed);
+    expect(s.arrivals).toEqual(make(seed).arrivals);
+    expect(s.arrivals).toHaveLength(12);
+    expect(s.arrivals[11].id).toBe('g2-12');
+    expect(s.arrivals.every((a, i) => a.tick < 7200 && (!i || a.tick > s.arrivals[i - 1].tick))).toBe(true);
+    expect(readSnapshot(createSnapshot(s, 1)).ok).toBe(true);
+    const last = s.arrivals[11]; s.arrivals = [last]; s.tick = last.tick; advanceGuests(s);
+    expect(s.guests[0].id).toBe('g2-12');
+    expect(readSnapshot(createSnapshot(s, 1)).ok).toBe(true);
+  }
+});
