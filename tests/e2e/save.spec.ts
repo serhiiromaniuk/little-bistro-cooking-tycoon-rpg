@@ -22,7 +22,7 @@ async function betweenAutosaves(page: Page, act: 'pause' | 'block-writes') {
   const at = await page.waitForFunction((action) => {
     const now = window.__bistro?.session?.().tick ?? 0;
     if (now < 45 || now % 20 < 5 || now % 20 > 10) return false;
-    if (action === 'pause') document.querySelector<HTMLButtonElement>('.hud-top button')!.click();
+    if (action === 'pause') [...document.querySelectorAll<HTMLButtonElement>('.hud-top button')].find(({ textContent }) => textContent === 'Пауза')!.click();
     // As a killed app: nothing more reaches the database from this document.
     else IDBObjectStore.prototype.put = () => { throw new DOMException('Killed', 'AbortError'); };
     return now;

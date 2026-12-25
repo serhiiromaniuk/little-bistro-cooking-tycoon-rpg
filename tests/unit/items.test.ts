@@ -44,6 +44,13 @@ describe('night equipment and menu', () => {
     expect(send(s, { type: 'SET_MENU', dishIds: ['toast'] }).accepted).toBe(true);
     expect(readSnapshot(createSnapshot(s, 1))).toMatchObject({ ok: true, snapshot: { state: { menu: ['toast'] } } });
   });
+  it('takes a crossed-out dish off the menu without breaking the save', () => {
+    const s = createGameState(1);
+    Object.assign(s, { phase: 'night', items: ['chalkboard'], stopList: ['tea', 'toast'] });
+    expect(send(s, { type: 'SET_MENU', dishIds: ['tea', 'fried-eggs'] }).accepted).toBe(true);
+    expect(s.stopList).toEqual(['tea']);
+    expect(readSnapshot(createSnapshot(s, 1)).ok).toBe(true);
+  });
   it('validates equipment content', () => {
     expect(validateItems(items)).toEqual([]);
     expect(validateItems([items[0]!, items[0]!, { id: '', name: '', priceMinor: -1 }])).toHaveLength(2);

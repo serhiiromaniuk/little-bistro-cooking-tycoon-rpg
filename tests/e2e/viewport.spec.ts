@@ -22,7 +22,8 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         const r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
       }));
-      expect(boxes).toHaveLength(6);
+      // Two portraits, «Огляд», «Відкрити», «Пауза», «Назад» and the diagnostics.
+      expect(boxes).toHaveLength(7);
       for (const box of boxes) {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -203,7 +204,7 @@ for (const side of ['left', 'right'] as const) {
     await expect(page.getByRole('button', { name: /Викинути/ })).toHaveCount(1);
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
-    await expect(page.locator('.order-message')).toHaveText('Страву викинуто');
+    await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
     await expectHudClear(page, side, 13);
   });
 }

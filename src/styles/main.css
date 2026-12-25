@@ -56,6 +56,8 @@ button:disabled { opacity: .6; cursor: default; }
 
 /* Messages sit between the day and the buttons at the top, where they block no tap. */
 .toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 13rem); right: calc(var(--safe-right) + 11.5rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+/* In the morning «Відкрити» takes that place, so they go below it. */
+.hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4rem); }
 .switch-prompt { padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 .order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
 .order-message { border-color: #d6f3c8; }
@@ -75,7 +77,6 @@ button:disabled { opacity: .6; cursor: default; }
 .dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: min(72vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 4rem)); overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
 
-/* The evening and the night cover the room and its HUD, under the pause and «Назад». */
 .pause-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126b3; color: #fffaf0; touch-action: none; }
 .pause-overlay h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
 .pause-overlay p { max-width: 26rem; margin: 0; padding: 0 1rem; text-align: center; }
@@ -103,6 +104,7 @@ button:disabled { opacity: .6; cursor: default; }
 
 .hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .65rem; background: transparent; border: 0; padding: .15rem; }
 
+/* The evening and the night cover the room and its HUD, under the pause and «Назад». */
 .strategy-screen { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; background: #172126; color: #fffaf0; padding: calc(var(--safe-top) + .75rem) calc(var(--safe-right) + 1rem) calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem); }
 .strategy-content { max-width: 56rem; margin: 0 auto; padding-right: 5.5rem; }
 /* «Назад» keeps to the corner, in that gutter, so rows that scroll up never pass under it. */
@@ -115,8 +117,6 @@ button:disabled { opacity: .6; cursor: default; }
 .report-grid dl > div { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }
 .report-grid dd { margin: 0; text-align: right; }
 .report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
-.night-content { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.night-content h2 { margin: 0; }
 .night-content { display: block; text-align: left; max-width: 44rem; }
 .night-content h2 { margin: 0 10rem .3rem 0; }
 .night-content p { margin: .4rem 0; }

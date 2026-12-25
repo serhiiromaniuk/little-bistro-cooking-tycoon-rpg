@@ -22,6 +22,7 @@ async function held(page: Page) {
 }
 
 async function doubleTap(page: Page, name: string) {
+  await button(page, name).scrollIntoViewIfNeeded();
   const box = (await button(page, name).boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.touchscreen.tap(x, y);

@@ -23,5 +23,7 @@ export function setMenu(state: GameState, dishIds: string[]): ItemEvent[] | Item
   if (dishIds.some(id => !dishes.some(dish => dish.id === id))) return 'unknown-dish';
   if (new Set(dishIds).size !== dishIds.length) return 'duplicate-dish';
   state.menu = [...dishIds];
+  // The board hangs until the morning, but it lists only dishes on the menu.
+  state.stopList = state.stopList.filter(id => dishIds.includes(id));
   return [{ type: 'MENU_SET', dishIds: [...dishIds] }];
 }
