@@ -17,6 +17,7 @@ export function createCheckpoints(state: GameState, writer: CheckpointWriter, fa
   }
   return {
     changed() { dirty = true; },
+    save() { request(); },
     tick() {
       dirty = true;
       activeTicks += 1;

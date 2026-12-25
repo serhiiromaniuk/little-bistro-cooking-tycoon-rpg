@@ -1,3 +1,4 @@
+import { operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
@@ -20,19 +21,24 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const pause = createPauseController();
   // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
   if (options.restored) addPauseReason(pause, 'restored');
-  const driver = createFrameDriver(state, pause, () => canAdvance(state), () => checkpoints?.tick());
+  const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
+    checkpoints?.tick();
+    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED')) checkpoints?.save();
+  });
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
   let announced = isPaused(pause);
   let announcedFailure = false;
   // The zone of the last overview tap that needs another hero; a hint only, never saved.
   let foreignZone: ZoneId | null = null;
+  let rejection: string | null = null;
+  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? 'chopping' : 'idle'}`).join(',');
+  let announcedStatus = status();
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
-  let announcedWalking = walking();
-  const announceWalking = () => {
-    const next = walking();
-    if (next !== announcedWalking) {
-      announcedWalking = next;
+  const announceStatus = () => {
+    const next = status();
+    if (next !== announcedStatus) {
+      announcedStatus = next;
       for (const listener of listeners) listener();
     }
   };
@@ -75,17 +81,26 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const send = (command: Command) => {
     if (left) return;
     const result = dispatch(state, pause, command);
+    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
+    const oldRejection = rejection;
+    if (order) rejection = result.accepted ? null : ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    let notify = oldRejection !== rejection;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
-      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) for (const listener of listeners) listener();
+      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
-    announceWalking();
+    const nextStatus = status();
+    if (nextStatus !== announcedStatus) { announcedStatus = nextStatus; notify = true; }
+    if (notify) for (const listener of listeners) listener();
     announce();
   };
   return {
     activeHero: () => state.activeCharacterId,
     walking,
+    status,
+    rejection: () => rejection,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
@@ -100,7 +115,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const foreign = state.view === 'overview' && targetId !== 'pass' && zone !== undefined && zone !== focusedZone(state)
         && state.characters.some((hero) => heroZone(hero) === zone);
       setPrompt(foreign ? zone : null);
-      if (!foreign) send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
+      if (!foreign) {
+        const operation = operations.find(({ stationId }) => stationId === targetId);
+        if (operation) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id });
+        else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
+      }
     },
     switchPrompt: () => foreignZone,
     heroes: () => state.characters.map(({ id, cell, walk, task }) => {
@@ -153,7 +172,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       driver.frame(now);
-      announceWalking();
+      announceStatus();
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }

@@ -3,6 +3,7 @@
 import { isTimedPhase, step, TICK_MS } from '../core/clock.ts';
 import { addPauseReason, isPaused, type PauseController } from '../core/pause.ts';
 import type { GameState } from '../core/state.ts';
+import type { TaskEvent } from '../core/tasks.ts';
 
 export const MAX_FRAME_MS = 250;
 export const MAX_STEPS_PER_FRAME = 3;
@@ -23,7 +24,7 @@ export interface FrameDriver {
   fraction(): number;
 }
 
-export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: () => void = () => {}): FrameDriver {
+export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: (events: TaskEvent[]) => void = () => {}): FrameDriver {
   let previous: number | undefined;
   let accumulator = 0;
 
@@ -50,10 +51,12 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
     }
     accumulator += Math.min(delta, MAX_FRAME_MS);
     let steps = 0;
-    while (steps < MAX_STEPS_PER_FRAME && accumulator >= TICK_MS - EPSILON_MS && canStep() && step(state, pause)) {
+    while (steps < MAX_STEPS_PER_FRAME && accumulator >= TICK_MS - EPSILON_MS && canStep()) {
+      const events: TaskEvent[] = [];
+      if (!step(state, pause, events)) break;
       accumulator -= TICK_MS;
       steps += 1;
-      onStep();
+      onStep(events);
     }
     if (!canStep()) reset();
     return steps;

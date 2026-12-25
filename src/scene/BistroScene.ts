@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { findOperation } from '../content/operations';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
@@ -13,6 +14,7 @@ export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
   private actors: Target[] = [];
   private outline!: Phaser.GameObjects.Graphics;
+  private progress!: Phaser.GameObjects.Graphics;
   private selected: Target | undefined;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
@@ -56,6 +58,7 @@ export class BistroScene extends Phaser.Scene {
     }
     this.sortDepth();
     this.outline = this.add.graphics().setDepth(100000);
+    this.progress = this.add.graphics().setDepth(100001);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.session.paused()) return;
       // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
@@ -190,6 +193,16 @@ export class BistroScene extends Phaser.Scene {
     this.updateCamera(delta);
     if (this.session.paused()) return;
     const heroes = this.session.heroes();
+    this.progress.clear();
+    for (const hero of heroes) {
+      if (hero.task?.stage !== 'working') continue;
+      const operation = findOperation(hero.task.operationId);
+      const station = this.targets.find(({ id }) => id === operation?.stationId);
+      if (!station || !operation) continue;
+      const x = station.image.x - 25, y = station.image.y - station.image.height - 12;
+      this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
+      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / operation.work, 6, 2);
+    }
     let moved = false;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);

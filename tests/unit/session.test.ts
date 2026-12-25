@@ -166,3 +166,47 @@ test('overview and portrait taps tell subscribers, and pause ignores them', () =
   session.toggleOverview();
   expect(session.overview()).toBe(false);
 });
+
+test('chop assignment, handoff and passive completion publish each status once and save task changes', () => {
+  const saves: ReturnType<typeof createGameState>[] = [];
+  const writer = {
+    autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state)); return Promise.resolve(); },
+    drain: () => Promise.resolve(),
+  } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { writer });
+  const statuses: string[] = [];
+  session.subscribe(() => statuses.push(session.status()));
+  session.frame(0);
+  session.walkTo('cutting-board');
+  expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'chop', stage: 'walking' });
+  expect(saves.at(-1)!.characters[0]!.task?.stage).toBe('walking');
+  let now = 0;
+  while (session.heroes()[0]!.task?.stage === 'walking') session.frame(now += 100);
+  expect(session.heroes()[0]!.task?.mode).toBe('manual');
+  expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('manual');
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
+  expect(hud).toContain('Нарізає');
+  session.selectHero('hero-2');
+  expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('passive');
+  session.walkTo('table-2');
+  for (let i = 0; i < 80; i++) session.frame(now += 100);
+  expect(session.heroes()[0]!.task).toBeNull();
+  expect(saves.at(-1)!.characters[0]!.task).toBeNull();
+  expect(statuses.filter((s, i) => i === 0 || s !== statuses[i - 1])).toEqual([
+    'hero-1:walking,hero-2:idle', 'hero-1:chopping,hero-2:idle',
+    'hero-1:chopping,hero-2:walking', 'hero-1:chopping,hero-2:idle', 'hero-1:idle,hero-2:idle',
+  ]);
+  expect(statuses.filter(s => s === 'hero-1:walking,hero-2:idle')).toHaveLength(1);
+  expect(statuses.filter(s => s === 'hero-1:idle,hero-2:idle')).toHaveLength(1);
+});
+
+test('rejected orders explain the reason until the next accepted order', () => {
+  const session = createSession(() => {});
+  session.walkTo('cutting-board');
+  session.selectHero('hero-2');
+  session.walkTo('cutting-board');
+  expect(session.rejection()).toBe('Станція зайнята');
+  session.walkTo('table-2');
+  expect(session.rejection()).toBeNull();
+  expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
+});
