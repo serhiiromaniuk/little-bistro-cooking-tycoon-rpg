@@ -48,13 +48,13 @@ next_agent() { # whoever did not finish the last recorded main turn; Claude star
 # the controller. The 5-hour limit does not count while the week is used up faster than it passes,
 # because then nothing is lost at its reset.
 spare() {
-  "${USAGE:-loop/usage.sh}" "$1" | awk -v now="$EPOCHSECONDS" -v most="$([[ $1 == claude ]] && echo 3 || echo 2)" '
+  "${USAGE:-loop/usage.sh}" "$1" | awk -v now="$EPOCHSECONDS" '
     { left = ($3 - now) / 60 }
     left <= 0 { next }
     $2 >= 80 { full = 1 }
     $1 <= 1440 { used = $2; if (left <= 120) soon = 1; next }
     { if (left <= 180) week = 1; else if ($2 > 100 * (1 - left / $1)) ahead = 1 }
-    END { print full || !(week || (soon && !ahead)) ? 0 : used < 50 ? most : 1 }'
+    END { print full || !(week || (soon && !ahead)) ? 0 : 1 }'
 }
 usage() {
   local a
@@ -131,9 +131,9 @@ push_main() {
   { git push -q && git push -q origin 'refs/notes/loop*:refs/notes/loop*'; } 9>&- || echo ">> push failed; commits stay local until the next push" >&2
 }
 
-# Extra turns, at most three at once. Each has a lane such as claude-1 with its own clone and ports.
+# Extra turns, at most one per agent. Each has a lane such as claude-1 with its own clone and ports.
 lanes="${LANES:-${XDG_CACHE_HOME:-$HOME/.cache}/little-bistro-lanes}"
-declare -A x_pid=() x_slice=() x_base=() refused=() port=([claude-1]=4327 [claude-2]=4337 [claude-3]=4367 [codex-1]=4347 [codex-2]=4357)
+declare -A x_pid=() x_slice=() x_base=() refused=() port=([claude-1]=4327 [codex-1]=4347)
 open_slices() { # open slices that no extra turn is building
   local l a
   while IFS= read -r l; do
@@ -239,10 +239,7 @@ for ((i = 1; i <= turns && !stop; i++)); do
     for a in claude codex; do
       # Reading the limits is not free, so ask only when there is something to build.
       open_slices | grep -vxF -- "$slice" | grep -F '] (free) ' >/dev/null && ((limited[$a] <= EPOCHSECONDS)) || continue
-      n="$(spare "$a")"
-      for ((k = 1; k <= n; k++)); do
-        ((${#x_pid[@]} >= 3)) || [[ -n ${x_pid[$a-$k]:-} ]] || start_extra "$a-$k" "$slice"
-      done
+      [[ -n ${x_pid[$a-1]:-} || $(spare "$a") != 1 ]] || start_extra "$a-1" "$slice"
     done
   fi
   : >"$base.final"
