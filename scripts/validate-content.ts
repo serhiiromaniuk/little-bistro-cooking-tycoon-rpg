@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { dishes, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
 
@@ -66,12 +67,28 @@ export function validateOperations(list: readonly Operation[], layout: Layout): 
   return errors;
 }
 
+export function validateDishes(list: readonly Dish[]): string[] {
+  const errors: string[] = [];
+  // The stove takes the first dish, so there has to be one.
+  if (list.length === 0) errors.push('dishes: none');
+  const ids = new Set<string>();
+  for (const dish of list) {
+    const { id } = dish;
+    if (ids.has(id)) errors.push(`${id}: duplicate ID`);
+    ids.add(id);
+    for (const field of ['heatingTicks', 'readyTicks', 'overcookingTicks'] as const) {
+      if (!Number.isInteger(dish[field]) || dish[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
+    }
+  }
+  return errors;
+}
+
 if (import.meta.main) {
-  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout)];
+  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}.`);
   }
 }

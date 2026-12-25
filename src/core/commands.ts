@@ -1,5 +1,6 @@
 import { findOperation } from '../content/operations.ts';
 import { canAdvance } from './clock.ts';
+import { heatOf, STOVE_ID, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -25,7 +26,8 @@ export type DomainEvent =
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | TaskEvent;
+  | TaskEvent
+  | HeatEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -37,7 +39,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection;
+  | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | HeatRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -74,6 +76,10 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (!canAdvance(state)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
+      // The walk to the stove is the tap on it. Nothing can be done to a dish still heating.
+      const usesStove = command.targetId === STOVE_ID;
+      const pan = state.stations.stove;
+      if (usesStove && pan && heatOf(pan, state.tick).stage === 'heating') return rejected('not-ready');
       const changed = orderWalk(state, character, command.targetId);
       if (typeof changed === 'string') return { accepted: false, reason: changed, changed: false, events: [] };
       const events: DomainEvent[] = changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [];
@@ -83,6 +89,8 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
         character.task = null;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
+      // A hero already standing at the stove has arrived; otherwise the step that arrives acts.
+      if (usesStove && !character.walk) events.push(...useStove(state, character));
       return accepted(events);
     }
     case 'CANCEL_WALK': {

@@ -1,11 +1,12 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
+import { findDish } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
-import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type TaskState, type View, type Walk } from '../core/state.ts';
+import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 4;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 5;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -137,11 +138,22 @@ function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | n
   return new Set(targets).size === targets.length ? heroes : null;
 }
 
+/** The pan went on at a tick already played, and what is in it is a known dish. */
+function readStations(value: unknown, tick: number): Stations | null {
+  if (!isRecord(value, ['stove'])) return null;
+  if (value.stove === null) return { stove: null };
+  if (!isRecord(value.stove, ['dishId', 'startTick'])) return null;
+  const { dishId, startTick } = value.stove;
+  const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
+  return dish && isInteger(startTick, 0, tick) ? { stove: { dishId: dish.id, startTick } } : null;
+}
+
 /** Returns a new current GameState built from valid data of a known schema version, or null. */
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
-  // Versions 1 and 2 had no view choice, so they open focused.
-  if (!isRecord(value, schemaVersion < 3 ? keys : [...keys, 'view'])) return null;
+  // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const)];
+  if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
   if (!isView(view)) return null;
@@ -152,6 +164,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!heroes || !isHeroId(activeCharacterId)) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
+  const stations = schemaVersion < 5 ? { stove: null } : readStations(value.stations, tick);
+  if (!stations) return null;
   return {
     seed,
     rngState,
@@ -162,6 +176,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     activeCharacterId,
     view,
     characters: heroes,
+    stations,
   };
 }
 

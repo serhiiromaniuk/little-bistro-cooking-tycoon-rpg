@@ -27,6 +27,7 @@ describe('new game state', () => {
         { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null },
         { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null },
       ],
+      stations: { stove: null },
     });
   });
 });

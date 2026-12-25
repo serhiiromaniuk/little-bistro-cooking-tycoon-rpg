@@ -178,3 +178,63 @@ describe('view choice', () => {
     expect(zones.at(-1)).toBe('dining');
   });
 });
+
+describe('stove orders', () => {
+  const tap = (characterId: string): Command => ({ type: 'WALK', characterId, targetId: 'stove' });
+
+  /** hero-1 stands at the stove with eggs that have just gone on. */
+  function cooking() {
+    const state = createGameState(0);
+    const pause = createPauseController();
+    dispatch(state, pause, tap('hero-1'));
+    while (state.characters[0]!.walk) step(state, pause);
+    return { state, pause };
+  }
+
+  it('rejects a tap on a dish still heating and changes nothing, from either hero', () => {
+    const { state, pause } = cooking();
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    const before = structuredClone(state);
+
+    for (const characterId of ['hero-1', 'hero-2']) {
+      expect(dispatch(state, pause, tap(characterId))).toEqual({ accepted: false, reason: 'not-ready', changed: false, events: [] });
+    }
+    expect(state).toEqual(before);
+  });
+
+  it('acts at once for a hero already standing at the stove', () => {
+    const { state, pause } = cooking();
+    state.tick += 120;
+
+    expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_TAKEN', characterId: 'hero-1', dishId: 'fried-eggs', doneness: 100 }]);
+    expect(state.stations.stove).toBeNull();
+    expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_LOADED', characterId: 'hero-1', dishId: 'fried-eggs' }]);
+    expect(state.stations.stove).toEqual({ dishId: 'fried-eggs', startTick: state.tick });
+  });
+
+  it('acts at once when the tap takes back a walk not yet begun', () => {
+    const { state, pause } = cooking();
+    state.tick += 120;
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'fridge' });
+
+    expect(dispatch(state, pause, tap('hero-1')).events).toEqual([
+      { type: 'WALK_ORDERED', characterId: 'hero-1', targetId: 'stove' },
+      { type: 'DISH_TAKEN', characterId: 'hero-1', dishId: 'fried-eggs', doneness: 100 },
+    ]);
+  });
+
+  it('does not use the stove while paused, in a frozen phase or on a cancelled walk', () => {
+    const state = createGameState(0);
+    const pause = createPauseController();
+    dispatch(state, pause, tap('hero-1'));
+    step(state, pause);
+    dispatch(state, pause, { type: 'PAUSE' });
+    expect(dispatch(state, pause, tap('hero-2'))).toMatchObject({ reason: 'paused' });
+    dispatch(state, pause, { type: 'RESUME' });
+    dispatch(state, pause, { type: 'CANCEL_WALK', characterId: 'hero-1' });
+    for (let i = 0; i < 20; i += 1) step(state, pause);
+    state.phase = 'evening';
+    expect(dispatch(state, pause, tap('hero-1'))).toMatchObject({ reason: 'wrong-phase' });
+    expect(state.stations.stove).toBeNull();
+  });
+});

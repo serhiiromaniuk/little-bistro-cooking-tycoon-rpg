@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { validateLayout, validateOperations } from '../../scripts/validate-content';
+import { validateDishes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
 import { operations, type Operation } from '../../src/content/operations';
 
@@ -67,5 +68,27 @@ describe('operation validator', () => {
 
   it('rejects a repeated ID', () => {
     expect(validateOperations([chop, chop], startLayout)).toEqual(['chop: duplicate ID']);
+  });
+});
+
+describe('dish validator', () => {
+  const eggs = dishes[0]!;
+
+  it('passes the content, with the GDD §5 windows of fried eggs', () => {
+    expect(validateDishes(dishes)).toEqual([]);
+    expect(eggs).toEqual({ id: 'fried-eggs', heatingTicks: 120, readyTicks: 80, overcookingTicks: 80 });
+  });
+
+  it.each<[string, Partial<Dish>, string]>([
+    ['no heating', { heatingTicks: 0 }, 'fried-eggs: heatingTicks must be a positive integer'],
+    ['a fractional window', { readyTicks: 1.5 }, 'fried-eggs: readyTicks must be a positive integer'],
+    ['a negative window', { overcookingTicks: -1 }, 'fried-eggs: overcookingTicks must be a positive integer'],
+  ])('rejects %s', (_rule, change, message) => {
+    expect(validateDishes([{ ...eggs, ...change }])).toEqual([message]);
+  });
+
+  it('rejects a repeated ID and an empty list', () => {
+    expect(validateDishes([eggs, eggs])).toEqual(['fried-eggs: duplicate ID']);
+    expect(validateDishes([])).toEqual(['dishes: none']);
   });
 });

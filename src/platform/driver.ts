@@ -1,9 +1,8 @@
 // Foreground frame driver (TR §3.2). Turns monotonic frame timestamps into core steps.
 // It owns no loop and reads no clock: the caller passes performance.now() from its existing frame loop.
-import { isTimedPhase, step, TICK_MS } from '../core/clock.ts';
+import { isTimedPhase, step, TICK_MS, type StepEvent } from '../core/clock.ts';
 import { addPauseReason, isPaused, type PauseController } from '../core/pause.ts';
 import type { GameState } from '../core/state.ts';
-import type { TaskEvent } from '../core/tasks.ts';
 
 export const MAX_FRAME_MS = 250;
 export const MAX_STEPS_PER_FRAME = 3;
@@ -24,7 +23,7 @@ export interface FrameDriver {
   fraction(): number;
 }
 
-export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: (events: TaskEvent[]) => void = () => {}): FrameDriver {
+export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: (events: StepEvent[]) => void = () => {}): FrameDriver {
   let previous: number | undefined;
   let accumulator = 0;
 
@@ -52,7 +51,7 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
     accumulator += Math.min(delta, MAX_FRAME_MS);
     let steps = 0;
     while (steps < MAX_STEPS_PER_FRAME && accumulator >= TICK_MS - EPSILON_MS && canStep()) {
-      const events: TaskEvent[] = [];
+      const events: StepEvent[] = [];
       if (!step(state, pause, events)) break;
       accumulator -= TICK_MS;
       steps += 1;

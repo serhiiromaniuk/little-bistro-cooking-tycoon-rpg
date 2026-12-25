@@ -76,7 +76,8 @@ export function followFocus(state: GameState): TaskEvent[] {
 }
 
 /** Runs after the walks of a tick. Work starts on the tick after arrival. */
-export function advanceTasks(state: GameState, events: TaskEvent[]): void {
+export function advanceTasks(state: GameState): TaskEvent[] {
+  const events: TaskEvent[] = [];
   for (const character of state.characters) {
     const { task } = character;
     if (!task) continue;
@@ -94,4 +95,5 @@ export function advanceTasks(state: GameState, events: TaskEvent[]): void {
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
   }
+  return events;
 }

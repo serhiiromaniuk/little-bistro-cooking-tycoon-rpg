@@ -1,4 +1,5 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { STOVE_ID, useStove, type HeatEvent } from './heat.ts';
 import { advanceWalks } from './movement.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, type TaskEvent } from './tasks.ts';
@@ -9,6 +10,9 @@ export const GAME_SECONDS_PER_TICK = 3;
 export const TICKS_PER_GAME_MINUTE = 20;
 export const MORNING_TICKS = 600;
 export const SERVICE_TICKS = 6000;
+
+/** What can happen during a tick. */
+export type StepEvent = TaskEvent | HeatEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 
@@ -39,7 +43,7 @@ export function canAdvance(state: GameState): boolean {
  * Advances one tick in a timed phase unless paused. Evening and night stay frozen.
  * What happened during the tick is added to `events`.
  */
-export function step(state: GameState, pause: PauseController, events: TaskEvent[] = []): boolean {
+export function step(state: GameState, pause: PauseController, events: StepEvent[] = []): boolean {
   if (isPaused(pause) || !canAdvance(state)) return false;
   // Older saves may have stopped at the former morning boundary.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
@@ -47,8 +51,11 @@ export function step(state: GameState, pause: PauseController, events: TaskEvent
     state.phase = 'service';
   }
   state.tick += 1;
+  const cooks = state.characters.filter(({ walk }) => walk?.targetId === STOVE_ID);
   advanceWalks(state);
-  advanceTasks(state, events);
+  // Whoever arrived at the stove uses it, so the result is judged at this tick.
+  for (const cook of cooks) if (!cook.walk) events.push(...useStove(state, cook));
+  events.push(...advanceTasks(state));
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
     state.phaseStartTick = state.tick;
     state.phase = 'service';

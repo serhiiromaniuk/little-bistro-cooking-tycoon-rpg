@@ -69,11 +69,11 @@ describe('tick-based walks', () => {
 
   it('accepts but changes nothing when the hero already stands at the target', () => {
     const { walk, run, state } = game();
-    walk('hero-1', 'stove');
-    run(TICKS_PER_CELL * 3);
+    walk('hero-1', 'cutting-board');
+    run(TICKS_PER_CELL * 2);
     const before = structuredClone(state);
 
-    expect(walk('hero-1', 'stove')).toEqual({ accepted: true, changed: false, events: [] });
+    expect(walk('hero-1', 'cutting-board')).toEqual({ accepted: true, changed: false, events: [] });
     expect(state).toStrictEqual(before);
   });
 
@@ -108,14 +108,14 @@ describe('tick-based walks', () => {
 describe('target reservations (Q06)', () => {
   it('rejects a second claimant until the owner arrives', () => {
     const { state, hero, walk, run } = game();
-    walk('hero-1', 'stove');
-    expectRejected(state, () => walk('hero-2', 'stove'), 'target-reserved');
-    run(TICKS_PER_CELL * 3 - 1);
-    expectRejected(state, () => walk('hero-2', 'stove'), 'target-reserved');
+    walk('hero-1', 'cutting-board');
+    expectRejected(state, () => walk('hero-2', 'cutting-board'), 'target-reserved');
+    run(TICKS_PER_CELL * 2 - 1);
+    expectRejected(state, () => walk('hero-2', 'cutting-board'), 'target-reserved');
 
     run(1);
-    expect(walk('hero-2', 'stove').accepted).toBe(true);
-    expect(hero('hero-2').walk!.targetId).toBe('stove');
+    expect(walk('hero-2', 'cutting-board').accepted).toBe(true);
+    expect(hero('hero-2').walk!.targetId).toBe('cutting-board');
   });
 
   it('rejects a duplicate tap, in the same tick and later', () => {

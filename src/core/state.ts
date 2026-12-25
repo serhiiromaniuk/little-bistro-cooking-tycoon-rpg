@@ -40,6 +40,18 @@ export interface CharacterState {
   task: TaskState | null;
 }
 
+/** What is cooking. Its stage is derived from ticks and never stored. */
+export interface Pan {
+  /** Dish in the content. */
+  dishId: string;
+  /** Tick at which it went on. */
+  startTick: number;
+}
+
+export interface Stations {
+  stove: Pan | null;
+}
+
 export interface GameState {
   /** Seed the run started from. */
   seed: number;
@@ -53,6 +65,7 @@ export interface GameState {
   activeCharacterId: HeroId;
   view: View;
   characters: CharacterState[];
+  stations: Stations;
 }
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
@@ -74,6 +87,7 @@ export function createGameState(seed: number): GameState {
     activeCharacterId: 'hero-1',
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null })),
+    stations: { stove: null },
   };
 }
 
