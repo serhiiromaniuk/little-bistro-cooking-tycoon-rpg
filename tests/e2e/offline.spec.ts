@@ -1,7 +1,9 @@
 // The production build without a network (T21, Q22) and its update (Q23). Each test has a server
 // of its own over `dist/`, which it can stop for good, make lose a file or hand a newer build.
 import { cp, readdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { createServer, type RequestListener } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
@@ -22,12 +24,21 @@ const types: Record<string, string> = {
 
 type Site = { url: string; publish: (directory: string) => void; lose: (path: RegExp | null) => void; stop: () => Promise<void> };
 
+/** A throwaway loopback certificate for the production HTTPS fixture. Never written to disk. */
+function httpsServer(serve: RequestListener) {
+  const pem = execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
+    '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1', '-days', '1', '-keyout', '-', '-out', '-',
+  ], { stdio: ['ignore', 'pipe', 'ignore'] });
+  return createHttpsServer({ cert: pem, key: pem }, serve);
+}
+
 /** `site` and its address, for the strict `test` and for the one that expects console errors. */
 const withSite = [{
-  site: async ({}: object, use: (site: Site) => Promise<void>) => {
+  site: async ({ browserName, ignoreHTTPSErrors }: { browserName: string; ignoreHTTPSErrors: boolean }, use: (site: Site) => Promise<void>) => {
     let lost: RegExp | null = null;
     let root = dist;
-    const server = createServer((request, response) => {
+    const serve: RequestListener = (request, response) => {
       const path = new URL(request.url!, 'http://site').pathname;
       const file = path === '/' ? 'index.html' : path.slice(1);
       if (lost?.test(path)) return void response.writeHead(503).end();
@@ -35,14 +46,18 @@ const withSite = [{
         // No HTTP cache: whatever still loads without the server comes from the worker.
         response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
       }, () => response.writeHead(404).end());
-    });
+    };
+    // Chromium refuses a worker script with a self-signed certificate even when the page accepts it.
+    const secure = browserName === 'webkit' && ignoreHTTPSErrors;
+    const server = secure ? httpsServer(serve) : createServer(serve);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const stop = () => new Promise<void>((resolve) => {
       if (!server.listening) return resolve();
       server.close(() => resolve());
       server.closeAllConnections();
     });
-    await use({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, publish: (directory) => { root = directory; }, lose: (path) => { lost = path; }, stop });
+    const protocol = secure ? 'https' : 'http';
+    await use({ url: `${protocol}://127.0.0.1:${(server.address() as AddressInfo).port}`, publish: (directory) => { root = directory; }, lose: (path) => { lost = path; }, stop });
     await stop();
   },
   baseURL: async ({ site }: { site: Site }, use: (url: string) => Promise<void>) => use(site.url),
@@ -51,7 +66,7 @@ const test = strict.extend<{ site: Site }>(...withSite);
 // The lost files are console errors by design.
 const cutShort = raw.extend<{ site: Site }>(...withSite);
 
-test.use({ serviceWorkers: 'allow' });
+test.use({ serviceWorkers: 'allow', ignoreHTTPSErrors: true });
 cutShort.use({ serviceWorkers: 'allow' });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -61,13 +76,13 @@ const canvas = (page: Page) => page.locator('.game-area canvas');
 /** No fullscreen, as on an iPhone, so every run shows the same screens. */
 const noFullscreen = (page: Page) => page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
 
-test('the game opens, continues and starts anew with its server stopped', async ({ page, site }) => {
+test('the game opens, continues and starts anew with its server stopped', async ({ page, site, request }) => {
   await noFullscreen(page);
   await page.goto('/');
   await ready(page);
   await page.screenshot({ path: test.info().outputPath('title-ready.png') });
   await site.stop();
-  await expect(fetch(site.url)).rejects.toThrow();
+  await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
 
   // Still the first page: the chunk with the scene was not asked for until now.
   await button(page, 'Грати').tap();
@@ -174,7 +189,7 @@ function lastMinutes() {
   return state;
 }
 
-test('a newer build waits for the evening, then comes with the same save', async ({ page, context, site }) => {
+test('a newer build waits for the evening, then comes with the same save', async ({ page, context, site, request }) => {
   test.setTimeout(90_000);
   await noFullscreen(page);
   // A full disk, on demand: the primary slot cannot be written.
@@ -245,7 +260,7 @@ test('a newer build waits for the evening, then comes with the same save', async
   await expect(offer(page)).toBeVisible({ timeout: 20_000 });
 
   // The other tab still runs the old build, whose scene only the old cache has by now.
-  expect((await fetch(new URL(build.oldScene, site.url))).status).toBe(404);
+  expect((await request.get(new URL(build.oldScene, site.url).href)).status()).toBe(404);
   await expect(newBuild(other)).toHaveCount(0);
   await button(other, 'Продовжити').tap();
   await expect(canvas(other)).toBeVisible();

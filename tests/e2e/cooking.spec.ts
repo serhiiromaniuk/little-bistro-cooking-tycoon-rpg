@@ -31,29 +31,8 @@ async function hideAndReturn(page: Page) {
   return tick;
 }
 
-test('eggs put on by hero 1 alert while hero 2 is shown, and a hidden page freezes the stage', async ({ page }) => {
-  await loadEggs(page);
-  await button(page, /^Міра,/).tap();
-  await expect(notice(page)).toHaveCount(0);
-  await expect(notice(page).locator('summary')).toContainText('Увага · 1', { timeout: 15_000 });
-  await notice(page).locator('summary').tap();
-  await expect(notice(page).getByText('Яєчня готова: зніми з плити')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('stove-notice.png') });
-
-  await button(page, /^Лев,/).tap();
-  await expect(notice(page)).toHaveCount(0);
-  await button(page, 'Огляд').tap();
-  await expect(notice(page)).toHaveCount(0);
-  await button(page, /^Міра,/).tap();
-  await expect(notice(page)).toHaveCount(1);
-
-  await hideAndReturn(page);
-  await expect(notice(page).locator('summary')).toContainText('Увага · 1');
-  await button(page, 'Продовжити').tap();
-  await expect(notice(page).locator('summary')).toContainText('Терміново · 1', { timeout: 12_000 });
-});
-
-test('a reload mid-heating returns the same pan paused, and it still alerts on time', async ({ page }) => {
+test('a mid-heating reload keeps the pan, and the offscreen alert freezes while hidden', async ({ page }) => {
+  test.setTimeout(60_000);
   await loadEggs(page);
   const tick = await hideAndReturn(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(tick);
@@ -73,8 +52,24 @@ test('a reload mid-heating returns the same pan paused, and it still alerts on t
   await tapStove(page);
   await expect(page.getByText('Яєчня ще готується')).toBeVisible();
   await button(page, /^Міра,/).tap();
+  await expect(notice(page)).toHaveCount(0);
   await expect(notice(page).locator('summary')).toContainText('Увага · 1', { timeout: 15_000 });
   const ready = (await session(page)).tick - pan.startTick;
   expect(ready).toBeGreaterThanOrEqual(120);
   expect(ready).toBeLessThan(200);
+  await notice(page).locator('summary').tap();
+  await expect(notice(page).getByText('Яєчня готова: зніми з плити')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('stove-notice.png') });
+
+  await button(page, /^Лев,/).tap();
+  await expect(notice(page)).toHaveCount(0);
+  await button(page, 'Огляд').tap();
+  await expect(notice(page)).toHaveCount(0);
+  await button(page, /^Міра,/).tap();
+  await expect(notice(page)).toHaveCount(1);
+
+  await hideAndReturn(page);
+  await expect(notice(page).locator('summary')).toContainText('Увага · 1');
+  await button(page, 'Продовжити').tap();
+  await expect(notice(page).locator('summary')).toContainText('Терміново · 1', { timeout: 12_000 });
 });

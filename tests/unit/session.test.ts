@@ -1109,6 +1109,7 @@ test('the book explains its lock and shows only observed facts, their counts and
 
 test('a new fact announces itself once alongside the order, and survives a save', () => {
   const state = createGameState(1); state.phase = 'service'; state.skills = ['D01']; state.menu = ['tea'];
+  state.growth['hero-2'].xp = 20;
   state.activeCharacterId = 'hero-2'; state.characters[1].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, patience: 1000,
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
@@ -1116,6 +1117,7 @@ test('a new fact announces itself once alongside the order, and survives a save'
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
   session.walkTo('table-1');
+  expect(session.message()).toContain('Міра: рівень 2');
   expect(session.message()).toContain('Нове спостереження');
   expect(saves.at(-1)!.book.facts['grandma:traditional']).toEqual({ day: 1, count: 1 });
   const restored = createSession(() => {}, { state: saves.at(-1)!, restored: true });

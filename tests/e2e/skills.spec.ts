@@ -39,9 +39,8 @@ async function followCard(page: Page, { title, text }: { title: string; text: st
   await page.touchscreen.tap(point.x, point.y);
 }
 
-test('a two-day game unlocks and preserves the guest book', async ({ page }) => {
+test('the first hints lead to payment within 90 seconds, then to a purchase and the guest book', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   await button(page, 'Грати').tap();
@@ -110,6 +109,7 @@ test('a two-day game unlocks and preserves the guest book', async ({ page }) => 
   await expect(button(page, 'Куплено')).toBeVisible();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
 
+  await page.setViewportSize({ width: 667, height: 320 });
   await button(page, 'Книга').tap();
   await expect(page.locator('.book-tab')).toHaveCount(0);
   await expect(page.locator('.night-body')).toContainText('Книгу гостей відкриває');
@@ -119,6 +119,14 @@ test('a two-day game unlocks and preserves the guest book', async ({ page }) => 
   await expect(page.locator('.skill-details')).toContainText('Спершу вивчи «Точна рука»');
   await button(page, 'Закрити').tap();
   const map = page.getByRole('group', { name: 'Карта навичок' });
+  await button(page, 'Зменшити').tap();
+  const sizes = await map.locator('button').evaluateAll(nodes => nodes.map(node => {
+    const { width, height } = node.getBoundingClientRect();
+    return Math.min(width, height);
+  }));
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+  await button(page, 'Збільшити').tap();
   await button(page, 'Збільшити').tap();
   await button(page, 'Збільшити').tap();
   // Playwright's mobile WebKit cannot send wheel or swipe gestures; exercise the scroll container directly.
@@ -152,6 +160,9 @@ test('a two-day game unlocks and preserves the guest book', async ({ page }) => 
   await button(page, 'Перейти до ранку').tap();
   await expect(scene(page)).toHaveAttribute('data-scene', 'second-morning');
   await expect.poll(async () => (await saved(page))?.day).toBe(2);
+  await reloadAndContinue(page);
+  await expect(page.locator('.hud-info')).toContainText('День 2');
+  await expect(scene(page)).toHaveCount(0);
   await button(page, 'Відкрити').tap();
   await expect.poll(async () => {
     await page.evaluate(() => window.__bistro?.advanceFrames?.(100));
@@ -188,6 +199,9 @@ test('a two-day game unlocks and preserves the guest book', async ({ page }) => 
   await button(page, 'До ночі').tap();
   await button(page, 'Книга').tap();
   await expect(page.locator('.book-tab')).toContainText('день 2');
+  const section = page.locator('.book-tab section').filter({ hasText: guest.type === 'student' ? 'Студент' : 'Бабуся' });
+  await expect(section).toContainText('Обслужено: 1');
+  await expect(section).toContainText(guest.returnsDishes ? 'Повертає посуд до каси' : 'Залишає посуд на столі');
   await page.screenshot({ path: test.info().outputPath('book.png') });
   const bookText = await page.locator('.book-tab').innerText();
   await reloadAndContinue(page);

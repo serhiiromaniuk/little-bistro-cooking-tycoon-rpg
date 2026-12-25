@@ -64,10 +64,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     priorPhase = state.phase;
     if (phaseChanged) commitPhase();
     else if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
-    dishEvents(events);
+    const observation = dishEvents(events);
     if (!phaseChanged) {
       playScene();
-      commitMoney(events);
+      commitMoney(events, observation);
     }
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
@@ -175,7 +175,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
-      else if (event.type === 'LEVEL_UP') setMessage(levelNews(events));
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
@@ -191,11 +190,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
-    const fresh = Object.keys(state.book.facts).filter(id => !knownFacts.has(id));
-    if (fresh.length) {
+    // An order can teach a fact and earn a level before ORDER_TAKEN arrives.
+    const level = levelNews(events);
+    if (level) setMessage(level);
+    if (Object.keys(state.book.facts).some(id => !knownFacts.has(id))) {
       knownFacts = new Set(Object.keys(state.book.facts));
-      setMessage([message, 'Нове спостереження · дивись у книзі гостей'].filter(Boolean).join(' · '));
+      const observation = 'Нове спостереження · дивись у книзі гостей';
+      setMessage([message, observation].filter(Boolean).join(' · '));
+      return observation;
     }
+    return '';
   };
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
@@ -210,10 +214,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'MENU_SET', 'BOOKS_CLOSED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
-  const commitMoney = (events: readonly { type: string }[]) => {
+  const commitMoney = (events: readonly { type: string }[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
     const cash = state.cashMinor;
-    const news = levelNews(events);
+    const news = [levelNews(events), observation].filter(Boolean).join(' · ');
     if (!checkpoints) { showCash(cash, news); return; }
     void checkpoints.commit().then((committed) => {
       if (!committed || left) return;
@@ -338,7 +342,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
-      dishEvents(result.events);
+      const observation = dishEvents(result.events);
       previousStage = stoveStage();
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
@@ -360,7 +364,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         } else {
           // A hero already at the desk is paid by the tap itself.
           playScene();
-          commitMoney(result.events);
+          commitMoney(result.events, observation);
         }
       }
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
