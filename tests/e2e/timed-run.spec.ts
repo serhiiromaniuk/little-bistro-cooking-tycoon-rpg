@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, setHidden, test } from './fixtures';
 
 async function choose(page: Page, names: string[]) {
   for (const name of names) {
@@ -16,15 +16,6 @@ async function exported(page: Page) {
   const chunks: Buffer[] = [];
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk));
   return JSON.parse(Buffer.concat(chunks).toString());
-}
-
-/** Change what the page reports, as switching apps does. */
-function setHidden(page: Page, hidden: boolean) {
-  return page.evaluate((value) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value ? 'hidden' : 'visible' });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
 }
 
 test('a short run started by taps ends with a report to export and copy', async ({ page }) => {
@@ -68,6 +59,13 @@ test('hiding the page marks the run as interrupted and leaves the gap out', asyn
   await setHidden(page, true);
   await page.waitForTimeout(1500);
   await setHidden(page, false);
+  // Returning does not resume the run, and the wait for the tap is not part of it either.
+  const resume = page.getByRole('button', { name: 'Продовжити' });
+  await expect(resume).toBeVisible();
+  const frozen = await page.evaluate(() => window.__bistro!.loopCounts!());
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__bistro!.loopCounts!())).toEqual(frozen);
+  await resume.tap();
 
   await expect(page.getByRole('alert')).toContainText('Запис перерваний', { timeout: 30_000 });
   const data = await exported(page);

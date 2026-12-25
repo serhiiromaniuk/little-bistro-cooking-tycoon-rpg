@@ -1,6 +1,6 @@
 // Pause controller (TR §4.1). Session data only: never part of GameState or a save.
 
-export type PauseReason = 'manual' | 'hidden' | 'blur' | 'portrait' | 'unexpected-gap' | 'restored';
+export type PauseReason = 'manual' | 'hidden' | 'blur' | 'portrait' | 'display-change' | 'unexpected-gap' | 'restored';
 
 export interface PauseController {
   /** Signalled reasons that have not been cleared. */
@@ -35,7 +35,7 @@ export function clearPauseReason(pause: PauseController, reason: PauseReason): b
 
 /**
  * Call only for a user action. Rejected while a blocker is active; otherwise it also
- * drops the remaining one-off reasons (manual, unexpected-gap, restored).
+ * drops the remaining one-off reasons (manual, display-change, unexpected-gap, restored).
  */
 export function resume(pause: PauseController): boolean {
   if (!pause.latched || blockers.some((reason) => pause.reasons.has(reason))) return false;

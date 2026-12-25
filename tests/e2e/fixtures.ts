@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 
 /** `test` that also fails on console errors, page errors and requests to another origin. */
 export const test = base.extend<{ cleanBrowser: void }>({
@@ -33,5 +33,14 @@ export const test = base.extend<{ cleanBrowser: void }>({
     { auto: true },
   ],
 });
+
+/** Change what the page reports, as switching apps or locking the phone does. */
+export function setHidden(page: Page, hidden: boolean) {
+  return page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value ? 'hidden' : 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
 
 export { expect };

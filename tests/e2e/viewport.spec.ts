@@ -44,18 +44,22 @@ test('starting in portrait stops draws until the first landscape resize', async 
   const before = await page.evaluate(() => window.__bistro!.loopCounts!());
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__bistro!.loopCounts!())).toEqual(before);
+  expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ tick: 0, reasons: ['portrait'] });
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.getByRole('status')).toHaveCount(0);
+  // Nothing has been played yet, so there is nothing to resume.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before.draws);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
 });
 
 test('portrait blocks taps and stops draws, then the same game handles a station tap', async ({ page }) => {
   await page.goto('/?renderer=canvas');
+  // Playwright cannot resize a fullscreen window, and leaving fullscreen is its own interruption.
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.getByRole('button', { name: 'Грати' }).tap();
-  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(12);
-  // «Грати» goes fullscreen where it can, and Playwright cannot resize a fullscreen window.
-  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+  await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('status')).toBeVisible();
   const before = await page.evaluate(() => window.__bistro!.loopCounts!());
@@ -65,6 +69,10 @@ test('portrait blocks taps and stops draws, then the same game handles a station
   expect(await page.evaluate(() => window.__bistro!.selected)).toBeNull();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.getByRole('status')).toHaveCount(0);
+  // Turning back is not a resume.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__bistro!.loopCounts!())).toEqual(before);
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before.draws);
   expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.__bistro!.targetPoint!('fridge'))).not.toBeNull();

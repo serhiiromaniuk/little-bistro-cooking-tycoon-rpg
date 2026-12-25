@@ -1,8 +1,10 @@
 import { ticksToGameMinutes } from '../core/clock';
 import { dispatch, type Command } from '../core/commands';
-import { createPauseController, isPaused } from '../core/pause';
+import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
+
+export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
 export function createSession(onMinute: (minutes: number) => void) {
   const state = createGameState(0);
@@ -12,12 +14,25 @@ export function createSession(onMinute: (minutes: number) => void) {
   let minute = 0;
   const listeners = new Set<() => void>();
   let announced = false;
-  /** Tells subscribers once per change, whether a command or a long frame gap caused it. */
+  const pauseListeners = new Set<(reason: PauseReason) => void>();
+  const known = new Set<PauseReason>();
+  /**
+   * Tells subscribers once per change, and pause listeners once per new reason,
+   * whether a command, a lifecycle signal or a long frame gap caused it.
+   */
   const announce = () => {
-    if (isPaused(pause) === announced) return;
-    announced = !announced;
-    for (const listener of listeners) listener();
+    const added = [...pause.reasons].filter((reason) => !known.has(reason));
+    known.clear();
+    for (const reason of pause.reasons) known.add(reason);
+    if (isPaused(pause) !== announced) {
+      announced = !announced;
+      for (const listener of listeners) listener();
+    }
+    for (const reason of added) for (const listener of pauseListeners) listener(reason);
   };
+  // Starting in portrait is not an interruption: there is nothing to resume yet (TR §4.1).
+  let seenLandscape = false;
+  let startingInPortrait = false;
   const send = (command: Command) => {
     if (dispatch(state, pause, command).changed) driver.reset();
     announce();
@@ -30,8 +45,28 @@ export function createSession(onMinute: (minutes: number) => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    /** The loop is about to sleep for a known reason: the time until the next frame is not played. */
-    resetClock: () => driver.reset(),
+    /** A lifecycle signal began: pauses until it is cleared and the user resumes. */
+    interrupt(reason: LifecycleReason) {
+      if (reason !== 'portrait') startingInPortrait = false;
+      else if (!seenLandscape && !isPaused(pause)) startingInPortrait = true;
+      if (addPauseReason(pause, reason)) driver.reset();
+      announce();
+    },
+    /** The matching signal ended. Only starting in portrait goes on without a user resume. */
+    clear(reason: LifecycleReason) {
+      clearPauseReason(pause, reason);
+      if (reason === 'portrait') {
+        seenLandscape = true;
+        if (startingInPortrait && pause.reasons.size === 0 && resume(pause)) driver.reset();
+        startingInPortrait = false;
+      }
+      announce();
+    },
+    /** For checkpoints (T06): called for every new pause reason, also while already paused. */
+    onPause(listener: (reason: PauseReason) => void) {
+      pauseListeners.add(listener);
+      return () => { pauseListeners.delete(listener); };
+    },
     frame(now: number) {
       driver.frame(now);
       announce();

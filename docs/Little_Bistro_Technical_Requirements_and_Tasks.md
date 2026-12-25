@@ -216,12 +216,15 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 
 ### 4.1 Pause controller
 
-Централізований набір причин `manual`, `hidden`, `blur`, `portrait`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (останні 2 за потреби).
+Централізований набір причин `manual`, `hidden`, `blur`, `portrait`, `display-change`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (останні 2 за потреби).
 
 - **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
 - **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
 - **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
-- **Reason types.** `hidden`, `blur` and `portrait` are ongoing conditions: only their matching signal clears them, and resume is rejected while any is active. `manual`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
+- **Reason types.** `hidden`, `blur` and `portrait` are ongoing conditions: only their matching signal clears them, and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
+- **Display changes.** `display-change` covers leaving or re-entering fullscreen and a flip between the two landscape sides. Turns to and from portrait are `portrait`.
+- **Startup.** The first fullscreen entry, requested by «Грати», is not an interruption. Neither is opening the game in portrait: it waits for landscape and starts without a resume, unless another reason arrived meanwhile.
+- **Checkpoint hook.** The session reports every new reason, also while already paused, so T06 can save on each interruption.
 - **Ніч.** У нічній фазі не створювати окремий таймер.
 - **Реальні переривання.** Системні діалоги, блокування телефона, вхідний дзвінок, multitasking, reload мають пройти реальну перевірку.
 - **Blur.** `blur` може не означати hidden, але тут conservative pause — явна вимога.

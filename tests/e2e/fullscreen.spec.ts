@@ -117,12 +117,35 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
   }
 }
 
-test('leaving real fullscreen leaves no overlay over the game', async ({ page, browserName }) => {
+test('entering fullscreen is part of starting; leaving it pauses until «Продовжити»', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright mobile WebKit has no Fullscreen API, like iPhone');
   await start(page, 'real', 'ok');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(3);
+  expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ paused: false, reasons: [] });
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
-  await expect(page.locator('.rotate-hint, .fullscreen-note')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+  expect(await page.evaluate(() => window.__bistro!.session!().reasons)).toEqual(['display-change']);
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.locator('.rotate-hint, .fullscreen-note, .pause-overlay')).toHaveCount(0);
+  await tapStation(page);
+});
+
+/** Both browsers: the signals alone, without a Fullscreen API. */
+test('only the first fullscreen entry is startup; every later change pauses', async ({ page }) => {
+  await start(page, 'pending', 'ok');
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(0);
+  const change = (full: boolean) => page.evaluate((full) => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full ? document.documentElement : null });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    return window.__bistro!.session!().reasons;
+  }, full);
+  expect(await change(true)).toEqual([]);
+  for (const full of [false, true]) {
+    expect(await change(full)).toEqual(['display-change']);
+    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
   await tapStation(page);
 });

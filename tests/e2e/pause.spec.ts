@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, setHidden, test } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -11,8 +11,9 @@ const world = (page: Page) => page.evaluate(() => ({
   ...window.__bistro!.loopCounts!(),
 }));
 
-async function play(page: Page, query = '?renderer=canvas') {
+async function play(page: Page, query = '?renderer=canvas', prepare?: () => Promise<unknown>) {
   await page.goto(`/${query}`);
+  await prepare?.();
   await page.getByRole('button', { name: 'Грати' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(3);
 }
@@ -23,9 +24,9 @@ async function fridgePoint(page: Page) {
 }
 
 /** Waits past the gap limit, then checks that nothing moved and no frame was drawn or even requested. */
-async function expectFrozen(page: Page) {
+async function expectFrozen(page: Page, ms = 1500) {
   const before = await world(page);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(ms);
   expect(await world(page)).toEqual(before);
   return before;
 }
@@ -117,9 +118,89 @@ test('«Пауза» before the game has loaded leaves one static frame', async 
   await resumeWithoutCatchUp(page, frozen);
 });
 
+const reasons = (page: Page) => page.evaluate(() => window.__bistro!.session!().reasons);
+const signal = (page: Page, type: 'blur' | 'focus') => page.evaluate((type) => { window.dispatchEvent(new Event(type)); }, type);
+/** `persisted` is what a trip through the back/forward cache reports. */
+const transition = (page: Page, type: 'pagehide' | 'pageshow') => page.evaluate((type) => {
+  window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+}, type);
+const turn = (page: Page, type: OrientationType) => page.evaluate((type) => {
+  if (!screen.orientation) Object.defineProperty(screen, 'orientation', { configurable: true, value: new EventTarget() });
+  Object.defineProperty(screen.orientation, 'type', { configurable: true, get: () => type });
+  screen.orientation.dispatchEvent(new Event('change'));
+}, type);
+const portrait = (page: Page) => page.setViewportSize({ width: 390, height: 844 });
+const landscape = (page: Page) => page.setViewportSize({ width: 844, height: 390 });
+
+/** Without real fullscreen, which Playwright cannot resize, and with a known landscape side. */
+const playWindowed = (page: Page, query?: string) => play(page, query, async () => {
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await turn(page, 'landscape-primary');
+});
+
+const interruptions: { name: string; reason: string; begin: (page: Page) => Promise<unknown>; end?: (page: Page) => Promise<unknown> }[] = [
+  { name: 'visibilitychange', reason: 'hidden', begin: (page) => setHidden(page, true), end: (page) => setHidden(page, false) },
+  { name: 'pagehide and pageshow', reason: 'hidden', begin: (page) => transition(page, 'pagehide'), end: (page) => transition(page, 'pageshow') },
+  { name: 'pageshow from the cache without pagehide', reason: 'hidden', begin: (page) => transition(page, 'pageshow') },
+  { name: 'window blur and focus', reason: 'blur', begin: (page) => signal(page, 'blur'), end: (page) => signal(page, 'focus') },
+  { name: 'portrait', reason: 'portrait', begin: portrait, end: landscape },
+  { name: 'a flip between landscape sides', reason: 'display-change', begin: (page) => turn(page, 'landscape-secondary') },
+];
+
+test('every lifecycle signal pauses, and returning still needs «Продовжити»', async ({ page }) => {
+  await playWindowed(page);
+  for (const { name, reason, begin, end } of interruptions) {
+    await test.step(name, async () => {
+      await begin(page);
+      await expect(resumeButton(page), name).toBeAttached();
+      if (end) {
+        expect(await reasons(page)).toContain(reason);
+        await expectFrozen(page, 600);
+        await end(page);
+        await expect.poll(() => reasons(page)).not.toContain(reason);
+      } else {
+        // A one-off reason stays until the resume; a `pageshow` also reports the page visible again.
+        expect(await reasons(page)).toEqual(reason === 'hidden' ? [] : [reason]);
+      }
+      const frozen = await expectFrozen(page, 600);
+      await resumeWithoutCatchUp(page, frozen);
+    });
+  }
+});
+
+for (const renderer of ['webgl', 'canvas'] as const) {
+  test(`${renderer}: overlapping interruptions freeze the game until all end and «Продовжити» is tapped`, async ({ page }) => {
+    await playWindowed(page, `?renderer=${renderer}`);
+    await signal(page, 'blur');
+    await setHidden(page, true);
+    await transition(page, 'pagehide');
+    await portrait(page);
+    await expect(page.getByRole('status')).toBeVisible();
+    expect([...await reasons(page)].sort()).toEqual(['blur', 'hidden', 'portrait']);
+    const frozen = await expectFrozen(page);
+
+    await landscape(page);
+    await expect(page.getByRole('status')).toHaveCount(0);
+    // Too early: the page still reports hidden and unfocused.
+    await resumeButton(page).tap();
+    expect([...await reasons(page)].sort()).toEqual(['blur', 'hidden']);
+    await setHidden(page, false);
+    await transition(page, 'pageshow');
+    await resumeButton(page).tap();
+    expect(await reasons(page)).toEqual(['blur']);
+    await signal(page, 'focus');
+    expect(await reasons(page)).toEqual([]);
+    expect(await expectFrozen(page)).toEqual(frozen);
+
+    await resumeWithoutCatchUp(page, frozen);
+    const fridge = await fridgePoint(page);
+    await page.touchscreen.tap(fridge.x, fridge.y);
+    await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
+  });
+}
+
 test('rotating a paused game keeps it paused', async ({ page }) => {
-  await play(page);
-  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+  await playWindowed(page);
   await pauseButton(page).tap();
   const frozen = await expectFrozen(page);
   await page.setViewportSize({ width: 390, height: 844 });

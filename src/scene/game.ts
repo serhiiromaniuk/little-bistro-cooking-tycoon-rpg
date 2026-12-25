@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loopHold } from '../platform/loopHold';
+import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
 import { BistroScene } from './BistroScene';
@@ -23,17 +23,16 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session.paused)],
   });
-  const hold = loopHold(game);
+  const hold = createLoopHold(game);
   // A long gap pauses inside PRE_STEP: the scene sees it before its update, and that step still draws.
   game.events.on(Phaser.Core.Events.PRE_STEP, () => session.frame(performance.now()));
   const applyPause = () => {
-    const paused = session.paused();
-    if (paused) game.events.emit('session-pause');
-    hold('pause', paused);
+    // On both edges: a frame drawn after the pause began must not be measured against the resume.
+    game.events.emit('session-pause-change');
+    hold(session.paused());
   };
   const unsubscribe = session.subscribe(applyPause);
   applyPause();
-  game.events.on('viewport-sleep', session.resetClock);
   game.events.once(Phaser.Core.Events.DESTROY, unsubscribe);
   if (__HARNESS__ && window.__bistro) {
     window.__bistro.session = () => session.snapshot();
@@ -59,8 +58,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     game.canvas.addEventListener('pointerdown', input);
     // The time asleep is neither a frame interval nor an input delay.
     const resetSamples = () => { sampler.pause(); run?.pause(); };
-    game.events.on('viewport-sleep', resetSamples);
-    game.events.on('session-pause', resetSamples);
+    game.events.on('session-pause-change', resetSamples);
     const unwatch = watchVisibility(document, window, {
       hide: () => { sampler.pause(); run?.hide(performance.now()); },
       show: () => run?.show(performance.now()),

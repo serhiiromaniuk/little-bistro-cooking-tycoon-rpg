@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { enterFullscreen, isStandalone } from '../platform/fullscreen';
-import { watchGameViewport } from '../platform/viewport';
+import { watchViewport } from '../platform/viewport';
+import { watchLifecycle } from '../platform/lifecycle';
 import { FullscreenNote } from '../ui/FullscreenNote';
 import { RotateHint } from '../ui/RotateHint';
 import type { RunReport } from '../platform/perfRun';
@@ -41,12 +42,22 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
   useEffect(() => {
     let cancelled = false;
     let game: import('phaser').Game | undefined;
-    let unwatch: (() => void) | undefined;
+    let drawn: import('phaser').Game | undefined;
+    // Signals count from the first moment, also while the game is still loading.
+    const unwatchLifecycle = watchLifecycle(session);
+    const unwatchViewport = watchViewport(shell.current!, (portrait) => {
+      setPortrait(portrait);
+      if (portrait) session.interrupt('portrait');
+      else session.clear('portrait');
+      drawn?.scale.refresh();
+    });
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
       game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : ''), session, __HARNESS__ ? finish : undefined);
-      if (shell.current) unwatch = watchGameViewport(shell.current, game, setPortrait);
+      const created = game;
+      // The shell may have changed size since the game measured it.
+      created.events.once('postrender', () => { drawn = created; created.scale.refresh(); });
       if (__HARNESS__ && window.__bistro) {
         const current = game;
         current.events.once('ready', () => {
@@ -57,7 +68,9 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
     });
     return () => {
       cancelled = true;
-      unwatch?.();
+      unwatchLifecycle();
+      unwatchViewport();
+      drawn = undefined;
       if (game) {
         const current = game;
         previousDestruction = new Promise<void>((resolve) => {
@@ -69,12 +82,12 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
             resolve();
           });
           current.destroy(true);
-          // Phaser destroys on its next step, which a sleeping loop (paused or portrait) never takes.
+          // Phaser destroys on its next step, which a sleeping (paused) loop never takes.
           if (current.loop.started) current.loop.wake();
         });
       }
     };
-  }, []);
+  }, [session]);
   return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 

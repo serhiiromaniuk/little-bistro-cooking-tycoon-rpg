@@ -47,15 +47,84 @@ test('pause and resume tell subscribers once and add no ticks for the time betwe
   expect(changes).toEqual([true, false]);
 });
 
-test('subscribers hear of a gap pause within the frame, and a known sleep is not a gap', () => {
+test('subscribers hear of a gap pause within the frame', () => {
   const session = createSession(() => {});
   let calls = 0;
   session.subscribe(() => calls++);
   session.frame(0);
-  session.resetClock();
-  session.frame(60_000);
-  expect(session.paused()).toBe(false);
-  session.frame(61_000);
+  session.frame(600);
   expect(session.paused()).toBe(true);
   expect(calls).toBe(1);
+});
+
+test('overlapping interruptions clear only their own reason and add no ticks', () => {
+  const session = createSession(() => {});
+  session.clear('portrait');
+  session.frame(0);
+  session.frame(150);
+  session.interrupt('hidden');
+  session.interrupt('blur');
+  session.interrupt('portrait');
+  session.clear('blur');
+  session.resume();
+  expect(session.snapshot()).toMatchObject({ paused: true, reasons: ['hidden', 'portrait'] });
+  session.clear('portrait');
+  session.clear('hidden');
+  // Every condition is over, and still only the user resumes.
+  expect(session.snapshot()).toMatchObject({ paused: true, reasons: [] });
+  session.frame(60_000);
+  session.resume();
+  session.frame(70_000);
+  session.frame(70_050);
+  expect(session.snapshot()).toEqual({ tick: 1, phase: 'morning', paused: false, reasons: [] });
+});
+
+test('starting in portrait waits for landscape without asking to resume, but only the first time', () => {
+  const session = createSession(() => {});
+  session.interrupt('portrait');
+  // A second report of the same orientation, as a repeated resize gives.
+  session.interrupt('portrait');
+  expect(session.paused()).toBe(true);
+  session.clear('portrait');
+  expect(session.paused()).toBe(false);
+  session.interrupt('portrait');
+  session.clear('portrait');
+  expect(session.snapshot()).toMatchObject({ paused: true, reasons: [] });
+});
+
+test.each(['hidden', 'blur', 'display-change'] as const)('a %s signal while starting in portrait needs a resume', (reason) => {
+  const session = createSession(() => {});
+  session.interrupt('portrait');
+  session.interrupt(reason);
+  session.clear(reason);
+  session.clear('portrait');
+  expect(session.paused()).toBe(true);
+});
+
+test('a manual pause before a portrait report keeps the latch', () => {
+  const session = createSession(() => {});
+  session.pause();
+  session.interrupt('portrait');
+  session.clear('portrait');
+  expect(session.snapshot()).toMatchObject({ paused: true, reasons: ['manual'] });
+});
+
+test('pause listeners hear every new reason, also while already paused, for checkpoints', () => {
+  const session = createSession(() => {});
+  const reasons: string[] = [];
+  const stop = session.onPause((reason) => reasons.push(reason));
+  session.pause();
+  session.interrupt('hidden');
+  session.interrupt('hidden');
+  session.clear('hidden');
+  session.interrupt('hidden');
+  session.resume();
+  session.clear('hidden');
+  session.resume();
+  session.frame(0);
+  session.frame(600);
+  expect(reasons).toEqual(['manual', 'hidden', 'hidden', 'unexpected-gap']);
+  stop();
+  session.interrupt('blur');
+  expect(reasons).toHaveLength(4);
 });
