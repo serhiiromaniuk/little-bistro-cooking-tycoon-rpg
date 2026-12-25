@@ -55,14 +55,12 @@ history() { # history <"tier agent">...  replaces the recorded finished turns
 S=gpt-6.2-sol W=gpt-6.1-terra L=gpt-6-luna
 slices worker worker worker
 t "alternates" 0 "sonnet $W" ok ok 2
-t "resumes with the agent that is behind" 0 "sonnet" ok ok 1
+t "resumes with the other agent" 0 "sonnet" ok ok 1
 history; slices simple worker simple hard worker hard
-t "tag picks the tier, every tier splits evenly" 0 "haiku $W $L opus sonnet $S" ok ok 6
-grep -q 'claude/codex: 3/3, plan 0/0, hard 1/1, worker 1/1, simple 1/1' "$T/out" || { echo "FAIL split"; cat "$T/out"; exit 1; }
-history "plan claude" "worker codex" "worker claude" "worker codex" "simple claude"; slices worker
-t "the total comes before the tier" 0 "$W" ok ok 1
+t "tag picks the tier" 0 "haiku $W haiku $S sonnet $S" ok ok 6
+grep -q 'claude/codex: 3/3, plan 0/0, hard 0/2, worker 1/1, simple 2/0' "$T/out" || { echo "FAIL split"; cat "$T/out"; exit 1; }
 history "worker claude" "worker claude" "worker claude"; slices worker worker worker worker
-t "an agent that is behind catches up" 0 "$W $W $W sonnet" ok ok 4
+t "an agent that is behind does not catch up" 0 "$W sonnet $W sonnet" ok ok 4
 history "plan claude"; slices
 t "plans, builds, reviews, stops when done" 0 "$S sonnet $S" ok ok 9
 grep -lq 'Co-Authored-By: Codex gpt' loop/logs/*-codex.prompt && ! grep -lq 'Co-Authored-By: Codex' loop/logs/*-claude.prompt || { echo "FAIL codex trailer"; exit 1; }
@@ -76,8 +74,8 @@ t "a commit without progress fails" 1 "$W $W" ok same 5
 t "a dirty tree fails" 1 "$W $W" ok dirty 5
 history; slices worker worker
 t "a limited agent is replaced" 0 "sonnet $W $W" limit ok 2
-slices worker worker
-t "a limited agent catches up afterwards" 0 "sonnet sonnet" ok ok 2
+slices worker worker worker
+t "a limited agent rejoins in turn" 0 "sonnet $W sonnet" ok ok 3
 history; slices worker
 t "both limited gives up" 1 "$(printf "sonnet $W %.0s" {1..12} | xargs)" limit limit 2
 echo '{"scripts":{"check":"false"}}' >package.json; slices worker worker worker

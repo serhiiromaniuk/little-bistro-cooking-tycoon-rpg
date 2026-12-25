@@ -2,9 +2,9 @@
 # Agent loop: one fresh headless agent per turn. State lives in loop/PROGRESS.md and git.
 # The first open slice in PROGRESS.md picks the tier; with no open slice a planner
 # reviews finished work and plans more.
-# 50/50 rule: each finished turn is recorded in git notes (refs/notes/loop), and the next
-# one goes to the agent with fewer in total, then fewer in that tier. A failed agent retries.
-# While one agent is at its usage limit the other takes over; the count evens out afterwards.
+# 50/50 rule: the agents take turns. Each finished turn is recorded in git notes
+# (refs/notes/loop), and the next one goes to the other agent. A failed agent retries.
+# While one agent is at its usage limit the other takes over; nobody catches up afterwards.
 #
 #   loop/run.sh                 10 turns, automatic permission review
 #   loop/run.sh 40              40 turns
@@ -33,10 +33,8 @@ split() {
   echo ">> finished turns, claude/codex: $(count ' claude$')/$(count ' codex$')$(for t in plan hard worker simple; do printf ', %s %s/%s' "$t" "$(count "^$t claude$")" "$(count "^$t codex$")"; done)"
 }
 other() { [[ $1 == claude ]] && echo codex || echo claude; }
-next_agent() { # next_agent <tier>: fewer finished turns in total, then fewer in the tier
-  local d=$(($(count ' claude$') - $(count ' codex$')))
-  ((d == 0)) && d=$(($(count "^$1 claude$") - $(count "^$1 codex$")))
-  ((d > 0)) && echo codex || echo claude
+next_agent() { # whoever did not finish the last recorded turn; Claude starts
+  [[ $(git log --notes=loop --format=%N | awk 'NF {print $2; exit}') == claude ]] && echo codex || echo claude
 }
 
 turns=10 yolo=0 push=1
@@ -99,7 +97,7 @@ for ((i = 1; i <= turns; i++)); do
   else
     echo ">> all tickets done"; exit 0
   fi
-  agent="$(next_agent "$tier")"
+  agent="$(next_agent)"
   ((limited[$agent] > EPOCHSECONDS)) && agent="$(other "$agent")"
 
   base="loop/logs/$(date +%Y%m%d-%H%M%S)-$tier-$agent"
