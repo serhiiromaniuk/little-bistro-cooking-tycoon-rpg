@@ -18,7 +18,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T07 Isometric projection
 - [x] T10 Hybrid camera
 - [ ] T11 Manual/passive task state (contract: TR §3.3 «T11 tasks»)
-  - [ ] [worker] Turn the morning into service at tick 600, so play no longer freezes after one minute; stop ticking and reject new orders after 6000 service ticks until T16. Do the transition in the core step and replace the temporary 600-tick checks in the session. Files: src/core/{clock,commands}.ts, src/app/session.ts, tests/unit/{clock,session,session-movement,snapshot}.test.ts, docs/Little_Bistro_Technical_Requirements_and_Tasks.md §3.3 «Walks (T07)». Done when: unit tests show a walk crossing tick 600 without a pause or lost step, phaseStartTick 600 surviving a snapshot round trip, the HUD minute continuing past 09:00, and ticks and orders stopping at the service limit.
+  - [x] [worker] Turn the morning into service at tick 600, so play no longer freezes after one minute; stop ticking and reject new orders after 6000 service ticks until T16. Do the transition in the core step and replace the temporary 600-tick checks in the session. Files: src/core/{clock,commands}.ts, src/app/session.ts, tests/unit/{clock,session,session-movement,snapshot}.test.ts, docs/Little_Bistro_Technical_Requirements_and_Tasks.md §3.3 «Walks (T07)». Done when: unit tests show a walk crossing tick 600 without a pause or lost step, phaseStartTick 600 surviving a snapshot round trip, the HUD minute continuing past 09:00, and ticks and orders stopping at the service limit.
   - [ ] [worker] Add the chop task to the core: ASSIGN_TASK, GESTURE_PROGRESS, SET_PASSIVE and CANCEL_TASK, manual/passive mode changes on select and overview, one station owner across walks and tasks, and save schema 4 (schemas 1–3 migrate to no task). Put strokes, rates and the station in src/content/operations.ts and validate them. Files: src/content/operations.ts, src/core/{tasks,state,movement,commands,clock}.ts, src/platform/snapshot.ts, scripts/validate-content.ts, tests/fixtures/save-v3.json, tests/unit/{tasks,commands,snapshot,layout}.test.ts. Done when: unit tests prove 80 passive ticks, 30 ticks with five spaced strokes, exact remaining time after a half-manual handoff, one completion event, rejection of a second hero until cancel, and a mid-task round trip.
   - [ ] [worker] Let a tap on the cutting board assign the chop. Draw a progress bar over the station in the scene, show «Нарізає» in the portrait, send every other station through the old walk, and give a short on-screen reason when an order is rejected (station taken, for example). Save on assign, mode change and completion. No manual panel yet: work simply runs. Files: src/app/{session,App.tsx}, src/app/harness.ts, src/scene/BistroScene.ts, src/ui/Hud.tsx, src/styles/main.css, tests/unit/session.test.ts. Done when: session tests cover assign, passive completion while the other hero is active, one notification per status change and the rejection text clearing on the next accepted order.
   - [ ] [worker] Add the chopping panel for a manual task: progress, a large pad that takes taps, «Хай робить сам» (SET_PASSIVE) and «Скасувати». It opens and closes from the task mode alone, sits clear of the portraits, «Огляд», «Пауза» and the notice, and lets no tap through to the room. Files: src/ui/{TaskPanel,Hud}.tsx, src/app/{session,App.tsx}, src/styles/main.css, tests/e2e/viewport.spec.ts. Done when: the existing viewport test also proves at 667×320 with either inset that every panel control is at least 44 px and overlaps nothing, and tapping the pad five times finishes a portion.
@@ -86,10 +86,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T06, T07 and T10 are reviewed and ticked. T11, T12 and T32 are sliced; R1 ends there, so R2 is not planned yet.
-- TR §3.3 holds the T11/T12 contract (rates, mode rules, heat windows). Change it there if play shows it is wrong.
-- Each schema bump needs a fixture of the previous version made by the old code before changing it (see `tests/fixtures/save-v2.json`).
-- Browser tests: `cameraSettled`, `seedSave` and `gateFrames`/`holdMidSwitch` in `tests/e2e/fixtures.ts`. Release held frames within 500 ms.
-- Filtered Playwright runs need `--no-deps`; timing projects use `--workers=1` and an otherwise idle machine.
-- Do not run `npm run check` beside Playwright: both build into `dist/`.
-- WebGL remains provisional. Phone checks and sound are deferred.
+- Morning transitions to service at tick 600; service freezes after 6000 ticks until T16.
+- T11 task and T12 heat contracts are in TR §3.3. The next T11 slice adds chop state and schema 4.
+- Make a fixture with the old code before each save schema bump.
+- Browser fixtures and filtered run guidance are in `tests/e2e/fixtures.ts` and the test configuration.
+- WebGL remains provisional; phone checks and sound are deferred.

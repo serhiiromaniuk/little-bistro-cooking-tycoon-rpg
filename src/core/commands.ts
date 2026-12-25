@@ -1,4 +1,4 @@
-import { isTimedPhase } from './clock.ts';
+import { canAdvance } from './clock.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -58,7 +58,7 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
     case 'WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
       // A walk ordered while ticks are frozen would hold its target without ever arriving.
-      if (!isTimedPhase(state.phase)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
+      if (!canAdvance(state)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       const changed = orderWalk(state, character, command.targetId);

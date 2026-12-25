@@ -18,12 +18,31 @@ describe('session walking', () => {
     expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
   });
 
-  it('does not reserve a new target after the temporary morning boundary', () => {
+  it('walks across the morning boundary without losing a step or pausing', () => {
     const state = createGameState(0);
-    state.tick = 600;
+    state.tick = 599;
     const session = createSession(() => {}, { state });
+    session.frame(0);
+    session.walkTo('fridge');
+    session.frame(100);
+    expect(session.snapshot()).toMatchObject({ tick: 600, phase: 'service', paused: false });
+    expect(session.heroes()[0]!.walk?.stepTicks).toBe(1);
+    session.frame(300);
+    expect(session.snapshot().tick).toBe(602);
+    expect(session.heroes()[0]!.cell).toEqual({ x: 1, y: 3 });
+  });
+
+  it('stops ticks and rejects new walks at the service limit', () => {
+    const state = createGameState(0);
+    Object.assign(state, { tick: 6599, phase: 'service', phaseStartTick: 600 });
+    const session = createSession(() => {}, { state });
+    session.frame(0);
+    session.frame(250);
+    expect(session.snapshot()).toMatchObject({ tick: 6600, paused: false });
     session.walkTo('fridge');
     expect(session.heroes()[0]!.walk).toBeNull();
+    session.frame(500);
+    expect(session.snapshot().tick).toBe(6600);
   });
 
   it('asks for a portrait switch instead of ordering across zones in overview, except at the pass', () => {

@@ -80,6 +80,14 @@ describe('save envelope v3', () => {
     expect(restored).toStrictEqual(state);
   });
 
+  it('round trips the service transition and phase start tick', () => {
+    const state = createGameState(1);
+    for (let i = 0; i < 600; i += 1) step(state, createPauseController());
+    const restored = accepted(JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)))).state;
+    expect(restored).toStrictEqual(state);
+    expect(restored).toMatchObject({ tick: 600, phase: 'service', phaseStartTick: 600 });
+  });
+
   it('returns a copy that shares nothing with the input', () => {
     const data = stored();
     const snapshot = accepted(data);

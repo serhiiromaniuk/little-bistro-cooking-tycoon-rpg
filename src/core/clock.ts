@@ -6,6 +6,8 @@ import type { GameState, Phase } from './state.ts';
 export const TICK_MS = 100;
 export const GAME_SECONDS_PER_TICK = 3;
 export const TICKS_PER_GAME_MINUTE = 20;
+export const MORNING_TICKS = 600;
+export const SERVICE_TICKS = 6000;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 
@@ -27,10 +29,24 @@ export function isTimedPhase(phase: Phase): boolean {
   return timedPhases.has(phase);
 }
 
+/** Whether this phase has time left for a new tick or order. */
+export function canAdvance(state: GameState): boolean {
+  return isTimedPhase(state.phase) && (state.phase !== 'service' || state.tick - state.phaseStartTick < SERVICE_TICKS);
+}
+
 /** Advances one tick in a timed phase unless paused. Evening and night stay frozen. */
 export function step(state: GameState, pause: PauseController): boolean {
-  if (isPaused(pause) || !isTimedPhase(state.phase)) return false;
+  if (isPaused(pause) || !canAdvance(state)) return false;
+  // Older saves may have stopped at the former morning boundary.
+  if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
+    state.phaseStartTick += MORNING_TICKS;
+    state.phase = 'service';
+  }
   state.tick += 1;
   advanceWalks(state);
+  if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
+    state.phaseStartTick = state.tick;
+    state.phase = 'service';
+  }
   return true;
 }

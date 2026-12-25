@@ -1,8 +1,11 @@
 import { expect, test } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Hud } from '../../src/ui/Hud';
 import { createSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 
-test('session publishes minute changes and stops precisely at the morning boundary', () => {
+test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
   const session = createSession(minute => minutes.push(minute));
   session.frame(0);
@@ -14,8 +17,10 @@ test('session publishes minute changes and stops precisely at the morning bounda
   expect(minutes).toEqual([1]);
   // Frames may contain multiple steps; the boundary must hold within a frame.
   for (let now = 2250; now <= 62500; now += 250) session.frame(now);
-  expect(session.snapshot().tick).toBe(600);
-  expect(minutes.at(-1)).toBe(30);
+  expect(session.snapshot()).toMatchObject({ tick: 625, phase: 'service', paused: false });
+  expect(minutes.at(-1)).toBe(31);
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: minutes.at(-1)!, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' }));
+  expect(hud).toContain('09:01');
   expect(createSession(() => {}).snapshot().tick).toBe(0);
 });
 

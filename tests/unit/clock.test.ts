@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { step, ticksToActiveMs, ticksToGameMinutes, ticksToGameSeconds } from '../../src/core/clock';
+import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type Phase } from '../../src/core/state';
 
@@ -37,15 +38,9 @@ describe('clock (Q01)', () => {
     { ticks: 12000, gameHours: 10, realMinutes: 20 },
     { ticks: 18000, gameHours: 15, realMinutes: 30 },
   ])('$ticks ticks are $gameHours game hours and $realMinutes real minutes', ({ ticks, gameHours, realMinutes }) => {
-    const state = createGameState(1);
-    state.phase = 'service';
-
-    run(state, ticks);
-
-    expect(state.tick).toBe(ticks);
-    expect(ticksToGameSeconds(state.tick)).toBe(gameHours * 3600);
-    expect(ticksToGameMinutes(state.tick)).toBe(gameHours * 60);
-    expect(ticksToActiveMs(state.tick)).toBe(realMinutes * 60_000);
+    expect(ticksToGameSeconds(ticks)).toBe(gameHours * 3600);
+    expect(ticksToGameMinutes(ticks)).toBe(gameHours * 60);
+    expect(ticksToActiveMs(ticks)).toBe(realMinutes * 60_000);
   });
 
   it('spends 600 ticks on the 30 minute morning', () => {
@@ -54,9 +49,27 @@ describe('clock (Q01)', () => {
     run(state, 600);
 
     expect(state.tick).toBe(600);
-    expect(state.phase).toBe('morning');
+    expect(state.phase).toBe('service');
+    expect(state.phaseStartTick).toBe(600);
     expect(ticksToGameMinutes(state.tick)).toBe(30);
     expect(ticksToActiveMs(state.tick)).toBe(60_000);
+  });
+
+
+  it('stops exactly after 6000 service ticks', () => {
+    const state = createGameState(1);
+    run(state, 6600);
+    expect(state).toMatchObject({ tick: 6600, phase: 'service', phaseStartTick: 600 });
+    expect(step(state, createPauseController())).toBe(false);
+    expect(state.tick).toBe(6600);
+    expect(dispatch(state, createPauseController(), { type: 'WALK', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+  });
+
+  it('continues a save stopped at the old morning boundary', () => {
+    const state = createGameState(1);
+    state.tick = 600;
+    expect(step(state, createPauseController())).toBe(true);
+    expect(state).toMatchObject({ tick: 601, phase: 'service', phaseStartTick: 600 });
   });
 
   it('turns a game minute only on every 20th tick', () => {

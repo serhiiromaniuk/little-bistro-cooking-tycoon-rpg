@@ -1,5 +1,5 @@
 import { startLayout, type ZoneId } from '../content/layout';
-import { ticksToGameMinutes } from '../core/clock';
+import { canAdvance, ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -20,8 +20,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const pause = createPauseController();
   // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
   if (options.restored) addPauseReason(pause, 'restored');
-  // T16 will replace this temporary boundary with the morning-to-service transition.
-  const driver = createFrameDriver(state, pause, () => state.phase !== 'morning' || state.tick - state.phaseStartTick < 600, () => checkpoints?.tick());
+  const driver = createFrameDriver(state, pause, () => canAdvance(state), () => checkpoints?.tick());
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
   let announced = isPaused(pause);
@@ -75,7 +74,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let startingInPortrait = false;
   const send = (command: Command) => {
     if (left) return;
-    if (command.type === 'WALK' && state.phase === 'morning' && state.tick - state.phaseStartTick >= 600) return;
     const result = dispatch(state, pause, command);
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
