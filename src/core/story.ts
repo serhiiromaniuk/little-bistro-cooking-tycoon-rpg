@@ -189,11 +189,18 @@ export function hintOf(state: GameState): Hint | null {
   return null;
 }
 
-/** Wait until no move hint is active, and a guest is actually running out of patience. */
+/** Explanations wait for move hints and remain eligible until dismissed. */
 export function explanationOf(state: GameState): ExplanationId | null {
-  if (!state.story.hints || hintOf(state) || state.story.learned.includes('patience')) return null;
-  return state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
-    && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2) ? 'patience' : null;
+  if (!state.story.hints || hintOf(state)) return null;
+  const moments: [ExplanationId, boolean][] = [
+    ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
+    ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
+      && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
+    ['board', state.items.includes('chalkboard') && (state.phase === 'morning' || state.phase === 'service' || state.phase === 'closing')],
+    ['prices', state.phase === 'night'],
+    ['rating', state.phase === 'night'],
+  ];
+  return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }
 
 const taughtBy: Readonly<Record<string, LessonId>> = {

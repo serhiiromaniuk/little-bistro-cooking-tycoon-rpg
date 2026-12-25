@@ -46,7 +46,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Write and draw the four strips and the screen that shows one: `src/content/comics.ts`, `src/ui/Comic.tsx` (props: strip, close) and its own CSS file.
   - [x] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says.
   - [x] [worker] Explain a guest losing patience with one light card when it first matters.
-  - [ ] [worker] Explain leaving work to go on by itself, prices, the rating and the board with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
+  - [x] [worker] Explain leaving work to go on by itself, prices, the rating and the board with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
   - [ ] [worker] Explain each bought machine, the job lined up by D11, the warning of D04 and the helper with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
@@ -89,6 +89,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T37 patience card is saved in learned, shown when no hint is active, and listed on pause; schema is 41.
-- Remaining explanations are split into two slices directly under T37.
+- T37 explanations use `story.learned`; schema is 42. One explanation slice remains.
 - Sound and real-phone checks remain postponed; WebGL is provisional.

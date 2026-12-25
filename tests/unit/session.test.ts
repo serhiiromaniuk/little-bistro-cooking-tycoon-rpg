@@ -1057,7 +1057,7 @@ test('a skill shows as learned only after its commit, and a double tap spends th
   await writer.drain();
   await settle();
   expect(night(session)).toMatchObject({ skills: ['D01'], sp: { 'hero-2': 0 }, pending: false });
-  expect(JSON.parse(session.hint())).toBeNull();
+  expect(JSON.parse(session.hint())).toMatchObject({ lessonId: 'prices' });
   expect(durable.at(-1)!.state).toMatchObject({ skills: ['D01'], story: { learned: expect.arrayContaining(['skill']) } });
   session.learnSkill('D01');
   expect(night(session)).toMatchObject({ skills: ['D01'], sp: { 'hero-2': 0 }, pending: false });

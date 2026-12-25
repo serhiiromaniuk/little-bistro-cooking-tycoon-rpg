@@ -10,6 +10,7 @@ import { fullPatience } from '../core/guests';
 import { stoveSign, type StoveSign } from '../core/heat';
 import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
+import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import type { SceneId } from '../content/story';
@@ -454,7 +455,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     scene,
     comic: () => comic,
     seenComics: () => state.story.learned.filter(id => findStrip(id)).join(','),
-    seenExplanations: () => state.story.learned.filter(id => id === 'patience').join(','),
+    seenExplanations: () => state.story.learned.filter(id => findExplanation(id)).join(','),
     readComic(id: string) {
       if (!isPaused(pause) || comic || !state.story.learned.includes(id as Strip['id']) || !findStrip(id)) return;
       comic = id as Strip['id']; replay = true;

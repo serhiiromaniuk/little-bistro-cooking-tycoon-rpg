@@ -36,6 +36,10 @@ export type LessonId = typeof lessons[number]['id'];
 
 /** Explanations add context beyond the move-by-move hints. */
 export const explanations = [
+  { id: 'passive-work', title: 'Робота сама', text: 'Перемкни героя: робота триватиме сама, але повільніше. Допомагай руками, щоб пришвидшити.' },
+  { id: 'prices', title: 'Ціни', text: 'Уночі в меню можна змінити ціни. Дорожча страва приносить більше, але не кожному гостю по кишені.' },
+  { id: 'rating', title: 'Рейтинг', text: 'Рейтинг змінюється наприкінці дня за враженнями гостей. Стеж за їжею, обслуговуванням і затишком у звіті.' },
+  { id: 'board', title: 'Дошка меню', text: 'Міра пише біля входу, чого немає. Оновлюй дошку після змін запасів.' },
   { id: 'patience', title: 'Терпіння гостя', text: 'Поки гість чекає, терпіння спливає. Якщо воно скінчиться, гість піде.' },
 ] as const satisfies readonly Lesson[];
 export type ExplanationId = typeof explanations[number]['id'];
