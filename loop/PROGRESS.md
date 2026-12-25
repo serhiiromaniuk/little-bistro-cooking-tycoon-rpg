@@ -39,7 +39,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Connect stock to cooking and orders: derive reservations, consume ingredients exactly once when assembly completes or a dish is loaded, carry cost on food, choose another affordable available dish or leave with `stockout`, and reject stations with `no-stock`. Use a new save schema for food costs, including migration from schema 12. Test cancellation, burn and reload; the last portion, stockout, and stress invariants that no count is negative or food created without an ingredient movement. Files: src/core/{stock,orders,recipes,guests,heat,state,commands}.ts, src/platform/snapshot.ts, src/app/session.ts, tests/unit/{stock,orders,snapshot,stress}.test.ts.
   - [x] [worker] Name the next step and missing ingredients on each order ticket; tapping the ticket moves its order to the front (PRIORITIZE_ORDER). Unit tests cover priority and ticket guidance.
   - [x] [worker] Make the kitchen readable: the counter, sink and tables show their work, and dirty tables and clean and dirty ware counts are visible in the scene. Retire the practice chop: until T22 brings a recipe that needs it, the board tap only walks there and says there is nothing to cut. Move the browser tests that used the board to the counter from a seeded save. Files: src/scene/{BistroScene,grayboxAtlas}.ts, src/app/session.ts, tests/unit/session.test.ts, tests/e2e/{tasks,demo,viewport,fixtures}.ts. Done when: tasks, demo and viewport specs pass in Chromium.
-  - [ ] [worker] Cover the finished kitchen: a scripted player in a unit test serves a whole Day 1 from the seed with both heroes, and the browser plays a toast from order to payment with half of the assembly by hand and the rest passive (Q05), then washes its plate and clears a table (Q07, Q10). Fix what they find and tune numbers that make the day unwinnable. Files: tests/unit/day.test.ts, tests/e2e/service.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md, the core or content file at fault. Done when: over 20 seeds the scripted player serves at least 6 of 8 guests with cash equal to 90000 plus the prices paid, a day with no player ends without a stuck guest or table, and service.spec passes in Chromium and WebKit. Add phone steps for the kitchen under Needs owner.
+  - [x] [worker] Cover the finished kitchen: a scripted player in a unit test serves a whole Day 1 from the seed with both heroes, and the browser plays a toast from order to payment with half of the assembly by hand and the rest passive (Q05), then washes its plate and clears a table (Q07, Q10). Fix what they find and tune numbers that make the day unwinnable. Files: tests/unit/day.test.ts, tests/e2e/service.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md, the core or content file at fault. Done when: over 20 seeds the scripted player serves at least 6 of 8 guests with cash equal to 90000 plus the prices paid, a day with no player ends without a stuck guest or table, and service.spec passes in Chromium and WebKit. Add phone steps for the kitchen under Needs owner.
 - [ ] T15 Cash ledger, costs, payment
 - [ ] T16 Morning/service/closing/evening/night transitions
 - [ ] T17 Menu, stock, shop, chalkboard
@@ -70,6 +70,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T35 Release candidate checks
 
 ## Needs owner
+
+- T14 Q05/Q07/Q10 kitchen: follow the toast, payment, washing and table-clearing steps in `docs/Device_Testing.md` §7 on both phones (also iPhone Home Screen). No physical device check has been run.
 
 - T13 Q07/Q11 on both phones: tap «Грати», seat a guest, take the order, cook with hero 1 (a toast is assembled at the counter first), plate at the counter, pass the food to hero 2, serve, reload with payment pending, resume and collect payment; tap the desk again and reload to confirm cash increased only once. No physical device check has been run.
 
@@ -104,7 +106,6 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Kitchen is readable in the scene (`BistroScene.syncKitchen`); the board tap only walks. `chop` stays in core for T22 and old saves.
-- Browser tests make hand work with `startSeeded(page, 'toast')` or a seeded `awaitToast` state, then a counter tap.
-- `startSeeded` does not stub fullscreen past its reload; use `addInitScript` if a test resizes the window.
-- Next: the «Cover the finished kitchen» slice. Sound and phone checks remain postponed; renderer is provisional.
+- Day 1 arrivals are earlier so unattended guests can leave before the current service cutoff; the technical requirements record the new tuning.
+- The service browser spec covers a planned toast, mixed manual/passive work, payment reload, washing and clearing.
+- Phone checks and sound remain postponed; the renderer is provisional.

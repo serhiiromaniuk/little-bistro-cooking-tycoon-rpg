@@ -31,7 +31,7 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 export function planDay(state: GameState): void {
-  state.arrivals = [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].map((offset, i) => {
+  state.arrivals = [20, 400, 800, 1200, 1600, 2000, 2400, 2800].map((offset, i) => {
     const tick = state.phaseStartTick + offset + (i ? drawInt(state, 200) : 0);
     const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
     return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
