@@ -22,11 +22,14 @@ export function watchGameViewport(element: HTMLElement, game: Phaser.Game, setPo
       sleeping = true;
     } else if (!portrait && sleeping) {
       sleeping = false;
+      game.loop.resetDelta();
       game.loop.wake();
     }
   };
-  const onReady = () => { ready = true; update(); };
-  game.events.once('ready', onReady);
+  // Phaser emits ready before starting its loop. Wait for the first draw so
+  // sleep also takes effect when the game opens in portrait.
+  const onFirstDraw = () => { ready = true; update(); };
+  game.events.once('postrender', onFirstDraw);
   window.addEventListener('resize', update);
   window.visualViewport?.addEventListener('resize', update);
   window.visualViewport?.addEventListener('scroll', update);
@@ -35,7 +38,7 @@ export function watchGameViewport(element: HTMLElement, game: Phaser.Game, setPo
     window.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
-    game.events.off('ready', onReady);
+    game.events.off('postrender', onFirstDraw);
     if (sleeping) game.loop.wake();
   };
 }

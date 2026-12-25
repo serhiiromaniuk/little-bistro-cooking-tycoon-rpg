@@ -4,12 +4,15 @@ import { expect, test as base } from '@playwright/test';
 export const test = base.extend<{ cleanBrowser: void }>({
   cleanBrowser: [
     async ({ context, baseURL }, use) => {
-      const host = new URL(baseURL!).host;
+      const origin = new URL(baseURL!).origin;
       const problems: string[] = [];
       const checkOrigin = (url: string) => {
-        const { protocol, host: target } = new URL(url);
+        const target = new URL(url);
         // data: and blob: URLs never leave the browser.
-        if (protocol !== 'data:' && protocol !== 'blob:' && target !== host) {
+        if (target.protocol === 'data:' || target.protocol === 'blob:') return;
+        if (target.protocol === 'ws:') target.protocol = 'http:';
+        if (target.protocol === 'wss:') target.protocol = 'https:';
+        if (target.origin !== origin) {
           problems.push(`request to another origin: ${url}`);
         }
       };

@@ -496,11 +496,11 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
-| T05 P0 | T01 | Minimal core, deterministic clock, pause reasons, command/results, seeded RNG | Q01/Q02; 100 ms steps, no wall-clock in pure core; replay same result |
+| T05 P0 | T01 | Minimal core, deterministic clock, pause reasons, command/results, seeded RNG | Q01/Q02 (unit); 100 ms steps, no wall-clock in pure core; replay same result |
 | T06 P0 | T05 | IndexedDB primary+backup, revision, autosave, explicit restore; atomic critical transactions | Q11/Q12/Q13/Q14 partial; unit fault injection; reload restores active tick; no duplicate save writers |
 | T07 P0 | T02,T05 | Isometric projection, anchors, depth order, movement graph, two actor states | Q06; tap selects visible target; stable path, no physics, cancel releases; render and logical positions agree |
 | T08 P0 | T01 | Mobile shell, safe viewport, fullscreen fallback, landscape pause | Q20; both rotations, rejected promise, no clipped controls; actual hardware at R0/R1 |
-| T09 P0 | T05,T08 | Lifecycle controller wiring, frame/audio stop hooks, resume latch | Q02/Q27; hidden/focus/pagehide/pageshow and long gap; no offline catch-up |
+| T09 P0 | T05,T08 | Lifecycle controller wiring, frame/audio stop hooks, resume latch | Q02/Q27; hidden/focus/pagehide/pageshow and long gap; no offline catch-up. Restore in T06, strategy transitions in T16 |
 | T10 P0 | T07,T08,T09 | Hybrid camera, active character selection, compact HUD, offscreen alert | Q03; overview does not switch actor; one critical notice; camera hits correct after rapid switch |
 | T11 P0 | T05,T07,T10 | Manual/passive task state, swipe/tap minigame, handoff, cancel | Q04/Q05/Q06; normalized progress persists; same resources, no stuck gesture |
 | T12 P1 | T09,T11 | Basic cooking readiness/burn, audio unlock and short cues | Q11/Q21; heat timeline stored in ticks; audio muted on pause; no autoplay requirement |
@@ -590,7 +590,7 @@ Acceptance: real swipe/tap and portrait switch in preview, no lost progress,
 Deliver: changeset, test commands/results, evidence, known limitations.
 ```
 
-First coding agent: R0, meaning T01–T04 with the minimal slices of T08/T09, plus T30 and T31. Do not start writing all gameplay systems at once. If renderer/hardware gate is blocked, implement pure T05/T06 with fixtures, but keep renderer decision provisional. Subsequent agent: the rest of T05–T12. Read GDD first, use the already chosen rules, do not replace them with another generic restaurant game. Never manufacture tests/reports from a design document.
+First coding agent: R0, meaning T01–T04 with the minimal slices of T08/T09, plus T30 and T31. Do not start writing all gameplay systems at once. The owner deferred phone tests and sound. Continue R1 in the order in `loop/PROGRESS.md` with a provisional renderer. Track physical checks under Needs owner and sound under Later. A completed implementation ticket does not certify the hardware gate. Read GDD first, use the already chosen rules, do not replace them with another generic restaurant game. Never manufacture tests/reports from a design document.
 
 ## 11. Sources / verification notes
 

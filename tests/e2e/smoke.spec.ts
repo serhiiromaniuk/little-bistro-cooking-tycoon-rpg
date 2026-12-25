@@ -10,5 +10,7 @@ test('a touch tap on «Грати» opens the game screen', async ({ page }) => 
   await play.tap();
 
   await expect(page.getByRole('main', { name: 'Ігровий екран' })).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+  expect(await page.evaluate(() => '__bistro' in window)).toBe(false);
   await expect(play).toBeHidden();
 });

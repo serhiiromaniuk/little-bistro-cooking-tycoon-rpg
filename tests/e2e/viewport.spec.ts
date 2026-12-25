@@ -34,6 +34,22 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
   }
 }
 
+test('starting in portrait stops draws until the first landscape resize', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?renderer=canvas');
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  await expect(page.getByRole('status')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(0);
+  const before = await page.evaluate(() => window.__bistro!.loopCounts!());
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__bistro!.loopCounts!())).toEqual(before);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before.draws);
+  expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
+});
+
 test('portrait blocks taps and stops draws, then the same game handles a station tap', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
