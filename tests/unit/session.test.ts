@@ -18,6 +18,7 @@ import { HintCard } from '../../src/ui/HintCard';
 import { PauseOverlay } from '../../src/ui/PauseOverlay';
 import { lessons } from '../../src/content/story';
 import type { Hint } from '../../src/core/story';
+import { expiryOf } from '../../src/core/stock';
 
 // These tests start after the comics; their behavior has its own session tests.
 function createSession(onMinute: Parameters<typeof createActualSession>[0], options: Parameters<typeof createActualSession>[1] = {}) {
@@ -1153,7 +1154,7 @@ test('a tap on the board cuts an ordered salad, and takes it back into the hands
   state.day = 2;
   state.menu = ['salad'];
   state.phase = 'service';
-  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
   const session = createSession(() => {}, { state });
   session.frame(0);
   session.walkTo('cutting-board');

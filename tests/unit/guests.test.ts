@@ -11,6 +11,7 @@ import { orderTickets, useTarget } from '../../src/core/orders';
 import { plated, takeWares } from './waiting';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { expiryOf } from '../../src/core/stock';
 
 const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
@@ -265,7 +266,7 @@ it.each(guestTypes.map(type => [type.id, type] as const))('lets the %s guest arr
   const state = createGameState(5);
   Object.assign(state, { day: 2, phase: 'service', skills: ['D01'] });
   state.menu.push('salad');
-  state.batches.push(...['tomato', 'cucumber', 'oil'].map(item => ({ id: item, ingredientId: item as 'oil', count: 6, unitCostMinor: 500 })));
+  state.batches.push(...['tomato', 'cucumber', 'oil'].map(item => ({ id: item, ingredientId: item as 'oil', count: 6, unitCostMinor: 500, expiresDay: expiryOf(item as 'oil', 0) })));
   state.arrivals = [{ id: 'g2-1', tick: 0, type: id, budgetMinor: type.budgetMax, returnsDishes: false, patience: type.patienceSeconds * 20 }];
   const until = (phase: Guest['phase']) => { while (state.guests[0]?.phase !== phase) { advanceGuests(state); state.tick++; } };
   until('ordering');

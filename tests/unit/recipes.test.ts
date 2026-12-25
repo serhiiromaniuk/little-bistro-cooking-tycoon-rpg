@@ -13,6 +13,7 @@ import { chooseDish, nextStep, qualityOf } from '../../src/core/recipes';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, cooked, costOf, pan, plated, wantDish } from './waiting';
+import { expiryOf } from '../../src/core/stock';
 
 const pause = createPauseController();
 
@@ -32,7 +33,7 @@ function seated(state = service()) {
 
 /** Puts two portions' worth of these in stock. */
 function supply(state: GameState, ids: readonly IngredientId[]) {
-  for (const id of ids) state.batches.push({ id: `test-${id}`, ingredientId: id, count: 2, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
+  for (const id of ids) state.batches.push({ id: `test-${id}`, ingredientId: id, count: 2, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor, expiresDay: expiryOf(id, 0) });
   return state;
 }
 

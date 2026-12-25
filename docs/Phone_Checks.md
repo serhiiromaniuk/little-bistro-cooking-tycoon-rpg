@@ -75,3 +75,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T28 character art: check all people and guest bubbles at overview scale on both phones; no phone test has been run.
 - T28 skill map: check node readability, pan, zoom and details on both phones; only desktop screenshots were inspected.
 - T28 graphics: check 30/60 FPS, motion and opaque controls on both phones; desktop browser tests only, no device check has been run.
+- T25 expiry: check the dates and the warning in «Запаси» and the «Прострочені продукти» card on both phones; inspected at 667×320 on desktop only.

@@ -18,6 +18,7 @@ import { dishes } from '../../src/content/dishes';
 import type { GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { pan, plated, takeWares } from './waiting';
+import { expiryOf } from '../../src/core/stock';
 
 /** A save and a load, as between two sessions; reading also checks that the wares add up. */
 function reload(state: GameState): GameState {
@@ -155,7 +156,9 @@ describe('three seeded days with a night of shopping between them', () => {
         const sales = played.events.filter(e => e.type === 'ORDER_PAID').reduce((sum, e) => sum + e.priceMinor, 0);
         expect(report.revenueMinor, note).toBe(sales);
         expect(state.cashMinor, note).toBe(report.openingMinor + sales - report.upkeepMinor);
-        expect(stock - stockValue(state), note).toBe(report.cogsMinor + report.wasteMinor);
+        // What expired left the stock before the day's count of it began.
+        const usedMinor = report.cogsMinor + report.wasteMinor - (report.tally.wasted.expired ?? 0);
+        expect(stock - stockValue(state), note).toBe(usedMinor);
         if (day === 3) break;
         expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted, note).toBe(true);
         const needed = new Set(dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients));
@@ -166,10 +169,12 @@ describe('three seeded days with a night of shopping between them', () => {
         const before = state.cashMinor;
         expect(dispatch(state, pause, { type: 'BUY_STOCK', lines }).accepted, note).toBe(true);
         const bought = before - state.cashMinor;
-        expect(stockValue(state), note).toBe(stock - report.cogsMinor - report.wasteMinor + bought);
+        expect(stockValue(state), note).toBe(stock - usedMinor + bought);
         expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted, note).toBe(true);
         expect(state.history.at(-1), note).toMatchObject({ day, purchasesMinor: bought, closingMinor: before - bought });
-        expect(state.ledger, note).toEqual({ openingMinor: before - bought, entries: [] });
+        expect(state.ledger.openingMinor, note).toBe(before - bought);
+        // The only entries of a new morning are what expired overnight.
+        expect(state.ledger.entries.reduce((sum, entry) => sum + (entry.kind === 'waste' ? entry.amountMinor : NaN), 0), note).toBe(state.tally.wasted.expired ?? 0);
       }
       expect(state.cashMinor, `seed ${seed}`).toBeGreaterThan(90_000);
     }
@@ -505,7 +510,7 @@ describe('the spending of a day and what earns the equipment back (D06)', () => 
 describe('the night loan', () => {
   type Stock = Partial<Record<(typeof ingredients)[number]['id'], number>>;
   const batchesOf = (stock: Stock) => ingredients.filter(({ id }) => stock[id])
-    .map(({ id, unitCostMinor }) => ({ id: `test-${id}`, ingredientId: id, count: stock[id]!, unitCostMinor }));
+    .map(({ id, unitCostMinor }) => ({ id: `test-${id}`, ingredientId: id, count: stock[id]!, unitCostMinor, expiresDay: expiryOf(id, 1) }));
 
   /** A night with this much in the till and in the stock. */
   function night(cashMinor: number, stock: Stock = {}, menu = ['tea', 'toast', 'fried-eggs']) {

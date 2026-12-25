@@ -14,6 +14,7 @@ import { adviceOf, hintOf, sceneOf, type Advice, type Hint } from '../../src/cor
 import { countEvents, emptyTally } from '../../src/core/day';
 import { pan, raw } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { expiryOf } from '../../src/core/stock';
 
 const pause = createPauseController();
 
@@ -135,7 +136,7 @@ describe('the first order', () => {
     state.story.learned = ['open', 'order', 'load', 'take', 'pass', 'serve'];
     state.day = 2;
     state.menu = ['salad'];
-    for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+    for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
     state.phase = 'service';
     state.guests = seated().guests;
     state.guests[0]!.phase = 'waiting-food';
@@ -154,7 +155,7 @@ describe('the first order', () => {
     state.story.learned = ['open', 'order', 'take', 'pass', 'serve'];
     state.day = 5;
     state.menu = [dishId];
-    for (const ingredientId of findDish(dishId)!.ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 1, unitCostMinor: 100 });
+    for (const ingredientId of findDish(dishId)!.ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
     state.phase = 'service';
     state.guests = seated().guests;
     state.guests[0]!.phase = 'waiting-food';
@@ -357,6 +358,8 @@ describe('the scenes', () => {
  */
 function week(trouble: (state: GameState) => void = () => {}) {
   let state = createGameState(1);
+  // The starting bread would expire on Day 3 and be the week's first write-off.
+  state.batches = state.batches.filter(batch => batch.ingredientId !== 'bread');
   const seen: string[] = [];
   const advice: Advice[] = [];
   const look = () => {
@@ -522,7 +525,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
     if (seed % 2 === 0) {
       state.day = 2;
       state.menu.push('salad');
-      for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 9, unitCostMinor: 100 });
+      for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 9, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
     }
     for (let tick = 0; tick < 2500; tick += 1) {
       // Mostly the hints are followed, or the day would not get far; the rest is anything at all.

@@ -12,7 +12,7 @@ import { dayReport, loanOffered, suppliesOffered, todayRecord } from '../../src/
 import { knownDishes } from '../../src/core/items';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, PASS_PLACES, type GameState, type HeroId } from '../../src/core/state';
-import { EMERGENCY_PORTIONS } from '../../src/core/stock';
+import { EMERGENCY_PORTIONS, unitPrice, type Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -42,6 +42,8 @@ export const hiringRun: Strategy = {
 };
 
 const PORTIONS = 12;
+/** What a bot buys over a day's usual use, so that a busier day does not run out. */
+const SPARE = 2;
 const RESERVE_MINOR = 30_000;
 
 /** Levels and SP of one hero, counted from events alone. */
@@ -56,7 +58,11 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const wageDays = new Set<string>();
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
-  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0 };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0 };
+  /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
+  const boughtOn = new Map<string, number>(state.batches.map(batch => [batch.id, 0]));
+  /** Units of each ingredient that left the stock on the last day. */
+  let used = new Map<string, number>();
   let till = state.cashMinor;
   let loan = null as { day: number; owedMinor: number } | null;
   const boughtBooks = new Set<string>();
@@ -121,8 +127,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const snapshot = readSnapshot(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'));
     if (!snapshot.ok) fail(`Invalid snapshot (${snapshot.reason})`);
     for (const { id } of ingredients) {
-      const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
-      check(held >= 0 && held <= PORTIONS + EMERGENCY_PORTIONS, `Stock of ${id} is ${held}`);
+      // At night what is on its last day may still lie beside the food bought for tomorrow.
+      const held = state.phase === 'night' ? keptUnits(id) : unitsOf(id);
+      check(held >= 0 && held <= (state.phase === 'night' ? PORTIONS : 2 * PORTIONS) + EMERGENCY_PORTIONS, `Stock of ${id} is ${held}`);
     }
     check(state.batches.length <= ingredients.length * PORTIONS, `${state.batches.length} batches`);
     check(state.history.length <= 30, 'History too long');
@@ -138,6 +145,24 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   };
 
   const stockValue = () => state.batches.reduce((sum, batch) => sum + batch.count * batch.unitCostMinor, 0);
+  const unitsOf = (ingredientId: string, batches: readonly Batch[] = state.batches) => batches.reduce((sum, batch) => batch.ingredientId === ingredientId ? sum + batch.count : sum, 0);
+  const shelfOf = (ingredientId: string) => ingredients.find(({ id }) => id === ingredientId)!.shelfDays;
+  /** The batches that will be past their date on `day`, by the bot's own note of when it bought them. */
+  const pastDate = (day: number) => state.batches.filter(batch => {
+    const shelfDays = shelfOf(batch.ingredientId);
+    return !batch.emergency && shelfDays !== null && boughtOn.get(batch.id)! + shelfDays < day;
+  });
+  /** What will still be good tomorrow. */
+  const keptUnits = (ingredientId: string) => unitsOf(ingredientId) - unitsOf(ingredientId, pastDate(state.day + 1));
+  /** Buys, and notes the night of every new batch. */
+  const buy = (lines: { ingredientId: typeof ingredients[number]['id']; count: number }[]) => {
+    const before = state.batches.length;
+    const costMinor = lines.reduce((sum, { ingredientId, count }) => sum + count * unitPrice(ingredientId, count, state.skills), 0);
+    const tillBefore = till;
+    send({ type: 'BUY_STOCK', lines });
+    check(tillBefore - till === costMinor, 'Wrong price of a basket');
+    for (const batch of state.batches.slice(before)) boughtOn.set(batch.id, state.day);
+  };
 
   /** One decision: the most urgent move the hints know of. */
   const decide = () => {
@@ -193,18 +218,19 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (state.prices[dish.id] !== priceMinor) send({ type: 'SET_PRICE', dishId: dish.id, priceMinor });
     }
     const needed = new Set(menu.flatMap(dish => dish.ingredients));
+    // Food comes every night, so of what perishes it is enough to hold a day's use and some to spare.
+    const target = (id: string) => shelfOf(id) === null ? PORTIONS : Math.min(PORTIONS, (used.get(id) ?? PORTIONS) + SPARE);
     // Round by round, so that a short till still buys something of everything.
     const basket = new Map<typeof ingredients[number]['id'], number>();
     let left = state.cashMinor;
     for (let portion = 1; portion <= PORTIONS; portion++) {
       for (const { id, unitCostMinor } of ingredients) {
-        const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
-        if (!needed.has(id) || held + (basket.get(id) ?? 0) >= portion || unitCostMinor > left) continue;
+        if (!needed.has(id) || portion > target(id) || keptUnits(id) + (basket.get(id) ?? 0) >= portion || unitCostMinor > left) continue;
         basket.set(id, (basket.get(id) ?? 0) + 1);
         left -= unitCostMinor;
       }
     }
-    if (basket.size) send({ type: 'BUY_STOCK', lines: [...basket].map(([ingredientId, count]) => ({ ingredientId, count })) });
+    if (basket.size) buy([...basket].map(([ingredientId, count]) => ({ ingredientId, count })));
   };
 
   /** A bad night: the till goes on equipment and ingredients nobody can use yet, and no food for the menu. */
@@ -214,15 +240,14 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     }
     const onMenu = new Set(knownDishes(state).flatMap(dish => dish.ingredients));
     for (const { id, unitCostMinor } of [...ingredients].reverse()) {
-      const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
-      const count = Math.min(PORTIONS - held, Math.floor(state.cashMinor / unitCostMinor));
-      if (!onMenu.has(id) && count > 0) send({ type: 'BUY_STOCK', lines: [{ ingredientId: id, count }] });
+      const count = Math.min(PORTIONS - keptUnits(id), Math.floor(state.cashMinor / unitCostMinor));
+      if (!onMenu.has(id) && count > 0) buy([{ ingredientId: id, count }]);
     }
   };
 
   for (let day = 1; day <= days; day++) {
     check(state.day === day && state.phase === 'morning', `Cannot start day ${day}`);
-    const morning = { tillMinor: state.cashMinor, stockMinor: stockValue() };
+    const morning = { tillMinor: state.cashMinor, stockMinor: stockValue(), units: new Map(ingredients.map(({ id }) => [id, unitsOf(id)])) };
     const paidBefore = paidOrders.size;
     const onShift = state.staff.some(worker => worker.works);
     for (let ticks = 0; state.phase !== 'evening'; ticks++) {
@@ -258,7 +283,10 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     check(wages.length === (onShift ? 1 : 0) && wages.every(entry => entry.amountMinor === wageMinor), 'Wrong wage entries');
     // Every ingredient used was either sold or written off, so the stock tells what food cost today.
     const foodMinor = morning.stockMinor - stockValue();
-    const resultMinor = dayRevenue - foodMinor - upkeepMinor - wageMinor;
+    // What expired overnight is this day's waste, though it left the stock before the morning count.
+    const expiredMinor = state.tally.wasted.expired ?? 0;
+    const resultMinor = dayRevenue - foodMinor - expiredMinor - upkeepMinor - wageMinor;
+    used = new Map(ingredients.map(({ id }) => [id, morning.units.get(id)! - unitsOf(id)]));
     const report = dayReport(todayRecord(state));
     check(report.revenueMinor === dayRevenue, `Revenue ${report.revenueMinor}, events ${dayRevenue}`);
     check(report.resultMinor === resultMinor, `Result ${report.resultMinor}, stock and till give ${resultMinor}`);
@@ -272,6 +300,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     totals.revenueMinor += dayRevenue;
     totals.resultMinor += resultMinor;
     totals.wagesMinor += wageMinor;
+    totals.expiredMinor += expiredMinor;
 
     // A recipe that opens tomorrow is worth 25 XP to Лев on the way into the night.
     xp['hero-1'].earned += 25 * dishes.filter(dish => dish.fromDay === day + 1).length;
@@ -280,16 +309,22 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (splurgeNights.includes(day)) splurge();
     else spendNight();
     audit();
+    const lost = pastDate(day + 1).filter(batch => batch.count > 0 && batch.unitCostMinor > 0);
     send({ type: 'START_NEXT_DAY' });
+    const writtenOff = state.ledger.entries.filter(entry => entry.kind === 'waste');
+    check(JSON.stringify(writtenOff.map(entry => [entry.entityId, entry.amountMinor])) === JSON.stringify(lost.map(batch => [batch.id, batch.count * batch.unitCostMinor])),
+      'The expired batches and the waste differ');
+    check((state.tally.wasted.expired ?? 0) === writtenOff.reduce((sum, entry) => sum + entry.amountMinor, 0), 'Expired waste is not in the tally');
     audit();
     check(state.batches.every(batch => batch.count > 0), 'Empty batches kept overnight');
+    check(!pastDate(state.day).length, 'Food past its date kept overnight');
   }
 
   return {
     state, log,
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
-      revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, till: state.cashMinor / 100,
+      revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
       cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
       levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
     },

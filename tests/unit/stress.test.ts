@@ -14,6 +14,7 @@ import { createGameState, inHomeZone, WARE_SUPPLY, worksAt, type GameState, type
 import { wareOf, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, costOf } from './waiting';
+import { expiryOf } from '../../src/core/stock';
 
 const heroes: HeroId[] = ['hero-1', 'hero-2'];
 const targets = startLayout.entries.map(({ id }) => id);
@@ -94,7 +95,7 @@ function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, num
 // Which dishes take each ingredient, worked out once: the check below runs on every tick.
 const usage = ingredients.map(({ id, unitCostMinor }) => ({ id, unitCostMinor, dishIds: dishes.filter(dish => dish.ingredients.includes(id)).map(dish => dish.id) }));
 
-function stockInvariants(state: GameState, stocked: ReadonlySet<string>, supply: number, begun: Record<string, number>, seed: number, tick: number) {
+function stockInvariants(state: GameState, stocked: ReadonlySet<string>, supply: number, begun: Record<string, number>, expired: Record<string, number>, seed: number, tick: number) {
   let used = 0;
   const counts: Record<string, number> = {};
   for (const batch of state.batches) counts[batch.ingredientId] = (counts[batch.ingredientId] ?? 0) + batch.count;
@@ -103,8 +104,9 @@ function stockInvariants(state: GameState, stocked: ReadonlySet<string>, supply:
     const supplied = stocked.has(id) ? supply : 0;
     let taken = 0;
     for (const dishId of dishIds) taken += begun[dishId] ?? 0;
-    if (count < 0 || count !== supplied - taken) throw Error(`${id}: seed ${seed}, tick ${tick}`);
-    used += taken * unitCostMinor;
+    const gone = expired[id] ?? 0;
+    if (count < 0 || count !== supplied - taken - gone) throw Error(`${id}: seed ${seed}, tick ${tick}`);
+    used += (taken + gone) * unitCostMinor;
   }
   const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
   for (const item of food) if (item && item.costMinor !== costOf(item.dishId)) throw Error(`cost: seed ${seed}, tick ${tick}`);
@@ -235,7 +237,7 @@ it('preserves random sessions across saves without breaking task and station inv
       state.day = seed % 3 === 0 ? 2 : 5;
       state.menu.push(...later);
       for (const id of new Set(later.flatMap(dishId => findDish(dishId)!.ingredients))) {
-        if (!state.batches.some(batch => batch.ingredientId === id)) state.batches.push({ id, ingredientId: id, count: 0, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
+        if (!state.batches.some(batch => batch.ingredientId === id)) state.batches.push({ id, ingredientId: id, count: 0, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor, expiresDay: expiryOf(id, 0) });
       }
       if (seed % 3 === 1) {
         awaitEggs(state);
@@ -256,6 +258,8 @@ it('preserves random sessions across saves without breaking task and station inv
     const pauseA = createPauseController();
     const pauseB = createPauseController();
     const pending = new Set<HeroId>();
+    /** Units that passed their date overnight. */
+    const expired: Record<string, number> = {};
     let paid = 0;
     const observe = (events: (DomainEvent | StepEvent)[], tick: number) => {
       for (const event of events) {
@@ -271,7 +275,10 @@ it('preserves random sessions across saves without breaking task and station inv
     for (let tick = 0; tick < 4000; tick++) {
       if (next(10) === 0) {
         const input = forgetful(command(next, uninterrupted), uninterrupted);
+        // The morning after takes exactly what is past its date.
+        const past = input.type === 'START_NEXT_DAY' ? uninterrupted.batches.filter(({ expiresDay }) => expiresDay !== null && expiresDay <= uninterrupted.day) : [];
         const a = dispatch(uninterrupted, pauseA, input);
+        if (a.accepted) for (const { ingredientId, count } of past) expired[ingredientId] = (expired[ingredientId] ?? 0) + count;
         const b = dispatch(reloaded, pauseB, input);
         if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`command mismatch: seed ${seed}, tick ${tick}`);
         if (a.accepted && a.changed) accepted.add(input.type);
@@ -287,8 +294,8 @@ it('preserves random sessions across saves without breaking task and station inv
       if (advancedA !== advancedB || JSON.stringify(eventsA) !== JSON.stringify(eventsB)) throw Error(`step mismatch: seed ${seed}, tick ${tick}`);
       observe(eventsA, tick);
       portions(eventsA, begun);
-      stockInvariants(uninterrupted, stocked, supply, begun, seed, tick);
-      stockInvariants(reloaded, stocked, supply, begun, seed, tick);
+      stockInvariants(uninterrupted, stocked, supply, begun, expired, seed, tick);
+      stockInvariants(reloaded, stocked, supply, begun, expired, seed, tick);
       invariants(uninterrupted, seed, tick);
       invariants(reloaded, seed, tick);
       // A guest on the way to the hatch is too short a moment to leave to chance.

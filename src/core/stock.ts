@@ -8,6 +8,8 @@ export interface Batch {
   ingredientId: IngredientId;
   count: number;
   unitCostMinor: number;
+  /** The last day it can be used; null keeps forever. */
+  expiresDay: number | null;
   /** Free emergency supply: it goes before paid stock and expires at closing. */
   emergency?: true;
 }
@@ -24,11 +26,38 @@ export function holdsSupplies(batches: readonly Batch[]): boolean {
 /** Puts the free supplies ahead of the paid stock, so that the FIFO spends them first. */
 export function addSupplies(batches: Batch[], day: number): void {
   batches.unshift(...EMERGENCY_INGREDIENTS.map(ingredientId =>
-    ({ id: `aid-${day}-${ingredientId}`, ingredientId, count: EMERGENCY_PORTIONS, unitCostMinor: 0, emergency: true as const })));
+    ({ id: `aid-${day}-${ingredientId}`, ingredientId, count: EMERGENCY_PORTIONS, unitCostMinor: 0, expiresDay: null, emergency: true as const })));
 }
 
+/** The last day something bought on the night of `day` can be used (TR §3.3 «T25 expiry»). */
+export function expiryOf(ingredientId: IngredientId, day: number): number | null {
+  const { shelfDays } = ingredients.find(({ id }) => id === ingredientId)!;
+  return shelfDays === null ? null : day + shelfDays;
+}
+
+/** The starting stock counts as bought on night 0. */
 export function startingBatches(): Batch[] {
-  return ingredients.filter(({ id }) => ['tea', 'water', 'bread', 'cheese', 'eggs', 'butter'].includes(id)).map(({ id, unitCostMinor }) => ({ id: `day1-${id}`, ingredientId: id, count: 6, unitCostMinor }));
+  return ingredients.filter(({ id }) => ['tea', 'water', 'bread', 'cheese', 'eggs', 'butter'].includes(id)).map(({ id, unitCostMinor }) => ({ id: `day1-${id}`, ingredientId: id, count: 6, unitCostMinor, expiresDay: expiryOf(id, 0) }));
+}
+
+/** The batches that can still be used on `day`. At night, ask for the day that comes next. */
+export function goodOn(batches: readonly Batch[], day: number): Batch[] {
+  return batches.filter(({ expiresDay }) => expiresDay === null || expiresDay >= day);
+}
+
+/**
+ * Writes off what is past its date, on the ledger of the day that begins, and returns what it cost.
+ * The batches leave the stock with it, so nothing is written off twice.
+ */
+export function removeExpired(state: GameState): number {
+  const good = new Set(goodOn(state.batches, state.day));
+  let wasteMinor = 0;
+  for (const batch of state.batches) {
+    const costMinor = batch.count * batch.unitCostMinor;
+    if (!good.has(batch) && costMinor && post(state, 'waste', costMinor, batch.id)) wasteMinor += costMinor;
+  }
+  state.batches = state.batches.filter(batch => good.has(batch));
+  return wasteMinor;
 }
 
 /** Whether the stock holds all of these at once; an ingredient listed twice is needed twice. */
@@ -101,7 +130,7 @@ export function buyStock(state: GameState, lines: readonly BasketLine[]): Purcha
   for (const { ingredientId, count, unitCostMinor } of priced) {
     // The ledger entry's number makes the ID unique: days never repeat.
     const id = `buy-${state.day}-${state.ledger.entries.length + 1}`;
-    state.batches.push({ id, ingredientId, count, unitCostMinor });
+    state.batches.push({ id, ingredientId, count, unitCostMinor, expiresDay: expiryOf(ingredientId, state.day) });
     post(state, 'purchase', count * unitCostMinor, id);
   }
   return [{ type: 'STOCK_BOUGHT', totalMinor }];

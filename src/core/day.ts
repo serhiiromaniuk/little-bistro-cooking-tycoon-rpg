@@ -4,7 +4,7 @@ import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } f
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
-import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
+import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, removeExpired } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -38,8 +38,8 @@ export interface Tally {
   helped: Partial<Record<WorkerJob, number>>;
 }
 
-/** Burnt on the stove, thrown out of a hero's hands, or unsold at closing. */
-export const wasteCauses = ['burnt', 'thrown', 'unsold'] as const;
+/** Burnt on the stove, thrown out of a hero's hands, unsold at closing, or past its date in the stock. */
+export const wasteCauses = ['burnt', 'thrown', 'unsold', 'expired'] as const;
 export type WasteCause = typeof wasteCauses[number];
 
 /** What is kept of a day: its sums and tally, not the ledger entries. */
@@ -175,13 +175,16 @@ export function spendingReport(state: GameState): SpendingReport {
   return { purchasesMinor, equipmentMinor, upkeepMinor, wagesMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor + wagesMinor, paid, salesToCover: salesToCover(sums, paid) };
 }
 
-/** How many portions of the current menu the stock holds, counted up to the six a night needs. */
-export function menuPortions({ batches, menu }: Pick<GameState, 'batches' | 'menu'>): number {
-  return coveredPortions(batches, menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS);
+/**
+ * How many portions of the current menu the stock holds for tomorrow, counted up to the six a night
+ * needs. It is asked at night, so a batch on its last day is not counted.
+ */
+export function menuPortions({ batches, menu, day }: Pick<GameState, 'batches' | 'menu' | 'day'>): number {
+  return coveredPortions(goodOn(batches, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS);
 }
 
 /** Too little money and too little food to go on (GDD §7). */
-export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'menu'>): boolean {
+export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'menu' | 'day'>): boolean {
   return state.cashMinor < CASH_FLOOR_MINOR && menuPortions(state) < NEEDED_PORTIONS;
 }
 
@@ -304,6 +307,8 @@ export function startNextDay(state: GameState): boolean {
   state.reviews = [];
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
+  const expiredMinor = removeExpired(state);
+  if (expiredMinor) state.tally.wasted.expired = expiredMinor;
   for (const hero of state.characters) {
     hero.cell = { ...heroStartCells[hero.id] };
     hero.walk = null;

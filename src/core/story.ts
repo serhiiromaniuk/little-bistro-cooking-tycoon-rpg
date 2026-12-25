@@ -6,6 +6,7 @@ import { heroRoles } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
+import { goodOn } from './stock.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { staff } from '../content/staff.ts';
@@ -61,11 +62,12 @@ const buy = (targetId: string): Move => ({ characterId: null, targetId, operatio
 /** Fewer portions than this of a dish on the menu are worth a purchase (TUNE). */
 const LOW_PORTIONS = 4;
 
-/** The first ingredient the menu is running out of and the till can pay for, or undefined. */
+/** The first ingredient the menu is running out of by tomorrow and the till can pay for, or undefined. */
 function lowIngredient(state: GameState): IngredientId | undefined {
   const needed = dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients);
+  const kept = goodOn(state.batches, state.day + 1);
   return ingredients.find(({ id, unitCostMinor }) => needed.includes(id) && unitCostMinor <= state.cashMinor
-    && state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0) < LOW_PORTIONS)?.id;
+    && kept.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0) < LOW_PORTIONS)?.id;
 }
 
 const moves: Record<LessonId, (state: GameState) => Move | null> = {
@@ -196,6 +198,7 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
+    ['expired', (state.tally.wasted.expired ?? 0) > 0],
     ['board', state.items.includes('chalkboard') && (state.phase === 'morning' || state.phase === 'service' || state.phase === 'closing')],
     ['machine-burner', state.items.includes('second-burner')],
     ['machine-dishwasher', state.items.includes('dishwasher')],
@@ -315,12 +318,14 @@ const topics: Record<number, (state: GameState) => Advice> = {
   },
   5: (state) => {
     const waste = daySums(state.ledger).wasteMinor;
-    const { burnt = 0, thrown = 0, unsold = 0 } = state.tally.wasted;
-    const causes = [burnt && `пригоріло на ${money(burnt)}`, thrown && `викинуто на ${money(thrown)}`, unsold && `не продано на ${money(unsold)}`].filter(Boolean).join(', ');
-    const names = [...new Set(state.ledger.entries.filter(entry => entry.kind === 'waste').map(entry => findDish(entry.entityId)!.name))].join(', ');
+    const { burnt = 0, thrown = 0, unsold = 0, expired = 0 } = state.tally.wasted;
+    const causes = [burnt && `пригоріло на ${money(burnt)}`, thrown && `викинуто на ${money(thrown)}`, unsold && `не продано на ${money(unsold)}`, expired && `прострочено на ${money(expired)}`].filter(Boolean).join(', ');
+    // Expired stock is filed under its batch, which is no dish.
+    const names = [...new Set(state.ledger.entries.filter(entry => entry.kind === 'waste').flatMap(entry => findDish(entry.entityId)?.name ?? []))].join(', ');
+    const fix = burnt || thrown || unsold ? 'Готуй під замовлення й стеж за плитою.' : 'Купуй стільки, скільки продаси до кінця строку.';
     const served = Object.values(state.tally.served).reduce((sum, count) => sum + count, 0);
     return { title: 'Списання',
-      text: waste ? `Списано ${money(waste)}: ${causes}. Це ${names}. Готуй під замовлення й стеж за плитою.` : `Нічого не списано. Сьогодні подано страв: ${served} — купуй приблизно стільки порцій, скільки продаєш.`,
+      text: waste ? `Списано ${money(waste)}: ${causes}.${names && ` Це ${names}.`} ${fix}` : `Нічого не списано. Сьогодні подано страв: ${served} — купуй приблизно стільки порцій, скільки продаєш.`,
       choices: [stockChoice, burnt && !state.skills.includes('F03') ? skillChoice(state, 'F03') : menuChoice] };
   },
   6: (state) => {

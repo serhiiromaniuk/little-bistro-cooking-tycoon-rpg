@@ -26,7 +26,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 43;
+export const SCHEMA_VERSION = 44;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -339,19 +339,23 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
   return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
 }
 
-function readBatches(value: unknown): Batch[] | null {
+function readBatches(value: unknown, day: number): Batch[] | null {
   if (!Array.isArray(value)) return null;
   const result: Batch[] = [];
   for (const item of value) {
     const emergency = typeof item === 'object' && item !== null && Object.hasOwn(item, 'emergency');
-    if (!isRecord(item, ['id', 'ingredientId', 'count', 'unitCostMinor', ...(emergency ? ['emergency'] as const : [])]) ||
+    if (!isRecord(item, ['id', 'ingredientId', 'count', 'unitCostMinor', 'expiresDay', ...(emergency ? ['emergency'] as const : [])]) ||
         typeof item.id !== 'string' || !item.id || result.some(batch => batch.id === item.id) ||
-        !ingredients.some(ingredient => ingredient.id === item.ingredientId) ||
         !isInteger(item.count, 0) || !isInteger(item.unitCostMinor, 0)) return null;
+    const ingredient = ingredients.find(({ id }) => id === item.ingredientId);
+    if (!ingredient) return null;
+    // Bought on some night from 0 to today; free supplies and what keeps forever have no date.
+    const shelfDays = emergency ? null : ingredient.shelfDays;
+    if (shelfDays === null ? item.expiresDay !== null : !isInteger(item.expiresDay, shelfDays, day + shelfDays)) return null;
     // A free supply is one of the four, once each.
     if (emergency && (item.emergency !== true || item.unitCostMinor !== 0 || item.count > EMERGENCY_PORTIONS
       || !EMERGENCY_INGREDIENTS.some(id => id === item.ingredientId) || result.some(batch => batch.emergency && batch.ingredientId === item.ingredientId))) return null;
-    result.push({ id: item.id, ingredientId: item.ingredientId as Batch['ingredientId'], count: item.count, unitCostMinor: item.unitCostMinor, ...(emergency && { emergency: true as const }) });
+    result.push({ id: item.id, ingredientId: ingredient.id, count: item.count, unitCostMinor: item.unitCostMinor, expiresDay: item.expiresDay as number | null, ...(emergency && { emergency: true as const }) });
   }
   return result;
 }
@@ -378,7 +382,7 @@ function readState(value: unknown): GameState | null {
   if (!pass || !pass.every(food => food !== null && nextStep(food) === null) || !isInteger(cashMinor, 0)) return null;
   const wares = readWares(value.wares);
   const tableWares = readTableWares(value.tableWares);
-  const batches = readBatches(value.batches);
+  const batches = readBatches(value.batches, day);
   if (!wares || !tableWares || !batches) return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
   if (heroes.some(({ task, carrying }) => task?.dishId && task.stage === 'working' && !carrying

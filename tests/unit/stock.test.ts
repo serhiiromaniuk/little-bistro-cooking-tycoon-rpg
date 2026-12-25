@@ -6,7 +6,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { orderTickets, reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
-import { addSupplies, consumeIngredients, coveredPortions, startingBatches, type BasketLine } from '../../src/core/stock';
+import { addSupplies, consumeIngredients, coveredPortions, startingBatches, type BasketLine, expiryOf } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
@@ -23,8 +23,8 @@ describe('stock batches', () => {
 
   it('takes older batches first, sums their prices and makes an unavailable request atomic', () => {
     const batches = [
-      { id: 'old', ingredientId: 'tea' as const, count: 1, unitCostMinor: 125 },
-      { id: 'new', ingredientId: 'tea' as const, count: 3, unitCostMinor: 275 },
+      { id: 'old', ingredientId: 'tea' as const, count: 1, unitCostMinor: 125, expiresDay: null },
+      { id: 'new', ingredientId: 'tea' as const, count: 3, unitCostMinor: 275, expiresDay: null },
     ];
     expect(consumeIngredients(batches, ['tea', 'tea'])).toBe(400);
     expect(batches.map(batch => batch.count)).toEqual([0, 2]);
@@ -200,8 +200,8 @@ describe('buying stock', () => {
     expect(buy(state, basket)).toMatchObject({ accepted: true, events: [{ type: 'STOCK_BOUGHT', totalMinor: 63_000 }] });
     expect(state.cashMinor).toBe(27_000);
     expect(state.batches.slice(-2)).toEqual([
-      { id: 'buy-1-1', ingredientId: 'eggs', count: 2, unitCostMinor: 1800 },
-      { id: 'buy-1-2', ingredientId: 'butter', count: 99, unitCostMinor: 600 },
+      { id: 'buy-1-1', ingredientId: 'eggs', count: 2, unitCostMinor: 1800, expiresDay: 8 },
+      { id: 'buy-1-2', ingredientId: 'butter', count: 99, unitCostMinor: 600, expiresDay: 11 },
     ]);
     expect(state.ledger.entries.map(({ kind, amountMinor, entityId }) => [kind, amountMinor, entityId]))
       .toEqual([['purchase', 3600, 'buy-1-1'], ['purchase', 59_400, 'buy-1-2']]);
@@ -406,8 +406,8 @@ describe('a dish begun and not yet paid for', () => {
   it('is finished after a reload with one charge, from the oldest batch', () => {
     let state = waiting('toast');
     setStock(state, 0, 'bread', 'cheese');
-    state.batches.push({ id: 'old', ingredientId: 'bread', count: 1, unitCostMinor: 650 }, { id: 'new', ingredientId: 'bread', count: 1, unitCostMinor: 900 },
-      { id: 'cheese', ingredientId: 'cheese', count: 1, unitCostMinor: 1100 });
+    state.batches.push({ id: 'old', ingredientId: 'bread', count: 1, unitCostMinor: 650, expiresDay: 2 }, { id: 'new', ingredientId: 'bread', count: 1, unitCostMinor: 900, expiresDay: 2 },
+      { id: 'cheese', ingredientId: 'cheese', count: 1, unitCostMinor: 1100, expiresDay: 7 });
     begin(state);
     refuse(state);
     state = reload(state);
@@ -470,14 +470,14 @@ describe('a dish begun and not yet paid for', () => {
 it('does not let an order for salad use what is being cut for another', () => {
   const state = waiting('salad', 'salad');
   state.day = 2;
-  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
   state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'salad' };
   expect(orderTickets(state).map(({ state, next }) => [state, next])).toEqual([['cooking', 'Нарізати на дошці'], ['waiting', 'Немає продуктів']]);
 });
 
 describe('portions the stock covers', () => {
   const stock = (counts: Partial<Record<(typeof ingredients)[number]['id'], number>>) =>
-    Object.entries(counts).map(([ingredientId, count]) => ({ id: ingredientId, ingredientId: ingredientId as (typeof ingredients)[number]['id'], count: count!, unitCostMinor: 100 }));
+    Object.entries(counts).map(([ingredientId, count]) => ({ id: ingredientId, ingredientId: ingredientId as (typeof ingredients)[number]['id'], count: count!, unitCostMinor: 100, expiresDay: null }));
   const recipes = (...ids: string[]) => ids.map(id => findDish(id)!.ingredients);
 
   it('spends a shared unit once, however many dishes could use it', () => {
