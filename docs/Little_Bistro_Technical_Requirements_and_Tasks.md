@@ -250,6 +250,7 @@ IndexedDB з одним active slot і одним попереднім валі�
 
 - **Writer.** Один writer з чергою останнього запиту; при паралельних save requests не перезаписувати новішу revision старою.
 - **Snapshot.** Знімок immutable/structured clone на межі commit.
+- **Writer queue.** The snapshot is copied when requested; its revision is assigned when written. A pending autosave is replaced by any newer request; critical commits are all written, in order. A request is acknowledged once its state or a newer one is committed. A failed write rejects the waiting requests and stops the queue, keeping it until an explicit retry.
 - **Autosave**: кожні 2 секунди активної гри при dirty state + одразу після важливих транзакцій (оплата, покупка, XP/skill, transition, build start, inventory commit) + pause/hidden.
 - **Критичні дії.** Дії пов'язані з коштами/ресурсами мають persisted commit перед показом як завершених або rollback/повтор із тим самим ID; не показувати успішний «saved» до transaction complete.
 - **Частота.** Для частих taps не робити disk write на кожний raw pointermove; serialize тільки milestones/через 2s.
