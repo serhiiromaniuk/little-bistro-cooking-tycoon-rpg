@@ -7,7 +7,7 @@ import type { SaveEnvelope } from '../../src/platform/snapshot';
 
 function setup(state = createGameState(0)) {
   const writes: SaveEnvelope[] = [];
-  const writer = createSaveWriter({ write: async (snapshot) => { writes.push(snapshot); } }, 0);
+  const writer = createSaveWriter({ write: async (snapshot) => { writes.push(snapshot); } }, null);
   return { writes, writer, session: createSession(() => {}, { state, writer }) };
 }
 
@@ -52,7 +52,7 @@ test('a delayed leave drains before creating another session and freezes old fra
   let release!: () => void;
   const delayed = new Promise<void>((resolve) => { release = resolve; });
   const writes: number[] = [];
-  const writer = createSaveWriter({ write: async (snapshot) => { writes.push(snapshot.state.tick); await delayed; } }, 0);
+  const writer = createSaveWriter({ write: async (snapshot) => { writes.push(snapshot.state.tick); await delayed; } }, null);
   const coordinator = createSessionCoordinator<ReturnType<typeof createSession>>();
   const first = await coordinator.start(() => createSession(() => {}, { writer }));
   first.frame(0);
@@ -72,7 +72,7 @@ test('a delayed leave drains before creating another session and freezes old fra
 });
 
 test('a failed final checkpoint prevents the next session from starting', async () => {
-  const writer = createSaveWriter({ write: async () => { throw new Error('disk'); } }, 0);
+  const writer = createSaveWriter({ write: async () => { throw new Error('disk'); } }, null);
   const coordinator = createSessionCoordinator<ReturnType<typeof createSession>>();
   await coordinator.start(() => createSession(() => {}, { writer }));
   const leaving = coordinator.leave();
@@ -116,7 +116,7 @@ const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); })
 
 test('a failed write freezes the game and blocks resume until a retry writes the frozen state', async () => {
   const store = faultyStore();
-  const session = createSession(() => {}, { writer: createSaveWriter(store, 0) });
+  const session = createSession(() => {}, { writer: createSaveWriter(store, null) });
   const seen: boolean[] = [];
   session.subscribe(() => seen.push(session.saveFailed()));
   session.frame(0);
@@ -149,7 +149,7 @@ test('a failed write freezes the game and blocks resume until a retry writes the
 
 test('a failure while already paused is announced', async () => {
   const store = faultyStore();
-  const session = createSession(() => {}, { writer: createSaveWriter(store, 0) });
+  const session = createSession(() => {}, { writer: createSaveWriter(store, null) });
   let changes = 0;
   session.subscribe(() => changes++);
   store.full = true;
@@ -162,7 +162,7 @@ test('a failure while already paused is announced', async () => {
 
 test('a failed final write holds the session until a retry commits its state', async () => {
   const store = faultyStore();
-  const writer = createSaveWriter(store, 0);
+  const writer = createSaveWriter(store, null);
   const coordinator = createSessionCoordinator<ReturnType<typeof createSession>>();
   const first = await coordinator.start(() => createSession(() => {}, { writer }));
   first.frame(0);

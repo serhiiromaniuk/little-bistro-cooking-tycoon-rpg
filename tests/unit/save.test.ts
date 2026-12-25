@@ -29,7 +29,7 @@ describe('transactional save slots', () => {
     expect(await db.read()).toEqual({ kind: 'empty' });
     await db.slots.put({ slot: 'primary', value: null });
     expect(await db.read()).toEqual({ kind: 'corrupt' });
-    await expect(db.write(snapshot(1), 0)).rejects.toMatchObject({ reason: 'corrupt' });
+    await expect(db.write(snapshot(1), null)).rejects.toMatchObject({ reason: 'corrupt' });
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
     expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });
     await db.slots.put({ slot: 'primary', value: snapshot(2) });
@@ -38,18 +38,18 @@ describe('transactional save slots', () => {
 
   it('rolls back both writes on an injected abort and retains committed data after reopening', async () => {
     const db = connect();
-    await db.write(snapshot(1), 0);
-    await db.write(snapshot(2), 1);
+    await db.write(snapshot(1), null);
+    await db.write(snapshot(2), snapshot(1));
     const before = await slots(db);
     db.slots.hook('updating', (changes, key) => {
       if (key === 'primary') throw new Error('injected failure between writes');
     });
-    await expect(db.write(snapshot(3), 2)).rejects.toThrow('injected failure');
+    await expect(db.write(snapshot(3), snapshot(2))).rejects.toThrow('injected failure');
     db.close();
     const reopened = connect();
     expect(await slots(reopened)).toEqual(before);
     expect(await reopened.read()).toEqual({ kind: 'saved', source: 'primary', snapshot: snapshot(2) });
-    await reopened.write(snapshot(3), 2);
+    await reopened.write(snapshot(3), snapshot(2));
     expect(await slots(reopened)).toEqual([
       { slot: 'primary', value: snapshot(3) }, { slot: 'backup', value: snapshot(2) },
     ]);
@@ -57,13 +57,13 @@ describe('transactional save slots', () => {
 
   it('recovers a valid backup and keeps it when repairing a corrupt primary', async () => {
     const db = connect();
-    await db.write(snapshot(1), 0);
-    await db.write(snapshot(2), 1);
+    await db.write(snapshot(1), null);
+    await db.write(snapshot(2), snapshot(1));
     await db.slots.put({ slot: 'primary', value: { damaged: true } });
     db.close();
     const reopened = connect();
     expect(await reopened.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });
-    await reopened.write(snapshot(2), 1);
+    await reopened.write(snapshot(2), snapshot(1));
     expect(await slots(reopened)).toEqual([
       { slot: 'primary', value: snapshot(2) }, { slot: 'backup', value: snapshot(1) },
     ]);
@@ -72,11 +72,11 @@ describe('transactional save slots', () => {
   it('rejects a stale connection without changing either slot', async () => {
     const first = connect();
     const second = connect();
-    await first.write(snapshot(1), 0);
+    await first.write(snapshot(1), null);
     expect((await second.read()).kind).toBe('saved');
-    await first.write(snapshot(2), 1);
+    await first.write(snapshot(2), snapshot(1));
     const before = await slots(first);
-    await expect(second.write(snapshot(2), 1)).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(second.write(snapshot(2), snapshot(1))).rejects.toBeInstanceOf(SaveConflictError);
     first.close(); second.close();
     expect(await slots(connect())).toEqual(before);
   });
@@ -84,7 +84,7 @@ describe('transactional save slots', () => {
   it('serializes simultaneous writes from separate connections', async () => {
     const first = connect();
     const second = connect();
-    const results = await Promise.allSettled([first.write(snapshot(1), 0), second.write(snapshot(1), 0)]);
+    const results = await Promise.allSettled([first.write(snapshot(1), null), second.write(snapshot(1), null)]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const failure = results.find((result) => result.status === 'rejected');
     expect(failure).toMatchObject({ status: 'rejected', reason: expect.any(SaveConflictError) });
@@ -98,7 +98,7 @@ describe('transactional save slots', () => {
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
     expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });
     const before = await slots(db);
-    await expect(db.write(snapshot(2), 1)).rejects.toBeInstanceOf(SaveDataError);
+    await expect(db.write(snapshot(2), snapshot(1))).rejects.toBeInstanceOf(SaveDataError);
     expect(await slots(db)).toEqual(before);
   });
 
@@ -111,7 +111,7 @@ describe('transactional save slots', () => {
     const before = await slots(first);
     await expect(first.restartUnreadable(snapshot(200))).rejects.toBeInstanceOf(SaveConflictError);
     expect(await slots(first)).toEqual(before);
-    await expect(first.write(snapshot(1), 0)).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(first.write(snapshot(1), null)).rejects.toBeInstanceOf(SaveConflictError);
   });
 
   it('loads a stored v1 save as v2 and keeps it as the backup of the next write', async () => {
@@ -124,14 +124,14 @@ describe('transactional save slots', () => {
     expect(await slots(db)).toEqual([{ slot: 'primary', value: v1Save }, undefined]);
 
     const next = { ...migrated.snapshot, saveRevision: v1Save.saveRevision + 1 };
-    await db.write(next, v1Save.saveRevision);
+    await db.write(next, migrated.snapshot);
     expect(await slots(db)).toEqual([{ slot: 'primary', value: next }, { slot: 'backup', value: migrated.snapshot }]);
   });
 
   it('rejects malformed snapshots and nonconsecutive revisions', async () => {
     const db = connect();
-    await expect(db.write(snapshot(2), 0)).rejects.toBeInstanceOf(SaveConflictError);
-    await expect(db.write({ ...snapshot(1), savedAt: 'bad' }, 0)).rejects.toBeInstanceOf(SaveDataError);
+    await expect(db.write(snapshot(2), null)).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(db.write({ ...snapshot(1), savedAt: 'bad' }, null)).rejects.toBeInstanceOf(SaveDataError);
     expect(await db.read()).toEqual({ kind: 'empty' });
   });
 });

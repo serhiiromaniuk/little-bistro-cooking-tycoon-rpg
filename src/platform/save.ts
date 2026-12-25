@@ -23,7 +23,7 @@ function select(primary: Inspected, backup: Inspected): SaveRead {
 }
 
 export class SaveConflictError extends Error {
-  constructor() { super('The saved revision has changed'); this.name = 'SaveConflictError'; }
+  constructor() { super('The saved snapshot has changed'); this.name = 'SaveConflictError'; }
 }
 
 export class SaveDataError extends Error {
@@ -61,8 +61,12 @@ export class SaveDatabase extends Dexie {
     });
   }
 
-  /** expectedRevision is the revision observed by this writer (zero for a new game). */
-  async write(snapshot: SaveEnvelope, expectedRevision: number): Promise<void> {
+  /** Compare the last observed snapshot (null for an empty slot) inside the transaction. */
+  async write(snapshot: SaveEnvelope, observed: SaveEnvelope | null): Promise<void> {
+    const expected = observed === null ? null : readSnapshot(observed);
+    if (expected && !expected.ok) throw new SaveConflictError();
+    const expectedSnapshot = expected?.snapshot ?? null;
+    const expectedRevision = expectedSnapshot?.saveRevision ?? 0;
     const validated = readSnapshot(snapshot);
     if (!validated.ok) throw new SaveDataError(validated.reason);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || validated.snapshot.saveRevision !== expectedRevision + 1) {
@@ -76,7 +80,8 @@ export class SaveDatabase extends Dexie {
       const current = select(primary, backup);
       if (current.kind === 'corrupt') throw new SaveDataError('corrupt');
       const revision = current.kind === 'saved' ? current.snapshot.saveRevision : 0;
-      if (revision !== expectedRevision) throw new SaveConflictError();
+      if (revision !== expectedRevision || (current.kind === 'saved' &&
+        JSON.stringify(current.snapshot) !== JSON.stringify(expectedSnapshot))) throw new SaveConflictError();
       // If the primary is damaged, the backup is already the last valid snapshot.
       if (primary.kind === 'valid') await this.slots.put({ slot: 'backup', value: primary.snapshot });
       await this.slots.put({ slot: 'primary', value: validated.snapshot });

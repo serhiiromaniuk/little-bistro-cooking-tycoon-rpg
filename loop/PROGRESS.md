@@ -15,7 +15,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T09 Lifecycle controller wiring
 - [x] T04 Physical spike on both models (owner checks pending)
 - [ ] T06 IndexedDB primary+backup
-  - [ ] [worker] Prevent a stale writer from overwriting a repaired primary. Carry the observed snapshot identity through title, writer and transactional comparison, including after each successful write. Revisions alone collide when backup 1 repairs damaged primary 2. Files: src/platform/{save,writer}.ts, src/app/App.tsx, tests/unit/{save,writer,checkpoints}.test.ts, docs/Little_Bistro_Technical_Requirements_and_Tasks.md §4.2. Done when: Q14 with two connections holding different snapshots at revision 2 rejects the old writer with SaveConflictError, keeps both repaired slots intact and lets the repairing writer continue. Retain v1 migration, retry and empty-slot races.
+  - [x] [worker] Prevent a stale writer from overwriting a repaired primary. Carry the observed snapshot identity through title, writer and transactional comparison, including after each successful write. Revisions alone collide when backup 1 repairs damaged primary 2. Files: src/platform/{save,writer}.ts, src/app/App.tsx, tests/unit/{save,writer,checkpoints}.test.ts, docs/Little_Bistro_Technical_Requirements_and_Tasks.md §4.2. Done when: Q14 with two connections holding different snapshots at revision 2 rejects the old writer with SaveConflictError, keeps both repaired slots intact and lets the repairing writer continue. Retain v1 migration, retry and empty-slot races.
 - [x] T07 Isometric projection
 - [ ] T10 Hybrid camera
   - [ ] [worker] Persist overview as a view choice and derive the focused zone from the active hero's last reached cell. Toggle «Огляд» without changing actor or walks, and return to focus on any portrait tap, including the active one. Files: src/core/{state,commands}.ts, src/app/{session,App.tsx}, src/ui/Hud.tsx, src/platform/snapshot.ts, tests/unit/{commands,snapshot}.test.ts, tests/fixtures/, docs/Little_Bistro_Technical_Requirements_and_Tasks.md §4.2. Done when: paused input is rejected, v1/v2 migrate to focus, and a v3 overview round trip retains both walks and the selected hero without storing camera coordinates.
@@ -78,8 +78,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T06 first. Reproduced with fake-indexeddb: a stale writer at revision 2 overwrote the repaired tick 11 with tick 25. Compare the observed snapshot inside the transaction.
-- T07 passed review. The paused first draw now binds sprites by hero ID even when a save lists hero-2 first.
-- T10 uses GDD §4 and §12, TR §3.3 and §5.2. The current «Огляд» button has no action. Save only the overview choice and derive focus from the active hero.
-- The temporary morning limit at tick 600 freezes walks until T16. Resume drops the sub-tick remainder, so check for a small visual jump on phones.
+- T06 repair collision is covered by two IndexedDB connections; the writer carries its observed snapshot through retries and successful writes.
+- T10 is next: see its slices and GDD §4 and §12, TR §3.3 and §5.2.
+- The morning limit at tick 600 freezes walks until T16; resume drops the sub-tick remainder.
 - WebGL remains provisional. Phone checks and sound are deferred.

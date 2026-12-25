@@ -279,7 +279,7 @@ Export JSON: human-readable envelope з версією, дата UI, state; impo
 
 - **Мережа.** Немає зовнішніх завантажень.
 - **Дві вкладки.** Два одночасні tabs не повинні беззвучно перезаписати прогрес: перевірка persisted revision та ідентичності прочитаного snapshot у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service.
-- **Backup repair.** A damaged primary can cause a revision to be reused when the backup becomes current. Compare the observed snapshot with the current one inside the write transaction, even when revisions match. After a successful write the writer observes its own committed snapshot.
+- **Backup repair.** A damaged primary can cause a revision to be reused when the backup becomes current. Compare the validated, migrated observed snapshot with the current one inside the write transaction, even when revisions match; an empty observation only matches an empty slot. After a successful write the writer observes its own committed snapshot; a failed write retains the previous observation for retry.
 - **Конфлікт.** Залишити поточний сейв доступним через export, запропонувати перезавантаження свіжого.
 - **Регресії**: нормальний reload, kill, migration, backup fallback, import invalid, stale revision, tab visibility, offline.
 

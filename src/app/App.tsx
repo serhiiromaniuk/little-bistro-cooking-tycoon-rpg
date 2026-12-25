@@ -136,9 +136,9 @@ export function App() {
     const read = __HARNESS__ && runMinutes(location.search) !== null ? undefined : slot;
     const state = choice === 'continue' && read?.kind === 'saved' ? read.snapshot.state : undefined;
     // An unreadable slot or unavailable storage is never written over: that game is not saved.
-    const revision = read?.kind === 'saved' ? read.snapshot.saveRevision : read?.kind === 'empty' ? 0 : undefined;
+    const observed = read?.kind === 'saved' ? read.snapshot : read?.kind === 'empty' ? null : undefined;
     setSlot(undefined);
-    void sessions.start(() => createSession(setMinute, { state, restored: state !== undefined, writer: revision === undefined ? undefined : createSaveWriter(store, revision) }))
+    void sessions.start(() => createSession(setMinute, { state, restored: state !== undefined, writer: observed === undefined ? undefined : createSaveWriter(store, observed) }))
       .then((session) => {
         setMinute(ticksToGameMinutes(session.snapshot().tick));
         setGame({ session, fullscreen });

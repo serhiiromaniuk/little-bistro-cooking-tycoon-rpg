@@ -12,8 +12,9 @@ type Job = { snapshot: SaveEnvelope; critical: boolean; waiters: Waiter[] };
  * newer one, is committed. A failed write stops the queue: every waiting promise rejects,
  * nothing is discarded as a result, and retry() writes it. Later requests reject too until then.
  */
-export function createSaveWriter(store: Pick<SaveDatabase, 'write'>, observedRevision: number) {
-  let revision = observedRevision;
+export function createSaveWriter(store: Pick<SaveDatabase, 'write'>, observedSnapshot: SaveEnvelope | null) {
+  let observed = observedSnapshot === null ? null : structuredClone(observedSnapshot);
+  let revision = observed?.saveRevision ?? 0;
   const queue: Job[] = [];
   let writing = false;
   let failure: { error: unknown } | null = null;
@@ -35,7 +36,9 @@ export function createSaveWriter(store: Pick<SaveDatabase, 'write'>, observedRev
     while (queue.length > 0 && !failure) {
       const job = queue.shift()!;
       try {
-        await store.write({ ...job.snapshot, saveRevision: revision + 1 }, revision);
+        const committed = { ...job.snapshot, saveRevision: revision + 1 };
+        await store.write(committed, observed);
+        observed = committed;
         revision += 1;
         for (const waiter of job.waiters) waiter.resolve();
       } catch (error) {

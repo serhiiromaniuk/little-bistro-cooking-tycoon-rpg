@@ -2,20 +2,20 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGameState, type GameState } from '../../src/core/state';
 import { SaveConflictError, SaveDatabase } from '../../src/platform/save';
-import type { SaveEnvelope } from '../../src/platform/snapshot';
+import { createSnapshot, type SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
 
 /** A store whose writes stay open until the test completes or aborts them. */
 function delayedStore() {
   const durable: SaveEnvelope[] = [];
-  const open: { snapshot: SaveEnvelope; expected: number; finish: (error?: Error) => void }[] = [];
+  const open: { snapshot: SaveEnvelope; expected: SaveEnvelope | null; finish: (error?: Error) => void }[] = [];
   let active = 0;
   let mostActive = 0;
   return {
     durable,
     open,
     mostActive: () => mostActive,
-    write(snapshot: SaveEnvelope, expected: number): Promise<void> {
+    write(snapshot: SaveEnvelope, expected: SaveEnvelope | null): Promise<void> {
       mostActive = Math.max(mostActive, ++active);
       return new Promise((resolve, reject) => {
         open.push({
@@ -60,15 +60,17 @@ const revisions = (snapshots: SaveEnvelope[]) => snapshots.map((snapshot) => sna
 describe('save writer', () => {
   it('writes one at a time and keeps only the latest pending autosave', async () => {
     const store = delayedStore();
-    const writer = createSaveWriter(store, 4);
+    const observed = createSnapshot(createGameState(7), 4);
+    const writer = createSaveWriter(store, observed);
     const { at } = game();
     const saves = [1, 2, 3, 4].map((tick) => track(writer.autosave(at(tick))));
     at(99);
     expect(store.open).toHaveLength(1);
-    expect(store.open[0]!.expected).toBe(4);
+    expect(store.open[0]!.expected).toEqual(observed);
     await store.finish();
     expect(saves.map((save) => save.status)).toEqual(['resolved', 'pending', 'pending', 'pending']);
     expect(store.open).toHaveLength(1);
+    expect(store.open[0]!.expected).toEqual(store.durable[0]);
     await store.finish();
     expect(saves.map((save) => save.status)).toEqual(['resolved', 'resolved', 'resolved', 'resolved']);
     expect(store.open).toHaveLength(0);
@@ -79,7 +81,7 @@ describe('save writer', () => {
 
   it('captures the whole state when asked, not when written', async () => {
     const store = delayedStore();
-    const writer = createSaveWriter(store, 0);
+    const writer = createSaveWriter(store, null);
     const { state, at } = game();
     void writer.commit(at(1));
     void writer.commit(at(2));
@@ -92,7 +94,7 @@ describe('save writer', () => {
 
   it('keeps every critical commit in order and acknowledges each only once committed', async () => {
     const store = delayedStore();
-    const writer = createSaveWriter(store, 0);
+    const writer = createSaveWriter(store, null);
     const { at } = game();
     const first = track(writer.autosave(at(1)));
     const superseded = track(writer.autosave(at(2)));
@@ -121,7 +123,7 @@ describe('save writer', () => {
 
   it('stops at a failed write until retried, without dropping or reordering commits', async () => {
     const store = delayedStore();
-    const writer = createSaveWriter(store, 0);
+    const writer = createSaveWriter(store, null);
     const { at } = game();
     const pay = track(writer.commit(at(1)));
     const buy = track(writer.commit(at(2)));
@@ -150,7 +152,7 @@ describe('save writer', () => {
 
   it('lets a newer autosave replace a failed one', async () => {
     const store = delayedStore();
-    const writer = createSaveWriter(store, 0);
+    const writer = createSaveWriter(store, null);
     const { at } = game();
     void writer.autosave(at(1));
     await store.finish(new Error('quota'));
@@ -187,7 +189,7 @@ describe('save writer on IndexedDB', () => {
 
   it('leaves the last durable state after an aborted commit, and retry commits it once', async () => {
     const db = connect();
-    const writer = createSaveWriter(db, 0);
+    const writer = createSaveWriter(db, null);
     const { at } = game();
     await writer.commit(at(1));
     await writer.commit(at(2));
@@ -214,9 +216,34 @@ describe('save writer on IndexedDB', () => {
     expect(await saved(db)).toMatchObject({ saveRevision: 4, state: { tick: 4 } });
   });
 
+  it('rejects a stale revision collision after backup repair and lets the repairing writer continue', async () => {
+    const first = connect();
+    const second = connect();
+    const original = createSaveWriter(first, null);
+    const { at } = game();
+    await original.commit(at(10));
+    await original.commit(at(20));
+    const oldSnapshot = await saved(first);
+    const stale = createSaveWriter(first, oldSnapshot);
+
+    await first.slots.put({ slot: 'primary', value: { damaged: true } });
+    const recovered = await saved(second);
+    expect(recovered).toMatchObject({ saveRevision: 1, state: { tick: 10 } });
+    const repairing = createSaveWriter(second, recovered);
+    await repairing.commit(at(11));
+    expect(await saved(second)).toMatchObject({ saveRevision: 2, state: { tick: 11 } });
+    const repairedSlots = await slots(second);
+    await expect(stale.commit(at(25))).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(stale.retry()).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await slots(second)).toEqual(repairedSlots);
+    await repairing.commit(at(12));
+    expect(await saved(second)).toMatchObject({ saveRevision: 3, state: { tick: 12 } });
+    expect((await second.slots.get('backup'))!.value).toEqual(repairedSlots[0]!.value);
+  });
+
   it('never overwrites the progress of another writer', async () => {
-    const first = createSaveWriter(connect(), 0);
-    const stale = createSaveWriter(connect(), 0);
+    const first = createSaveWriter(connect(), null);
+    const stale = createSaveWriter(connect(), null);
     const { at } = game();
     await first.commit(at(10));
     const before = await slots(connections[0]!);
