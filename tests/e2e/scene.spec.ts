@@ -55,6 +55,21 @@ for (const renderer of ['webgl', 'canvas'] as const) {
   }
 }
 
+for (const renderer of ['webgl', 'canvas'] as const) {
+  test(`${renderer}: room in both focus views and overview`, async ({ page }, testInfo) => {
+    await page.goto(`/?renderer=${renderer}`);
+    await playMorning(page);
+    await cameraSettled(page);
+    await page.screenshot({ path: testInfo.outputPath('kitchen-focus.png') });
+    await page.getByRole('button', { name: 'Міра, готова' }).tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: testInfo.outputPath('dining-focus.png') });
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: testInfo.outputPath('overview.png') });
+  });
+}
+
 test('zoomed taps order the active hero and feet follow interpolated core positions', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await playMorning(page);

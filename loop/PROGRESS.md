@@ -41,7 +41,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Make a mixed pair of slots recoverable.
 - [x] T37 Comic story screens, starting money, light explanations
 - [ ] T28 Art and controls (GDD §12, TR §5.1–5.2)
-  - [ ] [worker] (free) Give the room and each station its own recognizable silhouette, wooden surfaces, pastel greens and static shadows. Files: src/scene/grayboxAtlas.ts, room and station drawing only. Preserve the atlas frame names, feet, signs and hit areas. Done when the room is readable in both focus views and overview in scene.spec.ts screenshots and taps still select the right stations on both renderers.
+  - [x] [worker] (free) Give the room and each station its own recognizable silhouette, wooden surfaces, pastel greens and static shadows.
   - [ ] [worker] (free) Draw distinct Лев, Міра, Тарас and all five guest types for the atlas. Files: src/scene/characterArt.ts, the actor block of grayboxAtlas.ts and actor frame selection in BistroScene.ts. Keep feet and guest bubbles aligned, with distinct silhouettes at overview scale. Done when scene.spec.ts and staff.spec.ts show the right people through a walk, a seated order and a helper shift.
   - [ ] [worker] (free) Finish the four strips in src/content/comics.ts in the warm wood and pastel green style of GDD §12. Keep the story, IDs and panel counts, match the heroes across panels and make the action legible at 667×320. Done when comics.test.ts and comic.spec.ts pass and screenshots of the four strips show the pictures and text clear of the controls.
   - [ ] [worker] (free) Give the skill map and its details panel clear, readable nodes and connectors, with drawn marks for locked, available and learned states. Files: src/ui/SkillTab.tsx and its own CSS. Done when skills.spec.ts covers all 13 nodes at minimum zoom, the longest details, pan and zoom without page scroll, and reachable controls at 667×320 with side insets (Q28).
@@ -87,6 +87,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T24 mixed-slot recovery is complete; its parent remains open for planner review.
-- T33 still needs distinct strategies and XP checks. Queue T28 food, ware, work and equipment art after room and actors.
+- T28 room and station art is complete; the parent remains open for planner review.
+- Queue food, ware, work and equipment art after the actor slice.
 - Sound and real phones are postponed. WebGL remains provisional.

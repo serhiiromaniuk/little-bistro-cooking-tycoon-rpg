@@ -12,7 +12,7 @@ const ENTRIES_ACROSS = 11;
 export function createGrayboxAtlas(scene: Phaser.Scene) {
   const texture = scene.textures.createCanvas(atlasKey, 2048, 1024)!;
   const ctx = texture.context;
-  ctx.fillStyle = '#29343a';
+  ctx.fillStyle = '#e8e3d3';
   ctx.fillRect(0, 0, 960, 540);
   const point = (x: number, y: number) => project({ x, y }, view);
   const polygon = (points: { x: number; y: number }[], color: string) => {
@@ -26,22 +26,76 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   };
   const { w, h } = startLayout.size;
   const a = point(0, 0), b = point(w, 0), c = point(0, h);
-  polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], '#69767a');
-  polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], '#819094');
+  polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], '#a9c1a7');
+  polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], '#c4d4b8');
   for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
     polygon([point(x, y), point(x + 1, y), point(x + 1, y + 1), point(x, y + 1)],
-      x < 6 ? ((x + y) % 2 ? '#a0a5a0' : '#b0b5ad') : ((x + y) % 2 ? '#b5a99a' : '#c1b5a5'));
+      x < 6 ? ((x + y) % 2 ? '#d4dfcc' : '#e4eadb') : ((x + y) % 2 ? '#cda980' : '#dfbd94'));
   }
   texture.add('room', 0, 0, 0, 960, 540);
   startLayout.entries.forEach((entry, i) => {
     // Beside the room picture; what does not fit across starts a row under the small frames.
     const x = 960 + (i % ENTRIES_ACROSS) * 96, y = Math.floor(i / ENTRIES_ACROSS) * 300;
+    // Static shadow and furniture stay inside the original frame and foot point.
+    ctx.fillStyle = 'rgba(68, 78, 61, 0.22)';
+    ctx.beginPath(); ctx.ellipse(x + 48, y + 68, 39, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const shape = (points: [number, number][], color: string) =>
+      polygon(points.map(([dx, dy]) => ({ x: x + dx, y: y + dy })), color);
+    const rect = (dx: number, dy: number, width: number, height: number, color: string) => {
+      ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, width, height);
+    };
+    const ellipse = (dx: number, dy: number, rx: number, ry: number, color: string) => {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    };
     const table = entry.id.startsWith('table');
-    const color = table ? '#806c5b' : entry.id === 'entrance' ? '#758673' : '#7f9095';
-    // Every frame's bottom centre is the footprint's foot point.
-    polygon([{ x: x + 48, y: y + 12 }, { x: x + 84, y: y + 30 }, { x: x + 48, y: y + 48 }, { x: x + 12, y: y + 30 }], color);
-    polygon([{ x: x + 12, y: y + 30 }, { x: x + 48, y: y + 48 }, { x: x + 48, y: y + 76 }, { x: x + 12, y: y + 58 }], '#617177');
-    polygon([{ x: x + 48, y: y + 48 }, { x: x + 84, y: y + 30 }, { x: x + 84, y: y + 58 }, { x: x + 48, y: y + 76 }], '#4c5d62');
+    if (table) {
+      // Slender legs and a round wooden dining table.
+      rect(25, 45, 5, 23, '#79543a'); rect(65, 45, 5, 23, '#79543a');
+      ellipse(48, 44, 33, 16, '#8a6042'); ellipse(48, 40, 33, 14, '#d7a778');
+      ellipse(48, 40, 13, 5, '#f0d1a7');
+    } else if (entry.id === 'entrance') {
+      // An open doorway and a welcome mat identify the threshold.
+      shape([[22, 62], [22, 15], [48, 3], [74, 15], [74, 62], [65, 66], [65, 22], [48, 14], [31, 22], [31, 66]], '#795a42');
+      shape([[20, 65], [48, 52], [76, 65], [48, 75]], '#9cad8b');
+      shape([[30, 65], [48, 57], [66, 65], [48, 71]], '#d8d7b7');
+    } else {
+      // A low cabinet shared by work surfaces, with contrasting wooden top and green fronts.
+      shape([[14, 35], [48, 51], [48, 70], [14, 54]], '#8ba991');
+      shape([[48, 51], [82, 35], [82, 54], [48, 70]], '#6f907b');
+      shape([[48, 19], [82, 35], [48, 51], [14, 35]], '#d7ad7d');
+      if (entry.id === 'fridge') {
+        shape([[24, 21], [48, 10], [72, 21], [48, 32]], '#e2e9d9');
+        shape([[24, 21], [48, 32], [48, 69], [24, 58]], '#c4d8c2');
+        shape([[48, 32], [72, 21], [72, 58], [48, 69]], '#a1bea8');
+        rect(54, 35, 3, 13, '#668573');
+      } else if (entry.id.startsWith('stove')) {
+        shape([[48, 23], [74, 35], [48, 47], [22, 35]], '#7d8b7d');
+        ellipse(48, 35, 12, 6, '#3f514b'); ellipse(48, 35, 7, 3, '#aebaaa');
+        rect(56, 52, 3, 3, '#ead9ae'); rect(64, 48, 3, 3, '#ead9ae');
+      } else if (entry.id === 'sink') {
+        shape([[48, 24], [73, 35], [48, 46], [23, 35]], '#edf0df');
+        ellipse(48, 35, 15, 7, '#799c9b'); ellipse(48, 34, 11, 4, '#abc9c1');
+        rect(46, 20, 3, 9, '#6c827a'); rect(46, 20, 9, 3, '#6c827a');
+      } else if (entry.id === 'cutting-board') {
+        shape([[48, 25], [67, 34], [48, 43], [29, 34]], '#a66f48');
+        shape([[48, 27], [63, 34], [48, 41], [33, 34]], '#e7c394');
+        rect(46, 31, 12, 2, '#f6ead2');
+      } else if (entry.id === 'pass') {
+        rect(20, 18, 4, 19, '#795a42'); rect(72, 18, 4, 19, '#795a42');
+        shape([[18, 18], [48, 5], [78, 18], [48, 31]], '#a57a53');
+        ellipse(48, 37, 12, 5, '#f5f0df');
+      } else if (entry.id === 'counter') {
+        shape([[21, 43], [43, 53], [43, 63], [21, 53]], '#c2d3b8');
+        rect(28, 48, 9, 2, '#758f7b');
+      } else if (entry.id === 'cash-desk') {
+        shape([[36, 28], [51, 21], [64, 27], [49, 34]], '#526e5e');
+        shape([[36, 28], [49, 34], [49, 41], [36, 35]], '#789581');
+        rect(42, 29, 5, 3, '#e9d5a6');
+      } else if (entry.id === 'dish-return') {
+        ellipse(48, 36, 17, 7, '#718c7d');
+        ellipse(48, 33, 13, 5, '#f2eee0'); ellipse(48, 30, 11, 4, '#f8f5e8');
+      }
+    }
     // The name stands on a plate of its own; a long one takes a line for each word.
     ctx.font = '10px sans-serif';
     const lines = ctx.measureText(entry.name).width > SIGN_TEXT ? entry.name.split(' ') : [entry.name];
