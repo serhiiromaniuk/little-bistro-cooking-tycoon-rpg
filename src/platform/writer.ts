@@ -74,6 +74,8 @@ export function createSaveWriter(store: Pick<SaveDatabase, 'write'>, observedRev
     /** A critical transaction: always written, in order. Show it as done only after this resolves. */
     commit: (state: GameState) => save(state, true),
     drain,
+    /** The revision the next successful write takes. */
+    nextRevision: () => revision + 1,
     /** Writes what a failure left queued, with the same revision, then resolves like drain(). */
     retry(): Promise<void> {
       failure = null;

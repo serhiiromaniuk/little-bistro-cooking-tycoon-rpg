@@ -97,3 +97,88 @@ test('leave queued while creation is pending closes the newly created session', 
   session.frame(100);
   expect(session.snapshot().tick).toBe(0);
 });
+
+/** A store that refuses writes while `full`, as a quota fault does. */
+function faultyStore() {
+  const durable: SaveEnvelope[] = [];
+  const store = {
+    full: false,
+    durable,
+    write: async (snapshot: SaveEnvelope) => {
+      if (store.full) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      durable.push(snapshot);
+    },
+  };
+  return store;
+}
+
+const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+
+test('a failed write freezes the game and blocks resume until a retry writes the frozen state', async () => {
+  const store = faultyStore();
+  const session = createSession(() => {}, { writer: createSaveWriter(store, 0) });
+  const seen: boolean[] = [];
+  session.subscribe(() => seen.push(session.saveFailed()));
+  session.frame(0);
+  store.full = true;
+  for (let now = 100; now <= 2000; now += 100) session.frame(now);
+  await settle();
+  expect(session.snapshot()).toMatchObject({ tick: 20, paused: true, reasons: ['storage-error'] });
+  expect(seen).toEqual([true]);
+  const frozen = session.exportSave();
+  expect(frozen).toMatchObject({ saveRevision: 1, state: { tick: 20 } });
+
+  session.resume();
+  session.frame(2100);
+  session.frame(2200);
+  await expect(session.retrySave()).rejects.toThrow('Quota exceeded');
+  session.resume();
+  expect(session.snapshot()).toMatchObject({ tick: 20, paused: true, reasons: ['storage-error'] });
+  expect(store.durable).toEqual([]);
+
+  store.full = false;
+  await session.retrySave();
+  expect(store.durable.at(-1)!.state).toEqual(frozen.state);
+  expect(session.snapshot()).toMatchObject({ tick: 20, paused: true, reasons: [] });
+  expect(seen).toEqual([true, false]);
+  session.resume();
+  session.frame(3000);
+  session.frame(3100);
+  expect(session.snapshot()).toMatchObject({ tick: 21, paused: false });
+});
+
+test('a failure while already paused is announced', async () => {
+  const store = faultyStore();
+  const session = createSession(() => {}, { writer: createSaveWriter(store, 0) });
+  let changes = 0;
+  session.subscribe(() => changes++);
+  store.full = true;
+  session.pause();
+  expect(changes).toBe(1);
+  await settle();
+  expect(session.saveFailed()).toBe(true);
+  expect(changes).toBe(2);
+});
+
+test('a failed final write holds the session until a retry commits its state', async () => {
+  const store = faultyStore();
+  const writer = createSaveWriter(store, 0);
+  const coordinator = createSessionCoordinator<ReturnType<typeof createSession>>();
+  const first = await coordinator.start(() => createSession(() => {}, { writer }));
+  first.frame(0);
+  first.frame(100);
+  store.full = true;
+  await expect(coordinator.leave()).rejects.toThrow('Quota exceeded');
+  await expect(coordinator.leave()).rejects.toThrow('Quota exceeded');
+  await expect(coordinator.retry()).rejects.toThrow('Quota exceeded');
+  await expect(coordinator.start(() => createSession(() => {}))).rejects.toThrow('Quota exceeded');
+  expect(store.durable).toEqual([]);
+  expect(first.exportSave().state.tick).toBe(1);
+
+  store.full = false;
+  await coordinator.retry();
+  expect(store.durable.map(({ state }) => state.tick)).toEqual([1]);
+  await coordinator.leave();
+  const next = await coordinator.start(() => createSession(() => {}));
+  expect(next).not.toBe(first);
+});

@@ -1,4 +1,132 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+
+type Saved = { saveRevision: number; state: { tick: number } } | undefined;
+
+const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** Both stored slots. Call only once the app has opened its database. */
+const savedSlots = (page: Page) => page.evaluate(() => new Promise<{ primary: Saved; backup: Saved }>((resolve, reject) => {
+  const open = indexedDB.open('little-bistro-save');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const store = open.result.transaction('slots').objectStore('slots');
+    const primary = store.get('primary');
+    const backup = store.get('backup');
+    store.transaction.onerror = () => reject(store.transaction.error);
+    store.transaction.oncomplete = () => {
+      open.result.close();
+      resolve({ primary: primary.result?.value, backup: backup.result?.value });
+    };
+  };
+}));
+
+/**
+ * While `sessionStorage['quota']` is set, writing the primary slot fails as a full disk does.
+ * The backup has been rotated by then, so only an aborted transaction leaves it unchanged.
+ */
+const injectQuotaFault = (page: Page) => page.addInitScript(() => {
+  const original = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (value, key) {
+    if (sessionStorage.getItem('quota') && value?.slot === 'primary') throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    return original.call(this, value, key);
+  };
+});
+const setQuotaFault = (page: Page, full: boolean) => page.evaluate((on) => {
+  if (on) sessionStorage.setItem('quota', 'yes');
+  else sessionStorage.removeItem('quota');
+}, full);
+
+async function exportedSave(page: Page) {
+  const download = page.waitForEvent('download');
+  await button(page, 'Експорт JSON').tap();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('bistro-save.json');
+  return JSON.parse(await readFile(await file.path(), 'utf8'));
+}
+
+test('a quota fault freezes the game without touching the save, and retry writes the frozen state', async ({ page }) => {
+  await injectQuotaFault(page);
+  await page.goto('/?renderer=canvas');
+  await button(page, 'Грати').tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
+  const before = await savedSlots(page);
+
+  await setQuotaFault(page, true);
+  const failure = page.getByRole('alertdialog', { name: 'Не вдалося зберегти' });
+  await expect(failure).toBeVisible();
+  await expect(button(page, 'Продовжити')).toHaveCount(0);
+  const frozen = (await page.evaluate(() => window.__bistro!.session!()));
+  expect(frozen).toMatchObject({ paused: true, reasons: ['storage-error'] });
+  expect(frozen.tick).toBeGreaterThan(before.primary!.state.tick);
+  const kept = await savedSlots(page);
+  expect(kept.primary!.state.tick).toBeLessThan(frozen.tick);
+  await page.screenshot({ path: test.info().outputPath('save-failed.png') });
+  expect(await exportedSave(page)).toMatchObject({ schemaVersion: 1, saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
+
+  await button(page, 'Спробувати ще раз').tap();
+  await expect(button(page, 'Спробувати ще раз')).toBeEnabled();
+  await expect(failure).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await tick(page)).toBe(frozen.tick);
+  expect(await savedSlots(page)).toEqual(kept);
+
+  await setQuotaFault(page, false);
+  await button(page, 'Спробувати ще раз').tap();
+  await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(await page.evaluate(() => window.__bistro!.session!())).toEqual({ tick: frozen.tick, phase: 'morning', paused: true, reasons: [] });
+  const written = await savedSlots(page);
+  expect(written.primary).toMatchObject({ saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
+  expect(written.backup).toEqual(kept.primary);
+  await button(page, 'Продовжити').tap();
+  await expect.poll(() => tick(page)).toBeGreaterThan(frozen.tick);
+});
+
+test('a failed final write offers no new game, and retry from the title keeps the left state', async ({ page }) => {
+  await injectQuotaFault(page);
+  await page.goto('/?renderer=canvas');
+  await button(page, 'Грати').tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
+  await expect.poll(() => tick(page)).toBeGreaterThan(22);
+
+  // The fault and the tap happen together, so the write on leaving is the first to fail.
+  const left = await page.evaluate(() => {
+    sessionStorage.setItem('quota', 'yes');
+    const { tick } = window.__bistro!.session!();
+    document.querySelector<HTMLButtonElement>('.back-button')!.click();
+    return tick;
+  });
+  const failure = page.getByRole('alert');
+  await expect(failure).toContainText('Не вдалося зберегти');
+  for (const name of ['Грати', 'Продовжити', 'Нова гра']) await expect(button(page, name)).toHaveCount(0);
+  // A timed run would start another game, so it is not offered either.
+  await button(page, '10 хв').tap();
+  await expect(button(page, 'Грати')).toHaveCount(0);
+  await button(page, 'Без запису').tap();
+  const kept = await savedSlots(page);
+  // The slot still holds the earlier checkpoint.
+  expect(kept.primary!.state.tick).toBeLessThan(left);
+  await failure.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('final-save-failed.png') });
+  expect(await exportedSave(page)).toMatchObject({ state: { tick: left } });
+
+  await button(page, 'Спробувати ще раз').tap();
+  await expect(button(page, 'Спробувати ще раз')).toBeEnabled();
+  await expect(failure).toContainText('Не вдалося зберегти');
+  expect(await savedSlots(page)).toEqual(kept);
+
+  await setQuotaFault(page, false);
+  await button(page, 'Спробувати ще раз').tap();
+  await expect(button(page, 'Продовжити')).toBeVisible();
+  expect((await savedSlots(page)).primary).toMatchObject({ saveRevision: kept.primary!.saveRevision + 1, state: { tick: left } });
+  await button(page, 'Продовжити').tap();
+  await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+  // The dialog is up before the game has loaded and can report its tick.
+  await expect.poll(() => tick(page)).toBe(left);
+});
 
 test('unavailable storage blocks normal play and retry restores the existing save', async ({ page }) => {
   await page.addInitScript(() => {

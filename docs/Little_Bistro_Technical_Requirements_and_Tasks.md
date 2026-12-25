@@ -221,7 +221,7 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 - **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
 - **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
 - **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
-- **Reason types.** `hidden`, `blur` and `portrait` are ongoing conditions: only their matching signal clears them, and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
+- **Reason types.** `hidden`, `blur`, `portrait` and `storage-error` are ongoing conditions: only their matching signal clears them (for `storage-error`, a successful save retry), and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
 - **Page visibility.** Keep `hidden` active while the document is hidden or a `pagehide` is awaiting `pageshow`. A visible document alone cannot clear the latter condition.
 - **Display changes.** `display-change` covers leaving or re-entering fullscreen and a flip between the two landscape sides. Turns to and from portrait are `portrait`.
 - **Startup.** The first fullscreen entry, requested by «Грати», is not an interruption. Neither is opening the game in portrait: it waits for landscape and starts without a resume, unless another reason arrived meanwhile.
@@ -263,6 +263,7 @@ Restore: load primary → validate schema + invariants → migrate old versions 
 - **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. Timed benchmark runs neither read nor write the slot.
 - **Unavailable on read.** If storage cannot be opened or read, block normal play and offer a retry of the read; do not treat the slot as empty. Isolated timed benchmark runs remain available.
 - **Помилка сховища.** `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export.
+- **Failed write.** Any failed checkpoint freezes the game with `storage-error`; the frozen state stays queued and «Продовжити» is not offered until a retry commits it. If the final write on leaving fails, the title shows the same retry/export instead of any way to play, including timed runs, and keeps that session until a retry succeeds.
 - **Rollback.** При unexpected kill можливий rollback до останньої committed revision; ціль R1/R6 — не більше 2–3 секунд звичайного gameplay за нормальних умов, не абсолютна гарантія ОС.
 - Критичні committed транзакції не дублюються.
 - **Persist.** Запит `navigator.storage.persist()` лише якщо підтримується, обробити false/exception; не вважати його гарантією [S08–S09].

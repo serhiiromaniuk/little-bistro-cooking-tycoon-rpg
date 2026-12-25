@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { runMinutes } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
+import type { SaveErrorActions } from './SaveError';
 import { StartButtons, type SlotStatus, type StartChoice } from './StartButtons';
 
 /** Each choice is one query parameter, so the game reads the same values as from a typed URL. */
@@ -26,7 +27,7 @@ function readSettings(search: string): Settings {
   };
 }
 
-export function HarnessStart({ slot, play, retryRead }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void }) {
+export function HarnessStart({ slot, play, retryRead, unsaved }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions }) {
   const [settings, setSettings] = useState(() => readSettings(location.search));
   function start(choice: StartChoice) {
     const query = new URLSearchParams(location.search);
@@ -43,7 +44,7 @@ export function HarnessStart({ slot, play, retryRead }: { slot: SlotStatus; play
       <span>{label}</span>
       {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}
     </div>)}
-    {/* A timed run is isolated from the save, so it only ever offers a fresh game. */}
-    <StartButtons slot={settings.run ? 'empty' : slot} play={start} retryRead={retryRead} />
+    {/* A timed run is isolated from the save, so it only ever offers a fresh game. A held, unwritten game comes first. */}
+    <StartButtons slot={settings.run && slot !== 'unsaved' ? 'empty' : slot} play={start} retryRead={retryRead} unsaved={unsaved} />
   </main>;
 }

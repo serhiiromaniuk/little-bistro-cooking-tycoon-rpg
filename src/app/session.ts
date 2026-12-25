@@ -3,6 +3,7 @@ import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
+import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
 import type { GameState } from '../core/state';
 import { createCheckpoints } from './checkpoints';
@@ -11,7 +12,7 @@ export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
 export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; writer?: SaveWriter; restored?: boolean } = {}) {
   const state = options.state ? structuredClone(options.state) : createGameState(0);
-  const checkpoints = options.writer && createCheckpoints(state, options.writer);
+  const checkpoints = options.writer && createCheckpoints(state, options.writer, () => saveFailed());
   let left = false;
   let leaving: Promise<void> | undefined;
   const pause = createPauseController();
@@ -22,24 +23,33 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
   let announced = isPaused(pause);
+  let announcedFailure = false;
   const pauseListeners = new Set<(reason: PauseReason) => void>();
   const known = new Set<PauseReason>(pause.reasons);
   /**
-   * Tells subscribers once per change, and pause listeners once per new reason,
-   * whether a command, a lifecycle signal or a long frame gap caused it.
+   * Tells subscribers once per change of the pause or of a save failure, and pause listeners
+   * once per new reason, whether a command, a signal, a write or a long frame gap caused it.
    */
   const announce = () => {
     const added = [...pause.reasons].filter((reason) => !known.has(reason));
     known.clear();
     for (const reason of pause.reasons) known.add(reason);
-    if (isPaused(pause) !== announced) {
-      announced = !announced;
+    const failed = pause.reasons.has('storage-error');
+    if (isPaused(pause) !== announced || failed !== announcedFailure) {
+      announced = isPaused(pause);
+      announcedFailure = failed;
       for (const listener of listeners) listener();
     }
     for (const reason of added) {
       checkpoints?.pause();
       for (const listener of pauseListeners) listener(reason);
     }
+  };
+  // Freezes the game. The checkpoint for this new reason queues the frozen state for the retry.
+  const saveFailed = () => {
+    if (left) return;
+    if (addPauseReason(pause, 'storage-error')) driver.reset();
+    announce();
   };
   // Starting in portrait is not an interruption: there is nothing to resume yet (TR §4.1).
   let seenLandscape = false;
@@ -57,6 +67,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),
+    /** A write failed and no retry has succeeded yet: resume is blocked. */
+    saveFailed: () => pause.reasons.has('storage-error'),
+    /** Writes what a failure left queued. Success unblocks resume; the game stays paused. */
+    async retrySave() {
+      await options.writer?.retry();
+      clearPauseReason(pause, 'storage-error');
+      announce();
+    },
+    /** The current state as a save envelope, for the player to keep when it cannot be stored. */
+    exportSave: () => createSnapshot(state, options.writer?.nextRevision() ?? 1),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

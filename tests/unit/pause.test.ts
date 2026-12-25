@@ -12,7 +12,7 @@ import {
 import { drawInt } from '../../src/core/rng';
 import { createGameState, type GameState } from '../../src/core/state';
 
-const blockers: PauseReason[] = ['hidden', 'blur', 'portrait'];
+const blockers: PauseReason[] = ['hidden', 'blur', 'portrait', 'storage-error'];
 const oneOff: PauseReason[] = ['manual', 'unexpected-gap', 'restored'];
 
 /** A game that has already advanced, so a reset would also show up as a change. */

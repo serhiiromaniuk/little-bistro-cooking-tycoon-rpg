@@ -11,7 +11,9 @@ import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
 import { PauseOverlay } from '../ui/PauseOverlay';
+import { SaveErrorOverlay } from '../ui/SaveError';
 import { DevPanel } from '../ui/DevPanel';
+import { downloadJson } from '../ui/exportJson';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
 import { StartButtons, type SlotStatus, type StartChoice } from '../ui/StartButtons';
@@ -22,7 +24,8 @@ let previousDestruction: Promise<void> = Promise.resolve();
 let store = new SaveDatabase();
 const sessions = createSessionCoordinator<Session>();
 
-type Slot = SaveRead | { kind: 'unavailable' };
+/** `unsaved`: the game just left could not be written and is still held for a retry. */
+type Slot = SaveRead | { kind: 'unavailable' | 'unsaved' };
 type Game = { session: Session; fullscreen: Promise<boolean> };
 
 export type Screen = 'title' | 'game';
@@ -35,12 +38,17 @@ export function screenReducer(screen: Screen, action: Action): Screen {
   }
 }
 
+function exportSave(session: Session) {
+  downloadJson(session.exportSave(), 'bistro-save.json');
+}
+
 function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { minute: number; leave: () => void; finish: (report: RunReport) => void }) {
   const parent = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [note, setNote] = useState(false);
   const paused = useSyncExternalStore(session.subscribe, session.paused);
+  const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   // The game never waits for this: the note appears only if the browser says no.
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +104,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {
@@ -111,9 +119,9 @@ export function App() {
     if (screen !== 'title') return;
     let cancelled = false;
     void sessions.leave()
-      .then(() => store.read().catch((): Slot => ({ kind: 'unavailable' })))
-      // A failed final write keeps play disabled, so nothing can replace the last saved game.
-      .then((read) => { if (!cancelled) setSlot(read); }, () => {});
+      // A failed final write offers no play, so nothing can replace the held or the saved game.
+      .then(() => store.read().catch((): Slot => ({ kind: 'unavailable' })), (): Slot => ({ kind: 'unsaved' }))
+      .then((read) => { if (!cancelled) setSlot(read); });
     return () => { cancelled = true; };
   }, [screen, readAttempt]);
   const play = (choice: StartChoice) => {
@@ -137,7 +145,14 @@ export function App() {
     void sessions.leave().catch(() => {});
     dispatch({ type: 'leave' });
   };
-  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' ? 'saved' : slot.kind === 'unavailable' ? 'unavailable' : 'empty';
+  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' || slot.kind === 'unavailable' || slot.kind === 'unsaved' ? slot.kind : 'empty';
+  const unsaved = game && {
+    retry: () => sessions.retry().then(() => {
+      setSlot(undefined);
+      setReadAttempt((attempt) => attempt + 1);
+    }),
+    exportSave: () => exportSave(game.session),
+  };
   const retryRead = () => {
     store.close();
     store = new SaveDatabase();
@@ -146,13 +161,13 @@ export function App() {
   };
   // A finished timed run leaves the game, which stops rendering, and shows its report.
   if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} unsaved={unsaved} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Сімейне бістро</p>
         <h1>Little Bistro</h1>
-        <StartButtons slot={status} play={play} retryRead={retryRead} />
+        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} />
       </div>
     </main>
   );

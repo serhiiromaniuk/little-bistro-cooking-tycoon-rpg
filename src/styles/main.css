@@ -39,6 +39,10 @@ button:disabled { opacity: .6; cursor: default; }
 
 .pause-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126b3; color: #fffaf0; touch-action: none; }
 .pause-overlay h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
+.pause-overlay p { max-width: 26rem; margin: 0; padding: 0 1rem; text-align: center; }
+.save-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.start-buttons h2 { flex-basis: 100%; margin: 0; text-align: center; }
+.start-buttons .save-error-actions { flex-basis: 100%; }
 
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
 .fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }

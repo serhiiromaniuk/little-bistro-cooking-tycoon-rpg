@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { SaveError, type SaveErrorActions } from './SaveError';
 
 /** `loading` until the slot is read, `saved` when it holds a game to continue. */
-export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable';
+export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable' | 'unsaved';
 export type StartChoice = 'continue' | 'new';
 
 /** The title's way into the game. A saved game is replaced only after a second tap. */
-export function StartButtons({ slot, play, retryRead }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void }) {
+export function StartButtons({ slot, play, retryRead, unsaved }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions }) {
   const [confirming, setConfirming] = useState(false);
+  if (slot === 'unsaved' && unsaved) return <div className="start-buttons" role="alert"><SaveError {...unsaved} /></div>;
   if (slot === 'unavailable') return <div className="start-buttons" role="alert">
     <p>Сховище недоступне. Не вдалося завантажити збереження.</p>
     <button type="button" onClick={retryRead}>Спробувати ще раз</button>

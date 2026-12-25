@@ -21,7 +21,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Connect the writer to src/app/session.ts and a new src/app/checkpoints.ts. Track dirty state, request a checkpoint every 20 active ticks and on each new pause reason or leave, and drain before another session starts. Files: these paths, tests/unit/checkpoints.test.ts. Done when: injected frames prove exact autosave boundaries, no writes from idle frames, pause saves between intervals, and a delayed leave cannot race a new session.
   - [x] [worker] Wire the single slot to the title and game. Files: src/app/App.tsx, src/app/session.ts, src/ui/HarnessStart.tsx, tests/e2e/{clock,lifecycle}.spec.ts. Load before enabling play, keep «Грати» for an empty slot, offer «Продовжити» or confirmed «Нова гра» for a save, and restore the HUD minute and state paused with reason restored. Keep timed benchmark runs isolated and make repeated visits in the lifecycle test choose a new game explicitly. Done when: both browsers reload an active tick, hold it until a real resume tap, and preserve the save when a new game is declined.
   - [x] [worker] Handle unavailable storage on title read in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Block normal play, show an error and retry the read. Done when: an unavailable database cannot be mistaken for an empty slot and retry restores an existing save.
-  - [ ] [worker] Handle failed writes in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume until retry succeeds, show «Не вдалося зберегти» with JSON export. Done when: quota fault proves no silent overwrite and retry preserves the frozen state, including a failed final write.
+  - [x] [worker] Handle failed writes in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume until retry succeeds, show «Не вдалося зберегти» with JSON export. Done when: quota fault proves no silent overwrite and retry preserves the frozen state, including a failed final write.
   - [ ] [worker] Handle corrupt slots and stale revisions in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Offer reload/export on conflict and explicit restart for unreadable saves. Done when: two tabs and both-invalid fixtures prove no silent overwrite or reset.
   - [ ] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
 - [ ] T07 Isometric projection
@@ -74,6 +74,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T31: follow `docs/Device_Testing.md` on both phones (profile runs, 30 min normal and stress runs for Q24, 5 min hidden, 20 lock cycles) and fill in the empty results; this also covers the T03 and T04 checks.
 - T08: check safe areas, rotation, touch and browser chrome on both phones; no physical device test has been run. Also tap «Грати» on each: Pixel Chrome should go fullscreen and landscape with no note; iPhone Safari should show the Home Screen note (none when opened from the Home Screen); leave fullscreen and confirm the game still takes taps.
 - T09: after wiring, verify Q02/Q27 on both phones with a 5 min interruption and 20 lock cycles. Check frozen tick, draws and explicit resume. Also: notification shade, app switcher, Safari back/forward (BFCache), leaving fullscreen and turning the phone 180° each pause and «Продовжити» works after each; starting with «Грати» (upright too) shows no pause. Also tap «Пауза» and «Продовжити» on both: the static frame stays on screen, stations ignore taps while paused, and «Назад» then «Продовжити» works.
+- T06: on both phones (also from the Home Screen app), check that «Експорт JSON» on the «Не вдалося зберегти» screen saves a readable file. A full disk is hard to force on a phone; the screen is covered by injected faults in desktop Chromium and WebKit only.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -82,8 +83,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Unavailable title reads block normal play and can be retried; timed harness runs remain isolated.
-- Corrupt and unsupported slots still offer unsaved play; the remaining recovery slice must address this.
-- Failed writes and failed final writes still lack recovery UI; the next slice handles those.
-- `App.tsx` owns the database and session coordinator; `createSession` accepts a writer and restored state.
+- Failed writes add the `storage-error` pause; in-game and title screens offer retry and JSON export (`src/ui/SaveError.tsx`).
+- `session.retrySave()` and `sessions.retry()` write what the writer kept queued; `session.exportSave()` returns the envelope.
+- `SaveConflictError`/`SaveDataError` show that same screen; retry cannot succeed. The next slice needs reload/export for conflicts.
+- Corrupt and unsupported slots still offer unsaved play; the next slice handles those too.
 - Renderer remains provisional; phone checks and postponed sound are listed above.

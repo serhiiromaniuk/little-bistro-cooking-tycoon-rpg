@@ -4,13 +4,16 @@ import type { SaveWriter } from '../platform/writer';
 const INTERVAL_TICKS = 20;
 type CheckpointWriter = Pick<SaveWriter, 'autosave' | 'drain'>;
 
-/** The writer captures state synchronously, including when a write is already pending. */
-export function createCheckpoints(state: GameState, writer: CheckpointWriter) {
+/**
+ * The writer captures state synchronously, including when a write is already pending.
+ * `failed` is called for every checkpoint that could not be written.
+ */
+export function createCheckpoints(state: GameState, writer: CheckpointWriter, failed: () => void = () => {}) {
   let dirty = false;
   let activeTicks = 0;
   function request() {
     dirty = false;
-    void writer.autosave(state);
+    void writer.autosave(state).catch(failed);
   }
   return {
     changed() { dirty = true; },
@@ -28,7 +31,7 @@ export function createCheckpoints(state: GameState, writer: CheckpointWriter) {
 }
 
 /** Serializes session creation with the previous session's final durable checkpoint. */
-export function createSessionCoordinator<T extends { leave(): Promise<void> }>() {
+export function createSessionCoordinator<T extends { leave(): Promise<void>; retrySave(): Promise<void> }>() {
   let current: T | undefined;
   let pending: Promise<void> = Promise.resolve();
   return {
@@ -52,6 +55,15 @@ export function createSessionCoordinator<T extends { leave(): Promise<void> }>()
       pending = pending.then(async () => {
         if (leaving) await leaving;
         if (current && current !== target) await current.leave();
+        current = undefined;
+      });
+      void pending.catch(() => {});
+      return pending;
+    },
+    /** After a failed final write: writes what stayed queued, then releases that session. */
+    retry(): Promise<void> {
+      pending = pending.catch(async () => {
+        await current?.retrySave();
         current = undefined;
       });
       void pending.catch(() => {});
