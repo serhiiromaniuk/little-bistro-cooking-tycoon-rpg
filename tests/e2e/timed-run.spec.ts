@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, test } from './fixtures';
+import { expect, setHidden, test, playMorning } from './fixtures';
 
 async function choose(page: Page, names: string[]) {
   for (const name of names) {
@@ -24,7 +24,7 @@ test('a short run started by taps ends with a report to export and copy', async 
   await page.goto('/');
   await choose(page, ['Canvas', '1280×720', '30 FPS', 'Стрес · 20', 'Проба · 12 с']);
   await test.info().attach('start', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(10);
   await page.locator('canvas').tap({ position: { x: 100, y: 100 } });
 
@@ -54,7 +54,7 @@ test('a short run started by taps ends with a report to export and copy', async 
 
 test('hiding the page marks the run as interrupted and leaves the gap out', async ({ page }) => {
   await page.goto('/?renderer=canvas&run=0.1');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(10);
   await setHidden(page, true);
   await page.waitForTimeout(1500);

@@ -5,7 +5,7 @@ import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, takeLoan, takeSupplies, type DayEvent, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
-import { learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
+import { closeComic, learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
@@ -63,6 +63,7 @@ export type Command =
   | { type: 'SET_HINTS'; on: boolean }
   /** A scene of the story is on screen. */
   | { type: 'SEE_SCENE'; sceneId: string }
+  | { type: 'CLOSE_COMIC' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -284,6 +285,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const events = seeScene(state, command.sceneId);
       return typeof events === 'string' ? rejected(events) : accepted(events);
     }
+    case 'CLOSE_COMIC': return accepted(closeComic(state));
     case 'PAUSE': {
       const changed = addPauseReason(pause, 'manual');
       return { accepted: true, changed, events: changed ? [{ type: 'PAUSED', reason: 'manual' }] : [] };

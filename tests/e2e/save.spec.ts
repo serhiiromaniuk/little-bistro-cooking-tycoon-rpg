@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot } from '../../src/platform/snapshot';
-import { expect, savedSlots, test } from './fixtures';
+import { expect, savedSlots, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
@@ -11,7 +11,7 @@ const pauseDialog = (page: Page) => page.getByRole('dialog', { name: 'Пауза
 
 async function newGame(page: Page) {
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
 }
 
 /**
@@ -48,6 +48,7 @@ test('the paused first frame places heroes by ID even when the save lists hero-2
   await page.goto('/?renderer=canvas');
   await expect(button(page, 'Грати')).toBeEnabled();
   const state = createGameState(0);
+  state.story.learned.push('intro');
   state.characters.reverse();
   await page.evaluate((value) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('little-bistro-save');
@@ -172,7 +173,7 @@ test('a finished timed run leaves both slots untouched', async ({ page }) => {
   const saved = await savedSlots(page);
 
   await page.goto('/?renderer=canvas&run=0.1');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   // A new game, not the saved one, which is already past this.
   await expect.poll(() => tick(page)).toBeLessThan(saved.primary!.state.tick);
   await expect(page.getByRole('heading', { name: 'Результат запису' })).toBeVisible({ timeout: 30_000 });

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, startNewGame, test } from './fixtures';
+import { expect, startNewGame, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -22,7 +22,7 @@ const savedSlot = (page: Page) => page.evaluate(() => new Promise<{ saveRevision
 for (const fps of [30, 60]) {
   test(`session advances at ${fps} FPS and a confirmed new game starts fresh`, async ({ page }) => {
     await page.goto(`/?renderer=canvas&fps=${fps}`);
-    await button(page, 'Грати').tap();
+    await playMorning(page);
     await expect(page.getByText(clock(0))).toBeVisible();
     await expect.poll(() => tick(page)).toBeGreaterThan(0);
     await expect.poll(() => tick(page)).toBeGreaterThanOrEqual(20);
@@ -45,7 +45,7 @@ for (const fps of [30, 60]) {
 
 test('a reload restores the saved tick and holds it until «Продовжити» is tapped', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect.poll(() => tick(page)).toBeGreaterThan(25);
   await expect.poll(async () => (await savedSlot(page))?.state.tick).toBeGreaterThanOrEqual(20);
   await page.reload();
@@ -80,7 +80,7 @@ test('a reload restores the saved tick and holds it until «Продовжити
 
 test('a timed benchmark run starts fresh and leaves the save alone', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect.poll(() => tick(page)).toBeGreaterThan(3);
   await button(page, 'Назад').tap();
   await expect(button(page, 'Продовжити')).toBeVisible();
@@ -88,7 +88,7 @@ test('a timed benchmark run starts fresh and leaves the save alone', async ({ pa
 
   await button(page, '10 хв').tap();
   await expect(button(page, 'Нова гра')).toHaveCount(0);
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => tick(page)).toBeGreaterThan(25);
   await button(page, 'Пауза').tap();
@@ -101,7 +101,7 @@ test('a timed benchmark run starts fresh and leaves the save alone', async ({ pa
 
 test('opening early starts the service clock at nine', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect(page.getByText(/День 1 · 08:30/)).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('morning-hud.png') });
   await button(page, 'Відкрити').tap();

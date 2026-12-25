@@ -1,4 +1,4 @@
-import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import type { Page } from '@playwright/test';
@@ -17,7 +17,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
   for (const scene of ['base', 'stress'] as const) {
     test(`${renderer} ${scene}: touch selects frontmost targets and HUD consumes taps`, async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&scene=${scene}`);
-      await page.getByRole('button', { name: 'Грати' }).tap();
+      await playMorning(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 2 : 22);
       await page.getByRole('button', { name: 'Пауза' }).tap();
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
@@ -57,7 +57,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
 
 test('zoomed taps order the active hero and feet follow interpolated core positions', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.heroes?.().length)).toBe(2);
   await zoomAfterDraw(page);
   const tap = async (id: string) => {
@@ -107,7 +107,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
 
 test('a tap on the other hero\'s work names whose it is and orders nobody, also in overview', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   const overview = page.getByRole('button', { name: 'Огляд' });
   const prompt = page.locator('.switch-prompt');
   const tap = async (id: string) => {
@@ -139,7 +139,7 @@ test('a tap on the other hero\'s work names whose it is and orders nobody, also 
 
 test('the active hero wins a tap over a station drawn across them, at both zooms', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   const fridge = await targetPoint(page, 'fridge');
   await page.touchscreen.tap(fridge.x, fridge.y);
   await page.waitForFunction(() => {
@@ -170,7 +170,7 @@ test('the active hero wins a tap over a station drawn across them, at both zooms
 
 test('portrait status follows a walk from departure through arrival', async ({ page }) => {
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   const idle = page.getByRole('button', { name: 'Лев, готовий' });
   await expect(idle).toBeVisible();
   const point = await targetPoint(page, 'fridge');

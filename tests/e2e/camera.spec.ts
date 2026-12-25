@@ -1,6 +1,6 @@
 import {
   cameraSettled, expect, gateFrames, heroes, holdMidSwitch, releaseFrames,
-  savedSlots, seedSave, targetPoint, test, ticksLeft, watchArrival,
+  playMorning, savedSlots, seedSave, targetPoint, test, ticksLeft, watchArrival,
 } from './fixtures';
 import { createGameState } from '../../src/core/state';
 
@@ -8,7 +8,7 @@ for (const size of ['960x540', '1280x720']) {
   test(`${size}: camera switches, resizes and restores before the paused draw`, async ({ page }) => {
     await page.goto(`/?renderer=canvas&size=${size}`);
     await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await playMorning(page);
     await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.())).not.toBeUndefined();
     const camera = () => page.evaluate(() => window.__bistro!.camera!());
     await cameraSettled(page);
@@ -51,7 +51,7 @@ for (const size of ['960x540', '1280x720']) {
 test('reduced motion snaps between zones', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('kitchen');
   await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('dining');
@@ -63,7 +63,7 @@ test('reduced motion snaps between zones', async ({ page }) => {
 test('a tap during a switch hits what was last drawn', async ({ page }) => {
   await gateFrames(page);
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('kitchen');
   const camera = () => page.evaluate(() => window.__bistro!.camera!());
   const kitchen = await camera();

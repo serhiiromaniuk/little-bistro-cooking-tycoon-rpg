@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createGameState, type GameState } from '../../src/core/state';
-import { expect, savedSlots, seedSave, test } from './fixtures';
+import { expect, savedSlots, seedSave, test, skipComic } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const saved = async (page: Page): Promise<GameState | undefined> => (await savedSlots(page)).primary?.state;
@@ -39,6 +39,8 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
   await button(page, 'Персонал').tap();
   await button(page, 'Найняти: Тарас').tap();
   await expect.poll(async () => (await saved(page))?.staff.map(({ id }) => id)).toEqual(['helper-1']);
+  await expect(page.getByRole('dialog', { name: 'Перший помічник' })).toBeVisible();
+  await skipComic(page);
   await expect(page.locator('.staff-card')).toContainText('На зміні');
   await page.screenshot({ path: test.info().outputPath('staff-tab.png') });
   await button(page, 'Перейти до ранку').tap();
@@ -47,7 +49,8 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
   // Nothing is tapped from here on: he does both jobs by himself.
   await expect.poll(() => says(page)).toMatch(/^Тарас · прибирає/);
   await page.screenshot({ path: test.info().outputPath('helper-clears.png') });
-  await expect.poll(async () => (await saved(page))?.tableWares['table-1']).toBeNull();
+  // Clearing alone takes five active seconds, plus the time to commit the change.
+  await expect.poll(async () => (await saved(page))?.tableWares['table-1'], { timeout: 10_000 }).toBeNull();
   await expect.poll(() => says(page)).toMatch(/^Тарас · миє/);
   await page.screenshot({ path: test.info().outputPath('helper-washes.png') });
   await expect.poll(async () => {

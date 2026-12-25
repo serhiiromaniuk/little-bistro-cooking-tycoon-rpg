@@ -33,6 +33,7 @@ function seededEvening(seed: number) {
   state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, missing: {}, wasted: {}, helped: {} };
   for (const batch of state.batches) batch.count = batch.ingredientId === 'tea' || batch.ingredientId === 'water' ? 1 : 0;
   while (state.phase !== 'evening') step(state, createPauseController());
+  state.story.learned.push('first-evening');
   return state;
 }
 

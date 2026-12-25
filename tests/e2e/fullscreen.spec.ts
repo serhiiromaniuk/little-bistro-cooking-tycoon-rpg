@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startLayout } from '../../src/content/layout';
-import { cameraSettled, expect, test } from './fixtures';
+import { cameraSettled, expect, test, playMorning } from './fixtures';
 
 type Behaviour = 'real' | 'ok' | 'missing' | 'throws' | 'rejects' | 'pending';
 
@@ -33,7 +33,7 @@ async function start(page: Page, fullscreen: Behaviour, lock: Behaviour, prepare
   await page.goto('/?renderer=canvas');
   await stub(page, fullscreen, lock);
   await prepare?.();
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
 }
 

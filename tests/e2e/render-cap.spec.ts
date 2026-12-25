@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, prepareDiningWalk, startNewGame, targetPoint, test } from './fixtures';
+import { expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -33,7 +33,7 @@ async function play(page: Page, query: string) {
   }
   await page.goto(`/${query}`);
   if (again) await startNewGame(page);
-  else await page.getByRole('button', { name: 'Грати' }).tap();
+  else await playMorning(page);
   // Skip the loop's start-up frames before measuring.
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(30);
 }
@@ -126,7 +126,7 @@ test.describe('normal build', () => {
 
   test('ignores the profile query', async ({ page }) => {
     await page.goto('/?size=1280x720&fps=30');
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await playMorning(page);
     await expect.poll(() => page.locator('canvas').evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([960, 540]);
   });
 });

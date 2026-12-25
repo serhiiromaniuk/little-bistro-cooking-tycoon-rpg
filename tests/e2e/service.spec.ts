@@ -1,6 +1,6 @@
 // One guest from the real day plan, with both heroes and a reload before payment (Q07, Q11).
 import type { Page } from '@playwright/test';
-import { expect, heroes, savedSlots, targetPoint, test } from './fixtures';
+import { expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 
 async function tapTarget(page: Page, id: string) {
@@ -43,7 +43,7 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   initial.wares.plate = { clean: 0, dirty: 5 };
   initial.wares.cup = { clean: 1, dirty: 1 };
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await page.getByRole('button', { name: 'Назад' }).tap();
   await seedSave(page, initial);
   await page.reload();
@@ -158,7 +158,7 @@ test('the daughter clears a table, then writes the board she lined up, across a 
   // With an empty larder, a written board stops every dish on the menu.
   initial.batches = [];
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await page.getByRole('button', { name: 'Назад' }).tap();
   await seedSave(page, initial);
   await page.reload();

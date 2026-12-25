@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, startNewGame, test } from './fixtures';
+import { expect, setHidden, startNewGame, test, playMorning } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -14,7 +14,7 @@ const world = (page: Page) => page.evaluate(() => ({
 async function play(page: Page, query = '?renderer=canvas', prepare?: () => Promise<unknown>) {
   await page.goto(`/${query}`);
   await prepare?.();
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(3);
 }
 
@@ -58,7 +58,10 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     await pauseButton(page).tap();
     await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
     expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ paused: true, reasons: ['manual'] });
-    await page.touchscreen.tap(fridge.x, fridge.y);
+    // The fridge's centre can be under the replay button. Tap its lower edge behind the overlay.
+    const bounds = await page.evaluate(() => window.__bistro!.targetRect!('fridge')!);
+    const y = bounds.bottom - 5;
+    await page.touchscreen.tap(fridge.x, y);
     const frozen = await expectFrozen(page);
     expect(await page.evaluate(() => window.__bistro!.selected)).toBeNull();
     await test.info().attach(`paused-${renderer}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -108,7 +111,7 @@ test('«Пауза» before the game has loaded leaves one static frame', async 
   const held = new Promise<void>((resolve) => { load = resolve; });
   await page.route('**/assets/game-*.js', async (route) => { await held; await route.continue(); });
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await pauseButton(page).tap();
   load();
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);

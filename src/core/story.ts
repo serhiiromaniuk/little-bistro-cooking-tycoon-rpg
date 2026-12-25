@@ -37,7 +37,7 @@ export interface Hint {
   operationId: string | null;
 }
 
-export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId };
+export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId } | { type: 'COMIC_SEEN'; id: Strip['id'] };
 
 export function startStory(): Story {
   return { learned: [], hints: true };
@@ -394,4 +394,11 @@ export function comicOf(state: GameState): Strip['id'] | null {
     ['first-week', state.day === WEEK_DAYS && state.phase === 'evening'],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
+}
+
+export function closeComic(state: GameState): StoryEvent[] {
+  const id = comicOf(state);
+  if (!id) return [];
+  state.story.learned.push(id);
+  return [{ type: 'COMIC_SEEN', id }];
 }

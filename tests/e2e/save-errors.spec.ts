@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/platform/snapshot';
-import { expect, savedSlots, test } from './fixtures';
+import { expect, savedSlots, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -33,7 +33,7 @@ async function exportedSave(page: Page) {
 test('a quota fault freezes the game without touching the save, and retry writes the frozen state', async ({ page }) => {
   await injectQuotaFault(page);
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
   const before = await savedSlots(page);
 
@@ -71,7 +71,7 @@ test('a quota fault freezes the game without touching the save, and retry writes
 test('a failed final write offers no new game, and retry from the title keeps the left state', async ({ page }) => {
   await injectQuotaFault(page);
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
   await expect.poll(() => tick(page)).toBeGreaterThan(22);
 
@@ -120,7 +120,7 @@ test('unavailable storage blocks normal play and retry restores the existing sav
     };
   });
   await page.goto('/?renderer=canvas');
-  await page.getByRole('button', { name: 'Грати', exact: true }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(5);
   await page.getByRole('button', { name: 'Назад' }).tap();
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
@@ -135,6 +135,7 @@ test('unavailable storage blocks normal play and retry restores the existing sav
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(5);
 });
 
@@ -144,7 +145,7 @@ test('two tabs stop on a stale revision and offer export and reload', async ({ p
   const stale = await context.newPage();
   await stale.goto('/?renderer=canvas');
   await expect(button(stale, 'Грати')).toBeEnabled();
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.saveRevision).toBeGreaterThan(0);
   // Freeze the winning tab and wait for its pause checkpoint before testing the stale one.
   await button(page, 'Пауза').tap();
@@ -154,6 +155,8 @@ test('two tabs stop on a stale revision and offer export and reload', async ({ p
   await button(stale, 'Грати').tap();
   const conflict = stale.getByRole('alertdialog', { name: 'Конфлікт збереження' });
   await expect(conflict).toBeVisible();
+  // The first write can fail while the scene chunk is still loading.
+  await expect.poll(() => tick(stale)).toBe(0);
   const frozen = await tick(stale);
   const committed = await savedSlots(stale);
   expect(await exportedSave(stale)).toMatchObject({ state: { tick: frozen } });

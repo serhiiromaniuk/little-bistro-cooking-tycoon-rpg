@@ -20,6 +20,8 @@ test('patience explanation leaves the controls clear at 667×320', async ({ page
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
   const card = page.locator('[data-lesson="patience"]');
   await expect(card).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('patience.png') });

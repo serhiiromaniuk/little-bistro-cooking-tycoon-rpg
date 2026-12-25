@@ -53,6 +53,15 @@ test('an interruption during a comic still requires resume', () => {
   expect(session.paused()).toBe(false);
 });
 
+test('starting upright lets the intro lead straight into the morning after rotation', () => {
+  const session = createSession(() => {});
+  session.interrupt('portrait');
+  session.clear('portrait');
+  session.closeComic();
+  expect(session.paused()).toBe(false);
+  expect(session.snapshot().phase).toBe('morning');
+});
+
 test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening']] as const)('%s opens and holds its report', (id, day, phase) => {
   const state = createGameState(1);
   state.day = day; state.phase = phase;

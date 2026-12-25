@@ -7,7 +7,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
-import { expect, savedSlots, seedSave, test as strict } from './fixtures';
+import { expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
 import { findDish } from '../../src/content/dishes';
 import { CLOSING_TICKS } from '../../src/core/day';
@@ -87,7 +87,7 @@ test('the game opens, continues and starts anew with its server stopped', async 
   await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
 
   // Still the first page: the chunk with the scene was not asked for until now.
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect(canvas(page)).toBeVisible();
   await button(page, 'Відкрити').tap();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
@@ -107,6 +107,7 @@ test('the game opens, continues and starts anew with its server stopped', async 
 
   await button(page, 'Нова гра').tap();
   await button(page, 'Почати заново').tap();
+  await skipComic(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
@@ -119,7 +120,7 @@ cutShort('a lost file claims nothing, leaves the game playable and is fetched ag
   await expect(status).toContainText('Офлайн ще не готово');
   await expect(page.getByText('Офлайн готово')).toHaveCount(0);
   await page.screenshot({ path: cutShort.info().outputPath('title-failed.png') });
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
   await button(page, 'Назад').tap();
@@ -141,7 +142,9 @@ cutShort('a first load without the scene says so and recovers on reload', async 
   site.lose(null);
   await button(page, 'Оновити сторінку').tap();
   await ready(page);
-  await button(page, 'Грати').tap();
+  await button(page, 'Продовжити').tap();
+  await skipComic(page);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect(canvas(page)).toBeVisible();
 });
 
@@ -224,6 +227,7 @@ test('a newer build waits for the evening, then comes with the same save', async
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.waitForTimeout(2000);
   await expect(offer(page)).toHaveCount(0);
+  await skipComic(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible({ timeout: 20_000 });
   await expect(offer(page)).toBeInViewport({ ratio: 1 });
   expect(await stillTheSamePage(page)).toBe(true);
@@ -339,7 +343,7 @@ cutShort('an update cut off halfway leaves the old build working offline', async
   await ready(page);
   await expect(newBuild(page)).toHaveCount(0);
   await expect(offer(page)).toHaveCount(0);
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
 });

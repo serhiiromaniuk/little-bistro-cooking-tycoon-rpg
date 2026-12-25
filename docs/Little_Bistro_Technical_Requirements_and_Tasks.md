@@ -175,19 +175,12 @@ on frame: if paused/hidden/not timed phase -> no step
 Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
 
 - **Overview.** В overview не можна тихо призначити задачу іншому герою.
-- **Finished tickets.** The contracts of T10 to T22 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
+- **Finished tickets.** The contracts of T10 to T23 and T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **T19 roles** (owner decision, GDD §2 LOCK). Hero 1, Лев, works only in the kitchen and hero 2, Міра, only in the dining room. This wins over any older line here that lets either hero do something.
   - **Rule.** `src/content/heroes.ts` gives each hero a home zone. The core, not the UI, refuses a `WALK`, task or use at an entry of the other zone with one reason, `other-hero`, and changes nothing. The pass is the only shared entry, each hero on their own side: hero 1 puts food there, hero 2 takes it (and may put it back). Routes stay inside the home zone. Hired staff (T23) follow their own capabilities.
   - **Tap.** A refused tap moves nobody and does not switch by itself: a notice names whose work it is, such as «Це робота Міри», with a button that switches. It lasts 4 s of game time, and works the same in focus and overview.
   - **Saves.** A save holds no hero outside their zone, no walk or task across it and no unplated food with hero 2.
   - **No dead end.** Whatever a hero can pick up or start, that hero or the other one can finish or discard.
-- **T23 helper.** `src/content/staff.ts` has one worker for 0.1: `helper-1`, Тарас (working name), cleaner and dishwasher, 120 ₴ a shift. He takes routine off both heroes and never cooks, serves, takes orders or money, so both stay needed.
-  - **Hiring.** At night, with D11: `HIRE_WORKER`, `DISMISS_WORKER` and `SET_SHIFT { workerId, works }`, all critical commits. Hiring is free, and a new worker is on the next shift. State adds `staff: { id, works, cell, walk, task }[]`.
-  - **Wage.** A worker on the shift costs one ledger entry `wages` a day in `closeBooks`, after the upkeep and before the loan, as far as the till goes. If the till was short, he is off the shift until the player puts him on again. Wages are a cost in the operating result and in D06, and a line of their own in the evening, the week and the history.
-  - **Work.** In service and closing he takes the first job nobody holds: clear a dirty table, then wash. At the sink with a free dishwasher he loads it instead. He works at the passive rate, crosses both zones, holds stations as a hero does (`target-reserved`, also for a D11 line-up of the table he is clearing), cannot be selected or tapped into manual work, and stops in the evening. No XP comes from it: nobody earns XP for this work (GDD §8).
-- **T37 comic.** Strips live in `src/content/comics.ts` as `{ id, panels: { picture, text }[] }`: `intro` (4 panels, GDD §11, with the 900 ₴ as Лев's savings and what they must cover: food for the next days, 100 ₴ of upkeep a day, one first purchase), `first-evening`, `first-helper`, `first-week`. Pictures are our own simple inline SVG in the colours of the game.
-  - **Showing.** A strip covers the game and time stands still through its own one-off pause reason `story`, without the pause screen. A tap turns the panel, «Пропустити» ends it. It goes to `story.learned` when closed, so a reload in the middle starts that strip again and a seen one never returns. It replaces the short scene of the same moment. The pause screen lists the seen strips to read again.
-  - **Explanations.** Cards like the hints, one at a time, each once, when its thing first matters and no hint is on: leaving work to go on by itself, a guest losing patience, prices, the rating, the board, each bought machine, the job lined up by D11, the warning of D04, the helper. They obey «Без підказок» and are listed on the pause screen.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.
@@ -236,7 +229,7 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 - **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
 - **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
 - **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
-- **Reason types.** `hidden`, `blur`, `portrait` and `storage-error` are ongoing conditions: only their matching signal clears them (for `storage-error`, a successful save retry), and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap`, `restored` and `story` (T37, cleared by closing the strip) are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
+- **Reason types.** `hidden`, `blur`, `portrait`, `storage-error` and `story` are ongoing conditions: only their matching signal clears them (a successful save retry for `storage-error`, closing the strip for `story`), and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
 - **Page visibility.** Keep `hidden` active while the document is hidden or a `pagehide` is awaiting `pageshow`. A visible document alone cannot clear the latter condition.
 - **Display changes.** `display-change` covers leaving or re-entering fullscreen and a flip between the two landscape sides. Turns to and from portrait are `portrait`.
 - **Startup.** The first fullscreen entry, requested by «Грати», is not an interruption. Neither is opening the game in portrait: it waits for landscape and starts without a resume, unless another reason arrived meanwhile.
@@ -274,7 +267,7 @@ IndexedDB з одним active slot і одним попереднім валі�
 - Не зберігати snapshot кожні 100 ms.
 - **Без журналу.** Не створювати журнал подій поверх snapshots без відтвореної необхідності.
 
-Restore: load primary → validate schema + invariants → migrate old versions sequentially → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично).
+Restore: load primary → validate schema + invariants → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично).
 
 - **Після restore** pause.
 - **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. The title reads the slot as usual. Timed benchmark sessions start fresh and neither restore nor write the slot.

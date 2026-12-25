@@ -47,10 +47,23 @@ export function setHidden(page: Page, hidden: boolean) {
   }, hidden);
 }
 
+/** Play through the real skip control before exercising the morning HUD. */
+export async function skipComic(page: Page) {
+  const comic = page.locator('.comic');
+  await comic.getByRole('button', { name: 'Пропустити' }).tap();
+  await expect(comic).toHaveCount(0);
+}
+
+export async function playMorning(page: Page) {
+  await page.getByRole('button', { name: 'Грати', exact: true }).tap();
+  await skipComic(page);
+}
+
 /** From the title of a saved game: starts over, confirming as a player does. */
 export async function startNewGame(page: Page) {
   await page.getByRole('button', { name: 'Нова гра' }).tap();
   await page.getByRole('button', { name: 'Почати заново' }).tap();
+  await skipComic(page);
 }
 
 type Saved = { saveRevision: number; state: GameState } | undefined;
@@ -75,6 +88,10 @@ export function savedSlots(page: Page) {
 
 /** Stores a game to continue from. Call on the title screen, then reload. */
 export async function seedSave(page: Page, state: GameState) {
+  // A morning fixture starts at the HUD, after the introduction.
+  if (state.day === 1 && state.phase === 'morning' && !state.story.learned.includes('intro')) {
+    state = { ...state, story: { ...state.story, learned: [...state.story.learned, 'intro'] } };
+  }
   // Once the title has read the slot the database has its store; opened earlier, it would be made without one.
   await page.locator('.start-buttons button:enabled').first().waitFor();
   await page.evaluate((value) => new Promise<void>((resolve, reject) => {
@@ -184,7 +201,7 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
   await page.goto('/?renderer=canvas');
   await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   if (playFirst) {
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await playMorning(page);
     await page.getByRole('button', { name: 'Назад' }).tap();
     await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   }

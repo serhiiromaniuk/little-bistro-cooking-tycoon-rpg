@@ -1,7 +1,7 @@
 // The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
 // Every move is a real tap on what the card names; only the rest of Day 1 is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -47,9 +47,9 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   test.setTimeout(240_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
-  await button(page, 'Грати').tap();
+  await playMorning(page);
   await dismissNote(page);
-  await expect(scene(page)).toHaveAttribute('data-scene', 'first-morning');
+  await expect.poll(async () => (await saved(page))?.story.learned).toContain('intro');
   await expect(card(page)).toHaveAttribute('data-lesson', 'open');
   await page.screenshot({ path: test.info().outputPath('first-morning.png') });
 
@@ -70,6 +70,10 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
     const asked = await readCard(page);
     if (!asked) {
       await page.waitForTimeout(100);
+      continue;
+    }
+    if (!asked.title.includes(' → ')) {
+      await card(page).getByRole('button', { name: 'Зрозуміло' }).tap();
       continue;
     }
     followed.push(asked.title);
@@ -93,8 +97,9 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
     return (await saved(page))?.phase;
   }, { timeout: 30_000 }).toBe('evening');
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
-  await expect(scene(page)).toHaveAttribute('data-scene', 'first-evening');
+  await expect(page.getByRole('dialog', { name: 'Перший вечір' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('first-evening.png') });
+  await skipComic(page);
 
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
@@ -146,13 +151,13 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await outlined.tap();
   await expect(outlined).toHaveText('Вивчити');
   await outlined.tap();
-  await expect(card(page)).toHaveCount(0);
+  await expect(card(page)).toHaveAttribute('data-lesson', 'prices');
   await expect.poll(async () => (await saved(page))?.skills).toEqual(['D01']);
 
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Ніч · День 1' })).toBeVisible();
   await expect(scene(page)).toHaveCount(0);
-  await expect(card(page)).toHaveCount(0);
+  await expect(card(page)).toHaveAttribute('data-lesson', 'prices');
 
   await button(page, 'Книга').tap();
   await expect(page.locator('.book-tab section').filter({ hasText: 'Студент' })).toContainText('Невідомих фактів: 3');
@@ -307,7 +312,8 @@ test('the week report survives a reload, its choice opens the shop and the game 
   const week = page.locator('.report-week');
   await expect(week).toContainText('обслуговано 24 з 30 гостей');
   await expect(week.locator('.report-total').last()).toContainText('1 400 ₴');
-  await expect(scene(page)).toHaveAttribute('data-scene', 'first-week');
+  await expect(page.getByRole('dialog', { name: 'Перший тиждень' })).toBeVisible();
+  await skipComic(page);
 
   await reloadAndContinue(page);
   await expect(week).toContainText('обслуговано 24 з 30 гостей');

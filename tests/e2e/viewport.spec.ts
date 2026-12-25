@@ -1,6 +1,6 @@
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs, awaitToast, cooked, plated, takeWares } from '../unit/waiting';
-import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import type { Page } from '@playwright/test';
 
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
@@ -11,7 +11,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
       const tight = size.width === 667;
       await page.goto(tight ? '/?renderer=canvas&notice-fixture' : '/?renderer=canvas');
       if (tight) await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-      await page.getByRole('button', { name: 'Грати' }).tap();
+      await playMorning(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
       await page.locator('.game-screen').evaluate((el, side) => {
         (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
@@ -72,7 +72,8 @@ async function expectPanelClear(page: Page, side: 'left' | 'right', size: { widt
 /** Continues a seeded game on the notice fixture, inside a phone's safe area. */
 async function continueSeeded(page: Page, state: GameState, side: 'left' | 'right') {
   await page.goto('/?renderer=canvas&notice-fixture');
-  await expect(page.getByRole('button', { name: 'Грати' })).toBeVisible();
+  // The controls test may have already saved the morning in this browser.
+  await expect(page.getByRole('button', { name: /^(Грати|Продовжити)$/ })).toBeVisible();
   await seedSave(page, state);
   await page.reload();
   await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -213,7 +214,7 @@ for (const side of ['left', 'right'] as const) {
   test(`667x320, inset ${side}: the hint card covers no control`, async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 320 });
     await page.goto('/?renderer=canvas');
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await playMorning(page);
     await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
     await page.locator('.game-screen').evaluate((el, side) => {
       (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
@@ -239,10 +240,11 @@ test('starting in portrait stops draws until the first landscape resize', async 
   const before = await page.evaluate(() => window.__bistro!.loopCounts!());
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__bistro!.loopCounts!())).toEqual(before);
-  expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ tick: 0, reasons: ['portrait'] });
+  expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ tick: 0, reasons: ['story', 'portrait'] });
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.getByRole('status')).toHaveCount(0);
-  // Nothing has been played yet, so there is nothing to resume.
+  // The intro is now reachable, with no extra resume required.
+  await skipComic(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before.draws);
   await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(0);
@@ -253,7 +255,7 @@ test('portrait blocks taps and stops draws, then the same game handles a station
   await page.goto('/?renderer=canvas');
   // Playwright cannot resize a fullscreen window, and leaving fullscreen is its own interruption.
   await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-  await page.getByRole('button', { name: 'Грати' }).tap();
+  await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('status')).toBeVisible();
@@ -280,7 +282,7 @@ for (const side of ['left', 'right'] as const) {
   test(`critical notices fit and reveal all reasons with ${side} inset`, async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 320 });
     await page.goto('/?renderer=canvas&notice-fixture');
-    await page.getByRole('button', { name: 'Грати' }).tap();
+    await playMorning(page);
     await page.locator('.game-screen').evaluate((el, side) => {
       (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
       (el as HTMLElement).style.setProperty('--safe-top', '12px');

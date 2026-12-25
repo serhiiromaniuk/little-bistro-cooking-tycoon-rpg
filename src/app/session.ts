@@ -464,7 +464,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     closeComic() {
       if (!comic) return;
-      if (!replay && !state.story.learned.includes(comic)) { state.story.learned.push(comic); checkpoints?.save(); }
+      if (!replay && dispatch(state, pause, { type: 'CLOSE_COMIC' }).changed) checkpoints?.save();
       comic = null; replay = false;
       clearPauseReason(pause, 'story');
       if (!storyInterrupted && pause.reasons.size === 0) resume(pause);
@@ -611,7 +611,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** A lifecycle signal began: pauses until it is cleared and the user resumes. */
     interrupt(reason: LifecycleReason) {
       if (left) return;
-      if (comic) storyInterrupted = true;
+      // The first portrait screen can cover the intro before the player has done anything.
+      if (comic && (reason !== 'portrait' || seenLandscape)) storyInterrupted = true;
       if (reason !== 'portrait') startingInPortrait = false;
       else if (!seenLandscape && !isPaused(pause)) startingInPortrait = true;
       if (addPauseReason(pause, reason)) driver.reset();

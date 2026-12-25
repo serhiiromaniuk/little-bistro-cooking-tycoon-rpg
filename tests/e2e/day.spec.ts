@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, seedSave, test } from './fixtures';
+import { expect, savedSlots, seedSave, test, skipComic } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, takeWares } from '../unit/waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -36,12 +36,13 @@ async function resumeSaved(page: Page) {
 
 // Drive the real frame driver, yielding at each critical phase commit. This avoids waiting for
 // ten real days while preserving the actual scene and its display list across every transition.
-async function finishDay(page: Page) {
+async function finishDay(page: Page, day: number) {
   for (const phase of ['service', 'closing', 'evening'] as const) {
     await page.evaluate(() => window.__bistro!.advanceFrames!(8000));
     await expect.poll(async () => (await savedSlots(page)).primary?.state.phase, { timeout: 15000 }).toBe(phase);
   }
   await expect(page.getByRole('heading', { name: /Вечір/ })).toBeVisible();
+  if (day === 7) await skipComic(page);
 }
 
 test('closing, durable report and night, and repeated strategy transitions', async ({ page }) => {
@@ -62,6 +63,7 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   expect((await savedSlots(page)).primary!.state.guests[0]!.phase).toBe('eating');
   // The guest finishes eating; at closing's deadline the unpaid meal is paid once.
   await page.evaluate(() => window.__bistro!.advanceFrames!(700));
+  await skipComic(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
   let saved = (await savedSlots(page)).primary!.state;
   expect(saved).toMatchObject({ phase: 'evening', cashMinor: 87000, tally: { arrived: 1, paid: 1 } });
@@ -107,7 +109,7 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   const objects: number[] = [initial.liveObjects];
   // Ten returns to the game and ten entries into strategy, all on the same scene.
   for (let day = 2; day <= 11; day++) {
-    await finishDay(page);
+    await finishDay(page, day);
     const evening = await held(page);
     objects.push(evening.liveObjects);
     expect(evening.textures).toBe(initial.textures);
