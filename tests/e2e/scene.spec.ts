@@ -8,6 +8,9 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 12 : 22);
       await page.getByRole('button', { name: 'Пауза' }).tap();
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
+      await page.getByRole('button', { name: 'Продовжити' }).tap();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
       for (const id of ['fridge', 'table-2', 'hero-1']) {
         const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
         expect(point).not.toBeNull();

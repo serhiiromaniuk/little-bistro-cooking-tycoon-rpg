@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { loopHold } from './loopHold';
 
 /** Temporary orientation handling; T09 will own pause reasons. */
 export function watchGameViewport(element: HTMLElement, game: Phaser.Game, setPortrait: (portrait: boolean) => void): () => void {
@@ -17,13 +18,12 @@ export function watchGameViewport(element: HTMLElement, game: Phaser.Game, setPo
     if (!ready) return;
     game.scale.refresh();
     if (portrait && !sleeping) {
-      game.events.emit('viewport-sleep');
-      game.loop.sleep();
       sleeping = true;
+      game.events.emit('viewport-sleep');
+      loopHold(game)('viewport', true);
     } else if (!portrait && sleeping) {
       sleeping = false;
-      game.loop.resetDelta();
-      game.loop.wake();
+      loopHold(game)('viewport', false);
     }
   };
   // Phaser emits ready before starting its loop. Wait for the first draw so
@@ -39,6 +39,5 @@ export function watchGameViewport(element: HTMLElement, game: Phaser.Game, setPo
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
     game.events.off('postrender', onFirstDraw);
-    if (sleeping) game.loop.wake();
   };
 }

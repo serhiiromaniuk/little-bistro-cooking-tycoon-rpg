@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { enterFullscreen, isStandalone } from '../platform/fullscreen';
 import { watchGameViewport } from '../platform/viewport';
 import { FullscreenNote } from '../ui/FullscreenNote';
@@ -6,6 +6,7 @@ import { RotateHint } from '../ui/RotateHint';
 import type { RunReport } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
+import { PauseOverlay } from '../ui/PauseOverlay';
 import { DevPanel } from '../ui/DevPanel';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
@@ -30,6 +31,7 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
   const [note, setNote] = useState(false);
   const [minute, setMinute] = useState(0);
   const [session] = useState(() => createSession(setMinute));
+  const paused = useSyncExternalStore(session.subscribe, session.paused);
   // The game never waits for this: the note appears only if the browser says no.
   useEffect(() => {
     let cancelled = false;
@@ -67,11 +69,13 @@ function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean
             resolve();
           });
           current.destroy(true);
+          // Phaser destroys on its next step, which a sleeping loop (paused or portrait) never takes.
+          if (current.loop.started) current.loop.wake();
         });
       }
     };
   }, []);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

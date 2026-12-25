@@ -19,7 +19,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T09 Lifecycle controller wiring
   - [x] [worker] Add a foreground frame driver with injected monotonic timestamps per TR §3.2. Accumulate up to 250 ms per frame, step at most three times, discard debt and latch unexpected-gap above 500 ms, reset baseline and remainder on pause/resume. Files: src/platform/driver.ts, tests/unit/driver.test.ts. Done when: tests compare 30/60/120 Hz schedules over equal time, exercise 250/500/501 ms boundaries, and prove a five-minute gap and the first resumed frame add no ticks.
   - [x] [worker] Own one core session per game in src/app/ and drive it from Phaser's existing loop in src/scene/game.ts using performance.now(). Expose read-only tick, phase and pause snapshots in src/app/harness.ts and update src/ui/Hud.tsx from the core on displayed minute changes, starting at 08:30 per GDD §3. Stop at the 09:00 morning boundary (600 ticks) until T16. Files: these paths, src/ui/DevPanel.tsx, src/platform/perf.ts, tests/e2e/clock.spec.ts, tests/e2e/perf.spec.ts. Done when: both browsers show advancing ticks at both caps, the HUD changes at tick 20, a fresh visit starts a fresh session, exported tick and phase match the session and the production harness exclusion test passes.
-  - [ ] [worker] Wire the HUD pause button and Ukrainian «Продовжити» overlay to the controller. Stop world animation, input and draws after the last frame, reset sampler baselines, wake only on allowed resume and clean up even when leaving paused. Handle long gaps before the scene advances. Files: src/app/App.tsx, src/scene/game.ts, src/scene/BistroScene.ts, src/ui/, src/styles/, tests/e2e/pause.spec.ts, tests/e2e/scene.spec.ts. Done when: real taps in both browsers freeze tick, sprite and draw count, block station taps, resume without catch-up, and allow leave/re-entry. Update the HUD isolation test to exercise pause and resume.
+  - [x] [worker] Wire the HUD pause button and Ukrainian «Продовжити» overlay to the controller. Stop world animation, input and draws after the last frame, reset sampler baselines, wake only on allowed resume and clean up even when leaving paused. Handle long gaps before the scene advances. Files: src/app/App.tsx, src/scene/game.ts, src/scene/BistroScene.ts, src/ui/, src/styles/, tests/e2e/pause.spec.ts, tests/e2e/scene.spec.ts. Done when: real taps in both browsers freeze tick, sprite and draw count, block station taps, resume without catch-up, and allow leave/re-entry. Update the HUD isolation test to exercise pause and resume.
   - [ ] [worker] Route portrait, visibilitychange, pagehide/pageshow (including BFCache), window blur/focus, fullscreen and orientation changes through the same controller. Preserve viewport fitting and timed-run interruption counts. Treat initial fullscreen entry as startup, latch later changes, clear only matching blockers, and expose a pause hook for T06 checkpoints. Files: src/platform/viewport.ts, src/platform/lifecycle.ts, src/app/App.tsx, src/scene/game.ts, tests/e2e/{viewport,fullscreen,timed-run,pause}.spec.ts. Done when: both browsers freeze ticks and draws across overlapping interruptions, require a real resume tap after return, and still hit the correct station. Update the old automatic-resume expectations and keep the portrait-start and interrupted-export regressions.
   - [ ] [worker] Exercise Q02/Q27 on the integrated shell. Files: tests/e2e/lifecycle.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: both browsers survive 20 leave/re-entry cycles with bounded objects, textures and one game, and an injected monotonic five-minute gap freezes progress until explicit resume. Update the owner's hidden/lock steps for the live tick and resume button and list physical checks under Needs owner. T32 repeats this with saves and gameplay.
 - [x] T04 Physical spike on both models (owner checks pending)
@@ -69,7 +69,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T03: on both phones, check with the dev panel that real draws stay near 60 and 30 (see TR §6.1, 60 Hz note).
 - T31: follow `docs/Device_Testing.md` on both phones (profile runs, 30 min normal and stress runs for Q24, 5 min hidden, 20 lock cycles) and fill in the empty results; this also covers the T03 and T04 checks.
 - T08: check safe areas, rotation, touch and browser chrome on both phones; no physical device test has been run. Also tap «Грати» on each: Pixel Chrome should go fullscreen and landscape with no note; iPhone Safari should show the Home Screen note (none when opened from the Home Screen); leave fullscreen and confirm the game still takes taps.
-- T09: after wiring, verify Q02/Q27 on both phones with a 5 min interruption and 20 lock cycles. Check frozen tick, draws and explicit resume.
+- T09: after wiring, verify Q02/Q27 on both phones with a 5 min interruption and 20 lock cycles. Check frozen tick, draws and explicit resume. Also tap «Пауза» and «Продовжити» on both: the static frame stays on screen, stations ignore taps while paused, and «Назад» then «Грати» works.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
 ## Later
@@ -78,9 +78,11 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- `src/app/session.ts` owns the state, pause controller and driver per game; Phaser calls `frame(performance.now())` on PRE_STEP.
-- The session temporarily stops at morning tick 600; T16 replaces the per-step limit with a transition.
-- Wire pause commands and lifecycle signals into the session next; reset the driver on accepted pause/resume, including when the loop sleeps.
-- Unexpected gaps latch pause already, but the resume overlay and scene sleep are not wired yet.
-- Portrait startup waits for Phaser's first draw before sleeping; preserve sleep cleanup and update automatic-resume tests.
+- `session.pause/resume/paused/subscribe` drive the HUD overlay and the game; `session.frame` also announces gap pauses.
+- `src/platform/loopHold.ts` alone sleeps/wakes the loop (holders `pause`, `viewport`); it waits for the first draw.
+- Portrait is not a pause reason yet: it holds the loop and `session.resetClock` makes rotate-back auto-resume. Replace both.
+- The session needs methods to add/clear lifecycle reasons; `resume` already rejects active blockers.
+- A paused game emits `session-pause` to reset samplers; timed-run interruption counts are unchanged.
+- App wakes the loop after `destroy(true)`, otherwise a sleeping game is never destroyed.
+- `docs/Device_Testing.md` §5–6 do not mention «Продовжити» yet; the Q02/Q27 slice updates them.
 - Physical checks remain under Needs owner; renderer selection is provisional. Sound is postponed.

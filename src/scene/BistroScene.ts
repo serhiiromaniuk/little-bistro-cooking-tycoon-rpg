@@ -14,7 +14,8 @@ export class BistroScene extends Phaser.Scene {
   private selected: Target | undefined;
   private elapsed = 0;
 
-  constructor() { super('bistro'); }
+  /** `frozen` is true while the game is paused: the world neither moves nor takes taps. */
+  constructor(private readonly frozen: () => boolean) { super('bistro'); }
 
   create() {
     createGrayboxAtlas(this);
@@ -41,6 +42,7 @@ export class BistroScene extends Phaser.Scene {
     }
     this.outline = this.add.graphics().setDepth(100000);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.frozen()) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       this.select(this.hit(p.x, p.y));
     });
@@ -119,6 +121,7 @@ export class BistroScene extends Phaser.Scene {
     this.outline.lineStyle(3, 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
   }
   update(_time: number, delta: number) {
+    if (this.frozen()) return;
     this.elapsed += delta / 1000;
     const depth = this.registry.get('fixtureDepth') as (x: number, y: number, id: string) => number;
     for (const actor of this.actors) {

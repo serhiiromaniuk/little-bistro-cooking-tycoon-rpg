@@ -20,7 +20,7 @@ button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
   --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 }
 .game-area { width: 100%; height: 100%; touch-action: none; }
-.back-button { position: absolute; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 6rem); min-width: 5rem; min-height: 44px; }
+.back-button { position: absolute; z-index: 3; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 6rem); min-width: 5rem; min-height: 44px; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fffaf0; }
 .hud-top, .hud-bottom { position: absolute; display: flex; gap: .5rem; align-items: center; }
 .hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; }
@@ -33,6 +33,9 @@ button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
 .dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: min(72vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 4rem)); overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
+
+.pause-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126b3; color: #fffaf0; touch-action: none; }
+.pause-overlay h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
 
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
 .fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
