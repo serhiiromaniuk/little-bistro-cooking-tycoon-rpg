@@ -61,7 +61,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Offer the 400 ₴ night loan when cash is below 200 ₴ and stock covers fewer than six portions.
   - [x] [worker] Offer the emergency menu when the loan condition holds but borrowing is unavailable.
   - [x] [worker] Drop support for old saves, as the owner decided (TR §4.2 «Old saves»): `readSnapshot` accepts only `SCHEMA_VERSION` and answers `unsupported-version` to anything older; remove every `schemaVersion` branch, the upgrade helpers, `tests/fixtures/save-v*.json` and the tests of migrations.
-  - [ ] [worker] Finish the seven-day story with short Ukrainian scenes and choices for Days 2–6 from GDD §11. Use actual events for shortages, dirty wares and the first write-off. Files: src/content/story.ts, src/core/{story,day,ledger}.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/{DayReport,NightScreen}.tsx, tests/unit/{story,day,snapshot}.test.ts. Done when: tests play a quiet and a busy week, show each scene once across reloads, explain actual losses and offer a useful next step even when the problem never happened. In the same turn also: Show a Day 7 report from the seven shifts with investment choices and a path to Day 8. Files: src/core/day.ts, src/app/session.ts, src/ui/{DayReport,NightScreen}.tsx, scripts/validate-content.ts, tests/unit/{day,story,stress}.test.ts, tests/e2e/skills.spec.ts. Done when: a seeded seven-day run buys an upgrade, serves orders with both heroes, reconciles the week's figures and continues without a dead end. Both browsers see the report after reload and reach Day 8. Validate the 13 working nodes, 10 items and recipe references. Record the physical Q25 playthrough under Needs owner.
+  - [x] [worker] Finish the seven-day story with short Ukrainian scenes and choices for Days 2–6 from GDD §11.
 - [ ] T23 First passive worker (cleaner/dishwasher via D11)
 - [ ] T24 Save hardening
 - [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення»)
@@ -97,6 +97,7 @@ Planners keep this section and apply it to every slice they write.
 Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`.
 
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
+- Q25: play the seven days on a real phone and note unclear controls, guest intent and blockers; not done, only automated runs.
 
 ## Later
 
@@ -104,11 +105,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T22 stays open. Do the remaining slice.
-- Loan and aid: `takeLoan`/`takeSupplies` in `core/day.ts`. Free batches carry `emergency: true`, sit first in `batches` and leave in `closeBooks`; schema 36.
-- The evening report's «Минула ніч» is last night's money (`lastNight`, from `history`).
-- D11 queue: `queueTask`/`startQueued` in `core/tasks.ts`. Electronic queue: `takeSeatedOrders` in `core/orders.ts`.
-- Cash may have kopiykas: show money with `money()` from `ui/NightScreen.tsx`, never a bare `/ 100`.
-- Old saves are refused: a new state field only needs its check in `readState` and a raised `SCHEMA_VERSION` (36 now).
+- All T22 slices are ticked; a planner reviews and ticks the ticket. Q25 by hand is under «Needs owner».
+- Scenes are moments in `core/story.ts`, texts in `content/story.ts`; `adviceOf` there builds the evening's text and choices, `weekReport` in `core/day.ts` the Day 7 figures.
+- A new scene that waits for an event goes after the dated ones: the first matching unseen scene plays.
+- Cash may have kopiykas: show money with `money()` from `content/money.ts`, never a bare `/ 100`.
+- Old saves are refused: a new state field only needs its check in `readState`/`readTally` and a raised `SCHEMA_VERSION` (37 now).
 - Import of a save file has no UI yet (T24); `readSnapshot` is its gate.
 - Sound and phone checks remain postponed. WebGL is provisional.

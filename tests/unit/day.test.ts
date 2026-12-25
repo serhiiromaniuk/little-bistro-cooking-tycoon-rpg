@@ -6,7 +6,8 @@ import { createGameState, heroStartCells, type HeroId } from '../../src/core/sta
 import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, suppliesOffered, todayRecord } from '../../src/core/day';
+import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
+import { adviceOf } from '../../src/core/story';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
 import { paths } from '../../src/core/movement';
@@ -171,6 +172,53 @@ describe('three seeded days with a night of shopping between them', () => {
         expect(state.ledger, note).toEqual({ openingMinor: before - bought, entries: [] });
       }
       expect(state.cashMinor, `seed ${seed}`).toBeGreaterThan(90_000);
+    }
+  });
+});
+
+describe('the first seven shifts', () => {
+  it('buys an upgrade, serves with both heroes, adds up in the week report and goes on into Day 8', () => {
+    for (let seed = 0; seed < 5; seed++) {
+      let state = createGameState(seed);
+      const pause = createPauseController();
+      const cooks = new Set<string>();
+      let sales = 0;
+      let bought = 0;
+      for (let day = 1; day <= 8; day++) {
+        const note = `seed ${seed} day ${day}`;
+        const played = play(seed, true, false, state);
+        state = reload(played.state);
+        expect(state, note).toMatchObject({ day, phase: 'evening' });
+        for (const event of played.events) if (event.type === 'WALK_ORDERED' || event.type === 'TASK_ASSIGNED') cooks.add(event.characterId);
+        const paid = played.events.filter(e => e.type === 'ORDER_PAID');
+        expect(paid.length, note).toBeGreaterThan(0);
+        if (day <= 7) sales += paid.reduce((sum, e) => sum + e.priceMinor, 0);
+        if (day === 7) {
+          const week = weekReport(state)!;
+          expect(week.tally.paid, note).toBeGreaterThanOrEqual(40);
+          expect(week, note).toMatchObject({ openingMinor: 90_000, closingMinor: state.cashMinor, revenueMinor: sales, equipmentMinor: bought, upkeepMinor: 70_000,
+            resultMinor: week.revenueMinor - week.cogsMinor - week.wasteMinor - week.upkeepMinor });
+          expect(week.openingMinor + week.revenueMinor + week.resaleMinor + week.loanMinor - week.upkeepMinor - week.purchasesMinor - week.equipmentMinor - week.repaymentMinor, note)
+            .toBe(week.closingMinor);
+          expect(week.tally.arrived, note).toBe(week.tally.paid + Object.values(week.tally.lost).reduce((sum, count) => sum + count, 0));
+          expect(adviceOf(state)!.choices.length, note).toBeGreaterThan(1);
+        } else expect(weekReport(state), note).toBeNull();
+        if (day === 8) break;
+        expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted, note).toBe(true);
+        if (day === 1) {
+          expect(dispatch(state, pause, { type: 'BUY_ITEM', itemId: 'comfy-chairs' }).accepted, note).toBe(true);
+          bought = 25_000;
+        }
+        const needed = new Set(dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients));
+        const lines = ingredients.filter(({ id }) => needed.has(id)).flatMap(({ id }) => {
+          const count = 12 - state.batches.reduce((sum, b) => b.ingredientId === id ? sum + b.count : sum, 0);
+          return count > 0 ? [{ ingredientId: id, count }] : [];
+        });
+        expect(dispatch(state, pause, { type: 'BUY_STOCK', lines }).accepted, note).toBe(true);
+        expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted, note).toBe(true);
+        state = reload(state);
+      }
+      expect([...cooks].sort(), `seed ${seed}`).toEqual(['hero-1', 'hero-2']);
     }
   });
 });
@@ -350,7 +398,7 @@ describe('evening, night and the next day', () => {
     expect(today).toMatchObject({ day: 1, openingMinor: 90_000, closingMinor: 79_000, purchasesMinor: 1000, upkeepMinor: 10_000, revenueMinor: 0 });
     expect(dayReport(today).resultMinor).toBe(-today.wasteMinor - 10_000);
     expect(state.ledger).toEqual({ openingMinor: spent, entries: [] });
-    expect(state.tally).toEqual({ arrived: 0, paid: 0, lost: {}, served: {} });
+    expect(state.tally).toEqual({ arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {} });
     expect(state.batches.every(batch => batch.count > 0)).toBe(true);
     expect(state.batches.filter(batch => batch.ingredientId === 'tea')).toHaveLength(1);
     expect(state.characters.map(hero => hero.cell)).toEqual([heroStartCells['hero-1'], heroStartCells['hero-2']]);

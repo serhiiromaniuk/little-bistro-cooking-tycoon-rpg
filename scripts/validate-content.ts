@@ -173,6 +173,24 @@ export function validateSkills(list: readonly Skill[]): string[] {
   return errors;
 }
 
+/** What 0.1 ships (TR §9 T22): these 13 nodes and 10 items, and no recipe or ingredient left hanging. */
+export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F14', 'D01', 'D02', 'D03', 'D04', 'D06', 'D07', 'D11'];
+export const RELEASE_ITEMS = ['breakfast-book', 'chalkboard', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
+
+export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {
+  const errors: string[] = [];
+  const same = (name: string, list: readonly { id: string }[], expected: readonly string[]) => {
+    if (list.map(entry => entry.id).sort().join() !== [...expected].sort().join()) errors.push(`${name}: expected ${expected.join()}`);
+  };
+  same('skills', skillList, RELEASE_SKILLS);
+  same('items', itemList, RELEASE_ITEMS);
+  for (const { id } of ingredients) if (!dishList.some(dish => dish.ingredients.includes(id))) errors.push(`${id}: in no recipe`);
+  // What the core and the story name by ID, and what a guest may like.
+  for (const id of ['tea', 'toast', 'pancakes']) if (!dishList.some(dish => dish.id === id)) errors.push(`${id}: missing dish`);
+  for (const { id, likes } of guestTypes) if (likes.some(tag => !dishList.some(dish => dish.tags.includes(tag)))) errors.push(`${id}: likes a tag no dish has`);
+  return errors;
+}
+
 /** Every text of the content that the player reads, by what it belongs to. */
 export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
   return [
@@ -197,7 +215,7 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes)];
+  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

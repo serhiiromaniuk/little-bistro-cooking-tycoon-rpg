@@ -3,7 +3,10 @@ import type { Session } from '../app/session';
 import { NEEDED_PORTIONS, type SpendingReport } from '../core/day';
 import { CASH_FLOOR_MINOR, LOAN_MINOR, REPAYMENT_MINOR } from '../core/ledger';
 import type { GameState, HeroId } from '../core/state';
-import type { Hint } from '../core/story';
+import type { Hint, NightTab } from '../core/story';
+import type { SceneId } from '../content/story';
+import { money } from '../content/money';
+import { StoryLines } from './StoryLines';
 import { HintCard } from './HintCard';
 import { EMERGENCY_PORTIONS, type BasketLine } from '../core/stock';
 import { StockTab } from './StockTab';
@@ -13,7 +16,7 @@ import { SkillTab } from './SkillTab';
 import { BookTab } from './BookTab';
 import { UpdateNote } from './UpdateNote';
 
-export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
+export { money };
 export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
@@ -32,8 +35,9 @@ function Spending({ spending }: { spending: SpendingReport }) {
   </section>;
 }
 
-export function NightScreen({ day, cash, next, session, data, hint = null }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null }) {
-  const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills' | 'book'>('stock');
+export function NightScreen({ day, cash, next, session, data, hint = null, scene = null, openTab = 'stock' }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null; scene?: SceneId | null; openTab?: NightTab }) {
+  // The tab the evening's choice asked for.
+  const [tab, setTab] = useState<NightTab>(openTab);
   // The hint leads one tap at a time: first to its tab, then to what to take there.
   const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
@@ -59,6 +63,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null }: { d
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      {scene && <StoryLines sceneId={scene} />}
       {data.spending && (tab === 'stock' || tab === 'shop') && <Spending spending={data.spending} />}
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}

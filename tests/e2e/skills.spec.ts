@@ -286,3 +286,41 @@ test('Міра warns a waiting guest once, and the warning stays spent after a r
   await expect(ticket).toHaveAttribute('aria-label', /попереджено/);
   await expect(warn).toHaveCount(0);
 });
+
+test('the week report survives a reload, its choice opens the shop and the game goes on into Day 8', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(0);
+  // Six finished days, and the seventh with nobody left to serve.
+  state.history = [1, 2, 3, 4, 5, 6].map(day => ({ day, openingMinor: 80_000 + day * 10_000, closingMinor: 90_000 + day * 10_000, revenueMinor: 20_000, cogsMinor: 6000,
+    wasteMinor: day === 5 ? 2400 : 0, upkeepMinor: 10_000, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
+    tally: { arrived: 5, paid: 4, lost: { food: 1 }, served: { tea: 4 }, missing: {}, wasted: day === 5 ? { burnt: 2400 } : {} }, reputation: 6700, reviewCount: 4 }));
+  Object.assign(state, { day: 7, phase: 'service', tick: 6000, cashMinor: 150_000, ledger: { openingMinor: 150_000, entries: [] }, reputation: 6700 });
+  state.story.learned = ['first-morning', 'first-payment', 'first-evening', 'second-morning', 'third-morning', 'fourth-morning', 'fifth-morning', 'sixth-morning', 'seventh-morning', 'first-waste'];
+  state.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(100));
+    return (await saved(page))?.phase;
+  }, { timeout: 30_000 }).toBe('evening');
+  const week = page.locator('.report-week');
+  await expect(week).toContainText('обслуговано 24 з 30 гостей');
+  await expect(week.locator('.report-total').last()).toContainText('1 400 ₴');
+  await expect(scene(page)).toHaveAttribute('data-scene', 'first-week');
+
+  await reloadAndContinue(page);
+  await expect(week).toContainText('обслуговано 24 з 30 гостей');
+  await expect(scene(page)).toHaveCount(0);
+  await week.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('week-report.png') });
+  await page.locator('.report-advice button').filter({ hasText: 'Зручні стільці' }).tap();
+  await expect(page.getByRole('heading', { name: 'Ніч · День 7' })).toBeVisible();
+  await button(page, 'Купити: Зручні стільці').tap();
+  await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
+  await button(page, 'Перейти до ранку').tap();
+  await expect.poll(async () => (await saved(page))?.day).toBe(8);
+  await reloadAndContinue(page);
+  await expect(page.locator('.hud-info')).toContainText('День 8');
+  await expect(button(page, 'Відкрити')).toBeVisible();
+});

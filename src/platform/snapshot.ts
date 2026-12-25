@@ -4,7 +4,7 @@ import { items } from '../content/items.ts';
 import { heroRoles } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
-import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
+import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, type Batch } from '../core/stock.ts';
 import { factors, guestTypes } from '../content/guests.ts';
@@ -24,7 +24,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 36;
+export const SCHEMA_VERSION = 37;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -576,10 +576,12 @@ function readStory(value: unknown): Story | null {
 }
 
 function readTally(value: unknown): Tally | null {
-  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'missing', 'wasted']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
-  return lost && served ? { arrived: value.arrived, paid: value.paid, lost, served } : null;
+  const missing = readCounts(value.missing, name => findDish(name) !== undefined);
+  const wasted = readCounts(value.wasted, name => wasteCauses.some(cause => cause === name));
+  return lost && served && missing && wasted ? { arrived: value.arrived, paid: value.paid, lost, served, missing, wasted } : null;
 }
 
 /** Lifetime totals by guest type, which hold at least the orders still kept one by one. */

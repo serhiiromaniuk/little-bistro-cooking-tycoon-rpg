@@ -1,5 +1,5 @@
 import { clockMinutes } from '../core/clock';
-import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered } from '../core/day';
+import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { daySums } from '../core/ledger';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
@@ -9,7 +9,7 @@ import { fullPatience } from '../core/guests';
 import { stoveSign, type StoveSign } from '../core/heat';
 import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
-import { hintOf, sceneOf } from '../core/story';
+import { adviceOf, hintOf, sceneOf } from '../core/story';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
@@ -100,16 +100,18 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let messageUntil = 0;
   /** The scene on screen. The state keeps that it was seen; only its time on screen lives here. */
   let played: { id: SceneId; screen: 'evening' | 'night' | null; until: number } | null = null;
+  const screenOf = ({ phase }: GameState) => phase === 'evening' || phase === 'night' ? phase : null;
   /**
    * Puts up the scene whose moment has come. It counts as seen at once, so call this before the
    * commit of what brought it: the same write keeps both.
    */
   const playScene = () => {
+    // One talk at a time: the next one waits until this one has gone.
+    if (played && played.screen === screenOf(state) && (played.screen || state.tick < played.until)) return;
     const id = sceneOf(state);
     if (!id) return;
     dispatch(state, pause, { type: 'SEE_SCENE', sceneId: id });
-    const screen = state.phase === 'evening' || state.phase === 'night' ? state.phase : null;
-    played = { id, screen, until: state.tick + SCENE_TICKS };
+    played = { id, screen: screenOf(state), until: state.tick + SCENE_TICKS };
   };
   // At the start there is no commit: the next checkpoint writes it, and every way out makes one.
   playScene();
@@ -133,7 +135,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedStoves = stoveSnapshot();
   let announcedCash = shownCash;
   /** The screen that stands in for the room once the day is over. */
-  const strategy = () => committedState.phase === 'evening' || committedState.phase === 'night' ? committedState.phase : null;
+  const strategy = () => screenOf(committedState);
   const worldHeld = () => isPaused(pause) || phasePending || !isTimedPhase(state.phase);
   let announcedStrategy = strategy();
   /** A scene of the day runs out with time; one of the evening stays with its screen. */
@@ -513,6 +515,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     openBistro: () => send({ type: 'OPEN_BISTRO' }),
     day: () => phasePending ? committedState.day : state.day,
     report: () => eveningReport(committedState),
+    week: () => weekReport(committedState),
+    advice: () => adviceOf(committedState),
     /** The committed rating, in hundredths. */
     reputation: () => committedState.reputation,
     worldHeld,

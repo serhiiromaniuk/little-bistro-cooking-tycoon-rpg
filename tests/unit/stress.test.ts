@@ -91,12 +91,18 @@ function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, num
   }
 }
 
+// Which dishes take each ingredient, worked out once: the check below runs on every tick.
+const usage = ingredients.map(({ id, unitCostMinor }) => ({ id, unitCostMinor, dishIds: dishes.filter(dish => dish.ingredients.includes(id)).map(dish => dish.id) }));
+
 function stockInvariants(state: GameState, stocked: ReadonlySet<string>, supply: number, begun: Record<string, number>, seed: number, tick: number) {
   let used = 0;
-  for (const { id, unitCostMinor } of ingredients) {
-    const count = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
+  const counts: Record<string, number> = {};
+  for (const batch of state.batches) counts[batch.ingredientId] = (counts[batch.ingredientId] ?? 0) + batch.count;
+  for (const { id, unitCostMinor, dishIds } of usage) {
+    const count = counts[id] ?? 0;
     const supplied = stocked.has(id) ? supply : 0;
-    const taken = dishes.reduce((sum, dish) => dish.ingredients.includes(id) ? sum + (begun[dish.id] ?? 0) : sum, 0);
+    let taken = 0;
+    for (const dishId of dishIds) taken += begun[dishId] ?? 0;
     if (count < 0 || count !== supplied - taken) throw Error(`${id}: seed ${seed}, tick ${tick}`);
     used += taken * unitCostMinor;
   }

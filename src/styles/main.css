@@ -158,6 +158,11 @@ button:disabled { opacity: .6; cursor: default; }
 .report-rating p, .report-growth p { margin: .25rem 0; }
 .report-rating ul { margin: 0; padding-left: 1.2rem; }
 .report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
+.report-detail { padding-left: .8rem; font-size: .85em; color: #b9c3c1; }
+.report-week p, .report-advice p { margin: .25rem 0; }
+.report-advice > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.strategy-content .report-advice button { margin-top: .25rem; }
+.report-advice small { display: block; font-size: .75rem; opacity: .8; }
 /* The night keeps its top still and scrolls the tab under it. Only the top needs to stay clear of «Назад». */
 .night-screen { display: flex; flex-direction: column; overflow: hidden; padding-top: calc(var(--safe-top) + .5rem); padding-bottom: calc(var(--safe-bottom) + .5rem); }
 .night-content { width: 100%; max-width: 44rem; text-align: left; }

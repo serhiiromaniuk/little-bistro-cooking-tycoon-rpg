@@ -2,7 +2,9 @@ import { findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
-import type { EveningReport as Report, LossReason } from '../core/day';
+import { money } from '../content/money';
+import { wasteCauses, type EveningReport as Report, type LossReason, type WasteCause, type WeekReport } from '../core/day';
+import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
 import type { HeroId } from '../core/state';
 import { StoryLines } from './StoryLines';
@@ -12,9 +14,41 @@ const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
   food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли після дошки меню', closed: 'Бістро зачинилося',
 };
-const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
+const causes: Record<WasteCause, string> = { burnt: 'з них пригоріло', thrown: 'з них викинуто', unsold: 'з них не продано до закриття' };
+const count = (counts: Partial<Record<string, number>>) => Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
-export function DayReport({ report, scene = null, next, save }: { report: Report; scene?: SceneId | null; next: () => void; save?: () => Promise<boolean> }) {
+function Wasted({ wasted }: { wasted: Partial<Record<WasteCause, number>> }) {
+  return <>{wasteCauses.filter(cause => wasted[cause]).map(cause => <div key={cause} className="report-detail"><dt>{causes[cause]}</dt><dd>{money(wasted[cause]!)}</dd></div>)}</>;
+}
+
+function Week({ week }: { week: WeekReport }) {
+  return <section className="report-week" aria-labelledby="week-title">
+    <h3 id="week-title">Звіт за тиждень</h3>
+    <p>Рейтинг {starsText(week.reputationBefore)} → {starsText(week.reputation)} · обслуговано {week.tally.paid} з {week.tally.arrived} гостей · втрачено {count(week.tally.lost)} · бракувало продуктів: {count(week.tally.missing)}</p>
+    <div className="report-grid">
+      <dl>
+        <div><dt>Виручка</dt><dd>{money(week.revenueMinor)}</dd></div>
+        <div><dt>Собівартість</dt><dd>{money(week.cogsMinor)}</dd></div>
+        <div><dt>Списано</dt><dd>{money(week.wasteMinor)}</dd></div>
+        <Wasted wasted={week.tally.wasted} />
+        <div><dt>Утримання</dt><dd>{money(week.upkeepMinor)}</dd></div>
+        <div className="report-total"><dt>Результат</dt><dd>{money(week.resultMinor)}</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Каса на старті</dt><dd>{money(week.openingMinor)}</dd></div>
+        <div><dt>Виручка</dt><dd>+{money(week.revenueMinor)}</dd></div>
+        <div><dt>Закупівлі</dt><dd>−{money(week.purchasesMinor)}</dd></div>
+        <div><dt>Обладнання</dt><dd>−{money(week.equipmentMinor)}</dd></div>
+        <div><dt>Продано обладнання</dt><dd>+{money(week.resaleMinor)}</dd></div>
+        <div><dt>Утримання</dt><dd>−{money(week.upkeepMinor)}</dd></div>
+        {week.loanMinor > 0 && <><div><dt>Позика</dt><dd>+{money(week.loanMinor)}</dd></div><div><dt>Повернення позики</dt><dd>−{money(week.repaymentMinor)}</dd></div></>}
+        <div className="report-total"><dt>Каса зараз</dt><dd>{money(week.closingMinor)}</dd></div>
+      </dl>
+    </div>
+  </section>;
+}
+
+export function DayReport({ report, week = null, advice = null, scene = null, next, save }: { report: Report; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
@@ -22,6 +56,15 @@ export function DayReport({ report, scene = null, next, save }: { report: Report
       <h2 id="day-title">Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
       {scene && <StoryLines sceneId={scene} />}
+      {week && <Week week={week} />}
+      {advice && <section className="report-advice" aria-labelledby="advice-title">
+        <h3 id="advice-title">{advice.title}</h3>
+        <p>{advice.text}</p>
+        {/* Each choice goes to the night, on the tab where it is made. */}
+        <div>{advice.choices.map(({ tab, label, note }) => <button key={label} type="button" onClick={event => { if (event.detail <= 1) next(tab); }}>
+          {label}{note && <small>{note}</small>}
+        </button>)}</div>
+      </section>}
       <div className="report-rating">
         <h3>Рейтинг</h3>
         <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>
@@ -40,6 +83,7 @@ export function DayReport({ report, scene = null, next, save }: { report: Report
           <div><dt>Виручка</dt><dd>{money(report.revenueMinor)}</dd></div>
           <div><dt>Собівартість</dt><dd>{money(report.cogsMinor)}</dd></div>
           <div><dt>Списано</dt><dd>{money(report.wasteMinor)}</dd></div>
+          <Wasted wasted={report.tally.wasted} />
           <div><dt>Утримання</dt><dd>{money(report.upkeepMinor)}</dd></div>
           <div className="report-total"><dt>Результат</dt><dd>{money(report.resultMinor)}</dd></div>
           <div><dt>Середній чек</dt><dd>{money(report.averageCheckMinor)}</dd></div>
@@ -49,6 +93,7 @@ export function DayReport({ report, scene = null, next, save }: { report: Report
           <div><dt>Обслуговано</dt><dd>{report.tally.paid}</dd></div>
           <div><dt>Втрачено</dt><dd>{losses.reduce((sum, [, count]) => sum + count, 0)}</dd></div>
           {losses.map(([reason, count]) => <div key={reason}><dt>{reasons[reason]}</dt><dd>{count}</dd></div>)}
+          {Object.entries(report.tally.missing).map(([id, times]) => <div key={id}><dt>Бракувало: {findDish(id)!.name}</dt><dd>×{times}</dd></div>)}
           <div><dt>Найкраща страва</dt><dd>{best.length ? `${findDish(best[0]![0])?.name ?? best[0]![0]} · ${best[0]![1]}` : 'Ще немає'}</dd></div>
           <div><dt>Каса на початку</dt><dd>{money(report.openingMinor)}</dd></div>
           {(report.debtMinor > 0 || report.repaymentMinor > 0) && <>

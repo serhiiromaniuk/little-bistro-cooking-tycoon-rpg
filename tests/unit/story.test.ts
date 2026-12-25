@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findDish } from '../../src/content/dishes';
+import { dishes, findDish } from '../../src/content/dishes';
+import { items } from '../../src/content/items';
+import { skills } from '../../src/content/skills';
+import { validateRelease } from '../../scripts/validate-content';
 import { heatOf } from '../../src/core/heat';
 import { startLayout } from '../../src/content/layout';
 import { lessons, scenes, type LessonId } from '../../src/content/story';
@@ -7,7 +10,9 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, inHomeZone, type GameState, type HeroId } from '../../src/core/state';
-import { hintOf, sceneOf, type Hint } from '../../src/core/story';
+import { adviceOf, hintOf, sceneOf, type Advice, type Hint } from '../../src/core/story';
+import { countEvents, emptyTally } from '../../src/core/day';
+import { pan, raw } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const pause = createPauseController();
@@ -314,7 +319,7 @@ describe('the scenes', () => {
     expect(see(state)).toBe('second-morning');
     state = reload(state);
     expect(see(state)).toBeNull();
-    expect(state.story.learned).toEqual(expect.arrayContaining(scenes.map(({ id }) => id)));
+    expect(state.story.learned).toEqual(expect.arrayContaining(['first-morning', 'first-payment', 'first-evening', 'second-morning']));
     // Its evening has nothing more to say.
     until(state, () => state.phase === 'evening', 9000);
     expect(see(state)).toBeNull();
@@ -343,6 +348,118 @@ describe('the scenes', () => {
       expect(lines.length).toBeLessThanOrEqual(3);
       for (const { text } of lines) expect(text.length).toBeLessThanOrEqual(60);
     }
+  });
+});
+
+/**
+ * A week of mornings, evenings and nights with a save between each, seeing whatever scene is due.
+ * `trouble` is what happens during the service of a day; a quiet week has nobody in at all.
+ */
+function week(trouble: (state: GameState) => void = () => {}) {
+  let state = createGameState(1);
+  const seen: string[] = [];
+  const advice: Advice[] = [];
+  const look = () => {
+    for (let sceneId; (sceneId = see(state));) {
+      seen.push(sceneId);
+      state = reload(state);
+      // Reloaded, it does not come back.
+      expect(sceneOf(state)).not.toBe(sceneId);
+    }
+  };
+  for (let day = 1; day <= 7; day += 1) {
+    expect(state.day).toBe(day);
+    look();
+    send(state, { type: 'OPEN_BISTRO' });
+    state.arrivals = [];
+    trouble(state);
+    state.tick += 6000;
+    look();
+    until(state, () => state.phase === 'evening');
+    look();
+    const told = adviceOf(state);
+    if (told) advice.push(told);
+    expect(adviceOf(reload(state))).toEqual(told);
+    send(state, { type: 'GO_TO_NIGHT' });
+    look();
+    expect(adviceOf(state)).toBeNull();
+    if (day < 7) send(state, { type: 'START_NEXT_DAY' });
+  }
+  return { state, seen, advice };
+}
+
+const mornings = ['second-morning', 'third-morning', 'fourth-morning', 'fifth-morning', 'sixth-morning', 'seventh-morning'];
+
+describe('the first week', () => {
+  it('has its scenes and a next step every day when nothing goes wrong', () => {
+    const { seen, advice } = week();
+    expect(seen).toEqual(['first-morning', 'first-evening', ...mornings, 'first-week']);
+    expect(advice.map(({ title }) => title)).toEqual(['Кілька гостей водночас', 'Чи вистачає продуктів', 'Посуд', 'Списання', 'Домашні сніданки', 'У що вкласти далі']);
+    expect(advice.map(({ text }) => text)).toEqual(expect.arrayContaining([
+      expect.stringContaining('Усіх дочекалися'), expect.stringContaining('Продуктів вистачило'), expect.stringContaining('Увесь посуд чистий'), expect.stringContaining('Нічого не списано'),
+    ]));
+    for (const { choices } of advice) expect(choices.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('tells the actual losses of a busy week, each first trouble once', () => {
+    const { seen, advice, state } = week((state) => {
+      // Told as the core tells it: the events of the day are counted and written off.
+      if (state.day === 2) state.tally.lost = { food: 2 };
+      if (state.day === 3) countEvents(state.tally, [{ type: 'DISH_UNAVAILABLE', dishId: 'tea' }, { type: 'DISH_UNAVAILABLE', dishId: 'tea' }] as DomainEvent[]);
+      if (state.day === 3) state.tally.lost = { stockout: 1 };
+      if (state.day === 4) {
+        state.wares.cup = { clean: 0, dirty: 2 };
+        state.tableWares['table-1'] = 'plate';
+        state.wares.plate.clean -= 1;
+      }
+      if (state.day === 5) {
+        state.wares.cup = { clean: 2, dirty: 0 };
+        state.characters[0]!.carrying = raw('toast');
+        send(state, { type: 'DISCARD_FOOD', characterId: 'hero-1' });
+        state.stations.stove = pan(state.tick, 'fried-eggs');
+      }
+    });
+    expect(seen).toEqual(['first-morning', 'first-evening', 'second-morning', 'third-morning', 'first-shortage', 'fourth-morning', 'first-dirty',
+      'fifth-morning', 'first-waste', 'sixth-morning', 'seventh-morning', 'first-week']);
+    const [second, third, fourth, fifth] = advice.map(({ text }) => text);
+    expect(second).toContain('Не дочекалися: 2');
+    expect(third).toContain('Чай ×2. Пішли без страви: 1');
+    expect(fourth).toContain('Немитого посуду лишилося: 3');
+    expect(fifth).toBe(`Списано 42 ₴: викинуто на 18 ₴, не продано на 24 ₴. Це Тост із сиром, Яєчня. Готуй під замовлення й стеж за плитою.`);
+    expect(state.history[4]!.tally.wasted).toEqual({ thrown: 1800, unsold: 2400 });
+  });
+
+  it('ships with its 13 nodes, 10 items and whole recipes', () => {
+    expect(validateRelease(skills, items, dishes)).toEqual([]);
+    expect(validateRelease(skills.slice(1), items, dishes.filter(dish => dish.id !== 'soup'))).toEqual([
+      expect.stringContaining('skills'), 'carrot: in no recipe', 'potato: in no recipe', 'broth: in no recipe',
+    ]);
+  });
+
+  it('counts a burnt pan by its cause', () => {
+    const tally = emptyTally();
+    countEvents(tally, [{ type: 'DISH_DISCARDED', costMinor: 2400 }, { type: 'DISH_DISCARDED', costMinor: 0 }, { type: 'BOOKS_CLOSED', wasteMinor: 0 }] as unknown as DomainEvent[]);
+    expect(tally.wasted).toEqual({ burnt: 2400 });
+  });
+
+  it.each([
+    ['the skill not yet learned', [], [], 'Навичка «Кулінарні спогади»', 'в Лева ще немає очка'],
+    ['the book still to buy', ['F05'], [], 'Книга «Домашні сніданки» · 300 ₴', undefined],
+    ['the pancakes to put on', ['F05'], ['breakfast-book'], 'Переглянути меню', undefined],
+  ])('leads to the breakfast book on Day 6: %s', (_name, skills, items, label, note) => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 6, phase: 'evening', skills, items });
+    expect(adviceOf(state)!.choices[0]).toEqual({ tab: expect.any(String), label, ...(note ? { note } : {}) });
+  });
+
+  it('offers on Day 7 something for Міра, for Лев and for the room, and always a way on', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 7, phase: 'evening' });
+    expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['skills', 'shop', 'shop', 'stock']);
+    expect(adviceOf(state)!.choices[0]!.note).toBe('крок до «Я не можу розірватися» · в Міри ще немає очка');
+    // Everything bought: the groceries are left.
+    Object.assign(state, { skills: ['D03', 'D11', 'F05', 'F14'], items: ['e-queue', 'second-burner', 'dishwasher', 'comfy-chairs', 'plant', 'lamp', 'record-player'] });
+    expect(adviceOf(state)!.choices).toEqual([{ tab: 'stock', label: 'Просто докупити продукти' }]);
   });
 });
 

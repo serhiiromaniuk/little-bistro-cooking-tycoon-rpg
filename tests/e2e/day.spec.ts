@@ -52,7 +52,7 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   takeWares(state);
   const cost = consumeIngredients(state.batches, findDish('fried-eggs')!.ingredients)!;
   post(state, 'cogs', cost, 'g1-1');
-  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 } };
+  state.tally = { arrived: 1, paid: 0, lost: {}, served: { 'fried-eggs': 1 }, missing: {}, wasted: {} };
   expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);

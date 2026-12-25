@@ -57,6 +57,43 @@ export const scenes = [
     { hero: 'hero-2', text: 'День другий. Я все спланувала.' },
     { hero: 'hero-1', text: 'А гості про твій план уже знають?' },
   ] },
+  { id: 'third-morning', lines: [
+    { hero: 'hero-2', text: 'Перевірмо, чи вистачить продуктів.' },
+    { hero: 'hero-1', text: 'Вистачить, якщо всі не захочуть одного.' },
+  ] },
+  { id: 'fourth-morning', lines: [
+    { hero: 'hero-1', text: 'Мийка дивиться на мене. Я вдаю, що не бачу.' },
+    { hero: 'hero-2', text: 'Чистий посуд — теж частина страви.' },
+  ] },
+  { id: 'fifth-morning', lines: [
+    { hero: 'hero-2', text: 'Рахую порції. Зайве нам ні до чого.' },
+    { hero: 'hero-1', text: 'Не кажи «зайве» при моїй яєчні.' },
+  ] },
+  { id: 'sixth-morning', lines: [
+    { hero: 'hero-1', text: 'Удома по неділях пахло млинцями.' },
+    { hero: 'hero-2', text: 'То згадуй. Буде чим оновити меню.' },
+  ] },
+  { id: 'seventh-morning', lines: [
+    { hero: 'hero-2', text: 'Сьомий день. Увечері все порахуємо.' },
+    { hero: 'hero-1', text: 'Спершу нагодуємо людей.' },
+  ] },
+  // These wait for the thing itself to happen, on whatever day it does.
+  { id: 'first-shortage', lines: [
+    { hero: 'hero-2', text: 'Гість просив, а в нас порожньо.' },
+    { hero: 'hero-1', text: 'Запиши, чого бракує. Уночі докупимо.' },
+  ] },
+  { id: 'first-dirty', lines: [
+    { hero: 'hero-1', text: 'Чистий посуд скінчився. Мийко, я йду.' },
+    { hero: 'hero-2', text: 'Столи приберу я. Кожному своє.' },
+  ] },
+  { id: 'first-waste', lines: [
+    { hero: 'hero-1', text: 'Шкода. Це вже не врятувати.' },
+    { hero: 'hero-2', text: 'Зате знатимемо чому: глянь у звіт.' },
+  ] },
+  { id: 'first-week', lines: [
+    { hero: 'hero-2', text: 'Тиждень! І ми досі не посварилися.' },
+    { hero: 'hero-1', text: 'Найкраща цифра у звіті. Що далі?' },
+  ] },
 ] as const satisfies readonly Scene[];
 
 export type SceneId = typeof scenes[number]['id'];

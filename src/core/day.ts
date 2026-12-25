@@ -2,6 +2,7 @@
 // evening that closes the books, the night, and what is kept of a finished day.
 import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
+import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
@@ -27,7 +28,15 @@ export interface Tally {
   lost: Partial<Record<LossReason, number>>;
   /** Dishes served, by dish ID. */
   served: Record<string, number>;
+  /** Times a guest chose a dish there was no food for, by dish ID. */
+  missing: Record<string, number>;
+  /** What was written off, in kopiykas, by why. A cause that lost nothing is absent. */
+  wasted: Partial<Record<WasteCause, number>>;
 }
+
+/** Burnt on the stove, thrown out of a hero's hands, or unsold at closing. */
+export const wasteCauses = ['burnt', 'thrown', 'unsold'] as const;
+export type WasteCause = typeof wasteCauses[number];
 
 /** What is kept of a day: its sums and tally, not the ledger entries. */
 export interface DayRecord extends DaySums {
@@ -66,15 +75,20 @@ export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_ST
 type Sink<E> = { push(...events: E[]): unknown };
 
 export function emptyTally(): Tally {
-  return { arrived: 0, paid: 0, lost: {}, served: {} };
+  return { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {} };
 }
 
 export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
-  for (const event of events as readonly (GuestEvent | OrderEvent)[]) {
+  const waste = (cause: WasteCause, minor: number) => { if (minor) tally.wasted[cause] = (tally.wasted[cause] ?? 0) + minor; };
+  for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent)[]) {
     if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
     else if (event.type === 'ORDER_PAID') tally.paid += 1;
     else if (event.type === 'FOOD_SERVED') tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
     else if (event.type === 'GUEST_LEFT' && event.reason !== 'paid') tally.lost[event.reason] = (tally.lost[event.reason] ?? 0) + 1;
+    else if (event.type === 'DISH_UNAVAILABLE') tally.missing[event.dishId] = (tally.missing[event.dishId] ?? 0) + 1;
+    else if (event.type === 'DISH_DISCARDED') waste('burnt', event.costMinor);
+    else if (event.type === 'FOOD_DISCARDED') waste('thrown', event.costMinor);
+    else if (event.type === 'BOOKS_CLOSED') waste('unsold', event.wasteMinor);
   }
 }
 
@@ -98,6 +112,41 @@ export function eveningReport(state: GameState): EveningReport {
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
   return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
     growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0 };
+}
+
+/** The first seven shifts added up, on the evening of Day 7. */
+export interface WeekReport extends DaySums {
+  openingMinor: number;
+  closingMinor: number;
+  resultMinor: number;
+  tally: Tally;
+  /** The rating the week began with and ends with, in hundredths. */
+  reputationBefore: number;
+  reputation: number;
+}
+
+export const WEEK_DAYS = 7;
+
+export function weekReport(state: GameState): WeekReport | null {
+  if (state.day !== WEEK_DAYS || state.phase !== 'evening') return null;
+  const records = [...state.history, todayRecord(state)];
+  const sum = (key: keyof DaySums) => records.reduce((total, record) => total + record[key], 0);
+  const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'),
+    purchasesMinor: sum('purchasesMinor'), equipmentMinor: sum('equipmentMinor'), resaleMinor: sum('resaleMinor'), loanMinor: sum('loanMinor'), repaymentMinor: sum('repaymentMinor') };
+  const tally = emptyTally();
+  const add = <K extends string>(into: Partial<Record<K, number>>, from: Partial<Record<K, number>>) => {
+    for (const [key, count] of Object.entries(from) as [K, number][]) into[key] = (into[key] ?? 0) + count;
+  };
+  for (const record of records) {
+    tally.arrived += record.tally.arrived;
+    tally.paid += record.tally.paid;
+    add(tally.lost, record.tally.lost);
+    add(tally.served, record.tally.served);
+    add(tally.missing, record.tally.missing);
+    add(tally.wasted, record.tally.wasted);
+  }
+  return { ...sums, openingMinor: records[0]!.openingMinor, closingMinor: state.cashMinor, resultMinor: resultOf(sums), tally,
+    reputationBefore: START_REPUTATION, reputation: state.reputation };
 }
 
 /** What D06 shows at night: the money paid out today and what it takes to earn the equipment back. */

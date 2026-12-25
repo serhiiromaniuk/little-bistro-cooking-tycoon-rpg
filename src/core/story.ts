@@ -1,7 +1,11 @@
 // Teaching the first service and telling the story (TR §3.3 «T19 story»). A hint is read off the
 // state and never waited for: an event teaches its lesson however it came about, and a hint only ever
 // names a move the core takes. A scene is read off the state too, and stops nothing.
-import { dishes } from '../content/dishes.ts';
+import { dishes, findDish } from '../content/dishes.ts';
+import { heroRoles } from '../content/heroes.ts';
+import { money } from '../content/money.ts';
+import { WEEK_DAYS, type Tally } from './day.ts';
+import { daySums } from './ledger.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { findSkill } from '../content/skills.ts';
@@ -200,6 +204,113 @@ export function skipHint(state: GameState, lessonId: string): StoryEvent[] | 'un
   return [{ type: 'HINT_SKIPPED', lessonId: lesson.id }];
 }
 
+const morning = (day: number) => (state: GameState) => state.day === day && state.phase === 'morning';
+
+/** Guests who could not have what they chose, or anything at all. */
+const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
+
+/** The night's tabs, which a choice of the evening opens. */
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book';
+export interface Choice {
+  tab: NightTab;
+  label: string;
+  /** What still stands in the way, if anything does. */
+  note?: string;
+}
+export interface Advice {
+  title: string;
+  text: string;
+  choices: Choice[];
+}
+
+function itemChoice(state: GameState, itemId: string): Choice {
+  const item = items.find(({ id }) => id === itemId)!;
+  const short = item.priceMinor - state.cashMinor;
+  const skill = item.requires && !state.skills.includes(item.requires) ? findSkill(item.requires)! : null;
+  return { tab: 'shop', label: `${item.name} · ${money(item.priceMinor)}`,
+    ...(skill ? { note: `спершу навичка «${skill.name}»` } : short > 0 ? { note: `ще бракує ${money(short)}` } : {}) };
+}
+
+/** The skill itself, or the first one still to learn on the way to it. */
+function skillChoice(state: GameState, skillId: string): Choice {
+  let skill = findSkill(skillId)!;
+  for (let before; (before = skill.prerequisites.find(id => !state.skills.includes(id)));) skill = findSkill(before)!;
+  const notes = [skill.id !== skillId && `крок до «${findSkill(skillId)!.name}»`,
+    state.growth[skill.owner].sp < skill.costSp && `в ${heroRoles[skill.owner].genitive} ще немає очка`].filter(Boolean);
+  return { tab: 'skills', label: `Навичка «${skill.name}»`, ...(notes.length ? { note: notes.join(' · ') } : {}) };
+}
+
+/** The next comfort for the room, or undefined when it has them all. */
+function roomChoice(state: GameState): Choice | undefined {
+  const id = ['comfy-chairs', 'plant', 'lamp', 'record-player'].find(id => !state.items.includes(id));
+  return id ? itemChoice(state, id) : undefined;
+}
+
+const stockChoice: Choice = { tab: 'stock', label: 'Докупити продукти' };
+const menuChoice: Choice = { tab: 'menu', label: 'Переглянути меню' };
+
+/** The way to the dishwasher: its skills, then the machine; undefined once it stands. */
+function dishwasherChoice(state: GameState): Choice | undefined {
+  if (state.items.includes('dishwasher')) return undefined;
+  return state.skills.includes('F14') ? itemChoice(state, 'dishwasher') : skillChoice(state, 'F14');
+}
+
+/** What each of Days 2–6 is about (GDD §11), told from what did happen; and what to do if it did not. */
+const topics: Record<number, (state: GameState) => Advice> = {
+  2: (state) => {
+    const { full = 0, queue = 0, service = 0, food = 0 } = state.tally.lost;
+    const lost = full + queue + service + food;
+    return { title: 'Кілька гостей водночас',
+      text: lost ? `Не дочекалися: ${lost}. Поки плита гріє сама, Лев може готувати наступне, а Міра — приймати замовлення.` : 'Усіх дочекалися. Коли гостей побільшає, стане в пригоді затишок і трохи більше терпіння.',
+      choices: [roomChoice(state) ?? menuChoice, state.skills.includes('D03') ? skillChoice(state, 'F01') : skillChoice(state, 'D03')] };
+  },
+  3: (state) => {
+    const missing = Object.entries(state.tally.missing).map(([id, count]) => `${findDish(id)!.name} ×${count}`).join(', ');
+    const gone = state.tally.lost.stockout ?? 0;
+    return { title: 'Чи вистачає продуктів',
+      text: shortages(state.tally) ? `Бракувало продуктів${missing ? `: ${missing}` : ''}. Пішли без страви: ${gone}. Докупи запас на завтра.` : 'Продуктів вистачило на всіх. Перед ранком усе ж перевір, чого лишилося мало.',
+      choices: [stockChoice, state.items.includes('chalkboard') ? menuChoice : itemChoice(state, 'chalkboard')] };
+  },
+  4: (state) => {
+    const dirty = Object.values(state.wares).reduce((sum, ware) => sum + ware.dirty, 0) + Object.values(state.tableWares).filter(Boolean).length;
+    return { title: 'Посуд',
+      text: dirty ? `Немитого посуду лишилося: ${dirty}. Без чистого страву не викласти: Міра прибирає столи, Лев миє.` : 'Увесь посуд чистий. Коли гостей побільшає, мийка забиратиме в Лева дедалі більше часу.',
+      choices: [dishwasherChoice(state) ?? stockChoice, state.skills.includes('D11') ? stockChoice : skillChoice(state, 'D11')] };
+  },
+  5: (state) => {
+    const waste = daySums(state.ledger).wasteMinor;
+    const { burnt = 0, thrown = 0, unsold = 0 } = state.tally.wasted;
+    const causes = [burnt && `пригоріло на ${money(burnt)}`, thrown && `викинуто на ${money(thrown)}`, unsold && `не продано на ${money(unsold)}`].filter(Boolean).join(', ');
+    const names = [...new Set(state.ledger.entries.filter(entry => entry.kind === 'waste').map(entry => findDish(entry.entityId)!.name))].join(', ');
+    const served = Object.values(state.tally.served).reduce((sum, count) => sum + count, 0);
+    return { title: 'Списання',
+      text: waste ? `Списано ${money(waste)}: ${causes}. Це ${names}. Готуй під замовлення й стеж за плитою.` : `Нічого не списано. Сьогодні подано страв: ${served} — купуй приблизно стільки порцій, скільки продаєш.`,
+      choices: [stockChoice, burnt && !state.skills.includes('F03') ? skillChoice(state, 'F03') : menuChoice] };
+  },
+  6: (state) => {
+    const title = 'Домашні сніданки';
+    if (state.items.includes('breakfast-book')) return { title, choices: [menuChoice, stockChoice],
+      text: state.menu.includes('pancakes') ? 'Млинці вже в меню. Для них треба борошно, яйця, молоко й масло.' : 'Книга вже є. Додай млинці в меню й купи борошно, яйця, молоко та масло.' };
+    return state.skills.includes('F05')
+      ? { title, text: 'Лев згадав рецепти. Купи книгу «Домашні сніданки» — і в меню можна додати млинці.', choices: [itemChoice(state, 'breakfast-book'), menuChoice] }
+      : { title, text: 'Навичка «Кулінарні спогади» відкриває книгу з млинцями. А поки меню можна змінити й без неї.', choices: [skillChoice(state, 'F05'), menuChoice] };
+  },
+  // The week ends on an investment: a first help for Міра, the kitchen or the room.
+  [WEEK_DAYS]: (state) => ({ title: 'У що вкласти далі',
+    text: 'Перший помічник для Міри чи вкладення в кухню або зал? Обери одне — решта зачекає.',
+    choices: [
+      state.skills.includes('D11') ? (state.items.includes('e-queue') ? undefined : itemChoice(state, 'e-queue')) : skillChoice(state, 'D11'),
+      state.items.includes('second-burner') ? dishwasherChoice(state) : itemChoice(state, 'second-burner'),
+      roomChoice(state),
+      { ...stockChoice, label: 'Просто докупити продукти' },
+    ].filter(choice => choice !== undefined) }),
+};
+
+/** The talk of the evening report: what the day showed and where to go from it, or null. */
+export function adviceOf(state: GameState): Advice | null {
+  return state.phase === 'evening' ? topics[state.day]?.(state) ?? null : null;
+}
+
 /** Whether the moment of each scene is now. */
 const moments: Record<SceneId, (state: GameState) => boolean> = {
   'first-morning': state => state.day === 1 && state.phase === 'morning',
@@ -207,6 +318,17 @@ const moments: Record<SceneId, (state: GameState) => boolean> = {
   'first-payment': state => (state.phase === 'service' || state.phase === 'closing') && state.tally.paid > 0 && state.history.every(day => !day.tally.paid),
   'first-evening': state => state.day === 1 && state.phase === 'evening',
   'second-morning': state => state.day === 2 && state.phase === 'morning',
+  'third-morning': morning(3),
+  'fourth-morning': morning(4),
+  'fifth-morning': morning(5),
+  'sixth-morning': morning(6),
+  'seventh-morning': morning(7),
+  // Before the other troubles, so that the week is what Day 7 ends on.
+  'first-week': state => state.day === WEEK_DAYS && state.phase === 'evening',
+  'first-waste': state => state.phase !== 'morning' && daySums(state.ledger).wasteMinor > 0 && state.history.every(day => !day.wasteMinor),
+  // Day 1 teaches the first order and is left in peace.
+  'first-shortage': state => state.day > 1 && state.phase !== 'morning' && shortages(state.tally) > 0,
+  'first-dirty': state => state.day > 1 && state.phase !== 'morning' && Object.values(state.wares).some(({ clean, dirty }) => !clean && dirty > 0),
 };
 
 /** The scene to play now: its moment has come and it has not been seen. */
