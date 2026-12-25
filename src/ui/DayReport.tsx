@@ -4,23 +4,15 @@ import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
 import { money } from '../content/money';
 import { findWorker } from '../content/staff';
-import { wasteCauses, type EveningReport as Report, type LossReason, type WasteCause, type WeekReport } from '../core/day';
+import type { DayRecord, EveningReport as Report, LossReason, WeekReport } from '../core/day';
 import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
 import type { HeroId } from '../core/state';
+import { HistoryReport, reasons, Wasted } from './HistoryReport';
 import { StoryLines } from './StoryLines';
 import { UpdateNote } from './UpdateNote';
 
-const reasons: Record<LossReason, string> = {
-  full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
-  food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли після дошки меню', closed: 'Бістро зачинилося',
-};
-const causes: Record<WasteCause, string> = { burnt: 'з них пригоріло', thrown: 'з них викинуто', unsold: 'з них не продано до закриття', expired: 'з них прострочено' };
 const count = (counts: Partial<Record<string, number>>) => Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
-
-function Wasted({ wasted }: { wasted: Partial<Record<WasteCause, number>> }) {
-  return <>{wasteCauses.filter(cause => wasted[cause]).map(cause => <div key={cause} className="report-detail"><dt>{causes[cause]}</dt><dd>{money(wasted[cause]!)}</dd></div>)}</>;
-}
 
 function Week({ week }: { week: WeekReport }) {
   return <section className="report-week" aria-labelledby="week-title">
@@ -51,7 +43,7 @@ function Week({ week }: { week: WeekReport }) {
   </section>;
 }
 
-export function DayReport({ report, week = null, advice = null, scene = null, next, save }: { report: Report; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+export function DayReport({ report, days, week = null, advice = null, scene = null, next, save }: { report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
@@ -123,6 +115,7 @@ export function DayReport({ report, week = null, advice = null, scene = null, ne
         </dl></div>
       </div>
       <button type="button" onClick={event => { if (event.detail <= 1) next(); }}>До ночі</button>
+      {days && <HistoryReport days={days} />}
     </div>
   </section>;
 }

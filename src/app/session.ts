@@ -1,5 +1,6 @@
 import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
+import { keptDays } from '../core/history';
 import { daySums } from '../core/ledger';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
@@ -648,6 +649,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     day: () => phasePending ? committedState.day : state.day,
     report: () => eveningReport(committedState),
     week: () => weekReport(committedState),
+    history: () => keptDays(committedState),
     advice: () => adviceOf(committedState),
     /** The committed rating, in hundredths. */
     reputation: () => committedState.reputation,

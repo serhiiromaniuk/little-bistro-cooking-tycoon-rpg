@@ -1,0 +1,20 @@
+/* The second button beside «До ночі»: outlined, so the way on stays the main one. */
+.strategy-content .history-toggle { margin-left: .75rem; scroll-margin-top: calc(var(--safe-top) + .5rem); }
+.strategy-content .history-toggle, .strategy-content .history-periods button[aria-pressed="false"] { border: 2px solid #efc997; background: transparent; }
+.history-report { max-width: 36rem; }
+.history-periods { display: flex; gap: .5rem; }
+.strategy-content .history-periods button { min-width: 6rem; margin-top: .5rem; }
+.history-periods button[aria-pressed="true"] { border: 2px solid #fffaf0; text-decoration: underline; }
+.history-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .4rem 0; font-size: .85rem; }
+.history-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.history-legend svg { width: 16px; height: 12px; }
+.history-chart { display: block; width: 100%; height: auto; font-size: 11px; }
+.history-chart text { fill: #b9c3c1; font-variant-numeric: tabular-nums; }
+.history-grid { stroke: #35444b; stroke-width: 1; }
+.history-zero { stroke: #8d9a98; stroke-width: 1; }
+.history-picked { fill: #2c3a41; }
+.history-revenue { fill: #3987e5; }
+.history-line { fill: none; stroke: #d95926; stroke-width: 2; stroke-linejoin: round; }
+.history-result { fill: #d95926; stroke: #172126; stroke-width: 2; }
+.history-hit { fill: transparent; cursor: pointer; }
+.history-day { margin: .25rem 0; font-size: .85rem; }

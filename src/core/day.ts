@@ -149,6 +149,12 @@ export const WEEK_DAYS = 7;
 export function weekReport(state: GameState): WeekReport | null {
   if (state.day !== WEEK_DAYS || state.phase !== 'evening') return null;
   const records = [...state.history, todayRecord(state)];
+  return { ...addUp(records), openingMinor: records[0]!.openingMinor, closingMinor: state.cashMinor,
+    reputationBefore: START_REPUTATION, reputation: state.reputation };
+}
+
+/** Finished days added up: their sums, the result of those and their tallies. */
+export function addUp(records: readonly DayRecord[]): DaySums & { resultMinor: number; tally: Tally } {
   const sum = (key: keyof DaySums) => records.reduce((total, record) => total + record[key], 0);
   const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'), wagesMinor: sum('wagesMinor'),
     purchasesMinor: sum('purchasesMinor'), equipmentMinor: sum('equipmentMinor'), resaleMinor: sum('resaleMinor'), loanMinor: sum('loanMinor'), repaymentMinor: sum('repaymentMinor') };
@@ -165,8 +171,7 @@ export function weekReport(state: GameState): WeekReport | null {
     add(tally.wasted, record.tally.wasted);
     add(tally.helped, record.tally.helped);
   }
-  return { ...sums, openingMinor: records[0]!.openingMinor, closingMinor: state.cashMinor, resultMinor: resultOf(sums), tally,
-    reputationBefore: START_REPUTATION, reputation: state.reputation };
+  return { ...sums, resultMinor: resultOf(sums), tally };
 }
 
 /** What D06 shows at night: the money paid out today and what it takes to earn the equipment back. */
