@@ -1,73 +1,297 @@
+// Headless players for T33. Each one keeps books of its own from the events and the documented
+// rules (GDD §7, §8, §10), and stops the run as soon as the game disagrees.
 import { dishes } from '../../src/content/dishes';
+import { guestTypes } from '../../src/content/guests';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
-import { skills } from '../../src/content/skills';
-import { step } from '../../src/core/clock';
-import { dispatch, type Command } from '../../src/core/commands';
-import { dayReport, todayRecord } from '../../src/core/day';
-import { cashDirection } from '../../src/core/ledger';
+import { findSkill } from '../../src/content/skills';
+import { BOOK_DAYS, factIds } from '../../src/core/book';
+import { step, type StepEvent } from '../../src/core/clock';
+import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { dayReport, loanOffered, suppliesOffered, todayRecord } from '../../src/core/day';
+import { knownDishes } from '../../src/core/items';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState, type GameState } from '../../src/core/state';
+import { createGameState, PASS_PLACES, type GameState, type HeroId } from '../../src/core/state';
+import { EMERGENCY_PORTIONS } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
-const isEvening = (state: GameState) => state.phase === 'evening';
+/** Both players decide once per interval and leave all work passive. They differ in what they buy. */
+export interface Strategy {
+  name: 'family' | 'hiring';
+  /** Learned in this order, each as soon as its owner has the SP. */
+  skills: readonly string[];
+  /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
+  items: readonly string[];
+  /** Percent of the recommended price. */
+  pricePercent: number;
+  /** Hires Тарас and leaves the tables and the dishes to him. */
+  hires: boolean;
+}
 
-/** A deliberately limited player: one hint-based action per interval, passive work, and a nightly budget. */
-export function simulate(seed: number, days: number, interval: 5 | 30) {
+export const familyRun: Strategy = {
+  name: 'family', pricePercent: 115, hires: false,
+  skills: ['D01', 'D06', 'F01', 'D03', 'D07', 'F03', 'D02', 'F05', 'D04', 'F04', 'F02'],
+  items: ['comfy-chairs', 'chalkboard', 'breakfast-book', 'pro-knife', 'plant', 'lamp', 'second-burner', 'record-player'],
+};
+
+export const hiringRun: Strategy = {
+  name: 'hiring', pricePercent: 100, hires: true,
+  skills: ['D03', 'D11', 'F05', 'F14', 'D06', 'D07', 'F01', 'F03'],
+  items: ['dishwasher', 'second-burner', 'e-queue', 'comfy-chairs', 'chalkboard', 'breakfast-book'],
+};
+
+const PORTIONS = 12;
+const RESERVE_MINOR = 30_000;
+
+/** Levels and SP of one hero, counted from events alone. */
+interface Expected { earned: number; spent: number; gifts: number }
+
+export function simulate(seed: number, days: number, strategy: Strategy, options: { interval?: number; splurgeNights?: readonly number[] } = {}) {
+  const { interval = 5, splurgeNights = [] } = options;
   const state = createGameState(seed);
   const pause = createPauseController();
-  let guests = 0, losses = 0, result = 0, paid = 0;
-  const valid = () => {
-    const snapshot = readSnapshot(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'));
-    if (!snapshot.ok) throw Error(`Invalid snapshot: seed ${seed}, day ${state.day}, tick ${state.tick}, ${state.phase}: ${snapshot.reason}`);
-    const cash = state.ledger.openingMinor + state.ledger.entries.reduce((sum, entry) => sum + cashDirection(entry.kind) * entry.amountMinor, 0);
-    if (cash !== state.cashMinor || state.history.length > 30) throw Error(`Invalid books/history on day ${state.day}`);
+  const log: DomainEvent[] = [];
+  const paidOrders = new Set<string>();
+  const wageDays = new Set<string>();
+  const facts = new Set<string>();
+  const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0 };
+  let till = state.cashMinor;
+  let loan = null as { day: number; owedMinor: number } | null;
+  const boughtBooks = new Set<string>();
+
+  const fail = (what: string): never => { throw Error(`${what}: ${strategy.name}, seed ${seed}, day ${state.day}, tick ${state.tick}, ${state.phase}`); };
+  const check = (ok: boolean, what: string) => { if (!ok) fail(what); };
+
+  /** Takes each event into the player's own books. */
+  const record = (events: readonly DomainEvent[]) => {
+    for (const event of events) {
+      log.push(event);
+      if (event.type === 'ORDER_PAID') {
+        check(!paidOrders.has(event.orderId), `Paid twice for ${event.orderId}`);
+        paidOrders.add(event.orderId);
+        till += event.priceMinor;
+        xp['hero-2'].earned += 5;
+      } else if (event.type === 'FOOD_SERVED') xp['hero-1'].earned += event.quality >= 80 ? 8 : 5;
+      else if (event.type === 'STOCK_BOUGHT') till -= event.totalMinor;
+      else if (event.type === 'ITEM_BOUGHT') {
+        till -= event.priceMinor;
+        if (event.itemId === 'breakfast-book' && !boughtBooks.has(event.itemId)) xp['hero-1'].earned += 25;
+        boughtBooks.add(event.itemId);
+      } else if (event.type === 'SKILL_ALLOCATED') {
+        const skill = findSkill(event.skillId)!;
+        xp[skill.owner].spent += skill.costSp;
+      } else if (event.type === 'STORY_REWARD') xp[event.characterId].gifts += 1;
+      else if (event.type === 'LOAN_TAKEN') {
+        check(!loan?.owedMinor, 'Second loan while one is owed');
+        check(till < 20_000, 'Loan with money in the till');
+        till += event.amountMinor;
+        loan = { day: state.day, owedMinor: event.amountMinor };
+        totals.loans += 1;
+      } else if (event.type === 'SUPPLIES_TAKEN') totals.supplies += 1;
+      else if (event.type === 'WORKER_DONE') totals[event.operationId === 'clear' ? 'cleared' : 'washed'] += event.count;
+    }
   };
+
+  /** A new fact in the guest book is worth 10 XP to Міра, once. */
+  const readBook = () => {
+    for (const id of Object.keys(state.book.facts)) {
+      if (facts.has(id)) continue;
+      facts.add(id);
+      xp['hero-2'].earned += 10;
+    }
+  };
+
+  const checkGrowth = () => {
+    for (const id of ['hero-1', 'hero-2'] as const) {
+      const { level, xp: left, sp } = state.growth[id];
+      let earned = left;
+      for (let past = 1; past < level; past++) earned += 30 + 15 * (past - 1);
+      check(earned === xp[id].earned, `XP of ${id} is ${earned}, events give ${xp[id].earned}`);
+      check(sp === level - 1 + xp[id].gifts - xp[id].spent, `SP of ${id} does not add up`);
+    }
+  };
+
+  /** The things that must hold after any step, whole saved state included. */
+  const audit = () => {
+    check(till === state.cashMinor && till >= 0, `Till is ${state.cashMinor}, the player counts ${till}`);
+    readBook();
+    checkGrowth();
+    const snapshot = readSnapshot(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'));
+    if (!snapshot.ok) fail(`Invalid snapshot (${snapshot.reason})`);
+    for (const { id } of ingredients) {
+      const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
+      check(held >= 0 && held <= PORTIONS + EMERGENCY_PORTIONS, `Stock of ${id} is ${held}`);
+    }
+    check(state.batches.length <= ingredients.length * PORTIONS, `${state.batches.length} batches`);
+    check(state.history.length <= 30, 'History too long');
+    check(state.book.orders.every(visit => visit.day > state.day - BOOK_DAYS), 'Old orders in the book');
+    check(state.book.orders.length <= BOOK_DAYS * 30, `${state.book.orders.length} orders in the book`);
+    check(Object.keys(state.book.facts).length <= factIds.length && Object.keys(state.book.totals).length <= guestTypes.length, 'Book too large');
+  };
+
   const send = (command: Command) => {
     const outcome = dispatch(state, pause, command);
-    if (state.phase === 'night' || command.type === 'START_NEXT_DAY') valid();
-    return outcome;
+    record(outcome.events);
+    if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
   };
-  for (let day = 1; day <= days; day++) {
-    if (state.day !== day || state.phase !== 'morning') throw Error(`Cannot start day ${day}`);
-    for (let ticks = 0; !isEvening(state); ticks++) {
-      if (ticks > 8500) throw Error(`Cannot leave day ${day}`);
-      if (ticks % interval === 0) {
-        // Forget lessons in a read-only view, preserving all actual story state.
-        const hint = hintOf({ ...state, story: { ...state.story, learned: [], hints: true } });
-        if (hint?.lessonId === 'open') send({ type: 'OPEN_BISTRO' });
-        else if (hint?.characterId && hint.targetId) {
-          send(hint.operationId
-            ? { type: 'ASSIGN_TASK', characterId: hint.characterId, targetId: hint.targetId, operationId: hint.operationId }
-            : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId });
-        }
+
+  const stockValue = () => state.batches.reduce((sum, batch) => sum + batch.count * batch.unitCostMinor, 0);
+
+  /** One decision: the most urgent move the hints know of. */
+  const decide = () => {
+    // Forget the lessons in a read-only view, so the story stays as the game left it.
+    const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
+    let hint = hintOf(view);
+    // Тарас does the tables and the dishes while he is on the shift.
+    if (state.staff.some(worker => worker.works)) {
+      for (const lessonId of ['clear', 'wash'] as const) {
+        if (hint?.lessonId !== lessonId) continue;
+        view.story.learned.push(lessonId);
+        hint = hintOf(view);
       }
-      if (!step(state, pause)) throw Error(`Stopped in ${state.phase} on day ${day}`);
-      if (state.tick % 100 === 0) valid();
     }
-    valid();
+    if (!hint) {
+      // A jam: the pass is full and a hero holds what nobody waits for. Only «Викинути» gets out of it.
+      if (state.pass.length < PASS_PLACES) return;
+      const wanted = (dishId: string) => state.orders.some(order => order.dishId === dishId && state.guests.some(guest => guest.id === order.guestId && guest.phase === 'waiting-food'));
+      const stuck = state.characters.find(hero => hero.carrying && !hero.task && !hero.walk && !wanted(hero.carrying.dishId));
+      if (stuck) send({ type: 'DISCARD_FOOD', characterId: stuck.id });
+      return;
+    }
+    if (hint.lessonId === 'open') send({ type: 'OPEN_BISTRO' });
+    else if (hint.characterId && hint.targetId) {
+      // A hint only names moves the core takes.
+      send(hint.operationId
+        ? { type: 'ASSIGN_TASK', characterId: hint.characterId, targetId: hint.targetId, operationId: hint.operationId }
+        : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId });
+    }
+  };
+
+  /** Skills, equipment, menu, prices, staff and stock, in that order. */
+  const spendNight = () => {
+    if (loanOffered(state)) send({ type: 'TAKE_LOAN' });
+    else if (suppliesOffered(state)) send({ type: 'TAKE_SUPPLIES' });
+    for (const id of strategy.skills) {
+      const skill = findSkill(id)!;
+      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && state.growth[skill.owner].sp >= skill.costSp) send({ type: 'ALLOCATE_SKILL', skillId: id });
+    }
+    if (strategy.hires && state.skills.includes('D11')) {
+      const worker = state.staff[0];
+      if (!worker) send({ type: 'HIRE_WORKER', workerId: 'helper-1' });
+      // Paid short, he stays off until asked back.
+      else if (!worker.works && state.cashMinor >= RESERVE_MINOR) send({ type: 'SET_SHIFT', workerId: worker.id, works: true });
+    }
+    const next = strategy.items.map(id => items.find(item => item.id === id)!)
+      .find(item => !state.items.includes(item.id) && (!item.requires || state.skills.includes(item.requires)));
+    if (next && state.cashMinor >= next.priceMinor + RESERVE_MINOR) send({ type: 'BUY_ITEM', itemId: next.id });
+    const menu = knownDishes(state);
+    send({ type: 'SET_MENU', dishIds: menu.map(dish => dish.id) });
+    for (const dish of menu) {
+      const priceMinor = Math.round(dish.priceMinor * strategy.pricePercent / 10_000) * 100;
+      if (state.prices[dish.id] !== priceMinor) send({ type: 'SET_PRICE', dishId: dish.id, priceMinor });
+    }
+    const needed = new Set(menu.flatMap(dish => dish.ingredients));
+    // Round by round, so that a short till still buys something of everything.
+    const basket = new Map<typeof ingredients[number]['id'], number>();
+    let left = state.cashMinor;
+    for (let portion = 1; portion <= PORTIONS; portion++) {
+      for (const { id, unitCostMinor } of ingredients) {
+        const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
+        if (!needed.has(id) || held + (basket.get(id) ?? 0) >= portion || unitCostMinor > left) continue;
+        basket.set(id, (basket.get(id) ?? 0) + 1);
+        left -= unitCostMinor;
+      }
+    }
+    if (basket.size) send({ type: 'BUY_STOCK', lines: [...basket].map(([ingredientId, count]) => ({ ingredientId, count })) });
+  };
+
+  /** A bad night: the till goes on equipment and ingredients nobody can use yet, and no food for the menu. */
+  const splurge = () => {
+    for (const id of ['record-player', 'comfy-chairs', 'chalkboard', 'lamp', 'plant']) {
+      if (!state.items.includes(id) && state.cashMinor >= items.find(item => item.id === id)!.priceMinor) send({ type: 'BUY_ITEM', itemId: id });
+    }
+    const onMenu = new Set(knownDishes(state).flatMap(dish => dish.ingredients));
+    for (const { id, unitCostMinor } of [...ingredients].reverse()) {
+      const held = state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
+      const count = Math.min(PORTIONS - held, Math.floor(state.cashMinor / unitCostMinor));
+      if (!onMenu.has(id) && count > 0) send({ type: 'BUY_STOCK', lines: [{ ingredientId: id, count }] });
+    }
+  };
+
+  for (let day = 1; day <= days; day++) {
+    check(state.day === day && state.phase === 'morning', `Cannot start day ${day}`);
+    const morning = { tillMinor: state.cashMinor, stockMinor: stockValue() };
+    const paidBefore = paidOrders.size;
+    const onShift = state.staff.some(worker => worker.works);
+    for (let ticks = 0; state.phase !== 'evening'; ticks++) {
+      check(ticks <= 8500, 'Deadlock');
+      if (ticks % interval === 0) decide();
+      const events: StepEvent[] = [];
+      check(step(state, pause, events), 'Time stopped');
+      // The evening's own entries are reckoned below, after what was paid on its last tick.
+      record(events);
+      if ((state.phase as GameState['phase']) !== 'evening' && state.tick % 100 === 0) audit();
+    }
+    check(!state.guests.length && !state.orders.length && !state.pass.length, 'The house is not empty');
+
+    // The close of the day by the rules: upkeep, then the wage, then the loan.
+    const paidToday = paidOrders.size - paidBefore;
+    const dayRevenue = till - morning.tillMinor;
+    const upkeepMinor = Math.min(till, 10_000);
+    till -= upkeepMinor;
+    const wageMinor = onShift ? Math.min(till, 12_000) : 0;
+    till -= wageMinor;
+    if (onShift) {
+      check(!wageDays.has(`${day}`), 'Two wages in a day');
+      wageDays.add(`${day}`);
+    }
+    if (loan?.owedMinor && day - loan.day >= 3) {
+      const payment = Math.min(5_000, loan.owedMinor, Math.max(0, till - 20_000));
+      till -= payment;
+      loan.owedMinor -= payment;
+      totals.repaidMinor += payment;
+    }
+    check(loan?.owedMinor === state.loan?.owedMinor, 'The debt does not add up');
+    const wages = state.ledger.entries.filter(entry => entry.kind === 'wages');
+    check(wages.length === (onShift ? 1 : 0) && wages.every(entry => entry.amountMinor === wageMinor), 'Wrong wage entries');
+    // Every ingredient used was either sold or written off, so the stock tells what food cost today.
+    const foodMinor = morning.stockMinor - stockValue();
+    const resultMinor = dayRevenue - foodMinor - upkeepMinor - wageMinor;
     const report = dayReport(todayRecord(state));
-    guests += report.tally.arrived;
-    paid += report.tally.paid;
-    losses += Object.values(report.tally.lost).reduce((a, b) => a + b, 0);
-    result += report.resultMinor;
-    if (!send({ type: 'GO_TO_NIGHT' }).accepted) throw Error(`Cannot enter night ${day}`);
-    // Restock the current menu up to 12 portions, without spending money that is not there.
-    send({ type: 'TAKE_LOAN' });
-    send({ type: 'TAKE_SUPPLIES' });
-    const needed = new Set(dishes.filter(d => state.menu.includes(d.id)).flatMap(d => d.ingredients));
-    for (const ingredient of ingredients.filter(i => needed.has(i.id))) {
-      const have = state.batches.reduce((n, b) => n + (b.ingredientId === ingredient.id ? b.count : 0), 0);
-      const count = Math.min(Math.max(0, 12 - have), Math.floor(state.cashMinor / ingredient.unitCostMinor));
-      if (count) send({ type: 'BUY_STOCK', lines: [{ ingredientId: ingredient.id, count }] });
-    }
-    for (const skill of skills) if (!state.skills.includes(skill.id) && skill.prerequisites.every(id => state.skills.includes(id)) && state.growth[skill.owner].sp >= skill.costSp) send({ type: 'ALLOCATE_SKILL', skillId: skill.id });
-    for (const id of ['comfy-chairs', 'second-burner', 'chalkboard', 'dishwasher']) {
-      const item = items.find(i => i.id === id)!;
-      if (!state.items.includes(id) && state.cashMinor >= item.priceMinor + 30000 && (!item.requires || state.skills.includes(item.requires))) send({ type: 'BUY_ITEM', itemId: id });
-    }
-    if (!send({ type: 'START_NEXT_DAY' }).accepted) throw Error(`Cannot leave night ${day}`);
+    check(report.revenueMinor === dayRevenue, `Revenue ${report.revenueMinor}, events ${dayRevenue}`);
+    check(report.resultMinor === resultMinor, `Result ${report.resultMinor}, stock and till give ${resultMinor}`);
+    check(report.tally.paid === paidToday && paidToday > 0, `Paid ${report.tally.paid}, events ${paidToday}`);
+    if (resultMinor > 0) for (const hero of Object.values(xp)) hero.earned += 15;
+    audit();
+
+    totals.arrived += report.tally.arrived;
+    totals.paid += paidToday;
+    totals.lost += Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0);
+    totals.revenueMinor += dayRevenue;
+    totals.resultMinor += resultMinor;
+    totals.wagesMinor += wageMinor;
+
+    // A recipe that opens tomorrow is worth 25 XP to Лев on the way into the night.
+    xp['hero-1'].earned += 25 * dishes.filter(dish => dish.fromDay === day + 1).length;
+    send({ type: 'GO_TO_NIGHT' });
+    audit();
+    if (splurgeNights.includes(day)) splurge();
+    else spendNight();
+    audit();
+    send({ type: 'START_NEXT_DAY' });
+    audit();
+    check(state.batches.every(batch => batch.count > 0), 'Empty batches kept overnight');
   }
-  return { seed, days, guests, paid, losses, result: result / 100, till: state.cashMinor / 100, skills: state.skills.join(','), items: state.items.join(',') };
+
+  return {
+    state, log,
+    row: {
+      strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
+      revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, till: state.cashMinor / 100,
+      cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
+      levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
+    },
+  };
 }

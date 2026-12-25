@@ -48,7 +48,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Add Ukrainian graphics settings on pause, with 30/60 FPS, reduced motion, opaque controls and the data-loss note.
   - [x] [worker] Finish the HUD, pause, title and strategy controls in src/styles/main.css and src/ui per GDD §12 and TR §5.1–5.2.
 - [ ] T33 Headless 30/100-day simulations
-  - [ ] [worker] (free) Extend tests/unit/simulation.ts and simulation.test.ts with genuinely different strategies at the same pace, one family-run and one hiring through D11 with the dishwasher. Reconcile cash and operating result independently, count unique payments and wages, bound stock, book and history, and account for each hero’s XP and SP from events (GDD §8). Include a short-till recovery and replay a seed to prove determinism. Done when both strategies survive 30 days and a 100-day run finishes without deadlock, with a concise comparison of results and helper work in GDD §15.
+  - [x] [worker] (free) Extend tests/unit/simulation.ts and simulation.test.ts with genuinely different strategies at the same pace, one family-run and one hiring through D11 with the dishwasher.
 
 ## R4: 0.2
 
@@ -87,5 +87,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T28 controls use internal scrolling for pause and night offers; device checks remain queued.
+- T33 numbers are in GDD §15. Balance: Тарас halves losses for a slow player but never earns back the 120 ₴ wage.
+- Gap: with the pass full and a hero holding food nobody wants, no hint appears; only «Викинути» frees them (a bot deciding every 10 s sold nothing on day 4 before it learned to discard).
+- GDD §8 complaint XP has no mechanic yet; marked as 0.2.
 - Sound and real phones are postponed. WebGL remains provisional.

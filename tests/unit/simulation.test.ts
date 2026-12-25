@@ -1,18 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { simulate } from './simulation';
+import { familyRun, hiringRun, simulate } from './simulation';
 
+// The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
-  it('keeps valid, reconciled games through 30 and 100 days', () => {
-    for (const interval of [5, 30] as const) {
-      const rows = [1, 2].map(seed => simulate(seed, 30, interval));
-      if (interval === 5) rows.push(simulate(4, 100, interval));
-      console.log(`Strategy: one decision every ${interval / 10}s`);
-      console.table(rows);
-      for (const row of rows) {
-        expect(row.paid + row.losses).toBe(row.guests);
-        expect(row.paid).toBeGreaterThan(0);
-        expect(row.result).toBeGreaterThan(0);
-      }
+  // A decision every 0.5 s and every 3 s.
+  it.each([{ interval: 5, seeds: [1, 2] }, { interval: 30, seeds: [1] }])('keeps both strategies alive for 30 days, deciding every $interval ticks', ({ interval, seeds }) => {
+    const family = seeds.map(seed => simulate(seed, 30, familyRun, { interval }));
+    const hiring = seeds.map(seed => simulate(seed, 30, hiringRun, { interval }));
+    console.table([...family, ...hiring].map(run => run.row));
+    for (const { row, state } of [...family, ...hiring]) {
+      expect(row.result).toBeGreaterThan(0);
+      expect(row.till).toBeGreaterThan(0);
+      expect(state.history).toHaveLength(30);
     }
+    for (const { state, row } of family) {
+      expect(state.staff).toEqual([]);
+      expect(state.items).toContain('second-burner');
+      expect([row.wages, row.cleared, row.washed]).toEqual([0, 0, 0]);
+    }
+    for (const { state, row } of hiring) {
+      expect(state.skills).toContain('D11');
+      expect(state.items).toEqual(expect.arrayContaining(['dishwasher', 'e-queue']));
+      expect(state.staff).toMatchObject([{ id: 'helper-1' }]);
+      expect(row.wages).toBeGreaterThan(0);
+      expect(row.cleared).toBeGreaterThan(0);
+      expect(row.washed).toBeGreaterThan(0);
+    }
+  }, 30_000);
+
+  it('runs 100 days without deadlock', () => {
+    const runs = [simulate(4, 100, familyRun), simulate(4, 100, hiringRun)];
+    console.table(runs.map(run => run.row));
+    for (const { row } of runs) expect(row.result).toBeGreaterThan(0);
+  }, 40_000);
+
+  it('recovers from a short till with the loan and pays it back', () => {
+    const { row, state } = simulate(3, 30, familyRun, { splurgeNights: [1, 2] });
+    console.table([row]);
+    expect(row.loans).toBe(1);
+    expect(row.repaid).toBe(400);
+    expect(state.loan).toMatchObject({ owedMinor: 0 });
+    expect(row.till).toBeGreaterThan(200);
+  }, 20_000);
+
+  it('replays a seed to the same events and state', () => {
+    const [first, second] = [simulate(5, 10, hiringRun), simulate(5, 10, hiringRun)];
+    expect(second.log).toEqual(first.log);
+    expect(second.state).toEqual(first.state);
+    expect(simulate(6, 10, hiringRun).log).not.toEqual(first.log);
   }, 20_000);
 });
