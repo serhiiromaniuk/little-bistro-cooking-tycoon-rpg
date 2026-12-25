@@ -1,6 +1,6 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
-import { post } from './ledger.ts';
+import { post, writeOff } from './ledger.ts';
 import { findDish, type Dish } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
 import { leave, type Guest, type GuestEvent } from './guests.ts';
@@ -203,8 +203,7 @@ function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEve
 export function discardFood(state: GameState, hero: CharacterState): OrderEvent[] | 'empty-hands' {
   if (!hero.carrying) return 'empty-hands';
   const { dishId, costMinor } = hero.carrying;
-  if (costMinor) post(state, 'waste', costMinor, dishId);
-  if (isPlated(hero.carrying)) state.wares[wareOf(dishId)].dirty += 1;
+  writeOff(state, hero.carrying);
   hero.carrying = null;
   return [{ type: 'FOOD_DISCARDED', characterId: hero.id, dishId, costMinor }];
 }

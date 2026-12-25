@@ -7,6 +7,8 @@ import { drawInt } from '../../src/core/rng';
 import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, type Food, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
+import { closeBooks } from '../../src/core/ledger';
+import { buyStock } from '../../src/core/stock';
 import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
 
 import v1Save from '../fixtures/save-v1.json';
@@ -850,4 +852,16 @@ it('rejects ledger corruption and a sale on an unpaid order', () => {
   data.state.ledger.entries.push({ ...entry });
   data.state.cashMinor += 7000;
   expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+});
+
+it('round trips a night with closed books and bought stock, and rejects an upkeep filed under another day', () => {
+  const state = createGameState(1);
+  closeBooks(state);
+  state.phase = 'night';
+  expect(buyStock(state, [{ ingredientId: 'tea', count: 3 }])).toEqual([{ type: 'STOCK_BOUGHT', totalMinor: 1500 }]);
+  expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
+  // Filed like this it could be taken a second time.
+  expectRejected(data => {
+    data.state.ledger.entries.push({ id: '1-1', day: 1, kind: 'upkeep', amountMinor: 0, entityId: '2' });
+  });
 });

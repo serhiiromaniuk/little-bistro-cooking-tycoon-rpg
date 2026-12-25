@@ -6,6 +6,7 @@ import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
 import { orderTickets } from '../core/orders';
 import { TICKS_PER_CELL } from '../core/movement';
+import type { BasketLine } from '../core/stock';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState, focusedZone, heroZone } from '../core/state';
@@ -44,7 +45,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     checkpoints?.tick();
     if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     dishEvents(events);
-    commitPayment(events);
+    commitMoney(events);
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
     previousStage = stage;
@@ -118,21 +119,23 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
   };
-  /** Food and order changes are saved at once. Payment has its own critical commit. */
+  /** Food and order changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event);
   const showCash = (cashMinor: number) => {
-    if (cashMinor <= shownCash) return;
-    setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
+    // Only a payment brings money in; what was spent needs no message.
+    if (cashMinor > shownCash) setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
     shownCash = cashMinor;
   };
-  const commitPayment = (events: readonly { type: string }[]) => {
-    if (!events.some(({ type }) => type === 'ORDER_PAID')) return;
-    const paid = state.cashMinor;
-    if (!checkpoints) { showCash(paid); return; }
+  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'BOOKS_CLOSED']);
+  /** A change of the till is a critical commit, and is shown once it has succeeded. */
+  const commitMoney = (events: readonly { type: string }[]) => {
+    if (!events.some(({ type }) => movesMoney.has(type))) return;
+    const cash = state.cashMinor;
+    if (!checkpoints) { showCash(cash); return; }
     void checkpoints.commit().then((committed) => {
       if (!committed || left) return;
-      showCash(paid);
+      showCash(cash);
       publish();
     });
   };
@@ -227,7 +230,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       dishEvents(result.events);
       previousStage = stoveStage();
       if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-      commitPayment(result.events);
+      commitMoney(result.events);
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
@@ -290,6 +293,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
+    buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
     /** The committed sum, in minor units. */
     cash: () => shownCash,
     pause: () => send({ type: 'PAUSE' }),
@@ -301,7 +305,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** Writes what a failure left queued. Success unblocks resume; the game stays paused. */
     async retrySave() {
       await options.writer?.retry();
-      // Whatever was paid before the freeze is committed now.
+      // Whatever was paid or spent before the freeze is committed now.
       showCash(state.cashMinor);
       clearPauseReason(pause, 'storage-error');
       publish();

@@ -1,4 +1,6 @@
 import { canAdvance } from './clock.ts';
+import type { BooksEvent } from './ledger.ts';
+import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
@@ -23,6 +25,8 @@ export type Command =
   | { type: 'PRIORITIZE_ORDER'; orderId: string }
   /** Throws away what the hero holds, wherever they are. */
   | { type: 'DISCARD_FOOD'; characterId: string }
+  /** The night's basket, bought whole or not at all. */
+  | { type: 'BUY_STOCK'; lines: BasketLine[] }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -35,7 +39,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -47,7 +51,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection;
+  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -118,6 +122,11 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (typeof events === 'string') return rejected(events);
       // There is nothing left to plate.
       return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
+    }
+    case 'BUY_STOCK': {
+      if (isPaused(pause)) return rejected('paused');
+      const events = buyStock(state, command.lines);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };

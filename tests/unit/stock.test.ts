@@ -5,7 +5,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
-import { consumeIngredients, startingBatches } from '../../src/core/stock';
+import { consumeIngredients, startingBatches, type BasketLine } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
@@ -173,5 +173,81 @@ describe('stock in the kitchen', () => {
     ordering(state, 'table-1');
     go(state, 'table-1');
     expect(state.orders).toMatchObject([{ dishId: 'toast' }]);
+  });
+});
+
+describe('buying stock', () => {
+  const night = () => {
+    const state = createGameState(1);
+    state.phase = 'night';
+    return state;
+  };
+  const buy = (state: GameState, lines: BasketLine[], controller = pause) => dispatch(state, controller, { type: 'BUY_STOCK', lines });
+  const basket: BasketLine[] = [{ ingredientId: 'eggs', count: 2 }, { ingredientId: 'butter', count: 99 }];
+
+  it('adds a batch and a ledger entry for each line of the basket', () => {
+    const state = night();
+    expect(buy(state, basket)).toMatchObject({ accepted: true, events: [{ type: 'STOCK_BOUGHT', totalMinor: 63_000 }] });
+    expect(state.cashMinor).toBe(27_000);
+    expect(state.batches.slice(-2)).toEqual([
+      { id: 'buy-1-1', ingredientId: 'eggs', count: 2, unitCostMinor: 1800 },
+      { id: 'buy-1-2', ingredientId: 'butter', count: 99, unitCostMinor: 600 },
+    ]);
+    expect(state.ledger.entries.map(({ kind, amountMinor, entityId }) => [kind, amountMinor, entityId]))
+      .toEqual([['purchase', 3600, 'buy-1-1'], ['purchase', 59_400, 'buy-1-2']]);
+    // A second basket the same night gets IDs of its own.
+    buy(state, [{ ingredientId: 'eggs', count: 1 }]);
+    expect(state.batches.at(-1)!.id).toBe('buy-1-3');
+    reload(state);
+  });
+
+  it('spends the whole till', () => {
+    const state = night();
+    state.cashMinor = state.ledger.openingMinor = 3600;
+    expect(buy(state, [basket[0]!]).accepted).toBe(true);
+    expect(state.cashMinor).toBe(0);
+  });
+
+  it('uses old batches before new ones, each at its own price', () => {
+    const state = night();
+    for (const batch of state.batches) if (batch.ingredientId === 'eggs') Object.assign(batch, { count: 1, unitCostMinor: 1500 });
+    buy(state, [{ ingredientId: 'eggs', count: 2 }]);
+    expect(consumeIngredients(state.batches, ['eggs', 'eggs'])).toBe(1500 + 1800);
+    expect(consumeIngredients(state.batches, ['eggs'])).toBe(1800);
+    expect(consumeIngredients(state.batches, ['eggs'])).toBeNull();
+  });
+
+  const rejections: [string, BasketLine[]][] = [
+    ['empty-basket', []],
+    ['bad-basket', [{ ingredientId: 'eggs', count: 0 }]],
+    ['bad-basket', [{ ingredientId: 'tea', count: 1 }, { ingredientId: 'eggs', count: 100 }]],
+    ['bad-basket', [{ ingredientId: 'eggs', count: 1.5 }]],
+    ['bad-basket', [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'eggs', count: 1 }]],
+    ['bad-basket', [{ ingredientId: 'flour' as 'eggs', count: 1 }]],
+    // Each line alone is affordable.
+    ['not-enough-money', [{ ingredientId: 'eggs', count: 30 }, { ingredientId: 'cheese', count: 40 }]],
+  ];
+  it.each(rejections)('refuses with %s and changes nothing: %j', (reason, lines) => {
+    const state = night();
+    const before = structuredClone(state);
+    expect(buy(state, lines)).toMatchObject({ accepted: false, reason });
+    expect(state).toStrictEqual(before);
+  });
+
+  it.each(['morning', 'service', 'closing', 'evening'] as const)('refuses in the %s', phase => {
+    const state = night();
+    state.phase = phase;
+    const before = structuredClone(state);
+    expect(buy(state, basket)).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    expect(state).toStrictEqual(before);
+  });
+
+  it('refuses while paused', () => {
+    const state = night();
+    const paused = createPauseController();
+    dispatch(state, paused, { type: 'PAUSE' });
+    const before = structuredClone(state);
+    expect(buy(state, basket, paused)).toMatchObject({ accepted: false, reason: 'paused' });
+    expect(state).toStrictEqual(before);
   });
 });

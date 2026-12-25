@@ -1,5 +1,5 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
-import type { Ledger, LedgerKind } from '../core/ledger.ts';
+import { cashDirection, isOnce, type Ledger, type LedgerKind } from '../core/ledger.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, guestTypes } from '../content/guests.ts';
@@ -392,9 +392,11 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
         !isInteger(item.amountMinor, 0) || typeof item.entityId !== 'string' || !item.entityId ||
         item.id !== `${day}-${entries.length + 1}`) return null;
     const kind = item.kind as LedgerKind;
-    if ((kind === 'sale' || kind === 'cogs' || kind === 'upkeep') && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
+    if (isOnce(kind) && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
+    // The upkeep is filed under its day, which is what keeps it from being taken twice.
+    if (kind === 'upkeep' && item.entityId !== String(day)) return null;
     if (kind === 'sale' && unpaid.includes(item.entityId)) return null;
-    cash += (kind === 'sale' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' ? -1 : 0) * item.amountMinor;
+    cash += cashDirection(kind) * item.amountMinor;
     if (!Number.isSafeInteger(cash) || cash < 0) return null;
     entries.push({ id: item.id as string, day, kind, amountMinor: item.amountMinor, entityId: item.entityId });
   }

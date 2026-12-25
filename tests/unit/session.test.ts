@@ -438,6 +438,33 @@ test('a payment whose commit failed is shown only after the retry', async () => 
   expect(durable.at(-1)!.state.cashMinor).toBe(97_000);
 });
 
+test('a purchase whose commit failed shows no new sum until the retry', async () => {
+  const state = createGameState(1);
+  state.phase = 'night';
+  let full = true;
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { if (full) throw new Error('disk'); durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state, writer });
+  const seen: number[] = [];
+  session.subscribe(() => seen.push(session.cash()));
+  session.buyStock([{ ingredientId: 'eggs', count: 5 }]);
+  expect(session.cash()).toBe(90_000);
+  await settle();
+  expect(session.saveFailed()).toBe(true);
+  expect(session.cash()).toBe(90_000);
+  full = false;
+  await session.retrySave();
+  expect([session.cash(), session.message()]).toEqual([81_000, null]);
+  expect(seen.at(-1)).toBe(81_000);
+  expect(durable.at(-1)!.state.cashMinor).toBe(81_000);
+  // A committed purchase lowers the sum by itself.
+  session.resume();
+  session.buyStock([{ ingredientId: 'eggs', count: 5 }]);
+  expect(session.cash()).toBe(81_000);
+  await settle();
+  expect([session.cash(), session.message(), seen.at(-1)]).toEqual([72_000, null, 72_000]);
+});
+
 test('a payment made on arrival is committed too, and an unsaved game shows it at once', async () => {
   const state = paying();
   state.characters[1]!.cell = { x: 10, y: 4 };
