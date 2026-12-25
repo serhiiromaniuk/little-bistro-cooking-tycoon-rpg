@@ -1,6 +1,7 @@
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes } from '../core/clock';
+import { heatOf, type HeatEvent } from '../core/heat';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -23,7 +24,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   if (options.restored) addPauseReason(pause, 'restored');
   const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
     checkpoints?.tick();
-    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED')) checkpoints?.save();
+    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED' || type.startsWith('DISH_'))) checkpoints?.save();
+    dishEvents(events);
+    const stage = stoveStage();
+    if (stage !== previousStage && stage === 'ready') setMessage('Яєчня готова до зняття');
+    previousStage = stage;
+    if (message && state.tick >= messageUntil) message = null;
   });
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
@@ -32,6 +38,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // The zone of the last overview tap that needs another hero; a hint only, never saved.
   let foreignZone: ZoneId | null = null;
   let rejection: string | null = null;
+  let message: string | null = null;
+  let messageUntil = 0;
+  const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
+  let previousStage = stoveStage();
+  let announcedMessage: string | null = null;
+  const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; };
+  const dishEvents = (events: readonly { type: string }[]) => {
+    for (const event of events) {
+      if (event.type === 'DISH_LOADED') setMessage('Яєчня на плиті');
+      if (event.type === 'DISH_TAKEN') setMessage(`Яєчня готова · ${(event as HeatEvent & { doneness: number }).doneness}`);
+      if (event.type === 'DISH_DISCARDED') setMessage('Яєчня згоріла · викинуто');
+    }
+  };
   const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? 'chopping' : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
@@ -44,7 +63,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Whether the portraits or the task panel have something new to show. */
   const takeChanges = () => {
     const nextStatus = status(), nextManual = manualProgress();
-    if (nextStatus === announcedStatus && nextManual === announcedManual) return false;
+    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage) return false;
+    announcedMessage = message;
     announcedStatus = nextStatus;
     announcedManual = nextManual;
     return true;
@@ -90,11 +110,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
     const oldRejection = rejection;
-    if (order) rejection = result.accepted ? null : ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    if (order) rejection = result.accepted ? null : ({ 'not-ready': 'Яєчня ще готується', 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     let notify = oldRejection !== rejection;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
+      dishEvents(result.events);
+      previousStage = stoveStage();
+      if (result.events.some((event) => event.type.startsWith('DISH_'))) checkpoints?.save();
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
@@ -107,6 +130,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     walking,
     status,
     rejection: () => rejection,
+    message: () => message,
+    stoveStage,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',

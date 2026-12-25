@@ -15,6 +15,7 @@ export class BistroScene extends Phaser.Scene {
   private actors: Target[] = [];
   private outline!: Phaser.GameObjects.Graphics;
   private progress!: Phaser.GameObjects.Graphics;
+  private heat!: Phaser.GameObjects.Graphics;
   private selected: Target | undefined;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
@@ -59,6 +60,7 @@ export class BistroScene extends Phaser.Scene {
     this.sortDepth();
     this.outline = this.add.graphics().setDepth(100000);
     this.progress = this.add.graphics().setDepth(100001);
+    this.heat = this.add.graphics().setDepth(100002);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.session.paused()) return;
       // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
@@ -191,6 +193,17 @@ export class BistroScene extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     this.updateCamera(delta);
+    this.heat.clear();
+    const stage = this.session.stoveStage();
+    const stove = this.targets.find(({ id }) => id === 'stove');
+    if (stage && stove) {
+      const x = stove.image.x, y = stove.image.y - stove.image.height - 14;
+      this.heat.fillStyle(0x29343a, 0.95).fillCircle(x, y, 14);
+      if (stage === 'heating') this.heat.fillStyle(0x83c9f4).fillCircle(x, y, 8);
+      else if (stage === 'ready') this.heat.fillStyle(0x8edb83).fillTriangle(x, y - 9, x - 9, y + 7, x + 9, y + 7);
+      else if (stage === 'overcooking') this.heat.fillStyle(0xffc35a).fillRect(x - 8, y - 8, 16, 16);
+      else this.heat.lineStyle(4, 0xff7d70).lineBetween(x - 7, y - 7, x + 7, y + 7).lineBetween(x + 7, y - 7, x - 7, y + 7);
+    }
     if (this.session.paused()) return;
     const heroes = this.session.heroes();
     this.progress.clear();

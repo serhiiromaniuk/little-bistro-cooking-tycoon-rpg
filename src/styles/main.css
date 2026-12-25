@@ -42,7 +42,8 @@ button:disabled { opacity: .6; cursor: default; }
 /* Sits right above the portraits it points to; taps pass through to the room. */
 .switch-prompt { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 
-.order-rejection { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
+.order-rejection, .order-message { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
+.order-message { border-color: #d6f3c8; }
 
 /* In the right-hand strip between «Пауза» and the dev panel; the whole card stops taps from reaching the room. */
 .task-panel { position: absolute; display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); width: 12rem; height: min(14rem, calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem)); padding: .375rem; border-radius: .6rem; background: #29343af5; }

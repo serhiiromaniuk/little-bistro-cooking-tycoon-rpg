@@ -210,3 +210,48 @@ test('rejected orders explain the reason until the next accepted order', () => {
   expect(session.rejection()).toBeNull();
   expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
 });
+
+test('stove messages follow loading, leaving, readiness and taking the eggs off', () => {
+  const saves: ReturnType<typeof createGameState>[] = [];
+  const writer = {
+    autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state)); return Promise.resolve(); },
+    drain: () => Promise.resolve(),
+  } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { writer });
+  const messages: (string | null)[] = [];
+  session.subscribe(() => { if (messages.at(-1) !== session.message()) messages.push(session.message()); });
+  let now = 0;
+  session.frame(now);
+  session.walkTo('stove');
+  while (session.heroes()[0]!.walk) session.frame(now += 100);
+  expect(session.message()).toBe('Яєчня на плиті');
+  expect(saves.at(-1)!.stations.stove).not.toBeNull();
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Яєчня ще готується');
+  session.walkTo('fridge');
+  expect(session.rejection()).toBeNull();
+  while (session.stoveStage() !== 'ready') session.frame(now += 100);
+  expect(session.message()).toBe('Яєчня готова до зняття');
+  session.walkTo('stove');
+  while (session.heroes()[0]!.walk) session.frame(now += 100);
+  expect(session.message()).toBe('Яєчня готова · 100');
+  expect(session.stoveStage()).toBeNull();
+  expect(saves.at(-1)!.stations.stove).toBeNull();
+  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
+});
+
+test('a burnt dish is discarded and the stove can be loaded again', () => {
+  const state = createGameState(0);
+  state.tick = 280;
+  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  const session = createSession(() => {}, { state });
+  let now = 0;
+  session.frame(now);
+  session.walkTo('stove');
+  while (session.heroes()[0]!.walk) session.frame(now += 100);
+  expect(session.message()).toBe('Яєчня згоріла · викинуто');
+  expect(session.stoveStage()).toBeNull();
+  session.walkTo('stove');
+  expect(session.stoveStage()).toBe('heating');
+  expect(session.message()).toBe('Яєчня на плиті');
+});
