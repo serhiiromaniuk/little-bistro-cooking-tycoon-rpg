@@ -19,6 +19,7 @@ import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob } from '../content/staff.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
+import { serviceTicks } from '../core/clock.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
@@ -26,7 +27,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 46;
+export const SCHEMA_VERSION = 47;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -391,7 +392,7 @@ function canFinish({ task, carrying }: CharacterState, batches: Batch[], preps: 
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -435,6 +436,8 @@ function readState(value: unknown): GameState | null {
     dishwasher: null,
     tableWares,
     arrivals: [],
+    seatingStopped: false,
+    earlyCloseTicks: null,
     guests: [],
     orders: [],
     pass: pass as Food[],
@@ -470,6 +473,13 @@ function readState(value: unknown): GameState | null {
   state.skills = [...owned];
   if (!state.wroteOff && owned.some(id => findSkill(id)!.unlock === 'write-off')) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
+  // D05: the sign hangs only in service, and a day closed early is past its service.
+  const { seatingStopped, earlyCloseTicks } = value;
+  if (typeof seatingStopped !== 'boolean' || (seatingStopped && !(phase === 'service' && owned.includes('D05')))) return null;
+  if (earlyCloseTicks !== null && !(isInteger(earlyCloseTicks, 0, serviceTicks(day) - 1)
+    && (phase === 'closing' || phase === 'evening' || phase === 'night') && owned.includes('D05'))) return null;
+  state.seatingStopped = seatingStopped;
+  state.earlyCloseTicks = earlyCloseTicks;
   if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
   if (!isRecord(value.book, ['visits', 'facts', 'orders', 'totals']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
   for (const [id, count] of Object.entries(value.book.visits)) {

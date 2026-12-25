@@ -74,8 +74,16 @@ export function reviewGroups(reviews: readonly Review[]): ReviewGroup[] {
   return groups.sort((a, b) => Number(a.good) - Number(b.good) || b.count - a.count || factors.indexOf(a.factor) - factors.indexOf(b.factor));
 }
 
+/** The one review an early close leaves the day, of reliability alone (TR §3.3 «T26 shifts»). */
+export const EARLY_CLOSE_SCORE = 0;
+
+/** Everything the day is judged by: the guests' reviews, and the one for closing early. */
+export function dayScores(reviews: readonly Review[], closedEarly: boolean): readonly Pick<Review, 'score'>[] {
+  return closedEarly ? [...reviews, { score: EARLY_CLOSE_SCORE }] : reviews;
+}
+
 /** `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. */
-export function reputationAfter(reputation: number, reviews: readonly Review[]): number {
+export function reputationAfter(reputation: number, reviews: readonly Pick<Review, 'score'>[]): number {
   if (!reviews.length) return reputation;
   const total = reviews.reduce((sum, review) => sum + review.score, 0);
   // Whole numbers up to the one division, so no fraction is rounded on the way.

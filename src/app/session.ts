@@ -64,6 +64,15 @@ export interface PrepOffer {
   /** Why it cannot be cut now, or null. */
   refusal: string | null;
 }
+/** What D05 offers while guests can still come in, and whom each choice touches now. */
+export interface ShiftOffer {
+  /** Whether «Повна посадка» hangs on the door. */
+  stopped: boolean;
+  /** Guests who have not ordered and would go home. */
+  leaving: number;
+  /** Accepted orders still to be served. */
+  orders: number;
+}
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -216,6 +225,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     pass: state.pass.map(({ dishId }) => dishId),
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
+  const shiftSnapshot = () => JSON.stringify(state.phase === 'service' && state.skills.includes('D05') ? {
+    stopped: state.seatingStopped,
+    leaving: state.guests.filter(({ phase }) => phase === 'queue' || phase === 'to-table' || phase === 'ordering').length,
+    orders: state.guests.filter(({ phase }) => phase === 'waiting-food').length,
+  } satisfies ShiftOffer : null);
+  let announcedShift = shiftSnapshot();
   /** The hint to show and whether hints are on, as one string that changes with them. */
   const hint = () => JSON.stringify(hintOf(state) ?? (explanationOf(state) ? { lessonId: explanationOf(state), characterId: null, targetId: null, operationId: null } : null));
   const hintsOn = () => state.story.hints;
@@ -265,7 +280,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason, event.targetId)!);
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
-      else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
+      else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage(state.seatingStopped ? 'Гість побачив «Повна посадка» й пішов' : 'Гість прочитав дошку · доступних страв немає');
       else if (event.type === 'GUEST_LEFT' && event.reason === 'priced-out') setMessage('Гостю не вистачило на страву');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_PREPPED') setMessage(`${nameOf(event.dishId)} · у контейнерах +${event.portions}`);
@@ -293,7 +308,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
-    || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET'
+    || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET'
     || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
@@ -366,9 +381,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot();
-    if (nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot();
+    if (nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+    announcedShift = nextShift;
     announcedPrep = nextPrep;
     announcedQueue = nextQueue;
     announcedScene = nextScene;
@@ -496,6 +512,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     swipePx: (operationId: string) => swipePx(operationId, state.skills),
     guestNoticeSnapshot,
     kitchenSnapshot,
+    shiftSnapshot,
+    /** Whether the sign hangs on the door, to draw. */
+    seatingStopped: () => state.seatingStopped,
+    setSeating: (stopped: boolean) => send({ type: 'SET_SEATING', stopped }),
+    closeEarly: () => send({ type: 'CLOSE_EARLY' }),
     hint,
     hintsOn,
     /** The scene of the story on screen, or null. */

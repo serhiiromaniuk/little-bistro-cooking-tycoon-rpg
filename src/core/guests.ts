@@ -141,6 +141,11 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
+    // «Повна посадка» is read at the door, so whoever goes away has nothing to judge.
+    if (state.seatingStopped) {
+      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
+      continue;
+    }
     if (state.items.includes('chalkboard') && !dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor && !state.stopList.includes(dish.id))) {
       const affordable = dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor);
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: affordable ? 'informed' : 'priced-out' });

@@ -153,6 +153,10 @@ export interface GameState {
   /** The dirty dish left on each table, or null for a clean table. */
   tableWares: Record<string, WareKind | null>;
   arrivals: Arrival[];
+  /** «Повна посадка» (D05): new guests are turned away. Only in service. */
+  seatingStopped: boolean;
+  /** Ticks of service played when today was closed early (D05); null when it was not. */
+  earlyCloseTicks: number | null;
   guests: Guest[];
   orders: Order[];
   /** Food on the pass, oldest first. */
@@ -219,6 +223,8 @@ export function createGameState(seed: number): GameState {
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],
+    seatingStopped: false,
+    earlyCloseTicks: null,
     guests: [],
     orders: [],
     pass: [],

@@ -351,8 +351,8 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
     const map = page.getByRole('group', { name: 'Карта навичок' });
     await button(page, 'Зменшити').tap();
     const nodes = map.locator('.skill-node');
-    await expect(nodes).toHaveCount(14);
-    for (let i = 0; i < 14; i++) {
+    await expect(nodes).toHaveCount(15);
+    for (let i = 0; i < 15; i++) {
       const node = nodes.nth(i);
       await node.scrollIntoViewIfNeeded();
       const metrics = await node.evaluate(el => {
@@ -366,7 +366,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
       expect(metrics.labelWidth).toBeLessThanOrEqual(metrics.labelClient + 1);
       expect(metrics.labelHeight).toBeLessThanOrEqual(metrics.nodeHeight);
     }
-    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(14);
+    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(15);
     await expect(map.locator('[data-state="owned"]')).toHaveCount(1);
     await expect(map.locator('[data-state="available"]').first()).toBeAttached();
     await expect(map.locator('[data-state="locked"]').first()).toBeAttached();

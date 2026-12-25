@@ -38,7 +38,7 @@ test('shows served dishes and every loss reason counted from events', () => {
   ];
   countEvents(state.tally, events);
   const html = render(state);
-  for (const text of ['Немає місць', 'Не дочекалися в черзі', 'Не дочекалися замовлення', 'Не дочекалися страви', 'Замовлення відхилено', 'Немає продуктів', 'Пішли після дошки меню', 'Бістро зачинилося', 'Чай · 2', 'Обслуговано', 'Втрачено']) expect(html).toContain(text);
+  for (const text of ['Немає місць', 'Не дочекалися в черзі', 'Не дочекалися замовлення', 'Не дочекалися страви', 'Замовлення відхилено', 'Немає продуктів', 'Пішли, прочитавши дошку чи табличку', 'Бістро зачинилося', 'Чай · 2', 'Обслуговано', 'Втрачено']) expect(html).toContain(text);
 });
 
 function guest(id: string, over: Partial<Guest>): Guest {

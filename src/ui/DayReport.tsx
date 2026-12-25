@@ -7,6 +7,7 @@ import { findWorker } from '../content/staff';
 import type { DayRecord, EveningReport as Report, LossReason, WeekReport } from '../core/day';
 import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
+import { EARLY_CLOSE_SCORE } from '../core/reviews';
 import type { HeroId } from '../core/state';
 import { HistoryReport, reasons, Wasted } from './HistoryReport';
 import { StoryLines } from './StoryLines';
@@ -63,9 +64,12 @@ export function DayReport({ report, days, week = null, advice = null, scene = nu
       <div className="report-rating">
         <h3>Рейтинг</h3>
         <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>
-        {report.groups.length > 0 && <ul>{report.groups.map(({ factor, good, count }) => <li key={`${factor}-${good}`}>
-          <strong>{reviewTexts[factor].name} · {good ? 'похвала' : 'скарга'} ×{count}.</strong> {reviewTexts[factor][good ? 'good' : 'bad']}
-        </li>)}</ul>}
+        {(report.groups.length > 0 || report.closedEarly) && <ul>
+          {report.closedEarly && <li><strong>Зачинилися раніше.</strong> Один відгук лише про надійність: {EARLY_CLOSE_SCORE} зі 100.</li>}
+          {report.groups.map(({ factor, good, count }) => <li key={`${factor}-${good}`}>
+            <strong>{reviewTexts[factor].name} · {good ? 'похвала' : 'скарга'} ×{count}.</strong> {reviewTexts[factor][good ? 'good' : 'bad']}
+          </li>)}
+        </ul>}
       </div>
       <div className="report-growth">
         <h3>Досвід</h3>

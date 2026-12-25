@@ -220,6 +220,7 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['machine-queue', state.items.includes('e-queue')],
     ['queued-job', state.skills.includes('D11') && state.characters.some(hero => hero.id === 'hero-2' && !!hero.task)],
     ['delay-warning', orderTickets(state).some(ticket => ticket.warning === 'offer')],
+    ['early-close', state.skills.includes('D05') && state.phase === 'service'],
     ['helper', state.staff.length > 0],
     ['prices', state.phase === 'night'],
     ['rating', state.phase === 'night'],

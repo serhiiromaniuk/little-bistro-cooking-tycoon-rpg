@@ -52,6 +52,16 @@ button:disabled { opacity: .6; cursor: default; }
 .open-bistro { margin-right: 6rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
+.hud button.hud-info { border: 2px solid #ffdf71; color: inherit; font-weight: 400; text-align: left; }
+/* D05: opened from the clock, over the left of the room, clear of both rows of the HUD. */
+.shift-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); gap: .375rem .5rem; pointer-events: auto; top: calc(var(--safe-top) + 3.75rem); left: calc(var(--safe-left) + .5rem); width: 27rem; max-width: calc(100% - var(--safe-left) - var(--safe-right) - 1rem); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 7.5rem); padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: .75rem; line-height: 1.25; }
+.shift-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.shift-head h2 { margin: 0; font-size: .85rem; color: #efc997; }
+.hud .shift-head button { min-width: 44px; }
+.shift-choice { display: flex; flex-direction: column; gap: .25rem; min-height: 0; }
+.shift-price { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.shift-price p { margin: 0; }
+.hud .shift-choice button { flex: none; min-width: 0; font-size: .8rem; line-height: 1.15; }
 .hero-idle { color: #d6f3c8; }
 .hero-moving { color: #ffe28b; }
 /* Tickets and the notice share the left strip. The camera frames the room to the right of the tickets. */

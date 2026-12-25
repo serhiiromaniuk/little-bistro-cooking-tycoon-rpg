@@ -6,7 +6,7 @@ import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, preparedPortions, removeExpired } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
-import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
+import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 import { dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
@@ -65,6 +65,8 @@ export interface EveningReport extends DayReport {
   /** The rating the day began with, in hundredths. */
   reputationBefore: number;
   groups: ReviewGroup[];
+  /** Whether the day was closed early, which is a review of its own beside the groups. */
+  closedEarly: boolean;
   /** Where each hero stands, with the XP gained today. */
   growth: Growth;
   /** Money moved on the night before this day; a night comes after its day's report. */
@@ -104,7 +106,7 @@ export function countEvents(tally: Tally, events: readonly { type: string }[]): 
 /** The day being played, as it would be kept if it ended now. */
 export function todayRecord(state: GameState): DayRecord {
   return { day: state.day, openingMinor: state.ledger.openingMinor, closingMinor: state.cashMinor, ...daySums(state.ledger), tally: structuredClone(state.tally),
-    reputation: state.reputation, reviewCount: state.reviews.length };
+    reputation: state.reputation, reviewCount: dayScores(state.reviews, state.earlyCloseTicks !== null).length };
 }
 
 /** Revenue less COGS, waste, upkeep and wages. */
@@ -119,7 +121,7 @@ export function dayReport(record: DayRecord): DayReport {
 export function eveningReport(state: GameState): EveningReport {
   const before = state.history.at(-1);
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
-  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
+  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews), closedEarly: state.earlyCloseTicks !== null,
     growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0,
     shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })),
     mastered: movedUp(state) };
@@ -247,10 +249,36 @@ export function beginClosing(state: GameState, events: Sink<DayEvent | GuestEven
   state.phase = 'closing';
   state.phaseStartTick = state.tick;
   state.arrivals = [];
+  state.seatingStopped = false;
   events.push({ type: 'CLOSING_STARTED' });
   for (const guest of state.guests) {
     if (guest.phase === 'queue' || guest.phase === 'to-table' || guest.phase === 'ordering') leave(state, guest, 'closed', events);
   }
+}
+
+export type ShiftRejection = 'wrong-phase' | 'skill-locked';
+export interface ShiftEvent { type: 'SEATING_SET'; stopped: boolean }
+
+/** D05 is a choice made while guests can still come in. */
+const shiftRejection = ({ phase, skills }: GameState): ShiftRejection | null =>
+  phase !== 'service' ? 'wrong-phase' : skills.includes('D05') ? null : 'skill-locked';
+
+/** «Повна посадка», on and off: who comes while it hangs goes away with no review. */
+export function setSeating(state: GameState, stopped: boolean): ShiftEvent[] | ShiftRejection {
+  const refused = shiftRejection(state);
+  if (refused) return refused;
+  if (state.seatingStopped === stopped) return [];
+  state.seatingStopped = stopped;
+  return [{ type: 'SEATING_SET', stopped }];
+}
+
+/** «Зачинити раніше»: closing begins at once, and the evening judges it (`dayScores`). */
+export function closeEarly(state: GameState, events: Sink<DayEvent | GuestEvent>): ShiftRejection | null {
+  const refused = shiftRejection(state);
+  if (refused) return refused;
+  state.earlyCloseTicks = state.tick - state.phaseStartTick;
+  beginClosing(state, events);
+  return null;
 }
 
 /**
@@ -294,7 +322,7 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
   events.push(...closeBooks(state));
   if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
   events.push(...day1Gift(state));
-  state.reputation = reputationAfter(state.reputation, state.reviews);
+  state.reputation = reputationAfter(state.reputation, dayScores(state.reviews, state.earlyCloseTicks !== null));
   state.phase = 'evening';
   state.phaseStartTick = state.tick;
   events.push({ type: 'EVENING_STARTED' });
@@ -322,6 +350,7 @@ export function startNextDay(state: GameState): boolean {
   state.tally = emptyTally();
   state.stopList = [];
   state.reviews = [];
+  state.earlyCloseTicks = null;
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
   const expiredMinor = removeExpired(state);

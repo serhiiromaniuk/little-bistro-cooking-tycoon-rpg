@@ -79,3 +79,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T25: the four Italian dishes are told apart in the hands, on the pass and on a table, and a board with all 12 dishes is readable.
 - T25 prep: on both phones check that the board's chooser, the containers' list on the kitchen floor and «Є порція» on tickets are readable and cover no control; inspected at 667×320 on desktop only.
 - T25 «Останні дні»: on both phones check that the chart reads, a day in the 30-day view can be picked by a tap and the button scrolls the panel into view; inspected at 667×320 on desktop only.
+- T26 D05: on both phones tap the clock in service; check that both prices read without scrolling, that «Зачинити раніше» is not hit by accident and that the «Повна посадка» sign is noticed at the door from Міра’s side.

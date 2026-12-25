@@ -43,6 +43,8 @@ export class BistroScene extends Phaser.Scene {
   private heat!: Phaser.GameObjects.Graphics;
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
+  /** «Повна посадка» by the entrance, above where the board hangs, while nobody new is let in. */
+  private fullSign!: Phaser.GameObjects.Text;
   private patience!: Phaser.GameObjects.Graphics;
   private containerBoxes!: Phaser.GameObjects.Graphics;
   private containerTitle!: Phaser.GameObjects.Text;
@@ -107,6 +109,8 @@ export class BistroScene extends Phaser.Scene {
     const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk = this.add.graphics().setDepth(99998);
     this.boardLabels = Array.from({ length: dishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
+    this.fullSign = this.add.text(bx - 3, by - 6, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
+      .setOrigin(0, 1).setDepth(99999).setVisible(false);
     this.patience = this.add.graphics().setDepth(99999);
     this.addContainers();
     this.syncGuests();
@@ -168,6 +172,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
+      window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
@@ -177,7 +182,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -486,6 +491,7 @@ export class BistroScene extends Phaser.Scene {
         if (board.stopList.includes(id)) this.boardInk.lineStyle(2, 0xff7768).lineBetween(bx + 4, by + 13 + i * 14, bx + 4 + label.width, by + 13 + i * 14);
       });
     }
+    this.fullSign.setVisible(this.session.seatingStopped());
     this.heat.clear();
     for (const slot of STOVE_SLOTS) {
       const stage = this.session.stoveStage(slot);

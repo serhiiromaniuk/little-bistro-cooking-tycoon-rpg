@@ -8,7 +8,7 @@ import './HistoryReport.css';
 
 export const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
-  food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли після дошки меню', closed: 'Бістро зачинилося',
+  food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли, прочитавши дошку чи табличку', closed: 'Бістро зачинилося',
 };
 const causes: Record<WasteCause, string> = { burnt: 'з них пригоріло', thrown: 'з них викинуто', unsold: 'з них не продано до закриття', expired: 'з них прострочено' };
 

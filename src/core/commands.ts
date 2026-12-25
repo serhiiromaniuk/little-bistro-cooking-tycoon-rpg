@@ -2,7 +2,7 @@ import { startDishwasher } from './wares.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
-import { countEvents, goToNight, startNextDay, takeLoan, takeSupplies, type DayEvent, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
+import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan, takeSupplies, type DayEvent, type ShiftEvent, type ShiftRejection, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
 import { closeComic, learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
@@ -55,6 +55,10 @@ export type Command =
   /** Whether a hired worker is on the next shift. */
   | { type: 'SET_SHIFT'; workerId: string; works: boolean }
   | { type: 'OPEN_BISTRO' }
+  /** D05: «Повна посадка» on or off. */
+  | { type: 'SET_SEATING'; stopped: boolean }
+  /** D05: «Зачинити раніше». */
+  | { type: 'CLOSE_EARLY' }
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
   /** From the night, into the next morning. */
@@ -79,7 +83,7 @@ export type DomainEvent =
   | { type: 'DISHWASHER_STARTED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | SkillEvent | TaskEvent
+  | SkillEvent | TaskEvent | ShiftEvent
   | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
@@ -92,7 +96,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
+  | SkillRejection | ShiftRejection | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -267,6 +271,17 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       if (!openBistro(state)) return rejected('wrong-phase');
       return accepted([{ type: 'BISTRO_OPENED' }]);
+    }
+    case 'SET_SEATING': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setSeating(state, command.stopped);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'CLOSE_EARLY': {
+      if (isPaused(pause)) return rejected('paused');
+      const events: (DayEvent | GuestEvent)[] = [];
+      const refused = closeEarly(state, events);
+      return refused ? rejected(refused) : accepted(events);
     }
     case 'GO_TO_NIGHT': {
       if (isPaused(pause)) return rejected('paused');
