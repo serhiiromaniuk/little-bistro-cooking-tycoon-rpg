@@ -15,7 +15,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T09 Lifecycle controller wiring
 - [x] T04 Physical spike on both models (owner checks pending)
 - [ ] T06 IndexedDB primary+backup
-  - [ ] [worker] Define the v1 save envelope and validate unknown data on read per TR §4.2. Include schemaVersion, contentVersion, saveRevision, UI-only savedAt and a detached GameState. Check tick/phase bounds, seed and RNG, both unique hero IDs and active hero. Files: src/platform/snapshot.ts, tests/unit/snapshot.test.ts. Done when: a JSON round trip preserves the next draw and tick, and corrupt values, missing fields and unsupported versions are rejected without mutating the input.
+  - [x] [worker] Define the v1 save envelope and validate unknown data on read per TR §4.2. Include schemaVersion, contentVersion, saveRevision, UI-only savedAt and a detached GameState. Check tick/phase bounds, seed and RNG, both unique hero IDs and active hero. Files: src/platform/snapshot.ts, tests/unit/snapshot.test.ts. Done when: a JSON round trip preserves the next draw and tick, and corrupt values, missing fields and unsupported versions are rejected without mutating the input.
   - [ ] [worker] Add Dexie and a fake-indexeddb test dependency. Read the primary then valid backup, distinguish empty from corrupt, and compare the observed revision inside one transaction that rotates the last valid snapshot and writes the next primary. Preserve a good backup when repairing a corrupt primary. Files: package*.json, src/platform/save.ts, tests/unit/save.test.ts. Done when: Q12–Q14 tests reopen the database after an injected abort between writes, recover a valid backup and reject a stale second connection without changing either slot.
   - [ ] [worker] Serialize writes through one writer with one latest pending autosave and immutable snapshots captured at request time. Keep critical commits ordered and acknowledge them only after transaction completion. Files: src/platform/writer.ts, tests/unit/writer.test.ts. Done when: delayed writes prove no overlap, no stale overwrite, and no dropped critical commit. An aborted commit leaves the last durable state intact and retry commits it once.
   - [ ] [worker] Connect the writer to src/app/session.ts and a new src/app/checkpoints.ts. Track dirty state, request a checkpoint every 20 active ticks and on each new pause reason or leave, and drain before another session starts. Files: these paths, tests/unit/checkpoints.test.ts. Done when: injected frames prove exact autosave boundaries, no writes from idle frames, pause saves between intervals, and a delayed leave cannot race a new session.
@@ -80,8 +80,10 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- T05 and T09 passed review. The hidden blocker now waits for both visibility and pageshow after pagehide.
-- Start with T06. The session owns GameState, exposes onPause for each new reason and stops at tick 600 until T16.
+- `src/platform/snapshot.ts` has `createSnapshot(state, revision)` (detached copy, no validation) and `readSnapshot(unknown)`, which returns `corrupt` or `unsupported-version` on failure.
+- Next is the Dexie slice. Revisions start at 1; 0 means an empty slot. Do not overwrite a slot just because its version is unsupported.
+- Validation rejects unknown fields: a new GameState field needs `readState`, a schema bump and a migration.
+- The session owns GameState, exposes onPause for each new reason and stops at tick 600 until T16.
 - Keep the production build free of harness controls. Timed runs must leave the player's slot untouched.
 - T07 can reuse startLayout and scene/iso.ts. T11 extends walk reservations into work tasks.
 - Renderer choice is provisional. Phone checks and postponed sound remain listed above.

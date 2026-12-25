@@ -240,6 +240,7 @@ IndexedDB з одним active slot і одним попереднім валі�
 
 - **Метадані.** `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові.
 - `savedAt` лише для UI, не для часу.
+- **Envelope v1.** `{ schemaVersion, contentVersion, saveRevision, savedAt, state }`. The versions and revision live only here, not in `GameState`. `saveRevision` starts at 1 (0 means an empty slot); `savedAt` is an ISO 8601 string. Reading rejects unknown or missing fields and reports another version separately from corrupt data. Elapsed phase ticks are at most 600 in morning and closing, 18000 in service and 0 in evening and night.
 - **Вміст snapshot.** Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events.
 - **Не зберігати** поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input.
 - **Камера.** Відновити камеру за activeCharacter/overview, не raw tween.
