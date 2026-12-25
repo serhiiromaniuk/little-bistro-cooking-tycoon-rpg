@@ -29,20 +29,33 @@ button:disabled { opacity: .6; cursor: default; }
 .hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; }
 .hud-bottom button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
 .hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
+.hero { display: flex; gap: .25rem; }
+.hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
 .hero-idle { color: #d6f3c8; }
 .hero-moving { color: #ffe28b; }
-.notice { position: absolute; pointer-events: auto; top: calc(var(--safe-top) + 4rem); left: calc(var(--safe-left) + .5rem); max-width: min(18rem, calc(100% - var(--safe-left) - var(--safe-right) - 1rem)); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.5rem); overflow: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
+/* Tickets and the notice share the left strip. The camera frames the room to the right of the tickets. */
+.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 4rem); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem); }
+/* About two and a quarter rows: the edge of a third shows that the list scrolls. */
+.tickets { flex: 0 1 auto; width: 100%; min-height: 3rem; max-height: 7.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
+.ticket:last-child { margin-bottom: 0; }
+.ticket-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ticket-text strong { display: block; color: #ffe28b; }
+.hud .ticket button { flex: none; min-width: 4.75rem; padding: .2rem .4rem; font-size: .75rem; }
+.hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
+.notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
 .notice-critical { border-color: #ff8d7e; }
 .notice-info { border-color: #a9d5f7; }
 .notice summary { cursor: pointer; padding: .6rem; min-height: 44px; }
 .notice ul { margin: 0; padding: 0 .8rem .6rem 2rem; }
-/* Sits right above the portraits it points to; taps pass through to the room. */
-.switch-prompt { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 
-.order-rejection, .order-message { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
+/* Messages sit between the day and the buttons at the top, where they block no tap. */
+.toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 13rem); right: calc(var(--safe-right) + 11.5rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+.switch-prompt { padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
+.order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
 .order-message { border-color: #d6f3c8; }
 
 /* In the right-hand strip between «Пауза» and the dev panel; the whole card stops taps from reaching the room. */
@@ -54,7 +67,6 @@ button:disabled { opacity: .6; cursor: default; }
 .hud .task-actions button { flex: 1; padding: .2rem .3rem; font-size: .8rem; line-height: 1.15; }
 /* The fullscreen note takes the right edge until it is closed. */
 .game-screen:has(.fullscreen-note) .task-panel { right: calc(var(--safe-right) + 9.5rem); }
-.game-screen:has(.fullscreen-note):has(.task-panel) .notice { max-width: 16rem; }
 
 .dev-panel { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); z-index: 3; color: #fffaf0; font-size: .75rem; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }

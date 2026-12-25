@@ -28,20 +28,45 @@ export function isUsedOnArrival(targetId: string): boolean {
 
 const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food');
 
-/** The orders, in priority order, for which no food exists yet. Burnt food is none. */
-export function uncoveredOrders(state: GameState): Order[] {
+/** Where the food that will serve an order is now. */
+type Cover = 'cooking' | 'ready' | 'pass';
+
+/**
+ * The orders still waited for, in priority order, each with the food that stands for it, if any.
+ * Food is matched greedily, the furthest along first. Burnt food is none.
+ */
+function coverage(state: GameState): Map<Order, Cover | null> {
   const pan = state.stations.stove;
-  const food = [
-    ...(pan && heatOf(pan, state.tick).stage !== 'burnt' ? [pan.dishId] : []),
-    ...state.characters.flatMap(hero => hero.carrying?.dishId ?? []),
-    ...state.pass.map(item => item.dishId),
+  const stage = pan && heatOf(pan, state.tick).stage;
+  const food: { dishId: string; at: Cover }[] = [
+    ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const })),
+    ...state.characters.flatMap(({ carrying }) => carrying ? [{ dishId: carrying.dishId, at: 'ready' as const }] : []),
+    ...(pan && stage !== 'burnt' ? [{ dishId: pan.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const }] : []),
   ];
-  return state.orders.filter(order => {
-    if (!waitsForFood(state, order)) return false;
-    const found = food.indexOf(order.dishId);
-    if (found < 0) return true;
-    food.splice(found, 1);
-    return false;
+  return new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
+    const found = food.findIndex(({ dishId }) => dishId === order.dishId);
+    return [order, found < 0 ? null : food.splice(found, 1)[0]!.at];
+  }));
+}
+
+/** The orders, in priority order, for which no food exists yet. */
+export function uncoveredOrders(state: GameState): Order[] {
+  return [...coverage(state)].flatMap(([order, cover]) => cover ? [] : [order]);
+}
+
+export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
+
+/** What the player is shown of one order. `tableId` is null once the guest has left the table. */
+export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState }
+
+/** One ticket per order, in priority order. Its state is derived and never stored. */
+export function orderTickets(state: GameState): Ticket[] {
+  const covers = coverage(state);
+  return state.orders.map(order => {
+    const guest = state.guests.find(g => g.id === order.guestId)!;
+    const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order) ?? 'waiting'
+      : guest.phase === 'eating' ? 'eating' : 'paying';
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState };
   });
 }
 

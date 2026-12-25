@@ -77,7 +77,7 @@ describe('dish validator', () => {
 
   it('passes the content, with the GDD §5 windows of fried eggs', () => {
     expect(validateDishes(dishes)).toEqual([]);
-    expect(eggs).toEqual({ id: 'fried-eggs', heatingTicks: 120, readyTicks: 80, overcookingTicks: 80 });
+    expect(eggs).toEqual({ id: 'fried-eggs', name: 'Яєчня', heatingTicks: 120, readyTicks: 80, overcookingTicks: 80 });
   });
 
   it.each<[string, Partial<Dish>, string]>([

@@ -22,7 +22,7 @@ import { RunResult } from '../ui/RunResult';
 import { StartButtons, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
 import { harnessSeed } from './harness';
-import { createSession, type Session } from './session';
+import { createSession, type Kitchen, type Session } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
 let store = new SaveDatabase();
@@ -74,6 +74,8 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const framing = useSyncExternalStore(session.subscribe, session.framing);
   const guestNotices = useSyncExternalStore(session.subscribe, session.guestNoticeSnapshot);
   const notices = [...fixtures, ...heatNotices(stoveStage, framing), ...JSON.parse(guestNotices) as Notice[]];
+  const kitchen = JSON.parse(useSyncExternalStore(session.subscribe, session.kitchenSnapshot)) as Kitchen;
+  const cash = useSyncExternalStore(session.subscribe, session.cash);
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
   const task = progress === null ? null : { progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
@@ -133,7 +135,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} kitchen={kitchen} refuseOrder={session.refuseOrder} discardFood={session.discardFood} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

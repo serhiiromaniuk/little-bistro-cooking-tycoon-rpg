@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
-import { createSession } from '../../src/app/session';
+import { createSession, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
@@ -456,4 +456,78 @@ test('guest notice snapshot publishes at the patience threshold and when the din
   expect(JSON.parse(seen.at(-1)!)).toMatchObject([{ urgency: 'warning' }, { urgency: 'critical' }]);
   session.selectHero('hero-2');
   expect(JSON.parse(seen.at(-1)!)).toEqual([]);
+});
+
+test('a ticket follows its order from waiting to paying, and the HUD shows it with hands, pass and cash', () => {
+  const state = awaitEggs(createGameState(1), 2);
+  state.phase = 'service';
+  const session = createSession(() => {}, { state });
+  const changes: string[] = [];
+  session.subscribe(() => changes.push(session.kitchenSnapshot()));
+  const kitchen = () => JSON.parse(session.kitchenSnapshot()) as Kitchen;
+  const states = () => kitchen().tickets.map(({ state }) => state);
+  let now = 0;
+  session.frame(now);
+  const run = (ticks: number) => { for (let i = 0; i < ticks; i++) session.frame(now += 100); };
+  /** Sends the active hero and waits until the walk is over. */
+  const go = (targetId: string) => { session.walkTo(targetId); while (session.walking()) run(1); };
+
+  expect(states()).toEqual(['waiting', 'waiting']);
+  expect(kitchen().tickets[0]).toMatchObject({ dishId: 'fried-eggs', tableId: 'table-1' });
+
+  go('stove');
+  expect(states()).toEqual(['cooking', 'waiting']);
+  changes.length = 0;
+  run(120);
+  // The heat alone changes the ticket, and subscribers hear of it.
+  expect(states()).toEqual(['ready', 'waiting']);
+  expect(changes.length).toBeGreaterThan(0);
+
+  go('stove');
+  expect(states()).toEqual(['ready', 'waiting']);
+  expect(kitchen().hands).toEqual(['fried-eggs', null]);
+  go('pass');
+  expect(states()).toEqual(['pass', 'waiting']);
+  expect(kitchen()).toMatchObject({ hands: [null, null], pass: ['fried-eggs'] });
+
+  go('pass');
+  go('table-1');
+  expect(states()).toEqual(['eating', 'waiting']);
+  run(101);
+  expect(states()).toEqual(['paying', 'waiting']);
+  expect(kitchen().tickets[0]!.tableId).toBeNull();
+  run(30);
+  go('cash-desk');
+  expect(states()).toEqual(['waiting']);
+  expect(session.cash()).toBe(97_000);
+});
+
+test('a burnt pan covers no ticket, and a refused order leaves the list', () => {
+  const state = awaitEggs(createGameState(1));
+  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.tick = 280;
+  const session = createSession(() => {}, { state });
+  expect((JSON.parse(session.kitchenSnapshot()) as Kitchen).tickets[0]!.state).toBe('waiting');
+  session.refuseOrder('g1-1');
+  expect((JSON.parse(session.kitchenSnapshot()) as Kitchen).tickets).toEqual([]);
+});
+
+test('the HUD names every ticket state, offers refusal until serving, and shows hands, pass and cash', () => {
+  const states = ['waiting', 'cooking', 'ready', 'pass', 'eating', 'paying'] as const;
+  const names = ['Чекає', 'Готується', 'Готова', 'На видачі', 'Їсть', 'Платить'];
+  const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
+  states.forEach((state, i) => {
+    const tableId = state === 'paying' ? null : 'table-2';
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state }], hands: [null, null], pass: [] });
+    expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2' : '70 ₴'}: ${names[i]}`);
+    expect(hud.includes('>Відмовити<')).toBe(i < 4);
+    expect(hud).not.toContain('Викинути');
+    expect(hud).not.toContain('Видача');
+  });
+  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'] });
+  expect(hud).toContain('Каса: 970 ₴');
+  expect(hud).toContain('Видача 2/3');
+  expect(hud).toContain('aria-label="Герой 2, готовий, у руках: Яєчня"');
+  expect(hud).toContain('Викинути з рук героя 2');
+  expect(hud).not.toContain('Викинути з рук героя 1');
 });

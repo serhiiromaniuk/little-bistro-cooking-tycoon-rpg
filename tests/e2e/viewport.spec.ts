@@ -1,4 +1,6 @@
-import { expect, heroes, targetPoint, test } from './fixtures';
+import { createGameState } from '../../src/core/state';
+import { awaitEggs } from '../unit/waiting';
+import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
@@ -107,6 +109,92 @@ async function chopByTaps(page: Page, side: 'left' | 'right', size: { width: num
   await panel.getByRole('button', { name: 'Скасувати' }).tap();
   await expect(panel).toHaveCount(0);
   expect(await task()).toBeNull();
+}
+
+/** Two accepted orders, food in both heroes' hands and on the pass: the most the HUD has to hold. */
+function busyKitchen() {
+  const state = awaitEggs(createGameState(1), 2);
+  Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600 });
+  for (const hero of state.characters) hero.carrying = { dishId: 'fried-eggs', doneness: 100 };
+  state.pass = [{ dishId: 'fried-eggs', doneness: 100 }];
+  return state;
+}
+
+/** Every control on screen is at least 44 px, inside the safe area and overlaps nothing. */
+async function expectHudClear(page: Page, side: 'left' | 'right', controls: number) {
+  const rects = (selector: string) => page.locator(selector).evaluateAll(elements => elements.map(element => {
+    const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
+    return { name: element.textContent, x, y, right, bottom, width, height };
+  }));
+  const buttons = await rects('.hud button, .notice summary, .back-button, .dev-panel > button, .fullscreen-note button');
+  expect(buttons).toHaveLength(controls);
+  for (const box of buttons) {
+    expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
+    expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
+  }
+  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .task-panel, .fullscreen-note, .toasts > *');
+  for (const box of [...blocks, ...buttons]) {
+    expect(box.x, box.name!).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+    expect(box.right, box.name!).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
+    expect(box.y, box.name!).toBeGreaterThanOrEqual(12);
+    expect(box.bottom, box.name!).toBeLessThanOrEqual(320 - 12);
+  }
+  for (const boxes of [blocks, buttons]) {
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!, b = boxes[j]!;
+      expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y, `${a.name} / ${b.name}`).toBe(true);
+    }
+  }
+}
+
+for (const side of ['left', 'right'] as const) {
+  test(`667x320, inset ${side}: two tickets, the task panel and a notice fit`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.goto('/?renderer=canvas&notice-fixture');
+    await expect(page.getByRole('button', { name: 'Грати' })).toBeVisible();
+    await seedSave(page, busyKitchen());
+    await page.reload();
+    await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+    await page.locator('.game-screen').evaluate((el, side) => {
+      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+      (el as HTMLElement).style.setProperty('--safe-top', '12px');
+      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+      window.dispatchEvent(new Event('resize'));
+    }, side);
+    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    const tickets = page.locator('.ticket');
+    await expect(tickets).toHaveCount(2);
+    await expect(page.locator('.hud-info')).toContainText('Видача 1/3');
+    await expect(page.locator('.hud-info')).toContainText('Каса: 900 ₴');
+
+    // The room is framed beside the tickets: nothing covers a kitchen station.
+    await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+    for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
+    await expectHudClear(page, side, 11);
+    await page.screenshot({ path: test.info().outputPath('tickets.png') });
+    const board = await targetPoint(page, 'cutting-board');
+    await page.touchscreen.tap(board.x, board.y);
+    await expect(page.locator('.task-panel')).toBeVisible();
+    await expectHudClear(page, side, 14);
+
+    await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
+    await expect(tickets.first().getByRole('button', { name: 'Так, відмовити' })).toBeVisible();
+    await expectHudClear(page, side, 15);
+    await tickets.first().getByRole('button', { name: 'Ні' }).tap();
+    await expect(tickets).toHaveCount(2);
+    await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
+    await tickets.first().getByRole('button', { name: 'Так, відмовити' }).tap();
+    await expect(tickets).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Викинути з рук героя 2' }).tap();
+    await expect(page.getByRole('button', { name: /Викинути/ })).toHaveCount(1);
+    expect((await heroes(page))[1]!.carrying).toBeNull();
+    await cameraSettled(page);
+    await expect(page.locator('.order-message')).toHaveText('Страву викинуто');
+    await expectHudClear(page, side, 12);
+  });
 }
 
 test('starting in portrait stops draws until the first landscape resize', async ({ page }) => {

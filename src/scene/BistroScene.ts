@@ -22,6 +22,8 @@ export class BistroScene extends Phaser.Scene {
   private heat!: Phaser.GameObjects.Graphics;
   private patience!: Phaser.GameObjects.Graphics;
   private guests = new Map<string, GuestSprite>();
+  /** Plates in the heroes' hands, by hero, and on the pass, by place. */
+  private plates = new Map<string, Phaser.GameObjects.Image>();
   private selected: Target | undefined;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
@@ -38,8 +40,8 @@ export class BistroScene extends Phaser.Scene {
     this.applyCamera();
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
-    const rect = this.game.canvas.getBoundingClientRect();
-    this.cameraSize = `${rect.width},${rect.height},${rect.left},${rect.top}`;
+    this.plates.clear();
+    this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     window.addEventListener('resize', resize);
     this.events.once('shutdown', () => window.removeEventListener('resize', resize));
@@ -70,6 +72,7 @@ export class BistroScene extends Phaser.Scene {
     this.patience = this.add.graphics().setDepth(99999);
     this.syncGuests();
     this.sortDepth();
+    this.syncFood();
     this.outline = this.add.graphics().setDepth(100000);
     this.progress = this.add.graphics().setDepth(100001);
     this.heat = this.add.graphics().setDepth(100002);
@@ -139,12 +142,24 @@ export class BistroScene extends Phaser.Scene {
     const rect = this.game.canvas.getBoundingClientRect();
     const scale = this.scale.height / (rect.height || this.scale.height);
     const top = document.querySelector('.hud-top')?.getBoundingClientRect();
+    // While the task panel is open the room stays centred: beside the tickets, the panel would hide the work.
+    const tickets = document.querySelector('.task-panel') ? undefined : document.querySelector('.tickets')?.getBoundingClientRect();
+    // The fullscreen note matters only while the tickets push the room towards it.
+    const note = tickets && document.querySelector('.fullscreen-note')?.getBoundingClientRect();
     const bottom = document.querySelector('.hud-bottom')?.getBoundingClientRect();
     return frameCamera(this.framing, this.scale.width, this.scale.height, {
-      left: 8 * scale, right: 8 * scale,
+      left: Math.max(8, tickets ? tickets.right - rect.left + 8 : 0) * scale,
+      right: Math.max(8, note ? rect.right - note.left + 8 : 0) * scale,
       top: Math.max(8, (top?.bottom ?? rect.top) - rect.top + 8) * scale,
       bottom: Math.max(8, rect.bottom - (bottom?.top ?? rect.bottom) + 8) * scale,
     });
+  }
+  /** Changes whenever the room has to be framed anew for the same view. */
+  private viewKey() {
+    const { width, height, left, top } = this.game.canvas.getBoundingClientRect();
+    const tickets = document.querySelector('.task-panel') ? null : document.querySelector('.tickets');
+    const beside = tickets ? `${tickets.getBoundingClientRect().right},${document.querySelector('.fullscreen-note') !== null}` : '';
+    return `${width},${height},${left},${top},${beside}`;
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -152,8 +167,7 @@ export class BistroScene extends Phaser.Scene {
   }
   private updateCamera(delta: number, resize = false) {
     const framing = this.desiredFraming();
-    const rect = this.game.canvas.getBoundingClientRect();
-    const size = `${rect.width},${rect.height},${rect.left},${rect.top}`;
+    const size = this.viewKey();
     if (framing !== this.framing || size !== this.cameraSize || resize) {
       this.framing = framing;
       this.cameraSize = size;
@@ -193,6 +207,28 @@ export class BistroScene extends Phaser.Scene {
       if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - 61, guest.patience);
     }
     return moved;
+  }
+  /** Puts a plate beside each hero who holds food and on each taken place of the pass. */
+  private syncFood() {
+    const wanted = new Map<string, { x: number; y: number; dishId: string; depth: number }>();
+    for (const { id, carrying } of this.session.heroes()) {
+      const hero = this.actors.find(actor => actor.id === id)?.image;
+      if (carrying && hero) wanted.set(id, { x: hero.x + 17, y: hero.y - 14, dishId: carrying.dishId, depth: hero.depth + 0.5 });
+    }
+    const pass = this.targets.find(({ id }) => id === 'pass')!.image;
+    this.session.passFood().forEach((dishId, place) => {
+      wanted.set(`pass-${place}`, { x: pass.x + (place - 1) * 23, y: pass.y - 42 - (place % 2) * 8, dishId, depth: pass.depth + 0.5 });
+    });
+    for (const [key, plate] of this.plates) {
+      if (wanted.has(key)) continue;
+      plate.destroy();
+      this.plates.delete(key);
+    }
+    for (const [key, { x, y, dishId, depth }] of wanted) {
+      let plate = this.plates.get(key);
+      if (!plate) this.plates.set(key, plate = this.add.image(x, y, atlasKey, `food-${dishId}`));
+      plate.setPosition(x, y).setDepth(depth);
+    }
   }
   private drawPatience(x: number, y: number, share: number) {
     const bar = this.patience, left = x - 15, width = 30 * share;
@@ -286,6 +322,7 @@ export class BistroScene extends Phaser.Scene {
       }
     }
     if (moved) this.sortDepth();
+    this.syncFood();
     if (this.selected?.moving) this.drawOutline();
   }
 }

@@ -3,6 +3,7 @@ import { startLayout, type ZoneId } from '../content/layout';
 import { canAdvance, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
+import { orderTickets } from '../core/orders';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -16,6 +17,14 @@ import { createCheckpoints } from './checkpoints';
 import { guestNotices } from '../ui/notices';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
+
+export interface Kitchen {
+  tickets: ReturnType<typeof orderTickets>;
+  /** The dish in each hero's hands, hero 1 first. */
+  hands: (string | null)[];
+  /** The dishes on the pass, oldest first. */
+  pass: string[];
+}
 
 export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; writer?: SaveWriter; restored?: boolean } = {}) {
   const state = options.state ? structuredClone(options.state) : createGameState(options.seed ?? 0);
@@ -58,6 +67,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedFraming = framing();
   const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
   let announcedGuestNotices = guestNoticeSnapshot();
+  /** The tickets, what each hero holds and the food on the pass, as one string that changes with them. */
+  const kitchenSnapshot = () => JSON.stringify({
+    tickets: orderTickets(state),
+    hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
+    pass: state.pass.map(({ dishId }) => dishId),
+  } satisfies Kitchen);
+  let announcedKitchen = kitchenSnapshot();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const skipped: Record<string, string> = {
@@ -113,9 +129,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices) return false;
+      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen) return false;
+    announcedKitchen = nextKitchen;
     announcedGuestNotices = nextGuestNotices;
     announcedCash = shownCash;
     announcedStage = nextStage;
@@ -191,6 +208,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     message: () => message,
     stoveStage,
     guestNoticeSnapshot,
+    kitchenSnapshot,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
@@ -219,6 +237,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    /** The dishes on the pass, oldest first, to draw. */
+    passFood: () => state.pass.map(({ dishId }) => dishId),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),

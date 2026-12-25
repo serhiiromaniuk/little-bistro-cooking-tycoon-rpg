@@ -81,5 +81,15 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   ctx.strokeStyle = '#d0702c'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(bubble + 28, top + 8); ctx.lineTo(bubble + 21, top + 21); ctx.stroke();
   texture.add('bubble-order', 0, bubble, top, 34, 34);
+  // Fried eggs on a plate, in a hero's hands or on the pass.
+  const eggs = 1200;
+  const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  };
+  oval(eggs + 12, top + 9, 11, 8, '#29343a');
+  oval(eggs + 12, top + 9, 10, 7, '#f4f6f4');
+  oval(eggs + 10, top + 8, 4, 3, '#ffb21f');
+  oval(eggs + 15, top + 11, 3, 2.5, '#ffb21f');
+  texture.add('food-fried-eggs', 0, eggs, top, 24, 18);
   texture.refresh();
 }

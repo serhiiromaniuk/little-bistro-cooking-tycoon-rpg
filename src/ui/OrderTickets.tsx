@@ -1,0 +1,25 @@
+import { useState } from 'react';
+import { findDish } from '../content/dishes';
+import type { Ticket, TicketState } from '../core/orders';
+
+const stateNames: Record<TicketState, string> = {
+  waiting: 'Чекає', cooking: 'Готується', ready: 'Готова', pass: 'На видачі', eating: 'Їсть', paying: 'Платить',
+};
+/** An order can be refused until its dish is served. */
+const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'cooking', 'ready', 'pass']);
+
+/** One row per order, in cooking priority. «Відмовити» asks once more before the guest is sent away. */
+export function OrderTickets({ tickets, refuse }: { tickets: readonly Ticket[]; refuse: (orderId: string) => void }) {
+  const [confirming, setConfirming] = useState<string | null>(null);
+  return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state }) => {
+    const dish = findDish(dishId)!.name;
+    const where = tableId ? `стіл ${tableId.split('-')[1]}` : `${priceMinor / 100} ₴`;
+    const canRefuse = refusable.has(state);
+    return <li key={id} className={`ticket ticket-${state}`} aria-label={`${dish}, ${where}: ${stateNames[state]}`}>
+      {canRefuse && confirming === id
+        // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
+        ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
+        : <><span className="ticket-text">{dish} · {where}<strong>{stateNames[state]}</strong></span>{canRefuse && <button type="button" onClick={() => setConfirming(id)}>Відмовити</button>}</>}
+    </li>;
+  })}</ul>;
+}
