@@ -1,5 +1,5 @@
 import { clockMinutes } from '../core/clock';
-import { eveningReport } from '../core/day';
+import { eveningReport, spendingReport } from '../core/day';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { heroRoles } from '../content/heroes';
@@ -485,6 +485,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     nightSnapshot: () => JSON.stringify({
       day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
+      spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
     }),
     strategy,
     clock,

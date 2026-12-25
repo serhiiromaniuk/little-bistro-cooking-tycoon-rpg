@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Session } from '../app/session';
+import type { SpendingReport } from '../core/day';
 import type { GameState, HeroId } from '../core/state';
 import type { Hint } from '../core/story';
 import { HintCard } from './HintCard';
@@ -12,7 +13,23 @@ import { BookTab } from './BookTab';
 import { UpdateNote } from './UpdateNote';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
+
+const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
+
+function payback({ equipmentMinor, paid, salesToCover }: SpendingReport): string {
+  if (salesToCover === null) return paid ? 'Оцінити не можна: сьогодні продажі не перекрили собівартість.' : 'Оцінити не можна: сьогодні не було оплачених замовлень.';
+  const count = `ще ${salesToCover} ${salesForms[new Intl.PluralRules('uk-UA').select(salesToCover)] ?? 'продажів'}`;
+  return equipmentMinor ? `Щоб окупити сьогоднішнє обладнання: ${count}.` : `Обладнання сьогодні не купували: ${count}.`;
+}
+
+/** D06: where today's money went, and how long the equipment takes to pay for itself. */
+function Spending({ spending }: { spending: SpendingReport }) {
+  return <section className="night-spending" aria-label="Витрати за день">
+    <p><strong>Витрати за день: {money(spending.totalMinor)}</strong> · запаси {money(spending.purchasesMinor)} · обладнання {money(spending.equipmentMinor)} · утримання {money(spending.upkeepMinor)}</p>
+    <p>{payback(spending)}</p>
+  </section>;
+}
 
 export function NightScreen({ day, cash, next, session, data, hint = null }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null }) {
   const [tab, setTab] = useState<'stock' | 'shop' | 'menu' | 'skills' | 'book'>('stock');
@@ -33,6 +50,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null }: { d
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      {data.spending && (tab === 'stock' || tab === 'shop') && <Spending spending={data.spending} />}
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
       {tab === 'menu' && <MenuTab data={data} session={session} />}

@@ -123,9 +123,23 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await button(page, 'Збільшити ціну: Чай').tap();
   await expect.poll(async () => (await saved(page)).prices.tea).toBe(3100);
   await page.screenshot({ path: test.info().outputPath('prices.png') });
+  // Without D06 the shop says nothing about spending; with it, the estimate follows the purchase.
+  const spending = page.getByRole('region', { name: 'Витрати за день' });
   await button(page, 'Магазин').tap();
+  await expect(button(page, 'Купити: Дошка')).toBeVisible();
+  await expect(spending).toHaveCount(0);
+  await button(page, 'Навички').tap();
+  await button(page, /^Я все порахувала,/).tap();
+  await button(page, 'Вивчити').tap();
+  await expect.poll(async () => (await saved(page)).skills).toEqual(['D06']);
+  await button(page, 'Магазин').tap();
+  await expect(spending).toContainText('Витрати за день: 100 ₴');
+  await expect(spending).toContainText('Обладнання сьогодні не купували: ще 0 продажів.');
   await button(page, 'Купити: Дошка').tap();
   await expect(button(page, 'Куплено')).toBeVisible();
+  await expect(spending).toContainText('Витрати за день: 350 ₴');
+  await expect(spending).toContainText('Щоб окупити сьогоднішнє обладнання: ще 6 продажів.');
+  await page.screenshot({ path: test.info().outputPath('spending.png') });
   await button(page, 'Запаси').tap();
   const back = (await button(page, 'Назад').boundingBox())!;
   for (const plus of await button(page, /^Більше:/).all()) {

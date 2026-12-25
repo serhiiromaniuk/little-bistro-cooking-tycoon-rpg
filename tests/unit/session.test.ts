@@ -1097,6 +1097,23 @@ test('a skill whose commit failed stays unlearned on screen until the retry', as
   expect(durable.at(-1)!.state.growth['hero-2'].sp).toBe(0);
 });
 
+test('the night shows the spending only with D06, and says why it cannot estimate', () => {
+  const state = skillNight();
+  state.items = [];
+  state.cashMinor = 100_000;
+  state.ledger.openingMinor = state.cashMinor;
+  const screen = (session: ReturnType<typeof createSession>) => renderToStaticMarkup(createElement(NightScreen, { day: 1, cash: session.cash(), next: () => {}, session, data: night(session) }));
+  const without = createSession(() => {}, { state: structuredClone(state) });
+  expect(night(without).spending).toBeNull();
+  expect(screen(without)).not.toContain('Витрати за день');
+  state.skills = ['D06'];
+  const session = createSession(() => {}, { state });
+  expect(screen(session)).toContain('Обладнання сьогодні не купували: ще 0 продажів.');
+  session.buyItem('chalkboard');
+  expect(night(session).spending).toMatchObject({ equipmentMinor: 25_000, totalMinor: 25_000, salesToCover: null });
+  expect(screen(session)).toContain('не було оплачених замовлень');
+});
+
 test('the skill details say the effect, the price and what is missing', () => {
   const session = createSession(() => {}, { state: skillNight() });
   const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, hinted: false, learn: () => {}, close: () => {} }));

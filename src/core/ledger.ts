@@ -28,6 +28,16 @@ export function daySums({ entries }: Ledger): DaySums {
   return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment') };
 }
 
+/**
+ * How many more paid orders, each bringing the day's average revenue less COGS, would cover the
+ * equipment bought that day (D06). `null` when nothing was sold or selling did not pay.
+ */
+export function salesToCover({ revenueMinor, cogsMinor, equipmentMinor }: DaySums, paid: number): number | null {
+  if (!equipmentMinor) return 0;
+  const contributionMinor = revenueMinor - cogsMinor;
+  return paid > 0 && contributionMinor > 0 ? Math.ceil(equipmentMinor * paid / contributionMinor) : null;
+}
+
 /** Post once-only order/day entries atomically; costs do not move cash. */
 export function post(state: GameState, kind: LedgerKind, amountMinor: number, entityId: string): boolean {
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 0 || !entityId) return false;

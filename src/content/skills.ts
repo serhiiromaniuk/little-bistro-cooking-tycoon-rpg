@@ -16,6 +16,7 @@ export const skills: readonly Skill[] = [
   { id: 'D02', owner: 'hero-2', name: 'Я знаю, чого ви хочете', text: 'Показує замовлення кожного типу гостей, їхні смаки та недорогі й швидко подані замовлення.', effect: 'book-details', prerequisites: ['D01'], costSp: 1, position: { x: 1, y: 2 } },
   { id: 'D03', owner: 'hero-2', name: 'Посмішка нічого не коштує', text: 'Привітаний гість чекає довше: одразу отримує ще 10% свого повного терпіння.', effect: 'greeting', prerequisites: [], costSp: 1, position: { x: 0, y: 3 } },
   { id: 'D04', owner: 'hero-2', name: 'Чесна розмова', text: 'Міра раз за візит підходить до гостя, який чекає на страву, і попереджає про затримку: той чекає довше й тепліше згадує прийом. Кнопка «Попередити» — на замовленні.', effect: 'delay-warning', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 3 } },
+  { id: 'D06', owner: 'hero-2', name: 'Я все порахувала', text: 'Уночі в «Запасах» і «Магазині» видно витрати за день і скільки ще продажів окуплять куплене сьогодні обладнання.', effect: 'spending', prerequisites: [], costSp: 1, position: { x: 2, y: 3 } },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);
 /** How far a finger travels on the pad for one stroke, in CSS px. F02 shortens it for mixing and assembly only. */

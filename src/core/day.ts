@@ -2,7 +2,7 @@
 // evening that closes the books, the night, and what is kept of a finished day.
 import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
-import { closeBooks, daySums, post, type BooksEvent, type DaySums } from './ledger.ts';
+import { closeBooks, daySums, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -87,6 +87,22 @@ export function dayReport(record: DayRecord): DayReport {
 export function eveningReport(state: GameState): EveningReport {
   return { ...dayReport(todayRecord(state)), reputationBefore: state.history.at(-1)?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
     growth: structuredClone(state.growth) };
+}
+
+/** What D06 shows at night: the money paid out today and what it takes to earn the equipment back. */
+export interface SpendingReport {
+  purchasesMinor: number;
+  equipmentMinor: number;
+  upkeepMinor: number;
+  totalMinor: number;
+  paid: number;
+  salesToCover: number | null;
+}
+
+/** Waste and COGS are food already paid for, so they are not spending. */
+export function spendingReport(state: GameState): SpendingReport {
+  const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor } = sums, { paid } = state.tally;
+  return { purchasesMinor, equipmentMinor, upkeepMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor, paid, salesToCover: salesToCover(sums, paid) };
 }
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */

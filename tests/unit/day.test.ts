@@ -6,8 +6,8 @@ import { createGameState, heroStartCells, type HeroId } from '../../src/core/sta
 import { heatOf } from '../../src/core/heat';
 import { nextStep } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, todayRecord } from '../../src/core/day';
-import { closeBooks } from '../../src/core/ledger';
+import { dayReport, spendingReport, todayRecord } from '../../src/core/day';
+import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
 import { paths } from '../../src/core/movement';
 import { HATCH_CELL, type Guest } from '../../src/core/guests';
@@ -415,3 +415,41 @@ describe('the rating', () => {
   });
 });
 
+
+describe('the spending of a day and what earns the equipment back (D06)', () => {
+  const report = (paid: number, ...entries: [LedgerKind, number][]) => {
+    const state = createGameState(1);
+    state.cashMinor = 1_000_000;
+    entries.forEach(([kind, amount], index) => expect(post(state, kind, amount, String(index))).toBe(true));
+    state.tally.paid = paid;
+    return spendingReport(state);
+  };
+
+  it('adds up the money paid out by category, without food already bought', () => {
+    expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 900], ['purchase', 2400], ['equipment', 25_000], ['upkeep', 10_000]))
+      .toEqual({ purchasesMinor: 2400, equipmentMinor: 25_000, upkeepMinor: 10_000, totalMinor: 37_400, paid: 1, salesToCover: 5 });
+  });
+
+  it('rounds a fraction of a sale up and leaves an exact count alone', () => {
+    // Two orders brought 10 000 after COGS: 5 000 each.
+    const sold: [LedgerKind, number][] = [['sale', 14_000], ['cogs', 4000]];
+    expect(report(2, ...sold, ['equipment', 25_000]).salesToCover).toBe(5);
+    expect(report(2, ...sold, ['equipment', 25_001]).salesToCover).toBe(6);
+  });
+
+  it('is zero when no equipment was bought, even with nothing sold', () => {
+    expect(report(0).salesToCover).toBe(0);
+    expect(report(0, ['purchase', 2400]).salesToCover).toBe(0);
+    expect(report(1, ['sale', 7000], ['cogs', 9000]).salesToCover).toBe(0);
+  });
+
+  it('gives no estimate without a sale, or when sales do not beat their COGS', () => {
+    expect(report(0, ['equipment', 25_000]).salesToCover).toBeNull();
+    expect(report(1, ['sale', 2000], ['cogs', 2000], ['equipment', 25_000]).salesToCover).toBeNull();
+    expect(report(1, ['sale', 2000], ['cogs', 3000], ['equipment', 25_000]).salesToCover).toBeNull();
+  });
+
+  it('still estimates on a day whose result is a loss after waste and upkeep', () => {
+    expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 4000], ['upkeep', 10_000], ['equipment', 8000]).salesToCover).toBe(2);
+  });
+});
