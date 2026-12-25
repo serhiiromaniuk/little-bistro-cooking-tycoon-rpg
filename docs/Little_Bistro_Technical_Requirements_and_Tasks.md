@@ -246,7 +246,7 @@ Hit areas більші за дрібні спрайти, priority: modal/HUD →
   - **Board.** With the chalkboard, a tap on the entrance gives hero 2 the task `board` there (4 s passive, 2 s by hand; another hero is told the daughter writes it). Finishing sets `stopList` to the menu dishes the kitchen could not make for one more order at that tick. The next morning wipes it. Without the item the tap is a plain walk.
   - **Informed guests.** A guest reads the board on arrival. If it leaves nothing on the menu within their budget they do not come in: `GUEST_LEFT` with `informed`, which is lost demand and never a review.
   - **Save.** Schema 16 adds `items` and `menu` (none, and all three dishes, in older saves), schema 17 `stopList` and the guests' `substituted`.
-- **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step. Until the report and night screens are built, one plain panel shows the evening and the night with the button to the next phase.
+- **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.
 - **Перемикання** активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input.

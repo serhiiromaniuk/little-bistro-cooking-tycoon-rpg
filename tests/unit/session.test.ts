@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
-import { DayPanel } from '../../src/ui/DayPanel';
+import { NightScreen } from '../../src/ui/NightScreen';
 import { createSession, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
@@ -705,7 +705,7 @@ test('the evening and the night follow on from the last guest, saved at each ste
   session.subscribe(() => seen.push([session.strategy(), session.day(), session.cash()]));
   session.frame(0);
   session.frame(100);
-  expect(session.strategy()).toBe('evening');
+  expect(session.strategy()).toBeNull();
   expect(session.cash()).toBe(90_000);
   await settle();
   expect(seen.at(-1)).toEqual(['evening', 1, 80_000]);
@@ -716,11 +716,13 @@ test('the evening and the night follow on from the last guest, saved at each ste
   session.goToNight();
   session.goToNight();
   await writer.drain();
+  await settle();
   expect(seen.at(-1)).toEqual(['night', 1, 80_000]);
   expect(durable.at(-1)!.state.phase).toBe('night');
   session.startNextDay();
   session.startNextDay();
   await writer.drain();
+  await settle();
   expect(seen.at(-1)).toEqual([null, 2, 80_000]);
   expect(durable.at(-1)!.state).toMatchObject({ phase: 'morning', day: 2, cashMinor: 80_000 });
 
@@ -748,12 +750,11 @@ test('a restored evening waits for the player and pays no second upkeep', async 
   expect([session.strategy(), session.cash()]).toEqual(['evening', 80_000]);
 });
 
-test('the plain panel names the phase and leads on to the next one', () => {
-  const panel = (phase: 'evening' | 'night') => renderToStaticMarkup(createElement(DayPanel, { phase, day: 2, cash: 81_000, next: () => {} }));
-  expect(panel('evening')).toContain('Вечір · День 2');
-  expect(panel('evening')).toContain('До ночі');
-  expect(panel('night')).toContain('Перейти до ранку');
-  expect(panel('night')).toContain('810 ₴');
+test('the night screen names the phase, cash and way onward', () => {
+  const panel = renderToStaticMarkup(createElement(NightScreen, { day: 2, cash: 81_000, next: () => {} }));
+  expect(panel).toContain('Ніч · День 2');
+  expect(panel).toContain('Перейти до ранку');
+  expect(panel).toContain('810 ₴');
 });
 
 test('opening early publishes the new phase clock immediately', () => {
@@ -768,4 +769,29 @@ test('opening early publishes the new phase clock immediately', () => {
   expect(changes).toContain(s.clock());
   for (let t = 2200; t <= 4100; t += 100) s.frame(t);
   expect(JSON.parse(s.clock()).minute).toBe(541);
+});
+
+test('phase screens wait for their critical writes and a failed write can be retried', async () => {
+  const state = createGameState(1);
+  Object.assign(state, { tick: 6600, phase: 'service', phaseStartTick: 600 });
+  let release!: () => void;
+  let fail = false;
+  const writer = createSaveWriter({ write: () => new Promise<void>((resolve, reject) => { release = () => fail ? reject(Error('disk')) : resolve(); }) }, null);
+  const session = createSession(() => {}, { state, writer });
+  session.frame(0); session.frame(100);
+  expect([session.strategy(), session.worldHeld(), session.cash()]).toEqual([null, true, 90_000]);
+  release(); await settle();
+  expect([session.strategy(), session.cash()]).toEqual(['evening', 80_000]);
+  session.goToNight();
+  expect(session.strategy()).toBe('evening');
+  fail = true; release(); await settle();
+  expect([session.strategy(), session.saveFailed()]).toEqual(['evening', true]);
+  fail = false;
+  const retry = session.retrySave();
+  release();
+  // The storage-error checkpoint can follow the failed critical write.
+  await settle();
+  release();
+  await retry;
+  expect([session.strategy(), session.cash()]).toEqual(['night', 80_000]);
 });

@@ -29,7 +29,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
   const applyPause = () => {
     // On both edges: a frame drawn after the pause began must not be measured against the resume.
     game.events.emit('session-pause-change');
-    hold(session.paused());
+    hold(session.worldHeld());
   };
   const unsubscribe = session.subscribe(applyPause);
   applyPause();

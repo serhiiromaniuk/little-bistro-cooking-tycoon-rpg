@@ -76,9 +76,6 @@ button:disabled { opacity: .6; cursor: default; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
 
 /* The evening and the night cover the room and its HUD, under the pause and «Назад». */
-.day-panel { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126; color: #fffaf0; touch-action: none; }
-.day-panel h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
-.day-panel p { margin: 0; }
 .pause-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126b3; color: #fffaf0; touch-action: none; }
 .pause-overlay h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
 .pause-overlay p { max-width: 26rem; margin: 0; padding: 0 1rem; text-align: center; }
@@ -105,3 +102,16 @@ button:disabled { opacity: .6; cursor: default; }
 .run-result textarea { width: 100%; font: .75rem ui-monospace, monospace; }
 
 .hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .65rem; background: transparent; border: 0; padding: .15rem; }
+
+.strategy-screen { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: #172126; color: #fffaf0; padding: calc(var(--safe-top) + .75rem) calc(var(--safe-right) + 1rem) calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem); }
+.strategy-content { max-width: 56rem; margin: 0 auto; }
+.strategy-content h2 { margin: 0 10rem .7rem 0; font: 700 1.5rem Georgia, serif; }
+.strategy-content h3 { margin: .35rem 0; font-size: 1rem; color: #efc997; }
+.strategy-content button { min-height: 44px; margin-top: .8rem; padding: .5rem 1rem; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem 1.5rem; }
+.report-grid dl { margin: 0; }
+.report-grid dl > div { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }
+.report-grid dd { margin: 0; text-align: right; }
+.report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
+.night-content { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.night-content h2 { margin: 0; }

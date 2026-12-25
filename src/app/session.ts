@@ -1,4 +1,5 @@
 import { clockMinutes } from '../core/clock';
+import { dayReport, todayRecord } from '../core/day';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
@@ -42,11 +43,17 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   if (options.restored) addPauseReason(pause, 'restored');
   // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
   let shownCash = state.cashMinor;
-  const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase), (events) => {
+  let committedState = structuredClone(state);
+  let phasePending = false;
+  let priorPhase = state.phase;
+  const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase) && !phasePending, (events) => {
     checkpoints?.tick();
-    if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
+    const phaseChanged = state.phase !== priorPhase;
+    priorPhase = state.phase;
+    if (phaseChanged) commitPhase();
+    else if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     dishEvents(events);
-    commitMoney(events);
+    if (!phaseChanged) commitMoney(events);
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
     previousStage = stage;
@@ -74,9 +81,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedDish = stoveDish();
   let announcedCash = shownCash;
   /** The screen that stands in for the room once the day is over. */
-  const strategy = () => state.phase === 'evening' || state.phase === 'night' ? state.phase : null;
+  const strategy = () => committedState.phase === 'evening' || committedState.phase === 'night' ? committedState.phase : null;
+  const worldHeld = () => isPaused(pause) || phasePending || !isTimedPhase(state.phase);
   let announcedStrategy = strategy();
-  const clock = () => JSON.stringify({ day: state.day, phase: state.phase, minute: clockMinutes(state) });
+  const clock = () => { const visible = phasePending ? committedState : state; return JSON.stringify({ day: visible.day, phase: visible.phase, minute: clockMinutes(visible) }); };
   let announcedClock = clock();
   const clockListeners = new Set<() => void>();
   const publishClock = () => {
@@ -152,6 +160,22 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       showCash(cash);
       publish();
     });
+  };
+  const revealPhase = () => {
+    const resetDriver = phasePending || !isTimedPhase(state.phase);
+    committedState = structuredClone(state);
+    phasePending = false;
+    showCash(state.cashMinor);
+    if (resetDriver) driver.reset();
+    publish();
+    for (const listener of listeners) listener();
+  };
+  const commitPhase = () => {
+    if (!checkpoints) { revealPhase(); return; }
+    driver.reset();
+    phasePending = true;
+    for (const listener of listeners) listener();
+    void checkpoints.commit().then(ok => { if (ok && !left) revealPhase(); });
   };
   /** Tells subscribers if anything they show has changed. */
   const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); publishClock(); };
@@ -232,7 +256,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let seenLandscape = false;
   let startingInPortrait = false;
   const send = (command: Command) => {
-    if (left) return;
+    if (left || (phasePending && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
+    const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
     if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
@@ -244,8 +269,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       dishEvents(result.events);
       previousStage = stoveStage();
-      if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-      commitMoney(result.events);
+      if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
+      else {
+        if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
+        commitMoney(result.events);
+      }
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
@@ -314,7 +342,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     clock,
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
     openBistro: () => send({ type: 'OPEN_BISTRO' }),
-    day: () => state.day,
+    day: () => phasePending ? committedState.day : state.day,
+    report: () => dayReport(todayRecord(committedState)),
+    worldHeld,
     goToNight: () => send({ type: 'GO_TO_NIGHT' }),
     startNextDay: () => send({ type: 'START_NEXT_DAY' }),
     /** The committed sum, in minor units. */
@@ -329,7 +359,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     async retrySave() {
       await options.writer?.retry();
       // Whatever was paid or spent before the freeze is committed now.
-      showCash(state.cashMinor);
+      if (phasePending) revealPhase();
+      else showCash(state.cashMinor);
       clearPauseReason(pause, 'storage-error');
       publish();
       announce();
