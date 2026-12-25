@@ -12,8 +12,9 @@ const sizes = new Map<string, { width: number; height: number }>([
 ]);
 
 /** Read `?fps=` and `?size=`; anything outside the known profiles falls back to the default. */
-export function renderProfile(search: string): RenderProfile {
+export function renderProfile(search: string, fps: FpsCap = defaultProfile.fps): RenderProfile {
   const query = new URLSearchParams(search);
   const { width, height } = sizes.get(query.get('size') ?? '') ?? defaultProfile;
-  return { fps: query.get('fps') === '30' ? 30 : defaultProfile.fps, width, height };
+  const override = query.get('fps');
+  return { fps: override === '30' ? 30 : override === '60' ? 60 : fps, width, height };
 }

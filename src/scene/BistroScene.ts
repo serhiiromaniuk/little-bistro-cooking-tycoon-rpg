@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { graphics } from '../platform/settings';
 import { dishes, findDish } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
@@ -206,7 +207,7 @@ export class BistroScene extends Phaser.Scene {
     if (framing !== this.framing || size !== this.cameraSize || resize) {
       this.framing = framing;
       this.cameraSize = size;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced = graphics.reducedMotion();
       this.cameraMotion.retarget(this.cameraTarget(), resize || reduced || this.session.paused());
     }
     this.cameraMotion.step(delta);

@@ -223,3 +223,12 @@ button:disabled { opacity: .6; cursor: default; }
 .book-tab ul { margin: .4rem 0; padding-left: 1.4rem; }
 
 .comic-list { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; max-width: 95%; max-height: 5.5rem; overflow-y: auto; touch-action: pan-y; }
+
+/* Graphics controls scroll independently on a short landscape screen. */
+.graphics-settings { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem .8rem; width: min(42rem, 90%); padding: .4rem; border-radius: .6rem; background: #172126; font-size: .85rem; }
+.graphics-settings label { display: flex; align-items: center; gap: .35rem; }
+.graphics-settings select { min-height: 44px; font: inherit; }
+.graphics-settings input { width: 24px; height: 24px; }
+.graphics-settings p { flex-basis: 100%; max-width: none; }
+.game-screen[data-opaque="true"] :is(.hud-info, .ticket, .notice, .story-lines, .switch-prompt, .order-rejection, .order-message, .task-panel) { background-color: #29343a; }
+.game-screen[data-opaque="true"] :is(.hint-card, .fullscreen-note, .hint-list, .dev-panel-content) { background-color: #172126; }

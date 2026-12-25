@@ -11,6 +11,12 @@ describe('renderProfile', () => {
     expect(renderProfile('?fps=60&size=960x540')).toEqual({ fps: 60, width: 960, height: 540 });
   });
 
+  it('uses saved FPS unless a valid harness cap overrides it', () => {
+    expect(renderProfile('', 30).fps).toBe(30);
+    expect(renderProfile('?fps=60', 30).fps).toBe(60);
+    expect(renderProfile('?fps=120', 30).fps).toBe(30);
+  });
+
   it('ignores values outside the profiles', () => {
     for (const search of ['?fps=120&size=3840x2160', '?fps=0&size=toString', '?fps=30.5&size=__proto__']) {
       expect(renderProfile(search)).toEqual({ fps: 60, width: 960, height: 540 });

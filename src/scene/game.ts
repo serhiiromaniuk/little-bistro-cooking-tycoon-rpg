@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { graphics } from '../platform/settings';
 import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
@@ -23,6 +24,12 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session)],
   });
+  const override = __HARNESS__ && ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? '');
+  const unsettings = graphics.subscribe(() => {
+    const cap = override ? profile.fps : graphics.get().fps;
+    if (game.loop.fpsLimit !== cap) game.loop.setFPSLimit(cap);
+  });
+  game.events.once(Phaser.Core.Events.DESTROY, unsettings);
   const hold = createLoopHold(game);
   // A long gap pauses inside PRE_STEP: the scene sees it before its update, and that step still draws.
   game.events.on(Phaser.Core.Events.PRE_STEP, () => session.frame(performance.now()));
@@ -49,7 +56,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     let started: { at: string; frame: number } | undefined;
     const details = () => ({
       commit: window.__bistro?.commit ?? 'unknown', renderer: window.__bistro?.renderer ?? null,
-      size: `${profile.width}x${profile.height}`, cap: profile.fps,
+      size: `${profile.width}x${profile.height}`, cap: game.loop.fpsLimit,
       scene: new URLSearchParams(location.search).get('scene') === 'stress' ? 'stress' : 'base',
       userAgent: navigator.userAgent,
       liveObjects: game.scene.getScenes(true).reduce((total, scene) => total + scene.children.length, 0),

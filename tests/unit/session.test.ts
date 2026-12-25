@@ -1024,7 +1024,7 @@ test('the card names the hero and the station, asks for the portrait, and the pa
   expect(card('hero-2', { ...hint, targetId: 'table-1' })).toContain('Віднеси страву гостю');
   expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');
   for (const label of ['Зрозуміло', 'Без підказок']) expect(card('hero-2')).toContain(label);
-  const overlay = renderToStaticMarkup(createElement(PauseOverlay, { resume: () => {}, keepCopy: () => {}, hints: false, setHints: () => {} }));
+  const overlay = renderToStaticMarkup(createElement(PauseOverlay, { settings: { fps: 60, motion: 'system', opaque: false }, setSettings: () => {}, resume: () => {}, keepCopy: () => {}, hints: false, setHints: () => {} }));
   expect(overlay).toContain('Підказки: вимкнено');
   for (const { text } of lessons) expect(overlay).toContain(text);
 });

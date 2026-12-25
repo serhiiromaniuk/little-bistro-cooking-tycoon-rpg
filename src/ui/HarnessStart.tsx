@@ -29,10 +29,12 @@ function readSettings(search: string): Settings {
 
 export function HarnessStart({ slot, play, retryRead, unsaved, restart, copies }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions; restart: () => Promise<void>; copies: Copies }) {
   const [settings, setSettings] = useState(() => readSettings(location.search));
+  const [fpsOverride, setFpsOverride] = useState(() => ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? ''));
   function start(choice: StartChoice) {
     const query = new URLSearchParams(location.search);
     for (const [key, value] of Object.entries(settings)) {
-      if (value) query.set(key, value);
+      if (key === 'fps' && !fpsOverride) query.delete(key);
+      else if (value) query.set(key, value);
       else query.delete(key);
     }
     history.replaceState(null, '', `?${query}`);
@@ -42,7 +44,7 @@ export function HarnessStart({ slot, play, retryRead, unsaved, restart, copies }
     <h1>Маленьке бістро · тест</h1>
     {groups.map(({ key, label, options }) => <div key={key} className="harness-group" role="group" aria-label={label}>
       <span>{label}</span>
-      {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}
+      {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => { if (key === 'fps') setFpsOverride(true); setSettings({ ...settings, [key]: value }); }}>{text}</button>)}
     </div>)}
     {/* A timed run is isolated from the save, so it only ever offers a fresh game. A held, unwritten game comes first. */}
     <StartButtons slot={settings.run && slot !== 'unsaved' ? 'empty' : slot} play={start} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={settings.run ? undefined : copies} />
