@@ -26,7 +26,7 @@ function readSettings(search: string): Settings {
   };
 }
 
-export function HarnessStart({ slot, play }: { slot: SlotStatus; play: (choice: StartChoice) => void }) {
+export function HarnessStart({ slot, play, retryRead }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void }) {
   const [settings, setSettings] = useState(() => readSettings(location.search));
   function start(choice: StartChoice) {
     const query = new URLSearchParams(location.search);
@@ -44,6 +44,6 @@ export function HarnessStart({ slot, play }: { slot: SlotStatus; play: (choice: 
       {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => setSettings({ ...settings, [key]: value })}>{text}</button>)}
     </div>)}
     {/* A timed run is isolated from the save, so it only ever offers a fresh game. */}
-    <StartButtons slot={settings.run ? 'empty' : slot} play={start} />
+    <StartButtons slot={settings.run ? 'empty' : slot} play={start} retryRead={retryRead} />
   </main>;
 }

@@ -19,7 +19,7 @@ import { createSessionCoordinator } from './checkpoints';
 import { createSession, type Session } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
-const store = new SaveDatabase();
+let store = new SaveDatabase();
 const sessions = createSessionCoordinator<Session>();
 
 type Slot = SaveRead | { kind: 'unavailable' };
@@ -105,6 +105,7 @@ export function App() {
   const [slot, setSlot] = useState<Slot>();
   const [game, setGame] = useState<Game>();
   const [minute, setMinute] = useState(0);
+  const [readAttempt, setReadAttempt] = useState(0);
   // Play is offered only once the slot is read, after the previous game's final write.
   useEffect(() => {
     if (screen !== 'title') return;
@@ -114,7 +115,7 @@ export function App() {
       // A failed final write keeps play disabled, so nothing can replace the last saved game.
       .then((read) => { if (!cancelled) setSlot(read); }, () => {});
     return () => { cancelled = true; };
-  }, [screen]);
+  }, [screen, readAttempt]);
   const play = (choice: StartChoice) => {
     // First, while the tap still counts as a user gesture.
     const fullscreen = enterFullscreen();
@@ -136,16 +137,22 @@ export function App() {
     void sessions.leave().catch(() => {});
     dispatch({ type: 'leave' });
   };
-  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' ? 'saved' : 'empty';
+  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' ? 'saved' : slot.kind === 'unavailable' ? 'unavailable' : 'empty';
+  const retryRead = () => {
+    store.close();
+    store = new SaveDatabase();
+    setSlot(undefined);
+    setReadAttempt((attempt) => attempt + 1);
+  };
   // A finished timed run leaves the game, which stops rendering, and shows its report.
   if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Сімейне бістро</p>
         <h1>Little Bistro</h1>
-        <StartButtons slot={status} play={play} />
+        <StartButtons slot={status} play={play} retryRead={retryRead} />
       </div>
     </main>
   );

@@ -261,6 +261,7 @@ Restore: load primary → validate schema + invariants → migrate old versions 
 
 - **Після restore** pause.
 - **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. Timed benchmark runs neither read nor write the slot.
+- **Unavailable on read.** If storage cannot be opened or read, block normal play and offer a retry of the read; do not treat the slot as empty. Isolated timed benchmark runs remain available.
 - **Помилка сховища.** `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export.
 - **Rollback.** При unexpected kill можливий rollback до останньої committed revision; ціль R1/R6 — не більше 2–3 секунд звичайного gameplay за нормальних умов, не абсолютна гарантія ОС.
 - Критичні committed транзакції не дублюються.

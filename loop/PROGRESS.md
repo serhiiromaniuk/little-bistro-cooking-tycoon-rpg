@@ -20,7 +20,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Serialize writes through one writer with one latest pending autosave and immutable snapshots captured at request time. Keep critical commits ordered and acknowledge them only after transaction completion. Files: src/platform/writer.ts, tests/unit/writer.test.ts. Done when: delayed writes prove no overlap, no stale overwrite, and no dropped critical commit. An aborted commit leaves the last durable state intact and retry commits it once.
   - [x] [worker] Connect the writer to src/app/session.ts and a new src/app/checkpoints.ts. Track dirty state, request a checkpoint every 20 active ticks and on each new pause reason or leave, and drain before another session starts. Files: these paths, tests/unit/checkpoints.test.ts. Done when: injected frames prove exact autosave boundaries, no writes from idle frames, pause saves between intervals, and a delayed leave cannot race a new session.
   - [x] [worker] Wire the single slot to the title and game. Files: src/app/App.tsx, src/app/session.ts, src/ui/HarnessStart.tsx, tests/e2e/{clock,lifecycle}.spec.ts. Load before enabling play, keep «Грати» for an empty slot, offer «Продовжити» or confirmed «Нова гра» for a save, and restore the HUD minute and state paused with reason restored. Keep timed benchmark runs isolated and make repeated visits in the lifecycle test choose a new game explicitly. Done when: both browsers reload an active tick, hold it until a real resume tap, and preserve the save when a new game is declined.
-  - [ ] [worker] Handle unavailable storage, failed writes, corrupt slots and stale revisions in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume on write failure until retry succeeds, show «Не вдалося зберегти» with JSON export, offer reload/export on conflict and explicit restart for unreadable saves. Done when: quota fault, two tabs and both-invalid fixtures prove no silent overwrite or reset, and retry preserves the frozen state.
+  - [x] [worker] Handle unavailable storage on title read in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Block normal play, show an error and retry the read. Done when: an unavailable database cannot be mistaken for an empty slot and retry restores an existing save.
+  - [ ] [worker] Handle failed writes in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume until retry succeeds, show «Не вдалося зберегти» with JSON export. Done when: quota fault proves no silent overwrite and retry preserves the frozen state, including a failed final write.
+  - [ ] [worker] Handle corrupt slots and stale revisions in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Offer reload/export on conflict and explicit restart for unreadable saves. Done when: two tabs and both-invalid fixtures prove no silent overwrite or reset.
   - [ ] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
 - [ ] T07 Isometric projection
   - [ ] [worker] Build a cached four-neighbor BFS over free cells of startLayout with stable tie order and a reachable anchor on the actor's side of the pass. Files: src/core/paths.ts, tests/unit/paths.test.ts. Done when: both zones reach their anchors, paths avoid every footprint, equal routes repeat, and disconnected targets fail cleanly.
@@ -80,9 +82,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- `App.tsx` owns the one `SaveDatabase` and session coordinator. The title reads the slot after `sessions.leave()`; `slot === undefined` disables play.
-- `createSession(onMinute, { state, writer, restored })`: only `restored: true` starts paused (reason `restored`).
-- Corrupt, unsupported or unavailable slots currently show «Грати» and play without a writer, with no message: the next slice adds the error UI.
-- A failed final write leaves the title's play disabled and the coordinator rejecting until reload, also with no message yet.
-- Timed harness runs get no state and no writer. E2E: a second visit uses `startNewGame(page)` from `tests/e2e/fixtures.ts`.
+- Unavailable title reads block normal play and can be retried; timed harness runs remain isolated.
+- Corrupt and unsupported slots still offer unsaved play; the remaining recovery slice must address this.
+- Failed writes and failed final writes still lack recovery UI; the next slice handles those.
+- `App.tsx` owns the database and session coordinator; `createSession` accepts a writer and restored state.
 - Renderer remains provisional; phone checks and postponed sound are listed above.
