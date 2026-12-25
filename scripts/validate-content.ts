@@ -15,6 +15,7 @@ import { districtEvents, MAX_DEMAND_PERCENT, MIN_DEMAND_PERCENT, QUIET_WEATHER, 
 import { demandPercent } from '../src/core/district.ts';
 import { suppliers } from '../src/content/suppliers.ts';
 import { faults } from '../src/content/breakdowns.ts';
+import { substitutes, type Substitute } from '../src/content/substitutes.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -280,6 +281,19 @@ export function validateRelease(skillList: readonly { id: string }[], itemList: 
   return errors;
 }
 
+/** Substitutions must name distinct known ingredients and have a meaningful cost. */
+export function validateSubstitutes(list: readonly Substitute[]): string[] {
+  const errors: string[] = [];
+  const pairs = new Set<string>();
+  for (const { ingredient, replacement, loss, note } of list) {
+    const key = `${ingredient}:${replacement}`;
+    if (pairs.has(key) || ingredient === replacement || !ingredients.some(item => item.id === ingredient) || !ingredients.some(item => item.id === replacement)) errors.push(`${key}: invalid or duplicate substitution`);
+    if (!Number.isSafeInteger(loss) || loss < 1 || !note.trim()) errors.push(`${key}: invalid loss or note`);
+    pairs.add(key);
+  }
+  return errors;
+}
+
 /** Every text of the content that the player reads, by what it belongs to. */
 export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
   return [
@@ -297,6 +311,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...suppliers.flatMap(({ id, name, about }): [string, string][] => [[id, name], [id, about]]),
     ...faults.flatMap(({ id, headline, forecast, standIn, slowText }): [string, string][] =>
       [headline, forecast, standIn?.text, slowText].flatMap((text): [string, string][] => text === undefined ? [] : [[id, text]])),
+    ...substitutes.map(({ ingredient, note }): [string, string] => [ingredient, note]),
     ...masteryStages.map(({ name }): [string, string] => ['mastery', name]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
@@ -311,7 +326,7 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
+  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
