@@ -15,10 +15,13 @@ import { findExplanation, findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
 import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest } from '../core/guests.ts';
 import { dishes, findDish, type Dish, type WareKind } from '../content/dishes.ts';
-import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
+import { STOVE_SLOTS, type Cell } from '../content/layout.ts';
+import { findProject } from '../content/projects.ts';
+import { findEntry, isTable, roomOf } from '../core/room.ts';
+import type { Works } from '../core/works.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
-import { paths, TICKS_PER_CELL } from '../core/movement.ts';
+import { TICKS_PER_CELL } from '../core/movement.ts';
 import { breakLeftTicks, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
@@ -28,7 +31,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 55;
+export const SCHEMA_VERSION = 56;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -53,8 +56,10 @@ export function createSnapshot(state: GameState, saveRevision: number, savedAt =
 /** Longest each phase lasts in ticks (TR §3.2); 18,000 is a 15 hour shift. Evening and night never tick. */
 const maxPhaseTicks: Record<Phase, number> = { morning: 600, service: 18_000, closing: 600, evening: 0, night: 0 };
 const heroIds: readonly HeroId[] = ['hero-1', 'hero-2'];
+/** The layout the saved projects make, and its routes. */
+type Room = ReturnType<typeof roomOf>;
 /** A route visits no cell twice, apart from the begun step it may have to come back over. */
-const maxPathLength = startLayout.size.w * startLayout.size.h + 1;
+const maxPathLength = ({ layout }: Room) => layout.size.w * layout.size.h + 1;
 
 /** An object with exactly these fields. An unknown field means the data is damaged. */
 function isRecord<K extends string>(value: unknown, keys: readonly K[]): value is Record<K, unknown> {
@@ -84,35 +89,36 @@ function isIsoDate(value: unknown): value is string {
   return !Number.isNaN(time) && new Date(time).toISOString() === value;
 }
 
-function readCell(value: unknown): Cell | null {
+function readCell(value: unknown, { paths }: Room): Cell | null {
   if (!isRecord(value, ['x', 'y'])) return null;
   const { x, y } = value;
   return isInteger(x, 0) && isInteger(y, 0) && paths.isFree({ x, y }) ? { x, y } : null;
 }
 
 /** A walk from `from`: single steps over free cells that end where the reserved target is used. */
-function readWalk(value: unknown, from: Cell): Walk | null {
+function readWalk(value: unknown, from: Cell, room: Room): Walk | null {
   if (!isRecord(value, ['targetId', 'path', 'stepTicks'])) return null;
   const { targetId, stepTicks } = value;
   if (!isInteger(stepTicks, 0, TICKS_PER_CELL - 1)) return null;
-  if (!Array.isArray(value.path) || value.path.length < 1 || value.path.length > maxPathLength) return null;
+  if (!Array.isArray(value.path) || value.path.length < 1 || value.path.length > maxPathLength(room)) return null;
   const path: Cell[] = [];
   for (const item of value.path) {
-    const cell = readCell(item);
+    const cell = readCell(item, room);
     const previous = path.at(-1) ?? from;
     if (!cell || Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1) return null;
     path.push(cell);
   }
   // A cancelled walk only finishes the step it had begun.
   if (targetId === null) return path.length === 1 && stepTicks > 0 ? { targetId, path, stepTicks } : null;
-  const entry = startLayout.entries.find(({ id }) => id === targetId);
+  const entry = room.layout.entries.find(({ id }) => id === targetId);
   const end = path.at(-1)!;
   if (!entry?.anchors.some(({ x, y }) => x === end.x && y === end.y)) return null;
   return { targetId: entry.id, path, stepTicks };
 }
 
+/** Where the entry is used; a cell of a room not built is refused when it is read. */
 const isAnchor = (entryId: string, { x, y }: Cell) =>
-  startLayout.entries.find(({ id }) => id === entryId)?.anchors.some((anchor) => anchor.x === x && anchor.y === y) ?? false;
+  findEntry(entryId)?.anchors.some((anchor) => anchor.x === x && anchor.y === y) ?? false;
 
 /** A dish can be assembled from nothing, or the food in hands assembled further or plated. */
 function isAssembly(dishId: unknown, carrying: Food | null): dishId is string {
@@ -184,12 +190,12 @@ function readFood(value: unknown, tick: number): Food | null {
   return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }), ...(prepared && { fromPrep: true as const }) };
 }
 
-function readHero(value: unknown, tick: number, owned: readonly string[]): CharacterState | null {
+function readHero(value: unknown, tick: number, owned: readonly string[], room: Room): CharacterState | null {
   const queues = typeof value === 'object' && value !== null && Object.hasOwn(value, 'queued');
   if (!isRecord(value, ['id', 'cell', 'walk', 'task', 'carrying', ...(queues ? ['queued'] as const : [])]) || !isHeroId(value.id)) return null;
-  const cell = readCell(value.cell);
+  const cell = readCell(value.cell, room);
   if (!cell) return null;
-  const walk = value.walk === null ? null : readWalk(value.walk, cell);
+  const walk = value.walk === null ? null : readWalk(value.walk, cell, room);
   if (value.walk !== null && !walk) return null;
   let carrying: Food | null = null;
   if (value.carrying !== null) {
@@ -205,10 +211,10 @@ function readHero(value: unknown, tick: number, owned: readonly string[]): Chara
   return queued && { id: value.id, cell, walk, task, carrying, queued };
 }
 
-function readHeroes(value: unknown, tick: number, owned: readonly string[]): CharacterState[] | null {
+function readHeroes(value: unknown, tick: number, owned: readonly string[], room: Room): CharacterState[] | null {
   if (!Array.isArray(value) || value.length !== heroIds.length) return null;
   // Array.from visits the holes of a sparse array, which then fail like any other bad entry.
-  const heroes = Array.from(value, (item) => readHero(item, tick, owned)).filter((hero) => hero !== null);
+  const heroes = Array.from(value, (item) => readHero(item, tick, owned, room)).filter((hero) => hero !== null);
   // Two heroes that include both IDs cannot hold a duplicate.
   return heroIds.every((id) => heroes.some((hero) => hero.id === id)) ? heroes : null;
 }
@@ -217,7 +223,7 @@ function readHeroes(value: unknown, tick: number, owned: readonly string[]): Cha
 function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boolean {
   const targets = holders.flatMap(({ walk, task }) =>
     [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
-  const exclusive = targets.filter(target => !Object.hasOwn(startLayout.guestCells.seats, target));
+  const exclusive = targets.filter(target => !isTable(target));
   // Two may walk to a table, but only one of them clears it. A waiter's errand is only a walk:
   // he looks again on arrival, so Міра may be warning the same guest.
   const tasked = holders.flatMap(({ task }) => task && task.operationId !== 'order' && task.operationId !== 'deliver' ? [task.targetId] : []);
@@ -266,11 +272,11 @@ function readCookTask(value: unknown, cell: Cell, walk: Walk | null, carrying: F
  * A worker stands, is on the way to his task, or at work on it. He has a task only on a shift that
  * is running, and only a cook has his hands full, and only then.
  */
-function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState | null {
+function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly string[], room: Room): WorkerState | null {
   if (!isRecord(value, ['id', 'works', 'xp', 'level', 'jobs', 'cell', 'walk', 'task', 'carrying'])) return null;
   const { id, works } = value;
   const worker = typeof id === 'string' ? findWorker(id) : undefined;
-  const cell = readCell(value.cell);
+  const cell = readCell(value.cell, room);
   if (!worker || typeof works !== 'boolean' || !cell) return null;
   if (!isInteger(value.xp, 0) || !Array.isArray(value.jobs) || value.jobs.length !== worker.jobs.length || new Set(value.jobs).size !== worker.jobs.length || value.jobs.some(job => !worker.jobs.includes(job))) return null;
   const xp = value.xp, level = value.level, jobs = value.jobs as WorkerJob[];
@@ -286,14 +292,14 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   if (!inKitchen(cell)) return null;
   if (value.task === null) return value.walk === null ? { id: worker.id, works, xp, level, jobs, cell, walk: null, task: null, carrying } : null;
   if (!shift) return null;
-  const walk = value.walk === null ? null : readWalk(value.walk, cell);
+  const walk = value.walk === null ? null : readWalk(value.walk, cell, room);
   if ((value.walk !== null && !walk) || (walk && !walk.path.every(inKitchen))) return null;
   if (worker.jobs.includes('order')) {
     if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
     const { operationId, targetId, stage, progress } = value.task;
     if (typeof targetId !== 'string' || stage !== 'walking' || progress !== 0 || walk?.targetId !== targetId) return null;
-    if (operationId === 'order' ? carrying !== null || !Object.hasOwn(startLayout.guestCells.seats, targetId)
-      : operationId === 'deliver' ? !carrying || !Object.hasOwn(startLayout.guestCells.seats, targetId)
+    if (operationId === 'order' ? carrying !== null || !Object.hasOwn(room.layout.guestCells.seats, targetId)
+      : operationId === 'deliver' ? !carrying || !Object.hasOwn(room.layout.guestCells.seats, targetId)
       : operationId === 'pickup' ? carrying !== null || targetId !== 'pass'
       : operationId === 'return' ? !carrying || targetId !== 'pass' : true) return null;
     return { id: worker.id, works, xp, level, jobs, cell, walk, task: { operationId: operationId as WorkerOperation, targetId, stage, progress }, carrying };
@@ -318,9 +324,9 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   return { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying };
 }
 
-function readStaff(value: unknown, phase: Phase, tick: number, owned: readonly string[]): WorkerState[] | null {
+function readStaff(value: unknown, phase: Phase, tick: number, owned: readonly string[], room: Room): WorkerState[] | null {
   if (!Array.isArray(value)) return null;
-  const staff = Array.from(value, item => readWorker(item, phase, tick, owned)).filter(worker => worker !== null);
+  const staff = Array.from(value, item => readWorker(item, phase, tick, owned, room)).filter(worker => worker !== null);
   return staff.length === value.length && new Set(staff.map(({ id }) => id)).size === staff.length ? staff : null;
 }
 
@@ -402,7 +408,7 @@ const seatedPhases: Record<GuestPhase, boolean> = {
 /** A guest in one of these has exactly one order; no other guest has any. */
 const hasOrder = (phase: GuestPhase) => phase === 'waiting-food' || phase === 'eating' || phase === 'to-desk' || phase === 'paying';
 
-function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
+function readGuests(value: unknown, day: number, tick: number, room: Room): Guest[] | null {
   if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
   const keys = ['id', 'tick', 'type', 'budgetMinor', 'returnsDishes', 'patience', 'phase', 'tableId', 'cell', 'path', 'stepTicks', 'sinceTick', 'quality', 'ware', 'substituted', 'greeted', 'warned'] as const;
   const guests: Guest[] = [];
@@ -413,13 +419,13 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
     const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day,
       // A greeting, chairs and a warning raise it above the type's own.
       30 * PATIENCE_CAP);
-    const cell = readCell(item.cell);
-    if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength) return null;
+    const cell = readCell(item.cell, room);
+    if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength(room)) return null;
     if (typeof item.phase !== 'string' || !Object.hasOwn(seatedPhases, item.phase)) return null;
     const phase = item.phase as GuestPhase;
     const seated = seatedPhases[phase];
     const tableId = item.tableId;
-    if (seated ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null) return null;
+    if (seated ? typeof tableId !== 'string' || !Object.hasOwn(room.layout.guestCells.seats, tableId) : tableId !== null) return null;
     // A meal that is over has already ended.
     const duration = mealTicks(arrival.type);
     const sinceTick = item.sinceTick;
@@ -433,19 +439,19 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
     if (ware !== null && ware !== 'plate' && ware !== 'cup') return null;
     const path: Cell[] = [];
     for (const part of item.path) {
-      const next = readCell(part), prev = path.at(-1) ?? cell;
+      const next = readCell(part, room), prev = path.at(-1) ?? cell;
       if (!next || Math.abs(next.x - prev.x) + Math.abs(next.y - prev.y) !== 1) return null;
       path.push(next);
     }
     const still = phase === 'ordering' || phase === 'waiting-food' || phase === 'eating' || phase === 'paying';
     if ((!path.length && item.stepTicks !== 0) || (still && path.length)) return null;
-    const { seats, desk, door } = startLayout.guestCells;
+    const { seats, desk, door } = room.layout.guestCells;
     const target = seated ? seats[tableId as string] : phase === 'to-desk' || phase === 'paying' ? desk : phase === 'leaving' ? door : null;
     const end = path.at(-1) ?? cell;
     if (target && (target.x !== end.x || target.y !== end.y)) return null;
     guests.push({ ...arrival, substituted, greeted, warned, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
-  return guests.filter(g => g.phase === 'queue').length <= startLayout.guestCells.queue.length ? guests : null;
+  return guests.filter(g => g.phase === 'queue').length <= room.layout.guestCells.queue.length ? guests : null;
 }
 
 function readBatches(value: unknown, day: number): Batch[] | null {
@@ -495,18 +501,25 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
   if (!isInteger(tick, 0) || !isInteger(day, 1)) return null;
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
+  // The finished projects make the room that everything else is judged in.
+  const { built } = value;
+  if (!Array.isArray(built) || new Set(built).size !== built.length
+    || !built.every(id => typeof id === 'string' && findProject(id) && day >= findProject(id)!.days + 2)) return null;
+  const works = value.works === null ? null : readWorks(value.works, built, day, phase);
+  if (value.works !== null && !works) return null;
+  const room = roomOf({ built });
   // The knife changes how far a chop can have got; the list itself is checked further down.
-  const heroes = readHeroes(characters, tick, Array.isArray(value.items) ? value.items : []);
+  const heroes = readHeroes(characters, tick, Array.isArray(value.items) ? value.items : [], room);
   if (!heroes || !isHeroId(activeCharacterId) || !heroes.every(hero => atHome(hero) && !holdsKitchenWork(hero))) return null;
   // Only the hero in front of the player works by hand.
   if (heroes.some(({ id, task }) => task?.mode === 'manual' && (id !== activeCharacterId || view !== 'focus'))) return null;
-  const staff = readStaff(value.staff, phase, tick, Array.isArray(value.items) ? value.items : []);
+  const staff = readStaff(value.staff, phase, tick, Array.isArray(value.items) ? value.items : [], room);
   if (!staff || !oneOwnerEach([...heroes, ...staff])) return null;
   const stations = readStations(value.stations, tick);
   if (!stations) return null;
@@ -514,7 +527,7 @@ function readState(value: unknown): GameState | null {
   // Only plated food goes on the pass.
   if (!pass || !pass.every(food => food !== null && nextStep(food) === null) || !isInteger(cashMinor, 0)) return null;
   const wares = readWares(value.wares);
-  const tableWares = readTableWares(value.tableWares);
+  const tableWares = readTableWares(value.tableWares, room);
   const batches = readBatches(value.batches, day);
   const preps = readPreps(value.preps, day);
   if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
@@ -540,6 +553,8 @@ function readState(value: unknown): GameState | null {
     wroteOff: value.wroteOff,
     wares,
     dishwasher: null,
+    works,
+    built: [...built] as string[],
     tableWares,
     arrivals: [],
     seatingStopped: false,
@@ -652,11 +667,11 @@ function readState(value: unknown): GameState | null {
     state.dishwasher = { plate: batch.plate, cup: batch.cup, remaining: batch.remaining };
   }
   // Only what is in the room holds a pan or is walked to.
-  if (STOVE_SLOTS.some(slot => !isInstalled(state.items, slot) && (state.stations[slot] || state.characters.some(({ walk }) => walk?.targetId === slot)))) return null;
+  if (STOVE_SLOTS.some(slot => !isInstalled(state, slot) && (state.stations[slot] || state.characters.some(({ walk }) => walk?.targetId === slot)))) return null;
   if (!Array.isArray(value.stopList) || value.stopList.some(id => typeof id !== 'string' || !state.menu.includes(id)) || new Set(value.stopList).size !== value.stopList.length) return null;
   state.stopList = [...value.stopList];
   const arrivals = readArrivals(value.arrivals, day, tick);
-  const guests = readGuests(value.guests, day, tick);
+  const guests = readGuests(value.guests, day, tick, room);
   if (!arrivals || !guests) return null;
   const ids = [...arrivals, ...guests].map(item => item.id);
   const tables = guests.flatMap(guest => guest.tableId ? [guest.tableId] : []);
@@ -674,7 +689,8 @@ function readState(value: unknown): GameState | null {
   if (!growth || !story) return null;
   state.growth = growth;
   state.story = story;
-  if (!Array.isArray(value.orders) || value.orders.length > 8) return null;
+  // Each order is a guest's, so there are never more of them than guests.
+  if (!Array.isArray(value.orders) || value.orders.length > state.guests.length) return null;
   for (const item of value.orders) {
     const tipped = typeof item === 'object' && item !== null && Object.hasOwn(item, 'tipMinor');
     if (!isRecord(item, ['id', 'guestId', 'dishId', 'priceMinor', ...(tipped ? ['tipMinor'] as const : [])]) || typeof item.id !== 'string' ||
@@ -690,7 +706,8 @@ function readState(value: unknown): GameState | null {
   if (state.characters.some(({ task }) => task?.guestId !== undefined && !(state.skills.includes('D04')
     && state.guests.some(g => g.id === task.guestId && g.tableId === task.targetId && canWarn(g))))) return null;
   if (state.characters.some(({ id, queued }) => queued && !(state.skills.includes(queueRules[id].skill)
-    && queueRules[id].work.includes(queued.operationId) && (queued.operationId !== 'board' || state.items.includes('chalkboard'))))) return null;
+    && queueRules[id].work.includes(queued.operationId) && (queued.operationId !== 'board' || state.items.includes('chalkboard'))
+    && (queued.operationId !== 'clear' || Object.hasOwn(state.tableWares, queued.targetId))))) return null;
   const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
   if (!ledger) return null;
   state.ledger = ledger;
@@ -710,6 +727,19 @@ function readState(value: unknown): GameState | null {
   // Free supplies are gone by the evening, and until then their two dishes stay on the menu.
   if (holdsSupplies(state.batches) && (phase === 'evening' || EMERGENCY_DISHES.some(id => !state.menu.includes(id)))) return null;
   return waresAddUp(state) && cooksAddUp(state) ? state : null;
+}
+
+/** A project that is bought and not open yet, with as many days counted as have closed since. */
+function readWorks(value: unknown, built: readonly unknown[], day: number, phase: Phase): Works | null {
+  if (!isRecord(value, ['projectId', 'daysLeft'])) return null;
+  const { projectId, daysLeft } = value;
+  const project = typeof projectId === 'string' ? findProject(projectId) : undefined;
+  if (!project || built.includes(project.id) || !isInteger(daysLeft, 0, project.days)) return null;
+  // Bought on a night, so the first day it counts is the one after; the last one is opened in the morning.
+  const counted = project.days - daysLeft;
+  const closed = phase === 'evening' || phase === 'night';
+  if (day < counted + (closed ? 1 : 2) || (phase === 'evening' && !counted) || (!daysLeft && !closed)) return null;
+  return { projectId: project.id, daysLeft };
 }
 
 /** Owed in part with no last day, or paid off on a day that payments can have reached. */
@@ -868,10 +898,10 @@ function readWares(value: unknown): GameState['wares'] | null {
   return wares;
 }
 
-function readTableWares(value: unknown): GameState['tableWares'] | null {
-  const tables = Object.keys(startLayout.guestCells.seats);
+function readTableWares(value: unknown, { layout }: Room): GameState['tableWares'] | null {
+  const tables = Object.keys(layout.guestCells.seats);
   if (!isRecord(value, tables)) return null;
-  const tableWares = createGameState(0).tableWares;
+  const tableWares: GameState['tableWares'] = {};
   for (const tableId of tables) {
     const ware = value[tableId];
     if (ware !== null && ware !== 'plate' && ware !== 'cup') return null;

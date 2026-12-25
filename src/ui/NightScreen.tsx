@@ -19,7 +19,7 @@ import { ShiftTab } from './ShiftTab';
 import { UpdateNote } from './UpdateNote';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 

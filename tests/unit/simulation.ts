@@ -5,6 +5,7 @@ import { guestTypes } from '../../src/content/guests';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
 import { findSkill } from '../../src/content/skills';
+import { findProject } from '../../src/content/projects';
 import { findWorker } from '../../src/content/staff';
 import { BOOK_DAYS, factIds } from '../../src/core/book';
 import { step, type StepEvent } from '../../src/core/clock';
@@ -20,7 +21,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Both players decide once per interval and leave all work passive. They differ in what they buy. */
 export interface Strategy {
-  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff';
+  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall';
   /** Learned in this order, each as soon as its owner has the SP. */
   skills: readonly string[];
   /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
@@ -32,6 +33,8 @@ export interface Strategy {
   /** Cuts ahead every morning what the last days' orders ask for, up to two portions of a dish. */
   preps?: boolean;
   allStaff?: boolean;
+  /** Builds it as soon as the till keeps the reserve on top of the price, before more equipment. */
+  project?: string;
 }
 
 export const familyRun: Strategy = {
@@ -57,6 +60,8 @@ export const italianRun: Strategy = {
   ...familyRun, name: 'italian',
   items: ['italian-book', ...familyRun.items],
 };
+
+export const hallRun: Strategy = { ...familyRun, name: 'hall', project: 'larger-hall' };
 
 export const allStaffRun: Strategy = {
   ...hiringRun, name: 'all-staff', allStaff: true, pricePercent: 115,
@@ -102,6 +107,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   let till = state.cashMinor;
   let loan = null as { day: number; owedMinor: number } | null;
   const boughtBooks = new Set<string>();
+  /** The night the works were paid for. */
+  let builtFrom = null as { day: number; upkeepMinor: number; days: number } | null;
 
   const fail = (what: string): never => { throw Error(`${what}: ${strategy.name}, seed ${seed}, day ${state.day}, tick ${state.tick}, ${state.phase}`); };
   const check = (ok: boolean, what: string) => { if (!ok) fail(what); };
@@ -125,6 +132,11 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         xp['hero-1'].earned += event.byStaff ? Math.floor(earned / 2) : earned;
       }
       else if (event.type === 'STOCK_BOUGHT') till -= event.totalMinor;
+      else if (event.type === 'PROJECT_STARTED') {
+        const { priceMinor, upkeepMinor, days } = findProject(event.projectId)!;
+        till -= priceMinor;
+        builtFrom = { day: state.day, upkeepMinor, days };
+      }
       else if (event.type === 'ITEM_BOUGHT') {
         till -= event.priceMinor;
         purchaseDays[event.itemId] = state.day;
@@ -282,6 +294,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         else if (!worker.works && state.cashMinor >= RESERVE_MINOR) send({ type: 'SET_SHIFT', workerId: id, works: true });
       }
     }
+    const project = strategy.project ? findProject(strategy.project)! : null;
+    if (project && !builtFrom && state.cashMinor >= project.priceMinor + RESERVE_MINOR) send({ type: 'START_PROJECT', projectId: project.id });
     const next = strategy.items.map(id => items.find(item => item.id === id)!)
       .find(item => !state.items.includes(item.id) && (!item.requires || state.skills.includes(item.requires)));
     if (next && state.cashMinor >= next.priceMinor + RESERVE_MINOR) send({ type: 'BUY_ITEM', itemId: next.id });
@@ -348,7 +362,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     // The close of the day by the rules: upkeep, then the wage, then the loan.
     const paidToday = paidOrders.size - paidBefore;
     const dayRevenue = till - morning.tillMinor;
-    const upkeepMinor = Math.min(till, 10_000);
+    // The finished rooms cost their own from the first day they are open.
+    const upkeepMinor = Math.min(till, 10_000 + (builtFrom && day > builtFrom.day + builtFrom.days ? builtFrom.upkeepMinor : 0));
     till -= upkeepMinor;
     let wageMinor = 0;
     const expectedWages = onShift.map(id => {

@@ -2,15 +2,11 @@
 // A hero's walk and task are its reservations, so ending them releases the target. Heroes do not
 // block each other.
 import { heroRoles } from '../content/heroes.ts';
-import { isTable } from './orders.ts';
-import { createPaths } from './paths.ts';
+import { isTable, roomOf } from './room.ts';
 import { isInstalled, worksAt, type CharacterState, type GameState, type WorkerState } from './state.ts';
 
 /** TUNE: one cell in 0.3 s. */
 export const TICKS_PER_CELL = 3;
-
-/** Routes over the start layout, the only one so far. */
-export const paths = createPaths();
 
 export type WalkRejection = 'unknown-target' | 'other-hero' | 'target-reserved' | 'already-walking' | 'unreachable';
 
@@ -24,14 +20,14 @@ export function ownerOf(state: GameState, targetId: string): CharacterState | Wo
  * first, so the hero never jumps. Returns whether anything changed, or why nothing did.
  */
 export function orderWalk(state: GameState, character: CharacterState, targetId: string): boolean | WalkRejection {
-  if (!isInstalled(state.items, targetId)) return 'unknown-target';
+  if (!isInstalled(state, targetId)) return 'unknown-target';
   if (!worksAt(character.id, targetId)) return 'other-hero';
   const owner = ownerOf(state, targetId);
   if (owner && owner !== character && !isTable(targetId)) return 'target-reserved';
   // A hero who owns the target without walking there is already at work on it.
   if (owner === character) return character.walk?.targetId === targetId ? 'already-walking' : false;
   const begun = character.walk && character.walk.stepTicks > 0 ? character.walk : null;
-  const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId, heroRoles[character.id].zone);
+  const route = roomOf(state).paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId, heroRoles[character.id].zone);
   if (!route) return 'unreachable';
   const path = begun ? route : route.slice(1);
   // Already standing where the target is used: there is nothing to walk or reserve.

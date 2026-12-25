@@ -10,7 +10,7 @@ import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, su
 import { adviceOf } from '../../src/core/story';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
-import { paths } from '../../src/core/movement';
+import { roomOf } from '../../src/core/room';
 import { HATCH_CELL, type Guest } from '../../src/core/guests';
 import { startLayout, type Cell } from '../../src/content/layout';
 import { ingredients } from '../../src/content/ingredients';
@@ -230,7 +230,7 @@ describe('the first seven shifts', () => {
 
 type GuestPhase = Guest['phase'];
 const { seats, desk, door, queue } = startLayout.guestCells;
-const route = (from: Cell, to: Cell) => paths.findPath(from, to)!.slice(1);
+const route = (from: Cell, to: Cell) => roomOf({ built: [] }).paths.findPath(from, to)!.slice(1);
 const ORDERED: readonly GuestPhase[] = ['waiting-food', 'eating', 'to-desk', 'paying'];
 
 /** A house with one guest in that phase, one tick before the end of service or of closing. */

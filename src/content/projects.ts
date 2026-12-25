@@ -1,4 +1,4 @@
-// Building projects (GDD §3, §10; TR §3.3 «T27 rooms»). Money and times are TUNE. Not in the game yet.
+// Building projects (GDD §3, §10; TR §3.3 «T27 rooms»). Money and times are TUNE.
 // Node runs this file directly for validate:content.
 import { startLayout, type Cell, type Layout, type LayoutEntry, type Size, type ZoneId } from './layout.ts';
 
@@ -44,6 +44,8 @@ export const projects: readonly Project[] = [
     },
   },
 ];
+
+export const findProject = (projectId: string) => projects.find(({ id }) => id === projectId);
 
 /** The start layout with these projects finished. */
 export function layoutWith(finished: readonly Project[]): Layout {

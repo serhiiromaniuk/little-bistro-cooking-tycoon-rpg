@@ -2,7 +2,9 @@ import { dishes } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
-import { cancelWalk, paths, TICKS_PER_CELL } from './movement.ts';
+import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
+import { roomOf } from './room.ts';
+import { finishedProjects } from './works.ts';
 import { demandOffsets } from './demand.ts';
 import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
@@ -51,8 +53,10 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 /** When the guests of a day this long are expected, after Day 1 (TR §3.3 «T16 day»). */
-export function demandPlan({ reputation, menu }: Pick<GameState, 'reputation' | 'menu'>, duration: number): number[] {
-  return demandOffsets(reputation / 100, menu.length, Object.keys(startLayout.guestCells.seats).length, duration);
+export function demandPlan(state: Pick<GameState, 'reputation' | 'menu' | 'built' | 'works'>, duration: number): number[] {
+  // Asked at night, this counts the tables that open in the morning too.
+  const tables = Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
+  return demandOffsets(state.reputation / 100, state.menu.length, tables, duration);
 }
 
 export function planDay(state: GameState): void {
@@ -86,9 +90,9 @@ function scripted(arrival: Arrival): Arrival {
 export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === 'dish-return')!.anchors[0]!;
 
 /** A begun step is finished first, so a guest never jumps. */
-function route(guest: Guest, destination: Cell): void {
+function route(state: GameState, guest: Guest, destination: Cell): void {
   const begun = guest.stepTicks > 0;
-  const found = paths.findPath(begun ? guest.path[0]! : guest.cell, destination)!;
+  const found = roomOf(state).paths.findPath(begun ? guest.path[0]! : guest.cell, destination, 'dining')!;
   guest.path = begun ? found : found.slice(1);
 }
 function walk(guest: Guest): boolean {
@@ -106,7 +110,7 @@ export function leave(state: GameState, guest: Guest, reason: LeaveReason, event
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;
-  route(guest, startLayout.guestCells.door);
+  route(state, guest, roomOf(state).layout.guestCells.door);
   events.push({ type: 'GUEST_LEFT', guestId: guest.id, reason });
 }
 
@@ -144,6 +148,8 @@ export function callOffWarning(state: GameState, guestId: string): void {
 
 export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   const events: (GuestEvent | GrowthEvent)[] = [];
+  const { paths, layout } = roomOf(state);
+  const { door, queue, seats, desk } = layout.guestCells;
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
@@ -158,12 +164,12 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       continue;
     }
     const queued = state.guests.filter(g => g.phase === 'queue').length;
-    if (queued >= startLayout.guestCells.queue.length) {
+    if (queued >= queue.length) {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, substituted: false, greeted: false, warned: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
-    route(guest, startLayout.guestCells.queue[queued]);
+    const guest: Guest = { ...arrival, substituted: false, greeted: false, warned: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...door }, path: [], stepTicks: 0 };
+    route(state, guest, queue[queued]!);
     state.guests.push(guest);
   }
   for (const guest of state.guests) {
@@ -172,15 +178,15 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       guest.patience = Math.max(0, guest.patience - 1);
       if (!guest.patience) { leave(state, guest, 'queue', events); continue; }
       // The line closes up behind whoever sat down or gave up.
-      const spot = startLayout.guestCells.queue[state.guests.filter(g => g.phase === 'queue').indexOf(guest)]!;
+      const spot = queue[state.guests.filter(g => g.phase === 'queue').indexOf(guest)]!;
       const heading = guest.path.at(-1) ?? guest.cell;
-      if (heading.x !== spot.x || heading.y !== spot.y) route(guest, spot);
+      if (heading.x !== spot.x || heading.y !== spot.y) route(state, guest, spot);
       walk(guest);
-      const tableId = Object.keys(startLayout.guestCells.seats).sort().find(id => !state.tableWares[id] && !state.guests.some(g => g.tableId === id));
+      const tableId = Object.keys(seats).sort().find(id => !state.tableWares[id] && !state.guests.some(g => g.tableId === id));
       if (tableId && state.guests.find(g => g.phase === 'queue') === guest) {
         guest.tableId = tableId;
         guest.phase = 'to-table';
-        route(guest, startLayout.guestCells.seats[tableId]);
+        route(state, guest, seats[tableId]!);
       }
     } else if (guest.phase === 'to-table') {
       if (walk(guest)) {
@@ -199,9 +205,8 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       guest.phase = 'to-desk';
       guest.sinceTick = 0;
       guest.tableId = null;
-      const { desk } = startLayout.guestCells;
-      route(guest, guest.ware ? HATCH_CELL : desk);
-      if (guest.ware) guest.path.push(...paths.findPath(HATCH_CELL, desk)!.slice(1));
+      route(state, guest, guest.ware ? HATCH_CELL : desk);
+      if (guest.ware) guest.path.push(...paths.findPath(HATCH_CELL, desk, 'dining')!.slice(1));
     } else if (guest.phase === 'to-desk') {
       const arrived = walk(guest);
       if (guest.ware && guest.cell.x === HATCH_CELL.x && guest.cell.y === HATCH_CELL.y) {

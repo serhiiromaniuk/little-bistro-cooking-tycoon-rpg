@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { startLayout, type Cell } from '../../src/content/layout';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command, type CommandResult } from '../../src/core/commands';
-import { paths, TICKS_PER_CELL } from '../../src/core/movement';
+import { TICKS_PER_CELL } from '../../src/core/movement';
+import { roomOf } from '../../src/core/room';
 import { addPauseReason, createPauseController } from '../../src/core/pause';
 import { createGameState, inHomeZone, worksAt, type GameState, type HeroId, type Phase } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -39,7 +40,7 @@ describe('tick-based walks', () => {
       { id: 'hero-1', cell: at(2, 3), walk: null, task: null, carrying: null },
       { id: 'hero-2', cell: at(9, 3), walk: null, task: null, carrying: null },
     ]);
-    for (const { cell } of state.characters) expect(paths.isFree(cell)).toBe(true);
+    for (const { cell } of state.characters) expect(roomOf(state).paths.isFree(cell)).toBe(true);
   });
 
   it('reaches one cell every few ticks and releases the target on arrival', () => {

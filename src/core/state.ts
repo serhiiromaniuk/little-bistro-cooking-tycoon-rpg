@@ -13,6 +13,8 @@ import { startStory, type Story } from './story.ts';
 import { dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
+import { findEntry, roomOf, wholeRoom } from './room.ts';
+import type { Works } from './works.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
 
@@ -165,6 +167,10 @@ export interface GameState {
   preps: Prep[];
   /** Whether anything bought was ever written off, which opens F07 for good. */
   wroteOff: boolean;
+  /** The building project that is bought and not open yet (T27). */
+  works: Works | null;
+  /** The projects whose rooms are open, which `roomOf` adds to the layout. */
+  built: string[];
   /** The dirty dish left on each table, or null for a clean table. */
   tableWares: Record<string, WareKind | null>;
   arrivals: Arrival[];
@@ -243,6 +249,8 @@ export function createGameState(seed: number): GameState {
     preps: [],
     wroteOff: false,
     dishwasher: null,
+    works: null,
+    built: [],
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],
@@ -275,7 +283,7 @@ export function createGameState(seed: number): GameState {
 }
 
 const within = ({ x, y }: Cell, zone: ZoneId) => {
-  const { x: left, y: top, w, h } = startLayout.zones[zone];
+  const { x: left, y: top, w, h } = wholeRoom.zones[zone];
   return x >= left && x < left + w && y >= top && y < top + h;
 };
 
@@ -286,19 +294,20 @@ export function inHomeZone(heroId: HeroId, cell: Cell): boolean {
 }
 
 /** Whether this layout entry is in the room: some are only there once their equipment is bought. */
-export function isInstalled(items: readonly string[], targetId: string): boolean {
-  const entry = startLayout.entries.find(({ id }) => id === targetId);
-  return !!entry && (!entry.item || items.includes(entry.item));
+export function isInstalled(state: Pick<GameState, 'items' | 'built'>, targetId: string): boolean {
+  const entry = roomOf(state).layout.entries.find(({ id }) => id === targetId);
+  return !!entry && (!entry.item || state.items.includes(entry.item));
 }
 
 /** The stoves in the room. */
 export function stoveSlots(items: readonly string[]): StoveSlot[] {
-  return STOVE_SLOTS.filter(slot => isInstalled(items, slot));
+  // The burners are in the start room; no project adds one.
+  return STOVE_SLOTS.filter(slot => isInstalled({ items: [...items], built: [] }, slot));
 }
 
 /** Whether work at this layout entry is this hero's (TR §3.3 «T19 roles»). An unknown target is nobody's to refuse. */
 export function worksAt(heroId: HeroId, targetId: string): boolean {
-  const entry = startLayout.entries.find(({ id }) => id === targetId);
+  const entry = findEntry(targetId);
   return !entry || targetId === SHARED_ENTRY_ID || entry.zone === heroRoles[heroId].zone;
 }
 

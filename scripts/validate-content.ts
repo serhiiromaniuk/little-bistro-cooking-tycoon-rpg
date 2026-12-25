@@ -326,7 +326,7 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
+  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

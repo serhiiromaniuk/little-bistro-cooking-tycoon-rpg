@@ -1,5 +1,9 @@
 // Work done by hand or passively at a station (TR §3.3, T11). All numbers are TUNE.
-// Node runs this file directly for validate:content, so keep it free of runtime imports.
+// Node runs this file directly for validate:content, so runtime imports keep their extensions.
+import { layoutWith, projects } from './projects.ts';
+
+/** Every table the room can have; one that is not there yet is never dirty and seats nobody. */
+const tables: readonly string[] = Object.keys(layoutWith(projects).guestCells.seats);
 
 export interface Operation {
   id: string;
@@ -25,11 +29,11 @@ export const operations: readonly Operation[] = [
   { id: 'wash', name: 'Миття посуду', verb: 'Миє посуд', prompt: 'Торкайся, щоб мити', stationIds: ['sink'], work: 180, passiveRate: 3, boostRate: 9, boostTicks: 5 },
   { id: 'mix', name: 'Перемішування', verb: 'Перемішує', prompt: 'Торкайся, щоб перемішувати', stationIds: ['counter'], work: 210, passiveRate: 3, boostRate: 7, boostTicks: 6 },
   // Taking the dirty dish off a table (TR §3.3, T14).
-  { id: 'clear', name: 'Прибирання столу', verb: 'Прибирає стіл', prompt: 'Торкайся, щоб прибрати', stationIds: ['table-1', 'table-2'], work: 300, passiveRate: 6, boostRate: 15, boostTicks: 5 },
+  { id: 'clear', name: 'Прибирання столу', verb: 'Прибирає стіл', prompt: 'Торкайся, щоб прибрати', stationIds: tables, work: 300, passiveRate: 6, boostRate: 15, boostTicks: 5 },
   // Assembling a dish and plating it (TR §3.3, T14).
   { id: 'assemble', name: 'Збирання', verb: 'Збирає', prompt: 'Торкайся, щоб збирати', stationIds: ['counter'], work: 210, passiveRate: 3, boostRate: 7, boostTicks: 6 },
   // D04: always this long, and never worked by hand. After `clear`, which is what a tap on a table picks.
-  { id: 'warn', name: 'Попередження', verb: 'Попереджає', prompt: 'Пояснює затримку', stationIds: ['table-1', 'table-2'], work: 20, passiveRate: 1, boostRate: 1, boostTicks: 1 },
+  { id: 'warn', name: 'Попередження', verb: 'Попереджає', prompt: 'Пояснює затримку', stationIds: tables, work: 20, passiveRate: 1, boostRate: 1, boostTicks: 1 },
 ];
 
 export function findOperation(id: string): Operation | undefined {

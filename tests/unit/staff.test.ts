@@ -6,7 +6,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { eveningReport, spendingReport, weekReport } from '../../src/core/day';
 import { closeBooks, post, UPKEEP_MINOR } from '../../src/core/ledger';
-import { paths } from '../../src/core/movement';
+import { roomOf } from '../../src/core/room';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
@@ -76,7 +76,7 @@ describe('hiring', () => {
     expect(hire()).toMatchObject({ accepted: true, events: [{ type: 'WORKER_HIRED', workerId: ID }] });
     expect(hire()).toMatchObject({ accepted: false, reason: 'already-hired' });
     expect(helper(state)).toMatchObject({ id: ID, works: true, task: null, walk: null });
-    expect(paths.isFree(helper(state).cell)).toBe(true);
+    expect(roomOf(state).paths.isFree(helper(state).cell)).toBe(true);
     expect(state.cashMinor).toBe(createGameState(1).cashMinor);
     expect(send(state, { type: 'SET_SHIFT', workerId: ID, works: false })).toMatchObject({ accepted: true, changed: true });
     expect(send(state, { type: 'SET_SHIFT', workerId: ID, works: false })).toMatchObject({ accepted: true, changed: false });

@@ -1,9 +1,9 @@
 import { heroRoles } from '../content/heroes';
-import { startLayout } from '../content/layout';
 import { findExplanation, findLesson } from '../content/story';
+import { findEntry } from '../core/room';
 import type { Hint } from '../core/story';
 
-const stationName = (id: string) => startLayout.entries.find(entry => entry.id === id)!.name.toLowerCase();
+const stationName = (id: string) => findEntry(id)!.name.toLowerCase();
 
 /** One hint at a time, about who goes where, or else what to press. It stops nothing: both buttons only put it away. */
 export function HintCard({ hint, activeHero, skip, turnOff }: { hint: Hint; activeHero: string; skip: (lessonId: string) => void; turnOff: () => void }) {

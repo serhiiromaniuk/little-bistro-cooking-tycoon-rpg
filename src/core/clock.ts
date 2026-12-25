@@ -40,7 +40,7 @@ export function ticksToGameMinutes(ticks: number): number {
 }
 
 /** Display time is tied to the phase, including when service starts early. */
-export function clockMinutes(state: Pick<GameState, 'day' | 'phase' | 'tick' | 'phaseStartTick' | 'earlyCloseTicks' | 'skills' | 'staff' | 'shiftHours'>): number | null {
+export function clockMinutes(state: Pick<GameState, 'day' | 'phase' | 'tick' | 'phaseStartTick' | 'earlyCloseTicks' | 'skills' | 'staff' | 'shiftHours' | 'works'>): number | null {
   const elapsed = ticksToGameMinutes(state.tick - state.phaseStartTick);
   if (state.phase === 'morning') return 8 * 60 + 30 + elapsed;
   if (state.phase === 'service') return 9 * 60 + elapsed;

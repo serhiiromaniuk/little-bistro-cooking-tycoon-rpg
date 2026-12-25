@@ -6,7 +6,8 @@ import { PREP_TIP } from '../content/items.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { dishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
-import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
+import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
+import { isTable } from './room.ts';
 import { firstGuest } from '../content/story.ts';
 import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
@@ -38,8 +39,6 @@ export type OrderEvent =
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
   | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection | PrepRejection };
-
-export function isTable(targetId: string): boolean { return Object.hasOwn(startLayout.guestCells.seats, targetId); }
 
 const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
 
@@ -169,7 +168,7 @@ export function orderTickets(state: GameState): Ticket[] {
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
   if (!worksAt(hero.id, targetId)) return 'other-hero';
   // Nothing to say about what is not in the room: the walk there is refused as unknown.
-  if (!isInstalled(state.items, targetId)) return null;
+  if (!isInstalled(state, targetId)) return null;
   // A cook's stove is his, whether he is on the way to it or watching his pan.
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId !== PASS_ID || !hero.carrying) return null;
@@ -180,7 +179,7 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
 /** What a hero does on arriving at a target, judged at this tick. */
 export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent)[] {
   // Work of the other hero is refused also where arriving does nothing.
-  if (!isInstalled(state.items, targetId) || (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId))) return [];
+  if (!isInstalled(state, targetId) || (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId))) return [];
   const reason = useRejection(state, hero, targetId);
   if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
   if (isStove(targetId)) return useStove(state, hero, targetId);

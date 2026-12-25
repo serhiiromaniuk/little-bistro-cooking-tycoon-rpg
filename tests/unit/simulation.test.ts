@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allStaffRun, familyRun, hiringRun, italianRun, paybackDay, prepRun, simulate } from './simulation';
+import { allStaffRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -61,6 +61,16 @@ describe('long-running player simulations', () => {
     expect(paybackDay(baseline, { ...run, daily: run.daily.slice(0, 4) }, 'italian-book')).toBeNull();
     expect(paybackDay(baseline, { ...run, purchaseDays: {} }, 'italian-book')).toBeNull();
   });
+
+  it('runs 30 days with the larger hall', () => {
+    const { row, state, log } = simulate(1, 30, hallRun);
+    console.table([row]);
+    expect(state.built).toEqual(['larger-hall']);
+    expect(log.some(event => event.type === 'GUEST_SEATED' && Number(event.tableId.slice('table-'.length)) > 2)).toBe(true);
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
+    expect(state.history).toHaveLength(30);
+  }, 30_000);
 
   it('runs 30 days with all four workers', () => {
     const { row, state, log } = simulate(1, 30, allStaffRun);

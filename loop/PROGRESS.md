@@ -50,7 +50,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Make the Italian book worth buying (GDD end, «T26, книга й контейнери»).
   - [x] [hard] Make the containers worth buying (GDD end, «T26, книга й контейнери»).
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
-  - [ ] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep. Everything that reads `startLayout` for tables, seats, queue, zones or routes asks the layout of the state (`layoutWith`) instead: guests, orders, movement, paths, state, snapshot, `stationIds` of table operations, table count in demand. Done when: unit tests start and finish a project over five closings with reloads at each step, count a day once (Q16), refuse a second or unpaid project, and serve a guest at table-6; a 30-day simulation with the hall keeps every invariant.
+  - [x] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep.
   - [ ] [worker] Put the building on screen: a night section «Будівництво» that says price, days, shorter shifts and later upkeep before buying and the progress after; the room, camera framing, tables, signs and tap areas of the finished hall in src/scene (atlas, camera, BistroScene), and a sign of works meanwhile; a short explanation card. Done when: a browser test starts the works, closes the fifth day and serves a guest at a new table in the larger hall, and at 667×320 focus and overview show the whole room with no control covering a table.
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
   - [ ] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast. Show «Районний вісник» in the evening report and at night with tomorrow's weather, news and what they change, and today's headline in the morning. Done when: unit tests show arrivals following a rainy and a fair day, nothing changed before Day 8 but the draw, and a replay after reload; the 30- and 100-day simulations pass; one browser test reads tomorrow's forecast and the same headline next morning.
@@ -88,9 +88,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
+- Hall core: `roomOf(state)` (src/core/room.ts) is the layout and routes; src/core/works.ts has `startProject`, `upkeepOf`, `finishedProjects`. `works.daysLeft === 0` is finished but not open. Save schema 56.
+- No UI starts works yet, and the scene and camera still draw `startLayout`: a built hall would crash `BistroScene.tables`. ShiftTab (hours, upkeep) and StaffTab (upkeep due) ignore works.
+- The hall adds tables but no wares (6 plates, 2 cups); the planner may want them in the project.
 - T26 containers pay back on Days 14 and 19 for seeds 1 and 2. The 20 ₴ tip is earned on delivery within 60 active seconds and collected once at payment.
-- Save schema 55. The family and hiring simulations use the last five days of orders for purchases and prep.
-- The all-staff simulation checks staff coverage, not profitability.
+- The family and hiring simulations use the last five days of orders for purchases and prep. The all-staff one checks staff coverage, not profitability.
 - `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are tested but not wired in.
 - T29 still includes the D12 auto stop-list item.
 - Worker and hero reservations may share a table in the cases covered by `oneOwnerEach` in snapshot.ts.

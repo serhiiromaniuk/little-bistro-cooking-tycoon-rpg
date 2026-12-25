@@ -4,6 +4,7 @@ import { guestTypes } from '../../src/content/guests';
 import { heroRoles } from '../../src/content/heroes';
 import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
+import { layoutWith, projects } from '../../src/content/projects';
 import { operations, type Operation } from '../../src/content/operations';
 
 function withStove(change: Partial<LayoutEntry>): Layout {
@@ -70,7 +71,7 @@ describe('operation validator', () => {
   const chop = operations[0]!;
 
   it('passes the content', () => {
-    expect(validateOperations(operations, startLayout)).toEqual([]);
+    expect(validateOperations(operations, layoutWith(projects))).toEqual([]);
   });
 
   it.each<[string, Partial<Operation>, string]>([

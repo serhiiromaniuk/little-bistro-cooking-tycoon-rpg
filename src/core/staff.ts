@@ -8,7 +8,8 @@ import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import { heatOf } from './heat.ts';
 import { post } from './ledger.ts';
-import { ownerOf, paths } from './movement.ts';
+import { ownerOf } from './movement.ts';
+import { roomOf } from './room.ts';
 import { openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
 import { advanceFood, beginFood, CHOP_ID, cutPortions, heldIngredients, nextStep } from './recipes.ts';
 import { hasIngredients, PREP_PLACES } from './stock.ts';
@@ -123,8 +124,8 @@ const openJob: Record<'clear' | 'wash', (state: GameState) => string | undefined
 };
 
 /** A task that is on its way, or already there when he stands where it is done. False when there is no way. */
-function setOff(worker: WorkerState, move: Move): boolean {
-  const path = paths.pathToEntry(worker.cell, move.targetId, findWorker(worker.id)!.zone)?.slice(1);
+function setOff(state: GameState, worker: WorkerState, move: Move): boolean {
+  const path = roomOf(state).paths.pathToEntry(worker.cell, move.targetId, findWorker(worker.id)!.zone)?.slice(1);
   if (!path) return false;
   worker.walk = path.length ? { targetId: move.targetId, path, stepTicks: 0 } : null;
   worker.task = { ...move, stage: path.length ? 'walking' : 'working', progress: 0 };
@@ -220,7 +221,7 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   for (const job of jobs) {
     if (job === 'cook') {
       const move = cookMove(state, worker);
-      if (move && setOff(worker, move)) return !worker.walk ? cookArrives(state, worker) : [];
+      if (move && setOff(state, worker, move)) return !worker.walk ? cookArrives(state, worker) : [];
     } else if (job === 'deliver') {
       const food = worker.carrying;
       const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
@@ -228,16 +229,16 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
       const owner = ownerOf(state, PASS_ID);
       const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : state.pass.length < PASS_PLACES && (!owner || owner === worker) ? { operationId: 'return', targetId: PASS_ID } : null)
         : state.pass.some(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) && (!owner || owner === worker) ? { operationId: 'pickup', targetId: PASS_ID } : null;
-      if (move && setOff(worker, move)) return !worker.walk ? waiterArrives(state, worker) : [];
+      if (move && setOff(state, worker, move)) return !worker.walk ? waiterArrives(state, worker) : [];
     } else if (job === 'order') {
       const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
-      if (guest?.tableId && setOff(worker, { operationId: 'order', targetId: guest.tableId })) return !worker.walk ? waiterArrives(state, worker) : [];
+      if (guest?.tableId && setOff(state, worker, { operationId: 'order', targetId: guest.tableId })) return !worker.walk ? waiterArrives(state, worker) : [];
     } else if (job === 'chop') {
       const prep = state.assistantPrep;
-      if (prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0 && setOff(worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
+      if (prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0 && setOff(state, worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
     } else {
       const targetId = openJob[job](state);
-      if (targetId && setOff(worker, { operationId: job, targetId })) return [];
+      if (targetId && setOff(state, worker, { operationId: job, targetId })) return [];
     }
   }
   return [];

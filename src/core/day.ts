@@ -11,6 +11,7 @@ import { heroStartCells, type GameState } from './state.ts';
 import { dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
 import { findWorker, type WorkerJob } from '../content/staff.ts';
+import { countWorkDay, openRooms } from './works.ts';
 import type { StaffEvent } from './staff.ts';
 
 export const CLOSING_TICKS = 600;
@@ -325,6 +326,8 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
     worker.task = null;
   }
   events.push(...closeBooks(state));
+  // After the upkeep, so that new rooms cost nothing on the day they are finished.
+  countWorkDay(state);
   if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
   events.push(...day1Gift(state));
   state.reputation = reputationAfter(state.reputation, dayScores(state.reviews, state.earlyCloseTicks !== null));
@@ -350,6 +353,7 @@ export function startNextDay(state: GameState): boolean {
   if (state.phase !== 'night') return false;
   state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
   state.day += 1;
+  openRooms(state);
   trimOrders(state.book, state.day);
   state.ledger = { openingMinor: state.cashMinor, entries: [] };
   state.tally = emptyTally();

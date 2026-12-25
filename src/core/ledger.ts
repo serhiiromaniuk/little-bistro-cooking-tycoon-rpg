@@ -2,6 +2,7 @@ import { ASSEMBLE_ID, isPlated } from './recipes.ts';
 import { STOVE_SLOTS } from '../content/layout.ts';
 import { findWorker } from '../content/staff.ts';
 import { wareOf } from './wares.ts';
+import { upkeepOf } from './works.ts';
 import type { Food, GameState } from './state.ts';
 
 /** What one open day costs (GDD §10, TUNE). */
@@ -122,7 +123,7 @@ export function closeBooks(state: GameState): BooksEvent[] {
   state.pass = [];
   state.batches = state.batches.filter(batch => !batch.emergency);
   const wasteMinor = state.ledger.entries.slice(first).reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const upkeepMinor = Math.min(state.cashMinor, UPKEEP_MINOR);
+  const upkeepMinor = Math.min(state.cashMinor, upkeepOf(state));
   post(state, 'upkeep', upkeepMinor, String(day));
   payWages(state);
   repayLoan(state);
