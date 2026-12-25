@@ -11,9 +11,9 @@ export function StartButtons({ slot, play, retryRead, unsaved, restart }: { slot
   const [confirming, setConfirming] = useState(false);
   if (slot === 'unsaved' && unsaved) return <div className="start-buttons" role="alert"><SaveError {...unsaved} /></div>;
   if (slot === 'corrupt' || slot === 'unsupported-version') return <div className="start-buttons" role="alert">
-    <p>{slot === 'corrupt' ? 'Збереження пошкоджене і його резервна копія нечитабельна.' : 'Ця версія гри не підтримує збереження.'}</p>
+    <p>{slot === 'corrupt' ? 'Збереження пошкоджене і його резервна копія нечитабельна.' : 'Це збереження зі старішої версії гри, і продовжити його не можна. Почніть нову гру.'}</p>
     {confirming ? <>
-      <p>Почати заново? Нечитабельне збереження буде видалено.</p>
+      <p>Почати заново? {slot === 'corrupt' ? 'Нечитабельне' : 'Старе'} збереження буде видалено.</p>
       <button type="button" onClick={() => { setConfirming(false); void restart(); }}>Підтвердити перезапуск</button>
       <button type="button" onClick={() => setConfirming(false)}>Скасувати</button>
     </> : <button type="button" onClick={() => setConfirming(true)}>Почати заново</button>}

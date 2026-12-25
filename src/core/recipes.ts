@@ -12,7 +12,7 @@ import type { CharacterState, Food, GameState, HeroId, TaskState } from './state
 /** The counter's operation: it assembles a dish and plates it. */
 export const ASSEMBLE_ID = 'assemble';
 export const MIX_ID = 'mix';
-/** The board's operation. Without a dish it is the practice chop of older saves. */
+/** The board's operation. Without a dish it is a practice chop that makes no food. */
 export const CHOP_ID = 'chop';
 
 /** TUNE: a tag the guest likes makes a dish this many times as likely. */

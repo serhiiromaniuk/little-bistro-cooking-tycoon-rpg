@@ -300,7 +300,7 @@ describe('the salad', () => {
     expect(count(state)).toEqual([2, 2, 2]);
   });
 
-  it('leaves the practice chop of an old save without food or charge', () => {
+  it('leaves a practice chop without food or charge', () => {
     const { state, hero } = ordered();
     state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'cutting-board')!.anchors[0]! };
     hero().task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };

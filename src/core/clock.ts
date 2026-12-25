@@ -101,7 +101,7 @@ function tick(state: GameState, events: StepEvent[]): void {
 export function step(state: GameState, pause: PauseController, events: StepEvent[] = []): boolean {
   if (isPaused(pause) || !isTimedPhase(state.phase)) return false;
   const first = events.length;
-  // Older saves may stand on a boundary that nothing else would move them past.
+  // A state already standing on a phase boundary ends the phase before time moves.
   advancePhase(state, events);
   if (isTimedPhase(state.phase)) tick(state, events);
   countEvents(state.tally, events.slice(first));

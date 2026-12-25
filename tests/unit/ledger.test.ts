@@ -119,9 +119,6 @@ it('brings a resale into the till, apart from revenue, and saves it', () => {
   expect(state.cashMinor).toBe(state.ledger.openingMinor + 8000);
   expect(daySums(state.ledger)).toMatchObject({ resaleMinor: 8000, revenueMinor: 0 });
   expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
-  const old = createSnapshot(state, 1) as any;
-  delete old.state.soldItems; delete old.state.loan;
-  expect(readSnapshot({ ...old, schemaVersion: 33 })).toEqual({ ok: false, reason: 'corrupt' });
 });
 
 it('moves cash for a loan and its payment, apart from revenue', () => {

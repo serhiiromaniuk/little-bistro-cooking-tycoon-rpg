@@ -2,8 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGameState } from '../../src/core/state';
 import { SaveConflictError, SaveDataError, SaveDatabase } from '../../src/platform/save';
-import { createSnapshot, readSnapshot, SCHEMA_VERSION } from '../../src/platform/snapshot';
-import v1Save from '../fixtures/save-v1.json';
+import { createSnapshot, SCHEMA_VERSION } from '../../src/platform/snapshot';
 
 const name = `save-test-${crypto.randomUUID()}`;
 const connections: SaveDatabase[] = [];
@@ -114,18 +113,20 @@ describe('transactional save slots', () => {
     await expect(first.write(snapshot(1), null)).rejects.toBeInstanceOf(SaveConflictError);
   });
 
-  it('loads a stored v1 save as v2 and keeps it as the backup of the next write', async () => {
+  it('refuses an older version without overwriting it until an explicit restart', async () => {
     const db = connect();
-    await db.slots.put({ slot: 'primary', value: v1Save });
-    const migrated = readSnapshot(v1Save);
-    if (!migrated.ok) throw new Error(migrated.reason);
-    expect(await db.read()).toEqual({ kind: 'saved', source: 'primary', snapshot: migrated.snapshot });
-    // Reading alone rewrites nothing.
-    expect(await slots(db)).toEqual([{ slot: 'primary', value: v1Save }, undefined]);
-
-    const next = { ...migrated.snapshot, saveRevision: v1Save.saveRevision + 1 };
-    await db.write(next, migrated.snapshot);
-    expect(await slots(db)).toEqual([{ slot: 'primary', value: next }, { slot: 'backup', value: migrated.snapshot }]);
+    const older = { ...snapshot(1), schemaVersion: SCHEMA_VERSION - 1 } as unknown as ReturnType<typeof snapshot>;
+    await db.slots.put({ slot: 'primary', value: older });
+    await db.slots.put({ slot: 'backup', value: older });
+    const before = await slots(db);
+    expect(await db.read()).toEqual({ kind: 'unsupported-version' });
+    // Neither a new game's first save nor the old one brought back in may replace it.
+    await expect(db.write(snapshot(1), null)).rejects.toMatchObject({ reason: 'unsupported-version' });
+    await expect(db.write(older, null)).rejects.toMatchObject({ reason: 'unsupported-version' });
+    await expect(db.restartUnreadable(older)).rejects.toMatchObject({ reason: 'unsupported-version' });
+    expect(await slots(db)).toEqual(before);
+    await db.restartUnreadable(snapshot(1));
+    expect(await slots(db)).toEqual([{ slot: 'primary', value: snapshot(1) }, undefined]);
   });
 
   it('rejects malformed snapshots and nonconsecutive revisions', async () => {

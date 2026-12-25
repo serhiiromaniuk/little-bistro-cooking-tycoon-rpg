@@ -100,18 +100,6 @@ async function longGame(day: number) {
   return state;
 }
 
-it('loads a v29 book with the same totals and only the last 30 days of detail', async () => {
-  const state = await longGame(40);
-  const old = JSON.parse(JSON.stringify(createSnapshot(state, 1)));
-  old.schemaVersion = 29;
-  delete old.state.soldItems; delete old.state.loan;
-  delete old.state.book.totals;
-  const loaded = reload(old);
-  expect(loaded.book.totals).toEqual({ student: { dishes: { tea: 20, toast: 20 }, cheap: 20, fast: 13 } });
-  expect(loaded.book.orders).toEqual(state.book.orders.slice(10));
-  expect(reload(createSnapshot(loaded, 2)).book).toEqual(loaded.book);
-});
-
 it('drops the oldest detail on Day 31 and keeps its counts', async () => {
   const { startNextDay } = await import('../../src/core/day');
   const state = await longGame(30);

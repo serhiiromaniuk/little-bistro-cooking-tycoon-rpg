@@ -104,20 +104,6 @@ it('requires F05, then unlocks pancakes once without supplying ingredients', () 
   expect(save.snapshot.state.growth['hero-1'].today).toBe(25);
 });
 
-it('migrates the old price map with the recommended pancake price', () => {
-  const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
-  old.schemaVersion = 23;
-  delete old.state.soldItems; delete old.state.loan;
-  delete old.state.book.orders;
-  delete old.state.book.totals;
-  delete old.state.dishwasher;
-  delete (old.state.stations as any).stove2;
-  delete old.state.prices.pancakes;
-  const loaded = readSnapshot(old);
-  expect(loaded.ok).toBe(true);
-  if (loaded.ok) expect(loaded.snapshot.state.prices.pancakes).toBe(9500);
-});
-
 it('exposes the second stove only after buying it for 800 hryvnias', () => {
   const state = createGameState(1);
   const walk = () => send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' });
@@ -238,17 +224,4 @@ describe('selling equipment back', () => {
     expect(send(again, { type: 'SET_MENU', dishIds: ['pancakes'] }).accepted).toBe(true);
   });
 
-  it('pays no experience for a book bought before the shop took anything back', () => {
-    const s = night();
-    s.items = ['breakfast-book'];
-    const old: any = JSON.parse(JSON.stringify(createSnapshot(s, 1)));
-    old.schemaVersion = 33;
-    delete old.state.soldItems; delete old.state.loan;
-    const result = readSnapshot(old);
-    if (!result.ok) throw Error('save rejected');
-    const migrated = result.snapshot.state;
-    expect(sell(migrated, 'breakfast-book').accepted).toBe(true);
-    expect(buy(migrated, 'breakfast-book').accepted).toBe(true);
-    expect(migrated.growth['hero-1'].today).toBe(0);
-  });
 });

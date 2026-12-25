@@ -173,22 +173,22 @@ for (const kind of ['corrupt', 'unsupported'] as const) {
   test(`both ${kind} slots require an explicit restart`, async ({ page }) => {
     await page.goto('/?renderer=canvas');
     await expect(button(page, 'Грати')).toBeEnabled();
-    await page.evaluate((fixture) => new Promise<void>((resolve, reject) => {
+    await page.evaluate(({ fixture, version }) => new Promise<void>((resolve, reject) => {
       const open = indexedDB.open('little-bistro-save');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const tx = open.result.transaction('slots', 'readwrite');
-        const value = fixture === 'corrupt' ? { broken: true } : { schemaVersion: 999 };
+        const value = fixture === 'corrupt' ? { broken: true } : { schemaVersion: version - 1 };
         tx.objectStore('slots').put({ slot: 'primary', value });
         tx.objectStore('slots').put({ slot: 'backup', value });
         tx.oncomplete = () => { open.result.close(); resolve(); };
         tx.onerror = () => reject(tx.error);
       };
-    }), kind);
+    }), { fixture: kind, version: SCHEMA_VERSION });
     const original = await savedSlots(page);
     await page.reload();
     const error = page.getByRole('alert');
-    await expect(error).toContainText(kind === 'corrupt' ? 'пошкоджене' : 'не підтримує');
+    await expect(error).toContainText(kind === 'corrupt' ? 'пошкоджене' : 'зі старішої версії');
     await expect(button(page, 'Грати')).toHaveCount(0);
     await button(page, 'Почати заново').tap();
     await button(page, 'Скасувати').tap();
