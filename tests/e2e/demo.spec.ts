@@ -1,4 +1,4 @@
-// The R1 demo script (Roadmap §4) played through in one go: chop, switch, cook, hide and reload.
+// The R1 demo script (Roadmap §4) played through in one go on a toast: assemble, switch, cook, hide and reload.
 import type { Page } from '@playwright/test';
 import { expect, heroes, prepareDiningWalk, savedSlots, setHidden, targetPoint, test, startSeeded, ticksLeft, watchArrival } from './fixtures';
 
@@ -6,7 +6,7 @@ const session = (page: Page) => page.evaluate(() => window.__bistro!.session!())
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const pauseDialog = (page: Page) => page.getByRole('dialog', { name: 'Пауза' });
 const pad = (page: Page) => page.locator('.task-pad');
-const chop = async (page: Page) => (await heroes(page))[0]!.task;
+const work = async (page: Page) => (await heroes(page))[0]!.task;
 const completions = (page: Page) => page.evaluate(() => (window as unknown as { completions: number }).completions);
 
 async function tapTarget(page: Page, id: string) {
@@ -21,15 +21,15 @@ async function swipe(page: Page) {
   await page.mouse.down();
   await page.mouse.move(box.x + 70, box.y + box.height / 2, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(async () => (await chop(page))?.boostTicks ?? 0, { intervals: [20] }).toBe(0);
+  await expect.poll(async () => (await work(page))?.boostTicks ?? 0, { intervals: [20] }).toBe(0);
 }
 
-async function finishChop(page: Page) {
+async function finishWork(page: Page) {
   await expect(pad(page)).toBeVisible();
   // The work also goes on by itself, so the pad may leave before a swipe can land.
   await expect.poll(async () => {
-    if (await chop(page)) await swipe(page).catch(async (error) => { if (await chop(page)) throw error; });
-    return chop(page);
+    if (await work(page)) await swipe(page).catch(async (error) => { if (await work(page)) throw error; });
+    return work(page);
   }, { intervals: [20] }).toBeNull();
 }
 
@@ -64,7 +64,7 @@ async function restore(page: Page) {
   return state;
 }
 
-test('the demo script: chop, switch, cook, hide and reload without losing or repeating anything', async ({ page }) => {
+test('the demo script: assemble, switch, cook, hide and reload without losing or repeating anything', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
@@ -81,31 +81,31 @@ test('the demo script: chop, switch, cook, hide and reload without losing or rep
     };
     requestAnimationFrame(watch);
   });
-  await startSeeded(page, true);
+  await startSeeded(page, 'toast');
 
-  // Chop half, switch, send hero 2 on an errand, return and finish.
-  await tapTarget(page, 'cutting-board');
+  // Assemble half, switch, send hero 2 on an errand, return and finish.
+  await tapTarget(page, 'counter');
   await expect(pad(page)).toBeVisible();
-  while ((await chop(page))!.progress < 120) await swipe(page);
-  const half = (await chop(page))!.progress;
-  expect(half).toBeLessThan(200);
+  while ((await work(page))!.progress < 105) await swipe(page);
+  const half = (await work(page))!.progress;
+  expect(half).toBeLessThan(180);
   await button(page, /Герой 2/).tap();
   await expect(page.locator('.task-panel')).toHaveCount(0);
-  expect((await chop(page))!.mode).toBe('passive');
+  expect((await work(page))!.mode).toBe('passive');
   await tapTarget(page, 'cash-desk');
   await expect.poll(async () => (await heroes(page))[1]!.walk?.targetId).toBe('cash-desk');
   await button(page, /Герой 1/).tap();
-  expect((await chop(page))!.progress).toBeGreaterThanOrEqual(half);
-  await finishChop(page);
+  expect((await work(page))!.progress).toBeGreaterThanOrEqual(half);
+  await finishWork(page);
   await expect.poll(() => completions(page)).toBe(1);
 
-  // Start the eggs, hide for a while and continue.
+  // Put the toast on, hide for a while and continue.
   await tapTarget(page, 'stove');
-  await expect(page.getByText('Яєчня на плиті')).toBeVisible();
+  await expect(page.getByText('Тост із сиром на плиті')).toBeVisible();
   const hidden = await hideForAWhile(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(hidden);
   const pan = (await savedSlots(page)).primary!.state.stations.stove!;
-  expect(pan.food.dishId).toBe('fried-eggs');
+  expect(pan.food.dishId).toBe('toast');
   await button(page, 'Продовжити').tap();
   await expect.poll(async () => (await session(page)).tick).toBeGreaterThan(hidden);
   expect((await session(page)).tick).toBeLessThan(hidden + 20);
@@ -141,13 +141,13 @@ test('the demo script: chop, switch, cook, hide and reload without losing or rep
   expect(arrived).toBeGreaterThanOrEqual(away + ticksLeft(walk));
   expect(cell).toEqual(walk.path.at(-1));
 
-  // The same eggs come off the stove, once.
-  await page.waitForFunction((ready) => window.__bistro!.session!().tick >= ready, pan.startTick + 120, { timeout: 20_000 });
+  // The same toast comes off the stove, once.
+  await page.waitForFunction((ready) => window.__bistro!.session!().tick >= ready, pan.startTick + 100, { timeout: 20_000 });
   await tapTarget(page, 'stove');
-  await expect(page.getByText('Яєчня готова · 100')).toBeVisible();
+  await expect(page.getByText('Тост із сиром готовий · 100')).toBeVisible();
 
-  // Reload mid-gesture: the finger is still down on the pad when the page goes.
-  await tapTarget(page, 'cutting-board');
+  // Reload mid-gesture while plating it: the finger is still down on the pad when the page goes.
+  await tapTarget(page, 'counter');
   await expect(pad(page)).toBeVisible();
   await swipe(page);
   // A browser may drop the write made while the page unloads, so first wait for an autosave of this
@@ -166,17 +166,19 @@ test('the demo script: chop, switch, cook, hide and reload without losing or rep
   const midGesture = await restore(page);
   expect(midGesture.stations.stove).toBeNull();
   const restored = midGesture.characters[0]!.task!;
-  expect(restored).toMatchObject({ operationId: 'chop', mode: 'manual', boostTicks: 0 });
+  expect(restored).toMatchObject({ operationId: 'assemble', dishId: 'toast', mode: 'manual', boostTicks: 0 });
   expect(restored.progress).toBeGreaterThanOrEqual(kept);
   await button(page, 'Продовжити').tap();
   await expect(pad(page)).toBeVisible();
   // The rest of the old swipe belongs to nobody: lifting the finger is not a stroke.
   await page.mouse.move(box.x + 90, box.y + box.height / 2, { steps: 4 });
   await page.mouse.up();
-  expect((await chop(page))!.boostTicks).toBe(0);
-  await finishChop(page);
+  expect((await work(page))!.boostTicks).toBe(0);
+  await finishWork(page);
   await expect.poll(() => completions(page)).toBe(1);
   await page.waitForTimeout(500);
   expect(await completions(page)).toBe(1);
-  expect(await chop(page)).toBeNull();
+  expect(await work(page)).toBeNull();
+  // One toast from one portion, plated once.
+  expect((await heroes(page))[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 3 });
 });

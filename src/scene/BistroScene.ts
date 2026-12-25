@@ -3,12 +3,16 @@ import { findOperation } from '../content/operations';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
+import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, type Framing } from './camera';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
+
+/** The picture of each operation being worked on; assembling shows its dish instead. */
+const workFrames: Record<string, string> = { wash: 'work-wash', clear: 'work-clear' };
 
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
@@ -22,8 +26,10 @@ export class BistroScene extends Phaser.Scene {
   private heat!: Phaser.GameObjects.Graphics;
   private patience!: Phaser.GameObjects.Graphics;
   private guests = new Map<string, GuestSprite>();
-  /** Plates in the heroes' hands, by hero, and on the pass, by place. */
-  private plates = new Map<string, Phaser.GameObjects.Image>();
+  /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
+  private props = new Map<string, Phaser.GameObjects.Image>();
+  /** The numbers on the ware signs. */
+  private wareCounts: { state: 'clean' | 'dirty'; kind: WareKind; text: Phaser.GameObjects.Text }[] = [];
   private selected: Target | undefined;
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
@@ -40,7 +46,8 @@ export class BistroScene extends Phaser.Scene {
     this.applyCamera();
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
-    this.plates.clear();
+    this.props.clear();
+    this.wareCounts = [];
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     window.addEventListener('resize', resize);
@@ -72,7 +79,9 @@ export class BistroScene extends Phaser.Scene {
     this.patience = this.add.graphics().setDepth(99999);
     this.syncGuests();
     this.sortDepth();
-    this.syncFood();
+    this.addWareSign('counter', 'clean', 'Чисті');
+    this.addWareSign('sink', 'dirty', 'Брудні');
+    this.syncKitchen();
     this.outline = this.add.graphics().setDepth(100000);
     this.progress = this.add.graphics().setDepth(100001);
     this.heat = this.add.graphics().setDepth(100002);
@@ -208,27 +217,61 @@ export class BistroScene extends Phaser.Scene {
     }
     return moved;
   }
-  /** Puts a plate beside each hero who holds food and on each taken place of the pass. */
-  private syncFood() {
-    const wanted = new Map<string, { x: number; y: number; dishId: string; depth: number }>();
-    for (const { id, carrying } of this.session.heroes()) {
+  private station(id: string) {
+    return this.targets.find(target => target.id === id)!.image;
+  }
+  /** A sign on the wall above a station with the plates and cups counted there, clear of the heroes working below. */
+  private addWareSign(stationId: string, state: 'clean' | 'dirty', label: string) {
+    const { x, y: foot } = this.station(stationId), y = foot - 104;
+    const clean = state === 'clean', color = clean ? '#29343a' : '#fbf1e4';
+    this.add.graphics().setDepth(99990)
+      .fillStyle(clean ? 0xf4f6f4 : 0x5a3f2c, 0.96).fillRoundedRect(x - 59, y - 12, 118, 24, 5)
+      .lineStyle(2, clean ? 0x29343a : 0xffc35a).strokeRoundedRect(x - 59, y - 12, 118, 24, 5);
+    const text = (dx: number, value: string) => this.add.text(x + dx, y, value, { fontFamily: 'sans-serif', fontSize: '14px', fontStyle: 'bold', color, resolution: 2 })
+      .setOrigin(0, 0.5).setDepth(99991);
+    text(-55, label);
+    for (const [kind, dx] of [['plate', 6], ['cup', 36]] as const) {
+      this.add.image(x + dx, y, atlasKey, `${state}-${kind}-icon`).setDepth(99991);
+      this.wareCounts.push({ state, kind, text: text(dx + 11, '') });
+    }
+  }
+  /** Draws the food in hands and on the pass, what lies on the tables, the work at stations and the ware counts. */
+  private syncKitchen() {
+    const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
+    for (const { id, carrying, task } of this.session.heroes()) {
+      const working = task?.stage === 'working' ? task : null;
       const hero = this.actors.find(actor => actor.id === id)?.image;
-      if (carrying && hero) wanted.set(id, { x: hero.x + 17, y: hero.y - 14, dishId: carrying.dishId, depth: hero.depth + 0.5 });
+      // Food being plated lies on the counter, not in the hands.
+      if (carrying && hero && working?.operationId !== 'assemble') wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
+      const frame = working && (working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
+      if (!working || !frame) continue;
+      const station = this.station(working.targetId);
+      // It bobs as the work advances, so it stands still whenever the work does.
+      const bob = Math.floor(working.progress / 12) % 2 * 4;
+      wanted.set(`work-${id}`, { x: station.x, y: station.y - (working.operationId === 'clear' ? 56 : 48) - bob, frame, depth: station.depth + 0.7 });
     }
-    const pass = this.targets.find(({ id }) => id === 'pass')!.image;
+    const pass = this.station('pass');
     this.session.passFood().forEach((dishId, place) => {
-      wanted.set(`pass-${place}`, { x: pass.x + (place - 1) * 23, y: pass.y - 42 - (place % 2) * 8, dishId, depth: pass.depth + 0.5 });
+      wanted.set(`pass-${place}`, { x: pass.x + (place - 1) * 23, y: pass.y - 42 - (place % 2) * 8, frame: `food-${dishId}`, depth: pass.depth + 0.5 });
     });
-    for (const [key, plate] of this.plates) {
+    for (const { id, dirty, eating } of this.session.tables()) {
+      const table = this.station(id);
+      if (dirty) wanted.set(`dirty-${id}`, { x: table.x, y: table.y - 52, frame: `dirty-${dirty}`, depth: table.depth + 0.5 });
+      if (eating) wanted.set(`meal-${id}`, { x: table.x, y: table.y - 46, frame: `food-${eating}`, depth: table.depth + 0.5 });
+    }
+    for (const [key, prop] of this.props) {
       if (wanted.has(key)) continue;
-      plate.destroy();
-      this.plates.delete(key);
+      prop.destroy();
+      this.props.delete(key);
     }
-    for (const [key, { x, y, dishId, depth }] of wanted) {
-      let plate = this.plates.get(key);
-      if (!plate) this.plates.set(key, plate = this.add.image(x, y, atlasKey, `food-${dishId}`));
-      plate.setPosition(x, y).setDepth(depth);
+    for (const [key, { x, y, frame, depth }] of wanted) {
+      let prop = this.props.get(key);
+      if (!prop) this.props.set(key, prop = this.add.image(x, y, atlasKey, frame));
+      // A dish being worked on is drawn larger than one that just lies or is held.
+      prop.setFrame(frame).setPosition(x, y).setDepth(depth).setScale(key.startsWith('work-') && frame.startsWith('food-') ? 1.5 : 1);
     }
+    const wares = this.session.wares();
+    for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }
   private drawPatience(x: number, y: number, share: number) {
     const bar = this.patience, left = x - 15, width = 30 * share;
@@ -322,7 +365,7 @@ export class BistroScene extends Phaser.Scene {
       }
     }
     if (moved) this.sortDepth();
-    this.syncFood();
+    this.syncKitchen();
     if (this.selected?.moving) this.drawOutline();
   }
 }

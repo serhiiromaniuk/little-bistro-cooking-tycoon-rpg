@@ -8,7 +8,7 @@ import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
 import type { SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
-import { awaitEggs, pan, plated } from './waiting';
+import { awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
 import { heatNotices } from '../../src/ui/notices';
 
 test('session publishes minutes through the morning and into service', () => {
@@ -173,25 +173,25 @@ test('overview and portrait taps tell subscribers, and pause ignores them', () =
   expect(session.overview()).toBe(false);
 });
 
-test('chop assignment, handoff and passive completion publish each status once and save task changes', () => {
+test('counter assignment, handoff and passive completion publish each status once and save task changes', () => {
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = {
     autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state)); return Promise.resolve(); },
     drain: () => Promise.resolve(),
   } as unknown as import('../../src/platform/writer').SaveWriter;
-  const session = createSession(() => {}, { writer });
+  const session = createSession(() => {}, { writer, state: awaitToast(createGameState(0)) });
   const statuses: string[] = [];
   session.subscribe(() => statuses.push(session.status()));
   session.frame(0);
-  session.walkTo('cutting-board');
-  expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'chop', stage: 'walking' });
+  session.walkTo('counter');
+  expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'assemble', stage: 'walking' });
   expect(saves.at(-1)!.characters[0]!.task?.stage).toBe('walking');
   let now = 0;
   while (session.heroes()[0]!.task?.stage === 'walking') session.frame(now += 100);
   expect(session.heroes()[0]!.task?.mode).toBe('manual');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('manual');
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
-  expect(hud).toContain('Нарізає');
+  expect(hud).toContain('Збирає');
   session.selectHero('hero-2');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('passive');
   session.walkTo('table-2');
@@ -199,11 +199,43 @@ test('chop assignment, handoff and passive completion publish each status once a
   expect(session.heroes()[0]!.task).toBeNull();
   expect(saves.at(-1)!.characters[0]!.task).toBeNull();
   expect(statuses.filter((s, i) => i === 0 || s !== statuses[i - 1])).toEqual([
-    'hero-1:walking,hero-2:idle', 'hero-1:chop,hero-2:idle',
-    'hero-1:chop,hero-2:walking', 'hero-1:chop,hero-2:idle', 'hero-1:idle,hero-2:idle',
+    'hero-1:walking,hero-2:idle', 'hero-1:assemble,hero-2:idle',
+    'hero-1:assemble,hero-2:walking', 'hero-1:assemble,hero-2:idle', 'hero-1:idle,hero-2:idle',
   ]);
   expect(statuses.filter(s => s === 'hero-1:walking,hero-2:idle')).toHaveLength(1);
   expect(statuses.filter(s => s === 'hero-1:idle,hero-2:idle')).toHaveLength(1);
+});
+
+test('the cutting board only walks there and says there is nothing to cut', () => {
+  const session = createSession(() => {});
+  session.frame(0);
+  session.walkTo('cutting-board');
+  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.heroes()[0]).toMatchObject({ task: null, walk: { targetId: 'cutting-board' } });
+  let now = 0;
+  for (let i = 0; i < 50; i++) session.frame(now += 100);
+  expect(session.heroes()[0]).toMatchObject({ task: null, walk: null, cell: { x: 2, y: 1 } });
+  expect(session.message()).toBeNull();
+  // A hero who already stands there is told the same.
+  session.walkTo('cutting-board');
+  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.manualProgress()).toBeNull();
+});
+
+test('the scene is told the ware counts and what lies on each table', () => {
+  const state = awaitEggs(createGameState(0), 2);
+  state.guests[0]!.phase = 'eating';
+  state.guests[0]!.ware = 'plate';
+  state.guests.pop();
+  state.orders.pop();
+  state.tableWares['table-2'] = 'cup';
+  state.wares.cup = { clean: 1, dirty: 1 };
+  const session = createSession(() => {}, { state: takeWares(state) });
+  expect(session.wares()).toEqual({ plate: { clean: 5, dirty: 0 }, cup: { clean: 0, dirty: 1 } });
+  expect(session.tables()).toEqual([
+    { id: 'table-1', dirty: null, eating: 'fried-eggs' },
+    { id: 'table-2', dirty: 'cup', eating: null },
+  ]);
 });
 
 test('rejected orders explain the reason until the next accepted order', () => {
@@ -331,7 +363,7 @@ test('a guest is followed from the door to the seat on interpolated feet that st
 test('a new game takes the seed it is given, and the harness reads it from the address', () => {
   const saved: number[] = [];
   const writer = { autosave: (state: ReturnType<typeof createGameState>) => { saved.push(state.seed); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
-  createSession(() => {}, { seed: 7, writer }).walkTo('cutting-board');
+  createSession(() => {}, { seed: 7, writer }).pause();
   expect(saved).toEqual([7]);
   expect([harnessSeed(''), harnessSeed('?seed=42'), harnessSeed('?seed=-1'), harnessSeed('?seed=x')]).toEqual([0, 42, 0, 0]);
 });

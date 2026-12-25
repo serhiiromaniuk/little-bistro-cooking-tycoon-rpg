@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { CharacterState, GameState } from '../../src/core/state';
 import { createGameState } from '../../src/core/state';
-import { awaitEggs } from '../unit/waiting';
+import { awaitEggs, awaitToast } from '../unit/waiting';
 import { createSnapshot } from '../../src/platform/snapshot';
 
 /** `test` that also fails on console errors, page errors and requests to another origin. */
@@ -178,7 +178,7 @@ export function watchArrival(page: Page, index = 0) {
 export { expect };
 
 /** Continue a seeded save through the same title and pause controls used by a player. */
-export async function startSeeded(page: Page, acceptedOrder = false, playFirst = false) {
+export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' = false, playFirst = false) {
   await page.goto('/?renderer=canvas');
   await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   if (playFirst) {
@@ -187,7 +187,9 @@ export async function startSeeded(page: Page, acceptedOrder = false, playFirst =
     await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   }
   const state = createGameState(0);
-  if (acceptedOrder) awaitEggs(state);
+  // A toast starts at the counter, fried eggs on the stove.
+  if (acceptedOrder === 'toast') awaitToast(state);
+  else if (acceptedOrder) awaitEggs(state);
   else state.tick = 599; // One tick before service draws its actual guest plan.
   await seedSave(page, state);
   await page.reload();

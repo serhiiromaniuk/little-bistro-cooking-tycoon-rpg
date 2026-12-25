@@ -1,5 +1,5 @@
-import { createGameState } from '../../src/core/state';
-import { awaitEggs, plated, takeWares } from '../unit/waiting';
+import { createGameState, type GameState } from '../../src/core/state';
+import { awaitEggs, awaitToast, cooked, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -36,7 +36,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y).toBe(true);
       }
       expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
-      if (tight) await chopByTaps(page, side, size);
+      if (tight) await assembleByTaps(page, side, size);
     });
   }
 }
@@ -49,7 +49,7 @@ async function expectPanelClear(page: Page, side: 'left' | 'right', size: { widt
   }));
   const [panel] = await rects('.task-panel');
   const controls = await rects('.task-panel button');
-  const others = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .notice, .fullscreen-note');
+  const others = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .fullscreen-note');
   const apart = (a: typeof controls[number], b: typeof controls[number]) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
   expect(controls).toHaveLength(3);
   for (const box of controls) {
@@ -68,17 +68,36 @@ async function expectPanelClear(page: Page, side: 'left' | 'right', size: { widt
   expect(panel!.bottom).toBeLessThanOrEqual(size.height - 12);
 }
 
-async function chopByTaps(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
+/** Continues a seeded game on the notice fixture, inside a phone's safe area. */
+async function continueSeeded(page: Page, state: GameState, side: 'left' | 'right') {
+  await page.goto('/?renderer=canvas&notice-fixture');
+  await expect(page.getByRole('button', { name: 'Грати' })).toBeVisible();
+  await seedSave(page, state);
+  await page.reload();
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+  await page.locator('.game-screen').evaluate((el, side) => {
+    (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+    (el as HTMLElement).style.setProperty('--safe-top', '12px');
+    (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+    window.dispatchEvent(new Event('resize'));
+  }, side);
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+}
+
+async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
   const panel = page.locator('.task-panel');
-  const pad = panel.getByRole('button', { name: 'Торкайся, щоб різати' });
+  const pad = panel.getByRole('button', { name: 'Торкайся, щоб збирати: Тост із сиром' });
   const task = async () => (await heroes(page))[0]!.task;
-  const tapBoard = async () => {
-    const board = await targetPoint(page, 'cutting-board');
-    await page.touchscreen.tap(board.x, board.y);
+  const tapCounter = async () => {
+    const counter = await targetPoint(page, 'counter');
+    await page.touchscreen.tap(counter.x, counter.y);
   };
+  await continueSeeded(page, awaitToast(createGameState(1)), side);
   await expect(panel).toHaveCount(0);
   await page.locator('.notice summary').tap();
-  await tapBoard();
+  await tapCounter();
   await expect(panel).toBeVisible();
   await expectPanelClear(page, side, size);
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
@@ -87,35 +106,39 @@ async function chopByTaps(page: Page, side: 'left' | 'right', size: { width: num
   if (side === 'left') await page.screenshot({ path: test.info().outputPath('task-panel.png') });
 
   const start = { tick: await page.evaluate(() => window.__bistro!.session!().tick), progress: (await task())!.progress };
-  for (let stroke = 0; stroke < 5; stroke++) {
-    await pad.tap();
+  await expect.poll(async () => {
+    // The work also goes on by itself, so the pad may leave before a tap can land.
+    if (await task()) await pad.tap({ timeout: 1000 }).catch(async (error) => { if (await task()) throw error; });
     // A stroke never stacks, so the next one waits until this boost is spent.
-    await expect.poll(async () => (await task())?.boostTicks ?? 0).toBeGreaterThan(0);
     await expect.poll(async () => (await task())?.boostTicks ?? 0, { intervals: [20] }).toBe(0);
-  }
+    return task();
+  }, { intervals: [20] }).toBeNull();
   await expect(panel).toHaveCount(0);
-  expect(await task()).toBeNull();
-  const passiveTicks = (240 - start.progress) / 3;
+  const passiveTicks = (210 - start.progress) / 3;
   expect(await page.evaluate(() => window.__bistro!.session!().tick) - start.tick).toBeLessThan(passiveTicks * 0.75);
   // None of the taps on the card reached the room.
-  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('cutting-board');
+  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('counter');
   expect((await heroes(page))[0]!.walk).toBeNull();
 
-  await tapBoard();
+  // The assembled toast needs the stove next; without it the counter can start another.
+  await page.getByRole('button', { name: 'Викинути з рук героя 1' }).tap();
+  await tapCounter();
   await panel.getByRole('button', { name: 'Хай робить сам' }).tap();
   await expect(panel).toHaveCount(0);
   expect(await task()).toMatchObject({ stage: 'working', mode: 'passive' });
-  await tapBoard();
+  await tapCounter();
   await panel.getByRole('button', { name: 'Скасувати' }).tap();
   await expect(panel).toHaveCount(0);
   expect(await task()).toBeNull();
 }
 
-/** Two accepted orders, food in both heroes' hands and on the pass: the most the HUD has to hold. */
+/** Two accepted orders, food in both heroes' hands and on the pass: the most the HUD has to hold.
+ * Hero 1's is still to be plated, so the counter has work for the task panel. */
 function busyKitchen() {
   const state = awaitEggs(createGameState(1), 2);
   Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600 });
-  for (const hero of state.characters) hero.carrying = plated();
+  state.characters[0]!.carrying = cooked();
+  state.characters[1]!.carrying = plated();
   state.pass = [plated()];
   takeWares(state);
   return state;
@@ -151,20 +174,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
 for (const side of ['left', 'right'] as const) {
   test(`667x320, inset ${side}: two tickets, the task panel and a notice fit`, async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 320 });
-    await page.goto('/?renderer=canvas&notice-fixture');
-    await expect(page.getByRole('button', { name: 'Грати' })).toBeVisible();
-    await seedSave(page, busyKitchen());
-    await page.reload();
-    await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    await page.getByRole('button', { name: 'Продовжити' }).tap();
-    await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
-    await page.locator('.game-screen').evaluate((el, side) => {
-      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-      (el as HTMLElement).style.setProperty('--safe-top', '12px');
-      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-      window.dispatchEvent(new Event('resize'));
-    }, side);
-    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    await continueSeeded(page, busyKitchen(), side);
     const tickets = page.locator('.ticket');
     await expect(tickets).toHaveCount(2);
     await expect(page.locator('.hud-info')).toContainText('Видача 1/3');
@@ -175,8 +185,8 @@ for (const side of ['left', 'right'] as const) {
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
     await expectHudClear(page, side, 13);
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
-    const board = await targetPoint(page, 'cutting-board');
-    await page.touchscreen.tap(board.x, board.y);
+    const counter = await targetPoint(page, 'counter');
+    await page.touchscreen.tap(counter.x, counter.y);
     await expect(page.locator('.task-panel')).toBeVisible();
     await expectHudClear(page, side, 16);
 

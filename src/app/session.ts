@@ -19,6 +19,9 @@ import { guestNotices } from '../ui/notices';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
+/** No recipe needs chopping until T22, so a tap on the board only walks there. */
+const BOARD_ID = 'cutting-board';
+
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -212,6 +215,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
     if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
+    if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
@@ -253,7 +257,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         && state.characters.some((hero) => heroZone(hero) === zone);
       setPrompt(foreign ? zone : null);
       if (!foreign) {
-        const operation = operations.find(({ stationIds }) => stationIds.includes(targetId));
+        const operation = targetId === BOARD_ID ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
         // A tap on a table clears it only when a dish was left there.
         if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
         else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
@@ -269,6 +273,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The dishes on the pass, oldest first, to draw. */
     passFood: () => state.pass.map(({ dishId }) => dishId),
+    /** The clean and dirty wares not in use, to draw. */
+    wares: () => structuredClone(state.wares),
+    /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
+    tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {
+      const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');
+      return { id, dirty, eating: state.orders.find((order) => order.guestId === guest?.id)?.dishId ?? null };
+    }),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),

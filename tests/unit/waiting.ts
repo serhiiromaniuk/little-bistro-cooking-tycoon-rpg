@@ -52,6 +52,13 @@ export function awaitEggs(state: GameState, count = 1): GameState {
   return state;
 }
 
+/** One guest waiting for a toast, which is assembled at the counter first. */
+export function awaitToast(state: GameState): GameState {
+  awaitEggs(state);
+  Object.assign(state.orders[0]!, { dishId: 'toast', priceMinor: findDish('toast')!.priceMinor });
+  return state;
+}
+
 /** Sets the generator so that this guest's next order is that dish. */
 export function wantDish(state: GameState, guest: Guest, dishId: string): void {
   let rngState = 0;

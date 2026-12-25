@@ -1,12 +1,13 @@
-import { expect, heroes, targetPoint, test } from './fixtures';
+import { expect, heroes, startSeeded, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
-async function startChop(page: Page) {
-  await page.goto('/?renderer=canvas');
-  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-  await page.getByRole('button', { name: 'Грати' }).tap();
-  const board = await targetPoint(page, 'cutting-board');
-  await page.touchscreen.tap(board.x, board.y);
+/** A seeded toast order, so the counter has something to assemble. */
+async function startAssembly(page: Page) {
+  // Playwright cannot resize a fullscreen window.
+  await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
+  await startSeeded(page, 'toast');
+  const counter = await targetPoint(page, 'counter');
+  await page.touchscreen.tap(counter.x, counter.y);
   await expect(page.locator('.task-pad')).toBeVisible();
 }
 
@@ -22,7 +23,7 @@ const task = async (page: Page) => (await heroes(page))[0]!.task;
 
 // `demo.spec.ts` covers swipes across a hero switch and a single completion.
 test('cancel and resize drop a stroke and the pad still works', async ({ page }) => {
-  await startChop(page);
+  await startAssembly(page);
   const pad = page.locator('.task-pad');
   const box = (await pad.boundingBox())!;
   for (const cause of ['cancel', 'resize'] as const) {
