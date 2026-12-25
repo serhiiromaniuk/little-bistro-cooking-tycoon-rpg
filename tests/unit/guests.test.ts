@@ -19,6 +19,37 @@ describe('guest service', () => {
     expect(service(42).arrivals).toEqual(service(42).arrivals);
     expect(service(42).arrivals).not.toEqual(service(43).arrivals);
   });
+  it('opens a game with a grandma who asks for tea and hands the cup back', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const state = service(seed);
+      expect(state.arrivals[0]).toMatchObject({ id: 'g1-1', type: 'grandma', returnsDishes: true, patience: 3600 });
+      expect(state.arrivals[0]!.budgetMinor).toBeGreaterThanOrEqual(5000);
+      state.arrivals = state.arrivals.slice(0, 1);
+      for (let tick = 0; tick < 100; tick++) step(state, pause);
+      expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' }).accepted).toBe(true);
+      for (let tick = 0; tick < 40; tick++) step(state, pause);
+      expect(state.orders).toMatchObject([{ guestId: 'g1-1', dishId: 'tea' }]);
+    }
+  });
+  it('leaves the other seven guests of a seed as they were before the first one was scripted', () => {
+    const state = service(42);
+    expect(state.rngState).toBe(943965397);
+    // Drawn by the build before the script, from seed 42.
+    expect(state.arrivals.slice(1)).toEqual([
+    { id: 'g1-2', tick: 705, type: 'grandma', budgetMinor: 8760, returnsDishes: true, patience: 3600 },
+    { id: 'g1-3', tick: 1457, type: 'student', budgetMinor: 7286, returnsDishes: true, patience: 2700 },
+    { id: 'g1-4', tick: 2043, type: 'student', budgetMinor: 7903, returnsDishes: false, patience: 2700 },
+    { id: 'g1-5', tick: 2874, type: 'grandma', budgetMinor: 8620, returnsDishes: false, patience: 3600 },
+    { id: 'g1-6', tick: 3566, type: 'grandma', budgetMinor: 5759, returnsDishes: false, patience: 3600 },
+    { id: 'g1-7', tick: 4188, type: 'student', budgetMinor: 6740, returnsDishes: true, patience: 2700 },
+    { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3600 },
+    ]);
+    // Day 2 has no script.
+    const later = createGameState(42);
+    Object.assign(later, { day: 2, phase: 'service' });
+    const types = new Set(Array.from({ length: 30 }, () => { planDay(later); return later.arrivals[0]!.type; }));
+    expect(types.size).toBe(2);
+  });
   it('spreads the eight guests of Day 1 over the whole service', () => {
     for (let seed = 0; seed < 100; seed++) {
       const ticks = service(seed).arrivals.map(arrival => arrival.tick);

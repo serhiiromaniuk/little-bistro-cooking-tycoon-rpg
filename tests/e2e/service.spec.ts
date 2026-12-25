@@ -17,18 +17,22 @@ test('toast combines manual and passive assembly, then its plate is washed and a
   const { createPauseController } = await import('../../src/core/pause');
   const { step } = await import('../../src/core/clock');
   const { chooseDish } = await import('../../src/core/recipes');
+  const { dispatch } = await import('../../src/core/commands');
   const { seedSave } = await import('./fixtures');
-  // Find a deterministic real plan whose first guest returns a plate and chooses toast.
+  // Find a deterministic real plan whose second guest returns a plate and chooses toast, and let that
+  // guest come first: the first one of a game is scripted to ask for tea.
   let initial = createGameState(0);
   for (let seed = 0; ; seed++) {
     const probe = createGameState(seed);
     probe.tick = 599;
     const pause = createPauseController();
+    dispatch(probe, pause, { type: 'OPEN_BISTRO' });
+    probe.arrivals = [{ ...probe.arrivals[1]!, tick: 619 }];
+    const opened = structuredClone(probe);
     while (probe.guests[0]?.phase !== 'ordering') step(probe, pause);
     const guest = probe.guests[0]!;
     if (guest.returnsDishes && chooseDish(structuredClone(probe), guest)?.id === 'toast') {
-      initial = createGameState(seed);
-      initial.tick = 599;
+      initial = opened;
       break;
     }
   }
@@ -78,7 +82,7 @@ test('toast combines manual and passive assembly, then its plate is washed and a
   await tapTarget(page, 'table-1');
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
   await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 20_000 });
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.guests.find(g => g.id === 'g1-1')?.phase, { timeout: 10_000 }).toBe('paying');
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.guests.find(g => g.id === 'g1-2')?.phase, { timeout: 10_000 }).toBe('paying');
   await page.getByRole('button', { name: 'Пауза' }).tap();
   expect((await savedSlots(page)).primary!.state.cashMinor).toBe(90_000);
   await page.reload();

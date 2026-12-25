@@ -7,6 +7,7 @@ import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock'
 import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
 import { orderTickets } from '../core/orders';
+import { hintOf } from '../core/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { ingredients, type IngredientId } from '../content/ingredients';
@@ -108,6 +109,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     pass: state.pass.map(({ dishId }) => dishId),
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
+  /** The hint to show and whether hints are on, as one string that changes with them. */
+  const hint = () => JSON.stringify(hintOf(state));
+  const hintsOn = () => state.story.hints;
+  let announcedHint = hint();
+  let announcedHintsOn = hintsOn();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
@@ -158,8 +164,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }
   };
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
-  /** Food, order and phase changes are saved at once. Money has its own critical commit. */
+  /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
+    || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET'
     || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && event.reason === 'informed');
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
@@ -221,9 +228,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy) return false;
+      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn) return false;
+    announcedHint = nextHint;
+    announcedHintsOn = nextHintsOn;
     announcedStrategy = nextStrategy;
     announcedKitchen = nextKitchen;
     announcedGuestNotices = nextGuestNotices;
@@ -327,6 +336,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     manualWork,
     guestNoticeSnapshot,
     kitchenSnapshot,
+    hint,
+    hintsOn,
+    /** The station of the hint, for the scene to outline. */
+    hintTarget: () => hintOf(state)?.targetId ?? null,
+    skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
+    setHints: (on: boolean) => send({ type: 'SET_HINTS', on }),
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',

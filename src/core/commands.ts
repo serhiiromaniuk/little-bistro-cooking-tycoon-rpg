@@ -3,6 +3,7 @@ import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
+import { learn, setHints, skipHint, type StoryEvent } from './story.ts';
 import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
@@ -37,6 +38,10 @@ export type Command =
   | { type: 'GO_TO_NIGHT' }
   /** From the night, into the next morning. */
   | { type: 'START_NEXT_DAY' }
+  /** «Зрозуміло» on the hint card. */
+  | { type: 'SKIP_HINT'; lessonId: string }
+  /** Also from the pause screen. */
+  | { type: 'SET_HINTS'; on: boolean }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -50,7 +55,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | GrowthEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | GrowthEvent | StoryEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -62,7 +67,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection;
+  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint';
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -71,6 +76,7 @@ const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, ch
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
   const result = apply(state, pause, command);
   countEvents(state.tally, result.events);
+  learn(state.story, result.events);
   return result;
 }
 
@@ -198,6 +204,13 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       return startNextDay(state) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
     }
+    case 'SKIP_HINT': {
+      if (isPaused(pause)) return rejected('paused');
+      const events = skipHint(state, command.lessonId);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
+    }
+    // Allowed while paused: the pause screen has the switch.
+    case 'SET_HINTS': return accepted(setHints(state, command.on));
     case 'PAUSE': {
       const changed = addPauseReason(pause, 'manual');
       return { accepted: true, changed, events: changed ? [{ type: 'PAUSED', reason: 'manual' }] : [] };

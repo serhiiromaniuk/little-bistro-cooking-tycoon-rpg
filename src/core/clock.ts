@@ -3,6 +3,7 @@ import { beginClosing, beginEvening, CLOSING_TICKS, countEvents, lastCall, type 
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import type { HeatEvent } from './heat.ts';
+import { learn } from './story.ts';
 import type { BooksEvent } from './ledger.ts';
 import { advanceWalks } from './movement.ts';
 import type { RecipeEvent } from './recipes.ts';
@@ -97,5 +98,6 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   advancePhase(state, events);
   if (isTimedPhase(state.phase)) tick(state, events);
   countEvents(state.tally, events.slice(first));
+  learn(state.story, events.slice(first));
   return true;
 }

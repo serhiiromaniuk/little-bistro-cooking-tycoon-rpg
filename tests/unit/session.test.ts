@@ -11,6 +11,10 @@ import type { SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
 import { awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
 import { heatNotices } from '../../src/ui/notices';
+import { HintCard } from '../../src/ui/HintCard';
+import { PauseOverlay } from '../../src/ui/PauseOverlay';
+import { lessons } from '../../src/content/story';
+import type { Hint } from '../../src/core/story';
 
 test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
@@ -672,7 +676,8 @@ test('says when the kitchen is out of stock, and when a guest leaves over it', (
   expect(session.rejection()).toBe('Немає продуктів');
 
   state.orders = [];
-  Object.assign(state.guests[0]!, { phase: 'ordering' });
+  // Not the scripted first guest, who asks for tea.
+  Object.assign(state.guests[0]!, { id: 'g1-2', phase: 'ordering' });
   state.characters[0]!.cell = { x: 9, y: 1 };
   const next = createSession(() => {}, { state });
   let now = 0;
@@ -932,3 +937,42 @@ test('a level of the cook takes the place of the news of the served dish', () =>
   session.walkTo('table-1');
   expect(session.message()).toBe('Герой 1: рівень 2 · +1 SP');
 });
+
+test('the hint is published as it changes, and skipping and the switch are saved, also while paused', () => {
+  const saves: ReturnType<typeof createGameState>['story'][] = [];
+  const writer = {
+    autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state.story)); return Promise.resolve(); },
+    commit: () => Promise.resolve(),
+    drain: () => Promise.resolve(),
+  } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { writer });
+  const shown = () => JSON.parse(session.hint()) as Hint | null;
+  const seen: [string | undefined, boolean][] = [];
+  session.subscribe(() => seen.push([shown()?.lessonId, session.hintsOn()]));
+  expect(shown()!.lessonId).toBe('open');
+  expect(session.hintTarget()).toBeNull();
+  session.skipHint('open');
+  expect(shown()).toBeNull();
+  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: true });
+  session.pause();
+  session.setHints(false);
+  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: false });
+  session.setHints(true);
+  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: true });
+  expect(seen).toEqual([[undefined, true], [undefined, true], [undefined, false], [undefined, true]]);
+});
+
+test('the card names the hero and the station, asks for the portrait, and the pause screen lists every hint', () => {
+  const hint: Hint = { lessonId: 'serve', characterId: 'hero-2', targetId: 'pass', operationId: null };
+  const card = (activeHero: string, shown = hint) => renderToStaticMarkup(createElement(HintCard, { hint: shown, activeHero, skip: () => {}, turnOff: () => {} }));
+  expect(card('hero-1')).toContain('Герой 2 → видача');
+  expect(card('hero-1')).toContain('Забери страву з видачі. Спершу обери Героя 2.');
+  expect(card('hero-2')).not.toContain('Спершу обери');
+  expect(card('hero-2', { ...hint, targetId: 'table-1' })).toContain('Віднеси страву гостю');
+  expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');
+  for (const label of ['Зрозуміло', 'Без підказок']) expect(card('hero-2')).toContain(label);
+  const overlay = renderToStaticMarkup(createElement(PauseOverlay, { resume: () => {}, hints: false, setHints: () => {} }));
+  expect(overlay).toContain('Підказки: вимкнено');
+  for (const { text } of lessons) expect(overlay).toContain(text);
+});
+

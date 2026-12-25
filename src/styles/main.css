@@ -80,6 +80,11 @@ button:disabled { opacity: .6; cursor: default; }
 .pause-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #172126b3; color: #fffaf0; touch-action: none; }
 .pause-overlay h2 { margin: 0; font-family: Georgia, serif; font-size: 2rem; }
 .pause-overlay p { max-width: 26rem; margin: 0; padding: 0 1rem; text-align: center; }
+.pause-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+/* The list gives way on a low screen and scrolls; the dev panel's corner stays clear of it. */
+.pause-overlay:has(.hint-list) { padding: .5rem 0 3.5rem; gap: .5rem; }
+.hint-list { min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; width: min(26rem, 90%); margin: 0; padding: .5rem .75rem; list-style: none; border-radius: .6rem; background: #172126f2; font-size: .8rem; line-height: 1.35; }
+.hint-list li + li { margin-top: .35rem; }
 .save-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .start-buttons h2 { flex-basis: 100%; margin: 0; text-align: center; }
 .start-buttons .save-error-actions { flex-basis: 100%; }
@@ -87,6 +92,18 @@ button:disabled { opacity: .6; cursor: default; }
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
 .fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
 .fullscreen-note button { min-width: 0; min-height: 44px; padding: .3rem; }
+
+/* In the right-hand strip under «Пауза», or under the tickets: it covers no control down to 667x320. */
+.hint-card { display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; padding: .4rem; border: 2px solid #6fe0ff; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
+.hud > .hint-card { position: absolute; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 10rem; }
+/* A fixed height, so the buttons stay put from one hint to the next. */
+.hint-text { height: 5rem; overflow-y: auto; touch-action: pan-y; }
+.hint-text p { margin: .2rem 0 0; }
+.side-column .hint-card { flex: 0 1 auto; width: 100%; min-height: 0; }
+.side-column .hint-text { flex: 0 1 auto; height: 4rem; min-height: 1rem; }
+.hint-actions { display: flex; flex: none; gap: .375rem; }
+.hud .hint-actions button { flex: 1; min-width: 0; padding: .2rem; font-size: .7rem; line-height: 1.15; }
+.game-screen:has(.hint-card[data-lesson="open"]) .open-bistro { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 
 .rotate-hint { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #29343a; color: #fffaf0; text-align: center; font-weight: 700; }
 

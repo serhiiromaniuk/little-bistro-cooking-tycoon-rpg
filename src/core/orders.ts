@@ -4,6 +4,7 @@ import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { findDish, type Dish } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
+import { firstGuest } from '../content/story.ts';
 import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, chooseDish, isPlated, qualityOf } from './recipes.ts';
@@ -157,7 +158,8 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   if (guest?.phase === 'ordering') {
     // Also when it turns out that there is nothing for them.
     const events: (OrderEvent | GuestEvent)[] = characterId === 'hero-2' ? greet(guest) : [];
-    let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id));
+    // The scripted first guest draws like anyone, from a menu of one.
+    let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
     if (dish && !canOrder(state, dish)) {
       events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
       if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);

@@ -18,11 +18,11 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         (el as HTMLElement).style.setProperty('--safe-top', '12px');
         (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
       }, side);
-      const boxes = await page.locator('.hud button, .back-button, .dev-panel > button').evaluateAll(elements => elements.map(element => {
+      const boxes = await page.locator('.hud button:not(.hint-card button), .back-button, .dev-panel > button').evaluateAll(elements => elements.map(element => {
         const r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
       }));
-      // Two portraits, «Огляд», «Відкрити», «Пауза», «Назад» and the diagnostics.
+      // Two portraits, «Огляд», «Відкрити», «Пауза», «Назад» and the diagnostics. The hint card has its own test.
       expect(boxes).toHaveLength(7);
       for (const box of boxes) {
         expect(box.width).toBeGreaterThanOrEqual(44);
@@ -157,7 +157,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
     expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
     expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
   }
-  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .task-panel, .fullscreen-note, .toasts > *');
+  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
   for (const box of [...blocks, ...buttons]) {
     expect(box.x, box.name!).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
     expect(box.right, box.name!).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
@@ -206,6 +206,26 @@ for (const side of ['left', 'right'] as const) {
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
     await expectHudClear(page, side, 13);
+  });
+}
+
+for (const side of ['left', 'right'] as const) {
+  test(`667x320, inset ${side}: the hint card covers no control`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.goto('/?renderer=canvas');
+    await page.getByRole('button', { name: 'Грати' }).tap();
+    await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+    await page.locator('.game-screen').evaluate((el, side) => {
+      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+      (el as HTMLElement).style.setProperty('--safe-top', '12px');
+      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+    }, side);
+    // The card waits for the fullscreen note to be closed, where a browser brings one up.
+    const note = page.getByRole('note').getByRole('button');
+    if (await note.isVisible()) await note.tap();
+    await expect(page.locator('.hint-card')).toBeVisible();
+    await expectHudClear(page, side, 9);
+    await page.screenshot({ path: test.info().outputPath('hint.png') });
   });
 }
 

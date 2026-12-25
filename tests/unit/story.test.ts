@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import { startLayout } from '../../src/content/layout';
+import { lessons, type LessonId } from '../../src/content/story';
+import { step } from '../../src/core/clock';
+import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
+import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { hintOf, type Hint } from '../../src/core/story';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+
+const pause = createPauseController();
+
+function reload(state: GameState): GameState {
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  if (!result.ok) throw Error(result.reason);
+  return result.snapshot.state;
+}
+
+function send(state: GameState, command: Command): DomainEvent[] {
+  const result = dispatch(state, pause, command);
+  expect(result, JSON.stringify(command)).toMatchObject({ accepted: true });
+  return result.events;
+}
+
+/** The move a hint asks for. */
+function moveOf({ lessonId, characterId, targetId, operationId }: Hint): Command {
+  if (lessonId === 'open') return { type: 'OPEN_BISTRO' };
+  return operationId ? { type: 'ASSIGN_TASK', characterId: characterId!, operationId, targetId: targetId! }
+    : { type: 'WALK', characterId: characterId!, targetId: targetId! };
+}
+
+const busy = (state: GameState) => state.characters.some(hero => hero.walk || hero.task);
+
+function until(state: GameState, done: () => boolean): void {
+  for (let i = 0; !done(); i += 1) {
+    if (i > 2000) throw Error('it never happened');
+    step(state, pause);
+  }
+}
+
+/** Makes a move and waits until both heroes are done with it. */
+function go(state: GameState, command: Command): void {
+  send(state, command);
+  until(state, () => !busy(state));
+}
+
+const walk = (state: GameState, characterId: HeroId, targetId: string) => go(state, { type: 'WALK', characterId, targetId });
+const counter = (state: GameState, characterId: HeroId = 'hero-1') => go(state, { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' });
+const ready = (state: GameState) => until(state, () => state.tick - state.stations.stove!.startTick >= 80);
+
+/** Plays by the hints alone until `done`, and returns each hint as it first showed. */
+function followHints(state: GameState, done: () => boolean): string[] {
+  const shown: string[] = [];
+  until(state, () => {
+    if (done()) return true;
+    const hint = hintOf(state);
+    if (hint) {
+      shown.push([hint.lessonId, hint.characterId, hint.targetId].filter(Boolean).join(' '));
+      go(state, moveOf(hint));
+    }
+    return false;
+  });
+  return shown;
+}
+
+/** The first guest seated and waiting to order, the bistro opened by hand. */
+function seated(seed = 1): GameState {
+  const state = createGameState(seed);
+  send(state, { type: 'OPEN_BISTRO' });
+  until(state, () => state.guests[0]?.phase === 'ordering');
+  return state;
+}
+
+describe('the first order', () => {
+  it.each([1, 2, 3, 4, 5])('is walked from the door to the money by the hints alone (seed %i)', (seed) => {
+    const state = createGameState(seed);
+    expect(followHints(state, () => state.story.learned.includes('pay'))).toEqual([
+      'open', 'order hero-2 table-1', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
+      'serve hero-2 pass', 'serve hero-2 table-1', 'wash hero-1 sink', 'pay hero-2 cash-desk',
+    ]);
+    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
+    expect(state.cashMinor).toBe(93_000);
+    expect(state.tally.lost).toEqual({});
+    expect(hintOf(state)).toBeNull();
+  });
+
+  it('teaches the same when done in another order, and waits for none of the hints', () => {
+    const state = seated();
+    // The father takes the order himself and carries the tea straight to the table, past the pass.
+    walk(state, 'hero-1', 'table-1');
+    walk(state, 'hero-1', 'stove');
+    ready(state);
+    walk(state, 'hero-1', 'stove');
+    counter(state);
+    expect(hintOf(state)).toMatchObject({ lessonId: 'pass', characterId: 'hero-1', targetId: 'pass' });
+    walk(state, 'hero-1', 'table-1');
+    expect(hintOf(state)).toBeNull();
+    until(state, () => state.guests[0]!.phase === 'paying');
+    // Washing before the payment, although the card asks for the money.
+    expect(hintOf(state)!.lessonId).toBe('pay');
+    go(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    walk(state, 'hero-1', 'cash-desk');
+    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'serve', 'wash', 'pay']);
+    expect(state.cashMinor).toBe(93_000);
+  });
+
+  it('says where a toast begins and who has to clear a table', () => {
+    const state = createGameState(1);
+    state.story.learned = ['open', 'order'];
+    state.phase = 'service';
+    state.guests = seated().guests;
+    state.guests[0]!.phase = 'waiting-food';
+    state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'toast', priceMinor: 5500 }];
+    expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
+    counter(state);
+    expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'stove', operationId: null });
+    state.story.learned.push('load');
+    state.tableWares['table-2'] = 'plate';
+    expect(hintOf(state)).toEqual({ lessonId: 'clear', characterId: 'hero-2', targetId: 'table-2', operationId: 'clear' });
+  });
+
+  it('keeps quiet about a station somebody is already seeing to', () => {
+    const state = seated();
+    send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' });
+    expect(hintOf(state)).toBeNull();
+  });
+});
+
+describe('skipping and turning off', () => {
+  it('skips one hint, which stays away after a reload', () => {
+    let state = createGameState(1);
+    expect(hintOf(state)!.lessonId).toBe('open');
+    expect(send(state, { type: 'SKIP_HINT', lessonId: 'open' })).toEqual([{ type: 'HINT_SKIPPED', lessonId: 'open' }]);
+    expect(send(state, { type: 'SKIP_HINT', lessonId: 'open' })).toEqual([]);
+    state = reload(state);
+    expect(state.story).toEqual({ learned: ['open'], hints: true });
+    expect(hintOf(state)).toBeNull();
+    // The other lessons still come.
+    until(state, () => state.guests[0]?.phase === 'ordering');
+    expect(hintOf(state)!.lessonId).toBe('order');
+  });
+
+  it('turns hints off and on from a paused game, keeping what was learned meanwhile', () => {
+    let state = createGameState(1);
+    const paused = createPauseController();
+    dispatch(state, paused, { type: 'PAUSE' });
+    expect(dispatch(state, paused, { type: 'SKIP_HINT', lessonId: 'open' })).toMatchObject({ accepted: false, reason: 'paused' });
+    expect(dispatch(state, paused, { type: 'SET_HINTS', on: false })).toMatchObject({ accepted: true, events: [{ type: 'HINTS_SET', on: false }] });
+    expect(hintOf(state)).toBeNull();
+    state = reload(state);
+    expect(state.story).toEqual({ learned: [], hints: false });
+    send(state, { type: 'OPEN_BISTRO' });
+    until(state, () => state.guests[0]?.phase === 'ordering');
+    walk(state, 'hero-2', 'table-1');
+    expect(state.story.learned).toEqual(['open', 'order']);
+    send(state, { type: 'SET_HINTS', on: true });
+    state = reload(state);
+    expect(hintOf(state)!.lessonId).toBe('load');
+  });
+
+  it('refuses a lesson that does not exist', () => {
+    const state = createGameState(1);
+    expect(dispatch(state, pause, { type: 'SKIP_HINT', lessonId: 'fly' })).toMatchObject({ accepted: false, reason: 'unknown-hint' });
+    expect(state).toEqual(createGameState(1));
+  });
+});
+
+/** What has to happen when the move of a hint is made by a hero who is already there. */
+function expected({ lessonId, targetId }: Hint): string[] {
+  switch (lessonId) {
+    case 'open': return ['BISTRO_OPENED'];
+    case 'order': return ['ORDER_TAKEN', 'GUEST_LEFT'];
+    case 'load': return targetId === 'counter' ? ['TASK_ASSIGNED'] : ['DISH_LOADED'];
+    case 'take': return ['DISH_TAKEN'];
+    case 'pass': return ['FOOD_PASSED'];
+    case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
+    case 'pay': return ['ORDER_PAID'];
+    case 'plate': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
+  }
+}
+
+/** The core takes the move from where the hero is, and on arrival it does what the hint promises. */
+function check(state: GameState, hint: Hint): void {
+  const where = `${hint.lessonId} ${hint.targetId} at tick ${state.tick}`;
+  const now = dispatch(structuredClone(state), createPauseController(), moveOf(hint));
+  expect(now, where).toMatchObject({ accepted: true });
+  const there = structuredClone(state);
+  const hero = there.characters.find(({ id }) => id === hint.characterId);
+  if (hero) {
+    const { anchors } = startLayout.entries.find(({ id }) => id === hint.targetId)!;
+    hero.cell = { ...anchors[0]! };
+    hero.walk = null;
+  }
+  const types = dispatch(there, createPauseController(), moveOf(hint)).events.map(event => event.type);
+  expect(types, where).not.toContain('ACTION_SKIPPED');
+  expect(types.some(type => expected(hint).includes(type)), `${where}: ${types}`).toBe(true);
+}
+
+it('hints at no move the core would refuse, whatever the player has done', () => {
+  const stations = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk', 'counter', 'sink'];
+  const found = new Set<string>();
+  for (let seed = 1; seed <= 20; seed += 1) {
+    let value = seed;
+    const next = (limit: number) => (value = (Math.imul(value, 1664525) + 1013904223) >>> 0) % 997 % limit;
+    const state = createGameState(seed);
+    // Some begin with a table to clear, which only a guest who leaves a dish makes otherwise.
+    if (seed % 3 === 0) { state.tableWares['table-2'] = 'plate'; state.wares.plate.clean -= 1; }
+    for (let tick = 0; tick < 2500; tick += 1) {
+      // Mostly the hints are followed, or the day would not get far; the rest is anything at all.
+      if (next(8) === 0) {
+        const hint = hintOf({ ...state, story: { learned: [], hints: true } });
+        const characterId = next(2) ? 'hero-1' : 'hero-2';
+        const any: Command[] = [
+          { type: 'WALK', characterId, targetId: stations[next(stations.length)]! },
+          { type: 'ASSIGN_TASK', characterId, operationId: next(2) ? 'assemble' : 'wash' },
+          { type: 'DISCARD_FOOD', characterId },
+          { type: 'CANCEL_TASK', characterId },
+          { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' },
+        ];
+        dispatch(state, pause, hint && next(4) ? moveOf(hint) : any[next(next(3) ? 2 : any.length)]!);
+      }
+      step(state, pause);
+      if (tick % 6) continue;
+      // Each lesson as if it were the only one left.
+      for (const { id } of lessons) {
+        const only = lessons.map(lesson => lesson.id).filter((other): other is LessonId => other !== id);
+        const view: GameState = { ...state, story: { learned: only, hints: true } };
+        const hint = hintOf(view);
+        if (!hint) continue;
+        found.add(`${hint.lessonId} ${hint.targetId}`);
+        check(view, hint);
+      }
+    }
+  }
+  expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(lessons.map(({ id }) => id)));
+  expect([...found]).toEqual(expect.arrayContaining(['load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
+}, 20_000);

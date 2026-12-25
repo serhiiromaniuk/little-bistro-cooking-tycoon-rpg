@@ -14,6 +14,8 @@ import { renderProfile } from '../scene/profile';
 import { DayReport } from '../ui/DayReport';
 import { NightScreen, type NightData } from '../ui/NightScreen';
 import { Hud } from '../ui/Hud';
+import { HintCard } from '../ui/HintCard';
+import type { Hint } from '../core/story';
 import { heatNotices, type Notice } from '../ui/notices';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { SaveErrorOverlay } from '../ui/SaveError';
@@ -85,6 +87,8 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const [operationId, dishId] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
   const task = progress === null || !operationId ? null : { operationId, dishId: dishId || null, progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
+  const hint = JSON.parse(useSyncExternalStore(session.subscribe, session.hint)) as Hint | null;
+  const hintsOn = useSyncExternalStore(session.subscribe, session.hintsOn);
   const strategy = useSyncExternalStore(session.subscribe, session.strategy);
   const clock = JSON.parse(useSyncExternalStore(session.subscribeClock, session.clock)) as { day: number; phase: string; minute: number | null };
   const switchPrompt = useSyncExternalStore(session.subscribe, session.switchPrompt);
@@ -143,7 +147,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} />}{strategy === 'evening' && <DayReport report={session.report()} next={session.goToNight} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} hintCard={hint && !paused && !task && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} />}{strategy === 'evening' && <DayReport report={session.report()} next={session.goToNight} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} hints={hintsOn} setHints={session.setHints} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

@@ -5,6 +5,7 @@ import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
 import { demandOffsets } from './demand.ts';
 import { reviewOf } from './reviews.ts';
+import { firstGuest } from '../content/story.ts';
 import { drawInt } from './rng.ts';
 import type { GameState } from './state.ts';
 
@@ -45,11 +46,18 @@ export function planDay(state: GameState): void {
     const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
     previous = tick;
     const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
-    return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
-      budgetMinor: type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1),
-      returnsDishes: drawInt(state, 100) < type.returnChance,
-      patience: fullPatience(type.id, state.day) };
+    const budgetMinor = type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1);
+    const returnsDishes = drawInt(state, 100) < type.returnChance;
+    const arrival: Arrival = { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor, returnsDishes, patience: fullPatience(type.id, state.day) };
+    return arrival.id === firstGuest.id ? scripted(arrival) : arrival;
   });
+}
+
+/** The first guest of a game is drawn like any other, so the rest of the day does not change, and then recast. */
+function scripted(arrival: Arrival): Arrival {
+  const { budgetMin } = guestTypes.find(({ id }) => id === firstGuest.type)!;
+  return { ...arrival, type: firstGuest.type, budgetMinor: Math.max(budgetMin, arrival.budgetMinor), returnsDishes: true,
+    patience: fullPatience(firstGuest.type, 1) };
 }
 
 /** Where guests who return their dishes hand them in. */

@@ -47,6 +47,7 @@ describe('new game state', () => {
       reputation: 6500,
       reviews: [],
       growth: { 'hero-1': { level: 1, xp: 0, sp: 0, today: 0 }, 'hero-2': { level: 1, xp: 0, sp: 0, today: 0 } },
+      story: { learned: [], hints: true },
     });
   });
 });
@@ -189,6 +190,8 @@ describe('opening the bistro', () => {
     expect(dispatch(state, pause, { type: 'OPEN_BISTRO' }).accepted).toBe(true);
     step(automatic, pause);
     step(state, pause);
+    // Only the tap itself teaches the player where «Відкрити» is.
+    automatic.story.learned.push('open');
     expect(state).toEqual(automatic);
   });
 });

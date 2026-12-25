@@ -145,6 +145,8 @@ it('preserves random sessions across saves without breaking task and station inv
     // start late enough for the service to be moved back without going below tick 0.
     const short = seed % 4 < 2;
     if (short) for (const state of [uninterrupted, reloaded]) state.tick = state.phaseStartTick = 10_000;
+    // Some begin with a table to clear: random play rarely serves a guest who leaves a dish.
+    if (seed % 5 === 0) for (const state of [uninterrupted, reloaded]) { state.tableWares['table-2'] = 'plate'; state.wares.plate.clean -= 1; }
     const begun: Record<string, number> = {};
     const pauseA = createPauseController();
     const pauseB = createPauseController();

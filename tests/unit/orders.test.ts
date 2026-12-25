@@ -106,9 +106,10 @@ function plateUp(state: GameState, characterId: HeroId) {
 
 describe('from the door to the money', () => {
   it('serves one guest over the pass by commands, through a save at every stage', () => {
+    // Not the scripted first guest, who asks for tea.
     let state = createGameState(1);
     state.phase = 'service';
-    state.arrivals = [{ id: 'g1-1', tick: 1, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 1) }];
+    state.arrivals = [{ id: 'g1-2', tick: 1, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 1) }];
     const guest = () => state.guests[0]!;
     until(state, () => guest()?.phase === 'ordering');
     state = reload(state);
@@ -129,7 +130,7 @@ describe('from the door to the money', () => {
     state = reload(state);
     expect(state.pass).toEqual([served1]);
     expect(go(state, 'hero-2', 'pass')).toContainEqual({ type: 'FOOD_PICKED', characterId: 'hero-2', dishId: 'fried-eggs' });
-    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', dishId: 'fried-eggs', quality: 79 });
+    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-2', guestId: 'g1-2', characterId: 'hero-2', dishId: 'fried-eggs', quality: 79 });
     expect(state.pass).toEqual([]);
     expect(hands(state)).toEqual([null, null]);
     const served = state.tick;
@@ -146,8 +147,8 @@ describe('from the door to the money', () => {
     expect(state.cashMinor).toBe(90_000);
 
     expect(go(state, 'hero-2', 'cash-desk')).toEqual(expect.arrayContaining([
-      { type: 'ORDER_PAID', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', priceMinor: 7000 },
-      { type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'paid' },
+      { type: 'ORDER_PAID', orderId: 'g1-2', guestId: 'g1-2', characterId: 'hero-2', priceMinor: 7000 },
+      { type: 'GUEST_LEFT', guestId: 'g1-2', reason: 'paid' },
     ]));
     expect(state.cashMinor).toBe(97_000);
     expect(state.orders).toEqual([]);

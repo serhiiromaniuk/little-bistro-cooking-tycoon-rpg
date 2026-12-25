@@ -22,7 +22,7 @@ function service(count = 0) {
 
 /** A guest who has just sat down at table 1 and can afford everything. */
 function seated(state = service()) {
-  state.guests.push({ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 8000, returnsDishes: true, substituted: false, greeted: false, patience: fullPatience('student', 1),
+  state.guests.push({ id: 'g1-2', tick: 0, type: 'student', budgetMinor: 8000, returnsDishes: true, substituted: false, greeted: false, patience: fullPatience('student', 1),
     phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
   return state;
 }
@@ -65,7 +65,7 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
     const { state, hero, go, counter, takeOff } = game;
     wantDish(state, state.guests[0]!, dishId);
     go('table-1', 'hero-2');
-    expect(state.orders).toEqual([{ id: 'g1-1', guestId: 'g1-1', dishId, priceMinor: dish.priceMinor }]);
+    expect(state.orders).toEqual([{ id: 'g1-2', guestId: 'g1-2', dishId, priceMinor: dish.priceMinor }]);
 
     const done: (string | null)[] = [];
     if (dish.steps[0] === 'assemble') {
@@ -85,7 +85,7 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
     go('pass', 'hero-2');
     go('table-1', 'hero-2');
 
-    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', dishId: expect.any(String), quality });
+    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-2', guestId: 'g1-2', characterId: 'hero-2', dishId: expect.any(String), quality });
     expect(state.guests[0]).toMatchObject({ phase: 'eating', quality });
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
   });

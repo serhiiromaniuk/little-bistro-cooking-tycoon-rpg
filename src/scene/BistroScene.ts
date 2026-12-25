@@ -26,6 +26,7 @@ export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
   private actors: Target[] = [];
   private outline!: Phaser.GameObjects.Graphics;
+  private hintMark!: Phaser.GameObjects.Graphics;
   private progress!: Phaser.GameObjects.Graphics;
   private heat!: Phaser.GameObjects.Graphics;
   private boardInk!: Phaser.GameObjects.Graphics;
@@ -92,6 +93,7 @@ export class BistroScene extends Phaser.Scene {
     this.addWareSign('counter', 'clean', 'Чисті');
     this.addWareSign('sink', 'dirty', 'Брудні');
     this.syncKitchen();
+    this.hintMark = this.add.graphics().setDepth(99997);
     this.outline = this.add.graphics().setDepth(100000);
     this.progress = this.add.graphics().setDepth(100001);
     this.heat = this.add.graphics().setDepth(100002);
@@ -337,6 +339,17 @@ export class BistroScene extends Phaser.Scene {
     const b = this.bounds(this.selected);
     this.outline.lineStyle(3, 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
   }
+  /** A second frame, unlike the one of a tap, around the station the hint is about, with an arrow over it. */
+  private drawHintMark() {
+    this.hintMark.clear();
+    const id = this.session.hintTarget();
+    const target = id && this.targets.find(item => item.id === id);
+    if (!target) return;
+    const b = this.bounds(target), x = (b.left + b.right) / 2;
+    this.hintMark.lineStyle(7, 0x172126, 0.9).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
+    this.hintMark.lineStyle(3, 0x6fe0ff).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
+    this.hintMark.fillStyle(0x6fe0ff).fillTriangle(x - 10, b.top - 16, x + 10, b.top - 16, x, b.top - 3);
+  }
   update(_time: number, delta: number) {
     this.updateCamera(delta);
     const board = this.session.board();
@@ -371,6 +384,7 @@ export class BistroScene extends Phaser.Scene {
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
       this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / operation.work, 6, 2);
     }
+    this.drawHintMark();
     if (this.session.paused()) return;
     let moved = this.syncGuests();
     for (const actor of this.actors) {
