@@ -185,6 +185,12 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     await resumeButton(page).tap();
     expect([...await reasons(page)].sort()).toEqual(['blur', 'hidden']);
     await setHidden(page, false);
+    await signal(page, 'focus');
+    // Visibility and focus can return before the page itself is shown.
+    await resumeButton(page).tap();
+    expect(await reasons(page)).toEqual(['hidden']);
+    expect(await world(page)).toEqual(frozen);
+    await signal(page, 'blur');
     await transition(page, 'pageshow');
     await resumeButton(page).tap();
     expect(await reasons(page)).toEqual(['blur']);

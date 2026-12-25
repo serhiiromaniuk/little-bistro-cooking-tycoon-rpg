@@ -12,15 +12,21 @@ export function watchLifecycle(session: Pick<Session, 'interrupt' | 'clear'>): (
     listeners.push([target, type, listener]);
   };
 
+  // A visible document can still be between pagehide and pageshow.
+  let pageHidden = false;
   const visibility = () => {
-    if (document.visibilityState === 'hidden') session.interrupt('hidden');
+    if (pageHidden || document.visibilityState === 'hidden') session.interrupt('hidden');
     else session.clear('hidden');
   };
   listen(document, 'visibilitychange', visibility);
-  listen(window, 'pagehide', () => session.interrupt('hidden'));
+  listen(window, 'pagehide', () => {
+    pageHidden = true;
+    visibility();
+  });
   listen(window, 'pageshow', (event) => {
     // Back from the back/forward cache: an interruption even if `pagehide` never arrived.
     if ((event as PageTransitionEvent).persisted) session.interrupt('hidden');
+    pageHidden = false;
     visibility();
   });
   listen(window, 'blur', () => session.interrupt('blur'));

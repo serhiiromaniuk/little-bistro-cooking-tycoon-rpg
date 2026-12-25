@@ -222,6 +222,7 @@ Typed data arrays / JSON, стабільні string IDs, ніякого влас
 - **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
 - **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
 - **Reason types.** `hidden`, `blur` and `portrait` are ongoing conditions: only their matching signal clears them, and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
+- **Page visibility.** Keep `hidden` active while the document is hidden or a `pagehide` is awaiting `pageshow`. A visible document alone cannot clear the latter condition.
 - **Display changes.** `display-change` covers leaving or re-entering fullscreen and a flip between the two landscape sides. Turns to and from portrait are `portrait`.
 - **Startup.** The first fullscreen entry, requested by «Грати», is not an interruption. Neither is opening the game in portrait: it waits for landscape and starts without a resume, unless another reason arrived meanwhile.
 - **Checkpoint hook.** The session reports every new reason, also while already paused, so T06 can save on each interruption.
