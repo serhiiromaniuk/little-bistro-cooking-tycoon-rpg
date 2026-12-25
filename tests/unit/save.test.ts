@@ -93,7 +93,7 @@ describe('transactional save slots', () => {
 
   it('does not overwrite unsupported versions, even with a valid fallback', async () => {
     const db = connect();
-    await db.slots.put({ slot: 'primary', value: { schemaVersion: 7 } });
+    await db.slots.put({ slot: 'primary', value: { schemaVersion: 8 } });
     expect(await db.read()).toEqual({ kind: 'unsupported-version' });
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
     expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });

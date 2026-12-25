@@ -46,7 +46,7 @@ function invariants(state: GameState, seed: number, tick: number) {
     // A walk and task to the same station are the same owner.
     const held = new Set([hero.walk?.targetId, task && 'cutting-board']);
     for (const station of held) {
-      if (!station) continue;
+      if (!station || Object.hasOwn(startLayout.guestCells.seats, station)) continue;
       if (owners.has(station)) throw Error(`duplicate owner ${station}: seed ${seed}, tick ${tick}`);
       owners.add(station);
     }

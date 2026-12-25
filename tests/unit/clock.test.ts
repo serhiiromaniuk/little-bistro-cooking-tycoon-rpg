@@ -30,6 +30,7 @@ describe('new game state', () => {
       stations: { stove: null },
       arrivals: [],
       guests: [],
+      orders: [],
     });
   });
 });

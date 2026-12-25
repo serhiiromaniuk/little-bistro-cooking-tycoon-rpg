@@ -27,6 +27,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
     checkpoints?.tick();
     if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED' || type.startsWith('DISH_'))) checkpoints?.save();
+    for (const { type } of events) if (type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED') checkpoints?.save();
     dishEvents(events);
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage('Яєчня готова до зняття');
@@ -55,6 +56,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const dishEvents = (events: readonly { type: string }[]) => {
     for (const event of events) {
+      if (event.type === 'ORDER_TAKEN') setMessage('Замовлення прийнято');
+      if (event.type === 'ORDER_DROPPED') setMessage('Замовлення скасовано');
+      if (event.type === 'ACTION_SKIPPED') setMessage('Немає замовлення для подачі');
       if (event.type === 'DISH_LOADED') setMessage('Яєчня на плиті');
       if (event.type === 'DISH_TAKEN') setMessage(`Яєчня готова · ${(event as HeatEvent & { doneness: number }).doneness}`);
       if (event.type === 'DISH_DISCARDED') setMessage('Яєчня згоріла · викинуто');
@@ -137,6 +141,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       dishEvents(result.events);
       previousStage = stoveStage();
       if (result.events.some((event) => event.type.startsWith('DISH_'))) checkpoints?.save();
+      for (const { type } of result.events) if (type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED') checkpoints?.save();
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
@@ -182,6 +187,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),
+    refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),

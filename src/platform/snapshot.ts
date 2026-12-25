@@ -8,7 +8,7 @@ import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
 /** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -137,7 +137,8 @@ function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | n
   // A target has one owner, whether by walk or by task (Q06).
   const targets = heroes.flatMap(({ walk, task }) =>
     [...new Set([walk?.targetId ?? [], task ? findOperation(task.operationId)!.stationId : []].flat())]);
-  return new Set(targets).size === targets.length ? heroes : null;
+  const exclusive = targets.filter(target => !Object.hasOwn(startLayout.guestCells.seats, target));
+  return new Set(exclusive).size === exclusive.length ? heroes : null;
 }
 
 /** The pan went on at a tick already played, and what is in it is a known dish. */
@@ -173,17 +174,17 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
     const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day);
     const cell = readCell(item.cell);
     if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength) return null;
-    if (item.phase !== 'queue' && item.phase !== 'to-table' && item.phase !== 'ordering' && item.phase !== 'leaving') return null;
+    if (item.phase !== 'queue' && item.phase !== 'to-table' && item.phase !== 'ordering' && item.phase !== 'waiting-food' && item.phase !== 'leaving') return null;
     const tableId = item.tableId;
-    if ((item.phase === 'to-table' || item.phase === 'ordering') ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null) return null;
+    if ((item.phase === 'to-table' || item.phase === 'ordering' || item.phase === 'waiting-food') ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null) return null;
     const path: Cell[] = [];
     for (const part of item.path) {
       const next = readCell(part), prev = path.at(-1) ?? cell;
       if (!next || Math.abs(next.x - prev.x) + Math.abs(next.y - prev.y) !== 1) return null;
       path.push(next);
     }
-    if ((!path.length && item.stepTicks !== 0) || (item.phase === 'ordering' && path.length)) return null;
-    const target = item.phase === 'to-table' || item.phase === 'ordering' ? startLayout.guestCells.seats[tableId as string] : item.phase === 'leaving' ? startLayout.guestCells.door : null;
+    if ((!path.length && item.stepTicks !== 0) || ((item.phase === 'ordering' || item.phase === 'waiting-food') && path.length)) return null;
+    const target = item.phase === 'to-table' || item.phase === 'ordering' || item.phase === 'waiting-food' ? startLayout.guestCells.seats[tableId as string] : item.phase === 'leaving' ? startLayout.guestCells.door : null;
     const end = path.at(-1) ?? cell;
     if (target && (target.x !== end.x || target.y !== end.y)) return null;
     guests.push({ ...arrival, phase: item.phase, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
@@ -195,7 +196,7 @@ function readGuests(value: unknown, day: number, tick: number): Guest[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -222,6 +223,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     stations,
     arrivals: [],
     guests: [],
+    orders: [],
   };
   if (schemaVersion < 6) {
     if (phase === 'service') {
@@ -238,6 +240,17 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     state.arrivals = arrivals;
     state.guests = guests;
   }
+  if (schemaVersion >= 7) {
+    if (!Array.isArray(value.orders) || value.orders.length > 8) return null;
+    for (const item of value.orders) {
+      if (!isRecord(item, ['id', 'guestId', 'dishId', 'priceMinor']) || typeof item.id !== 'string' ||
+          typeof item.guestId !== 'string' || item.id !== item.guestId || item.dishId !== 'fried-eggs' ||
+          !isInteger(item.priceMinor, 0) || !state.guests.some(g => g.id === item.guestId && g.phase === 'waiting-food') ||
+          state.orders.some(o => o.id === item.id || o.guestId === item.guestId)) return null;
+      state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor });
+    }
+    if (state.guests.some(g => g.phase === 'waiting-food' && !state.orders.some(o => o.guestId === g.id))) return null;
+  } else if (state.guests.some(g => g.phase === 'waiting-food')) return null;
   return state;
 }
 

@@ -1,6 +1,8 @@
 import { findOperation } from '../content/operations.ts';
 import { canAdvance } from './clock.ts';
 import { heatOf, STOVE_ID, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
+import { isTable, refuseOrder, useTable, type OrderEvent } from './orders.ts';
+import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -16,6 +18,7 @@ export type Command =
   | { type: 'GESTURE_PROGRESS'; characterId: string }
   | { type: 'SET_PASSIVE'; characterId: string }
   | { type: 'CANCEL_TASK'; characterId: string }
+  | { type: 'REFUSE_ORDER'; orderId: string }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -27,7 +30,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
-  | HeatEvent;
+  | HeatEvent | OrderEvent | GuestEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -39,7 +42,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | HeatRejection;
+  | 'unknown-order' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | HeatRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -91,7 +94,13 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       }
       // A hero already standing at the stove has arrived; otherwise the step that arrives acts.
       if (usesStove && !character.walk) events.push(...useStove(state, character));
+      if (isTable(command.targetId) && !character.walk) events.push(...useTable(state, character, command.targetId));
       return accepted(events);
+    }
+    case 'REFUSE_ORDER': {
+      if (isPaused(pause)) return rejected('paused');
+      const events = refuseOrder(state, command.orderId);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };

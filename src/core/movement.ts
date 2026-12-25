@@ -3,6 +3,7 @@
 // block each other.
 import { startLayout } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
+import { isTable } from './orders.ts';
 import { createPaths } from './paths.ts';
 import type { CharacterState, GameState } from './state.ts';
 
@@ -22,9 +23,9 @@ export function orderWalk(state: GameState, character: CharacterState, targetId:
   if (!startLayout.entries.some(({ id }) => id === targetId)) return 'unknown-target';
   const owner = state.characters.find(({ walk, task }) =>
     walk?.targetId === targetId || (task !== null && findOperation(task.operationId)?.stationId === targetId));
-  if (owner && owner !== character) return 'target-reserved';
+  if (owner && owner !== character && !isTable(targetId)) return 'target-reserved';
   // A hero who owns the target without walking there is already at work on it.
-  if (owner) return character.walk?.targetId === targetId ? 'already-walking' : false;
+  if (owner === character) return character.walk?.targetId === targetId ? 'already-walking' : false;
   const begun = character.walk && character.walk.stepTicks > 0 ? character.walk : null;
   const route = paths.pathToEntry(begun ? begun.path[0]! : character.cell, targetId);
   if (!route) return 'unreachable';

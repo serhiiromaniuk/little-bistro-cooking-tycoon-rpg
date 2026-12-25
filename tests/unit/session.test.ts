@@ -331,3 +331,19 @@ test('a new game takes the seed it is given, and the harness reads it from the a
   expect(saved).toEqual([7]);
   expect([harnessSeed(''), harnessSeed('?seed=42'), harnessSeed('?seed=-1'), harnessSeed('?seed=x')]).toEqual([0, 42, 0, 0]);
 });
+
+test('order events show messages and request checkpoints', () => {
+  const state = createGameState(1); state.phase = 'service';
+  state.characters[0].cell = { x: 7, y: 2 };
+  state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 1000,
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
+  const saves: ReturnType<typeof createGameState>[] = [];
+  const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { state, writer });
+  session.walkTo('table-1');
+  expect(session.message()).toBe('Замовлення прийнято'); expect(saves.at(-1)?.orders).toHaveLength(1);
+  session.walkTo('table-1');
+  expect(session.message()).toBe('Немає замовлення для подачі'); expect(saves).toHaveLength(2);
+  session.refuseOrder('g1-1');
+  expect(session.message()).toBe('Замовлення скасовано'); expect(saves.at(-1)?.orders).toEqual([]);
+});
