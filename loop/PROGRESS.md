@@ -30,7 +30,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T32 Lifecycle/save stress suite
   - [x] [worker] Play seeded random sessions in the core: walks, chops, strokes, stove actions, switches, overview, cancels and pauses, with a save, readSnapshot and reload at random ticks. Fix whatever it finds. Files: tests/unit/stress.test.ts and the core file at fault. Done when: 200 seeds of 2000 ticks each run in under 5 s, the reloaded run ends exactly like the uninterrupted one, and every tick keeps one owner per station, at most one manual task, progress within 0–240 and no repeated completion.
   - [x] [worker] Play the Roadmap §4 demo script in the browser: chop half, switch, send hero 2, return and finish, start the eggs, hide for a while, continue, reload mid-walk and mid-gesture. Remove lifecycle, movement and pause browser tests it makes redundant. Files: tests/e2e/{demo,lifecycle,movement,pause}.spec.ts. Done when: Chromium and WebKit finish with no repeated completion, no tick gained while hidden, and a neutral pad after the reload.
-  - [ ] [simple] Update the phone guide for tasks and heat: the intro and §7 still say there are no tasks, walks or heating and that play stops at 09:00. Add steps and empty result rows for a reload mid-walk, mid-chop and mid-heating, a system-edge swipe over the pad, two fingers on the pad and a portrait switch during a chop. Also correct the README status line. Files: docs/Device_Testing.md, README.md. Done when: the steps name only controls that exist in src/ui, all result cells are empty, and `npm run check` passes.
+  - [x] [simple] Update the phone guide for tasks and heat: the intro and §7 still say there are no tasks, walks or heating and that play stops at 09:00. Add steps and empty result rows for a reload mid-walk, mid-chop and mid-heating, a system-edge swipe over the pad, two fingers on the pad and a portrait switch during a chop. Also correct the README status line. Files: docs/Device_Testing.md, README.md. Done when: the steps name only controls that exist in src/ui, all result cells are empty, and `npm run check` passes.
 
 ## R2: vertical slice
 
@@ -82,6 +82,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - T11 Q04/Q05 on both phones: start a swipe and interrupt it with a system-edge gesture, a second finger, rotation and pause; confirm no extra stroke and the pad still works. Swipe half a chop, switch portraits, send hero 2 on a walk, return and finish; check progress survives and completion happens once. Also try tap fallback. No physical device test has been run.
 - T12: on both phones, tap the stove to load, try again too early, leave and return to take the eggs off; also let them burn and discard them. Check that the stage shapes, colours and messages are clear. No physical device check has been run.
 - T12 alerts and Q11 on both phones: put the eggs on with hero 1 and switch to hero 2; an alert should appear when ready, turn urgent, then report them burnt, and hide on hero 1 and in «Огляд». Check that it covers no control. Lock the phone while the eggs are ready, wait, unlock: the stage is unchanged until «Продовжити». Reload mid-heating: the game returns paused and the eggs are ready after only the time that was left. No physical device check has been run.
+- T32 phone guide additions: on both phones, fill §7 rows for reload mid-walk, mid-chop and mid-heating, system-edge swipe, two fingers on the pad and portrait switch during a chop. No physical device check has been run.
 - T32: on both phones, play the Roadmap §4 demo script once (chop half, switch, send hero 2, return and finish, eggs, lock for a minute, reload mid-walk and mid-chop). No physical device check has been run.
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 
@@ -91,7 +92,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- `tests/e2e/demo.spec.ts` plays the Roadmap §4 script in Chromium and WebKit; it replaced `movement.spec.ts`, two lifecycle tests and one pause test.
-- A browser may drop the write made during unload (WebKit does), so a raw reload restores the last checkpoint; a boost tail from a finished stroke may be in it.
-- Next: the [simple] phone guide and README slice; parent tickets remain for the planner.
-- WebGL remains provisional; phone checks and sound are deferred.
+- The phone guide now covers saves during walking, chopping and heating, plus pad interruption and portrait switching; result cells are blank.
+- `npm run check` passed after the documentation update.
+- Next: planner review; parent tickets remain open for the planner to tick.
+- Phone checks remain with the owner; WebGL is provisional and sound is postponed.
