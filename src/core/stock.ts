@@ -11,7 +11,7 @@ export interface Batch {
 }
 
 export function startingBatches(): Batch[] {
-  return ingredients.map(({ id, unitCostMinor }) => ({ id: `day1-${id}`, ingredientId: id, count: 6, unitCostMinor }));
+  return ingredients.filter(({ id }) => ['tea', 'water', 'bread', 'cheese', 'eggs', 'butter'].includes(id)).map(({ id, unitCostMinor }) => ({ id: `day1-${id}`, ingredientId: id, count: 6, unitCostMinor }));
 }
 
 /** Whether the stock holds all of these at once; an ingredient listed twice is needed twice. */

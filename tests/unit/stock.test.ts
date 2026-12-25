@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ingredients } from '../../src/content/ingredients';
 import { dishes, findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
@@ -200,6 +201,19 @@ describe('buying stock', () => {
     reload(state);
   });
 
+  it('offers the nine new ingredients at their specified prices without adding opening stock', () => {
+    const state = night();
+    const costs = { tomato: 1200, cucumber: 900, oil: 500, pasta: 1800, carrot: 700, potato: 800, broth: 1300, flour: 400, milk: 400 } as const;
+    expect(state.batches).toHaveLength(6);
+    for (const [id, cost] of Object.entries(costs)) {
+      expect(ingredients.find(ingredient => ingredient.id === id)?.unitCostMinor).toBe(cost);
+      expect(state.batches.some(batch => batch.ingredientId === id)).toBe(false);
+    }
+    const lines = (Object.keys(costs) as (keyof typeof costs)[]).map(ingredientId => ({ ingredientId, count: 1 }));
+    expect(buy(state, lines)).toMatchObject({ accepted: true, events: [{ type: 'STOCK_BOUGHT', totalMinor: 8000 }] });
+    expect(reload(state).batches.slice(-9).map(({ ingredientId, unitCostMinor }) => [ingredientId, unitCostMinor])).toEqual(Object.entries(costs));
+  });
+
   it('spends the whole till', () => {
     const state = night();
     state.cashMinor = state.ledger.openingMinor = 3600;
@@ -222,7 +236,7 @@ describe('buying stock', () => {
     ['bad-basket', [{ ingredientId: 'tea', count: 1 }, { ingredientId: 'eggs', count: 100 }]],
     ['bad-basket', [{ ingredientId: 'eggs', count: 1.5 }]],
     ['bad-basket', [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'eggs', count: 1 }]],
-    ['bad-basket', [{ ingredientId: 'flour' as 'eggs', count: 1 }]],
+    ['bad-basket', [{ ingredientId: 'unknown' as 'eggs', count: 1 }]],
     // Each line alone is affordable.
     ['not-enough-money', [{ ingredientId: 'eggs', count: 30 }, { ingredientId: 'cheese', count: 40 }]],
   ];

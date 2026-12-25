@@ -13,6 +13,7 @@ import { paths } from '../../src/core/movement';
 import { HATCH_CELL, type Guest } from '../../src/core/guests';
 import { startLayout, type Cell } from '../../src/content/layout';
 import { ingredients } from '../../src/content/ingredients';
+import { dishes } from '../../src/content/dishes';
 import type { GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { pan, plated, takeWares } from './waiting';
@@ -156,7 +157,8 @@ describe('three seeded days with a night of shopping between them', () => {
         expect(stock - stockValue(state), note).toBe(report.cogsMinor + report.wasteMinor);
         if (day === 3) break;
         expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted, note).toBe(true);
-        const lines = ingredients.flatMap(({ id }) => {
+        const needed = new Set(dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients));
+        const lines = ingredients.filter(({ id }) => needed.has(id)).flatMap(({ id }) => {
           const count = RESTOCK_TO - state.batches.reduce((sum, b) => b.ingredientId === id ? sum + b.count : sum, 0);
           return count > 0 ? [{ ingredientId: id, count }] : [];
         });
