@@ -45,7 +45,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T37 Comic story screens, starting money, light explanations (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»)
   - [x] [worker] (free) Write and draw the four strips and the screen that shows one: `src/content/comics.ts`, `src/ui/Comic.tsx` (props: strip, close) and its own CSS file.
   - [x] [worker] Tell the story with the comic: open the strips at their moments, stop time while one is up, mark it when closed, and list the seen ones on the pause screen, as TR §3.3 «T37 comic» says.
-  - [ ] [worker] Explain each new mechanic with one light card when it first matters: the list and the rules are in TR §3.3 «T37 comic». Extend `content/story.ts` and `core/story.ts`; do not repeat what a hint already teaches. Done when: unit tests show every card at its moment, once, after a reload too, and never with hints off, and one browser test at 667x320 shows a card that covers no control.
+  - [x] [worker] Explain a guest losing patience with one light card when it first matters.
+  - [ ] [worker] Explain leaving work to go on by itself, prices, the rating and the board with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
+  - [ ] [worker] Explain each bought machine, the job lined up by D11, the warning of D04 and the helper with one-time light cards as TR §3.3 «T37 comic» says; do not repeat a hint, and test moments, persistence and hints-off.
 - [ ] T28 Art/audio pass
 - [ ] T33 Headless 30/100-day simulations
   - [ ] [worker] (free) Add a player bot and long runs in `tests/unit/simulation.ts` and `simulation.test.ts`, using only `dispatch` and `step`. `hintOf` with its lessons forgotten names a good next move. Give the bot a pace (a decision every 0.5 s or every 3 s) and a way to spend. Every 100 ticks and after every night command check that `readSnapshot` accepts the state. Run 30 days on several seeds and 100 days on one: no invalid state, no day the game cannot leave, a history of at most 30 days, the till explained by the ledger. Print a table per strategy (guests, losses, result, till, skills, items) and write its main numbers into GDD §15. Change no balance. Done when: it passes in under 20 s.
@@ -87,6 +89,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T37 comics pause the game, save on close and can be reread from pause; schema is 40.
-- The next slice adds one-time mechanic explanations.
+- T37 patience card is saved in learned, shown when no hint is active, and listed on pause; schema is 41.
+- Remaining explanations are split into two slices directly under T37.
 - Sound and real-phone checks remain postponed; WebGL is provisional.

@@ -10,8 +10,9 @@ import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { staff } from '../content/staff.ts';
 import { findSkill } from '../content/skills.ts';
-import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
+import { findExplanation, findScene, lessons, type ExplanationId, type LessonId, type SceneId } from '../content/story.ts';
 import type { Strip } from '../content/comics.ts';
+import { fullPatience } from './guests.ts';
 import { heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
@@ -21,7 +22,7 @@ import { stoveSlots, type CharacterState, type GameState, type HeroId } from './
 
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
-  learned: (LessonId | SceneId | Strip['id'])[];
+  learned: (LessonId | ExplanationId | SceneId | Strip['id'])[];
   hints: boolean;
 }
 
@@ -36,7 +37,7 @@ export interface Hint {
   operationId: string | null;
 }
 
-export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId };
+export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId };
 
 export function startStory(): Story {
   return { learned: [], hints: true };
@@ -188,6 +189,13 @@ export function hintOf(state: GameState): Hint | null {
   return null;
 }
 
+/** Wait until no move hint is active, and a guest is actually running out of patience. */
+export function explanationOf(state: GameState): ExplanationId | null {
+  if (!state.story.hints || hintOf(state) || state.story.learned.includes('patience')) return null;
+  return state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
+    && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2) ? 'patience' : null;
+}
+
 const taughtBy: Readonly<Record<string, LessonId>> = {
   BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_CHOPPED: 'chop', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
   FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop', SKILL_ALLOCATED: 'skill',
@@ -204,7 +212,7 @@ export function learn(story: Story, events: readonly { type: string; operationId
 }
 
 export function skipHint(state: GameState, lessonId: string): StoryEvent[] | 'unknown-hint' {
-  const lesson = lessons.find(({ id }) => id === lessonId);
+  const lesson = lessons.find(({ id }) => id === lessonId) ?? findExplanation(lessonId);
   if (!lesson) return 'unknown-hint';
   if (state.story.learned.includes(lesson.id)) return [];
   state.story.learned.push(lesson.id);

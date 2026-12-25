@@ -10,7 +10,7 @@ import { fullPatience } from '../core/guests';
 import { stoveSign, type StoveSign } from '../core/heat';
 import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
-import { adviceOf, comicOf, hintOf, sceneOf } from '../core/story';
+import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
@@ -176,7 +176,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
   /** The hint to show and whether hints are on, as one string that changes with them. */
-  const hint = () => JSON.stringify(hintOf(state));
+  const hint = () => JSON.stringify(hintOf(state) ?? (explanationOf(state) ? { lessonId: explanationOf(state), characterId: null, targetId: null, operationId: null } : null));
   const hintsOn = () => state.story.hints;
   let announcedHint = hint();
   let announcedHintsOn = hintsOn();
@@ -454,6 +454,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     scene,
     comic: () => comic,
     seenComics: () => state.story.learned.filter(id => findStrip(id)).join(','),
+    seenExplanations: () => state.story.learned.filter(id => id === 'patience').join(','),
     readComic(id: string) {
       if (!isPaused(pause) || comic || !state.story.learned.includes(id as Strip['id']) || !findStrip(id)) return;
       comic = id as Strip['id']; replay = true;

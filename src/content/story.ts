@@ -34,6 +34,16 @@ export const lessons = [
 
 export type LessonId = typeof lessons[number]['id'];
 
+/** Explanations add context beyond the move-by-move hints. */
+export const explanations = [
+  { id: 'patience', title: 'Терпіння гостя', text: 'Поки гість чекає, терпіння спливає. Якщо воно скінчиться, гість піде.' },
+] as const satisfies readonly Lesson[];
+export type ExplanationId = typeof explanations[number]['id'];
+export function findExplanation(id: string): (Lesson & { id: ExplanationId }) | undefined {
+  return explanations.find(explanation => explanation.id === id);
+}
+
+
 export interface Scene {
   /** Saved in `story.learned` once seen, so never renamed. */
   id: string;
