@@ -1,5 +1,5 @@
 import { agree, findDish, type Dish } from '../content/dishes';
-import type { HeatStage } from '../core/heat';
+import type { StoveSign } from '../core/heat';
 
 export type Notice = { id: string; urgency: 'critical' | 'warning' | 'info'; reason: string };
 
@@ -11,15 +11,16 @@ export function aggregateNotices(notices: readonly Notice[]) {
   return reasons.length ? { urgency: reasons[0]!.urgency, reasons } : null;
 }
 
-/** Heating needs nobody yet, so it has no notice. */
-const stove: Partial<Record<HeatStage, { urgency: Notice['urgency']; reason: (dish: Dish) => string }>> = {
+/** Heating needs nobody yet, so it has no notice until F04 warns of its end. */
+const stove: Partial<Record<StoveSign, { urgency: Notice['urgency']; reason: (dish: Dish) => string }>> = {
+  soon: { urgency: 'info', reason: (dish) => `${dish.name} ось-ось буде ${agree(dish, 'готова', 'готовий')}` },
   ready: { urgency: 'warning', reason: (dish) => `${dish.name} ${agree(dish, 'готова', 'готовий')}: зніми з плити` },
   overcooking: { urgency: 'critical', reason: (dish) => `${dish.name} перестоює: зніми зараз` },
   burnt: { urgency: 'info', reason: (dish) => `${dish.name} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
 };
 
 /** The stove is offscreen only while the dining room is framed: the kitchen and the overview show it. */
-export function heatNotices(stage: HeatStage | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview'): Notice[] {
+export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview'): Notice[] {
   const notice = framing === 'dining' && stage ? stove[stage] : undefined;
   return notice && dishId ? [{ id: 'stove', urgency: notice.urgency, reason: notice.reason(findDish(dishId)!) }] : [];
 }

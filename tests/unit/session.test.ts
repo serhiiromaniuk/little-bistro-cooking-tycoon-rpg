@@ -315,6 +315,27 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
 });
 
+test('F04 warns 20 ticks before the eggs are ready, and a reload keeps the warning without repeating the message', () => {
+  const state = createGameState(0);
+  state.skills = ['F01', 'F02', 'F03', 'F04'];
+  state.tick = 90;
+  state.stations.stove = pan(0);
+  state.activeCharacterId = 'hero-2';
+  const session = createSession(() => {}, { state });
+  expect([session.swipePx('assemble'), session.swipePx('chop')]).toEqual([32, 40]);
+  let now = 0;
+  session.frame(now);
+  while (session.snapshot().tick < 99) session.frame(now += 100);
+  expect([session.stoveStage(), session.message()]).toEqual(['heating', null]);
+  session.frame(now += 100);
+  expect([session.stoveStage(), session.message()]).toEqual(['soon', 'Яєчня ось-ось буде готова']);
+  expect(heatNotices(session.stoveStage(), session.stoveDish(), session.framing())).toMatchObject([{ urgency: 'info' }]);
+  const restored = createSession(() => {}, { state: { ...state, tick: 110 }, restored: true });
+  expect([restored.stoveStage(), restored.message()]).toEqual(['soon', null]);
+  while (session.snapshot().tick < 120) session.frame(now += 100);
+  expect([session.stoveStage(), session.message()]).toEqual(['ready', 'Яєчня готова до зняття']);
+});
+
 test('a burnt dish is discarded and the stove can be loaded again', () => {
   const state = awaitEggs(createGameState(0));
   state.tick = 280;
@@ -620,7 +641,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   expect(session.manualWork()).toBe('assemble:toast');
   expect(session.status()).toBe('hero-1:assemble,hero-2:idle');
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
-    task: { operationId: 'assemble', dishId: 'toast', progress: 0, stroke: () => {}, letWork: () => {}, cancel: () => {} } }));
+    task: { operationId: 'assemble', dishId: 'toast', progress: 0, swipePx: 40, stroke: () => {}, letWork: () => {}, cancel: () => {} } }));
   expect(hud).toContain('aria-label="Збирання"');
   expect(hud).toContain('Торкайся, щоб збирати: Тост із сиром');
   expect(hud).toContain('Збирає');

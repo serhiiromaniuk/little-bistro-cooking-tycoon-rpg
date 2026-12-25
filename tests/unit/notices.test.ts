@@ -34,16 +34,21 @@ describe('stove notices', () => {
   it('raises the urgency of each stage while the dining room is framed', () => {
     expect(heatNotices(null, 'fried-eggs', 'dining')).toEqual([]);
     expect(heatNotices('heating', 'fried-eggs', 'dining')).toEqual([]);
-    for (const [stage, urgency] of [['ready', 'warning'], ['overcooking', 'critical'], ['burnt', 'info']] as const) {
+    for (const [stage, urgency] of [['soon', 'info'], ['ready', 'warning'], ['overcooking', 'critical'], ['burnt', 'info']] as const) {
       expect(heatNotices(stage, 'fried-eggs', 'dining')).toMatchObject([{ id: 'stove', urgency }]);
     }
   });
 
   it('says nothing while the kitchen or the overview shows the stove', () => {
-    for (const stage of [null, 'heating', 'ready', 'overcooking', 'burnt'] as const) {
+    for (const stage of [null, 'heating', 'soon', 'ready', 'overcooking', 'burnt'] as const) {
       expect(heatNotices(stage, 'fried-eggs', 'kitchen')).toEqual([]);
       expect(heatNotices(stage, 'fried-eggs', 'overview')).toEqual([]);
     }
+  });
+
+  it('words the F04 warning by the gender of the dish', () => {
+    expect(heatNotices('soon', 'fried-eggs', 'dining')[0]!.reason).toBe('Яєчня ось-ось буде готова');
+    expect(heatNotices('soon', 'toast', 'dining')[0]!.reason).toBe('Тост із сиром ось-ось буде готовий');
   });
 
   it('the session tells the HUD about every later stage, after the ready message is gone', () => {

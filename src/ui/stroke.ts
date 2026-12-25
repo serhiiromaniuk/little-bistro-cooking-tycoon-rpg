@@ -10,11 +10,12 @@ export function createStroke() {
     move(id: number, x: number, y: number) {
       if (owner?.id === id) owner.distance = Math.max(owner.distance, Math.hypot(x - owner.x, y - owner.y));
     },
-    end(id: number, x: number, y: number, inside: boolean) {
+    /** A swipe of at least `swipe` px counts, and so does a short tap on the pad. */
+    end(id: number, x: number, y: number, inside: boolean, swipe = 40) {
       if (!owner || owner.id !== id) return false;
       const distance = Math.max(owner.distance, Math.hypot(x - owner.x, y - owner.y));
       owner = null;
-      return distance >= 40 || (distance < 10 && inside);
+      return distance >= swipe || (distance < 10 && inside);
     },
     cancel(id?: number) {
       if (id === undefined || owner?.id === id) owner = null;

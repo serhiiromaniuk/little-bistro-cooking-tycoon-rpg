@@ -18,6 +18,12 @@ export type Heat =
 
 export type HeatStage = Heat['stage'];
 
+/** What the player is shown: the stage, or with F04 `soon` for the last moments of heating. */
+export type StoveSign = HeatStage | 'soon';
+
+/** How long before readiness F04 warns. */
+export const WARNING_TICKS = 20;
+
 export type HeatEvent =
   | { type: 'DISH_LOADED'; characterId: HeroId; dishId: string }
   | { type: 'DISH_TAKEN'; characterId: HeroId; dishId: string; doneness: number }
@@ -30,10 +36,19 @@ export function heatOf({ food, startTick }: Pan, tick: number, skills: readonly 
   const { heatingTicks, readyTicks, overcookingTicks, burns } = findDish(food.dishId)!;
   const onStove = tick - startTick;
   if (onStove < heatingTicks) return { stage: 'heating', doneness: null };
-  const over = onStove - heatingTicks - readyTicks - (skills.includes('F03') ? Math.floor(readyTicks * 0.15) : 0);
+  // Each skill adds its share of the base window.
+  const extraTicks = (skills.includes('F03') ? Math.floor(readyTicks * 0.15) : 0) + (skills.includes('F04') ? Math.floor(readyTicks * 0.1) : 0);
+  const over = onStove - heatingTicks - readyTicks - extraTicks;
   if (over < 0) return { stage: 'ready', doneness: 100 };
   if (over < overcookingTicks) return { stage: 'overcooking', doneness: 100 - Math.floor((DONENESS_LOST * over) / overcookingTicks) };
   return burns ? { stage: 'burnt', doneness: null } : { stage: 'overcooking', doneness: 100 - DONENESS_LOST };
+}
+
+/** The warning changes nothing for the food: a `soon` pan is still heating. */
+export function stoveSign(pan: Pan, tick: number, skills: readonly string[] = []): StoveSign {
+  const { stage } = heatOf(pan, tick, skills);
+  const left = pan.startTick + findDish(pan.food.dishId)!.heatingTicks - tick;
+  return stage === 'heating' && skills.includes('F04') && left <= WARNING_TICKS ? 'soon' : stage;
 }
 
 /** Whether the hero holds food whose next step is the stove. */

@@ -1,6 +1,8 @@
 // The real stove behind the HUD alert: offscreen notices, a hidden page and a reload (TR §3.3 «T12 heat», Q11).
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, setHidden, targetPoint, test, startSeeded } from './fixtures';
+import { expect, savedSlots, seedSave, setHidden, targetPoint, test, startSeeded } from './fixtures';
+import { createGameState } from '../../src/core/state';
+import { awaitEggs, pan } from '../unit/waiting';
 
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -72,4 +74,34 @@ test('a mid-heating reload keeps the pan, and the offscreen alert freezes while 
   await expect(notice(page).locator('summary')).toContainText('Увага · 1');
   await button(page, 'Продовжити').tap();
   await expect(notice(page).locator('summary')).toContainText('Терміново · 1', { timeout: 12_000 });
+});
+
+test('with F04 the hall hears that the eggs are almost ready, and after a reload that they are', async ({ page }) => {
+  const state = awaitEggs(createGameState(0));
+  // Міра is in the hall; the eggs went on a few seconds before the warning.
+  Object.assign(state, { skills: ['F01', 'F03', 'F04'], tick: 70, activeCharacterId: 'hero-2' });
+  state.stations.stove = pan(0);
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await expect(notice(page)).toHaveCount(0);
+  await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
+
+  await expect(notice(page).locator('summary')).toContainText('Повідомлення · 1', { timeout: 10_000 });
+  await notice(page).locator('summary').tap();
+  await expect(notice(page).getByText('Яєчня ось-ось буде готова')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('stove-warning.png') });
+  const tick = await hideAndReturn(page);
+  expect(tick).toBeGreaterThanOrEqual(100);
+  expect(tick).toBeLessThan(120);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(tick);
+
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await expect(notice(page).locator('summary')).toContainText('Повідомлення · 1');
+  await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(notice(page).locator('summary')).toContainText('Увага · 1', { timeout: 10_000 });
+  await notice(page).locator('summary').tap();
+  await expect(notice(page).getByText('Яєчня готова: зніми з плити')).toBeVisible();
 });

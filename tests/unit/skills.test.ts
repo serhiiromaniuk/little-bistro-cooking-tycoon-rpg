@@ -16,7 +16,7 @@ describe('skills', () => {
     expect(validateSkills(skills)).toEqual([]);
     expect(validateSkills([...skills, skills[0]!])).not.toEqual([]);
     expect(validateSkills([{ ...skills[0]!, prerequisites: ['missing'] }])).not.toEqual([]);
-    expect(validateSkills([{ ...skills[0]!, prerequisites: ['F03'] }, skills[1]!])).not.toEqual([]);
+    expect(validateSkills([{ ...skills[0]!, prerequisites: ['F03'] }, skills.find(skill => skill.id === 'F03')!])).not.toEqual([]);
   });
   it('refuses without changing state and spends once across a reload', () => {
     const state = createGameState(1);
@@ -29,6 +29,18 @@ describe('skills', () => {
     const saved = readSnapshot(createSnapshot(state, 1));
     expect(saved.ok).toBe(true);
     if (saved.ok) { expect(saved.snapshot.state.skills).toEqual(['D01']); expect(saved.snapshot.state.growth['hero-2'].sp).toBe(0); }
+  });
+  it('takes F02 after F01 and F04 after F03, and keeps them across a reload', () => {
+    const state = createGameState(1);
+    state.phase = 'night';
+    state.growth['hero-1'].sp = 4;
+    const learn = (skillId: string) => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId });
+    expect(learn('F02')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    expect(learn('F01').accepted).toBe(true);
+    expect(learn('F04')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    for (const id of ['F02', 'F03', 'F04']) expect(learn(id).accepted).toBe(true);
+    const saved = readSnapshot(createSnapshot(state, 1));
+    expect(saved.ok && saved.snapshot.state.skills).toEqual(['F01', 'F02', 'F03', 'F04']);
   });
   it('extends only the specified strokes, the ready window and a single greeting', () => {
     const state = createGameState(1), hero = state.characters[0]!;

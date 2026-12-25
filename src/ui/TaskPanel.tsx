@@ -4,9 +4,9 @@ import { findOperation } from '../content/operations';
 import { createStroke } from './stroke';
 
 /** Hand work at a station. It is shown only while a task is manual (TR §3.3, T11). */
-export type ManualTask = { operationId: string; dishId: string | null; progress: number; stroke: () => void; letWork: () => void; cancel: () => void };
+export type ManualTask = { operationId: string; dishId: string | null; progress: number; swipePx: number; stroke: () => void; letWork: () => void; cancel: () => void };
 
-export function TaskPanel({ operationId, dishId, progress, stroke, letWork, cancel, paused }: ManualTask & { paused: boolean }) {
+export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letWork, cancel, paused }: ManualTask & { paused: boolean }) {
   const gesture = useRef(createStroke());
   useEffect(() => {
     const cancelGesture = () => gesture.current.cancel();
@@ -33,7 +33,7 @@ export function TaskPanel({ operationId, dishId, progress, stroke, letWork, canc
       onPointerUp={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-        if (!paused && gesture.current.end(event.pointerId, event.clientX, event.clientY, inside)) stroke();
+        if (!paused && gesture.current.end(event.pointerId, event.clientX, event.clientY, inside, swipePx)) stroke();
       }}
       onPointerCancel={(event) => gesture.current.cancel(event.pointerId)}
       onLostPointerCapture={(event) => gesture.current.cancel(event.pointerId)}

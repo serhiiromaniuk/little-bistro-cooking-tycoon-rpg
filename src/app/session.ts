@@ -5,7 +5,8 @@ import { findOperation, operations } from '../content/operations';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
-import { heatOf } from '../core/heat';
+import { stoveSign } from '../core/heat';
+import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
 import { hintOf, sceneOf } from '../core/story';
 import type { SceneId } from '../content/story';
@@ -71,6 +72,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       commitMoney(events, observation);
     }
     const stage = stoveStage();
+    if (stage !== previousStage && stage === 'soon') setMessage(soonText(stoveDish()!));
     if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
     previousStage = stage;
     if (message && state.tick >= messageUntil) message = null;
@@ -103,11 +105,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   // At the start there is no commit: the next checkpoint writes it, and every way out makes one.
   playScene();
-  const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick, state.skills).stage : null;
+  const stoveStage = () => state.stations.stove ? stoveSign(state.stations.stove, state.tick, state.skills) : null;
   let previousStage = stoveStage();
   const stoveDish = () => state.stations.stove?.food.dishId ?? null;
   const nameOf = (dishId: string) => findDish(dishId)!.name;
   const readyText = (dishId: string) => `${nameOf(dishId)} ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
+  const soonText = (dishId: string) => `${nameOf(dishId)} ось-ось буде ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
   let announcedStage = previousStage;
@@ -387,6 +390,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     stoveStage,
     stoveDish,
     manualWork,
+    /** The swipe that counts as a stroke of this operation, in CSS px. */
+    swipePx: (operationId: string) => swipePx(operationId, state.skills),
     guestNoticeSnapshot,
     kitchenSnapshot,
     hint,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
-import { heatOf } from '../../src/core/heat';
+import { heatOf, stoveSign } from '../../src/core/heat';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
 import { awaitEggs, pan } from './waiting';
@@ -56,6 +56,27 @@ describe('heat stages', () => {
     [10_000, 'burnt', null],
   ])('after %i ticks on the stove is %s', (onStove, stage, doneness) => {
     expect(heatOf(pan(7), 7 + onStove)).toEqual({ stage, doneness });
+  });
+});
+
+// The ticks of the fried eggs: warning, ready, overcooking and burning (TR §3.3 «T22 prices», F03 and F04).
+describe.each([
+  [[], null, 120, 200, 280],
+  [['F01', 'F03'], null, 120, 212, 292],
+  [['F01', 'F03', 'F04'], 100, 120, 220, 300],
+  // F04 adds its own share whether or not F03 is there.
+  [['F04'], 100, 120, 208, 288],
+])('the stove with skills %j', (skills: string[], warning, ready, over, burnt) => {
+  const sign = (onStove: number) => stoveSign(pan(7), 7 + onStove, skills);
+  const stage = (onStove: number) => heatOf(pan(7), 7 + onStove, skills).stage;
+
+  it('changes its sign and stage at exact ticks', () => {
+    expect([ready - 21, ready - 20, ready - 1].map(sign)).toEqual(warning === null ? ['heating', 'heating', 'heating'] : ['heating', 'soon', 'soon']);
+    if (warning !== null) expect(warning).toBe(ready - 20);
+    // The warning is only a sign: the food is still heating.
+    expect([ready - 20, ready - 1].map(stage)).toEqual(['heating', 'heating']);
+    expect([ready, over - 1, over, burnt - 1, burnt].map(sign)).toEqual(['ready', 'ready', 'overcooking', 'overcooking', 'burnt']);
+    expect(heatOf(pan(7), 7 + burnt - 1, skills).doneness).toBe(41);
   });
 });
 

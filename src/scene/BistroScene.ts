@@ -379,6 +379,8 @@ export class BistroScene extends Phaser.Scene {
       const x = stove.image.x, y = stove.image.y - stove.image.height - 14;
       this.heat.fillStyle(0x29343a, 0.95).fillCircle(x, y, 14);
       if (stage === 'heating') this.heat.fillStyle(0x83c9f4).fillCircle(x, y, 8);
+      // Almost ready: the outline of the ready triangle.
+      else if (stage === 'soon') this.heat.lineStyle(3, 0x8edb83).strokeTriangle(x, y - 8, x - 8, y + 6, x + 8, y + 6);
       else if (stage === 'ready') this.heat.fillStyle(0x8edb83).fillTriangle(x, y - 9, x - 9, y + 7, x + 9, y + 7);
       else if (stage === 'overcooking') this.heat.fillStyle(0xffc35a).fillRect(x - 8, y - 8, 16, 16);
       else this.heat.lineStyle(4, 0xff7d70).lineBetween(x - 7, y - 7, x + 7, y + 7).lineBetween(x + 7, y - 7, x - 7, y + 7);
