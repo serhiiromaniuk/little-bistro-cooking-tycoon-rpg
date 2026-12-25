@@ -1,5 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { enterFullscreen, isStandalone } from '../platform/fullscreen';
 import { watchGameViewport } from '../platform/viewport';
+import { FullscreenNote } from '../ui/FullscreenNote';
 import { RotateHint } from '../ui/RotateHint';
 import type { RunReport } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
@@ -20,10 +22,17 @@ export function screenReducer(screen: Screen, action: Action): Screen {
   }
 }
 
-function GameScreen({ leave, finish }: { leave: () => void; finish: (report: RunReport) => void }) {
+function GameScreen({ fullscreen, leave, finish }: { fullscreen: Promise<boolean> | undefined; leave: () => void; finish: (report: RunReport) => void }) {
   const parent = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
+  const [note, setNote] = useState(false);
+  // The game never waits for this: the note appears only if the browser says no.
+  useEffect(() => {
+    let cancelled = false;
+    void fullscreen?.then((entered) => { if (!cancelled && !entered && !isStandalone()) setNote(true); });
+    return () => { cancelled = true; };
+  }, [fullscreen]);
   useEffect(() => {
     let cancelled = false;
     let game: import('phaser').Game | undefined;
@@ -59,16 +68,20 @@ function GameScreen({ leave, finish }: { leave: () => void; finish: (report: Run
       }
     };
   }, []);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud />{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {
   const [screen, dispatch] = useReducer(screenReducer, 'title');
   const [report, setReport] = useState<RunReport>();
-  const play = () => dispatch({ type: 'play' });
+  const [fullscreen, setFullscreen] = useState<Promise<boolean>>();
+  const play = () => {
+    setFullscreen(enterFullscreen());
+    dispatch({ type: 'play' });
+  };
   const leave = () => dispatch({ type: 'leave' });
   // A finished timed run leaves the game, which stops rendering, and shows its report.
-  if (screen === 'game') return <GameScreen leave={leave} finish={(done) => { setReport(done); leave(); }} />;
+  if (screen === 'game') return <GameScreen fullscreen={fullscreen} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
   if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart play={play} />;
   return (
     <main className="title-screen">

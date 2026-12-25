@@ -275,6 +275,7 @@ Export JSON: human-readable envelope з версією, дата UI, state; impo
 - **Орієнтація.** Landscape в обох напрямках; portrait = pause + rotate hint.
 - **Start** button викликає `requestFullscreen` лише при support і user gesture; orientation lock після fullscreen, обидва promise handled.
 - **Відмова API.** Якщо API не підтримує або відмовляє — не блокувати гру, показати доступну область й optional Home Screen PWA.
+- **Підказка.** Якщо fullscreen або orientation lock відсутні чи відхилені — одна коротка немодальна картка з кнопкою закриття, збоку від кімнати (не перекриває станції від 667×320). Без обіцянки встановлення. У вже запущеному з головного екрана (standalone) режимі картку не показувати.
 - **iPhone.** На iPhone не припускати generic element fullscreen, підтримка обмежена [S10–S12].
 - **Toolbar.** Browser toolbar, dynamic viewport, system edge gestures не повинні обрізати кнопки.
 - **PWA** manifest `display: standalone`, `orientation: landscape` як hint, stable scope/start URL; не обіцяти примусовий lock.

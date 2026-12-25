@@ -38,6 +38,8 @@ test('portrait blocks taps and stops draws, then the same game handles a station
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(12);
+  // «Грати» goes fullscreen where it can, and Playwright cannot resize a fullscreen window.
+  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('status')).toBeVisible();
   const before = await page.evaluate(() => window.__bistro!.loopCounts!());

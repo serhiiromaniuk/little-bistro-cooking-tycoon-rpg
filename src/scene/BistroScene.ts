@@ -60,6 +60,13 @@ export class BistroScene extends Phaser.Scene {
         }
         return null;
       };
+      window.__bistro.targetRect = (id) => {
+        const target = this.targets.find(item => item.id === id);
+        if (!target) return null;
+        const bounds = this.bounds(target);
+        const from = this.screenPoint(bounds.left, bounds.top), to = this.screenPoint(bounds.right, bounds.bottom);
+        return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+      };
       window.__bistro.overlap = () => {
         for (let y = 100; y < 500; y += 2) for (let x = 100; x < 850; x += 2) {
           const hits = this.hits(x, y);
@@ -75,7 +82,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.registry.set('fixtureDepth', depth);
