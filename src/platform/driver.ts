@@ -26,6 +26,8 @@ export interface FrameDriver {
 export function createFrameDriver(state: GameState, pause: PauseController, canStep: () => boolean = () => true, onStep: (events: StepEvent[]) => void = () => {}): FrameDriver {
   let previous: number | undefined;
   let accumulator = 0;
+  /** The first draws compile shaders and upload textures; until frames flow, a gap is still loading. */
+  let flowing = false;
 
   function reset(): void {
     previous = undefined;
@@ -43,6 +45,8 @@ export function createFrameDriver(state: GameState, pause: PauseController, canS
     }
     const delta = now - previous;
     previous = now;
+    if (delta > GAP_MS && !flowing) return 0;
+    flowing = true;
     if (delta > GAP_MS) {
       addPauseReason(pause, 'unexpected-gap');
       reset();

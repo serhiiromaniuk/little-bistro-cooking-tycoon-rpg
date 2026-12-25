@@ -104,6 +104,18 @@ describe('frame driver (TR §3.2)', () => {
     expect(driver.frame(891)).toBe(1);
   });
 
+  it('takes a slow first draw for loading, not for an interruption', () => {
+    const { state, pause, driver } = started(0);
+
+    expect(driver.frame(1500)).toBe(0);
+    expect(isPaused(pause)).toBe(false);
+    expect(driver.frame(1600)).toBe(1);
+    // Frames flow now, so the same gap interrupts.
+    expect(driver.frame(3100)).toBe(0);
+    expect([...pause.reasons]).toEqual(['unexpected-gap']);
+    expect(state.tick).toBe(1);
+  });
+
   it('adds no ticks for a five-minute gap or the first resumed frame', () => {
     const { state, pause, driver } = started(0);
     for (let now = 100; now <= 1000; now += 100) driver.frame(now);

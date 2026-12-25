@@ -64,7 +64,8 @@ test('subscribers hear of a gap pause within the frame', () => {
   let calls = 0;
   session.subscribe(() => calls++);
   session.frame(0);
-  session.frame(600);
+  session.frame(50);
+  session.frame(650);
   expect(session.paused()).toBe(true);
   expect(calls).toBe(1);
 });
@@ -134,7 +135,8 @@ test('pause listeners hear every new reason, also while already paused, for chec
   session.clear('hidden');
   session.resume();
   session.frame(0);
-  session.frame(600);
+  session.frame(50);
+  session.frame(650);
   expect(reasons).toEqual(['manual', 'hidden', 'hidden', 'unexpected-gap']);
   stop();
   session.interrupt('blur');

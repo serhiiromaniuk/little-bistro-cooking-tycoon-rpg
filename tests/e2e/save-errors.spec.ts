@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/platform/snapshot';
 import { expect, savedSlots, test } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
@@ -46,7 +47,7 @@ test('a quota fault freezes the game without touching the save, and retry writes
   const kept = await savedSlots(page);
   expect(kept.primary!.state.tick).toBeLessThan(frozen.tick);
   await page.screenshot({ path: test.info().outputPath('save-failed.png') });
-  expect(await exportedSave(page)).toMatchObject({ schemaVersion: 5, saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
+  expect(await exportedSave(page)).toMatchObject({ schemaVersion: SCHEMA_VERSION, saveRevision: kept.primary!.saveRevision + 1, state: { tick: frozen.tick } });
 
   await button(page, 'Спробувати ще раз').tap();
   await expect(button(page, 'Спробувати ще раз')).toBeEnabled();

@@ -335,8 +335,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     frame(now: number) {
       if (left) return;
-      driver.frame(now);
-      publish();
+      // Between ticks only commands change what is shown, and they publish it themselves.
+      if (driver.frame(now) > 0) publish();
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }
