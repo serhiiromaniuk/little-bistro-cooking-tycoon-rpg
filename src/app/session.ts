@@ -3,6 +3,7 @@ import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffer
 import { daySums } from '../core/ledger';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
+import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
@@ -176,6 +177,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується` : refusals[reason];
+  /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
+  const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
+    const targetId = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
+    const worker = state.staff.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
+    return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
+  };
   const news: Record<string, string> = {
     ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
   };
@@ -365,7 +372,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
     if (foreign) rejection = null;
-    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;
@@ -463,6 +470,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    /** The staff on the shift, to draw. */
+    workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task }) => (
+      { id, task: task ? { ...task } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The dishes on the pass, oldest first, to draw. */
     passFood: () => state.pass.map(({ dishId }) => dishId),
     /** The clean and dirty wares not in use, to draw. */
@@ -498,6 +508,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
     takeLoan: () => send({ type: 'TAKE_LOAN' }),
     takeSupplies: () => send({ type: 'TAKE_SUPPLIES' }),
+    hireWorker: (workerId: string) => send({ type: 'HIRE_WORKER', workerId }),
+    dismissWorker: (workerId: string) => send({ type: 'DISMISS_WORKER', workerId }),
+    setShift: (workerId: string, works: boolean) => send({ type: 'SET_SHIFT', workerId, works }),
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
@@ -509,6 +522,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
+      staff: committedState.staff.map(({ id, works }) => ({ id, works })),
     }),
     strategy,
     clock,

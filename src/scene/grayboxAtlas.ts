@@ -112,6 +112,15 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   box(gourmet + 18, top + 21, 12, 3, '#5e3a18');
   box(gourmet + 17, top, 14, 12, '#17191d'); box(gourmet + 12, top + 11, 24, 3, '#17191d'); box(gourmet + 17, top + 8, 14, 3, '#d0342c');
   texture.add('gourmet', 0, gourmet, top, 48, 54);
+  // The hired helper: a green cap, a shirt with rolled sleeves and a long apron, unlike either hero.
+  const helper = 1700;
+  box(helper + 11, top + 23, 26, 20, '#4f6d8f');
+  box(helper + 7, top + 32, 5, 10, '#f1cda6'); box(helper + 36, top + 32, 5, 10, '#f1cda6');
+  box(helper + 16, top + 27, 16, 22, '#e8e4d6'); box(helper + 18, top + 23, 2, 5, '#e8e4d6'); box(helper + 28, top + 23, 2, 5, '#e8e4d6');
+  box(helper + 14, top + 49, 8, 5, '#27384f'); box(helper + 26, top + 49, 8, 5, '#27384f');
+  circle(helper + 24, top + 14, 9, '#f1cda6');
+  box(helper + 14, top + 3, 20, 8, '#2f7d4f'); box(helper + 8, top + 8, 10, 3, '#2f7d4f');
+  texture.add('helper', 0, helper, top, 48, 54);
   // The bubble of a guest who wants to order: a notepad with a pencil.
   const bubble = 1152;
   ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;

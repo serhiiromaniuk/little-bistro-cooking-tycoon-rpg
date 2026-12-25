@@ -10,7 +10,8 @@ import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } fro
 import { heroStartCells, type GameState } from './state.ts';
 import { dishes, findDish } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
-import { findWorker } from '../content/staff.ts';
+import { findWorker, type WorkerJob } from '../content/staff.ts';
+import type { StaffEvent } from './staff.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -33,6 +34,8 @@ export interface Tally {
   missing: Record<string, number>;
   /** What was written off, in kopiykas, by why. A cause that lost nothing is absent. */
   wasted: Partial<Record<WasteCause, number>>;
+  /** The work of hired staff: tables cleared, and plates and cups washed. */
+  helped: Partial<Record<WorkerJob, number>>;
 }
 
 /** Burnt on the stove, thrown out of a hero's hands, or unsold at closing. */
@@ -68,6 +71,8 @@ export interface EveningReport extends DayReport {
   lastNight: Pick<DaySums, 'purchasesMinor' | 'equipmentMinor' | 'resaleMinor' | 'loanMinor'>;
   /** What is still owed on the loan. */
   debtMinor: number;
+  /** Who was on the shift today, and whether the till was short of their wage. */
+  shifts: { workerId: string; short: boolean }[];
 }
 
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
@@ -76,12 +81,12 @@ export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_ST
 type Sink<E> = { push(...events: E[]): unknown };
 
 export function emptyTally(): Tally {
-  return { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {} };
+  return { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {}, helped: {} };
 }
 
 export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
   const waste = (cause: WasteCause, minor: number) => { if (minor) tally.wasted[cause] = (tally.wasted[cause] ?? 0) + minor; };
-  for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent)[]) {
+  for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent | StaffEvent)[]) {
     if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
     else if (event.type === 'ORDER_PAID') tally.paid += 1;
     else if (event.type === 'FOOD_SERVED') tally.served[event.dishId] = (tally.served[event.dishId] ?? 0) + 1;
@@ -90,6 +95,7 @@ export function countEvents(tally: Tally, events: readonly { type: string }[]): 
     else if (event.type === 'DISH_DISCARDED') waste('burnt', event.costMinor);
     else if (event.type === 'FOOD_DISCARDED') waste('thrown', event.costMinor);
     else if (event.type === 'BOOKS_CLOSED') waste('unsold', event.wasteMinor);
+    else if (event.type === 'WORKER_DONE') tally.helped[event.operationId] = (tally.helped[event.operationId] ?? 0) + event.count;
   }
 }
 
@@ -112,7 +118,8 @@ export function eveningReport(state: GameState): EveningReport {
   const before = state.history.at(-1);
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
   return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
-    growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0 };
+    growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0,
+    shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })) };
 }
 
 /** The first seven shifts added up, on the evening of Day 7. */
@@ -145,6 +152,7 @@ export function weekReport(state: GameState): WeekReport | null {
     add(tally.served, record.tally.served);
     add(tally.missing, record.tally.missing);
     add(tally.wasted, record.tally.wasted);
+    add(tally.helped, record.tally.helped);
   }
   return { ...sums, openingMinor: records[0]!.openingMinor, closingMinor: state.cashMinor, resultMinor: resultOf(sums), tally,
     reputationBefore: START_REPUTATION, reputation: state.reputation };

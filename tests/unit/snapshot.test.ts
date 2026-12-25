@@ -679,9 +679,9 @@ describe('tally and history', () => {
     const data = stored();
     Object.assign(data.state, {
       day: 3,
-      tally: { arrived: 2, paid: 1, lost: { closed: 1 }, served: { tea: 1 }, missing: {}, wasted: {} },
+      tally: { arrived: 2, paid: 1, lost: { closed: 1 }, served: { tea: 1 }, missing: {}, wasted: {}, helped: {} },
       history: [1, 2].map(day => ({ day, openingMinor: 90_000, closingMinor: day === 1 ? 83_000 : 79_500, revenueMinor: day === 1 ? 3000 : 0,
-        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, wagesMinor: 0, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 }, missing: {}, wasted: {} }, reputation: 6700, reviewCount: day })),
+        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, wagesMinor: 0, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 }, missing: {}, wasted: {}, helped: {} }, reputation: 6700, reviewCount: day })),
     });
     return data;
   }
@@ -1046,7 +1046,7 @@ it('saves what was sold back', () => {
   state.day = 2;
   state.soldItems = ['plant'];
   state.history = [{ day: 1, openingMinor: 90_000, closingMinor: 90_000, revenueMinor: 0, cogsMinor: 0, wasteMinor: 0, upkeepMinor: 0, wagesMinor: 0, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
-    tally: { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {} }, reputation: 6500, reviewCount: 0 }];
+    tally: { arrived: 0, paid: 0, lost: {}, served: {}, missing: {}, wasted: {}, helped: {} }, reputation: 6500, reviewCount: 0 }];
   const data = () => JSON.parse(JSON.stringify(createSnapshot(state, 1)));
   expect(accepted(data()).state).toStrictEqual(state);
   for (const damage of [

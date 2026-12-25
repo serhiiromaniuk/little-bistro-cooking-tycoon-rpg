@@ -460,12 +460,15 @@ describe('the first week', () => {
     expect(adviceOf(state)!.choices[0]).toEqual({ tab: expect.any(String), label, ...(note ? { note } : {}) });
   });
 
-  it('offers on Day 7 something for Міра, for Лев and for the room, and always a way on', () => {
+  it('offers on Day 7 the helper, something for Лев and for the room, and always a way on', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 7, phase: 'evening' });
-    expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['skills', 'shop', 'shop', 'stock']);
-    expect(adviceOf(state)!.choices[0]!.note).toBe('крок до «Я не можу розірватися» · в Міри ще немає очка');
-    // Everything bought: the groceries are left.
+    expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['staff', 'shop', 'shop', 'stock']);
+    expect(adviceOf(state)!.choices[0]).toEqual({ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну', note: 'спершу навичка «Я не можу розірватися»' });
+    state.skills = ['D03', 'D11'];
+    expect(adviceOf(state)!.choices.slice(0, 2)).toEqual([{ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну' }, expect.objectContaining({ tab: 'shop' })]);
+    // Everything bought and the helper hired: the groceries are left.
+    state.staff = [{ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: null }];
     Object.assign(state, { skills: ['D03', 'D11', 'F05', 'F14'], items: ['e-queue', 'second-burner', 'dishwasher', 'comfy-chairs', 'plant', 'lamp', 'record-player'] });
     expect(adviceOf(state)!.choices).toEqual([{ tab: 'stock', label: 'Просто докупити продукти' }]);
   });

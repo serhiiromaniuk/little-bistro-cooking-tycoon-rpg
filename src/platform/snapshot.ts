@@ -16,7 +16,7 @@ import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest 
 import { dishes, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
-import { findWorker, type WorkerJob } from '../content/staff.ts';
+import { findWorker, staff, type WorkerJob } from '../content/staff.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
@@ -25,7 +25,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 39;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -613,12 +613,13 @@ function readStory(value: unknown): Story | null {
 }
 
 function readTally(value: unknown): Tally | null {
-  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'missing', 'wasted']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
+  if (!isRecord(value, ['arrived', 'paid', 'lost', 'served', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   const missing = readCounts(value.missing, name => findDish(name) !== undefined);
   const wasted = readCounts(value.wasted, name => wasteCauses.some(cause => cause === name));
-  return lost && served && missing && wasted ? { arrived: value.arrived, paid: value.paid, lost, served, missing, wasted } : null;
+  const helped = readCounts(value.helped, name => staff.some(worker => worker.jobs.some(job => job === name)));
+  return lost && served && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, lost, served, missing, wasted, helped } : null;
 }
 
 /** Lifetime totals by guest type, which hold at least the orders still kept one by one. */

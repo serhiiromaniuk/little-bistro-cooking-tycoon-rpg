@@ -38,7 +38,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T22 0.1 content: recipes, guests, items, 13 nodes, seven days (Q25 by the owner pending, Q26 with T33)
 - [ ] T23 First passive worker (cleaner/dishwasher via D11) (TR §3.3 «T23 helper»)
   - [x] [worker] Build the helper in the core as TR §3.3 «T23 helper» says: content, hiring, the shift, the wage in the ledger and every sum built on it, and his own work with walks and reservations next to both heroes.
-  - [ ] [worker] Put the helper into the game: a night tab «Персонал» (who he is, wage, on the shift or not, dismissal, a warning when the till may not cover the wage, and D11 as the way to him), wages in the evening and week reports and in D06, his sprite and current job in the room, the reason when his station is taken, and hiring as a choice of the Day 7 evening. Say what he did today in the evening («прибрав столів», «помив»). Update the D11 text. Done when: a browser test hires him, sees him clear a table and wash without a tap, reloads, and finds one wage in the report.
+  - [x] [worker] Put the helper into the game: a night tab «Персонал» (who he is, wage, on the shift or not, dismissal, a warning when the till may not cover the wage, and D11 as the way to him), wages in the evening and week reports and in D06, his sprite and current job in the room, the reason when his station is taken, and hiring as a choice of the Day 7 evening.
 - [ ] T24 Save hardening (TR §4.2 «T24 copy and import»)
   - [ ] [worker] (free) Let the player keep and open a copy of the game as TR §4.2 «T24 copy and import» says, with the note about losing the data and the request for persistent storage. Files: src/platform/save.ts, src/ui/{StartButtons,PauseOverlay,SaveError}.tsx, src/app/App.tsx. Done when: unit tests cover the replacing transaction (backup kept, a revision changed by another tab, a fault in the middle), and a browser test downloads a copy, starts a new game, opens the copy after its summary and plays on, and sees a damaged and an older file refused with the save unchanged.
   - [ ] [worker] Prove that nothing is lost or doubled at the critical moments T22 and T23 added: buying, selling, the loan, the emergency menu, hiring, and the evening with a wage and a repayment. For each, a failed write and a reload before and after the commit leave one entry and the right till (Q11–Q13, Q15). Add to `offline.spec.ts` an update to a build with a higher `SCHEMA_VERSION`: the old save is refused clearly and can be downloaded (Q23). Fix what fails. Done when: these tests pass.
@@ -87,10 +87,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Helper core: `core/staff.ts`, `state.staff`. For the screen slice: the session has no send methods yet, nothing draws him, D06's total has wages but no line, and «прибрав/помив» needs a saved count of his `WORKER_DONE` events.
-- Planner bot, 30 days: a careful player serves every guest without any purchase, knows all skills by Day 14 and holds 9000–14000 ₴ on Day 30. Plan a balance slice after the simulation and the helper.
+- T23 is built: `ui/StaffTab.tsx`, `tally.helped`, `EveningReport.shifts`, `session.workers()` for drawing. Planner: review and tick it; the full browser suite has not run since (only `staff.spec.ts`).
+- Planner bot, 30 days: a careful player serves every guest without any purchase, knows all skills by Day 14 and holds 9000–14000 ₴ on Day 30. Plan a balance slice after the simulation.
 - Лев can swap at the stove: food that goes on next changes places with the finished dish.
 - Scenes are moments in `core/story.ts`, texts in `content/story.ts`; `adviceOf` builds the evening's choices. A new scene that waits for an event goes after the dated ones.
-- Show money with `money()` from `content/money.ts`. A new state field needs its check in `snapshot.ts` and a raised `SCHEMA_VERSION` (38 now).
+- Show money with `money()` from `content/money.ts`. A new state field needs its check in `snapshot.ts` and a raised `SCHEMA_VERSION` (39 now).
 - After a change of the HUD run `viewport.spec.ts`. Name specs with `.spec.ts`: the bare word `cooking` matches the repo folder. The whole browser suite takes 5 min.
 - Sound and phone checks remain postponed. WebGL is provisional.

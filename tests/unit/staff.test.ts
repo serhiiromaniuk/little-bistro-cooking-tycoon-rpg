@@ -104,7 +104,7 @@ describe('the wage', () => {
     expect(state.cashMinor).toBe(createGameState(1).cashMinor - UPKEEP_MINOR - wageMinor);
     expect(helper(state).works).toBe(true);
     const resultMinor = -UPKEEP_MINOR - wageMinor;
-    expect(eveningReport(state)).toMatchObject({ wagesMinor: wageMinor, resultMinor });
+    expect(eveningReport(state)).toMatchObject({ wagesMinor: wageMinor, resultMinor, shifts: [{ workerId: ID, short: false }] });
     expect(weekReport(state)).toMatchObject({ wagesMinor: wageMinor, resultMinor });
     expect(spendingReport(state)).toMatchObject({ wagesMinor: wageMinor, totalMinor: UPKEEP_MINOR + wageMinor });
     send(state, { type: 'GO_TO_NIGHT' });
@@ -130,6 +130,7 @@ describe('the wage', () => {
     until(state, () => state.phase === 'evening');
     expect(wages(state)).toEqual([expect.objectContaining({ amountMinor: wageMinor / 2 })]);
     expect(state).toMatchObject({ cashMinor: 0, staff: [{ works: false }] });
+    expect(eveningReport(state).shifts).toEqual([{ workerId: ID, short: true }]);
     state = reload(state);
     send(state, { type: 'GO_TO_NIGHT' });
     send(state, { type: 'START_NEXT_DAY' });
@@ -149,6 +150,7 @@ describe('his work', () => {
     expect(events.filter(event => event.type === 'WORKER_DONE').map(event => event.operationId)).toEqual(['clear', 'clear', 'wash', 'wash']);
     expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
     expect(state.growth).toEqual(growth);
+    expect(state.tally.helped).toEqual({ clear: 2, wash: 2 });
     // What he did is no lesson to the player.
     expect(state.story.learned).toEqual([]);
   });
@@ -195,6 +197,7 @@ describe('his work', () => {
     const events = until(state, () => state.dishwasher !== null);
     expect(events.map(({ type }) => type)).toContain('DISHWASHER_STARTED');
     expect(state).toMatchObject({ dishwasher: { plate: 3, cup: 0 }, wares: { plate: { clean: 3, dirty: 0 } }, staff: [{ task: null }] });
+    expect(state.tally.helped).toEqual({ wash: 3 });
     reload(state);
     until(state, () => state.dishwasher === null);
     expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });

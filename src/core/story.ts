@@ -8,6 +8,7 @@ import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
+import { staff } from '../content/staff.ts';
 import { findSkill } from '../content/skills.ts';
 import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
 import { heatOf, stoveRejection } from './heat.ts';
@@ -215,7 +216,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book';
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff';
 export interface Choice {
   tab: NightTab;
   label: string;
@@ -249,6 +250,14 @@ function skillChoice(state: GameState, skillId: string): Choice {
 function roomChoice(state: GameState): Choice | undefined {
   const id = ['comfy-chairs', 'plant', 'lamp', 'record-player'].find(id => !state.items.includes(id));
   return id ? itemChoice(state, id) : undefined;
+}
+
+/** The first helper, while nobody is hired. His tab leads to the skill he needs. */
+function helperChoice(state: GameState): Choice | undefined {
+  const worker = staff[0]!;
+  if (state.staff.some(({ id }) => id === worker.id)) return undefined;
+  return { tab: 'staff', label: `Найняти: ${worker.name} · ${money(worker.wageMinor)} за зміну`,
+    ...(state.skills.includes(worker.requires) ? {} : { note: `спершу навичка «${findSkill(worker.requires)!.name}»` }) };
 }
 
 const stockChoice: Choice = { tab: 'stock', label: 'Докупити продукти' };
@@ -300,11 +309,12 @@ const topics: Record<number, (state: GameState) => Advice> = {
       ? { title, text: 'Лев згадав рецепти. Купи книгу «Домашні сніданки» — і в меню можна додати млинці.', choices: [itemChoice(state, 'breakfast-book'), menuChoice] }
       : { title, text: 'Навичка «Кулінарні спогади» відкриває книгу з млинцями. А поки меню можна змінити й без неї.', choices: [skillChoice(state, 'F05'), menuChoice] };
   },
-  // The week ends on an investment: a first help for Міра, the kitchen or the room.
+  // The week ends on an investment: the first helper, the kitchen or the room.
   [WEEK_DAYS]: (state) => ({ title: 'У що вкласти далі',
-    text: 'Перший помічник для Міри чи вкладення в кухню або зал? Обери одне — решта зачекає.',
+    text: 'Перший помічник чи вкладення в кухню або зал? Обери одне — решта зачекає.',
     choices: [
-      state.skills.includes('D11') ? (state.items.includes('e-queue') ? undefined : itemChoice(state, 'e-queue')) : skillChoice(state, 'D11'),
+      helperChoice(state),
+      state.skills.includes('D11') && !state.items.includes('e-queue') ? itemChoice(state, 'e-queue') : undefined,
       state.items.includes('second-burner') ? dishwasherChoice(state) : itemChoice(state, 'second-burner'),
       roomChoice(state),
       { ...stockChoice, label: 'Просто докупити продукти' },

@@ -12,7 +12,8 @@ export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' |
 export type StaffEvent =
   | { type: 'WORKER_HIRED' | 'WORKER_DISMISSED'; workerId: string }
   | { type: 'SHIFT_SET'; workerId: string; works: boolean }
-  | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob }
+  /** `count` is the tables cleared, or the plates and cups washed. */
+  | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob; count: number }
   | { type: 'DISHWASHER_STARTED' };
 
 /** A new worker is on the next shift. Hiring costs nothing; the wage is paid at the end of a day. */
@@ -70,18 +71,20 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     if (!worker.walk) task.stage = 'working';
     return [];
   }
-  const done: StaffEvent = { type: 'WORKER_DONE', workerId: worker.id, operationId: task.operationId };
+  const done = (count: number): StaffEvent => ({ type: 'WORKER_DONE', workerId: worker.id, operationId: task.operationId, count });
   if (task.operationId === 'wash' && loadDishwasher(state)) {
     worker.task = null;
-    return [{ type: 'DISHWASHER_STARTED' }, done];
+    return [{ type: 'DISHWASHER_STARTED' }, done(state.dishwasher!.plate + state.dishwasher!.cup)];
   }
   const total = workOf(task.operationId, state.items);
   task.progress = Math.min(total, task.progress + findOperation(task.operationId)!.passiveRate);
   if (task.progress < total) return [];
   worker.task = null;
-  if (task.operationId === 'wash') washWare(state);
-  else clearTable(state, task.targetId);
-  return [done];
+  // The other hero may have done it first: a lined up job or the dishwasher takes no notice of him.
+  if (task.operationId === 'wash') return washWare(state) ? [done(1)] : [];
+  const dirty = !!state.tableWares[task.targetId];
+  clearTable(state, task.targetId);
+  return dirty ? [done(1)] : [];
 }
 
 /** Runs at the end of a tick, after the heroes, so their lined up jobs come first. */

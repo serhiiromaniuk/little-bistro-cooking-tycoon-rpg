@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { dishes, findDish } from '../content/dishes';
 import { workOf } from '../core/tasks';
+import { findOperation } from '../content/operations';
+import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
@@ -36,6 +38,8 @@ export class BistroScene extends Phaser.Scene {
   private boardLabels: Phaser.GameObjects.Text[] = [];
   private patience!: Phaser.GameObjects.Graphics;
   private guests = new Map<string, GuestSprite>();
+  /** Hired staff on the shift, each with their name and job over the head. They are no tap targets. */
+  private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
   private props = new Map<string, Phaser.GameObjects.Image>();
   /** The numbers on the ware signs. */
@@ -58,6 +62,7 @@ export class BistroScene extends Phaser.Scene {
     this.applyCamera();
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
+    this.staff.clear();
     this.props.clear();
     this.wareCounts = [];
     this.cameraSize = this.viewKey();
@@ -94,6 +99,7 @@ export class BistroScene extends Phaser.Scene {
     this.boardLabels = Array.from({ length: dishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.patience = this.add.graphics().setDepth(99999);
     this.syncGuests();
+    this.syncStaff();
     this.sortDepth();
     this.addWareSign('counter', 'clean', 'Чисті');
     this.addWareSign('sink', 'dirty', 'Брудні');
@@ -146,9 +152,10 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
-        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id);
+        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
+      window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
       this.events.on('render', () => { drawn = this.cameraMotion.current(); });
@@ -157,7 +164,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.staff = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -235,6 +242,39 @@ export class BistroScene extends Phaser.Scene {
     }
     return moved;
   }
+  /** Makes, moves and destroys the sprites of the staff. Returns whether depths may have changed. */
+  private syncStaff() {
+    const workers = this.session.workers();
+    let moved = false;
+    for (const [id, sprite] of this.staff) {
+      if (workers.some(worker => worker.id === id)) continue;
+      sprite.image.destroy();
+      sprite.label.destroy();
+      this.staff.delete(id);
+      this.feet.delete(id);
+    }
+    for (const { id, task, foot } of workers) {
+      const p = project(foot, view);
+      let sprite = this.staff.get(id);
+      if (!sprite) {
+        const label = this.add.text(p.x, p.y - 56, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
+          .setOrigin(0.5, 1).setDepth(99996);
+        sprite = { id, image: this.add.image(p.x, p.y, atlasKey, 'helper').setOrigin(0.5, 1), label };
+        this.staff.set(id, sprite);
+      }
+      const previous = this.feet.get(id);
+      if (previous?.x !== foot.x || previous.y !== foot.y) {
+        this.feet.set(id, foot);
+        sprite.image.setPosition(p.x, p.y);
+        sprite.label.setPosition(p.x, p.y - 56);
+        moved = true;
+      }
+      const job = task && (task.stage === 'walking' ? errands[task.operationId] : findOperation(task.operationId)!.verb.toLowerCase());
+      const says = [findWorker(id)!.name, job].filter(Boolean).join(' · ');
+      if (sprite.label.text !== says) sprite.label.setText(says);
+    }
+    return moved;
+  }
   private station(id: string) {
     return this.targets.find(target => target.id === id)!.image;
   }
@@ -257,11 +297,14 @@ export class BistroScene extends Phaser.Scene {
   private syncKitchen() {
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
     for (const { id, carrying, task } of this.session.heroes()) {
-      const working = task?.stage === 'working' ? task : null;
       const hero = this.actors.find(actor => actor.id === id)?.image;
       // Food being plated lies on the counter, not in the hands.
-      if (carrying && hero && working?.operationId !== 'assemble' && working?.operationId !== 'mix') wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
-      const frame = working && (working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
+      const laid = task?.stage === 'working' && (task.operationId === 'assemble' || task.operationId === 'mix');
+      if (carrying && hero && !laid) wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
+    }
+    for (const { id, task } of [...this.session.heroes(), ...this.session.workers()]) {
+      const working = task?.stage === 'working' ? task : null;
+      const frame = working && ('dishId' in working && working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
       if (!working || !frame) continue;
       const station = this.station(working.targetId);
       // It bobs as the work advances, so it stands still whenever the work does.
@@ -318,7 +361,7 @@ export class BistroScene extends Phaser.Scene {
     bar.fillStyle(0x29343a).fillRect(left - 10, y - 2, 2, 5).fillRect(left - 10, y + 5, 2, 2);
   }
   private sortDepth() {
-    const objects = [...new Set([...this.targets, ...this.actors]), ...this.guests.values()];
+    const objects = [...new Set([...this.targets, ...this.actors]), ...this.guests.values(), ...this.staff.values()];
     objects.sort((a, b) => compareDepth(depthKey(this.feet.get(a.id)!, a.id), depthKey(this.feet.get(b.id)!, b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
   }
@@ -403,7 +446,7 @@ export class BistroScene extends Phaser.Scene {
     }
     const heroes = this.session.heroes();
     this.progress.clear();
-    for (const hero of heroes) {
+    for (const hero of [...heroes, ...this.session.workers()]) {
       if (hero.task?.stage !== 'working') continue;
       const station = this.targets.find(({ id }) => id === hero.task?.targetId);
       if (!station) continue;
@@ -414,6 +457,7 @@ export class BistroScene extends Phaser.Scene {
     this.drawHintMark();
     if (this.session.paused()) return;
     let moved = this.syncGuests();
+    moved = this.syncStaff() || moved;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
       const { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };

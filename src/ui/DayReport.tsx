@@ -3,6 +3,7 @@ import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
 import { money } from '../content/money';
+import { findWorker } from '../content/staff';
 import { wasteCauses, type EveningReport as Report, type LossReason, type WasteCause, type WeekReport } from '../core/day';
 import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
@@ -32,6 +33,7 @@ function Week({ week }: { week: WeekReport }) {
         <div><dt>Списано</dt><dd>{money(week.wasteMinor)}</dd></div>
         <Wasted wasted={week.tally.wasted} />
         <div><dt>Утримання</dt><dd>{money(week.upkeepMinor)}</dd></div>
+        {week.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>{money(week.wagesMinor)}</dd></div>}
         <div className="report-total"><dt>Результат</dt><dd>{money(week.resultMinor)}</dd></div>
       </dl>
       <dl>
@@ -41,6 +43,7 @@ function Week({ week }: { week: WeekReport }) {
         <div><dt>Обладнання</dt><dd>−{money(week.equipmentMinor)}</dd></div>
         <div><dt>Продано обладнання</dt><dd>+{money(week.resaleMinor)}</dd></div>
         <div><dt>Утримання</dt><dd>−{money(week.upkeepMinor)}</dd></div>
+        {week.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>−{money(week.wagesMinor)}</dd></div>}
         {week.loanMinor > 0 && <><div><dt>Позика</dt><dd>+{money(week.loanMinor)}</dd></div><div><dt>Повернення позики</dt><dd>−{money(week.repaymentMinor)}</dd></div></>}
         <div className="report-total"><dt>Каса зараз</dt><dd>{money(week.closingMinor)}</dd></div>
       </dl>
@@ -78,6 +81,11 @@ export function DayReport({ report, week = null, advice = null, scene = null, ne
           <strong>{heroRoles[id].name}</strong> · +{today} досвіду · рівень {level} ({xp}/{levelCost(level)}) · вільних очок навичок: {sp}
         </p>; })}
       </div>
+      {report.shifts.map(({ workerId, short }) => { const { name } = findWorker(workerId)!; const { clear = 0, wash = 0 } = report.tally.helped; return <div className="report-helper" key={workerId}>
+        <h3>{name} сьогодні</h3>
+        <p>{clear || wash ? [clear && `прибрав столів: ${clear}`, wash && `помив посуду: ${wash}`].filter(Boolean).join(' · ') : 'Роботи не знайшлося.'}</p>
+        {short && <p>Каси не вистачило на всю плату: {name} не вийде, доки не повернеш на зміну в «Персоналі».</p>}
+      </div>; })}
       <div className="report-grid">
         <div><h3>Підсумок дня</h3><dl>
           <div><dt>Виручка</dt><dd>{money(report.revenueMinor)}</dd></div>
@@ -85,6 +93,7 @@ export function DayReport({ report, week = null, advice = null, scene = null, ne
           <div><dt>Списано</dt><dd>{money(report.wasteMinor)}</dd></div>
           <Wasted wasted={report.tally.wasted} />
           <div><dt>Утримання</dt><dd>{money(report.upkeepMinor)}</dd></div>
+          {report.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>{money(report.wagesMinor)}</dd></div>}
           <div className="report-total"><dt>Результат</dt><dd>{money(report.resultMinor)}</dd></div>
           <div><dt>Середній чек</dt><dd>{money(report.averageCheckMinor)}</dd></div>
         </dl></div>

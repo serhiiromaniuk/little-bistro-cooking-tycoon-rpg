@@ -1185,3 +1185,15 @@ test('a tap on the board cuts an ordered salad, and takes it back into the hands
   expect(session.heroes()[0]).toMatchObject({ task: null, carrying: { dishId: 'salad', stepsDone: 1 } });
   expect(session.message()).toBe('Овочевий салат: нарізано');
 });
+
+test('a hero refused a station the helper holds is told who is there', () => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600, activeCharacterId: 'hero-2', skills: ['D03', 'D11'] });
+  state.tableWares['table-1'] = 'plate';
+  state.wares.plate.clean -= 1;
+  state.staff = [{ id: 'helper-1', works: true, cell: { x: 3, y: 6 }, walk: null, task: { operationId: 'clear', targetId: 'table-1', stage: 'working', progress: 0 } }];
+  const session = createSession(() => {}, { state });
+  session.walkTo('table-1');
+  expect(session.rejection()).toBe('Тут уже працює Тарас');
+  expect(session.workers()).toEqual([{ id: 'helper-1', task: state.staff[0]!.task, foot: { x: 3, y: 6 } }]);
+});

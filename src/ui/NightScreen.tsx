@@ -14,10 +14,11 @@ import { ShopTab } from './ShopTab';
 import { MenuTab } from './MenuTab';
 import { SkillTab } from './SkillTab';
 import { BookTab } from './BookTab';
+import { StaffTab } from './StaffTab';
 import { UpdateNote } from './UpdateNote';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
@@ -30,7 +31,7 @@ function payback({ equipmentMinor, paid, salesToCover }: SpendingReport): string
 /** D06: where today's money went, and how long the equipment takes to pay for itself. */
 function Spending({ spending }: { spending: SpendingReport }) {
   return <section className="night-spending" aria-label="Витрати за день">
-    <p><strong>Витрати за день: {money(spending.totalMinor)}</strong> · запаси {money(spending.purchasesMinor)} · обладнання {money(spending.equipmentMinor)} · утримання {money(spending.upkeepMinor)}</p>
+    <p><strong>Витрати за день: {money(spending.totalMinor)}</strong> · запаси {money(spending.purchasesMinor)} · обладнання {money(spending.equipmentMinor)} · утримання {money(spending.upkeepMinor)}{spending.wagesMinor > 0 && ` · зарплата ${money(spending.wagesMinor)}`}</p>
     <p>{payback(spending)}</p>
   </section>;
 }
@@ -38,10 +39,12 @@ function Spending({ spending }: { spending: SpendingReport }) {
 export function NightScreen({ day, cash, next, session, data, hint = null, scene = null, openTab = 'stock' }: { day: number; cash: number; next: () => void; session: Session; data: NightData; hint?: Hint | null; scene?: SceneId | null; openTab?: NightTab }) {
   // The tab the evening's choice asked for.
   const [tab, setTab] = useState<NightTab>(openTab);
+  // The skill another tab sent the player to.
+  const [wanted, setWanted] = useState<string | null>(null);
   // The hint leads one tap at a time: first to its tab, then to what to take there.
   const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
-  const tabButton = (id: typeof tab, label: string) => <button type="button" aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => setTab(id)}>{label}</button>;
+  const tabButton = (id: typeof tab, label: string) => <button type="button" aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => { setWanted(null); setTab(id); }}>{label}</button>;
   // The top stays put and only the tab below it scrolls, so the way to the morning is always in reach.
   return <section className="strategy-screen night-screen" aria-labelledby="night-title">
     <div className="strategy-content night-content night-head">
@@ -59,7 +62,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeSupplies(); }}>Прийняти продукти</button>
       </section>}
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
-      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
@@ -69,7 +72,8 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
       {tab === 'menu' && <MenuTab data={data} session={session} />}
       {tab === 'book' && <BookTab data={data} />}
-      {tab === 'skills' && <SkillTab data={data} session={session} hinted={hinted('skills')} />}
+      {tab === 'staff' && <StaffTab data={data} cash={cash} session={session} showSkill={(skillId) => { setWanted(skillId); setTab('skills'); }} />}
+      {tab === 'skills' && <SkillTab data={data} session={session} hinted={hinted('skills')} open={wanted} />}
     </div>
   </section>;
 }

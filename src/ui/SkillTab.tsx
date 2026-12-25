@@ -51,9 +51,10 @@ export function SkillDetails({ skill, data, hinted, learn, close }: { skill: Ski
   </aside>;
 }
 
-export function SkillTab({ data, session, hinted }: { data: NightData; session: Session; hinted: string | null }) {
+/** `open` is the node whose details show at the start. */
+export function SkillTab({ data, session, hinted, open = null }: { data: NightData; session: Session; hinted: string | null; open?: string | null }) {
   const [zoom, setZoom] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(open);
   const map = useRef<HTMLDivElement>(null);
   const shown = useRef(zoom);
   const scale = ZOOMS[zoom]!;
