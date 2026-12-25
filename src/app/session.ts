@@ -1,3 +1,4 @@
+import { roomOf } from '../core/room';
 import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { keptDays } from '../core/history';
@@ -640,6 +641,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    room: () => roomOf(state).layout,
+    building: () => !!state.works && state.works.daysLeft > 0,
     /** The staff on the shift, to draw. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (
       { id, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),

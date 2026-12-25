@@ -1,4 +1,4 @@
-import { startLayout } from '../content/layout';
+import { startLayout, type Layout } from '../content/layout';
 import { project } from './iso';
 import { view } from './grayboxAtlas';
 
@@ -7,8 +7,8 @@ export type CameraTransform = { x: number; y: number; zoom: number };
 export type Insets = { top: number; bottom: number; left: number; right: number };
 
 /** Fit projected zone corners, with room for the tallest station and its hit area. */
-export function frameCamera(frame: Framing, width: number, height: number, inset: Insets): CameraTransform {
-  const zone = frame === 'overview' ? { x: 0, y: 0, ...startLayout.size } : startLayout.zones[frame];
+export function frameCamera(frame: Framing, width: number, height: number, inset: Insets, layout: Layout = startLayout): CameraTransform {
+  const zone = frame === 'overview' ? { x: 0, y: 0, ...layout.size } : layout.zones[frame];
   const points = [project({ x: zone.x, y: zone.y }, view), project({ x: zone.x + zone.w, y: zone.y }, view), project({ x: zone.x, y: zone.y + zone.h }, view), project({ x: zone.x + zone.w, y: zone.y + zone.h }, view)];
   const left = Math.min(...points.map(p => p.x)) - 48, right = Math.max(...points.map(p => p.x)) + 48;
   const top = Math.min(...points.map(p => p.y)) - 82, bottom = Math.max(...points.map(p => p.y)) + 12;

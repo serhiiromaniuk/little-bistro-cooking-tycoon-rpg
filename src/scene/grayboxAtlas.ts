@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { startLayout } from '../content/layout';
+import { wholeRoom } from '../core/room';
 import { project } from './iso';
 import { drawCharacters } from './characterArt';
 
@@ -11,7 +12,7 @@ const ENTRIES_ACROSS = 11;
 
 /** Build the same raster atlas once for either Phaser renderer. */
 export function createGrayboxAtlas(scene: Phaser.Scene) {
-  const texture = scene.textures.createCanvas(atlasKey, 2048, 1024)!;
+  const texture = scene.textures.createCanvas(atlasKey, 2048, 1200)!;
   const ctx = texture.context;
   ctx.fillStyle = '#e8e3d3';
   ctx.fillRect(0, 0, 960, 540);
@@ -25,16 +26,25 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
     ctx.strokeStyle = '#596368';
     ctx.stroke();
   };
-  const { w, h } = startLayout.size;
-  const a = point(0, 0), b = point(w, 0), c = point(0, h);
-  polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], '#a9c1a7');
-  polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], '#c4d4b8');
-  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
-    polygon([point(x, y), point(x + 1, y), point(x + 1, y + 1), point(x, y + 1)],
-      x < 6 ? ((x + y) % 2 ? '#d4dfcc' : '#e4eadb') : ((x + y) % 2 ? '#cda980' : '#dfbd94'));
-  }
-  texture.add('room', 0, 0, 0, 960, 540);
-  startLayout.entries.forEach((entry, i) => {
+  const drawRoom = (w: number, h: number, offset: number, name: string) => {
+    ctx.save();
+    ctx.translate(0, offset);
+    ctx.fillStyle = '#e8e3d3';
+    ctx.fillRect(0, 0, 960, 540);
+    const a = point(0, 0), b = point(w, 0), c = point(0, h);
+    polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], '#a9c1a7');
+    polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], '#c4d4b8');
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+      if (x < 6 && y >= startLayout.size.h) continue;
+      polygon([point(x, y), point(x + 1, y), point(x + 1, y + 1), point(x, y + 1)],
+        x < 6 ? ((x + y) % 2 ? '#d4dfcc' : '#e4eadb') : ((x + y) % 2 ? '#cda980' : '#dfbd94'));
+    }
+    ctx.restore();
+    texture.add(name, 0, 0, offset, 960, 540);
+  };
+  drawRoom(startLayout.size.w, startLayout.size.h, 0, 'room');
+  drawRoom(wholeRoom.size.w, wholeRoom.size.h, 540, 'room-large');
+  wholeRoom.entries.forEach((entry, i) => {
     // Beside the room picture; what does not fit across starts a row under the small frames.
     const x = 960 + (i % ENTRIES_ACROSS) * 96, y = Math.floor(i / ENTRIES_ACROSS) * 300;
     // Static shadow and furniture stay inside the original frame and foot point.

@@ -5,6 +5,7 @@ import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS } from '../content/layout';
+import { wholeRoom } from '../core/room';
 import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
@@ -62,6 +63,9 @@ export class BistroScene extends Phaser.Scene {
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
   private cameraSize = '';
+  private roomImage!: Phaser.GameObjects.Image;
+  private worksSign!: Phaser.GameObjects.Text;
+  private roomKey = '';
   private feet = new Map<string, { x: number; y: number }>();
 
   /** A paused session keeps the world still and rejects taps. */
@@ -81,14 +85,16 @@ export class BistroScene extends Phaser.Scene {
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     window.addEventListener('resize', resize);
     this.events.once('shutdown', () => window.removeEventListener('resize', resize));
-    this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
-    for (const entry of startLayout.entries) {
+    this.roomImage = this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
+    this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
+    for (const entry of wholeRoom.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
       const p = project({ x, y }, view);
       this.feet.set(entry.id, { x, y });
       const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
       this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
     }
+    this.syncRoom();
     // Decorative NPCs only load the harness's stress scene and timed runs.
     const stress = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
     const count = stress ? 22 : __HARNESS__ && runMinutes(location.search) !== null ? 12 : 2;
@@ -187,6 +193,19 @@ export class BistroScene extends Phaser.Scene {
     }
   }
 
+  private syncRoom() {
+    const layout = this.session.room();
+    const key = layout.entries.map(entry => entry.id).join(',');
+    if (key !== this.roomKey) {
+      this.roomKey = key;
+      this.roomImage.setFrame(layout.size.h > startLayout.size.h ? 'room-large' : 'room');
+      for (const target of this.targets) {
+        if (!target.moving) target.image.setVisible(layout.entries.some(entry => entry.id === target.id));
+      }
+      this.cameraSize = '';
+    }
+    this.worksSign.setVisible(this.session.building());
+  }
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
   }
@@ -204,7 +223,7 @@ export class BistroScene extends Phaser.Scene {
       right: Math.max(8, note ? rect.right - note.left + 8 : 0) * scale,
       top: Math.max(8, (top?.bottom ?? rect.top) - rect.top + 8) * scale,
       bottom: Math.max(8, rect.bottom - (bottom?.top ?? rect.bottom) + 8) * scale,
-    });
+    }, this.session.room());
   }
   /** Changes whenever the room has to be framed anew for the same view. */
   private viewKey() {
@@ -479,6 +498,7 @@ export class BistroScene extends Phaser.Scene {
     this.hintMark.fillStyle(0x6fe0ff).fillTriangle(x - 10, b.top - 16, x + 10, b.top - 16, x, b.top - 3);
   }
   update(_time: number, delta: number) {
+    this.syncRoom();
     this.updateCamera(delta);
     const board = this.session.board();
     const entrance = this.targets.find(target => target.id === 'entrance')!;
