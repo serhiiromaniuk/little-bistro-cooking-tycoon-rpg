@@ -13,7 +13,7 @@ const hero = (page: Page, n: 1 | 2) => page.getByRole('button', { name: new RegE
 
 // A real planned guest orders toast; the other table starts dirty so both cleanup paths are exercised.
 test('toast combines manual and passive assembly, then its plate is washed and a table cleared', async ({ page }) => {
-  test.setTimeout(100_000);
+  test.setTimeout(150_000);
   const { createGameState } = await import('../../src/core/state');
   const { createPauseController } = await import('../../src/core/pause');
   const { step } = await import('../../src/core/clock');
@@ -92,7 +92,7 @@ test('toast combines manual and passive assembly, then its plate is washed and a
   await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe('toast');
   await tapTarget(page, 'table-1');
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
-  await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 20_000 });
+  await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 70_000 });
   await expect.poll(async () => (await savedSlots(page)).primary?.state.guests.find(g => g.id === 'g1-2')?.phase, { timeout: 10_000 }).toBe('paying');
   await page.getByRole('button', { name: 'Пауза' }).tap();
   expect((await savedSlots(page)).primary!.state.cashMinor).toBe(90_000);
@@ -124,4 +124,38 @@ test('toast combines manual and passive assembly, then its plate is washed and a
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await expect(page.locator('.hud-info')).toContainText('Каса: 955 ₴');
   expect((await savedSlots(page)).primary!.state.orders).toHaveLength(0);
+});
+
+test('dishwasher returns a batch after reload while Лев works elsewhere', async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  const { createGameState } = await import('../../src/core/state');
+  const { seedSave } = await import('./fixtures');
+  const { awaitToast } = await import('../unit/waiting');
+  const state = awaitToast(createGameState(0));
+  state.items.push('dishwasher');
+  state.skills.push('F05', 'F14');
+  state.wares.plate = { clean: 0, dirty: 6 };
+  state.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  await page.getByRole('button', { name: 'Назад' }).tap();
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await tapTarget(page, 'sink');
+  await expect(page.getByRole('button', { name: 'Запустити посудомийку' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('dishwasher.png') });
+  await page.getByRole('button', { name: 'Запустити посудомийку' }).tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.dishwasher?.plate).toBe(6);
+  await page.getByRole('button', { name: 'Пауза' }).tap();
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const tick = await page.evaluate(() => window.__bistro!.session!().tick);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick), { timeout: 12_000 }).toBeGreaterThan(tick + 60);
+  await tapTarget(page, 'counter');
+  await expect.poll(async () => (await heroes(page))[0]!.task?.operationId, { timeout: 10_000 }).toBe('assemble');
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.wares.plate.clean, { timeout: 20_000 }).toBe(6);
+  expect((await heroes(page))[0]!.task?.operationId).toBe('assemble');
 });

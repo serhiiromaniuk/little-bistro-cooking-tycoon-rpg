@@ -1,4 +1,5 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { advanceDishwasher } from './wares.ts';
 import { beginClosing, beginEvening, CLOSING_TICKS, countEvents, lastCall, type DayEvent } from './day.ts';
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
@@ -75,6 +76,7 @@ function advancePhase(state: GameState, events: StepEvent[]): void {
 
 function tick(state: GameState, events: StepEvent[]): void {
   state.tick += 1;
+  advanceDishwasher(state);
   const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId }] : []);
   advanceWalks(state);
   // Whoever arrived uses the station, so the result is judged at this tick.

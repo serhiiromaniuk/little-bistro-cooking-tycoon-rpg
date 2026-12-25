@@ -18,6 +18,7 @@ const about: Record<string, string> = {
   lamp: 'Прикраса залу',
   'record-player': 'Прикраса залу',
   'pro-knife': 'Нарізання на 20% швидше',
+  dishwasher: 'Миє до шести предметів сама за 12 с',
   'second-burner': 'Дві страви гріються водночас',
 };
 

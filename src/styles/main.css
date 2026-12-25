@@ -82,6 +82,7 @@ button:disabled { opacity: .6; cursor: default; }
 .task-progress { flex: none; height: .6rem; overflow: hidden; border-radius: .3rem; background: #5b676d; }
 .task-progress span { display: block; height: 100%; background: #ffdf71; }
 .hud .task-pad { flex: 1; min-height: 44px; border: 2px dashed #ffdf71; }
+.hud .dishwasher-action { min-height: 44px; padding: .2rem; font-size: .8rem; line-height: 1.15; }
 .task-actions { display: flex; gap: .375rem; }
 .hud .task-actions button { flex: 1; padding: .2rem .3rem; font-size: .8rem; line-height: 1.15; }
 /* The fullscreen note takes the right edge until it is closed. */

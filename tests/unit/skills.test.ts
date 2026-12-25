@@ -66,3 +66,18 @@ it('learns F05 for one skill point and retains it', () => {
   const saved = readSnapshot(createSnapshot(state, 1));
   expect(saved.ok && saved.snapshot.state.skills).toContain('F05');
 });
+
+it('requires F14 to buy the dishwasher without charging a locked purchase', async () => {
+  const { buyItem } = await import('../../src/core/items');
+  const { createGameState } = await import('../../src/core/state');
+  const state = createGameState(0);
+  state.phase = 'night';
+  state.cashMinor = 300_000;
+  state.ledger.openingMinor = 300_000;
+  const before = structuredClone(state);
+  expect(buyItem(state, 'dishwasher')).toBe('skill-locked');
+  expect(state).toEqual(before);
+  state.skills.push('F05', 'F14');
+  expect(buyItem(state, 'dishwasher')).toEqual([{ type: 'ITEM_BOUGHT', itemId: 'dishwasher', priceMinor: 240_000 }]);
+  expect(state.cashMinor).toBe(60_000);
+});

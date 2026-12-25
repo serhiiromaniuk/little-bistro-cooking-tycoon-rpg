@@ -358,6 +358,7 @@ describe('saved stove', () => {
   it('migrates a v22 pan and round trips two purchased pans', () => {
     const old = stored();
     old.schemaVersion = 22;
+    delete old.state.dishwasher;
     delete old.state.prices;
     delete old.state.stations.stove2;
     const migrated = accepted(old).state;
@@ -401,7 +402,7 @@ describe('migration from v4', () => {
     const [cook, daughter] = emptyHanded(original.state.characters);
 
     // She was on her way to the stove, which is the father's now.
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, characters: [cook, { ...daughter!, cell: { x: 9, y: 3 }, walk: null }], ...emptyStove, ...noService } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, dishwasher: null, characters: [cook, { ...daughter!, cell: { x: 9, y: 3 }, walk: null }], ...emptyStove, ...noService } });
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
   });
 
@@ -497,7 +498,7 @@ describe('migration from v3', () => {
     const original = structuredClone(v3Save);
     const snapshot = accepted(freeze(structuredClone(v3Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, dishwasher: null, characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
     expect(snapshot.state.view).toBe('overview');
     expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['cutting-board', 'cash-desk']);
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -515,7 +516,7 @@ describe('migration from v2', () => {
     const original = structuredClone(v2Save);
     const snapshot = accepted(freeze(structuredClone(v2Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, view: 'focus', characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: SCHEMA_VERSION, state: { ...original.state, dishwasher: null, view: 'focus', characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
     expect(snapshot.state.activeCharacterId).toBe('hero-2');
     expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -535,7 +536,7 @@ describe('migration from v1', () => {
     expect(snapshot).toStrictEqual({
       ...original,
       schemaVersion: SCHEMA_VERSION,
-      state: { ...original.state, characters: createGameState(0).characters, view: 'focus', ...emptyStove, ...noService },
+      state: { ...original.state, dishwasher: null, characters: createGameState(0).characters, view: 'focus', ...emptyStove, ...noService },
     });
     // The migrated snapshot is itself a valid current save.
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -571,7 +572,7 @@ describe('migration from v7', () => {
     const original = structuredClone(v7Save);
     const { state } = accepted(freeze(structuredClone(v7Save)));
 
-    expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
+    expect(state).toStrictEqual({ ...original.state, dishwasher: null, characters: emptyHanded(original.state.characters),
       stations: { stove: freePan(pan(750)), stove2: null }, guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0, quality: null, ware: null, substituted: false, greeted: false })), pass: [], cashMinor: 90_000, ledger: { openingMinor: 90_000, entries: [] }, ...startingWares, ...noHistory });
     expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
   });
@@ -952,7 +953,7 @@ describe('migration from v14', () => {
     const original = structuredClone(v14Save);
     const { state } = accepted(freeze(structuredClone(v14Save)));
 
-    expect(state).toStrictEqual({ ...original.state, stations: { ...original.state.stations, stove2: null }, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
+    expect(state).toStrictEqual({ ...original.state, dishwasher: null, stations: { ...original.state.stations, stove2: null }, guests: original.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), tally: { arrived: 0, paid: 0, lost: {}, served: {} }, history: [], ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
     // The day goes on to its evening.
     while (step(state, createPauseController())) accepted(createSnapshot(state, 3));
@@ -1015,7 +1016,7 @@ describe('tally and history', () => {
 describe('schema 16 shop', () => {
   it('migrates v15 with all dishes and no items', () => {
     const state = accepted(v15Save).state;
-    expect(state).toStrictEqual({ ...v15Save.state, stations: { ...v15Save.state.stations, stove2: null }, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
+    expect(state).toStrictEqual({ ...v15Save.state, dishwasher: null, stations: { ...v15Save.state.stations, stove2: null }, guests: v15Save.state.guests.map(guest => ({ ...guest, substituted: false, greeted: false })), ...defaultShop });
     expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
   });
   it.each([
@@ -1053,7 +1054,7 @@ describe('schema 17 unavailable orders', () => {
 describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
-    expect(state).toStrictEqual({ ...v17Save.state, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
+    expect(state).toStrictEqual({ ...v17Save.state, dishwasher: null, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false })),
       history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
@@ -1097,13 +1098,14 @@ describe('schema 19 growth', () => {
   it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
     const state = accepted(freeze(structuredClone(v18Save))).state;
     expect(v18Save.state.day).toBe(2);
-    expect(state).toStrictEqual({ ...v18Save.state, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v18Save.state, dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
   it.each([['service', 0], ['closing', 0], ['evening', 1], ['night', 1]] as const)('gives a v18 save in the %s of Day 1 %i SP', (phase, sp) => {
     const data: any = stored();
     data.schemaVersion = 18;
+    delete data.state.dishwasher;
     delete data.state.stations.stove2;
     delete data.state.growth;
     delete data.state.prices;
@@ -1121,7 +1123,7 @@ describe('schema 19 growth', () => {
   });
 
   it('rejects a v18 save that already has growth', () => {
-    expect(readSnapshot({ ...v18Save, state: { ...v18Save.state, stations: { ...v18Save.state.stations, stove2: null }, growth: startGrowth() } })).toEqual({ ok: false, reason: 'corrupt' });
+    expect(readSnapshot({ ...v18Save, state: { ...v18Save.state, dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: startGrowth() } })).toEqual({ ok: false, reason: 'corrupt' });
   });
 
   it.each<[string, (state: any) => void]>([
@@ -1142,7 +1144,7 @@ describe('schema 20 story', () => {
   it('migrates v19 with hints off and nothing learned', () => {
     const state = accepted(freeze(structuredClone(v19Save))).state;
     expect(state.orders.length).toBeGreaterThan(0);
-    expect(state).toStrictEqual({ ...v19Save.state, stations: { ...v19Save.state.stations, stove2: null }, story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v19Save.state, dishwasher: null, stations: { ...v19Save.state.stations, stove2: null }, story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
@@ -1337,6 +1339,7 @@ describe('a sandwich at the counter in a save', () => {
 it('migrates v22 prices to recommendations and validates saved prices', () => {
   const data = stored();
   data.schemaVersion = 22;
+    delete data.state.dishwasher;
   delete data.state.stations.stove2;
   delete data.state.prices;
   expect(accepted(data).state.prices).toEqual(createGameState(0).prices);
@@ -1348,6 +1351,7 @@ describe('schema 25 decorations and knife', () => {
   it('accepts a v24 save without them and refuses one that already has them', () => {
     const data = stored();
     data.schemaVersion = 24;
+    delete data.state.dishwasher;
     delete data.state.stations.stove2;
     expect(accepted(data).state.items).toEqual([]);
     for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; delete d.state.stations.stove2; d.state.items = [id]; });
@@ -1364,4 +1368,17 @@ describe('schema 25 decorations and knife', () => {
     state.items = [];
     expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
   });
+});
+
+it('migrates schema 26 and rejects invalid dishwasher batches', () => {
+  const old = stored();
+  old.schemaVersion = 26;
+  delete old.state.dishwasher;
+  expect(accepted(old).state.dishwasher).toBeNull();
+  for (const batch of [
+    { plate: 0, cup: 0, remaining: 1 },
+    { plate: 6, cup: 1, remaining: 1 },
+    { plate: 1, cup: 0, remaining: 121 },
+  ]) expectRejected(data => { data.state.items = ['dishwasher']; data.state.dishwasher = batch; });
+  expectRejected(data => { data.state.dishwasher = { plate: 1, cup: 0, remaining: 1 }; });
 });

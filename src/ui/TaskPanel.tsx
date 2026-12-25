@@ -4,9 +4,9 @@ import { findOperation } from '../content/operations';
 import { createStroke } from './stroke';
 
 /** Hand work at a station. It is shown only while a task is manual (TR §3.3, T11). */
-export type ManualTask = { operationId: string; dishId: string | null; progress: number; swipePx: number; stroke: () => void; letWork: () => void; cancel: () => void };
+export type ManualTask = { operationId: string; dishId: string | null; progress: number; swipePx: number; stroke: () => void; letWork: () => void; cancel: () => void; dishwasher?: () => void };
 
-export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letWork, cancel, paused }: ManualTask & { paused: boolean }) {
+export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letWork, cancel, dishwasher, paused }: ManualTask & { paused: boolean }) {
   const gesture = useRef(createStroke());
   useEffect(() => {
     const cancelGesture = () => gesture.current.cancel();
@@ -39,6 +39,6 @@ export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letW
       onLostPointerCapture={(event) => gesture.current.cancel(event.pointerId)}
       onClick={(event) => { if (event.detail === 0 && !paused) stroke(); }}
     >{prompt}{dish && `: ${dish}`}</button>
-    <div className="task-actions"><button type="button" onClick={letWork}>Хай робить сам</button><button type="button" onClick={cancel}>Скасувати</button></div>
+    {dishwasher && <button type="button" className="dishwasher-action" disabled={paused} onClick={dishwasher}>Запустити посудомийку</button>}<div className="task-actions"><button type="button" onClick={letWork}>Хай робить сам</button><button type="button" onClick={cancel}>Скасувати</button></div>
   </section>;
 }

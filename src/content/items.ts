@@ -18,5 +18,6 @@ export const items: readonly Item[] = [
   { id: 'lamp', name: 'Лампа', priceMinor: 12_000, atmosphere: 8 },
   { id: 'record-player', name: 'Вініловий програвач', priceMinor: 45_000, atmosphere: 12 },
   { id: 'pro-knife', name: 'Професійний ніж', priceMinor: 45_000, requires: 'F01', chopCutPercent: 20 },
+  { id: 'dishwasher', name: 'Посудомийка', priceMinor: 240_000, requires: 'F14' },
   { id: 'second-burner', name: 'Друга конфорка', priceMinor: 80_000 },
 ];

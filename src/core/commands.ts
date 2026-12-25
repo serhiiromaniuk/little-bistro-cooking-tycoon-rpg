@@ -1,3 +1,4 @@
+import { startDishwasher } from './wares.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { buyItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
@@ -24,6 +25,7 @@ export type Command =
   | { type: 'ASSIGN_TASK'; characterId: string; operationId: string; targetId?: string }
   /** One good stroke by the hero working by hand. */
   | { type: 'GESTURE_PROGRESS'; characterId: string }
+  | { type: 'START_DISHWASHER' }
   | { type: 'SET_PASSIVE'; characterId: string }
   | { type: 'CANCEL_TASK'; characterId: string }
   | { type: 'REFUSE_ORDER'; orderId: string }
@@ -57,6 +59,7 @@ export type DomainEvent =
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'ORDER_PRIORITIZED'; orderId: string }
   | { type: 'BISTRO_OPENED' }
+  | { type: 'DISHWASHER_STARTED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | SkillEvent | TaskEvent
@@ -72,7 +75,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
+  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -205,6 +208,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       // Sent to write the board where they already stand, a hero has arrived at the door all the same.
       const atDoor = command.type === 'ASSIGN_TASK' && character.task?.targetId === ENTRANCE_ID && !character.walk;
       return accepted(atDoor ? [...events, ...useTarget(state, character, ENTRANCE_ID)] : events);
+    }
+    case 'START_DISHWASHER': {
+      if (isPaused(pause)) return rejected('paused');
+      if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
+      return startDishwasher(state) ? accepted([{ type: 'DISHWASHER_STARTED' }]) : rejected('dishwasher-unavailable');
     }
     case 'OPEN_BISTRO': {
       if (isPaused(pause)) return rejected('paused');

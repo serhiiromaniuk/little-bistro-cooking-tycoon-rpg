@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 26;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 27;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -371,7 +371,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const), ...(schemaVersion < 23 ? [] : ['prices'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const), ...(schemaVersion < 23 ? [] : ['prices'] as const), ...(schemaVersion < 27 ? [] : ['dishwasher'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -413,6 +413,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     stations,
     batches,
     wares,
+    dishwasher: null,
     tableWares,
     arrivals: [],
     guests: [],
@@ -463,9 +464,17 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
     if (schemaVersion < 25 && value.items.some(id => itemsSince25.includes(id as string))) return null;
     if (schemaVersion < 26 && value.items.includes('second-burner')) return null;
+    if (schemaVersion < 27 && value.items.includes('dishwasher')) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];
+  }
+  if (schemaVersion >= 27 && value.dishwasher !== null) {
+    const batch = value.dishwasher;
+    if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, 6) || !isInteger(batch.cup, 0, 2)
+      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > 6 || !isInteger(batch.remaining, 1, 120)
+      || !state.items.includes('dishwasher')) return null;
+    state.dishwasher = { plate: batch.plate, cup: batch.cup, remaining: batch.remaining };
   }
   // Only what is in the room holds a pan or is walked to.
   if (STOVE_SLOTS.some(slot => !isInstalled(state.items, slot) && (state.stations[slot] || state.characters.some(({ walk }) => walk?.targetId === slot)))) return null;

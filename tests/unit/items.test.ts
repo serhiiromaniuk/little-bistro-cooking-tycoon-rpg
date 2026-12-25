@@ -11,9 +11,9 @@ const send = (state: ReturnType<typeof createGameState>, command: Command) => di
 
 describe('night equipment and menu', () => {
   it.each(items)('buys $id once and retains it after a reload', item => {
-    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F01');
+    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F01', 'F14'); state.cashMinor = 300_000; state.ledger.openingMinor = 300_000;
     expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
-    expect(state.cashMinor).toBe(90_000 - item.priceMinor);
+    expect(state.cashMinor).toBe(300_000 - item.priceMinor);
     expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
     const loaded = readSnapshot(createSnapshot(state, 1));
     expect(loaded.ok).toBe(true);
@@ -104,6 +104,7 @@ it('requires F05, then unlocks pancakes once without supplying ingredients', () 
 it('migrates the old price map with the recommended pancake price', () => {
   const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
   old.schemaVersion = 23;
+  delete old.state.dishwasher;
   delete (old.state.stations as any).stove2;
   delete old.state.prices.pancakes;
   const loaded = readSnapshot(old);

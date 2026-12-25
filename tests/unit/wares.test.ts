@@ -264,3 +264,47 @@ it('recovers from no clean plate with both heroes holding food (Q10)', () => {
   expect(state.characters[0]!.carrying).toBeNull();
   expect(state.wares.plate).toEqual({ clean: 0, dirty: 1 });
 });
+
+it('loads a single passive dishwasher batch, conserves it across reload and resumes after closing', () => {
+  const state = createGameState(0), pause = createPauseController();
+  state.items.push('dishwasher');
+  state.skills.push('F05', 'F14');
+  state.wares.plate = { clean: 0, dirty: 6 };
+  state.wares.cup = { clean: 0, dirty: 2 };
+  const send = (command: Command) => dispatch(state, pause, command);
+  expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+  while (state.characters[0]!.task?.stage === 'walking') step(state, pause);
+  expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(true);
+  expect(state.dishwasher).toEqual({ plate: 6, cup: 0, remaining: 120 });
+  expect(total(state)).toEqual(WARE_SUPPLY);
+  const before = structuredClone(state);
+  expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(false);
+  expect(state).toEqual(before);
+  // The remaining cup can still be washed manually while the machine runs.
+  expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+  const washing = structuredClone(state);
+  expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(false);
+  expect(state).toEqual(washing);
+  for (let i = 0; i < 60; i++) step(state, pause);
+  expect(state.wares.cup.clean).toBe(1);
+  const read = readSnapshot(createSnapshot(state, 1));
+  expect(read.ok).toBe(true);
+  if (!read.ok) return;
+  const restored = read.snapshot.state;
+  expect(total(restored)).toEqual(WARE_SUPPLY);
+  restored.phase = 'closing';
+  step(restored, pause);
+  expect(restored.phase).toBe('evening');
+  const closedSave = readSnapshot(createSnapshot(restored, 2));
+  expect(closedSave.ok && closedSave.snapshot.state.dishwasher).toEqual(restored.dishwasher);
+  expect(total(restored)).toEqual(WARE_SUPPLY);
+  const remaining = restored.dishwasher!.remaining;
+  step(restored, pause);
+  expect(restored.dishwasher!.remaining).toBe(remaining);
+  restored.phase = 'morning';
+  restored.phaseStartTick = restored.tick;
+  for (let i = 0; i < remaining; i++) step(restored, pause);
+  expect(restored.dishwasher).toBeNull();
+  expect(restored.wares.plate.clean).toBe(6);
+  expect(total(restored)).toEqual(WARE_SUPPLY);
+});

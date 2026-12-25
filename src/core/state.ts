@@ -107,6 +107,8 @@ export interface GameState {
   characters: CharacterState[];
   stations: Stations;
   wares: Wares;
+  /** Wares in the running dishwasher and ticks remaining; null when idle. */
+  dishwasher: { plate: number; cup: number; remaining: number } | null;
   batches: Batch[];
   /** The dirty dish left on each table, or null for a clean table. */
   tableWares: Record<string, WareKind | null>;
@@ -164,6 +166,7 @@ export function createGameState(seed: number): GameState {
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
+    dishwasher: null,
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],

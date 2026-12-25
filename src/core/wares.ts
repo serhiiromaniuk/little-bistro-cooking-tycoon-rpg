@@ -4,6 +4,30 @@ import { findDish, type WareKind } from '../content/dishes.ts';
 import { isPlated } from './recipes.ts';
 import type { Food, GameState } from './state.ts';
 
+export const DISHWASHER_TICKS = 120;
+
+/** Load up to six wares while Лев is working at the sink. */
+export function startDishwasher(state: GameState): boolean {
+  const cook = state.characters.find(hero => hero.id === 'hero-1')!;
+  if (!state.items.includes('dishwasher') || state.dishwasher || !hasDirtyWare(state)
+    || cook.task?.operationId !== 'wash' || cook.task.stage !== 'working') return false;
+  const plate = Math.min(6, state.wares.plate.dirty);
+  const cup = Math.min(6 - plate, state.wares.cup.dirty);
+  state.wares.plate.dirty -= plate;
+  state.wares.cup.dirty -= cup;
+  state.dishwasher = { plate, cup, remaining: DISHWASHER_TICKS };
+  cook.task = null;
+  return true;
+}
+
+export function advanceDishwasher(state: GameState): void {
+  const batch = state.dishwasher;
+  if (!batch || --batch.remaining > 0) return;
+  state.wares.plate.clean += batch.plate;
+  state.wares.cup.clean += batch.cup;
+  state.dishwasher = null;
+}
+
 /** Wash plates first, unless the last clean cup is already in use. */
 export function washWare(state: GameState): boolean {
   const { plate, cup } = state.wares;
@@ -23,6 +47,7 @@ export function waresInUse(state: GameState): Record<WareKind, number> {
   const food: (Food | null)[] = [...state.pass, ...state.characters.map(({ carrying }) => carrying)];
   for (const item of food) if (item && isPlated(item)) used[wareOf(item.dishId)] += 1;
   for (const ware of [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares)]) if (ware) used[ware] += 1;
+  if (state.dishwasher) { used.plate += state.dishwasher.plate; used.cup += state.dishwasher.cup; }
   return used;
 }
 

@@ -386,7 +386,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           commitMoney(result.events, observation);
         }
       }
-      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
+      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED' || event.type === 'DISHWASHER_STARTED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
     if (takeChanges()) notify = true;
@@ -439,6 +439,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The hero whose work was just asked of the other one, or null. */
     switchPrompt: () => foreignHero,
     manualProgress,
+    dishwasherAvailable: () => state.items.includes('dishwasher') && !state.dishwasher,
+    startDishwasher: () => send({ type: 'START_DISHWASHER' }),
     /** The panel's controls. Only the active hero can be at work by hand. */
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
     letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
