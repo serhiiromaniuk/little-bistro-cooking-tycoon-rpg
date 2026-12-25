@@ -96,16 +96,17 @@ spare() { # spare <name> <extra turns> <limits...>
   local name=$1 want=$2; shift 2; limits claude "$@"
   loop/run.sh --usage | grep "^claude: .*extra turns now: $want$" >/dev/null || { echo "FAIL $name"; loop/run.sh --usage; exit 1; }; echo "ok   $name"
 }
-spare "5-hour reset near, little used" 2 300 30 110 10080 40 5040
+spare "5-hour reset near, little used" 3 300 30 110 10080 40 5040
 spare "5-hour reset near, some left" 1 300 60 110 10080 40 5040
 spare "5-hour reset near, nearly used" 0 300 80 60 10080 10 5040
 spare "5-hour reset far" 0 300 10 130 10080 40 5040
 spare "week used faster than it passes" 0 300 30 60 10080 70 5040
-spare "weekly reset near" 2 300 10 280 10080 25 170
+spare "weekly reset near" 3 300 10 280 10080 25 170
 spare "weekly reset near, 5-hour limit nearly used" 0 300 85 280 10080 25 170
 spare "weekly reset far" 0 300 10 280 10080 25 200
 spare "a limit that has reset already" 0 300 100 -5 10080 40 5040
 spare "limits unknown" 0
+limits codex 300 30 110; loop/run.sh --usage | grep "^codex: .*extra turns now: 2$" >/dev/null || { echo "FAIL codex gets two"; exit 1; }; echo "ok   codex gets two"; limits codex
 free() { slices; printf '%s\n' '  - [ ] [worker] main one' '  - [ ] [worker] (free) side one. More text.' '  - [ ] [worker] main two' >>loop/PROGRESS.md; git add .; git commit -qm free; }
 x() { # x <name> <exit code> <text in the output> <finished split> <turns> [<percent used>]: claude has quota to spare
   local got=0; rm -f "$T/extra"; limits claude 300 ${6:-60} 90; : >"$T/calls"; rm -f loop/logs/*
@@ -118,8 +119,8 @@ history "worker claude"; free
 x "an extra turn is merged beside the main turn" 0 "extra turn of claude-1 merged" "claude/codex: 2/1, .*extra 1" 1
 [[ $(cat "$T/extra") == "claude t@example.invalid" ]] || { echo "FAIL identity of the extra commit"; exit 1; }
 grep -qx '  - \[x\] \[worker\] (free) side one\.' loop/PROGRESS.md && grep -qx '  - \[ \] \[worker\] main two' loop/PROGRESS.md || { echo "FAIL ticks"; cat loop/PROGRESS.md; exit 1; }
-history "worker claude"; free; sed -i 's/main two/(free) side two/' loop/PROGRESS.md; git commit -qam two
-x "two extra turns when little is used" 0 "extra turn of claude-2 merged" "claude/codex: 3/1, .*extra 2" 1 20
+history "worker claude"; free; sed -i 's/main two/(free) side two/; $a\  - [ ] [worker] (free) side three' loop/PROGRESS.md; git commit -qam three
+x "three extra turns when little is used" 0 "extra turn of claude-3 merged" "claude/codex: 4/1, .*extra 3" 1 20
 echo start >shared; history "worker claude"; free
 x "conflicts are resolved by the agent" 0 "meets conflicts" "claude/codex: 2/1, .*extra 1" 1
 [[ $(cat shared) == both ]] || { echo "FAIL merge result"; exit 1; }

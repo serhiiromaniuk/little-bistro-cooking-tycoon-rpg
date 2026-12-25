@@ -43,17 +43,18 @@ next_agent() { # whoever did not finish the last recorded main turn; Claude star
 }
 
 # How many extra turns an agent may run now: normally 0. In the last 2 hours of its 5-hour limit or
-# the last 3 of its weekly one, 2 below 50% used and 1 below 80%. The rest is for the main turns and
+# the last 3 of its weekly one, 2 below 50% used (3 for Claude, which has the larger plan) and 1
+# below 80%. The rest is for the main turns and
 # the controller. The 5-hour limit does not count while the week is used up faster than it passes,
 # because then nothing is lost at its reset.
 spare() {
-  "${USAGE:-loop/usage.sh}" "$1" | awk -v now="$EPOCHSECONDS" '
+  "${USAGE:-loop/usage.sh}" "$1" | awk -v now="$EPOCHSECONDS" -v most="$([[ $1 == claude ]] && echo 3 || echo 2)" '
     { left = ($3 - now) / 60 }
     left <= 0 { next }
     $2 >= 80 { full = 1 }
     $1 <= 1440 { used = $2; if (left <= 120) soon = 1; next }
     { if (left <= 180) week = 1; else if ($2 > 100 * (1 - left / $1)) ahead = 1 }
-    END { print full || !(week || (soon && !ahead)) ? 0 : used < 50 ? 2 : 1 }'
+    END { print full || !(week || (soon && !ahead)) ? 0 : used < 50 ? most : 1 }'
 }
 usage() {
   local a
@@ -123,16 +124,16 @@ write_prompt() { # write_prompt <agent> <tier> <slice>
   [[ $1 != codex ]] || printf '\n## Commit trailer\n\nEnd every commit message with a blank line and exactly this one co-author line:\n\nCo-Authored-By: Codex %s <noreply@openai.com>\n' "${model[$2-codex]}"
 }
 marker() { awk 'NF {l = $0} END {print l}' "$1" | grep -oE '<<LOOP:(CONTINUE|BLOCKED)>>'; }
-hit_limit() { tail -n 5 "$1.log" "$1.final" | grep -qiE 'usage limit|rate limit|hit your .*limit|too many requests|overloaded'; }
+hit_limit() { tail -n 5 "$1.log" "$1.final" | grep -iE 'usage limit|rate limit|hit your .*limit|too many requests|overloaded' >/dev/null; } # -q would break the pipe
 tier_of() { local t="${1#*- \[ \] \[}"; echo "${t%%\]*}"; }
 push_main() {
   ((push)) || return 0
   { git push -q && git push -q origin 'refs/notes/loop*:refs/notes/loop*'; } 9>&- || echo ">> push failed; commits stay local until the next push" >&2
 }
 
-# Extra turns, at most two at once. Each has a lane such as claude-1 with its own clone and ports.
+# Extra turns, at most three at once. Each has a lane such as claude-1 with its own clone and ports.
 lanes="${LANES:-${XDG_CACHE_HOME:-$HOME/.cache}/little-bistro-lanes}"
-declare -A x_pid=() x_slice=() x_base=() refused=() port=([claude-1]=4327 [claude-2]=4337 [codex-1]=4347 [codex-2]=4357)
+declare -A x_pid=() x_slice=() x_base=() refused=() port=([claude-1]=4327 [claude-2]=4337 [claude-3]=4367 [codex-1]=4347 [codex-2]=4357)
 open_slices() { # open slices that no extra turn is building
   local l a
   while IFS= read -r l; do
@@ -240,7 +241,7 @@ for ((i = 1; i <= turns && !stop; i++)); do
       open_slices | grep -vxF -- "$slice" | grep -F '] (free) ' >/dev/null && ((limited[$a] <= EPOCHSECONDS)) || continue
       n="$(spare "$a")"
       for ((k = 1; k <= n; k++)); do
-        ((${#x_pid[@]} >= 2)) || [[ -n ${x_pid[$a-$k]:-} ]] || start_extra "$a-$k" "$slice"
+        ((${#x_pid[@]} >= 3)) || [[ -n ${x_pid[$a-$k]:-} ]] || start_extra "$a-$k" "$slice"
       done
     done
   fi

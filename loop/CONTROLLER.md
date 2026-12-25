@@ -12,7 +12,7 @@ You start the loop, handle its errors and talk to the owner. You do not plan or 
 3. If the same slice comes back after two of your fixes, stop and ask the owner.
 4. When a release section is fully ticked, tell the owner what to try on the phones. Do not wait for the result: the owner postponed phone testing and sound.
 
-**Extra turns.** Most of the time the loop runs one turn at a time. In the last 2 hours before an agent's 5-hour limit resets, or the last 3 before its weekly one, that agent also builds `(free)` slices next to the main turn: two when less than 50% is used, one below 80%. `loop/run.sh --usage` shows the limits. Work that could not be merged is kept as a `.patch` in `loop/logs/` and its slice goes back to the main turns; there is nothing to do unless it keeps happening.
+**Extra turns.** Most of the time the loop runs one turn at a time. In the last 2 hours before an agent's 5-hour limit resets, or the last 3 before its weekly one, that agent also builds `(free)` slices next to the main turn: two when less than 50% is used (three for Claude), one below 80%. `loop/run.sh --usage` shows the limits. Work that could not be merged is kept as a `.patch` in `loop/logs/` and its slice goes back to the main turns; there is nothing to do unless it keeps happening.
 
 Keep your context small: state is in `loop/PROGRESS.md` and git, so read logs only after a failure and only the part you need. Never weaken a check to get past it.
 
