@@ -8,7 +8,8 @@ import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
 import { orderTickets } from '../core/orders';
 import { TICKS_PER_CELL } from '../core/movement';
-import type { BasketLine } from '../core/stock';
+import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
+import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState, focusedZone, heroZone } from '../core/state';
@@ -45,6 +46,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let shownCash = state.cashMinor;
   let committedState = structuredClone(state);
   let phasePending = false;
+  let nightPending = false;
+  let clearBasketOnCommit = false;
+  let basket: BasketLine[] = [];
   let priorPhase = state.phase;
   const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase) && !phasePending, (events) => {
     checkpoints?.tick();
@@ -256,7 +260,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let seenLandscape = false;
   let startingInPortrait = false;
   const send = (command: Command) => {
-    if (left || (phasePending && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
+    if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
     const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
@@ -272,7 +276,21 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        commitMoney(result.events);
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU') {
+          nightPending = true;
+          clearBasketOnCommit = command.type === 'BUY_STOCK';
+          const reveal = () => {
+            committedState = structuredClone(state);
+            if (clearBasketOnCommit) basket = [];
+            clearBasketOnCommit = false;
+            nightPending = false;
+            showCash(state.cashMinor);
+            for (const listener of listeners) listener();
+          };
+          if (checkpoints) void checkpoints.commit().then(ok => { if (ok && !left) reveal(); });
+          else reveal();
+          notify = true;
+        } else commitMoney(result.events);
       }
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
@@ -338,6 +356,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
     buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
+    changeBasket(id: IngredientId, delta: number) {
+      if (nightPending || isPaused(pause) || state.phase !== 'night' || !ingredients.some(i => i.id === id)) return;
+      const count = Math.max(0, Math.min(MAX_LINE_COUNT, (basket.find(line => line.ingredientId === id)?.count ?? 0) + delta));
+      basket = [...basket.filter(line => line.ingredientId !== id), ...(count ? [{ ingredientId: id, count }] : [])];
+      for (const listener of listeners) listener();
+    },
+    purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
+    buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
+    setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
+    nightSnapshot: () => JSON.stringify({ batches: committedState.batches, items: committedState.items, menu: committedState.menu, basket, pending: nightPending }),
     strategy,
     clock,
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
@@ -360,7 +388,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       await options.writer?.retry();
       // Whatever was paid or spent before the freeze is committed now.
       if (phasePending) revealPhase();
-      else showCash(state.cashMinor);
+      else if (nightPending) {
+        committedState = structuredClone(state);
+        if (clearBasketOnCommit) basket = [];
+        clearBasketOnCommit = false;
+        nightPending = false;
+        showCash(state.cashMinor);
+        for (const listener of listeners) listener();
+      } else showCash(state.cashMinor);
       clearPauseReason(pause, 'storage-error');
       publish();
       announce();

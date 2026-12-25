@@ -12,7 +12,7 @@ import { createSnapshot } from '../platform/snapshot';
 import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { DayReport } from '../ui/DayReport';
-import { NightScreen } from '../ui/NightScreen';
+import { NightScreen, type NightData } from '../ui/NightScreen';
 import { Hud } from '../ui/Hud';
 import { heatNotices, type Notice } from '../ui/notices';
 import { PauseOverlay } from '../ui/PauseOverlay';
@@ -79,6 +79,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const notices = [...fixtures, ...heatNotices(stoveStage, stoveDish, framing), ...JSON.parse(guestNotices) as Notice[]];
   const kitchen = JSON.parse(useSyncExternalStore(session.subscribe, session.kitchenSnapshot)) as Kitchen;
   const cash = useSyncExternalStore(session.subscribe, session.cash);
+  const night = JSON.parse(useSyncExternalStore(session.subscribe, session.nightSnapshot)) as NightData;
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
   const [operationId, dishId] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
   const task = progress === null || !operationId ? null : { operationId, dishId: dishId || null, progress, stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask };
@@ -141,7 +142,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} />}{strategy === 'evening' && <DayReport report={session.report()} next={session.goToNight} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} discardFood={session.discardFood} />}{strategy === 'evening' && <DayReport report={session.report()} next={session.goToNight} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

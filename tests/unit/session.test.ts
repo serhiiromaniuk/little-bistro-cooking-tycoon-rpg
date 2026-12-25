@@ -751,7 +751,8 @@ test('a restored evening waits for the player and pays no second upkeep', async 
 });
 
 test('the night screen names the phase, cash and way onward', () => {
-  const panel = renderToStaticMarkup(createElement(NightScreen, { day: 2, cash: 81_000, next: () => {} }));
+  const session = createSession(() => {});
+  const panel = renderToStaticMarkup(createElement(NightScreen, { day: 2, cash: 81_000, next: () => {}, session, data: JSON.parse(session.nightSnapshot()) }));
   expect(panel).toContain('Ніч · День 2');
   expect(panel).toContain('Перейти до ранку');
   expect(panel).toContain('810 ₴');
@@ -820,4 +821,29 @@ test('the seated guest patience bar never exceeds full with comfy chairs', () =>
     phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const session = createSession(() => {}, { state });
   expect(session.guests()[0]!.patience).toBe(1);
+});
+
+test('night basket and purchases stay committed, including double taps and a failed write', async () => {
+  const state = createGameState(2); state.phase = 'night';
+  let fail = true;
+  const saved: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async snapshot => { if (fail) throw Error('disk'); saved.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state, writer });
+  session.changeBasket('eggs', 1); session.changeBasket('eggs', 1); session.changeBasket('eggs', -1);
+  expect(JSON.parse(session.nightSnapshot()).basket).toEqual([{ ingredientId: 'eggs', count: 1 }]);
+  session.purchaseBasket(); session.purchaseBasket();
+  await settle();
+  expect(session.saveFailed()).toBe(true);
+  expect(JSON.parse(session.nightSnapshot())).toMatchObject({ basket: [{ ingredientId: 'eggs', count: 1 }], pending: true });
+  expect(session.cash()).toBe(90_000);
+  fail = false; await session.retrySave();
+  expect(session.cash()).toBe(88_200);
+  expect(JSON.parse(session.nightSnapshot()).basket).toEqual([]);
+  expect(saved.at(-1)!.state.batches.filter(b => b.ingredientId === 'eggs').reduce((n, b) => n + b.count, 0)).toBe(7);
+  session.resume();
+  session.buyItem('chalkboard'); session.buyItem('chalkboard');
+  expect(JSON.parse(session.nightSnapshot()).items).toEqual([]);
+  await settle();
+  expect(JSON.parse(session.nightSnapshot()).items).toEqual(['chalkboard']);
+  expect(saved.at(-1)!.state.ledger.entries.filter(e => e.kind === 'equipment')).toHaveLength(1);
 });
