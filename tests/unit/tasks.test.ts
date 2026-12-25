@@ -3,11 +3,12 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
+import { awaitEggs } from './waiting';
 import type { TaskEvent } from '../../src/core/tasks';
 
 /** A new game. hero-1 starts in the kitchen, two cells of walking from the cutting board. */
 function game() {
-  const state = createGameState(0);
+  const state = awaitEggs(createGameState(0));
   const pause = createPauseController();
   const events: (DomainEvent | TaskEvent)[] = [];
   const send = (command: Command) => {

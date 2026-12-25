@@ -1,7 +1,7 @@
 import { findOperation } from '../content/operations.ts';
 import { canAdvance } from './clock.ts';
-import { heatOf, STOVE_ID, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { isTable, refuseOrder, useTable, type OrderEvent } from './orders.ts';
+import type { HeatEvent } from './heat.ts';
+import { discardFood, refuseOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
@@ -19,6 +19,8 @@ export type Command =
   | { type: 'SET_PASSIVE'; characterId: string }
   | { type: 'CANCEL_TASK'; characterId: string }
   | { type: 'REFUSE_ORDER'; orderId: string }
+  /** Throws away what the hero holds, wherever they are. */
+  | { type: 'DISCARD_FOOD'; characterId: string }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
 
@@ -42,7 +44,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | 'unknown-order' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | HeatRejection;
+  | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -79,10 +81,9 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (!canAdvance(state)) return { accepted: false, reason: 'wrong-phase', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
-      // The walk to the stove is the tap on it. Nothing can be done to a dish still heating.
-      const usesStove = command.targetId === STOVE_ID;
-      const pan = state.stations.stove;
-      if (usesStove && pan && heatOf(pan, state.tick).stage === 'heating') return rejected('not-ready');
+      // The walk to a station is the tap on it, so a tap that could do nothing moves nobody.
+      const unusable = useRejection(state, character, command.targetId);
+      if (unusable) return rejected(unusable);
       const changed = orderWalk(state, character, command.targetId);
       if (typeof changed === 'string') return { accepted: false, reason: changed, changed: false, events: [] };
       const events: DomainEvent[] = changed ? [{ type: 'WALK_ORDERED', characterId: character.id, targetId: command.targetId }] : [];
@@ -92,14 +93,20 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
         character.task = null;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
-      // A hero already standing at the stove has arrived; otherwise the step that arrives acts.
-      if (usesStove && !character.walk) events.push(...useStove(state, character));
-      if (isTable(command.targetId) && !character.walk) events.push(...useTable(state, character, command.targetId));
+      // A hero already standing there has arrived; otherwise the step that arrives acts.
+      if (!character.walk) events.push(...useTarget(state, character, command.targetId));
       return accepted(events);
     }
     case 'REFUSE_ORDER': {
       if (isPaused(pause)) return rejected('paused');
       const events = refuseOrder(state, command.orderId);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
+    }
+    case 'DISCARD_FOOD': {
+      if (isPaused(pause)) return rejected('paused');
+      const character = state.characters.find(({ id }) => id === command.characterId);
+      if (!character) return rejected('unknown-character');
+      const events = discardFood(character);
       return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CANCEL_WALK': {

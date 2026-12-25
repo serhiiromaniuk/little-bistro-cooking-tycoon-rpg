@@ -1,21 +1,122 @@
+// Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
+// order, so whatever a guest leaves behind serves the next order of that dish.
 import { startLayout } from '../content/layout.ts';
-import { leave, type GuestEvent } from './guests.ts';
-import type { CharacterState, GameState } from './state.ts';
+import { leave, type Guest, type GuestEvent } from './guests.ts';
+import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
+import { PASS_PLACES, type CharacterState, type Food, type GameState, type HeroId } from './state.ts';
+
+export const PASS_ID = 'pass';
+export const DESK_ID = 'cash-desk';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number }
+
+export type UseRejection = HeatRejection | 'pass-full';
+
 export type OrderEvent =
-  | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: CharacterState['id'] }
-  | { type: 'ACTION_SKIPPED'; characterId: CharacterState['id']; targetId: string; reason: 'nothing-to-serve' };
+  | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId }
+  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId }
+  | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId; priceMinor: number }
+  | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_DISCARDED'; characterId: HeroId; dishId: string }
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | UseRejection };
 
 export function isTable(targetId: string): boolean { return Object.hasOwn(startLayout.guestCells.seats, targetId); }
-export function useTable(state: GameState, hero: CharacterState, targetId: string): OrderEvent[] {
-  const guest = state.guests.find(g => g.tableId === targetId && g.phase === 'ordering');
-  if (!guest) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason: 'nothing-to-serve' }];
-  const order: Order = { id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 };
-  state.orders.push(order);
-  guest.phase = 'waiting-food';
-  return [{ type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId: hero.id }];
+
+/** A walk to one of these is the tap on it: something is done when the hero arrives. */
+export function isUsedOnArrival(targetId: string): boolean {
+  return isTable(targetId) || targetId === STOVE_ID || targetId === PASS_ID || targetId === DESK_ID;
 }
+
+const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food');
+
+/** The orders, in priority order, for which no food exists yet. Burnt food is none. */
+export function uncoveredOrders(state: GameState): Order[] {
+  const pan = state.stations.stove;
+  const food = [
+    ...(pan && heatOf(pan, state.tick).stage !== 'burnt' ? [pan.dishId] : []),
+    ...state.characters.flatMap(hero => hero.carrying?.dishId ?? []),
+    ...state.pass.map(item => item.dishId),
+  ];
+  return state.orders.filter(order => {
+    if (!waitsForFood(state, order)) return false;
+    const found = food.indexOf(order.dishId);
+    if (found < 0) return true;
+    food.splice(found, 1);
+    return false;
+  });
+}
+
+/** Why a hero can do nothing at the target now, or null. Only the stove and a full pass refuse. */
+export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
+  if (targetId === STOVE_ID) return stoveRejection(state, hero);
+  return targetId === PASS_ID && hero.carrying && state.pass.length >= PASS_PLACES ? 'pass-full' : null;
+}
+
+/** What a hero does on arriving at a target, judged at this tick. */
+export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent)[] {
+  if (!isUsedOnArrival(targetId)) return [];
+  const reason = useRejection(state, hero, targetId);
+  if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
+  if (targetId === STOVE_ID) return useStove(state, hero);
+  if (targetId === PASS_ID) return usePass(state, hero);
+  if (targetId === DESK_ID) return useDesk(state, hero);
+  return useTable(state, hero, targetId);
+}
+
+function useTable(state: GameState, hero: CharacterState, targetId: string): OrderEvent[] {
+  const guest = state.guests.find(g => g.tableId === targetId);
+  const characterId = hero.id;
+  if (guest?.phase === 'ordering') {
+    const order: Order = { id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 };
+    state.orders.push(order);
+    guest.phase = 'waiting-food';
+    return [{ type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
+  }
+  const skipped = (reason: 'nothing-to-serve' | 'wrong-dish'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
+  if (guest?.phase !== 'waiting-food' || !hero.carrying) return skipped('nothing-to-serve');
+  const order = state.orders.find(o => o.guestId === guest.id)!;
+  if (order.dishId !== hero.carrying.dishId) return skipped('wrong-dish');
+  hero.carrying = null;
+  guest.phase = 'eating';
+  guest.sinceTick = state.tick;
+  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId }];
+}
+
+/** Puts down what the hero holds, or takes the oldest food somebody waits for, else the oldest. */
+function usePass(state: GameState, hero: CharacterState): OrderEvent[] {
+  const characterId = hero.id;
+  if (hero.carrying) {
+    const { dishId } = hero.carrying;
+    state.pass.push(hero.carrying);
+    hero.carrying = null;
+    return [{ type: 'FOOD_PASSED', characterId, dishId }];
+  }
+  if (!state.pass.length) return [];
+  const wanted = (food: Food) => state.orders.some(order => order.dishId === food.dishId && waitsForFood(state, order));
+  const [food] = state.pass.splice(Math.max(0, state.pass.findIndex(wanted)), 1);
+  hero.carrying = food!;
+  return [{ type: 'FOOD_PICKED', characterId, dishId: food!.dishId }];
+}
+
+/** Takes the money of the guest who has waited at the desk longest. */
+function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEvent)[] {
+  const guest = state.guests.reduce<Guest | undefined>((first, g) =>
+    g.phase === 'paying' && (!first || g.sinceTick < first.sinceTick) ? g : first, undefined);
+  if (!guest) return [];
+  const order = state.orders.find(o => o.guestId === guest.id)!;
+  state.cashMinor += order.priceMinor;
+  state.orders = state.orders.filter(o => o !== order);
+  const events: GuestEvent[] = [];
+  leave(guest, 'paid', events);
+  return [{ type: 'ORDER_PAID', orderId: order.id, guestId: guest.id, characterId: hero.id, priceMinor: order.priceMinor }, ...events];
+}
+
+export function discardFood(hero: CharacterState): OrderEvent[] | 'empty-hands' {
+  if (!hero.carrying) return 'empty-hands';
+  const { dishId } = hero.carrying;
+  hero.carrying = null;
+  return [{ type: 'FOOD_DISCARDED', characterId: hero.id, dishId }];
+}
+
 export function refuseOrder(state: GameState, orderId: string): GuestEvent[] | 'unknown-order' {
   const order = state.orders.find(o => o.id === orderId);
   if (!order) return 'unknown-order';

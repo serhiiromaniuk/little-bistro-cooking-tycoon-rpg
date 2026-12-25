@@ -2,7 +2,7 @@ import type { GameState } from '../core/state';
 import type { SaveWriter } from '../platform/writer';
 
 const INTERVAL_TICKS = 20;
-type CheckpointWriter = Pick<SaveWriter, 'autosave' | 'drain'>;
+type CheckpointWriter = Pick<SaveWriter, 'autosave' | 'commit' | 'drain'>;
 
 /**
  * The writer captures state synchronously, including when a write is already pending.
@@ -18,6 +18,11 @@ export function createCheckpoints(state: GameState, writer: CheckpointWriter, fa
   return {
     changed() { dirty = true; },
     save() { request(); },
+    /** A critical transaction (TR §4.2). Resolves true once it is committed, false if the write failed. */
+    commit(): Promise<boolean> {
+      dirty = false;
+      return writer.commit(state).then(() => true, () => { failed(); return false; });
+    },
     tick() {
       dirty = true;
       activeTicks += 1;

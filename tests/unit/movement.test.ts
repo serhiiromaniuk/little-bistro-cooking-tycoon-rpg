@@ -6,9 +6,11 @@ import { paths, TICKS_PER_CELL } from '../../src/core/movement';
 import { addPauseReason, createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId, type Phase } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { awaitEggs } from './waiting';
 
 function game() {
-  const state = createGameState(1);
+  // An order to cook, so that the stove takes walks.
+  const state = awaitEggs(createGameState(1));
   const pause = createPauseController();
   const hero = (id: HeroId = 'hero-1') => state.characters.find((character) => character.id === id)!;
   return {
@@ -34,8 +36,8 @@ describe('tick-based walks', () => {
   it('starts both heroes standing on free cells, one on each side of the pass', () => {
     const { state } = game();
     expect(state.characters).toEqual([
-      { id: 'hero-1', cell: at(2, 3), walk: null, task: null },
-      { id: 'hero-2', cell: at(9, 3), walk: null, task: null },
+      { id: 'hero-1', cell: at(2, 3), walk: null, task: null, carrying: null },
+      { id: 'hero-2', cell: at(9, 3), walk: null, task: null, carrying: null },
     ]);
     for (const { cell } of state.characters) expect(paths.isFree(cell)).toBe(true);
   });
@@ -134,7 +136,7 @@ describe('target reservations (Q06)', () => {
     expect(cancel('hero-1')).toEqual({
       accepted: true, changed: true, events: [{ type: 'WALK_CANCELLED', characterId: 'hero-1', targetId: 'stove' }],
     });
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null, carrying: null });
     expect(walk('hero-2', 'stove').accepted).toBe(true);
   });
 
@@ -148,7 +150,7 @@ describe('target reservations (Q06)', () => {
     expect(walk('hero-2', 'stove').accepted).toBe(true);
 
     run(TICKS_PER_CELL - 1);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(3, 3), walk: null, task: null, carrying: null });
   });
 
   it('redirects in one change, releasing the old target and claiming the new one', () => {
@@ -159,7 +161,7 @@ describe('target reservations (Q06)', () => {
     expect(hero().walk).toEqual({ targetId: 'sink', path: [at(1, 3), at(1, 2)], stepTicks: 0 });
     expect(walk('hero-2', 'stove').accepted).toBe(true);
     run(TICKS_PER_CELL * 2);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
   });
 
   it('keeps the old walk and reservation when the redirect is rejected', () => {
@@ -183,7 +185,7 @@ describe('target reservations (Q06)', () => {
     run(1);
     expect(hero().cell).toEqual(at(3, 3));
     run(TICKS_PER_CELL * 10);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
   });
 
   it('turns back to the cell it is leaving after the begun step', () => {
@@ -193,7 +195,7 @@ describe('target reservations (Q06)', () => {
     walk('hero-1', 'table-1');
     expect(hero().walk!.path[0]).toEqual(at(3, 1));
     run(TICKS_PER_CELL * 100);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(7, 2), walk: null, task: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(7, 2), walk: null, task: null, carrying: null });
   });
 
   it('lets heroes cross each other', () => {
@@ -213,8 +215,8 @@ describe('target reservations (Q06)', () => {
       crossed ||= hero('hero-1').cell.x > hero('hero-2').cell.x;
     }
     expect(crossed).toBe(true);
-    expect(hero('hero-1')).toEqual({ id: 'hero-1', cell: at(4, 2), walk: null, task: null });
-    expect(hero('hero-2')).toEqual({ id: 'hero-2', cell: at(1, 2), walk: null, task: null });
+    expect(hero('hero-1')).toEqual({ id: 'hero-1', cell: at(4, 2), walk: null, task: null, carrying: null });
+    expect(hero('hero-2')).toEqual({ id: 'hero-2', cell: at(1, 2), walk: null, task: null, carrying: null });
   });
 });
 

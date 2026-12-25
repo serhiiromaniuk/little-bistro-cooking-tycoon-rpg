@@ -4,10 +4,12 @@ import { dispatch } from '../../src/core/commands';
 import { heatOf } from '../../src/core/heat';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
+import { awaitEggs } from './waiting';
 
 /** A new game with both heroes and everything that happens to the stove. */
 function game() {
-  const state = createGameState(0);
+  // Two orders in the morning, when no patience runs out: enough for a pan and a reload.
+  const state = awaitEggs(createGameState(0), 2);
   const pause = createPauseController();
   const events: StepEvent[] = [];
   const walk = (targetId: string, characterId: HeroId = 'hero-1') => {

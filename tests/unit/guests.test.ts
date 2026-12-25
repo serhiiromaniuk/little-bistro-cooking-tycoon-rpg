@@ -9,7 +9,7 @@ const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
 function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
   return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience, phase, tableId,
-    cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0 };
+    cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0, sinceTick: 0 };
 }
 
 describe('guest service', () => {

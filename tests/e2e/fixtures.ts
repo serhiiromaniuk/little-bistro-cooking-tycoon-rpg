@@ -87,7 +87,7 @@ export function seedSave(page: Page, state: GameState) {
 
 /** The heroes as the game holds them, without the interpolated feet. */
 export function heroes(page: Page): Promise<CharacterState[]> {
-  return page.evaluate(() => window.__bistro!.heroes!().map(({ id, cell, walk, task }) => ({ id, cell, walk, task })));
+  return page.evaluate(() => window.__bistro!.heroes!().map(({ id, cell, walk, task, carrying }) => ({ id, cell, walk, task, carrying })));
 }
 
 /** Waits until the camera stands still, so that a screen point read now is still right when tapped. */

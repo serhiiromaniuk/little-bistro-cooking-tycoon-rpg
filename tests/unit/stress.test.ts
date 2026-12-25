@@ -18,13 +18,18 @@ function random(seed: number) {
   };
 }
 
-function command(next: (limit: number) => number): Command {
+// Where the guests are served; aimed at more often than the rest of the room.
+const serviceTargets = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk'];
+
+function command(next: (limit: number) => number, state: GameState): Command {
   const characterId = heroes[next(2)];
-  switch (next(11)) {
+  switch (next(18)) {
     case 0: case 1: return { type: 'WALK', characterId, targetId: targets[next(targets.length)] };
-    case 2: return { type: 'WALK', characterId, targetId: 'stove' };
-    case 3: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
-    case 4: return { type: 'GESTURE_PROGRESS', characterId };
+    case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[next(serviceTargets.length)] };
+    case 14: return { type: 'DISCARD_FOOD', characterId };
+    case 15: return { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' };
+    case 3: case 16: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
+    case 4: case 17: return { type: 'GESTURE_PROGRESS', characterId };
     case 5: return { type: 'SELECT_CHARACTER', characterId };
     case 6: return { type: 'TOGGLE_OVERVIEW' };
     case 7: return { type: 'CANCEL_TASK', characterId };
@@ -52,11 +57,15 @@ function invariants(state: GameState, seed: number, tick: number) {
     }
   }
   if (manual > 1) throw Error(`multiple manual tasks: seed ${seed}, tick ${tick}`);
+  const owing = state.guests.filter(({ phase }) => ['waiting-food', 'eating', 'to-desk', 'paying'].includes(phase)).map(({ id }) => id);
+  if (owing.sort().join() !== state.orders.map(({ guestId }) => guestId).sort().join()) throw Error(`orders: seed ${seed}, tick ${tick}`);
+  if (state.pass.length > 3) throw Error(`pass: seed ${seed}, tick ${tick}`);
 }
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
   const start = performance.now();
-  const counts = { saves: 0, completed: 0, loaded: 0, taken: 0, discarded: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0 };
+  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0 };
+  const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
   for (let seed = 1; seed <= 200; seed++) {
     const next = random(seed);
@@ -65,22 +74,19 @@ it('preserves random sessions across saves without breaking task and station inv
     const pauseA = createPauseController();
     const pauseB = createPauseController();
     const pending = new Set<HeroId>();
+    let paid = 0;
     const observe = (events: (DomainEvent | StepEvent)[], tick: number) => {
       for (const event of events) {
+        happened.add(event.type);
         if (event.type === 'TASK_ASSIGNED') pending.add(event.characterId);
         if (event.type === 'TASK_CANCELLED') pending.delete(event.characterId);
-        if (event.type === 'TASK_COMPLETED') {
-          if (!pending.delete(event.characterId)) throw Error(`repeated completion: seed ${seed}, tick ${tick}`);
-          counts.completed++;
-        }
-        if (event.type === 'DISH_LOADED') counts.loaded++;
-        if (event.type === 'DISH_TAKEN') counts.taken++;
-        if (event.type === 'DISH_DISCARDED') counts.discarded++;
+        if (event.type === 'TASK_COMPLETED' && !pending.delete(event.characterId)) throw Error(`repeated completion: seed ${seed}, tick ${tick}`);
+        if (event.type === 'ORDER_PAID') paid += event.priceMinor;
       }
     };
-    for (let tick = 0; tick < 2000; tick++) {
-      if (next(20) === 0) {
-        const input = command(next);
+    for (let tick = 0; tick < 3000; tick++) {
+      if (next(10) === 0) {
+        const input = command(next, uninterrupted);
         const a = dispatch(uninterrupted, pauseA, input);
         const b = dispatch(reloaded, pauseB, input);
         if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`command mismatch: seed ${seed}, tick ${tick}`);
@@ -105,18 +111,23 @@ it('preserves random sessions across saves without breaking task and station inv
         if (reloaded.characters.some(({ task }) => task?.stage === 'working')) counts.working++;
         if (reloaded.characters.some(({ task }) => task && task.boostTicks > 0)) counts.boosted++;
         if (reloaded.stations.stove) counts.heating++;
+        if (reloaded.characters.some(({ carrying }) => carrying)) counts.carrying++;
+        if (reloaded.pass.length) counts.passed++;
+        if (reloaded.guests.some(({ phase }) => phase === 'eating')) counts.eating++;
+        if (reloaded.guests.some(({ phase }) => phase === 'paying')) counts.paying++;
         if (pauseB.latched) counts.paused++;
       }
     }
     expect(reloaded, `final state for seed ${seed}`).toEqual(uninterrupted);
+    expect(uninterrupted.cashMinor, `cash for seed ${seed}`).toBe(90_000 + paid);
     expect(pauseB, `pause for seed ${seed}`).toEqual(pauseA);
   }
-  expect(counts.saves).toBeGreaterThan(0);
-  expect(counts.completed).toBeGreaterThan(0);
-  expect(counts.loaded).toBeGreaterThan(0);
-  expect(counts.taken).toBeGreaterThan(0);
-  expect(counts.discarded).toBeGreaterThan(0);
-  for (const count of Object.values(counts)) expect(count).toBeGreaterThan(0);
-  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'GESTURE_PROGRESS', 'PAUSE', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'TOGGLE_OVERVIEW', 'WALK']);
+  for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
+  expect([...happened].sort()).toEqual([
+    'ACTION_SKIPPED', 'CHARACTER_SELECTED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_TAKEN', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
+    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_LEFT', 'GUEST_SEATED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED',
+    'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED',
+  ]);
+  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(performance.now() - start).toBeLessThan(5000);
 }, 10000);

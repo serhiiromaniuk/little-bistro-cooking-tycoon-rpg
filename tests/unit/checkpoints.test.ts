@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createSessionCoordinator } from '../../src/app/checkpoints';
+import { createCheckpoints, createSessionCoordinator } from '../../src/app/checkpoints';
 import { createSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { createSaveWriter } from '../../src/platform/writer';
@@ -181,4 +181,24 @@ test('a failed final write holds the session until a retry commits its state', a
   await coordinator.leave();
   const next = await coordinator.start(() => createSession(() => {}));
   expect(next).not.toBe(first);
+});
+
+test('a commit is written even when newer autosaves wait behind it, and reports a failure', async () => {
+  const store = faultyStore();
+  const writer = createSaveWriter(store, null);
+  const state = createGameState(0);
+  let failures = 0;
+  const checkpoints = createCheckpoints(state, writer, () => failures++);
+  checkpoints.save(); // being written
+  state.cashMinor = 97_000;
+  const committed = checkpoints.commit();
+  state.tick = 1;
+  checkpoints.save();
+  await expect(committed).resolves.toBe(true);
+  await writer.drain();
+  expect(store.durable.map(({ state }) => [state.tick, state.cashMinor])).toEqual([[0, 90_000], [0, 97_000], [1, 97_000]]);
+
+  store.full = true;
+  await expect(checkpoints.commit()).resolves.toBe(false);
+  expect(failures).toBe(1);
 });

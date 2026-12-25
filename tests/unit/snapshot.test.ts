@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { step } from '../../src/core/clock';
+import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { heatOf } from '../../src/core/heat';
@@ -7,11 +7,13 @@ import { drawInt } from '../../src/core/rng';
 import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, type SaveEnvelope } from '../../src/platform/snapshot';
+import { awaitEggs } from './waiting';
 
 import v1Save from '../fixtures/save-v1.json';
 import v2Save from '../fixtures/save-v2.json';
 import v3Save from '../fixtures/save-v3.json';
 import v6Save from '../fixtures/save-v6.json';
+import v7Save from '../fixtures/save-v7.json';
 import v5Save from '../fixtures/save-v5.json';
 import v4Save from '../fixtures/save-v4.json';
 
@@ -51,10 +53,10 @@ function accepted(data: unknown): SaveEnvelope {
   return result.snapshot;
 }
 
-describe('save envelope v7', () => {
+describe('save envelope v8', () => {
   it('carries the versions, revision, UI date and state', () => {
     expect(createSnapshot(playedState(), 3, savedAt)).toStrictEqual({
-      schemaVersion: 7,
+      schemaVersion: 8,
       contentVersion: 1,
       saveRevision: 3,
       savedAt,
@@ -146,8 +148,8 @@ describe('rejected saves', () => {
     expectRejected((data) => { data.state.characters[0].extra = 1; });
   });
 
-  const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null };
-  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null };
+  const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null, carrying: null };
+  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null };
   const uint32 = [-1, 2 ** 32, 1.5, NaN, '1', null];
   const count = [-1, 1.5, NaN, Infinity, 2 ** 53, '1', null];
   it.each<[string, unknown[]]>([
@@ -185,20 +187,20 @@ describe('rejected saves', () => {
     for (const value of [null, [], 'state']) expectRejected((data) => { data.state = value; });
   });
 
-  it.each([['schemaVersion', 8], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
+  it.each([['schemaVersion', 9], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
     expectRejected((data) => { data[field] = newer; }, 'unsupported-version');
     for (const value of [0, -1, 1.5, '1', null]) expectRejected((data) => { data[field] = value; });
   });
 
   it('reports a newer schema even when its fields differ', () => {
-    expect(readSnapshot({ schemaVersion: 8, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
+    expect(readSnapshot({ schemaVersion: 9, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
   });
 });
 
 describe('saved walks', () => {
   /** hero-1 heads for the stove over (3,3), (3,2), (3,1); hero-2 for the cash desk. */
   function walking(): any {
-    const state = createGameState(1);
+    const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
@@ -264,7 +266,7 @@ describe('saved walks', () => {
 
 describe('view choice', () => {
   it('round trips overview with both walks and the selected hero, and no camera coordinates', () => {
-    const state = createGameState(1);
+    const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
     dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-2' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
@@ -275,7 +277,7 @@ describe('view choice', () => {
     const data = JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
     const restored = accepted(data).state;
 
-    expect(data.schemaVersion).toBe(7);
+    expect(data.schemaVersion).toBe(8);
     expect(restored).toStrictEqual(state);
     expect(restored).toMatchObject({ view: 'overview', activeCharacterId: 'hero-2' });
     expect(restored.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
@@ -285,13 +287,16 @@ describe('view choice', () => {
 });
 
 /** The stored heroes of an old save as the current schema holds them. */
-const withTasks = <T>(characters: T[]) => characters.map((hero) => ({ ...hero, task: null }));
+const withTasks = <T>(characters: T[]) => characters.map((hero) => ({ ...hero, task: null, carrying: null }));
+const emptyHanded = <T>(characters: T[]) => characters.map((hero) => ({ ...hero, carrying: null }));
 const emptyStove = { stations: { stove: null } };
+/** What the guest schemas added, as an older save gets it. */
+const noService = { arrivals: [], guests: [], orders: [], pass: [], cashMinor: 90_000 };
 
 describe('saved stove', () => {
   /** Eggs went on at tick 9, when hero-1 arrived; 41 ticks later hero-1 has walked away. */
   function heating() {
-    const state = createGameState(1);
+    const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     for (let i = 0; i < 9; i += 1) step(state, pause);
@@ -344,12 +349,14 @@ describe('migration from v4', () => {
     const original = structuredClone(v4Save);
     const snapshot = accepted(freeze(structuredClone(v4Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 7, state: { ...original.state, ...emptyStove, arrivals: [], guests: [], orders: [] } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 8, state: { ...original.state, characters: emptyHanded(original.state.characters), ...emptyStove, ...noService } });
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
 
-    // The saved walk to the stove still ends in using it.
-    for (let i = 0; i < 2; i += 1) step(snapshot.state, createPauseController());
-    expect(snapshot.state.stations.stove).toEqual({ dishId: 'fried-eggs', startTick: 22 });
+    // The saved walk to the stove still ends at it, where there is now nothing to cook without an order.
+    const events: StepEvent[] = [];
+    for (let i = 0; i < 2; i += 1) step(snapshot.state, createPauseController(), events);
+    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'stove', reason: 'nothing-to-cook' });
+    expect(snapshot.state.stations.stove).toBeNull();
   });
 
   it.each([1, 2, 3, 4])('rejects a v%i save that already has stations', (schemaVersion) => {
@@ -441,7 +448,7 @@ describe('migration from v3', () => {
     const original = structuredClone(v3Save);
     const snapshot = accepted(freeze(structuredClone(v3Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 7, state: { ...original.state, characters: withTasks(original.state.characters), ...emptyStove, arrivals: [], guests: [], orders: [] } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 8, state: { ...original.state, characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
     expect(snapshot.state.view).toBe('overview');
     expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['cutting-board', 'cash-desk']);
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -459,7 +466,7 @@ describe('migration from v2', () => {
     const original = structuredClone(v2Save);
     const snapshot = accepted(freeze(structuredClone(v2Save)));
 
-    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 7, state: { ...original.state, view: 'focus', characters: withTasks(original.state.characters), ...emptyStove, arrivals: [], guests: [], orders: [] } });
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 8, state: { ...original.state, view: 'focus', characters: withTasks(original.state.characters), ...emptyStove, ...noService } });
     expect(snapshot.state.activeCharacterId).toBe('hero-2');
     expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -478,8 +485,8 @@ describe('migration from v1', () => {
 
     expect(snapshot).toStrictEqual({
       ...original,
-      schemaVersion: 7,
-      state: { ...original.state, characters: createGameState(0).characters, view: 'focus', ...emptyStove, arrivals: [], guests: [], orders: [] },
+      schemaVersion: 8,
+      state: { ...original.state, characters: createGameState(0).characters, view: 'focus', ...emptyStove, ...noService },
     });
     // The migrated snapshot is itself a valid current save.
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
@@ -509,3 +516,82 @@ describe('migration from v5', () => {
 });
 
 it('migrates a v6 save with no orders', () => { expect(accepted(v6Save).state.orders).toEqual([]); });
+
+describe('migration from v7', () => {
+  it('empties the hands and the pass, starts the cash and times no guest', () => {
+    const original = structuredClone(v7Save);
+    const { state } = accepted(freeze(structuredClone(v7Save)));
+
+    expect(state).toStrictEqual({ ...original.state, characters: emptyHanded(original.state.characters),
+      guests: original.state.guests.map((guest) => ({ ...guest, sinceTick: 0 })), pass: [], cashMinor: 90_000 });
+    expect(accepted(createSnapshot(state, 1)).state).toStrictEqual(state);
+  });
+
+  it('keeps a pan without an order, which cooks into food like any other', () => {
+    const old = structuredClone(v7Save);
+    Object.assign(old.state, { guests: [], orders: [] });
+    const { state } = accepted(old);
+    expect(state.stations.stove).toEqual(v7Save.state.stations.stove);
+
+    state.characters[0]!.cell = { x: 3, y: 1 };
+    dispatch(state, createPauseController(), { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
+    expect(state.stations.stove).toBeNull();
+    expect(state.characters[0]!.carrying).toEqual({ dishId: 'fried-eggs', doneness: 100 });
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['hands', (state) => { state.characters[0].carrying = null; }],
+    ['a pass', (state) => { state.pass = []; }],
+    ['cash', (state) => { state.cashMinor = 90_000; }],
+    ['a timed guest', (state) => { state.guests[0].sinceTick = 0; }],
+    ['a guest who eats', (state) => { state.guests[0].phase = 'eating'; }],
+  ])('rejects a v7 save that already has %s', (_, damage) => {
+    const data = structuredClone(v7Save);
+    damage(data.state);
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('saved food and cash', () => {
+  const egg = { dishId: 'fried-eggs', doneness: 100 };
+  /** One guest eating, one waiting at the desk, a full pass and a dish in hand. */
+  function serving(): any {
+    const state = awaitEggs(createGameState(1), 2);
+    Object.assign(state, { tick: 50, pass: [egg, egg, egg], cashMinor: 97_000 });
+    state.characters[0]!.carrying = { ...egg, doneness: 41 };
+    Object.assign(state.guests[0]!, { phase: 'eating', sinceTick: 10 });
+    Object.assign(state.guests[1]!, { phase: 'paying', sinceTick: 40, patience: 0, tableId: null, cell: { x: 9, y: 6 } });
+    return JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
+  }
+
+  it('round trips a copy that shares nothing with the input', () => {
+    const data = serving();
+    const { state } = accepted(data);
+    expect(state).toStrictEqual(data.state);
+    state.pass[0]!.doneness = 40;
+    state.characters[0]!.carrying!.doneness = 100;
+    expect(data).toStrictEqual(serving());
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['a fourth place on the pass', (state) => { state.pass.push(egg); }],
+    ['an empty place on the pass', (state) => { state.pass[0] = null; }],
+    ['a hole on the pass', (state) => { state.pass = new Array(1); }],
+    ['an unknown dish', (state) => { state.pass[0].dishId = 'soup'; }],
+    ['food burnt in hand', (state) => { state.characters[0].carrying.doneness = 39; }],
+    ['food with an owner', (state) => { state.pass[0].orderId = 'g1-1'; }],
+    ['negative cash', (state) => { state.cashMinor = -1; }],
+    ['fractional cash', (state) => { state.cashMinor = 1.5; }],
+    ['a meal that should be over', (state) => { state.tick = 110; }],
+    ['a meal from the future', (state) => { state.guests[0].sinceTick = 51; }],
+    ['a timed guest who is not timed', (state) => { state.guests[0].phase = 'waiting-food'; }],
+    ['a payer at a table', (state) => { state.guests[1].tableId = 'table-2'; }],
+    ['a payer away from the desk', (state) => { state.guests[1].cell = { x: 9, y: 4 }; }],
+    ['a payer without an order', (state) => { state.orders.pop(); }],
+    ['an unknown phase', (state) => { state.guests[0].phase = 'toString'; }],
+  ])('rejects %s', (_, damage) => {
+    const data = serving();
+    damage(data.state);
+    expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});

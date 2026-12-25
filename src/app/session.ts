@@ -1,10 +1,10 @@
 import { findOperation, operations } from '../content/operations';
 import { startLayout, type ZoneId } from '../content/layout';
-import { canAdvance, ticksToGameMinutes } from '../core/clock';
+import { canAdvance, ticksToGameMinutes, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
-import { heatOf, type HeatEvent } from '../core/heat';
+import { heatOf } from '../core/heat';
 import { TICKS_PER_CELL } from '../core/movement';
-import { dispatch, type Command } from '../core/commands';
+import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { createGameState, focusedZone, heroZone } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -24,11 +24,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const pause = createPauseController();
   // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
   if (options.restored) addPauseReason(pause, 'restored');
+  // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
+  let shownCash = state.cashMinor;
   const driver = createFrameDriver(state, pause, () => canAdvance(state), (events) => {
     checkpoints?.tick();
-    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED' || type.startsWith('DISH_'))) checkpoints?.save();
-    for (const { type } of events) if (type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED') checkpoints?.save();
+    if (events.some(({ type }) => type === 'TASK_MODE_CHANGED' || type === 'TASK_COMPLETED' || savesNow(type))) checkpoints?.save();
     dishEvents(events);
+    commitPayment(events);
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage('Яєчня готова до зняття');
     previousStage = stage;
@@ -50,20 +52,47 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
   let announcedStage = previousStage;
+  let announcedCash = shownCash;
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
-  const dishEvents = (events: readonly { type: string }[]) => {
+  const skipped: Record<string, string> = {
+    'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
+    'not-ready': 'Яєчня ще готується', 'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
+  };
+  const news: Record<string, string> = {
+    ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано',
+    FOOD_PASSED: 'Яєчня на видачі', FOOD_PICKED: 'Яєчня в руках', FOOD_DISCARDED: 'Страву викинуто',
+    DISH_LOADED: 'Яєчня на плиті', DISH_DISCARDED: 'Яєчня згоріла · викинуто',
+  };
+  const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     for (const event of events) {
-      if (event.type === 'ORDER_TAKEN') setMessage('Замовлення прийнято');
-      if (event.type === 'ORDER_DROPPED') setMessage('Замовлення скасовано');
-      if (event.type === 'ACTION_SKIPPED') setMessage('Немає замовлення для подачі');
-      if (event.type === 'DISH_LOADED') setMessage('Яєчня на плиті');
-      if (event.type === 'DISH_TAKEN') setMessage(`Яєчня готова · ${(event as HeatEvent & { doneness: number }).doneness}`);
-      if (event.type === 'DISH_DISCARDED') setMessage('Яєчня згоріла · викинуто');
+      if (event.type === 'ACTION_SKIPPED') setMessage(skipped[event.reason]!);
+      else if (event.type === 'DISH_TAKEN') setMessage(`Яєчня готова · ${event.doneness}`);
+      else if (news[event.type]) setMessage(news[event.type]!);
     }
   };
+  /** Food and order changes are saved at once. Payment has its own critical commit. */
+  const savesNow = (type: string) => type.startsWith('DISH_') || type.startsWith('FOOD_')
+    || type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED';
+  const showCash = (cashMinor: number) => {
+    if (cashMinor <= shownCash) return;
+    setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
+    shownCash = cashMinor;
+  };
+  const commitPayment = (events: readonly { type: string }[]) => {
+    if (!events.some(({ type }) => type === 'ORDER_PAID')) return;
+    const paid = state.cashMinor;
+    if (!checkpoints) { showCash(paid); return; }
+    void checkpoints.commit().then((committed) => {
+      if (!committed || left) return;
+      showCash(paid);
+      publish();
+    });
+  };
+  /** Tells subscribers if anything they show has changed. */
+  const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); };
   const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? 'chopping' : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
@@ -83,7 +112,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const takeChanges = () => {
     const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextFraming = framing();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextFraming === announcedFraming) return false;
+      && nextStage === announcedStage && nextFraming === announcedFraming && shownCash === announcedCash) return false;
+    announcedCash = shownCash;
     announcedStage = nextStage;
     announcedFraming = nextFraming;
     announcedMessage = message;
@@ -132,16 +162,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left) return;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
-    if (order) rejection = result.accepted ? null : ({ 'not-ready': 'Яєчня ще готується', 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
-    if (order && rejection) rejectionUntil = state.tick + 40;
+    if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : skipped[result.reason] ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': 'Герой уже в дорозі', 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
     let notify = false;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       dishEvents(result.events);
       previousStage = stoveStage();
-      if (result.events.some((event) => event.type.startsWith('DISH_'))) checkpoints?.save();
-      for (const { type } of result.events) if (type === 'ORDER_TAKEN' || type === 'ORDER_DROPPED' || type === 'ACTION_SKIPPED') checkpoints?.save();
+      if (result.events.some((event) => savesNow(event.type))) checkpoints?.save();
+      commitPayment(result.events);
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
@@ -182,12 +212,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
     letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
     cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
-    heroes: () => state.characters.map(({ id, cell, walk, task }) => (
-      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
+      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
+    discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
+    /** The committed sum, in minor units. */
+    cash: () => shownCash,
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),
@@ -197,7 +230,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** Writes what a failure left queued. Success unblocks resume; the game stays paused. */
     async retrySave() {
       await options.writer?.retry();
+      // Whatever was paid before the freeze is committed now.
+      showCash(state.cashMinor);
       clearPauseReason(pause, 'storage-error');
+      publish();
       announce();
     },
     /** The current state as a save envelope, for the player to keep when it cannot be stored. */
@@ -233,7 +269,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       driver.frame(now);
-      if (takeChanges()) for (const listener of listeners) listener();
+      publish();
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }

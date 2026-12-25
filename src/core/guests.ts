@@ -1,4 +1,4 @@
-import { guestTypes, type GuestTypeId } from '../content/guests.ts';
+import { EATING_TICKS, guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from './movement.ts';
 import { drawInt } from './rng.ts';
@@ -6,7 +6,9 @@ import type { GameState } from './state.ts';
 
 export interface Arrival { id: string; tick: number; type: GuestTypeId; budgetMinor: number; returnsDishes: boolean; patience: number }
 export interface Guest extends Arrival {
-  phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'leaving';
+  phase: 'queue' | 'to-table' | 'ordering' | 'waiting-food' | 'eating' | 'to-desk' | 'paying' | 'leaving';
+  /** Tick at which this guest began to eat or to wait at the desk; 0 in every other phase. */
+  sinceTick: number;
   tableId: string | null;
   cell: Cell;
   path: Cell[];
@@ -16,7 +18,7 @@ export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
   | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
-  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' | 'food' | 'refused' };
+  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' };
 
 /** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
 export function fullPatience(type: GuestTypeId, day: number): number {
@@ -47,9 +49,10 @@ function walk(guest: Guest): boolean {
   }
   return guest.path.length === 0;
 }
-export function leave(guest: Guest, reason: 'queue' | 'service' | 'food' | 'refused', events: GuestEvent[]): void {
+export function leave(guest: Guest, reason: 'queue' | 'service' | 'food' | 'refused' | 'paid', events: GuestEvent[]): void {
   guest.phase = 'leaving';
   guest.tableId = null;
+  guest.sinceTick = 0;
   route(guest, startLayout.guestCells.door);
   events.push({ type: 'GUEST_LEFT', guestId: guest.id, reason });
 }
@@ -64,7 +67,7 @@ export function advanceGuests(state: GameState): GuestEvent[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
       continue;
     }
-    const guest: Guest = { ...arrival, phase: 'queue', tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    const guest: Guest = { ...arrival, phase: 'queue', sinceTick: 0, tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
     route(guest, startLayout.guestCells.queue[queued]);
     state.guests.push(guest);
   }
@@ -89,6 +92,21 @@ export function advanceGuests(state: GameState): GuestEvent[] {
         guest.phase = 'ordering';
         events.push({ type: 'GUEST_SEATED', guestId: guest.id, tableId: guest.tableId! });
       }
+    } else if (guest.phase === 'eating') {
+      // Eating costs no patience, and frees the table only when it is over.
+      if (state.tick - guest.sinceTick < EATING_TICKS) continue;
+      guest.phase = 'to-desk';
+      guest.sinceTick = 0;
+      guest.tableId = null;
+      route(guest, startLayout.guestCells.desk);
+    } else if (guest.phase === 'to-desk') {
+      if (walk(guest)) {
+        guest.phase = 'paying';
+        guest.sinceTick = state.tick;
+      }
+    } else if (guest.phase === 'paying') {
+      // A guest who has eaten never leaves unpaid.
+      guest.patience = Math.max(0, guest.patience - 2);
     } else {
       guest.patience = Math.max(0, guest.patience - 2);
       if (!guest.patience) {

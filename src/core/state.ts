@@ -40,6 +40,16 @@ export interface CharacterState {
   cell: Cell;
   walk: Walk | null;
   task: TaskState | null;
+  /** The one food in this hero's hands (TR §3.3 «T13 orders»). */
+  carrying: Food | null;
+}
+
+/** A cooked dish off the heat. It belongs to no order. */
+export interface Food {
+  /** Dish in the content. */
+  dishId: string;
+  /** As it was when taken off the stove. */
+  doneness: number;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */
@@ -71,7 +81,14 @@ export interface GameState {
   arrivals: Arrival[];
   guests: Guest[];
   orders: Order[];
+  /** Food on the pass, oldest first. */
+  pass: Food[];
+  /** Grows only when a guest pays; T15 replaces it with the ledger. */
+  cashMinor: number;
 }
+
+export const PASS_PLACES = 3;
+export const START_CASH_MINOR = 90_000;
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
   'hero-1': { x: 2, y: 3 },
@@ -91,11 +108,13 @@ export function createGameState(seed: number): GameState {
     phaseStartTick: 0,
     activeCharacterId: 'hero-1',
     view: 'focus',
-    characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null })),
+    characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null, carrying: null })),
     stations: { stove: null },
     arrivals: [],
     guests: [],
     orders: [],
+    pass: [],
+    cashMinor: START_CASH_MINOR,
   };
 }
 

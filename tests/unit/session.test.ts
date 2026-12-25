@@ -6,6 +6,9 @@ import { createSession } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
+import type { SaveEnvelope } from '../../src/platform/snapshot';
+import { createSaveWriter } from '../../src/platform/writer';
+import { awaitEggs } from './waiting';
 
 test('session publishes minutes through the morning and into service', () => {
   const minutes: number[] = [];
@@ -246,7 +249,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
     autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state)); return Promise.resolve(); },
     drain: () => Promise.resolve(),
   } as unknown as import('../../src/platform/writer').SaveWriter;
-  const session = createSession(() => {}, { writer });
+  const session = createSession(() => {}, { writer, state: awaitEggs(createGameState(0)) });
   const messages: (string | null)[] = [];
   session.subscribe(() => { if (messages.at(-1) !== session.message()) messages.push(session.message()); });
   let now = 0;
@@ -270,7 +273,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
 });
 
 test('a burnt dish is discarded and the stove can be loaded again', () => {
-  const state = createGameState(0);
+  const state = awaitEggs(createGameState(0));
   state.tick = 280;
   state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
   const session = createSession(() => {}, { state });
@@ -336,7 +339,7 @@ test('order events show messages and request checkpoints', () => {
   const state = createGameState(1); state.phase = 'service';
   state.characters[0].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 1000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0 }];
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
@@ -346,4 +349,92 @@ test('order events show messages and request checkpoints', () => {
   expect(session.message()).toBe('Немає замовлення для подачі'); expect(saves).toHaveLength(2);
   session.refuseOrder('g1-1');
   expect(session.message()).toBe('Замовлення скасовано'); expect(saves.at(-1)?.orders).toEqual([]);
+});
+
+/** A guest waiting at the desk, and hero 2 already beside it. */
+function paying(): ReturnType<typeof createGameState> {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', tick: 10 });
+  Object.assign(state.guests[0]!, { phase: 'paying', sinceTick: 5, tableId: null, cell: { x: 9, y: 6 } });
+  state.activeCharacterId = 'hero-2';
+  state.characters[1]!.cell = { x: 10, y: 5 };
+  return state;
+}
+const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+
+test('the paid sum and its message appear only after the commit, and a reload pays no second time', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { await gate; durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state: paying(), writer });
+  const seen: [number, string | null][] = [];
+  session.subscribe(() => seen.push([session.cash(), session.message()]));
+
+  session.walkTo('cash-desk');
+  await settle();
+  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  release();
+  await writer.drain();
+  await settle();
+  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect(seen.at(-1)).toEqual([97_000, 'Оплачено · +70 ₴']);
+
+  const reloaded = createSession(() => {}, { state: durable.at(-1)!.state, restored: true });
+  reloaded.resume();
+  expect(reloaded.cash()).toBe(97_000);
+  reloaded.walkTo('cash-desk');
+  expect(reloaded.cash()).toBe(97_000);
+  expect(reloaded.message()).toBeNull();
+});
+
+test('a payment whose commit failed is shown only after the retry', async () => {
+  let full = true;
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { if (full) throw new Error('disk'); durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state: paying(), writer });
+  session.walkTo('cash-desk');
+  await settle();
+  expect(session.saveFailed()).toBe(true);
+  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  full = false;
+  await session.retrySave();
+  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect(durable.at(-1)!.state.cashMinor).toBe(97_000);
+});
+
+test('a payment made on arrival is committed too, and an unsaved game shows it at once', async () => {
+  const state = paying();
+  state.characters[1]!.cell = { x: 10, y: 4 };
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async (snapshot) => { durable.push(snapshot); } }, null);
+  for (const session of [createSession(() => {}, { state, writer }), createSession(() => {}, { state })]) {
+    session.walkTo('cash-desk');
+    let now = 0;
+    session.frame(now);
+    for (let i = 0; i < 3; i++) session.frame(now += 100);
+    await settle();
+    expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  }
+  expect(durable.map(({ state }) => state.cashMinor)).toContain(97_000);
+});
+
+test('hands and pass actions say what happened, and refusals say why', () => {
+  const state = awaitEggs(createGameState(1));
+  state.pass = [1, 2, 3].map(() => ({ dishId: 'fried-eggs', doneness: 100 }));
+  state.characters[0]!.carrying = { dishId: 'fried-eggs', doneness: 100 };
+  state.stations.stove = { dishId: 'fried-eggs', startTick: 0 };
+  state.tick = 120;
+  const saves: ReturnType<typeof createGameState>[] = [];
+  const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { state, writer });
+  session.walkTo('pass');
+  expect(session.rejection()).toBe('Видача заповнена');
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Руки зайняті');
+  session.discardFood('hero-1');
+  expect([session.message(), session.rejection()]).toEqual(['Страву викинуто', null]);
+  expect(saves.at(-1)!.characters[0]!.carrying).toBeNull();
+  session.discardFood('hero-1');
+  expect(session.rejection()).toBe('У руках нічого немає');
 });

@@ -4,6 +4,7 @@ import { dispatch, type Command } from '../../src/core/commands.ts';
 import { addPauseReason, clearPauseReason, createPauseController } from '../../src/core/pause.ts';
 import { drawInt } from '../../src/core/rng.ts';
 import { createGameState, focusedZone } from '../../src/core/state.ts';
+import { awaitEggs } from './waiting.ts';
 
 describe('command dispatch', () => {
   it('replays every result and final state through pause, rejection and resume', () => {
@@ -101,7 +102,7 @@ describe('task commands', () => {
 
 describe('view choice', () => {
   function walking() {
-    const state = createGameState(0);
+    const state = awaitEggs(createGameState(0));
     const pause = createPauseController();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
@@ -184,7 +185,7 @@ describe('stove orders', () => {
 
   /** hero-1 stands at the stove with eggs that have just gone on. */
   function cooking() {
-    const state = createGameState(0);
+    const state = awaitEggs(createGameState(0), 2);
     const pause = createPauseController();
     dispatch(state, pause, tap('hero-1'));
     while (state.characters[0]!.walk) step(state, pause);
@@ -224,7 +225,7 @@ describe('stove orders', () => {
   });
 
   it('does not use the stove while paused, in a frozen phase or on a cancelled walk', () => {
-    const state = createGameState(0);
+    const state = awaitEggs(createGameState(0));
     const pause = createPauseController();
     dispatch(state, pause, tap('hero-1'));
     step(state, pause);

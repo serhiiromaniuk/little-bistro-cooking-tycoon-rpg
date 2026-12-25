@@ -1,8 +1,8 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
 import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
-import { STOVE_ID, useStove, type HeatEvent } from './heat.ts';
+import type { HeatEvent } from './heat.ts';
 import { advanceWalks } from './movement.ts';
-import { isTable, useTable, type OrderEvent } from './orders.ts';
+import { useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
@@ -54,12 +54,10 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
     planDay(state);
   }
   state.tick += 1;
-  const cooks = state.characters.filter(({ walk }) => walk?.targetId === STOVE_ID);
-  const tables = state.characters.flatMap(hero => hero.walk?.targetId && isTable(hero.walk.targetId) ? [{ hero, targetId: hero.walk.targetId }] : []);
+  const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId }] : []);
   advanceWalks(state);
-  for (const { hero, targetId } of tables) if (!hero.walk) events.push(...useTable(state, hero, targetId));
-  // Whoever arrived at the stove uses it, so the result is judged at this tick.
-  for (const cook of cooks) if (!cook.walk) events.push(...useStove(state, cook));
+  // Whoever arrived uses the station, so the result is judged at this tick.
+  for (const { hero, targetId } of bound) if (!hero.walk) events.push(...useTarget(state, hero, targetId));
   events.push(...advanceTasks(state));
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
     state.phaseStartTick = state.tick;

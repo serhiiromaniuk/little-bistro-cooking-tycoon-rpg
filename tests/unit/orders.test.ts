@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
-import { planDay, type Guest } from '../../src/core/guests';
+import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState } from '../../src/core/state';
+import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { uncoveredOrders } from '../../src/core/orders';
+import { awaitEggs } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const pause = createPauseController();
 function setup(patience = 1000) {
   const state = createGameState(1); state.phase = 'service';
   const guest: Guest = { id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 };
+    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0 };
   state.guests = [guest]; return state;
 }
 function walk(state: ReturnType<typeof setup>, characterId: string) {
@@ -65,5 +67,193 @@ describe('orders', () => {
         expect(state.orders.every(o => state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))).toBe(true);
       }
     }
+  });
+});
+
+const egg = { dishId: 'fried-eggs', doneness: 100 };
+/** A service phase with that many guests already waiting for eggs, and no more arrivals. */
+function service(count = 1) { const state = awaitEggs(createGameState(1), count); state.phase = 'service'; return state; }
+function send(state: GameState, characterId: HeroId, targetId: string) {
+  return dispatch(state, pause, { type: 'WALK', characterId, targetId });
+}
+/** Orders the walk and ticks until the hero is there; returns all that happened. */
+function go(state: GameState, characterId: HeroId, targetId: string) {
+  const result = send(state, characterId, targetId);
+  expect(result.accepted).toBe(true);
+  const events: StepEvent[] = [...result.events as StepEvent[]];
+  while (state.characters.find(hero => hero.id === characterId)!.walk) step(state, pause, events);
+  return events;
+}
+function until(state: GameState, done: () => boolean) {
+  for (let i = 0; !done(); i++) { expect(i).toBeLessThan(2000); expect(step(state, pause)).toBe(true); }
+}
+/** The same game after a save and a reload. */
+function reload(state: GameState): GameState {
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+  if (!result.ok) throw new Error('rejected: ' + JSON.stringify(state));
+  expect(result.snapshot.state).toStrictEqual(state);
+  return result.snapshot.state;
+}
+const hands = (state: GameState) => state.characters.map(hero => hero.carrying);
+
+describe('from the door to the money', () => {
+  it('serves one guest over the pass by commands, through a save at every stage', () => {
+    let state = createGameState(1);
+    state.phase = 'service';
+    state.arrivals = [{ id: 'g1-1', tick: 1, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 1) }];
+    const guest = () => state.guests[0]!;
+    until(state, () => guest()?.phase === 'ordering');
+    state = reload(state);
+    expect(go(state, 'hero-2', 'table-1')).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN' }));
+    state = reload(state);
+    go(state, 'hero-1', 'stove');
+    until(state, () => state.tick - state.stations.stove!.startTick >= 120);
+    state = reload(state);
+    expect(go(state, 'hero-1', 'stove')).toContainEqual(expect.objectContaining({ type: 'DISH_TAKEN', doneness: 100 }));
+    state = reload(state);
+    expect(hands(state)).toEqual([egg, null]);
+    expect(go(state, 'hero-1', 'pass')).toContainEqual({ type: 'FOOD_PASSED', characterId: 'hero-1', dishId: 'fried-eggs' });
+    state = reload(state);
+    expect(state.pass).toEqual([egg]);
+    expect(go(state, 'hero-2', 'pass')).toContainEqual({ type: 'FOOD_PICKED', characterId: 'hero-2', dishId: 'fried-eggs' });
+    expect(go(state, 'hero-2', 'table-1')).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2' });
+    expect(state.pass).toEqual([]);
+    expect(hands(state)).toEqual([null, null]);
+    const served = state.tick;
+    const patience = guest().patience;
+    state = reload(state);
+    until(state, () => guest().phase !== 'eating');
+    // The meal takes 100 ticks, costs no patience and keeps the table until it is over.
+    expect(state.tick - served).toBe(100);
+    expect(guest()).toMatchObject({ phase: 'to-desk', tableId: null, patience });
+    state = reload(state);
+    until(state, () => guest().phase === 'paying');
+    expect(guest().cell).toEqual({ x: 9, y: 6 });
+    state = reload(state);
+    expect(state.cashMinor).toBe(90_000);
+
+    expect(go(state, 'hero-2', 'cash-desk')).toEqual(expect.arrayContaining([
+      { type: 'ORDER_PAID', orderId: 'g1-1', guestId: 'g1-1', characterId: 'hero-2', priceMinor: 7000 },
+      { type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'paid' },
+    ]));
+    expect(state.cashMinor).toBe(97_000);
+    expect(state.orders).toEqual([]);
+    state = reload(state);
+    until(state, () => state.guests.length === 0);
+  });
+
+  it.each([
+    // The walk takes 3 ticks and waiting costs 2 a tick: 6 runs out on the tick the dish arrives.
+    { patience: 6, phase: 'eating' },
+    { patience: 4, phase: 'leaving' },
+  ])('with $patience patience left a dish 3 ticks away finds the guest $phase (Q09)', ({ patience, phase }) => {
+    const state = service();
+    state.guests[0]!.patience = patience;
+    state.characters[0]!.cell = { x: 7, y: 1 };
+    state.characters[0]!.carrying = { ...egg };
+
+    const events = go(state, 'hero-1', 'table-1');
+
+    expect(state.guests[0]!.phase).toBe(phase);
+    const outcomes = events.map(event => event.type).filter(type => type === 'FOOD_SERVED' || type === 'GUEST_LEFT' || type === 'ACTION_SKIPPED');
+    expect(outcomes).toEqual(phase === 'eating' ? ['FOOD_SERVED'] : ['GUEST_LEFT', 'ACTION_SKIPPED']);
+    expect(state.orders).toHaveLength(phase === 'eating' ? 1 : 0);
+    expect(state.characters[0]!.carrying).toEqual(phase === 'eating' ? null : egg);
+  });
+
+  it('keeps the food of a guest who went for the next order of that dish', () => {
+    const state = service(2);
+    state.guests[0]!.patience = 100;
+    go(state, 'hero-1', 'stove');
+    expect(uncoveredOrders(state).map(order => order.id)).toEqual(['g1-2']);
+    until(state, () => state.tick - state.stations.stove!.startTick >= 120);
+    expect(state.orders.map(order => order.id)).toEqual(['g1-2']);
+    // The pan now covers the remaining order.
+    expect(uncoveredOrders(state)).toEqual([]);
+    go(state, 'hero-1', 'stove');
+    expect(send(state, 'hero-2', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(go(state, 'hero-1', 'table-2')).toContainEqual(expect.objectContaining({ type: 'FOOD_SERVED', guestId: 'g1-2' }));
+  });
+
+  it('cooks nothing without an order, and skips on arrival if the last one has gone', () => {
+    const state = createGameState(1);
+    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(state.characters[0]!.walk).toBeNull();
+    const next = service();
+    next.guests[0]!.patience = 2;
+    expect(go(next, 'hero-1', 'stove')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'stove', reason: 'nothing-to-cook' });
+    expect(next.stations.stove).toBeNull();
+  });
+
+  it.each([[false], [true]])('pays once for a repeated tap, reloaded before and after: %s', (reloaded) => {
+    let state = service();
+    state.characters[0]!.carrying = { ...egg };
+    go(state, 'hero-1', 'table-1');
+    until(state, () => state.guests[0]!.phase === 'paying');
+    if (reloaded) state = reload(state);
+    go(state, 'hero-2', 'cash-desk');
+    expect(state.cashMinor).toBe(97_000);
+    if (reloaded) state = reload(state);
+    expect(send(state, 'hero-2', 'cash-desk')).toEqual({ accepted: true, changed: false, events: [] });
+    go(state, 'hero-1', 'cash-desk');
+    expect(state.cashMinor).toBe(97_000);
+  });
+
+  it('takes the money of the guest who has waited longest, and no guest leaves unpaid', () => {
+    const state = service(2);
+    state.tick = 50;
+    Object.assign(state.guests[0]!, { phase: 'paying', sinceTick: 40, tableId: null, cell: { x: 9, y: 6 }, patience: 0 });
+    Object.assign(state.guests[1]!, { phase: 'paying', sinceTick: 30, tableId: null, cell: { x: 9, y: 6 }, patience: 1 });
+    for (let i = 0; i < 100; i++) step(state, pause);
+    expect(state.guests.map(guest => guest.patience)).toEqual([0, 0]);
+    expect(go(state, 'hero-2', 'cash-desk')).toContainEqual(expect.objectContaining({ type: 'ORDER_PAID', guestId: 'g1-2' }));
+    expect(state.orders.map(order => order.id)).toEqual(['g1-1']);
+  });
+
+  it('keeps full hands and a full pass without losing anything', () => {
+    const state = service();
+    state.pass = [{ ...egg, doneness: 41 }, { ...egg, doneness: 42 }, { ...egg, doneness: 43 }];
+    state.characters[0]!.carrying = { ...egg };
+    const before = structuredClone(state);
+    expect(send(state, 'hero-1', 'pass')).toMatchObject({ accepted: false, reason: 'pass-full' });
+    state.stations.stove = { dishId: 'fried-eggs', startTick: state.tick };
+    state.tick += 120;
+    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(state).toEqual({ ...before, tick: 120, stations: { stove: { dishId: 'fried-eggs', startTick: 0 } } });
+    // A burnt dish needs no hands: it is thrown away.
+    state.tick += 160;
+    expect(go(state, 'hero-1', 'stove')).toContainEqual(expect.objectContaining({ type: 'DISH_DISCARDED' }));
+    expect(state.characters[0]!.carrying).toEqual(egg);
+  });
+
+  it('takes the oldest wanted dish from the pass, otherwise the oldest', () => {
+    const state = service();
+    state.pass = [{ dishId: 'toast', doneness: 90 }, { ...egg, doneness: 80 }, { ...egg, doneness: 70 }];
+    go(state, 'hero-1', 'pass');
+    expect(state.characters[0]!.carrying).toEqual({ ...egg, doneness: 80 });
+    state.orders = [];
+    state.characters[1]!.cell = { x: 6, y: 2 };
+    go(state, 'hero-2', 'pass');
+    expect(state.characters[1]!.carrying).toEqual({ dishId: 'toast', doneness: 90 });
+  });
+
+  it('says why a table takes nothing from the hands', () => {
+    const state = service();
+    state.characters[0]!.carrying = { dishId: 'toast', doneness: 90 };
+    expect(go(state, 'hero-1', 'table-1')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'table-1', reason: 'wrong-dish' });
+    expect(go(state, 'hero-2', 'table-2')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-2', targetId: 'table-2', reason: 'nothing-to-serve' });
+    expect(state.characters[0]!.carrying).not.toBeNull();
+  });
+
+  it('throws away what a hero holds, anywhere, once', () => {
+    const state = service();
+    state.characters[0]!.carrying = { ...egg };
+    const discard = () => dispatch(state, pause, { type: 'DISCARD_FOOD', characterId: 'hero-1' });
+    const stopped = createPauseController();
+    dispatch(state, stopped, { type: 'PAUSE' });
+    expect(dispatch(state, stopped, { type: 'DISCARD_FOOD', characterId: 'hero-1' })).toMatchObject({ reason: 'paused' });
+    expect(discard()).toMatchObject({ accepted: true, events: [{ type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs' }] });
+    expect(discard()).toMatchObject({ accepted: false, reason: 'empty-hands' });
+    expect(uncoveredOrders(state)).toHaveLength(1);
   });
 });
