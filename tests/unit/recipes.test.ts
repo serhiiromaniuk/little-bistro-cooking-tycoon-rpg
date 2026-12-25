@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { dishes, findDish } from '../../src/content/dishes';
+import { ingredients } from '../../src/content/ingredients';
 import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { fullPatience, type Guest } from '../../src/core/guests';
 import { heatOf } from '../../src/core/heat';
-import { orderTickets } from '../../src/core/orders';
+import { knownDishes } from '../../src/core/items';
+import { orderTickets, reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
 import { chooseDish, nextStep, qualityOf } from '../../src/core/recipes';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs, cooked, pan, plated, wantDish } from './waiting';
+import { awaitEggs, cooked, costOf, pan, plated, wantDish } from './waiting';
 
 const pause = createPauseController();
 
@@ -23,8 +25,18 @@ function service(count = 0) {
 
 /** A guest who has just sat down at table 1 and can afford everything. */
 function seated(state = service()) {
-  state.guests.push({ id: 'g1-2', tick: 0, type: 'student', budgetMinor: 8000, returnsDishes: true, substituted: false, greeted: false, patience: fullPatience('student', 1),
+  state.guests.push({ id: `g${state.day}-2`, tick: 0, type: 'student', budgetMinor: 8000, returnsDishes: true, substituted: false, greeted: false, patience: fullPatience('student', 1),
     phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
+  return state;
+}
+
+/** From Day 2 the salad is on the menu too. */
+function withSalad(state: GameState) {
+  state.day = 2;
+  state.menu = dishes.map(dish => dish.id);
+  for (const id of ['tomato', 'cucumber', 'oil'] as const) {
+    state.batches.push({ id: `test-${id}`, ingredientId: id, count: 2, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
+  }
   return state;
 }
 
@@ -52,43 +64,179 @@ function kitchen(state: GameState) {
       return !hero(id).task;
     });
   };
+  /** Cuts at the board to the end, working by hand if asked. */
+  const chop = (byHand = false) => {
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' }).accepted).toBe(true);
+    until(() => {
+      if (byHand) send({ type: 'GESTURE_PROGRESS', characterId: 'hero-1' });
+      return !hero().task;
+    });
+  };
   /** Takes the dish off as soon as it is ready. */
   const takeOff = (id: HeroId = 'hero-1') => {
     until(() => heatOf(state.stations.stove!, state.tick).stage === 'ready');
     go('stove', id);
   };
-  return { state, events, send, hero, walk, assemble, tick, until, go, counter, takeOff };
+  return { state, events, send, hero, walk, assemble, tick, until, go, counter, chop, takeOff };
 }
 
 describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to table', (dishId, dish) => {
-  it.each([{ byHand: false, quality: 79 }, { byHand: true, quality: 100 }])('gives quality $quality with hand work $byHand', ({ byHand, quality }) => {
-    const game = kitchen(seated());
-    const { state, hero, go, counter, takeOff } = game;
+  const heated = dish.steps.includes('heat');
+  it.each([{ byHand: false, quality: heated ? 79 : 68 }, { byHand: true, quality: 100 }])('gives quality $quality with hand work $byHand', ({ byHand, quality }) => {
+    const game = kitchen(seated(withSalad(service())));
+    const { state, hero, go, counter, chop, takeOff } = game;
+    const { id } = state.guests[0]!;
     wantDish(state, state.guests[0]!, dishId);
     go('table-1', 'hero-2');
-    expect(state.orders).toEqual([{ id: 'g1-2', guestId: 'g1-2', dishId, priceMinor: dish.priceMinor }]);
+    expect(state.orders).toEqual([{ id, guestId: id, dishId, priceMinor: dish.priceMinor }]);
 
-    const done: (string | null)[] = [];
-    if (dish.steps[0] === 'assemble') {
-      counter(byHand);
-      expect(nextStep(hero().carrying!)).toBe('heat');
-      done.push(orderTickets(state)[0]!.state);
+    if (dish.steps[0] !== 'heat') {
+      if (dish.steps[0] === 'chop') chop(byHand);
+      else counter(byHand);
+      expect(nextStep(hero().carrying!)).toBe(dish.steps[1]);
+      expect(orderTickets(state)[0]).toMatchObject({ state: 'cooking', next: heated ? 'Поставити на плиту' : 'Зібрати на стійці' });
     }
-    go('stove');
-    expect(hero().carrying).toBeNull();
-    takeOff();
+    if (heated) {
+      go('stove');
+      expect(hero().carrying).toBeNull();
+      takeOff();
+    }
     counter(byHand);
-    expect(hero().carrying).toMatchObject({ dishId, doneness: 100, stepsDone: dish.steps.length, platedTick: state.tick });
-    expect(orderTickets(state)[0]!.state).toBe('ready');
-    expect(done).toEqual(dish.steps[0] === 'assemble' ? ['cooking'] : []);
+    expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'ready', next: 'Подати гостю' });
 
     go('pass');
     go('pass', 'hero-2');
     go('table-1', 'hero-2');
 
-    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: 'g1-2', guestId: 'g1-2', characterId: 'hero-2', dishId: expect.any(String), quality });
+    expect(game.events).toContainEqual({ type: 'FOOD_SERVED', orderId: id, guestId: id, characterId: 'hero-2', dishId: expect.any(String), quality });
     expect(state.guests[0]).toMatchObject({ phase: 'eating', quality });
+    expect(state.ledger.entries).toMatchObject([{ kind: 'cogs', amountMinor: costOf(dishId) }]);
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+  });
+});
+
+describe('the salad', () => {
+  /** A student has ordered the salad, on Day 2. */
+  function ordered() {
+    const game = kitchen(seated(withSalad(service())));
+    wantDish(game.state, game.state.guests[0]!, 'salad');
+    game.go('table-1', 'hero-2');
+    return game;
+  }
+  const count = (state: GameState) => ['tomato', 'cucumber', 'oil'].map(id => state.batches.find(batch => batch.ingredientId === id)!.count);
+  const save = (state: GameState) => {
+    const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+    if (!result.ok) throw Error(result.reason);
+    return result.snapshot.state;
+  };
+
+  it('sells for 75 ₴ and costs 26 ₴, all of it paid through both heroes', () => {
+    const { state, chop, counter, go, until, events } = ordered();
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'waiting', next: 'Нарізати на дошці' });
+    chop();
+    expect(events).toContainEqual({ type: 'DISH_CHOPPED', characterId: 'hero-1', dishId: 'salad' });
+    expect(count(state)).toEqual([1, 1, 1]);
+    counter();
+    go('pass');
+    go('pass', 'hero-2');
+    go('table-1', 'hero-2');
+    until(() => state.guests[0]!.phase === 'paying');
+    const cash = state.cashMinor;
+    go('cash-desk', 'hero-2');
+    expect(state.cashMinor).toBe(cash + 7500);
+    expect(state.ledger.entries.map(({ kind, amountMinor }) => [kind, amountMinor])).toEqual([['cogs', 2600], ['sale', 7500]]);
+  });
+
+  it('holds the ingredients while it is cut, and takes them once at the end', () => {
+    const { state, hero, send, until, tick } = ordered();
+    for (const id of ['tomato', 'cucumber', 'oil']) state.batches.find(batch => batch.ingredientId === id)!.count = 1;
+    send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    // A walk holds nothing yet.
+    expect(orderTickets(state)[0]!.state).toBe('waiting');
+    until(() => hero().task!.stage === 'working');
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'cooking', next: 'Нарізати на дошці' });
+    expect(reservedIngredients(state)).toEqual(['tomato', 'cucumber', 'oil']);
+    tick(10);
+    const restored = save(state);
+    expect(restored.characters[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'salad', progress: 30 });
+    expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
+    expect(count(state)).toEqual([1, 1, 1]);
+    expect(hero().carrying).toBeNull();
+  });
+
+  it('keeps the cut food through a cancelled plating and a reload', () => {
+    const { state, hero, chop, assemble, send, tick, go } = ordered();
+    chop();
+    const cut = structuredClone(hero().carrying!);
+    expect(cut).toMatchObject({ dishId: 'salad', stepsDone: 1, worked: 240, doneness: null, platedTick: null, costMinor: 2600 });
+    assemble();
+    tick(30);
+    send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
+    go('fridge');
+    expect(hero().carrying).toEqual(cut);
+    const restored = save(state);
+    expect(restored.characters[0]!.carrying).toEqual(cut);
+    expect(count(restored)).toEqual([1, 1, 1]);
+  });
+
+  it('waits with the cut food for a clean plate', () => {
+    const { state, chop, assemble, counter, hero } = ordered();
+    state.wares.plate = { clean: 0, dirty: 6 };
+    chop();
+    expect(assemble()).toMatchObject({ accepted: false, reason: 'no-ware' });
+    state.wares.plate = { clean: 1, dirty: 5 };
+    counter();
+    expect(nextStep(hero().carrying!)).toBeNull();
+    expect(state.wares.plate.clean).toBe(0);
+  });
+
+  it('is not cut for an order that has gone, or without the stock or a free hand', () => {
+    const { state, hero, send, tick, events } = ordered();
+    const chop = () => send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    const tomatoes = state.batches.find(batch => batch.ingredientId === 'tomato')!;
+    tomatoes.count = 0;
+    expect(chop()).toMatchObject({ accepted: false, reason: 'no-stock' });
+    tomatoes.count = 2;
+    hero().carrying = plated();
+    expect(chop()).toMatchObject({ accepted: false, reason: 'hands-full' });
+    hero().carrying = null;
+    expect(chop().accepted).toBe(true);
+    send({ type: 'REFUSE_ORDER', orderId: state.orders[0]!.id });
+    tick(60);
+    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'cutting-board', reason: 'nothing-to-cook' });
+    expect(hero().task).toBeNull();
+    expect(count(state)).toEqual([2, 2, 2]);
+  });
+
+  it('leaves the practice chop of an old save without food or charge', () => {
+    const { state, hero } = ordered();
+    state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'cutting-board')!.anchors[0]! };
+    hero().task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+    const restored = kitchen(save(state));
+    restored.until(() => !restored.hero().task);
+    expect(restored.hero().carrying).toBeNull();
+    expect(count(restored.state)).toEqual([2, 2, 2]);
+    expect(restored.state.ledger.entries).toEqual([]);
+  });
+
+  it('is offered on the night of Day 1 and never sooner', () => {
+    const state = createGameState(1);
+    const menu = (dishIds: string[]) => dispatch(state, pause, { type: 'SET_MENU', dishIds });
+    expect(state.menu).toEqual(['tea', 'toast', 'fried-eggs']);
+    for (const phase of ['morning', 'service', 'closing', 'evening'] as const) {
+      state.phase = phase;
+      expect(knownDishes(state).map(dish => dish.id)).not.toContain('salad');
+    }
+    state.phase = 'night';
+    expect(knownDishes(state).map(dish => dish.id)).toContain('salad');
+    expect(menu(['tea', 'salad']).accepted).toBe(true);
+    expect(save(state).menu).toEqual(['tea', 'salad']);
+    state.phase = 'morning';
+    expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
+    state.phase = 'night';
+    state.day = 2;
+    expect(knownDishes(state).map(dish => dish.id)).toContain('salad');
   });
 });
 
@@ -265,8 +413,8 @@ describe('the choice of a guest', () => {
       counts[id] = (counts[id] ?? 0) + 1;
     }
     const likes = (id: string) => findDish(id)!.tags.some(tag => (liked[type] as readonly string[]).includes(tag));
-    const favoured = dishes.filter(({ id }) => likes(id)).map(({ id }) => counts[id]!);
-    const others = dishes.filter(({ id }) => !likes(id)).map(({ id }) => counts[id]!);
+    const favoured = state.menu.filter(likes).map(id => counts[id]!);
+    const others = state.menu.filter(id => !likes(id)).map(id => counts[id]!);
     // Weights 3, 3 and 1: about 429 draws for each liked dish and 143 for the other.
     for (const count of favoured) expect(count).toBeGreaterThan(370);
     for (const count of others) expect(count).toBeLessThan(200);

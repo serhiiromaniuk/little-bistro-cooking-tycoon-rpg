@@ -1,7 +1,6 @@
 import { findSkill } from '../content/skills.ts';
 import { factIds, startBook } from '../core/book.ts';
 import { items } from '../content/items.ts';
-import { dishes } from '../content/dishes.ts';
 import { heroRoles } from '../content/heroes.ts';
 import { writeOff } from '../core/ledger.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
@@ -19,7 +18,8 @@ import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
-import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
+import { knownDishes } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
@@ -118,6 +118,10 @@ function isAssembly(dishId: unknown, carrying: Food | null): dishId is string {
   return carrying ? carrying.dishId === dishId && nextStep(carrying) === 'plate' : dish.steps[0] === 'assemble';
 }
 
+/** The board cuts the first step of a new dish into empty hands, or nothing at all, as before recipes needed it. */
+const isChopping = (dishId: unknown, carrying: Food | null) =>
+  dishId === null || (!carrying && typeof dishId === 'string' && findDish(dishId)?.steps[0] === 'chop');
+
 /** A task that fits the hero: on the way there with a walk to its station, or standing at it. */
 function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, schemaVersion: number): TaskState | null {
   const keys = ['operationId', 'stage', 'mode', 'progress', 'boostTicks'] as const;
@@ -133,7 +137,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   if (typeof targetId !== 'string' || !operation.stationIds.includes(targetId)) return null;
   if (schemaVersion < 11 && operation.id === 'clear') return null;
   if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
-  if (operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : dishId !== null) return null;
+  if (operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || mode !== 'passive' || progress > 0) return null;
@@ -156,7 +160,8 @@ function readFood(value: unknown, tick: number, schemaVersion: number): Food | n
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
   if (!dish || !isInteger(stepsDone, 0, dish.steps.length) || !isInteger(worked, 0) || !isInteger(boosted, 0, worked)) return null;
   if ((worked > 0) !== (counterSteps(dish, stepsDone) > 0)) return null;
-  const heated = stepsDone > dish.steps.indexOf('heat');
+  const heat = dish.steps.indexOf('heat');
+  const heated = heat >= 0 && stepsDone > heat;
   if (heated ? !isInteger(doneness, 40, 100) : doneness !== null) return null;
   if (stepsDone === dish.steps.length ? !isInteger(platedTick, 0, tick) : platedTick !== null) return null;
   return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor };
@@ -169,7 +174,8 @@ function readFood(value: unknown, tick: number, schemaVersion: number): Food | n
 function upgradeFood(value: unknown, place: 'hands' | 'pass', tick: number): Food | null {
   if (!isRecord(value, ['dishId', 'doneness'])) return null;
   const dish = typeof value.dishId === 'string' ? findDish(value.dishId) : undefined;
-  if (!dish || !isInteger(value.doneness, 40, 100)) return null;
+  // Every dish of that time went over the stove.
+  if (!dish || !dish.steps.includes('heat') || !isInteger(value.doneness, 40, 100)) return null;
   const stepsDone = place === 'pass' ? dish.steps.length : dish.steps.indexOf('heat') + 1;
   return { ...newFood(dish.id, 0), stepsDone, worked: counterSteps(dish, stepsDone) * findOperation(ASSEMBLE_ID)!.work,
     doneness: value.doneness, platedTick: place === 'pass' ? tick : null };
@@ -373,9 +379,9 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   if (!wares || !tableWares) return null;
   const batches = schemaVersion < 12 ? startingBatches() : readBatches(value.batches);
   if (!batches) return null;
-  // The counter takes the ingredients only when it finishes, so they must still be there.
-  if (heroes.some(({ task, carrying }) => task?.operationId === ASSEMBLE_ID && task.stage === 'working' && !carrying
-    && !hasIngredients(batches, findDish(task.dishId!)!.ingredients))) return null;
+  // A first step takes the ingredients only when it finishes, so they must still be there.
+  if (heroes.some(({ task, carrying }) => task?.dishId && task.stage === 'working' && !carrying
+    && !hasIngredients(batches, findDish(task.dishId)!.ingredients))) return null;
   const state: GameState = {
     seed,
     rngState,
@@ -399,7 +405,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     tally: emptyTally(),
     history: [],
     items: [],
-    menu: dishes.map(dish => dish.id),
+    menu: createGameState(0).menu,
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
@@ -428,7 +434,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   }
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
-    if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !dishes.some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
+    if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];
   }

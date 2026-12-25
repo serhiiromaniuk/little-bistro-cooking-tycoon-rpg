@@ -9,7 +9,7 @@ import { levelCost } from '../../src/core/growth';
 import { heatOf } from '../../src/core/heat';
 import { uncoveredOrders } from '../../src/core/orders';
 import { isPlated, nextStep } from '../../src/core/recipes';
-import { startingBatches } from '../../src/core/stock';
+import { ingredients } from '../../src/content/ingredients';
 import { createGameState, inHomeZone, WARE_SUPPLY, worksAt, type GameState, type HeroId } from '../../src/core/state';
 import { wareOf, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -52,7 +52,7 @@ function command(next: (limit: number) => number, state: GameState): Command {
   // A dish crosses to the hall only if the daughter goes for it.
   if (!carrying && characterId === 'hero-2' && state.pass.length && next(4)) return { type: 'WALK', characterId, targetId: 'pass' };
   // And mostly lets the counter finish.
-  if (hero.task?.operationId === 'assemble' && next(4)) return { type: 'SELECT_CHARACTER', characterId };
+  if ((hero.task?.operationId === 'assemble' || hero.task?.operationId === 'chop') && next(4)) return { type: 'SELECT_CHARACTER', characterId };
   const dirtyTable = Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]);
   if (dirtyTable && next(4) === 0) return { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: dirtyTable };
   switch (next(19)) {
@@ -83,8 +83,8 @@ function forgetful(input: Command, state: GameState): Command {
 /** Portions begun: each must have taken its ingredients, and nothing else may take any. */
 function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, number>) {
   for (const event of events) {
-    // Assembly is a first step; so is loading a dish that starts on the stove.
-    if (event.type === 'DISH_ASSEMBLED' || (event.type === 'DISH_LOADED' && findDish(event.dishId)!.steps[0] === 'heat')) {
+    // Chopping and assembly are first steps; so is loading a dish that starts on the stove.
+    if (event.type === 'DISH_CHOPPED' || event.type === 'DISH_ASSEMBLED' || (event.type === 'DISH_LOADED' && findDish(event.dishId)!.steps[0] === 'heat')) {
       begun[event.dishId] = (begun[event.dishId] ?? 0) + 1;
     }
   }
@@ -95,8 +95,8 @@ function stockInvariants(state: GameState, supply: number, begun: Record<string,
   for (const dish of dishes) {
     for (const ingredientId of dish.ingredients) {
       const count = state.batches.reduce((sum, batch) => batch.ingredientId === ingredientId ? sum + batch.count : sum, 0);
-      if (count < 0 || count !== supply - (begun[dish.id] ?? 0)) throw Error(`${ingredientId}: seed ${seed}, tick ${tick}`);
-      used += (supply - count) * startingBatches().find(batch => batch.ingredientId === ingredientId)!.unitCostMinor;
+      if ((state.menu.includes('salad') || dish.fromDay === 1 ? count < 0 || count !== supply - (begun[dish.id] ?? 0) : count !== 0)) throw Error(`${ingredientId}: seed ${seed}, tick ${tick}`);
+      used += state.menu.includes('salad') || dish.fromDay === 1 ? (supply - count) * ingredients.find(item => item.id === ingredientId)!.unitCostMinor : 0;
     }
   }
   const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
@@ -158,7 +158,8 @@ function fatherMove(state: GameState): Command | null {
   if (state.wares.plate.dirty + state.wares.cup.dirty) return work('wash');
   const dish = uncoveredOrders(state)[0]?.dishId;
   if (!dish) return null;
-  return findDish(dish)!.steps[0] === 'assemble' ? work('assemble') : pan ? null : walkTo('stove');
+  const first = findDish(dish)!.steps[0];
+  return first === 'chop' ? work('chop') : first === 'assemble' ? work('assemble') : pan ? null : walkTo('stove');
 }
 
 /** What the daughter can do now to move the hall on. */
@@ -220,6 +221,12 @@ it('preserves random sessions across saves without breaking task and station inv
     let reloaded = createGameState(seed);
     // Every other day is short of stock, so that it runs out.
     const supply = seed % 2 ? 6 : 1;
+    // A third of the days are Day 2 with the salad on the menu.
+    if (seed % 3 === 0) for (const state of [uninterrupted, reloaded]) {
+      state.day = 2;
+      state.menu.push('salad');
+      for (const id of findDish('salad')!.ingredients) state.batches.push({ id, ingredientId: id, count: 0, unitCostMinor: ingredients.find(item => item.id === id)!.unitCostMinor });
+    }
     for (const batch of [...uninterrupted.batches, ...reloaded.batches]) batch.count = supply;
     // Half of the days are cut short, so that closing, the night and the next morning come. They
     // start late enough for the service to be moved back without going below tick 0.
@@ -301,7 +308,7 @@ it('preserves random sessions across saves without breaking task and station inv
   }
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
-    'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
+    'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_CHOPPED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
     'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STORY_REWARD',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
   ]);

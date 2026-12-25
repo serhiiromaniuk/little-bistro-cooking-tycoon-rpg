@@ -109,6 +109,12 @@ describe('dish validator', () => {
     expect(validateDishes([{ ...eggs, ...change }])).toEqual([message]);
   });
 
+  it('takes a cold dish without heat windows, and nothing that burns cold', () => {
+    const salad = dishes.find(dish => dish.id === 'salad')!;
+    expect(validateDishes([{ ...salad, readyTicks: 80 }])).toEqual(['salad: readyTicks must be zero without heat']);
+    expect(validateDishes([{ ...salad, burns: true }])).toEqual(['salad: burns without heat']);
+  });
+
   it('rejects a repeated ID and an empty list', () => {
     expect(validateDishes([eggs, eggs])).toEqual(['fried-eggs: duplicate ID']);
     expect(validateDishes([])).toEqual(['dishes: none']);

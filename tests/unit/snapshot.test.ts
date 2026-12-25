@@ -8,6 +8,7 @@ import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, WARE_SUPPLY, type Food, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
 import { closeBooks } from '../../src/core/ledger';
+import { startLayout } from '../../src/content/layout';
 import { buyStock } from '../../src/core/stock';
 import { startGrowth } from '../../src/core/growth';
 import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
@@ -1232,5 +1233,37 @@ describe('schema 22 skills and book', () => {
     (s: any) => { s.skills = ['D01']; s.book.facts['bad'] = { count: 1, day: 1 }; },
   ])('rejects malformed skill and book state', damage => {
     const data = stored(); damage(data.state); expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('a salad in a save', () => {
+  function cutting() {
+    const state = createGameState(1);
+    state.day = 2;
+    state.phase = 'service';
+    for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+    state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'cutting-board')!.anchors[0]! };
+    state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 30, boostTicks: 0, boosted: 0, dishId: 'salad' };
+    return state;
+  }
+  const cut = { dishId: 'salad', stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2600 };
+
+  it('keeps the dish being cut and the food already cut', () => {
+    const state = cutting();
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+    Object.assign(state.characters[0]!, { task: null, carrying: cut });
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+  });
+
+  it.each<[string, (state: GameState) => void]>([
+    ['a dish that is not cut', state => { state.characters[0]!.task!.dishId = 'toast'; }],
+    ['an unknown dish', state => { state.characters[0]!.task!.dishId = 'soup'; }],
+    ['no stock for it', state => { state.batches.find(batch => batch.ingredientId === 'oil')!.count = 0; }],
+    ['food already in hands', state => { state.characters[0]!.carrying = cut; }],
+    ['a salad off the stove', state => { Object.assign(state.characters[0]!, { task: null, carrying: { ...cut, doneness: 100 } }); }],
+  ])('refuses %s', (_, damage) => {
+    const state = cutting();
+    damage(state);
+    expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
   });
 });

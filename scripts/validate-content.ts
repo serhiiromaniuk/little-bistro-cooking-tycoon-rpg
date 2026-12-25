@@ -101,16 +101,19 @@ export function validateDishes(list: readonly Dish[]): string[] {
     const { id } = dish;
     if (ids.has(id)) errors.push(`${id}: duplicate ID`);
     ids.add(id);
+    const heats = dish.steps.filter(step => step === 'heat').length;
     for (const field of ['heatingTicks', 'readyTicks', 'overcookingTicks'] as const) {
-      if (!Number.isInteger(dish[field]) || dish[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
+      if (heats ? !Number.isInteger(dish[field]) || dish[field] < 1 : dish[field] !== 0) errors.push(`${id}: ${field} must be ${heats ? 'a positive integer' : 'zero without heat'}`);
     }
+    if (!heats && dish.burns) errors.push(`${id}: burns without heat`);
+    if (!Number.isInteger(dish.fromDay) || dish.fromDay < 1) errors.push(`${id}: fromDay must be a positive integer`);
     if (!Number.isInteger(dish.priceMinor) || dish.priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
     if (!dish.ingredients.length || dish.ingredients.some(id => !ingredients.some(ingredient => ingredient.id === id))) errors.push(`${id}: invalid ingredients`);
     if (!dish.tags.length) errors.push(`${id}: no tag`);
-    // The core takes one heat step, assembling only as the start, and plating as the end.
+    // The core takes at most one heat step, chopping or assembling only as the start, and plating as the end.
     const { steps } = dish;
-    if (steps.filter(step => step === 'heat').length !== 1 || steps.at(-1) !== 'plate'
-      || steps.indexOf('plate') !== steps.length - 1 || steps.lastIndexOf('assemble') > 0) errors.push(`${id}: unsupported steps`);
+    if (heats > 1 || steps.length < 2 || steps.at(-1) !== 'plate' || steps.indexOf('plate') !== steps.length - 1
+      || steps.lastIndexOf('assemble') > 0 || steps.lastIndexOf('chop') > 0) errors.push(`${id}: unsupported steps`);
   }
   return errors;
 }

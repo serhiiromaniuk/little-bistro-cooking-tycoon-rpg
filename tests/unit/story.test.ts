@@ -123,6 +123,22 @@ describe('the first order', () => {
     expect(hintOf(state)).toEqual({ lessonId: 'clear', characterId: 'hero-2', targetId: 'table-2', operationId: 'clear' });
   });
 
+  it('sends the cook to the board for a salad, and to the counter after it', () => {
+    const state = createGameState(1);
+    state.story.learned = ['open', 'order', 'load', 'take', 'pass', 'serve'];
+    state.day = 2;
+    state.menu = ['salad'];
+    for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+    state.phase = 'service';
+    state.guests = seated().guests;
+    state.guests[0]!.phase = 'waiting-food';
+    state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'salad', priceMinor: 7500 }];
+    expect(hintOf(state)).toEqual({ lessonId: 'chop', characterId: 'hero-1', targetId: 'cutting-board', operationId: 'chop' });
+    go(state, moveOf(hintOf(state)!));
+    expect(state.story.learned).toContain('chop');
+    expect(hintOf(state)).toEqual({ lessonId: 'plate', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
+  });
+
   it('keeps quiet about a station somebody is already seeing to', () => {
     const state = seated();
     send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
@@ -311,7 +327,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
     case 'pass': return ['FOOD_PASSED'];
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
-    case 'plate': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
+    case 'plate': case 'chop': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
     // Night hints are bought, not walked to; they have their own tests above.
     case 'stock': return ['STOCK_BOUGHT'];
     case 'shop': return ['ITEM_BOUGHT'];
@@ -337,7 +353,7 @@ function check(state: GameState, hint: Hint): void {
 }
 
 it('hints at no move the core would refuse, whatever the player has done', () => {
-  const stations = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk', 'counter', 'sink'];
+  const stations = ['stove', 'pass', 'table-1', 'table-2', 'cash-desk', 'counter', 'sink', 'cutting-board'];
   const found = new Set<string>();
   for (let seed = 1; seed <= 20; seed += 1) {
     let value = seed;
@@ -345,6 +361,12 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
     const state = createGameState(seed);
     // Some begin with a table to clear, which only a guest who leaves a dish makes otherwise.
     if (seed % 3 === 0) { state.tableWares['table-2'] = 'plate'; state.wares.plate.clean -= 1; }
+    // Every other one is a Day 2 with the salad on the menu.
+    if (seed % 2 === 0) {
+      state.day = 2;
+      state.menu.push('salad');
+      for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 9, unitCostMinor: 100 });
+    }
     for (let tick = 0; tick < 2500; tick += 1) {
       // Mostly the hints are followed, or the day would not get far; the rest is anything at all.
       if (next(8) === 0) {
@@ -352,7 +374,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
         const characterId = next(2) ? 'hero-1' : 'hero-2';
         const any: Command[] = [
           { type: 'WALK', characterId, targetId: stations[next(stations.length)]! },
-          { type: 'ASSIGN_TASK', characterId, operationId: next(2) ? 'assemble' : 'wash' },
+          { type: 'ASSIGN_TASK', characterId, operationId: next(2) ? next(2) ? 'assemble' : 'chop' : 'wash' },
           { type: 'DISCARD_FOOD', characterId },
           { type: 'CANCEL_TASK', characterId },
           { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' },

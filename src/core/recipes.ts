@@ -11,6 +11,8 @@ import type { CharacterState, Food, GameState, HeroId, TaskState } from './state
 
 /** The counter's operation: it assembles a dish and plates it. */
 export const ASSEMBLE_ID = 'assemble';
+/** The board's operation. Without a dish it is the practice chop of older saves. */
+export const CHOP_ID = 'chop';
 
 /** TUNE: a tag the guest likes makes a dish this many times as likely. */
 const LIKED_WEIGHT = 3;
@@ -19,7 +21,7 @@ const FRESH_TICKS = 150;
 const STALE_TICKS = 10;
 const FRESHNESS_FLOOR = 40;
 
-export type RecipeEvent = { type: 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
+export type RecipeEvent = { type: 'DISH_CHOPPED' | 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
 
 export type StartRejection = 'nothing-to-cook' | 'no-stock';
 
@@ -49,7 +51,7 @@ export function startFood(state: GameState, dishId: string): Food {
  */
 export function heldDishes(state: GameState): Dish[] {
   return state.characters.flatMap(({ carrying, task }) =>
-    !carrying && task?.operationId === ASSEMBLE_ID && task.stage === 'working' ? [findDish(task.dishId!)!] : []);
+    !carrying && task?.dishId && task.stage === 'working' ? [findDish(task.dishId)!] : []);
 }
 
 export function heldIngredients(state: GameState): IngredientId[] {
@@ -72,6 +74,11 @@ export function startRejection(state: GameState, step: Step): StartRejection | n
   return wanted(state, step).length ? 'no-stock' : 'nothing-to-cook';
 }
 
+/** Why the board has no dish for this hero to cut, or null. */
+export function chopRejection(state: GameState, hero: CharacterState): StartRejection | 'hands-full' | null {
+  return startRejection(state, 'chop') ?? (hero.carrying ? 'hands-full' : null);
+}
+
 /** Why the counter has nothing for this hero to do, or null. */
 export function assembleRejection(state: GameState, hero: CharacterState): AssembleRejection | null {
   if (!hero.carrying) return startRejection(state, 'assemble');
@@ -86,8 +93,8 @@ export function assembleDish(state: GameState, hero: CharacterState): string {
   return hero.carrying?.dishId ?? firstWanted(state, 'assemble')!;
 }
 
-/** The finished work: the food in hands gets its next step, or a new one lands there. */
-export function finishAssemble(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
+/** The finished work on a dish: the food in hands gets its next step, or a new one lands there. */
+export function finishStep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
   const food = hero.carrying ??= startFood(state, task.dishId!);
   food.stepsDone += 1;
   food.worked += work;
@@ -98,7 +105,7 @@ export function finishAssemble(state: GameState, hero: CharacterState, task: Tas
     // Taken only now, so cancelled plating moves no ware.
     state.wares[wareOf(food.dishId)].clean -= 1;
   }
-  return { type: done ? 'DISH_PLATED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
+  return { type: done ? 'DISH_PLATED' : task.operationId === CHOP_ID ? 'DISH_CHOPPED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
 }
 
 /** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */
@@ -112,12 +119,14 @@ export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetM
 }
 
 /**
- * GDD §5 without mastery, rounded down: 45% technique, 35% doneness, 20% freshness. Technique runs
+ * GDD §5 without mastery, rounded down: 45% technique, 35% doneness, 20% freshness, and for a cold
+ * dish technique and freshness alone as 45:20. Technique runs
  * from 55 for passive work to 100 for work boosted by hand. Whole numbers keep the rounding exact.
  */
 export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick: number): number {
   const stale = Math.max(0, tick - platedTick! - FRESH_TICKS);
   const freshness = Math.max(FRESHNESS_FLOOR, 100 - 2 * Math.floor(stale / STALE_TICKS));
   const technique = 55 * worked + 45 * boosted;
-  return Math.floor((45 * technique + (35 * doneness! + 20 * freshness) * worked) / (100 * worked));
+  if (doneness === null) return Math.floor((45 * technique + 20 * freshness * worked) / (65 * worked));
+  return Math.floor((45 * technique + (35 * doneness + 20 * freshness) * worked) / (100 * worked));
 }

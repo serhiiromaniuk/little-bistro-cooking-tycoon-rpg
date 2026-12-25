@@ -419,3 +419,11 @@ describe('a dish begun and not yet paid for', () => {
     });
   });
 });
+
+it('does not let an order for salad use what is being cut for another', () => {
+  const state = waiting('salad', 'salad');
+  state.day = 2;
+  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+  state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'salad' };
+  expect(orderTickets(state).map(({ state, next }) => [state, next])).toEqual([['cooking', 'Нарізати на дошці'], ['waiting', 'Немає продуктів']]);
+});

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { findDish } from '../content/dishes';
+import { dishes, findDish } from '../content/dishes';
 import { findOperation } from '../content/operations';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
@@ -88,7 +88,7 @@ export class BistroScene extends Phaser.Scene {
     const entrance = this.targets.find(target => target.id === 'entrance')!;
     const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk = this.add.graphics().setDepth(99998);
-    this.boardLabels = Array.from({ length: 3 }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
+    this.boardLabels = Array.from({ length: dishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.patience = this.add.graphics().setDepth(99999);
     this.syncGuests();
     this.sortDepth();
@@ -359,12 +359,19 @@ export class BistroScene extends Phaser.Scene {
     const entrance = this.targets.find(target => target.id === 'entrance')!;
     const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk.clear();
-    if (board.owned) this.boardInk.fillStyle(0x64462e).fillRoundedRect(bx - 3, by - 3, 96, 55, 3).fillStyle(0x234339).fillRect(bx, by, 90, 49);
     this.boardLabels.forEach((label, i) => {
       const id = board.menu[i];
       label.setText(board.owned && id ? findDish(id)!.name : '').setVisible(board.owned && !!id);
-      if (board.owned && id && board.stopList.includes(id)) this.boardInk.lineStyle(2, 0xff7768).lineBetween(bx + 4, by + 13 + i * 14, bx + 4 + label.width, by + 13 + i * 14);
     });
+    if (board.owned) {
+      // A line for each dish on the menu, as wide as the longest name.
+      const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 10 : 0)), height = 7 + 14 * board.menu.length;
+      this.boardInk.fillStyle(0x64462e).fillRoundedRect(bx - 3, by - 3, width + 6, height + 6, 3).fillStyle(0x234339).fillRect(bx, by, width, height);
+      board.menu.forEach((id, i) => {
+        const label = this.boardLabels[i]!;
+        if (board.stopList.includes(id)) this.boardInk.lineStyle(2, 0xff7768).lineBetween(bx + 4, by + 13 + i * 14, bx + 4 + label.width, by + 13 + i * 14);
+      });
+    }
     this.heat.clear();
     const stage = this.session.stoveStage();
     const stove = this.targets.find(({ id }) => id === 'stove');

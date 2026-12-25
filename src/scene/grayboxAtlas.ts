@@ -123,6 +123,12 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   box(toast + 5, top + 4, 14, 10, '#8a5a2b');
   box(toast + 7, top + 6, 10, 6, '#ffcf4a');
   texture.add('food-toast', 0, toast, top, 24, 18);
+  // A salad of tomato and cucumber on a plate.
+  const salad = 1340;
+  oval(salad + 12, top + 10, 11, 7, '#29343a');
+  oval(salad + 12, top + 10, 10, 6, '#f4f6f4');
+  for (const [x, y, color] of [[8, 9, '#d8433b'], [15, 8, '#3f8f3a'], [12, 12, '#8fcf5a'], [17, 12, '#d8433b']] as const) circle(salad + x, top + y, 3, color);
+  texture.add('food-salad', 0, salad, top, 24, 18);
   // Plates and cups for the ware counts and the tables. A dirty one has brown smears.
   const plate = (x: number, y: number, dirty: boolean) => {
     oval(x + 10, y + 8, 10, 7, '#29343a');

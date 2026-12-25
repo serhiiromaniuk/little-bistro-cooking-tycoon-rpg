@@ -2,14 +2,14 @@
 import { findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { chooseDish, newFood } from '../../src/core/recipes';
-import { consumeIngredients, startingBatches } from '../../src/core/stock';
+import { ingredients } from '../../src/content/ingredients';
 import type { Food, GameState, Pan } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import { waresInUse } from '../../src/core/wares';
 
-/** What one portion costs from a full Day 1 stock. */
+/** What one portion costs at list prices. */
 export function costOf(dishId: string): number {
-  return consumeIngredients(startingBatches(), findDish(dishId)!.ingredients)!;
+  return findDish(dishId)!.ingredients.reduce((sum, id) => sum + ingredients.find(item => item.id === id)!.unitCostMinor, 0);
 }
 
 /** A portion just started. */

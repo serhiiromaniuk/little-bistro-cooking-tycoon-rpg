@@ -4,12 +4,12 @@ import { observe } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
-import { findDish, type Dish } from '../content/dishes.ts';
+import { findDish, type Dish, type Step } from '../content/dishes.ts';
 import { startLayout } from '../content/layout.ts';
 import { firstGuest } from '../content/story.ts';
 import { fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, STOVE_ID, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { chooseDish, heldDishes, heldIngredients, isPlated, qualityOf } from './recipes.ts';
+import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { hasIngredients } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
@@ -47,6 +47,9 @@ const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => 
 type Cover = 'cooking' | 'ready' | 'pass';
 type Covered = { at: Cover; next: string };
 
+/** Where an order goes to be started, by the first step of its recipe. */
+const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
+
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
  * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
@@ -58,11 +61,14 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
   const food: ({ dishId: string } & Covered)[] = [
     ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
-    ...held.flatMap(food => food.doneness === null ? [] : [{ dishId: food.dishId, at: 'ready' as const, next: isPlated(food) ? 'Подати гостю' : 'Викласти на стійці' }]),
+    // Plated, or off the stove.
+    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Подати гостю' }]
+      : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: 'Викласти на стійці' }] : []),
     ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }] : []),
-    // Assembled and still to be heated, or being assembled now.
-    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const, next: 'Поставити на плиту' }] : []),
-    ...heldDishes(state).map(({ id }) => ({ dishId: id, at: 'cooking' as const, next: 'Зібрати на стійці' })),
+    // Begun and still to be heated or finished cold, or being begun now.
+    ...held.flatMap(food => isPlated(food) || food.doneness !== null ? []
+      : [{ dishId: food.dishId, at: 'cooking' as const, next: nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
+    ...heldDishes(state).map(({ id, steps }) => ({ dishId: id, at: 'cooking' as const, next: startAt[steps[0]!] })),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
@@ -113,7 +119,7 @@ export function orderTickets(state: GameState): Ticket[] {
       if (!hasIngredients(state.batches, [...spoken, ...ingredients])) next = 'Немає продуктів';
       else {
         spoken.push(...ingredients);
-        next = findDish(order.dishId)!.steps[0] === 'assemble' ? 'Зібрати на стійці' : 'Поставити на плиту';
+        next = startAt[findDish(order.dishId)!.steps[0]!];
       }
     } else if (ticketState === 'cooking' || ticketState === 'ready' || ticketState === 'pass') next = covers.get(order)!.next;
     else if (ticketState === 'eating') next = 'Гість їсть';

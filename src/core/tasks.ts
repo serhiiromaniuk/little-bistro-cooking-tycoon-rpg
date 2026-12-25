@@ -4,7 +4,7 @@ import { writeBoard } from './board.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
-import { ASSEMBLE_ID, assembleDish, assembleRejection, finishAssemble, type AssembleRejection, type RecipeEvent } from './recipes.ts';
+import { ASSEMBLE_ID, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type TaskMode } from './state.ts';
 
@@ -59,6 +59,12 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     if (reason) return reason;
     dishId = assembleDish(state, character);
   }
+  // With nothing on order to cut, the board still takes the practice chop, which makes no food.
+  if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
+    const reason = chopRejection(state, character);
+    if (!reason) dishId = firstWanted(state, 'chop')!;
+    else if (firstWanted(state, 'chop') || reason === 'no-stock') return reason;
+  }
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== stationId) {
     const ordered = orderWalk(state, character, stationId);
@@ -100,18 +106,19 @@ export function followFocus(state: GameState): TaskEvent[] {
 }
 
 /**
- * Judged on arrival, like the stove: the order to assemble for may have gone, or moved down the
+ * Judged on arrival, like the stove: the order to start a dish for may have gone, or moved down the
  * list. Returns the event of a task dropped for that, or null.
  */
 function arrive(state: GameState, character: CharacterState): OrderEvent | null {
   const task = character.task!;
   task.stage = 'working';
-  if (task.operationId !== ASSEMBLE_ID) return null;
+  if (task.dishId === null) return null;
+  const chops = task.operationId === CHOP_ID;
   // Its own dish would otherwise count as already being made.
   character.task = null;
-  const reason = assembleRejection(state, character);
+  const reason = chops ? chopRejection(state, character) : assembleRejection(state, character);
   if (reason) return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason };
-  task.dishId = assembleDish(state, character);
+  task.dishId = chops ? firstWanted(state, 'chop')! : assembleDish(state, character);
   character.task = task;
   return null;
 }
@@ -138,7 +145,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     if (task.progress < work) continue;
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
-    if (task.operationId === ASSEMBLE_ID) events.push(finishAssemble(state, character, task, work));
+    if (task.dishId) events.push(finishStep(state, character, task, work));
     if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === 'wash') washWare(state);
     if (task.operationId === 'clear') clearTable(state, task.targetId);

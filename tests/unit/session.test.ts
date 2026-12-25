@@ -1123,3 +1123,27 @@ test('a new fact announces itself once alongside the order, and survives a save'
   const restored = createSession(() => {}, { state: saves.at(-1)!, restored: true });
   expect(restored.message()).toBeNull();
 });
+
+test('a tap on the board cuts an ordered salad, and takes it back into the hands', () => {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state.orders[0]!, { dishId: 'salad', priceMinor: 7500 });
+  Object.assign(state.guests[0]!, { id: 'g2-1' });
+  Object.assign(state.orders[0]!, { id: 'g2-1', guestId: 'g2-1' });
+  state.day = 2;
+  state.menu = ['salad'];
+  state.phase = 'service';
+  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
+  const session = createSession(() => {}, { state });
+  session.frame(0);
+  session.walkTo('cutting-board');
+  let now = 0;
+  for (let i = 0; i < 40; i++) session.frame(now += 100);
+  expect(session.manualWork()).toBe('chop:salad');
+  session.letWork();
+  expect(session.manualWork()).toBeNull();
+  session.walkTo('cutting-board');
+  expect(session.manualWork()).toBe('chop:salad');
+  for (let i = 0; i < 90 && session.heroes()[0]!.task; i++) session.frame(now += 100);
+  expect(session.heroes()[0]).toMatchObject({ task: null, carrying: { dishId: 'salad', stepsDone: 1 } });
+  expect(session.message()).toBe('Овочевий салат: нарізано');
+});

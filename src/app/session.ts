@@ -11,6 +11,7 @@ import { hintOf, sceneOf } from '../core/story';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
+import { startRejection } from '../core/recipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -25,7 +26,7 @@ import { guestNotices } from '../ui/notices';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-/** No recipe needs chopping until T22, so a tap on the board only walks there. */
+/** A tap on the board cuts what is on order; with nothing to cut it only walks there. */
 const BOARD_ID = 'cutting-board';
 /** How long a greeted guest is seen smiling. */
 export const SMILE_TICKS = 20;
@@ -161,6 +162,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
     FOOD_PICKED: (id) => `${nameOf(id)} в руках`,
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
+    DISH_CHOPPED: (id) => `${nameOf(id)}: нарізано`,
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
@@ -404,7 +406,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;
       setPrompt(null);
-      const operation = targetId === BOARD_ID || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+      // The board has work when a dish waits to be cut, or the hero is still at some.
+      const nothingToCut = targetId === BOARD_ID && startRejection(state, 'chop') === 'nothing-to-cook'
+        && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
+      const operation = nothingToCut || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
       // A tap on a table clears it only when a dish was left there.
       if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
       else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
@@ -446,7 +451,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills, book: committedState.book,
+      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, skills: committedState.skills, book: committedState.book,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
     }),
     strategy,

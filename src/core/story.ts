@@ -9,7 +9,7 @@ import { findScene, lessons, type LessonId, type SceneId } from '../content/stor
 import { heatOf, STOVE_ID, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
-import { assembleRejection, isPlated, nextStep } from './recipes.ts';
+import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { hasDirtyWare } from './wares.ts';
 import type { CharacterState, GameState, HeroId } from './state.ts';
 
@@ -99,6 +99,11 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
   },
 
+  chop: state => {
+    const cook = heroOf(state, 'hero-1');
+    return idle(cook) && free(state, 'cutting-board') && !chopRejection(state, cook) ? work(cook, 'cutting-board', 'chop') : null;
+  },
+
   take: state => {
     const pan = state.stations.stove, cook = heroOf(state, 'hero-1');
     if (!pan || !idle(cook) || cook.carrying || !free(state, STOVE_ID)) return null;
@@ -147,7 +152,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 };
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
-const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'pay', 'order', 'load', 'clear', 'wash'];
+const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'pay', 'order', 'load', 'chop', 'clear', 'wash'];
 /** At night food comes before comfort, and what costs money before what costs SP. */
 const nightUrgency: readonly LessonId[] = ['stock', 'shop', 'skill'];
 
@@ -163,7 +168,7 @@ export function hintOf(state: GameState): Hint | null {
 }
 
 const taughtBy: Readonly<Record<string, LessonId>> = {
-  BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
+  BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_CHOPPED: 'chop', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
   FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop', SKILL_ALLOCATED: 'skill',
 };
 

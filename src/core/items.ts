@@ -3,6 +3,11 @@ import { dishes } from '../content/dishes.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
+/** The recipes in the book: each comes on the night before its day (TR §3.3 «T22 recipes»). */
+export function knownDishes({ day, phase }: Pick<GameState, 'day' | 'phase'>) {
+  return dishes.filter(({ fromDay }) => fromDay <= (phase === 'night' ? day + 1 : day));
+}
+
 export type ItemRejection = 'wrong-phase' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish';
 export type ItemEvent = { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] };
 
@@ -20,7 +25,7 @@ export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRej
 export function setMenu(state: GameState, dishIds: string[]): ItemEvent[] | ItemRejection {
   if (state.phase !== 'night') return 'wrong-phase';
   if (!dishIds.length) return 'empty-menu';
-  if (dishIds.some(id => !dishes.some(dish => dish.id === id))) return 'unknown-dish';
+  if (dishIds.some(id => !knownDishes(state).some(dish => dish.id === id))) return 'unknown-dish';
   if (new Set(dishIds).size !== dishIds.length) return 'duplicate-dish';
   state.menu = [...dishIds];
   // The board hangs until the morning, but it lists only dishes on the menu.

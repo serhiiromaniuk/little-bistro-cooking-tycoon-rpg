@@ -35,6 +35,14 @@ function kitchen(state = createGameState(0)) {
   return { state, pause, send, run, walk, assign, work };
 }
 
+it('holds a plated salad on one plate, and none while it is only cut', () => {
+  const state = createGameState(0);
+  state.characters[0]!.carrying = { ...plated(100, 'salad'), stepsDone: 1, doneness: null, platedTick: null, worked: 240 };
+  expect(waresInUse(state)).toEqual({ plate: 0, cup: 0 });
+  state.characters[0]!.carrying = { ...plated(100, 'salad'), doneness: null };
+  expect(waresInUse(state)).toEqual({ plate: 1, cup: 0 });
+});
+
 describe('washing wares', () => {
   it('rejects an empty sink and washes with both heroes carrying food', () => {
     const state = createGameState(0), pause = createPauseController();
