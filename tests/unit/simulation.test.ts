@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familyRun, hiringRun, prepRun, simulate } from './simulation';
+import { allStaffRun, familyRun, hiringRun, prepRun, simulate } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -39,6 +39,20 @@ describe('long-running player simulations', () => {
     expect(log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
     expect(row.result).toBeGreaterThan(0);
     expect(row.till).toBeGreaterThan(0);
+    expect(state.history).toHaveLength(30);
+  }, 30_000);
+
+  it('runs 30 days with all four workers', () => {
+    const { row, state, log } = simulate(1, 30, allStaffRun);
+    console.table([row]);
+    expect(state.staff.map(worker => worker.id).sort()).toEqual(['assistant-1', 'cook-1', 'helper-1', 'waiter-1']);
+    for (const id of ['helper-1', 'waiter-1', 'cook-1']) {
+      expect(log.some(event => event.type === 'WORKER_DONE' && event.workerId === id)).toBe(true);
+    }
+    expect(state.assistantPrep).toEqual({ dishId: 'salad', count: 2 });
+    expect(row.wages).toBeGreaterThan(0);
+    expect(row.fullStaffDays).toBeGreaterThan(0);
+    expect(row.assistantPrepped).toBeGreaterThan(0);
     expect(state.history).toHaveLength(30);
   }, 30_000);
 
