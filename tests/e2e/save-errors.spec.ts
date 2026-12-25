@@ -154,3 +154,68 @@ test('unavailable storage blocks normal play and retry restores the existing sav
   await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(5);
 });
+
+test('two tabs stop on a stale revision and offer export and reload', async ({ page, context }) => {
+  await page.goto('/?renderer=canvas');
+  await expect(button(page, 'Грати')).toBeEnabled();
+  const stale = await context.newPage();
+  await stale.goto('/?renderer=canvas');
+  await expect(button(stale, 'Грати')).toBeEnabled();
+  await button(page, 'Грати').tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.saveRevision).toBeGreaterThan(0);
+  // Freeze the winning tab and wait for its pause checkpoint before testing the stale one.
+  await button(page, 'Пауза').tap();
+  const winningTick = await tick(page);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(winningTick);
+  // The second title observed an empty slot before the first tab saved.
+  await button(stale, 'Грати').tap();
+  const conflict = stale.getByRole('alertdialog', { name: 'Конфлікт збереження' });
+  await expect(conflict).toBeVisible();
+  const frozen = await tick(stale);
+  const committed = await savedSlots(stale);
+  expect(await exportedSave(stale)).toMatchObject({ state: { tick: frozen } });
+  await expect(button(stale, 'Спробувати ще раз')).toHaveCount(0);
+  await stale.screenshot({ path: test.info().outputPath('save-conflict.png') });
+  await stale.waitForTimeout(300);
+  expect(await savedSlots(stale)).toEqual(committed);
+  await button(stale, 'Перезавантажити').tap();
+  await expect(button(stale, 'Продовжити')).toBeVisible();
+  expect(await savedSlots(stale)).toEqual(committed);
+  await button(stale, 'Продовжити').tap();
+  await expect.poll(() => tick(stale)).toBe(committed.primary!.state.tick);
+  await expect(stale.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+});
+
+for (const kind of ['corrupt', 'unsupported'] as const) {
+  test(`both ${kind} slots require an explicit restart`, async ({ page }) => {
+    await page.goto('/?renderer=canvas');
+    await expect(button(page, 'Грати')).toBeEnabled();
+    await page.evaluate((fixture) => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('little-bistro-save');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('slots', 'readwrite');
+        const value = fixture === 'corrupt' ? { broken: true } : { schemaVersion: 999 };
+        tx.objectStore('slots').put({ slot: 'primary', value });
+        tx.objectStore('slots').put({ slot: 'backup', value });
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }), kind);
+    const original = await savedSlots(page);
+    await page.reload();
+    const error = page.getByRole('alert');
+    await expect(error).toContainText(kind === 'corrupt' ? 'пошкоджене' : 'не підтримує');
+    await expect(button(page, 'Грати')).toHaveCount(0);
+    await button(page, 'Почати заново').tap();
+    await button(page, 'Скасувати').tap();
+    expect(await savedSlots(page)).toEqual(original);
+    await page.screenshot({ path: test.info().outputPath(`${kind}-save.png`) });
+    await button(page, 'Почати заново').tap();
+    await button(page, 'Підтвердити перезапуск').tap();
+    await expect(button(page, 'Продовжити')).toBeVisible();
+    const restarted = await savedSlots(page);
+    expect(restarted.primary).toMatchObject({ state: { tick: 0 } });
+    expect(restarted.backup).toBeUndefined();
+  });
+}

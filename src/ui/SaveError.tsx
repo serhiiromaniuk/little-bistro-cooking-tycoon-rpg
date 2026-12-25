@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
-export type SaveErrorActions = { retry: () => Promise<void>; exportSave: () => void };
+export type SaveErrorActions = { retry: () => Promise<void>; exportSave: () => void; conflict?: boolean };
 
 /** A game that could not be written: try again, or keep a copy of it (TR §4.2). */
-export function SaveError({ retry, exportSave }: SaveErrorActions) {
+export function SaveError({ retry, exportSave, conflict }: SaveErrorActions) {
   const [retrying, setRetrying] = useState(false);
   function tryAgain() {
     setRetrying(true);
@@ -11,10 +11,10 @@ export function SaveError({ retry, exportSave }: SaveErrorActions) {
     void retry().catch(() => {}).finally(() => setRetrying(false));
   }
   return <>
-    <h2 id="save-error-title">Не вдалося зберегти</h2>
-    <p>Не закривайте гру: незбережений прогрес буде втрачено. Спробуйте ще раз або експортуйте копію.</p>
+    <h2 id="save-error-title">{conflict ? "Конфлікт збереження" : "Не вдалося зберегти"}</h2>
+    <p>{conflict ? "Збереження змінилося або стало нечитабельним. Експортуйте свій прогрес перед перезавантаженням." : "Не закривайте гру: незбережений прогрес буде втрачено. Спробуйте ще раз або експортуйте копію."}</p>
     <div className="save-error-actions">
-      <button type="button" disabled={retrying} onClick={tryAgain}>Спробувати ще раз</button>
+      {conflict ? <button type="button" onClick={() => location.reload()}>Перезавантажити</button> : <button type="button" disabled={retrying} onClick={tryAgain}>Спробувати ще раз</button>}
       <button type="button" onClick={exportSave}>Експорт JSON</button>
     </div>
   </>;

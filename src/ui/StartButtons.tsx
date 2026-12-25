@@ -2,13 +2,22 @@ import { useState } from 'react';
 import { SaveError, type SaveErrorActions } from './SaveError';
 
 /** `loading` until the slot is read, `saved` when it holds a game to continue. */
-export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable' | 'unsaved';
+export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable' | 'unsaved' | 'corrupt' | 'unsupported-version';
 export type StartChoice = 'continue' | 'new';
 
 /** The title's way into the game. A saved game is replaced only after a second tap. */
-export function StartButtons({ slot, play, retryRead, unsaved }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions }) {
+export function StartButtons({ slot, play, retryRead, unsaved, restart }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions; restart: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
   if (slot === 'unsaved' && unsaved) return <div className="start-buttons" role="alert"><SaveError {...unsaved} /></div>;
+  if (slot === 'corrupt' || slot === 'unsupported-version') return <div className="start-buttons" role="alert">
+    <p>{slot === 'corrupt' ? 'Збереження пошкоджене і його резервна копія нечитабельна.' : 'Ця версія гри не підтримує збереження.'}</p>
+    {confirming ? <>
+      <p>Почати заново? Нечитабельне збереження буде видалено.</p>
+      <button type="button" onClick={() => { setConfirming(false); void restart(); }}>Підтвердити перезапуск</button>
+      <button type="button" onClick={() => setConfirming(false)}>Скасувати</button>
+    </> : <button type="button" onClick={() => setConfirming(true)}>Почати заново</button>}
+    <button type="button" onClick={retryRead}>Перевірити знову</button>
+  </div>;
   if (slot === 'unavailable') return <div className="start-buttons" role="alert">
     <p>Сховище недоступне. Не вдалося завантажити збереження.</p>
     <button type="button" onClick={retryRead}>Спробувати ще раз</button>

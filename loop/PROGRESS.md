@@ -22,7 +22,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Wire the single slot to the title and game. Files: src/app/App.tsx, src/app/session.ts, src/ui/HarnessStart.tsx, tests/e2e/{clock,lifecycle}.spec.ts. Load before enabling play, keep «Грати» for an empty slot, offer «Продовжити» or confirmed «Нова гра» for a save, and restore the HUD minute and state paused with reason restored. Keep timed benchmark runs isolated and make repeated visits in the lifecycle test choose a new game explicitly. Done when: both browsers reload an active tick, hold it until a real resume tap, and preserve the save when a new game is declined.
   - [x] [worker] Handle unavailable storage on title read in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Block normal play, show an error and retry the read. Done when: an unavailable database cannot be mistaken for an empty slot and retry restores an existing save.
   - [x] [worker] Handle failed writes in src/app/, src/core/pause.ts, src/ui/ and tests/e2e/save-errors.spec.ts. Block resume until retry succeeds, show «Не вдалося зберегти» with JSON export. Done when: quota fault proves no silent overwrite and retry preserves the frozen state, including a failed final write.
-  - [ ] [worker] Handle corrupt slots and stale revisions in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Offer reload/export on conflict and explicit restart for unreadable saves. Done when: two tabs and both-invalid fixtures prove no silent overwrite or reset.
+  - [x] [worker] Handle corrupt slots and stale revisions in src/app/, src/ui/ and tests/e2e/save-errors.spec.ts. Offer reload/export on conflict and explicit restart for unreadable saves. Done when: two tabs and both-invalid fixtures prove no silent overwrite or reset.
   - [ ] [worker] Exercise real IndexedDB in Chromium and WebKit. Files: tests/e2e/save.spec.ts, docs/Device_Testing.md, loop/PROGRESS.md. Done when: reload after autosave, pause and rapid leave/re-entry restores the last committed tick without catch-up, a damaged primary recovers from backup, and a timed run leaves the slot untouched. Record Q11/Q12 phone steps under Needs owner.
 - [ ] T07 Isometric projection
   - [ ] [worker] Build a cached four-neighbor BFS over free cells of startLayout with stable tie order and a reachable anchor on the actor's side of the pass. Files: src/core/paths.ts, tests/unit/paths.test.ts. Done when: both zones reach their anchors, paths avoid every footprint, equal routes repeat, and disconnected targets fail cleanly.
@@ -83,8 +83,6 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Handoff
 
-- Failed writes add the `storage-error` pause; in-game and title screens offer retry and JSON export (`src/ui/SaveError.tsx`).
-- `session.retrySave()` and `sessions.retry()` write what the writer kept queued; `session.exportSave()` returns the envelope.
-- `SaveConflictError`/`SaveDataError` show that same screen; retry cannot succeed. The next slice needs reload/export for conflicts.
-- Corrupt and unsupported slots still offer unsaved play; the next slice handles those too.
+- T06 conflict screens offer export/reload; unreadable slots require a confirmed transactional restart.
+- The next T06 slice exercises IndexedDB recovery and lifecycle behavior across browsers.
 - Renderer remains provisional; phone checks and postponed sound are listed above.

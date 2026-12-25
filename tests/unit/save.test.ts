@@ -101,6 +101,18 @@ describe('transactional save slots', () => {
     expect(await slots(db)).toEqual(before);
   });
 
+  it('rechecks unreadable slots during restart and never replaces a repaired save', async () => {
+    const first = connect();
+    const second = connect();
+    await first.slots.put({ slot: 'primary', value: null });
+    expect(await first.read()).toEqual({ kind: 'corrupt' });
+    await second.restartUnreadable(snapshot(100));
+    const before = await slots(first);
+    await expect(first.restartUnreadable(snapshot(200))).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await slots(first)).toEqual(before);
+    await expect(first.write(snapshot(1), 0)).rejects.toBeInstanceOf(SaveConflictError);
+  });
+
   it('rejects malformed snapshots and nonconsecutive revisions', async () => {
     const db = connect();
     await expect(db.write(snapshot(2), 0)).rejects.toBeInstanceOf(SaveConflictError);

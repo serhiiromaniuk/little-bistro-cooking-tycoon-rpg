@@ -49,6 +49,18 @@ export class SaveDatabase extends Dexie {
     });
   }
 
+  /** Replace unreadable slots only after an explicit restart, rechecking inside the transaction. */
+  async restartUnreadable(snapshot: SaveEnvelope): Promise<void> {
+    const validated = readSnapshot(snapshot);
+    if (!validated.ok) throw new SaveDataError(validated.reason);
+    await this.transaction('rw', this.slots, async () => {
+      const current = select(inspect(await this.slots.get('primary')), inspect(await this.slots.get('backup')));
+      if (current.kind !== 'corrupt' && current.kind !== 'unsupported-version') throw new SaveConflictError();
+      await this.slots.clear();
+      await this.slots.put({ slot: 'primary', value: validated.snapshot });
+    });
+  }
+
   /** expectedRevision is the revision observed by this writer (zero for a new game). */
   async write(snapshot: SaveEnvelope, expectedRevision: number): Promise<void> {
     const validated = readSnapshot(snapshot);

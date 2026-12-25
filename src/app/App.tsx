@@ -6,7 +6,9 @@ import { watchLifecycle } from '../platform/lifecycle';
 import { FullscreenNote } from '../ui/FullscreenNote';
 import { RotateHint } from '../ui/RotateHint';
 import { runMinutes, type RunReport } from '../platform/perfRun';
-import { SaveDatabase, type SaveRead } from '../platform/save';
+import { SaveConflictError, SaveDataError, SaveDatabase, type SaveRead } from '../platform/save';
+import { createGameState } from '../core/state';
+import { createSnapshot } from '../platform/snapshot';
 import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
@@ -37,6 +39,8 @@ export function screenReducer(screen: Screen, action: Action): Screen {
     case 'leave': return 'title';
   }
 }
+
+function isConflict(error: unknown) { return error instanceof SaveConflictError || error instanceof SaveDataError; }
 
 function exportSave(session: Session) {
   downloadJson(session.exportSave(), 'bistro-save.json');
@@ -104,7 +108,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {
@@ -145,13 +149,14 @@ export function App() {
     void sessions.leave().catch(() => {});
     dispatch({ type: 'leave' });
   };
-  const status: SlotStatus = !slot ? 'loading' : slot.kind === 'saved' || slot.kind === 'unavailable' || slot.kind === 'unsaved' ? slot.kind : 'empty';
+  const status: SlotStatus = slot?.kind ?? 'loading';
   const unsaved = game && {
     retry: () => sessions.retry().then(() => {
       setSlot(undefined);
       setReadAttempt((attempt) => attempt + 1);
     }),
     exportSave: () => exportSave(game.session),
+    conflict: isConflict(game.session.saveError()),
   };
   const retryRead = () => {
     store.close();
@@ -159,15 +164,27 @@ export function App() {
     setSlot(undefined);
     setReadAttempt((attempt) => attempt + 1);
   };
+  const restart = async () => {
+    // A fresh random revision makes a match with a discarded writer unlikely.
+    const bytes = crypto.getRandomValues(new Uint32Array(1));
+    const revision = 1_000_000_000 + bytes[0];
+    setSlot(undefined);
+    try {
+      await store.restartUnreadable(createSnapshot(createGameState(0), revision));
+    } catch {
+      // Another tab may have repaired the slot, or storage may have become unavailable.
+    }
+    setReadAttempt((attempt) => attempt + 1);
+  };
   // A finished timed run leaves the game, which stops rendering, and shows its report.
   if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} unsaved={unsaved} />;
+  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />;
   return (
     <main className="title-screen">
       <div className="title-card">
         <p className="eyebrow">Сімейне бістро</p>
         <h1>Little Bistro</h1>
-        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} />
+        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} />
       </div>
     </main>
   );
