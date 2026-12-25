@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { cameraSettled, expect, heroes, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function zoomAfterDraw(page: Page) {
@@ -23,13 +23,14 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
       await page.getByRole('button', { name: 'Огляд' }).tap();
-      await page.waitForTimeout(250);
       for (const id of ['fridge', 'table-2', 'hero-1']) {
-        const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
-        expect(point).not.toBeNull();
-        await page.touchscreen.tap(point!.x, point!.y);
+        const point = await targetPoint(page, id);
+        await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(id);
       }
+      // hero-1 stands beside this overlap once arrived; read it only then.
+      await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
+      await cameraSettled(page);
       const overlap = await page.evaluate(() => window.__bistro!.overlap!());
       expect(overlap).not.toBeNull();
       expect(overlap!.front).toBe('cutting-board');
@@ -37,13 +38,14 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await page.touchscreen.tap(overlap!.x, overlap!.y);
       await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(overlap!.front);
       await zoomAfterDraw(page);
+      // That tap sent hero-1 on to the cutting board, across the same spot.
+      await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
       const zoomedOverlap = await page.evaluate(() => window.__bistro!.overlap!());
       expect(zoomedOverlap).not.toBeNull();
       await page.touchscreen.tap(zoomedOverlap!.x, zoomedOverlap!.y);
       await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(zoomedOverlap!.front);
-      const transformed = await page.evaluate(() => window.__bistro!.targetPoint!('table-2'));
-      expect(transformed).not.toBeNull();
-      await page.touchscreen.tap(transformed!.x, transformed!.y);
+      const transformed = await targetPoint(page, 'table-2');
+      await page.touchscreen.tap(transformed.x, transformed.y);
       await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('table-2');
       await page.getByRole('button', { name: 'Огляд' }).tap();
       expect(await page.evaluate(() => window.__bistro?.selected)).toBe('table-2');
@@ -57,9 +59,8 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   await expect.poll(() => page.evaluate(() => window.__bistro?.heroes?.().length)).toBe(2);
   await zoomAfterDraw(page);
   const tap = async (id: string) => {
-    const point = await page.evaluate(id => window.__bistro!.targetPoint!(id), id);
-    expect(point).not.toBeNull();
-    await page.touchscreen.tap(point!.x, point!.y);
+    const point = await targetPoint(page, id);
+    await page.touchscreen.tap(point.x, point.y);
   };
   const sample = () => page.evaluate(() => {
     const heroes = window.__bistro!.heroes!();
@@ -89,7 +90,6 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   expect(arrived[0]!.cell).toEqual({ x: 1, y: 1 });
   await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
   await expect(page.getByRole('button', { name: 'Герой 2, готовий' })).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(250);
   await tap('table-2');
   await page.waitForFunction(() => {
     const walk = window.__bistro!.heroes!()[1]!.walk;
@@ -101,4 +101,67 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   const screenshot = test.info().outputPath('walking-scene.png');
   await page.screenshot({ path: screenshot });
   await test.info().attach('walking-scene', { path: screenshot, contentType: 'image/png' });
+});
+
+test('overview prompts a switch for the other zone and orders only the active hero', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  const overview = page.getByRole('button', { name: 'Огляд' });
+  const prompt = page.getByRole('status');
+  const tap = async (id: string) => {
+    const point = await targetPoint(page, id);
+    await page.touchscreen.tap(point.x, point.y);
+  };
+  await overview.tap();
+  await cameraSettled(page);
+  const before = await heroes(page);
+  await tap('table-2');
+  await expect(prompt).toContainText('Це зал');
+  expect(await heroes(page)).toEqual(before);
+  await expect(page.getByRole('button', { name: 'Герой 1, готовий' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(overview).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: test.info().outputPath('switch-prompt.png') });
+
+  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await expect(prompt).toHaveCount(0);
+  await overview.tap();
+  await tap('fridge');
+  await expect(prompt).toContainText('Це кухня');
+  expect(await heroes(page)).toEqual(before);
+  await tap('table-2');
+  await expect(prompt).toHaveCount(0);
+  const after = await heroes(page);
+  expect(after[1]!.walk?.targetId).toBe('table-2');
+  expect(after[0]).toEqual(before[0]);
+});
+
+test('the active hero wins a tap over a station drawn across them, at both zooms', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  const fridge = await targetPoint(page, 'fridge');
+  await page.touchscreen.tap(fridge.x, fridge.y);
+  await page.waitForFunction(() => {
+    const { cell, walk } = window.__bistro!.heroes!()[0]!;
+    return !walk && cell.x === 1 && cell.y === 1;
+  });
+  // The fridge stands one row nearer the front than the hero using it, so it is drawn on top.
+  const overlap = () => page.evaluate(() => {
+    const a = window.__bistro!.targetRect!('hero-1')!, b = window.__bistro!.targetRect!('fridge')!;
+    const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right);
+    const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom);
+    return right - left > 10 && bottom - top > 10 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
+  });
+  for (const zoom of ['focus', 'overview']) {
+    if (zoom === 'overview') await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    const point = await overlap();
+    expect(point).not.toBeNull();
+    const station = await targetPoint(page, 'fridge');
+    await page.touchscreen.tap(station.x, station.y);
+    await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
+    await page.touchscreen.tap(point!.x, point!.y);
+    await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('hero-1');
+    // Tapping the active hero returns to focus, like their portrait.
+    await expect(page.getByRole('button', { name: 'Огляд' })).toHaveAttribute('aria-pressed', 'false');
+  }
 });

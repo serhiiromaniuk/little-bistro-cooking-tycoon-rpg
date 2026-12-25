@@ -30,5 +30,6 @@ export function cameraTransition(initial: CameraTransform) {
       return current;
     },
     current: () => current,
+    settled: () => elapsed >= 200,
   };
 }

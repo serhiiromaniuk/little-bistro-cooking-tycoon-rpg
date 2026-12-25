@@ -25,4 +25,22 @@ describe('session walking', () => {
     session.walkTo('fridge');
     expect(session.heroes()[0]!.walk).toBeNull();
   });
+
+  it('asks for a portrait switch instead of ordering across zones in overview, except at the pass', () => {
+    const session = createSession(() => {});
+    session.toggleOverview();
+    session.walkTo('table-2');
+    expect(session.switchPrompt()).toBe('dining');
+    expect(session.heroes().map(({ walk }) => walk)).toEqual([null, null]);
+    expect(session.activeHero()).toBe('hero-1');
+    expect(session.overview()).toBe(true);
+    session.walkTo('pass');
+    expect(session.switchPrompt()).toBeNull();
+    expect(session.heroes().map(({ walk }) => walk?.targetId ?? null)).toEqual(['pass', null]);
+    session.walkTo('table-2');
+    session.pause();
+    expect(session.switchPrompt()).toBeNull();
+    session.walkTo('table-2');
+    expect(session.switchPrompt()).toBeNull();
+  });
 });

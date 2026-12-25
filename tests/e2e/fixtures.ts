@@ -75,8 +75,14 @@ export function heroes(page: Page): Promise<CharacterState[]> {
   return page.evaluate(() => window.__bistro!.heroes!().map(({ id, cell, walk }) => ({ id, cell, walk })));
 }
 
-/** Where to tap a target, once the scene has loaded. */
+/** Waits until the camera stands still, so that a screen point read now is still right when tapped. */
+export async function cameraSettled(page: Page) {
+  await page.waitForFunction(() => window.__bistro?.camera?.().settled);
+}
+
+/** Where to tap a target, once the scene has loaded and the camera stands still. */
 export async function targetPoint(page: Page, id: string) {
+  await cameraSettled(page);
   const find = () => page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id);
   await expect.poll(find).not.toBeNull();
   return (await find())!;
@@ -85,19 +91,35 @@ export async function targetPoint(page: Page, id: string) {
 /** Ticks until an unfinished walk arrives: 3 per cell, less those spent on the current step. */
 export const ticksLeft = (walk: NonNullable<CharacterState['walk']>) => walk.path.length * 3 - walk.stepTicks;
 
-/** Watches hero-1 from inside the page, from now until it has no walk. */
-export function watchArrival(page: Page) {
-  return page.evaluate(() => new Promise<{ lastWalking: number; arrived: number; cell: { x: number; y: number } }>((resolve) => {
+/**
+ * Overview with hero-2 active and waiting at the cash desk, from where the pass is 7 cells away
+ * inside hero-2's own zone: the longest walk an overview tap can order.
+ */
+export async function prepareDiningWalk(page: Page) {
+  await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  const cashDesk = await targetPoint(page, 'cash-desk');
+  await page.touchscreen.tap(cashDesk.x, cashDesk.y);
+  await page.waitForFunction(() => {
+    const { cell, walk } = window.__bistro!.heroes!()[1]!;
+    return !walk && cell.x === 10 && cell.y === 5;
+  });
+  return { cashDesk: await targetPoint(page, 'cash-desk'), pass: await targetPoint(page, 'pass') };
+}
+
+/** Watches a hero from inside the page, from now until there is no walk. */
+export function watchArrival(page: Page, index = 0) {
+  return page.evaluate((index) => new Promise<{ lastWalking: number; arrived: number; cell: { x: number; y: number } }>((resolve) => {
     let lastWalking = -1;
     const look = () => {
       const { tick } = window.__bistro!.session!();
-      const { walk, cell } = window.__bistro!.heroes!()[0]!;
+      const { walk, cell } = window.__bistro!.heroes!()[index]!;
       if (!walk) return resolve({ lastWalking, arrived: tick, cell });
       lastWalking = tick;
       requestAnimationFrame(look);
     };
     look();
-  }));
+  }), index);
 }
 
 export { expect };

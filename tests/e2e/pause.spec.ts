@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, heroes, setHidden, startNewGame, targetPoint, test, ticksLeft, watchArrival } from './fixtures';
+import { expect, heroes, prepareDiningWalk, setHidden, startNewGame, test, ticksLeft, watchArrival } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -71,30 +71,27 @@ for (const renderer of ['webgl', 'canvas'] as const) {
 for (const fps of [60, 30]) {
   test(`${fps} FPS cap: «Пауза» freezes a moving hero, which then walks only the remaining ticks`, async ({ page }) => {
     await play(page, `?renderer=canvas&fps=${fps}`);
-    await page.getByRole('button', { name: 'Огляд' }).tap();
-    await page.waitForTimeout(250);
-    const cashDesk = await targetPoint(page, 'cash-desk');
-    const fridge = await targetPoint(page, 'fridge');
-    await page.touchscreen.tap(cashDesk.x, cashDesk.y);
+    const { cashDesk, pass } = await prepareDiningWalk(page);
+    await page.touchscreen.tap(pass.x, pass.y);
     // Pause in the middle of a step, in the same task that sees it.
     await page.waitForFunction(() => {
-      const walk = window.__bistro!.heroes!()[0]!.walk;
-      if (!walk || walk.path.length > 8 || walk.stepTicks !== 1) return false;
+      const walk = window.__bistro!.heroes!()[1]!.walk;
+      if (!walk || walk.path.length > 5 || walk.stepTicks !== 1) return false;
       document.querySelector<HTMLButtonElement>('.hud-top button')!.click();
       return true;
     });
     await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
     const walking = await heroes(page);
-    const walk = walking[0]!.walk!;
-    expect(walk).toMatchObject({ targetId: 'cash-desk', stepTicks: 1 });
-    expect(walking[0]!.cell).not.toEqual({ x: 2, y: 3 });
+    const walk = walking[1]!.walk!;
+    expect(walk).toMatchObject({ targetId: 'pass', stepTicks: 1 });
+    expect(walking[1]!.cell).not.toEqual({ x: 10, y: 5 });
     // A tap that would redirect the walk does nothing.
-    await page.touchscreen.tap(fridge.x, fridge.y);
+    await page.touchscreen.tap(cashDesk.x, cashDesk.y);
     const frozen = await expectFrozen(page);
     expect(await heroes(page)).toEqual(walking);
     await test.info().attach(`paused-walk-${fps}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-    const arrival = watchArrival(page);
+    const arrival = watchArrival(page, 1);
     const resumedAt = Date.now();
     await resumeButton(page).tap();
     const { lastWalking, arrived, cell } = await arrival;

@@ -1,4 +1,4 @@
-import { expect, heroes, savedSlots, setHidden, startNewGame, targetPoint, test, ticksLeft, watchArrival } from './fixtures';
+import { expect, heroes, prepareDiningWalk, savedSlots, setHidden, startNewGame, test, ticksLeft, watchArrival } from './fixtures';
 
 test('20 leave and re-entry cycles keep one game and bounded scene resources', async ({ page }) => {
   test.setTimeout(120_000);
@@ -61,16 +61,14 @@ for (const fps of [60, 30]) {
   test(`${fps} FPS cap: hiding the page mid-walk commits the walk, and a reload finishes it`, async ({ page }) => {
     await page.goto(`/?renderer=canvas&fps=${fps}`);
     await page.getByRole('button', { name: 'Грати' }).tap();
-    await page.getByRole('button', { name: 'Огляд' }).tap();
-    await page.waitForTimeout(250);
-    const cashDesk = await targetPoint(page, 'cash-desk');
-    await page.touchscreen.tap(cashDesk.x, cashDesk.y);
-    await page.waitForFunction(() => (window.__bistro!.heroes!()[0]!.walk?.path.length ?? 10) < 10);
+    const { pass } = await prepareDiningWalk(page);
+    await page.touchscreen.tap(pass.x, pass.y);
+    await page.waitForFunction(() => (window.__bistro!.heroes!()[1]!.walk?.path.length ?? 7) < 7);
     await setHidden(page, true);
     const tick = await page.evaluate(() => window.__bistro!.session!().tick);
     const hidden = await heroes(page);
-    const walk = hidden[0]!.walk!;
-    expect(walk.targetId).toBe('cash-desk');
+    const walk = hidden[1]!.walk!;
+    expect(walk.targetId).toBe('pass');
     await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(tick);
     expect((await savedSlots(page)).primary!.state.characters).toEqual(hidden);
 
@@ -80,7 +78,7 @@ for (const fps of [60, 30]) {
     expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ tick, paused: true, reasons: ['restored'] });
     expect(await heroes(page)).toEqual(hidden);
 
-    const arrival = watchArrival(page);
+    const arrival = watchArrival(page, 1);
     await page.getByRole('button', { name: 'Продовжити' }).tap();
     const { lastWalking, arrived, cell } = await arrival;
     expect(lastWalking).toBeLessThan(tick + ticksLeft(walk));

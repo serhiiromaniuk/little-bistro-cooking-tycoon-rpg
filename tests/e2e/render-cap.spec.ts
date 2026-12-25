@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, startNewGame, targetPoint, test } from './fixtures';
+import { expect, prepareDiningWalk, startNewGame, targetPoint, test } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -60,17 +60,14 @@ async function measure(page: Page) {
   return { draws, callbacks, distance: path / straight.reduce((sum, step) => sum + step.ms / 1000, 0) };
 }
 
-/** Rates and hero-1's speed in cells per second, read from its sprite while it walks to the cash desk. */
-async function measureWalk(page: Page) {
-  await page.getByRole('button', { name: 'Огляд' }).tap();
-  await page.waitForTimeout(250);
-  const cashDesk = await targetPoint(page, 'cash-desk');
-  await page.touchscreen.tap(cashDesk.x, cashDesk.y);
-  await page.waitForFunction(() => window.__bistro!.heroes!()[0]!.walk);
-  return page.evaluate(() => new Promise<{ draws: number; callbacks: number; speed: number; seconds: number }>((resolve) => {
+/** One walk of hero-2 to a tapped point, with rates and speed read from the drawn sprite. */
+async function measureLeg(page: Page, point: { x: number; y: number }) {
+  await page.touchscreen.tap(point.x, point.y);
+  await page.waitForFunction(() => window.__bistro!.heroes!()[1]!.walk);
+  const leg = await page.evaluate(() => new Promise<{ draws: number; callbacks: number; cells: number; seconds: number }>((resolve) => {
     const sample = () => {
-      const { walk } = window.__bistro!.heroes!()[0]!;
-      const sprite = window.__bistro!.spritePosition!('hero-1')!;
+      const { walk } = window.__bistro!.heroes!()[1]!;
+      const sprite = window.__bistro!.spritePosition!('hero-2')!;
       // Undo the projection of the scene to get the drawn feet in cells.
       const across = (sprite.x - 400) / 32, down = (sprite.y - 105) / 16;
       const next = walk?.path[0];
@@ -84,10 +81,20 @@ async function measureWalk(page: Page) {
       // Stop within the last cell, while the hero is still surely moving.
       if (now.left >= 1) { last = now; return; }
       clearInterval(timer);
-      const seconds = (last.time - first.time) / 1000;
-      resolve({ draws: (last.draws - first.draws) / seconds, callbacks: (last.callbacks - first.callbacks) / seconds, speed: (first.left - last.left) / seconds, seconds });
+      resolve({ draws: last.draws - first.draws, callbacks: last.callbacks - first.callbacks, cells: first.left - last.left, seconds: (last.time - first.time) / 1000 });
     }, 50);
   }));
+  await page.waitForFunction(() => !window.__bistro!.heroes!()[1]!.walk);
+  return leg;
+}
+
+/** Rates and walking speed in cells per second over two walks: to the pass and back. */
+async function measureWalk(page: Page) {
+  const { cashDesk, pass } = await prepareDiningWalk(page);
+  const legs = [await measureLeg(page, pass), await measureLeg(page, cashDesk)];
+  const sum = (key: keyof typeof legs[number]) => legs[0]![key] + legs[1]![key];
+  const seconds = sum('seconds');
+  return { draws: sum('draws') / seconds, callbacks: sum('callbacks') / seconds, speed: sum('cells') / seconds, seconds };
 }
 
 for (const hz of [120, 60]) {
@@ -141,9 +148,9 @@ test.describe('on a DPR 3 screen', () => {
         expect(await page.evaluate(() => devicePixelRatio)).toBe(3);
         const canvas = page.locator('canvas');
         expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([width, height]);
+        await page.getByRole('button', { name: 'Герой 2, готовий' }).tap();
         await page.getByRole('button', { name: 'Огляд' }).tap();
-        await page.waitForTimeout(250);
-        const point = (await page.evaluate(() => window.__bistro!.targetPoint!('table-2')))!;
+        const point = await targetPoint(page, 'table-2');
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('table-2');
         points.push(point);

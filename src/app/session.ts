@@ -1,3 +1,4 @@
+import { startLayout, type ZoneId } from '../content/layout';
 import { ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
@@ -25,6 +26,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const listeners = new Set<() => void>();
   let announced = isPaused(pause);
   let announcedFailure = false;
+  // The zone of the last overview tap that needs another hero; a hint only, never saved.
+  let foreignZone: ZoneId | null = null;
   const pauseListeners = new Set<(reason: PauseReason) => void>();
   const known = new Set<PauseReason>(pause.reasons);
   /**
@@ -39,12 +42,18 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (isPaused(pause) !== announced || failed !== announcedFailure) {
       announced = isPaused(pause);
       announcedFailure = failed;
+      if (isPaused(pause)) foreignZone = null;
       for (const listener of listeners) listener();
     }
     for (const reason of added) {
       checkpoints?.pause();
       for (const listener of pauseListeners) listener(reason);
     }
+  };
+  const setPrompt = (zone: ZoneId | null) => {
+    if (zone === foreignZone) return;
+    foreignZone = zone;
+    for (const listener of listeners) listener();
   };
   // Freezes the game. The checkpoint for this new reason queues the frozen state for the retry.
   const saveFailed = () => {
@@ -68,12 +77,21 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   return {
     activeHero: () => state.activeCharacterId,
-    selectHero: (characterId: string) => send({ type: 'SELECT_CHARACTER', characterId }),
-    toggleOverview: () => send({ type: 'TOGGLE_OVERVIEW' }),
+    selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
+    toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
     framing: () => state.view === 'overview' ? 'overview' as const : focusedZone(state),
-    walkTo: (targetId: string) => send({ type: 'WALK', characterId: state.activeCharacterId, targetId }),
+    /** Orders the active hero. In overview a target in the other zone only asks for a portrait switch. */
+    walkTo(targetId: string) {
+      if (left || isPaused(pause)) return;
+      const zone = startLayout.entries.find((entry) => entry.id === targetId)?.zone;
+      // The pass stands on the border and is used from both sides.
+      const foreign = state.view === 'overview' && targetId !== 'pass' && zone !== undefined && zone !== focusedZone(state);
+      setPrompt(foreign ? zone : null);
+      if (!foreign) send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
+    },
+    switchPrompt: () => foreignZone,
     heroes: () => state.characters.map(({ id, cell, walk }) => {
       const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
       const next = walk?.path[0] ?? cell;

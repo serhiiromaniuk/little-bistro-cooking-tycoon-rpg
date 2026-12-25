@@ -59,6 +59,7 @@ export class BistroScene extends Phaser.Scene {
     this.outline = this.add.graphics().setDepth(100000);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.session.paused()) return;
+      // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const target = this.hit(p.x, p.y);
       this.select(target);
@@ -89,9 +90,11 @@ export class BistroScene extends Phaser.Scene {
         return { left: from.x, top: from.y, right: to.x, bottom: to.y };
       };
       window.__bistro.overlap = () => {
-        for (let y = 100; y < 500; y += 2) for (let x = 100; x < 850; x += 2) {
+        for (let y = 60; y < 500; y += 2) for (let x = 100; x < 850; x += 2) {
           const hits = this.hits(x, y);
-          if (hits[0]?.id === 'cutting-board' && hits.some(t => t.id === 'fridge') && [[-5, -5], [5, 5]].every(([dx, dy]) => { const nearby = this.hits(x + dx, y + dy); return nearby[0]?.id === 'cutting-board' && nearby.some(t => t.id === 'fridge'); })) return { ...this.screenPoint(x, y), front: hits[0].id, behind: hits[1].id };
+          if (![[0, 0], [-5, -5], [5, 5]].every(([dx, dy]) => this.hit(x + dx, y + dy)?.id === 'cutting-board' && this.hits(x + dx, y + dy).some(t => t.id === 'fridge'))) continue;
+          const point = this.screenPoint(x, y);
+          if (document.elementFromPoint(point.x, point.y) === this.game.canvas) return { ...point, front: hits[0].id, behind: hits[1].id };
         }
         return null;
       };
@@ -100,7 +103,10 @@ export class BistroScene extends Phaser.Scene {
         const actor = this.actors.find(item => item.id === id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
-      window.__bistro.camera = () => ({ ...this.cameraMotion.current(), framing: this.framing });
+      // Screen points are right only once the current transform has been drawn.
+      let drawn: unknown;
+      this.events.on('render', () => { drawn = this.cameraMotion.current(); });
+      window.__bistro.camera = () => ({ ...this.cameraMotion.current(), framing: this.framing, settled: drawn === this.cameraMotion.current() && this.cameraMotion.settled() && this.desiredFraming() === this.framing });
       window.__bistro.setCamera = (zoom, x, y) => { this.cameraMotion.retarget({ zoom, x: x + this.scale.width / 2, y: y + this.scale.height / 2 }, true); this.applyCamera(); };
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
@@ -154,7 +160,12 @@ export class BistroScene extends Phaser.Scene {
   private hits(x: number, y: number) {
     return this.targets.filter(t => { const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
   }
-  private hit(x: number, y: number) { return this.hits(x, y)[0]; }
+  /** The frontmost target, except that the active hero wins over any station drawn across them. */
+  private hit(x: number, y: number) {
+    const hits = this.hits(x, y);
+    if (hits[0]?.id.startsWith('hero-')) return hits[0];
+    return hits.find(t => t.id === this.session.activeHero()) ?? hits[0];
+  }
   private screenPoint(x: number, y: number) {
     const camera = this.cameras.main;
     // Invert the camera's screen-to-world affine transform, including rotation and zoom.
