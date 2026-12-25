@@ -39,7 +39,7 @@
 Відразу доступний статичний preview за стабільним HTTPS origin.
 
 - **Demo URL.** Внутрішні демо можуть бути окремими preview URL, але для тестування довготривалих сейвів потрібен стабільний origin та шлях.
-- **Інфраструктура.** Не створювати CI/CD-платформу для гри: простий репозиторій, build, CI перевірки, static deploy.
+- **Інфраструктура.** Не створювати CI/CD-платформу для гри: простий репозиторій, build, локальний `npm run check`, static deploy; без CI.
 - **Поза scope.** Ніякої розробки бекенду, auth, API, контейнерної оркестрації, телеметрії або централізованого сховища сейвів.
 
 ## 2. Agent workflow та контроль інтеграції
@@ -180,7 +180,7 @@
 
 Релізний checklist:
 
-- CI: typecheck, content validation, unit/integration, E2E Chromium + WebKit, production build — усе зелене; flaky критичні тести не ігнорувати.
+- Локально: `npm run check` і короткий browser smoke — усе зелене; flaky критичні тести не ігнорувати.
 - На iPhone 14 Plus: Safari tab і Home Screen (якщо використовується) — запуск, landscape, touch, дзвінок/lock/blur, audio resume, offline, повний день, аварійне відновлення. На Pixel 10 Pro: Chrome tab і fullscreen / PWA — ті самі сценарії. Записати точні OS/browser.
 - Thermal/performance протокол на обох девайсах: стандартний день, stress fixture, 30 хв; battery saver контроль; результати проти базового бюджету, без заяви про «нульове тепло» за будь-яких умов.
 - Save migration з останнього підтримуваного релізу та реальних fixtures; повторні reload і випадкові kill; ніяких подвійних транзакцій; offline і clean update без змішування asset версій.

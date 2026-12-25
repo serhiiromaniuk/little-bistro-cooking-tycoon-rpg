@@ -3,7 +3,8 @@
 # The first open slice in PROGRESS.md picks the tier; with no open slice a planner
 # reviews finished work and plans more.
 # 50/50 rule: each finished turn is recorded in git notes (refs/notes/loop), and the next
-# one goes to the agent with fewer in total, then fewer in that tier. A failed or limited agent keeps its turn.
+# one goes to the agent with fewer in total, then fewer in that tier. A failed agent retries.
+# While one agent is at its usage limit the other takes over; the count evens out afterwards.
 #
 #   loop/run.sh                 10 turns, automatic permission review
 #   loop/run.sh 40              40 turns
@@ -31,6 +32,7 @@ split() {
   local t
   echo ">> finished turns, claude/codex: $(count ' claude$')/$(count ' codex$')$(for t in plan hard worker simple; do printf ', %s %s/%s' "$t" "$(count "^$t claude$")" "$(count "^$t codex$")"; done)"
 }
+other() { [[ $1 == claude ]] && echo codex || echo claude; }
 next_agent() { # next_agent <tier>: fewer finished turns in total, then fewer in the tier
   local d=$(($(count ' claude$') - $(count ' codex$')))
   ((d == 0)) && d=$(($(count "^$1 claude$") - $(count "^$1 codex$")))
@@ -80,15 +82,12 @@ run_agent() { # run_agent <agent> <tier> <prompt file> <log> <final message file
   fi
 }
 
-check() { # the project's own gates, each used once its npm script exists
-  local s
-  : >"$1"
-  for s in check test:e2e; do
-    [[ -f package.json ]] && jq -e --arg s "$s" '.scripts[$s]' package.json >/dev/null || continue
-    LOOP_TURN=$$ timeout --foreground -k 30 20m npm run "$s" >>"$1" 2>&1 9>&- || { failed="npm run $s"; return 1; }
-  done
+check() { # the project's own gate; planners run the browser tests
+  [[ -f package.json ]] && jq -e .scripts.check package.json >/dev/null || return 0
+  LOOP_TURN=$$ timeout --foreground -k 30 20m npm run check >"$1" 2>&1 9>&-
 }
 
+declare -A limited=([claude]=0 [codex]=0) # when to try an agent again after a usage limit
 fails=0 waits=0
 for ((i = 1; i <= turns; i++)); do
   before_boxes="$(boxes)" || { echo ">> no checkboxes in loop/PROGRESS.md" >&2; exit 1; }
@@ -101,6 +100,7 @@ for ((i = 1; i <= turns; i++)); do
     echo ">> all tickets done"; exit 0
   fi
   agent="$(next_agent "$tier")"
+  ((limited[$agent] > EPOCHSECONDS)) && agent="$(other "$agent")"
 
   base="loop/logs/$(date +%Y%m%d-%H%M%S)-$tier-$agent"
   before="$(git rev-parse HEAD)"
@@ -110,7 +110,7 @@ for ((i = 1; i <= turns; i++)); do
   # Claude Code adds its own co-author line; Codex has to be told.
   [[ $agent == codex ]] && printf '\n## Commit trailer\n\nEnd every commit message with a blank line and exactly this one co-author line:\n\nCo-Authored-By: Codex %s <noreply@openai.com>\n' "${model[$tier-codex]}" >>"$base.prompt"
   : >"$base.final"
-  why="" failed=""
+  why=""
   run_agent "$agent" "$tier" "$base.prompt" "$base.log" "$base.final"
   rc=$?
   sweep
@@ -122,7 +122,7 @@ for ((i = 1; i <= turns; i++)); do
   elif [[ $marker == *CONTINUE* && $(git rev-parse HEAD) == "$before" ]]; then why="no commit"
   elif [[ $marker == *CONTINUE* && $(boxes) == "$before_boxes" ]]; then why="no checkbox changed in loop/PROGRESS.md"
   elif [[ -n $(git status --porcelain) ]]; then why="uncommitted files left behind"
-  elif ! check "$base.check"; then why="$failed failed (see $base.check)"
+  elif ! check "$base.check"; then why="npm run check failed (see $base.check)"
   fi
 
   if [[ -z $why ]]; then
@@ -135,10 +135,15 @@ for ((i = 1; i <= turns; i++)); do
 
   echo ">> turn failed: $why" >&2
   if ((rc)) && tail -n 5 "$base.log" "$base.final" | grep -qiE 'usage limit|rate limit|hit your .*limit|too many requests|overloaded'; then
-    # A limit costs no turn. Wait for this agent: the other one taking over would break 50/50.
-    ((i--, ++waits >= 12)) && { echo ">> $agent still limited, giving up" >&2; exit 1; }
-    echo ">> $agent is limited, waiting ${LIMIT_WAIT:-1800}s"
-    sleep "${LIMIT_WAIT:-1800}"
+    # A limit costs no turn. The other agent takes over; wait only when both are limited.
+    ((i--, waits++))
+    limited[$agent]=$((EPOCHSECONDS + ${LIMIT_WAIT:-1800}))
+    if ((waits % 2 == 0)); then
+      ((waits >= 24)) && { echo ">> both agents still limited, giving up" >&2; exit 1; }
+      echo ">> both agents limited, waiting ${LIMIT_WAIT:-1800}s"
+      sleep "${LIMIT_WAIT:-1800}"
+      limited=([claude]=0 [codex]=0)
+    fi
   elif ((++fails >= 2)); then
     echo ">> 2 failed turns in a row, handing over to the controller" >&2
     exit 1

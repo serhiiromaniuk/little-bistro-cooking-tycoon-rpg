@@ -21,7 +21,7 @@ case "$(cat "$T/mode-$me")" in
       sed -i '0,/- \[ \] \[/s//- [x] [/' $p
     fi
     commit ;;
-  server) setsid sleep 300 >/dev/null 2>&1 & echo $! >"$T/server"; echo '<<LOOP:BLOCKED>>' >"$final" ;;
+  server) setsid /usr/bin/sleep 300 >/dev/null 2>&1 & echo $! >"$T/server"; echo '<<LOOP:BLOCKED>>' >"$final" ;;
   same) commit ;;
   blocked) echo '<<LOOP:BLOCKED>>' >"$final" ;;
   idle) echo '<<LOOP:CONTINUE>>' >"$final" ;;
@@ -30,7 +30,8 @@ case "$(cat "$T/mode-$me")" in
 esac
 F
 chmod +x "$tmp/bin/claude"; cp "$tmp/bin/claude" "$tmp/bin/codex"
-export PATH="$tmp/bin:$PATH" T="$tmp" LIMIT_WAIT=0
+export PATH="$tmp/bin:$PATH" T="$tmp"
+printf '#!/bin/sh\n' >"$tmp/bin/sleep"; chmod +x "$tmp/bin/sleep" # waits return at once
 cd "$tmp/repo"
 git init -q -b main; git config user.name t; git config user.email t@example.invalid
 echo loop/logs/ >.gitignore
@@ -74,8 +75,10 @@ t "a turn without a commit fails, same agent retries" 1 "$W $W" ok idle 5
 t "a commit without progress fails" 1 "$W $W" ok same 5
 t "a dirty tree fails" 1 "$W $W" ok dirty 5
 history; slices worker worker
-t "a limited agent keeps its turn" 1 "$(printf 'sonnet %.0s' {1..12} | xargs)" limit ok 2
-for s in check test:e2e; do
-  echo "{\"scripts\":{\"$s\":\"false\"}}" >package.json; slices worker worker worker
-  t "a red $s fails" 1 "sonnet sonnet" ok ok 5
-done
+t "a limited agent is replaced" 0 "sonnet $W $W" limit ok 2
+slices worker worker
+t "a limited agent catches up afterwards" 0 "sonnet sonnet" ok ok 2
+history; slices worker
+t "both limited gives up" 1 "$(printf "sonnet $W %.0s" {1..12} | xargs)" limit limit 2
+echo '{"scripts":{"check":"false"}}' >package.json; slices worker worker worker
+t "a red check fails" 1 "sonnet sonnet" ok ok 5

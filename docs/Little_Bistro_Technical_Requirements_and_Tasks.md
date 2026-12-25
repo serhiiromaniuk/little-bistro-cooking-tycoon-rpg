@@ -46,7 +46,7 @@ Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в 
 - **Порівняння.** Не припускати, що v4 або Canvas автоматично економніші. У R0 порівняти WebGL і Canvas однаковим fixture; pin перевірену версію.
 - **Сумісність.** Не використовувати v4-only shaders, lighting, 3D чи filters, щоб залишити 2D fallback простим.
 - **Вибір.** Зафіксувати renderer mode після фізичних вимірів; в build залишити підтриманий варіант fallback лише якщо він справді проходить функціональні тести.
-- **Залежності** версіонувати lockfile; `npm ci` в CI.
+- **Залежності** версіонувати lockfile.
 - **Sizing.** Не копіювати налаштування `resolution` із Phaser 3 у Phaser 4: у v4 інша модель sizing [S04].
 - **Документація.** Агенти читають документацію pinned версії; optional vendor skills у package `node_modules/phaser/skills`, не встановлювати необмежений набір зовнішніх агентних правил.
 
@@ -438,12 +438,12 @@ Playwright emulation задає viewport, UA, touch; WebKit build не є спр
 - **Device farm.** Не ставити Appium/device farm як обов'язкову залежність: ручний hardware run з evidence достатній, автоматизація якщо доступна й окупається.
 - **Coverage.** Не робити відсоток coverage головним KPI; всі P0 paths мають tests, які справді перевіряють результат.
 
-### 7.2 Commands / CI / fixtures
+### 7.2 Commands / fixtures
 
 Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2.
 
 - **README.** Exact commands можуть змінюватись, README обов'язково оновити.
-- **CI**: `npm ci`, `npm run check`, Playwright install pinned browsers, `npm run test:e2e`; у PR невеликі smoke cases, extended tests перед milestones.
+- **Без CI.** Під час роботи — лише тести зміненого коду; `npm run check` один раз наприкінці ходу. `npm run test:e2e` — один раз за хід планувальника, не для кожної задачі.
 - **Production build.** Vite preview production build для E2E, не тільки dev/HMR.
 - **Fixtures.** Test fixtures: empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day2/5, stress 20 NPC, late-game skill graph. Stable seeds і deterministic clock.
 - **Harness build.** Окрема збірка `build:harness` (production-режим Vite плюс compile-time прапорець) містить test hooks, вибір профілю та dev панель; її використовують E2E і прогони на телефонах. Звичайна збірка цього коду не містить, її перевіряє smoke test.
@@ -567,7 +567,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
-| T30 P0 | T01 | Test harness/fixtures, CI scripts, Playwright smoke, regressions per ticket | Runs on production-like preview; actual pointer actions; no fake PASS; continuous |
+| T30 P0 | T01 | Test harness/fixtures, Playwright smoke | Runs on production-like preview; actual pointer actions; no fake PASS; continuous |
 | T31 P0 | T02,T03 | Hardware test harness, device manual scripts, perf/thermal log template | §6 evidence; runnable on iPhone Safari and Pixel Chrome; no device available = BLOCKED |
 | T32 P0 | T06,T09,T11,T30,T31 | Lifecycle/save stress suite | Q02–Q06/Q11–Q14/Q20/Q21/Q27; regression after each relevant change |
 | T33 P1 | T15,T16,T18,T22,T30 | Headless 30/100-day simulations, strategy scenarios, data/invariant validation | Q19/Q26/Q29; deterministic seeds; summarize economy, no deadlock, no inflated XP |
