@@ -68,6 +68,11 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     rect(17, 30, 14, 18, '#f6ecdc'); oval(24, 15, 11, 11, '#50372f'); face(24, 18, 8);
     oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
   });
+  frame('assistant', 1844, () => {
+    legs('#454a54'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#d3905d');
+    rect(17, 30, 14, 18, '#f5edda'); oval(24, 14, 11, 11, '#593d30'); face(24, 18, 8);
+    oval(24, 9, 11, 3, '#e9ded0'); oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
+  });
   frame('helper', 1700, () => {
     legs('#27384f'); shape([[13, 27], [35, 27], [39, 44], [9, 44]], '#4f6d8f');
     rect(16, 30, 16, 19, '#e8e4d6'); rect(18, 26, 3, 5, '#e8e4d6'); rect(27, 26, 3, 5, '#e8e4d6');

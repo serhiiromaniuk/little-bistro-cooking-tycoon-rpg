@@ -53,7 +53,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Add a shared, race-safe order action without greeting for the waiter and electronic queue.
   - [x] [worker] Hire a waiter to take orders (TR §3.3 «T26 staff»).
   - [x] [worker] Let the waiter carry plated food from the pass to guests (TR §3.3 «T26 staff»).
-  - [ ] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff»): wage, look, errands, washing and keeping a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins. Test reserved stock, a full container and reload mid-errand.
+  - [x] [worker] Hire a kitchen assistant (TR §3.3 «T26 staff») with wage, look and washing errands.
+  - [ ] [worker] Let the kitchen assistant keep a dish and count chosen at night cut in containers, using assistantPrepCount and rechecking reservations when work begins. Test reserved stock, a full container and reload mid-errand.
   - [ ] [worker] Run a 30-day headless simulation with all four workers, checking every invariant and printing wages and result.
   - [ ] [worker] (free) Measure what the bots do not use yet: give tests/unit/simulation.ts strategies that buy the Italian book and that buy the containers, and compare them with the family run over 30 days on two seeds: payback day, waste, orders lost. If the book or the containers never pay back in 30 days, tune their price or the dishes' prices in src/content, and update the table in GDD §15. Done when: the runs keep all invariants, are part of simulation.test.ts without making it more than half as slow again, and GDD §15 has the numbers.
 - [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms»)
@@ -92,6 +93,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Софія delivers wanted food and returns unclaimed dishes to the pass.
-- T26 still needs the assistant, four-worker simulation and D12.
+- Оля washes on the kitchen shift; her preparation assignment is the next slice.
+- Browser access was unavailable; an offline rendering of her sprite was inspected.
 - Owner: phone checks, hosting, sound. WebGL remains provisional.
