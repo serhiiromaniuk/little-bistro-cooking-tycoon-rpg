@@ -3,7 +3,7 @@ import { step } from '../../src/core/clock.ts';
 import { dispatch, type Command } from '../../src/core/commands.ts';
 import { addPauseReason, clearPauseReason, createPauseController } from '../../src/core/pause.ts';
 import { drawInt } from '../../src/core/rng.ts';
-import { createGameState } from '../../src/core/state.ts';
+import { createGameState, focusedZone } from '../../src/core/state.ts';
 
 describe('command dispatch', () => {
   it('replays every result and final state through pause, rejection and resume', () => {
@@ -72,5 +72,85 @@ describe('command dispatch', () => {
     expect(dispatch(state, pause, { type: 'RESUME' }).accepted).toBe(false);
     clearPauseReason(pause, 'blur');
     expect(dispatch(state, pause, { type: 'RESUME' }).accepted).toBe(true);
+  });
+});
+
+describe('view choice', () => {
+  function walking() {
+    const state = createGameState(0);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
+    step(state, pause);
+    return { state, pause };
+  }
+
+  it('toggles overview without changing the actor or walks', () => {
+    const { state, pause } = walking();
+    const before = structuredClone(state);
+
+    expect(dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' })).toEqual({
+      accepted: true, changed: true, events: [{ type: 'VIEW_CHANGED', view: 'overview' }],
+    });
+    expect(state).toEqual({ ...before, view: 'overview' });
+    expect(dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' })).toEqual({
+      accepted: true, changed: true, events: [{ type: 'VIEW_CHANGED', view: 'focus' }],
+    });
+    expect(state).toEqual(before);
+  });
+
+  it.each([
+    { characterId: 'hero-1', events: [{ type: 'VIEW_CHANGED', view: 'focus' }] },
+    { characterId: 'hero-2', events: [{ type: 'CHARACTER_SELECTED', characterId: 'hero-2' }, { type: 'VIEW_CHANGED', view: 'focus' }] },
+  ])('returns to focus on a tap on the $characterId portrait and keeps the walks', ({ characterId, events }) => {
+    const { state, pause } = walking();
+    dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' });
+    const characters = structuredClone(state.characters);
+
+    expect(dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId })).toEqual({ accepted: true, changed: true, events });
+    expect(state).toMatchObject({ view: 'focus', activeCharacterId: characterId });
+    expect(state.characters).toEqual(characters);
+  });
+
+  it('keeps overview when an unknown portrait is asked for', () => {
+    const { state, pause } = walking();
+    dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' });
+
+    expect(dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'missing' }).accepted).toBe(false);
+    expect(state.view).toBe('overview');
+  });
+
+  it.each<Command>([
+    { type: 'TOGGLE_OVERVIEW' },
+    { type: 'SELECT_CHARACTER', characterId: 'hero-1' },
+    { type: 'SELECT_CHARACTER', characterId: 'hero-2' },
+  ])('rejects paused $type $characterId', (command) => {
+    const { state, pause } = walking();
+    dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' });
+    dispatch(state, pause, { type: 'PAUSE' });
+    const before = structuredClone(state);
+
+    expect(dispatch(state, pause, command)).toEqual({ accepted: false, reason: 'paused', changed: false, events: [] });
+    expect(state).toEqual(before);
+  });
+
+  it('focuses the zone of the last cell the active hero reached, not of the destination', () => {
+    const state = createGameState(0);
+    const pause = createPauseController();
+    expect(focusedZone(state)).toBe('kitchen');
+    dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-2' });
+    expect(focusedZone(state)).toBe('dining');
+
+    // A walk from the kitchen to a table crosses the zone border.
+    dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-1' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'table-1' });
+    const zones: string[] = [];
+    while (state.characters[0]!.walk) {
+      step(state, pause);
+      expect(focusedZone(state)).toBe(state.characters[0]!.cell.x < 6 ? 'kitchen' : 'dining');
+      zones.push(focusedZone(state));
+    }
+    expect(zones[0]).toBe('kitchen');
+    expect(zones.at(-1)).toBe('dining');
   });
 });

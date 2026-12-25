@@ -53,6 +53,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const [note, setNote] = useState(false);
   const paused = useSyncExternalStore(session.subscribe, session.paused);
   const activeHero = useSyncExternalStore(session.subscribe, session.activeHero);
+  const overview = useSyncExternalStore(session.subscribe, session.overview);
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   // The game never waits for this: the note appears only if the browser says no.
   useEffect(() => {
@@ -109,7 +110,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

@@ -7,6 +7,7 @@ import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot, type SaveEnvelope } from '../../src/platform/snapshot';
 
 import v1Save from '../fixtures/save-v1.json';
+import v2Save from '../fixtures/save-v2.json';
 
 const savedAt = '2026-12-25T10:00:00.000Z';
 
@@ -44,10 +45,10 @@ function accepted(data: unknown): SaveEnvelope {
   return result.snapshot;
 }
 
-describe('save envelope v2', () => {
+describe('save envelope v3', () => {
   it('carries the versions, revision, UI date and state', () => {
     expect(createSnapshot(playedState(), 3, savedAt)).toStrictEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       contentVersion: 1,
       saveRevision: 3,
       savedAt,
@@ -143,6 +144,7 @@ describe('rejected saves', () => {
     ['phaseStartTick', [251, ...count]],
     ['phase', ['lunch', 'toString', '__proto__', 0, null]],
     ['activeCharacterId', ['hero-3', '', 1, null]],
+    ['view', ['kitchen', 'Focus', '', 0, true, null, { x: 0, y: 0, zoom: 1 }]],
     ['characters', [
       null,
       {},
@@ -169,13 +171,13 @@ describe('rejected saves', () => {
     for (const value of [null, [], 'state']) expectRejected((data) => { data.state = value; });
   });
 
-  it.each([['schemaVersion', 3], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
+  it.each([['schemaVersion', 4], ['contentVersion', 2]] as const)('tells an unsupported %s from a corrupt one', (field, newer) => {
     expectRejected((data) => { data[field] = newer; }, 'unsupported-version');
     for (const value of [0, -1, 1.5, '1', null]) expectRejected((data) => { data[field] = value; });
   });
 
   it('reports a newer schema even when its fields differ', () => {
-    expect(readSnapshot({ schemaVersion: 3, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
+    expect(readSnapshot({ schemaVersion: 4, world: {} })).toEqual({ ok: false, reason: 'unsupported-version' });
   });
 });
 
@@ -246,6 +248,45 @@ describe('saved walks', () => {
   });
 });
 
+describe('view choice', () => {
+  it('round trips overview with both walks and the selected hero, and no camera coordinates', () => {
+    const state = createGameState(1);
+    const pause = createPauseController();
+    dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-2' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
+    dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
+    step(state, pause);
+    dispatch(state, pause, { type: 'TOGGLE_OVERVIEW' });
+
+    const data = JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
+    const restored = accepted(data).state;
+
+    expect(data.schemaVersion).toBe(3);
+    expect(restored).toStrictEqual(state);
+    expect(restored).toMatchObject({ view: 'overview', activeCharacterId: 'hero-2' });
+    expect(restored.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
+    expect(Object.keys(data.state).sort()).toEqual(Object.keys(createGameState(0)).sort());
+    expect(data.state.view).toBe('overview');
+  });
+});
+
+describe('migration from v2', () => {
+  it('opens focused and keeps both walks and the selected hero', () => {
+    const original = structuredClone(v2Save);
+    const snapshot = accepted(freeze(structuredClone(v2Save)));
+
+    expect(snapshot).toStrictEqual({ ...original, schemaVersion: 3, state: { ...original.state, view: 'focus' } });
+    expect(snapshot.state.activeCharacterId).toBe('hero-2');
+    expect(snapshot.state.characters.map(({ walk }) => walk?.targetId)).toEqual(['stove', 'cash-desk']);
+    expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);
+  });
+
+  it.each([1, 2])('rejects a v%i save that already has a view', (schemaVersion) => {
+    const source = schemaVersion === 1 ? v1Save : v2Save;
+    expect(readSnapshot({ ...source, state: { ...source.state, view: 'focus' } })).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
 describe('migration from v1', () => {
   it('puts both heroes on their starting cells and keeps everything else', () => {
     const original = structuredClone(v1Save);
@@ -253,8 +294,8 @@ describe('migration from v1', () => {
 
     expect(snapshot).toStrictEqual({
       ...original,
-      schemaVersion: 2,
-      state: { ...original.state, characters: createGameState(0).characters },
+      schemaVersion: 3,
+      state: { ...original.state, characters: createGameState(0).characters, view: 'focus' },
     });
     // The migrated snapshot is itself a valid current save.
     expect(accepted(JSON.parse(JSON.stringify(snapshot)))).toStrictEqual(snapshot);

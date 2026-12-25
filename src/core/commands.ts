@@ -1,10 +1,11 @@
 import { isTimedPhase } from './clock.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
-import type { GameState, HeroId } from './state.ts';
+import type { GameState, HeroId, View } from './state.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
+  | { type: 'TOGGLE_OVERVIEW' }
   | { type: 'WALK'; characterId: string; targetId: string }
   | { type: 'CANCEL_WALK'; characterId: string }
   | { type: 'PAUSE' }
@@ -12,6 +13,7 @@ export type Command =
 
 export type DomainEvent =
   | { type: 'CHARACTER_SELECTED'; characterId: HeroId }
+  | { type: 'VIEW_CHANGED'; view: View }
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'PAUSED'; reason: 'manual' }
@@ -36,9 +38,22 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
-      if (state.activeCharacterId === character.id) return { accepted: true, changed: false, events: [] };
-      state.activeCharacterId = character.id;
-      return { accepted: true, changed: true, events: [{ type: 'CHARACTER_SELECTED', characterId: character.id }] };
+      const events: DomainEvent[] = [];
+      if (state.activeCharacterId !== character.id) {
+        state.activeCharacterId = character.id;
+        events.push({ type: 'CHARACTER_SELECTED', characterId: character.id });
+      }
+      // Any portrait tap returns to focus, also on the hero who is already active.
+      if (state.view !== 'focus') {
+        state.view = 'focus';
+        events.push({ type: 'VIEW_CHANGED', view: state.view });
+      }
+      return { accepted: true, changed: events.length > 0, events };
+    }
+    case 'TOGGLE_OVERVIEW': {
+      if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
+      state.view = state.view === 'overview' ? 'focus' : 'overview';
+      return { accepted: true, changed: true, events: [{ type: 'VIEW_CHANGED', view: state.view }] };
     }
     case 'WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };

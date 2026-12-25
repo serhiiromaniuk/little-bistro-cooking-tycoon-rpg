@@ -2,7 +2,7 @@ import { ticksToGameMinutes } from '../core/clock';
 import { TICKS_PER_CELL } from '../core/movement';
 import { dispatch, type Command } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { createGameState } from '../core/state';
+import { createGameState, focusedZone } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
@@ -61,14 +61,18 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const result = dispatch(state, pause, command);
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
-      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
-      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED')) for (const listener of listeners) listener();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
+      if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) for (const listener of listeners) listener();
     }
     announce();
   };
   return {
     activeHero: () => state.activeCharacterId,
     selectHero: (characterId: string) => send({ type: 'SELECT_CHARACTER', characterId }),
+    toggleOverview: () => send({ type: 'TOGGLE_OVERVIEW' }),
+    overview: () => state.view === 'overview',
+    /** What the camera should frame: the whole room, or the zone of the active hero. */
+    framing: () => state.view === 'overview' ? 'overview' as const : focusedZone(state),
     walkTo: (targetId: string) => send({ type: 'WALK', characterId: state.activeCharacterId, targetId }),
     heroes: () => state.characters.map(({ id, cell, walk }) => {
       const fraction = walk ? (walk.stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;

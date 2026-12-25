@@ -1,10 +1,10 @@
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { startLayout, type Cell } from '../content/layout.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
-import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type Walk } from '../core/state.ts';
+import { heroStartCells, type CharacterState, type GameState, type HeroId, type Phase, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks. Version 1 is migrated on read. */
-export const SCHEMA_VERSION = 2;
+/** 2 added hero cells and walks, 3 the view choice. Versions 1 and 2 are migrated on read. */
+export const SCHEMA_VERSION = 3;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -49,6 +49,10 @@ function isPhase(value: unknown): value is Phase {
 
 function isHeroId(value: unknown): value is HeroId {
   return heroIds.some((id) => id === value);
+}
+
+function isView(value: unknown): value is View {
+  return value === 'focus' || value === 'overview';
 }
 
 function isIsoDate(value: unknown): value is string {
@@ -110,8 +114,12 @@ function readHeroes(value: unknown, schemaVersion: number): CharacterState[] | n
 
 /** Returns a new current GameState built from valid data of a known schema version, or null. */
 function readState(value: unknown, schemaVersion: number): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'])) return null;
+  const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
+  // Versions 1 and 2 had no view choice, so they open focused.
+  if (!isRecord(value, schemaVersion < 3 ? keys : [...keys, 'view'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
+  const view = schemaVersion < 3 ? 'focus' : value.view;
+  if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
   if (!isInteger(tick, 0) || !isInteger(day, 1)) return null;
   if (!isPhase(phase) || !isInteger(phaseStartTick, 0, tick) || tick - phaseStartTick > maxPhaseTicks[phase]) return null;
@@ -125,6 +133,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     phase,
     phaseStartTick,
     activeCharacterId,
+    view,
     characters: heroes,
   };
 }

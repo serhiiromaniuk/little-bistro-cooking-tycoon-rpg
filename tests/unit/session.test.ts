@@ -147,3 +147,17 @@ test('a restored game stays paused at its saved tick until the user resumes', ()
   session.frame(1100);
   expect(session.snapshot()).toEqual({ tick: 48, phase: 'morning', paused: false, reasons: [] });
 });
+
+test('overview and portrait taps tell subscribers, and pause ignores them', () => {
+  const session = createSession(() => {});
+  const seen: [boolean, string][] = [];
+  session.subscribe(() => seen.push([session.overview(), session.framing()]));
+  session.toggleOverview();
+  session.selectHero('hero-1');
+  session.selectHero('hero-1');
+  session.selectHero('hero-2');
+  expect(seen).toEqual([[true, 'overview'], [false, 'kitchen'], [false, 'dining']]);
+  session.pause();
+  session.toggleOverview();
+  expect(session.overview()).toBe(false);
+});

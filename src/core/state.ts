@@ -1,9 +1,12 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
-import type { Cell } from '../content/layout.ts';
+import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
 
 export type HeroId = 'hero-1' | 'hero-2';
+
+/** What the player chose to look at. Camera coordinates are never stored. */
+export type View = 'focus' | 'overview';
 
 export interface Walk {
   /** Layout entry this hero reserves; null once cancelled, while the begun step is finished. */
@@ -32,6 +35,7 @@ export interface GameState {
   phase: Phase;
   phaseStartTick: number;
   activeCharacterId: HeroId;
+  view: View;
   characters: CharacterState[];
 }
 
@@ -52,6 +56,14 @@ export function createGameState(seed: number): GameState {
     phase: 'morning',
     phaseStartTick: 0,
     activeCharacterId: 'hero-1',
+    view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null })),
   };
+}
+
+/** The zone a focused view frames: where the active hero last arrived, not where it is heading. */
+export function focusedZone(state: GameState): ZoneId {
+  const { x, y } = state.characters.find(({ id }) => id === state.activeCharacterId)!.cell;
+  const { kitchen: zone } = startLayout.zones;
+  return x >= zone.x && x < zone.x + zone.w && y >= zone.y && y < zone.y + zone.h ? 'kitchen' : 'dining';
 }
