@@ -80,7 +80,7 @@ export function reservedIngredients(state: GameState): IngredientId[] {
 }
 
 /** Whether one more order of this dish could be served: from spare food, or from unreserved stock. */
-function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
+export function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
   if (coverage(state, false).spare.includes(id)) return true;
   const reserved = reservedIngredients(state).filter(item => ingredients.includes(item));
   return hasIngredients(state.batches, [...reserved, ...ingredients]);

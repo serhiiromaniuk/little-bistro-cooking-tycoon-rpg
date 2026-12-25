@@ -127,6 +127,7 @@ export function startNextDay(state: GameState): boolean {
   state.day += 1;
   state.ledger = { openingMinor: state.cashMinor, entries: [] };
   state.tally = emptyTally();
+  state.stopList = [];
   state.batches = state.batches.filter(batch => batch.count > 0);
   for (const hero of state.characters) {
     hero.cell = { ...heroStartCells[hero.id] };

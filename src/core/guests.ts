@@ -1,3 +1,4 @@
+import { dishes } from '../content/dishes.ts';
 import { EATING_TICKS, guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
@@ -21,7 +22,7 @@ export interface Guest extends Arrival {
   path: Cell[];
   stepTicks: number;
 }
-export type LeaveReason = 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' | 'closed';
+export type LeaveReason = 'full' | 'queue' | 'service' | 'food' | 'refused' | 'paid' | 'stockout' | 'informed' | 'closed';
 export type GuestEvent =
   | { type: 'ORDER_DROPPED'; orderId: string; guestId: string }
   | { type: 'GUEST_ARRIVED'; guestId: string }
@@ -76,6 +77,10 @@ export function advanceGuests(state: GameState): GuestEvent[] {
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
+    if (state.items.includes('chalkboard') && !dishes.some(dish => state.menu.includes(dish.id) && dish.priceMinor <= arrival.budgetMinor && !state.stopList.includes(dish.id))) {
+      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
+      continue;
+    }
     const queued = state.guests.filter(g => g.phase === 'queue').length;
     if (queued >= startLayout.guestCells.queue.length) {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });

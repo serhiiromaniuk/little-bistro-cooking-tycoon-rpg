@@ -847,3 +847,19 @@ test('night basket and purchases stay committed, including double taps and a fai
   expect(JSON.parse(session.nightSnapshot()).items).toEqual(['chalkboard']);
   expect(saved.at(-1)!.state.ledger.entries.filter(e => e.kind === 'equipment')).toHaveLength(1);
 });
+
+test('entrance taps walk without a chalkboard and reserve the task for the daughter when owned', () => {
+  const state = createGameState(1);
+  state.activeCharacterId = 'hero-2';
+  const without = createSession(() => {}, { state });
+  without.walkTo('entrance');
+  expect(without.heroes()[1]!.task).toBeNull();
+  expect(without.heroes()[1]!.walk?.targetId).toBe('entrance');
+  state.items.push('chalkboard');
+  const withBoard = createSession(() => {}, { state });
+  withBoard.walkTo('entrance');
+  expect(withBoard.heroes()[1]!.task?.operationId).toBe('board');
+  withBoard.selectHero('hero-1');
+  withBoard.walkTo('entrance');
+  expect(withBoard.rejection()).toBe('Дошку пише донька');
+});

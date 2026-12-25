@@ -25,11 +25,11 @@ test('reports the GDD day without wages, with purchases and equipment separate',
 test('shows served dishes and every loss reason counted from events', () => {
   const state = createGameState(1);
   const events: { type: string; reason?: string; dishId?: string }[] = [
-    ...['full', 'queue', 'service', 'food', 'refused', 'stockout', 'closed'].map(reason => ({ type: 'GUEST_LEFT', reason })),
+    ...['full', 'queue', 'service', 'food', 'refused', 'stockout', 'informed', 'closed'].map(reason => ({ type: 'GUEST_LEFT', reason })),
     { type: 'GUEST_ARRIVED' }, { type: 'ORDER_PAID' },
     { type: 'FOOD_SERVED', dishId: 'tea' }, { type: 'FOOD_SERVED', dishId: 'tea' }, { type: 'FOOD_SERVED', dishId: 'toast' },
   ];
   countEvents(state.tally, events);
   const html = render(state);
-  for (const text of ['Немає місць', 'Не дочекалися в черзі', 'Не дочекалися замовлення', 'Не дочекалися страви', 'Замовлення відхилено', 'Немає продуктів', 'Бістро зачинилося', 'Чай · 2', 'Обслуговано', 'Втрачено']) expect(html).toContain(text);
+  for (const text of ['Немає місць', 'Не дочекалися в черзі', 'Не дочекалися замовлення', 'Не дочекалися страви', 'Замовлення відхилено', 'Немає продуктів', 'Пішли після дошки меню', 'Бістро зачинилося', 'Чай · 2', 'Обслуговано', 'Втрачено']) expect(html).toContain(text);
 });

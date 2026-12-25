@@ -430,7 +430,7 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
   return cash === cashMinor ? { openingMinor: value.openingMinor, entries } : null;
 }
 
-const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'closed'];
+const lossReasons: readonly LossReason[] = ['full', 'queue', 'service', 'food', 'refused', 'stockout', 'informed', 'closed'];
 
 /** Counts under known names only; a name that never happened is absent. */
 function readCounts(value: unknown, known: (name: string) => boolean): Record<string, number> | null {
@@ -543,6 +543,7 @@ function waresAddUp(state: GameState, schemaVersion: number): boolean {
   // A dirty table has no guest, and only a dirty one is cleared.
   if (state.guests.some(g => g.tableId && state.tableWares[g.tableId])) return false;
   if (state.characters.some(({ task }) => task?.operationId === 'clear' && !state.tableWares[task.targetId])) return false;
+  if (state.characters.some(({ id, task }) => task?.operationId === 'board' && (id !== 'hero-2' || !state.items.includes('chalkboard')))) return false;
   const used = waresInUse(state);
   return wareKinds.every(kind => state.wares[kind].clean + state.wares[kind].dirty + used[kind] === WARE_SUPPLY[kind]);
 }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { findDish } from '../content/dishes';
 import { findOperation } from '../content/operations';
 import { startLayout } from '../content/layout';
 import { compareDepth, depthKey, project } from './iso';
@@ -24,6 +25,8 @@ export class BistroScene extends Phaser.Scene {
   private outline!: Phaser.GameObjects.Graphics;
   private progress!: Phaser.GameObjects.Graphics;
   private heat!: Phaser.GameObjects.Graphics;
+  private boardInk!: Phaser.GameObjects.Graphics;
+  private boardLabels: Phaser.GameObjects.Text[] = [];
   private patience!: Phaser.GameObjects.Graphics;
   private guests = new Map<string, GuestSprite>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
@@ -76,6 +79,10 @@ export class BistroScene extends Phaser.Scene {
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
+    const entrance = this.targets.find(target => target.id === 'entrance')!;
+    const bx = entrance.image.x - 45, by = entrance.image.y - 122;
+    this.boardInk = this.add.graphics().setDepth(99998);
+    this.boardLabels = Array.from({ length: 3 }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.patience = this.add.graphics().setDepth(99999);
     this.syncGuests();
     this.sortDepth();
@@ -329,6 +336,16 @@ export class BistroScene extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     this.updateCamera(delta);
+    const board = this.session.board();
+    const entrance = this.targets.find(target => target.id === 'entrance')!;
+    const bx = entrance.image.x - 45, by = entrance.image.y - 122;
+    this.boardInk.clear();
+    if (board.owned) this.boardInk.fillStyle(0x64462e).fillRoundedRect(bx - 3, by - 3, 96, 55, 3).fillStyle(0x234339).fillRect(bx, by, 90, 49);
+    this.boardLabels.forEach((label, i) => {
+      const id = board.menu[i];
+      label.setText(board.owned && id ? findDish(id)!.name : '').setVisible(board.owned && !!id);
+      if (board.owned && id && board.stopList.includes(id)) this.boardInk.lineStyle(2, 0xff7768).lineBetween(bx + 4, by + 13 + i * 14, bx + 4 + label.width, by + 13 + i * 14);
+    });
     this.heat.clear();
     const stage = this.session.stoveStage();
     const stove = this.targets.find(({ id }) => id === 'stove');

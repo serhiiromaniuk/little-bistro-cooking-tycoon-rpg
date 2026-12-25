@@ -109,6 +109,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
+    'daughter-writes': 'Дошку пише донька', 'no-board': 'Немає дошки меню',
     'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
@@ -133,6 +134,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason)!);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
+      else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage('Гість прочитав дошку · доступних страв немає');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
@@ -149,7 +151,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
   /** Food, order and phase changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
-    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event);
+    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && event.reason === 'informed');
   const showCash = (cashMinor: number) => {
     // Only a payment brings money in; what was spent needs no message.
     if (cashMinor > shownCash) setMessage(`Оплачено · +${(cashMinor - shownCash) / 100} ₴`);
@@ -303,6 +305,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     announce();
   };
   return {
+    board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], stopList: [...state.stopList] }),
     activeHero: () => state.activeCharacterId,
     walking,
     status,
@@ -328,7 +331,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         && state.characters.some((hero) => heroZone(hero) === zone);
       setPrompt(foreign ? zone : null);
       if (!foreign) {
-        const operation = targetId === BOARD_ID ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+        const operation = targetId === BOARD_ID || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
         // A tap on a table clears it only when a dish was left there.
         if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
         else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });

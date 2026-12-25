@@ -1,5 +1,6 @@
 // Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
 // until it ends, and ticks advance its progress.
+import { writeBoard } from './board.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
@@ -14,7 +15,7 @@ export type TaskEvent =
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear';
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'daughter-writes' | 'no-board';
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
 function handsOn(state: GameState, character: CharacterState): boolean {
@@ -37,6 +38,8 @@ function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
 export function assignTask(state: GameState, character: CharacterState, operationId: string, targetId?: string): TaskEvent[] | TaskRejection {
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
+  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
+  if (operationId === 'board' && character.id !== 'hero-2') return 'daughter-writes';
   const stationId = targetId ?? operation.stationIds[0]!;
   if (!operation.stationIds.includes(stationId)) return 'unknown-target';
   const { task } = character;
@@ -136,6 +139,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
     if (task.operationId === ASSEMBLE_ID) events.push(finishAssemble(state, character, task, work));
+    if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === 'wash') washWare(state);
     if (task.operationId === 'clear') clearTable(state, task.targetId);
   }
