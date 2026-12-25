@@ -28,6 +28,8 @@ describe('new game state', () => {
         { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null },
       ],
       stations: { stove: null },
+      arrivals: [],
+      guests: [],
     });
   });
 });

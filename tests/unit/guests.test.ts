@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { step } from '../../src/core/clock';
+import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
+import { createPauseController } from '../../src/core/pause';
+import { createGameState } from '../../src/core/state';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+
+const pause = createPauseController();
+function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
+function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
+  return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience, phase, tableId,
+    cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0 };
+}
+
+describe('guest service', () => {
+  it('draws the same day from the same seed and a different day from another', () => {
+    expect(service(42).arrivals).toEqual(service(42).arrivals);
+    expect(service(42).arrivals).not.toEqual(service(43).arrivals);
+  });
+  it('never reserves a table twice across 100 complete days', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const state = service(seed);
+      for (let tick = 0; tick < 6000; tick++) {
+        step(state, pause);
+        const tables = state.guests.flatMap(g => g.tableId ? [g.tableId] : []);
+        expect(new Set(tables).size).toBe(tables.length);
+      }
+    }
+  });
+  it('turns an arrival away when all three queue places are full', () => {
+    const state = service(); state.arrivals = [{ ...state.arrivals[0], tick: 1 }]; state.tick = 1;
+    state.guests = [guest('g1-2', 'ordering', 100, 'table-1'), guest('g1-3', 'ordering', 100, 'table-2'), ...[4, 5, 6].map(n => guest(`g1-${n}`, 'queue', 100))];
+    expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'full' });
+  });
+  it('charges queue one and ordering two, leaving on the exact zero tick and seats the next guest', () => {
+    const state = service(); state.arrivals = []; state.guests = [guest('g1-1', 'ordering', 3, 'table-1'), guest('g1-2', 'ordering', 100, 'table-2'), guest('g1-3', 'queue', 4)];
+    expect(advanceGuests(state)).toEqual([]);
+    expect(state.guests[0].patience).toBe(1); expect(state.guests[2].patience).toBe(3);
+    expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'service' });
+    expect(state.guests.find(g => g.id === 'g1-3')).toMatchObject({ phase: 'to-table', tableId: 'table-1', patience: 2 });
+    const q = service(); q.arrivals = []; q.guests = [guest('g1-1', 'ordering', 100, 'table-1'), guest('g1-2', 'ordering', 100, 'table-2'), guest('g1-3', 'queue', 2)];
+    expect(advanceGuests(q)).toEqual([]);
+    expect(advanceGuests(q)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-3', reason: 'queue' });
+  });
+  it('round trips each live phase and continues identically', () => {
+    const state = service(); const seen = new Set<string>();
+    for (let i = 0; i < 6000 && seen.size < 4; i++) {
+      step(state, pause);
+      for (const g of state.guests) if (!seen.has(g.phase)) {
+        seen.add(g.phase);
+        const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+        expect(result.ok).toBe(true);
+        if (result.ok) { expect(result.snapshot.state).toEqual(state); const copy = structuredClone(state); step(copy, pause); step(result.snapshot.state, pause); expect(result.snapshot.state).toEqual(copy); }
+      }
+    }
+    expect([...seen].sort()).toEqual(['leaving', 'ordering', 'queue', 'to-table']);
+  });
+});

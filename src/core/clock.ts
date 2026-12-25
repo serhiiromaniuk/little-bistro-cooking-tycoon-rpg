@@ -1,4 +1,5 @@
 // Logical time (TR §3.2). The platform driver decides when to call step; the core never reads a clock.
+import { advanceGuests, planDay, type GuestEvent } from './guests.ts';
 import { STOVE_ID, useStove, type HeatEvent } from './heat.ts';
 import { advanceWalks } from './movement.ts';
 import { isPaused, type PauseController } from './pause.ts';
@@ -12,7 +13,7 @@ export const MORNING_TICKS = 600;
 export const SERVICE_TICKS = 6000;
 
 /** What can happen during a tick. */
-export type StepEvent = TaskEvent | HeatEvent;
+export type StepEvent = TaskEvent | HeatEvent | GuestEvent;
 
 const timedPhases: ReadonlySet<Phase> = new Set<Phase>(['morning', 'service', 'closing']);
 
@@ -49,6 +50,7 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
     state.phaseStartTick += MORNING_TICKS;
     state.phase = 'service';
+    planDay(state);
   }
   state.tick += 1;
   const cooks = state.characters.filter(({ walk }) => walk?.targetId === STOVE_ID);
@@ -59,6 +61,8 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) {
     state.phaseStartTick = state.tick;
     state.phase = 'service';
+    planDay(state);
   }
+  if (state.phase === 'service') events.push(...advanceGuests(state));
   return true;
 }

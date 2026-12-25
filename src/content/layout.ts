@@ -27,6 +27,7 @@ export interface Layout {
   size: Size;
   zones: Record<ZoneId, Cell & Size>;
   entries: readonly LayoutEntry[];
+  guestCells: { door: Cell; queue: readonly Cell[]; seats: Readonly<Record<string, Cell>>; desk: Cell };
 }
 
 const one: Size = { w: 1, h: 1 };
@@ -37,6 +38,7 @@ export const startLayout: Layout = {
     kitchen: { x: 0, y: 0, w: 6, h: 8 },
     dining: { x: 6, y: 0, w: 6, h: 8 },
   },
+  guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }], seats: { 'table-1': { x: 9, y: 2 }, 'table-2': { x: 9, y: 5 } }, desk: { x: 9, y: 6 } },
   entries: [
     { id: 'fridge', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
     { id: 'cutting-board', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },

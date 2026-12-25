@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { validateDishes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { validateDishes, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { guestTypes } from '../../src/content/guests';
 import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
 import { operations, type Operation } from '../../src/content/operations';
@@ -91,4 +92,13 @@ describe('dish validator', () => {
     expect(validateDishes([eggs, eggs])).toEqual(['fried-eggs: duplicate ID']);
     expect(validateDishes([])).toEqual(['dishes: none']);
   });
+});
+
+
+it('validates guest cells and tuning', () => {
+  expect(validateGuestTypes(guestTypes)).toEqual([]);
+  expect(validateGuestTypes([{ ...guestTypes[0], patienceSeconds: 0 }])).not.toEqual([]);
+  expect(validateLayout({ ...startLayout, guestCells: { ...startLayout.guestCells, door: { x: 8, y: 2 } } })).toContain('guest cell 8,2: blocked or unreachable');
+  const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };
+  expect(validateLayout(isolated)).toContain('guest cell 6,7: blocked or unreachable');
 });

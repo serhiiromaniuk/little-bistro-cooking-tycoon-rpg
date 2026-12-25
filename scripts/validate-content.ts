@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { guestTypes } from '../src/content/guests.ts';
 import { dishes, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
@@ -47,6 +48,21 @@ export function validateLayout(layout: Layout): string[] {
     }
   }
 
+  const cells = [layout.guestCells.door, ...layout.guestCells.queue, ...Object.values(layout.guestCells.seats), layout.guestCells.desk];
+  const free = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && isInside(cell, grid) && !occupied.has(`${cell.x},${cell.y}`);
+  const visited = new Set<string>();
+  const todo = free(layout.guestCells.door) ? [layout.guestCells.door] : [];
+  for (let i = 0; i < todo.length; i++) {
+    const cell = todo[i], key = `${cell.x},${cell.y}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = { x: cell.x + dx, y: cell.y + dy };
+      if (free(next) && !visited.has(`${next.x},${next.y}`)) todo.push(next);
+    }
+  }
+  for (const cell of cells) if (!free(cell) || !visited.has(`${cell.x},${cell.y}`)) errors.push(`guest cell ${cell.x},${cell.y}: blocked or unreachable`);
+  for (const id of Object.keys(layout.guestCells.seats)) if (!layout.entries.some(entry => entry.id === id)) errors.push(`${id}: unknown table`);
   return errors;
 }
 
@@ -83,8 +99,18 @@ export function validateDishes(list: readonly Dish[]): string[] {
   return errors;
 }
 
+export function validateGuestTypes(list: readonly { id: string; weight: number; patienceSeconds: number; budgetMin: number; budgetMax: number; returnChance: number }[]): string[] {
+  const errors: string[] = [];
+  if (!list.length || list.reduce((sum, type) => sum + type.weight, 0) !== 100) errors.push('guest weights must total 100');
+  if (new Set(list.map(type => type.id)).size !== list.length) errors.push('duplicate guest type');
+  for (const type of list) {
+    if (!type.id || ![type.weight, type.patienceSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.weight < 1 || type.patienceSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
+  }
+  return errors;
+}
+
 if (import.meta.main) {
-  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes)];
+  const errors = [...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;

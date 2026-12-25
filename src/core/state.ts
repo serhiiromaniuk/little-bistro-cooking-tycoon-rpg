@@ -1,4 +1,5 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
+import type { Arrival, Guest } from './guests.ts';
 import { startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 
 export type Phase = 'morning' | 'service' | 'closing' | 'evening' | 'night';
@@ -66,6 +67,8 @@ export interface GameState {
   view: View;
   characters: CharacterState[];
   stations: Stations;
+  arrivals: Arrival[];
+  guests: Guest[];
 }
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
@@ -88,6 +91,8 @@ export function createGameState(seed: number): GameState {
     view: 'focus',
     characters: (['hero-1', 'hero-2'] as const).map((id) => ({ id, cell: { ...heroStartCells[id] }, walk: null, task: null })),
     stations: { stove: null },
+    arrivals: [],
+    guests: [],
   };
 }
 

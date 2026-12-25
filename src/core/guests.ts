@@ -1,0 +1,87 @@
+import { guestTypes, type GuestTypeId } from '../content/guests.ts';
+import { startLayout, type Cell } from '../content/layout.ts';
+import { paths, TICKS_PER_CELL } from './movement.ts';
+import { drawInt } from './rng.ts';
+import type { GameState } from './state.ts';
+
+export interface Arrival { id: string; tick: number; type: GuestTypeId; budgetMinor: number; returnsDishes: boolean; patience: number }
+export interface Guest extends Arrival {
+  phase: 'queue' | 'to-table' | 'ordering' | 'leaving';
+  tableId: string | null;
+  cell: Cell;
+  path: Cell[];
+  stepTicks: number;
+}
+export type GuestEvent =
+  | { type: 'GUEST_ARRIVED'; guestId: string }
+  | { type: 'GUEST_SEATED'; guestId: string; tableId: string }
+  | { type: 'GUEST_LEFT'; guestId: string; reason: 'full' | 'queue' | 'service' };
+
+export function planDay(state: GameState): void {
+  state.arrivals = [20, 700, 1400, 2000, 2700, 3400, 4100, 4800].map((offset, i) => {
+    const tick = state.phaseStartTick + offset + (i ? drawInt(state, 200) : 0);
+    const type = drawInt(state, 100) < guestTypes[0].weight ? guestTypes[0] : guestTypes[1];
+    return { id: `g${state.day}-${i + 1}`, tick, type: type.id,
+      budgetMinor: type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1),
+      returnsDishes: drawInt(state, 100) < type.returnChance,
+      patience: type.patienceSeconds * 20 * (state.day === 1 ? 1.5 : 1) };
+  });
+}
+
+function route(guest: Guest, destination: Cell): void {
+  guest.path = paths.findPath(guest.cell, destination)!.slice(1);
+  guest.stepTicks = 0;
+}
+function walk(guest: Guest): boolean {
+  if (guest.path.length && ++guest.stepTicks === TICKS_PER_CELL) {
+    guest.cell = guest.path.shift()!;
+    guest.stepTicks = 0;
+  }
+  return guest.path.length === 0;
+}
+function leave(guest: Guest, reason: 'queue' | 'service', events: GuestEvent[]): void {
+  guest.phase = 'leaving';
+  guest.tableId = null;
+  route(guest, startLayout.guestCells.door);
+  events.push({ type: 'GUEST_LEFT', guestId: guest.id, reason });
+}
+
+export function advanceGuests(state: GameState): GuestEvent[] {
+  const events: GuestEvent[] = [];
+  while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
+    const arrival = state.arrivals.shift()!;
+    events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
+    const queued = state.guests.filter(g => g.phase === 'queue').length;
+    if (queued >= startLayout.guestCells.queue.length) {
+      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
+      continue;
+    }
+    const guest: Guest = { ...arrival, phase: 'queue', tableId: null, cell: { ...startLayout.guestCells.door }, path: [], stepTicks: 0 };
+    route(guest, startLayout.guestCells.queue[queued]);
+    state.guests.push(guest);
+  }
+  for (const guest of state.guests) {
+    if (guest.phase === 'leaving') { walk(guest); continue; }
+    if (guest.phase === 'queue') {
+      guest.patience = Math.max(0, guest.patience - 1);
+      if (!guest.patience) { leave(guest, 'queue', events); continue; }
+      walk(guest);
+      const tableId = Object.keys(startLayout.guestCells.seats).sort().find(id => !state.guests.some(g => g.tableId === id));
+      if (tableId && state.guests.find(g => g.phase === 'queue') === guest) {
+        guest.tableId = tableId;
+        guest.phase = 'to-table';
+        route(guest, startLayout.guestCells.seats[tableId]);
+      }
+    } else if (guest.phase === 'to-table') {
+      if (walk(guest)) {
+        guest.phase = 'ordering';
+        events.push({ type: 'GUEST_SEATED', guestId: guest.id, tableId: guest.tableId! });
+      }
+    } else {
+      guest.patience = Math.max(0, guest.patience - 2);
+      if (!guest.patience) leave(guest, 'service', events);
+    }
+  }
+  state.guests = state.guests.filter(g => g.phase !== 'leaving' || g.path.length > 0);
+  return events;
+}
