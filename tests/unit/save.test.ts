@@ -96,11 +96,43 @@ describe('transactional save slots', () => {
     await db.slots.put({ slot: 'primary', value: { schemaVersion: SCHEMA_VERSION + 1 } });
     expect(await db.read()).toEqual({ kind: 'unsupported-version' });
     await db.slots.put({ slot: 'backup', value: snapshot(1) });
-    expect(await db.read()).toEqual({ kind: 'saved', source: 'backup', snapshot: snapshot(1) });
+    expect(await db.read()).toEqual({ kind: 'mixed', source: 'backup', snapshot: snapshot(1), incompatible: { schemaVersion: SCHEMA_VERSION + 1 } });
     const before = await slots(db);
     await expect(db.write(snapshot(2), snapshot(1))).rejects.toBeInstanceOf(SaveDataError);
     expect(await slots(db)).toEqual(before);
   });
+
+  for (const source of ['primary', 'backup'] as const) {
+    it(`resolves mixed slots with readable ${source}, preserving it on replacement and rejecting changes`, async () => {
+      const db = connect();
+      const other = source === 'primary' ? 'backup' : 'primary';
+      const incompatible = { schemaVersion: SCHEMA_VERSION + 1, marker: 'first' };
+      await db.slots.put({ slot: source, value: snapshot(1) });
+      await db.slots.put({ slot: other, value: incompatible });
+      const observed = await db.read();
+      if (observed.kind !== 'mixed') throw new Error('expected mixed pair');
+      const before = await slots(db);
+      await expect(db.write(snapshot(2), snapshot(1))).rejects.toBeInstanceOf(SaveDataError);
+      expect(await slots(db)).toEqual(before);
+      await db.slots.put({ slot: other, value: { ...incompatible, marker: 'changed' } });
+      await expect(db.resolveMixed(observed)).rejects.toBeInstanceOf(SaveConflictError);
+      await expect(db.replace(snapshot(5), observed)).rejects.toBeInstanceOf(SaveConflictError);
+      await db.slots.put({ slot: other, value: incompatible });
+      await db.slots.put({ slot: source, value: snapshot(2) });
+      await expect(db.resolveMixed(observed)).rejects.toBeInstanceOf(SaveConflictError);
+      await db.slots.put({ slot: source, value: snapshot(1) });
+      await db.replace(snapshot(5), observed);
+      expect(await slots(db)).toEqual([{ slot: 'primary', value: { ...snapshot(5), saveRevision: 2 } }, { slot: 'backup', value: snapshot(1) }]);
+      await db.slots.put({ slot: other, value: incompatible });
+      await db.slots.put({ slot: source, value: snapshot(1) });
+      const again = await db.read();
+      if (again.kind !== 'mixed') throw new Error('expected mixed pair');
+      await db.resolveMixed(again);
+      expect(await slots(db)).toEqual([{ slot: 'primary', value: snapshot(1) }, undefined]);
+      await db.write(snapshot(2), snapshot(1));
+      expect(await db.read()).toMatchObject({ kind: 'saved', snapshot: snapshot(2) });
+    });
+  }
 
   it('rechecks unreadable slots during restart and never replaces a repaired save', async () => {
     const first = connect();

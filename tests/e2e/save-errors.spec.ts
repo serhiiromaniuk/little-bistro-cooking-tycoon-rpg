@@ -205,3 +205,59 @@ for (const kind of ['corrupt', 'unsupported'] as const) {
     expect(restarted.backup).toBeUndefined();
   });
 }
+
+for (const source of ['primary', 'backup'] as const) {
+  test(`mixed slots with readable ${source} require a choice and recover`, async ({ page }) => {
+    await page.goto('/?renderer=canvas');
+    await playMorning(page);
+    await expect.poll(() => tick(page)).toBeGreaterThan(5);
+    await button(page, 'Назад').tap();
+    await expect(button(page, 'Продовжити')).toBeVisible();
+    const readable = (await savedSlots(page)).primary!;
+    const incompatible = { schemaVersion: SCHEMA_VERSION + 1, marker: 'older-build' };
+    const setPair = async (marker: string) => page.evaluate(({ source, readable, incompatible, marker }) => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('little-bistro-save');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('slots', 'readwrite');
+        tx.objectStore('slots').put({ slot: source, value: readable });
+        tx.objectStore('slots').put({ slot: source === 'primary' ? 'backup' : 'primary', value: { ...incompatible, marker } });
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }), { source, readable, incompatible, marker });
+    await setPair('older-build');
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('несумісної версії');
+    await expect(button(page, 'Продовжити')).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath(`mixed-${source}.png`) });
+    for (const [name, expected] of [['Зберегти копію гри', readable], ['Зберегти несумісну копію', incompatible]] as const) {
+      const download = page.waitForEvent('download');
+      await button(page, name).tap();
+      expect(JSON.parse(await readFile(await (await download).path(), 'utf8'))).toEqual(expected);
+    }
+    const before = await savedSlots(page);
+    await button(page, 'Залишити гру').tap();
+    await button(page, 'Скасувати').tap();
+    await button(page, 'Почати заново').tap();
+    await button(page, 'Скасувати').tap();
+    await page.locator('input[type=file]').setInputFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(readable)) });
+    await expect(page.getByText('Несумісне збереження буде видалено', { exact: false })).toBeVisible();
+    await button(page, 'Скасувати').tap();
+    expect(await savedSlots(page)).toEqual(before);
+    await button(page, 'Залишити гру').tap();
+    await setPair('changed');
+    await button(page, 'Підтвердити збереження гри').tap();
+    await expect(page.getByRole('alert').last()).toContainText('Збереження змінилося');
+    expect((await savedSlots(page))[source === 'primary' ? 'backup' : 'primary']).toMatchObject({ marker: 'changed' });
+    await button(page, 'Перевірити знову').tap();
+    await button(page, 'Залишити гру').tap();
+    await button(page, 'Підтвердити збереження гри').tap();
+    await expect(button(page, 'Продовжити')).toBeVisible();
+    await button(page, 'Продовжити').tap();
+    await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await expect.poll(() => tick(page)).toBeGreaterThan(readable.state.tick);
+    await expect.poll(async () => (await savedSlots(page)).primary?.saveRevision).toBeGreaterThan(readable.saveRevision);
+  });
+}

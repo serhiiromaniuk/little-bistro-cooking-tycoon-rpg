@@ -225,14 +225,21 @@ export function App() {
     const revision = 1_000_000_000 + bytes[0];
     setSlot(undefined);
     try {
-      await store.restartUnreadable(createSnapshot(createGameState(newSeed()), revision));
+      const fresh = createSnapshot(createGameState(newSeed()), revision);
+      if (slot?.kind === 'mixed') await store.replace(fresh, slot);
+      else await store.restartUnreadable(fresh);
     } catch {
       // Another tab may have repaired the slot, or storage may have become unavailable.
     }
     setReadAttempt((attempt) => attempt + 1);
   };
   const copies: Copies = {
-    keep: async () => keepFile(slot?.kind === 'saved' ? slot.snapshot : await store.unreadable()),
+    keep: async () => keepFile(slot?.kind === 'saved' || slot?.kind === 'mixed' ? slot.snapshot : await store.unreadable()),
+    keepIncompatible: async () => { if (slot?.kind === 'mixed') keepFile(slot.incompatible); },
+    recover: async () => {
+      if (slot?.kind !== 'mixed') return;
+      try { await store.resolveMixed(slot); } finally { setReadAttempt((attempt) => attempt + 1); }
+    },
     open: async (copy) => {
       if (!wasRead(slot)) return;
       setSlot(undefined);

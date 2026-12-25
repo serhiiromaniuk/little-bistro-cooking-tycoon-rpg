@@ -38,7 +38,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T22 0.1 content: recipes, guests, items, 13 nodes, seven days (Q25 by the owner pending, Q26 with T33)
 - [x] T23 First passive worker (cleaner/dishwasher via D11)
 - [ ] T24 Save hardening (TR §4.2 «T24 copy and import»)
-  - [ ] [worker] Make a mixed pair of slots recoverable. Today one readable slot plus one unsupported version offers Continue but every write conflicts. In src/platform/save.ts, src/app/App.tsx and src/ui/StartButtons.tsx show the problem on the title, let the player keep either copy, and require explicit confirmation to keep the readable game and discard the incompatible slot, start over or import. Recheck both slots inside the transaction, preserve the readable backup on replacement, and keep normal writes blocked until resolution. Done when save.test.ts and save-errors.spec.ts prove both slot orders, cancellation, intervening writes, and continued play after recovery.
+  - [x] [worker] Make a mixed pair of slots recoverable.
 - [x] T37 Comic story screens, starting money, light explanations
 - [ ] T28 Art and controls (GDD §12, TR §5.1–5.2)
   - [ ] [worker] (free) Give the room and each station its own recognizable silhouette, wooden surfaces, pastel greens and static shadows. Files: src/scene/grayboxAtlas.ts, room and station drawing only. Preserve the atlas frame names, feet, signs and hit areas. Done when the room is readable in both focus views and overview in scene.spec.ts screenshots and taps still select the right stations on both renderers.
@@ -87,7 +87,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T23 and T37 reviewed. T24 needs mixed-slot recovery. T33 has two speeds of one bot, so Q26 still needs distinct strategies and XP checks.
-- Browser fixtures use the real skip control. Keep the dedicated intro, replay, evening, hiring and week checks.
-- Queue the T28 food, ware, work and equipment art pass after the room and actors.
+- T24 mixed-slot recovery is complete; its parent remains open for planner review.
+- T33 still needs distinct strategies and XP checks. Queue T28 food, ware, work and equipment art after room and actors.
 - Sound and real phones are postponed. WebGL remains provisional.

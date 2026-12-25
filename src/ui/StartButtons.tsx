@@ -6,11 +6,11 @@ import type { SaveEnvelope } from '../platform/snapshot';
 import { SaveError, type SaveErrorActions } from './SaveError';
 
 /** `loading` until the slot is read, `saved` when it holds a game to continue. */
-export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable' | 'unsaved' | 'corrupt' | 'unsupported-version';
+export type SlotStatus = 'loading' | 'empty' | 'saved' | 'unavailable' | 'unsaved' | 'corrupt' | 'unsupported-version' | 'mixed';
 export type StartChoice = 'continue' | 'new';
 
 /** `keep` downloads what the slot holds; `open` puts a chosen copy in its place. */
-export type Copies = { keep: () => Promise<void>; open: (copy: SaveEnvelope) => Promise<void> };
+export type Copies = { keep: () => Promise<void>; open: (copy: SaveEnvelope) => Promise<void>; keepIncompatible: () => Promise<void>; recover: () => Promise<void> };
 
 const refusals = {
   corrupt: 'Це не копія гри, або файл пошкоджений. Нічого не змінено.',
@@ -22,6 +22,7 @@ const DATA_NOTE_SEEN = 'little-bistro-data-note';
 /** The title's way into the game. A saved game is replaced only after a second tap. */
 export function StartButtons({ slot, play, retryRead, unsaved, restart, copies }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions; restart: () => Promise<void>; copies?: Copies }) {
   const [confirming, setConfirming] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [chosen, setChosen] = useState<SaveEnvelope>();
   const [failure, setFailure] = useState('');
   const picker = useRef<HTMLInputElement>(null);
@@ -51,7 +52,7 @@ export function StartButtons({ slot, play, retryRead, unsaved, restart, copies }
 
   if (chosen) return <div className="start-buttons">
     <p>Копія: день {chosen.state.day}, у касі {money(chosen.state.cashMinor)}, записана {savedOn(chosen.savedAt)}</p>
-    {slot === 'saved' && <p>Вона замінить нинішню гру.</p>}
+    {(slot === 'saved' || slot === 'mixed') && <p>Вона замінить нинішню гру.{slot === 'mixed' && ' Несумісне збереження буде видалено, а нинішню гру збережено в резервній копії.'}</p>}
     {unreadable && <p>{slot === 'corrupt' ? 'Нечитабельне' : 'Старе'} збереження буде видалено.</p>}
     <button type="button" disabled={slot === 'loading'} onClick={() => openChosen(chosen)}>{slot === 'empty' ? 'Відкрити цю гру' : 'Замінити збереження'}</button>
     <button type="button" onClick={() => setChosen(undefined)}>Скасувати</button>
@@ -69,6 +70,27 @@ export function StartButtons({ slot, play, retryRead, unsaved, restart, copies }
     {failure && <p role="alert">{failure}</p>}
   </div>;
 
+  if (slot === 'mixed') return <div className="start-buttons" role="alert">
+    <p>Одна копія гри сумісна, а інша — з несумісної версії. Перш ніж грати, оберіть, що залишити.</p>
+    <button type="button" onClick={keep}>Зберегти копію гри</button>
+    <button type="button" onClick={() => void copies!.keepIncompatible().catch(() => setFailure('Не вдалося прочитати збереження.'))}>Зберегти несумісну копію</button>
+    {recovering ? <>
+      <p>Залишити цю гру? Несумісне збереження буде видалено.</p>
+      <button type="button" onClick={() => { setRecovering(false); void copies!.recover().catch(() => setFailure('Збереження змінилося або його не вдалося записати. Перевірте знову.')); }}>Підтвердити збереження гри</button>
+      <button type="button" onClick={() => setRecovering(false)}>Скасувати</button>
+    </> : confirming ? <>
+      <p>Почати заново? Несумісне збереження буде видалено, а нинішню гру збережено в резервній копії.</p>
+      <button type="button" onClick={() => { setConfirming(false); void restart(); }}>Підтвердити перезапуск</button>
+      <button type="button" onClick={() => setConfirming(false)}>Скасувати</button>
+    </> : <>
+      <button type="button" onClick={() => setRecovering(true)}>Залишити гру</button>
+      <button type="button" onClick={() => setConfirming(true)}>Почати заново</button>
+      <button type="button" onClick={() => picker.current!.click()}>Відкрити копію</button>
+    </>}
+    <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void choose(file); }} />
+    <button type="button" onClick={retryRead}>Перевірити знову</button>
+    {failure && <p role="alert">{failure}</p>}
+  </div>;
   if (unreadable) return <div className="start-buttons" role="alert">
     <p>{slot === 'corrupt' ? 'Збереження пошкоджене і його резервна копія нечитабельна.' : 'Це збереження зі старішої версії гри, і продовжити його не можна. Почніть нову гру.'}</p>
     {confirming ? <>

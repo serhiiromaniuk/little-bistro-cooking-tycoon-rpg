@@ -7,7 +7,8 @@ type Inspected = { kind: 'empty' } | { kind: 'valid'; snapshot: SaveEnvelope } |
 
 export type SaveRead =
   | { kind: 'empty' | 'corrupt' | 'unsupported-version' }
-  | { kind: 'saved'; source: Slot; snapshot: SaveEnvelope };
+  | { kind: 'saved'; source: Slot; snapshot: SaveEnvelope }
+  | { kind: 'mixed'; source: Slot; snapshot: SaveEnvelope; incompatible: unknown };
 
 function inspect(record: StoredSlot | undefined): Inspected {
   if (!record) return { kind: 'empty' };
@@ -15,7 +16,9 @@ function inspect(record: StoredSlot | undefined): Inspected {
   return result.ok ? { kind: 'valid', snapshot: result.snapshot } : { kind: result.reason };
 }
 
-function select(primary: Inspected, backup: Inspected): SaveRead {
+function select(primary: Inspected, backup: Inspected, records?: (StoredSlot | undefined)[]): SaveRead {
+  if (records && primary.kind === 'valid' && backup.kind === 'unsupported-version') return { kind: 'mixed', source: 'primary', snapshot: primary.snapshot, incompatible: records[1]!.value };
+  if (records && backup.kind === 'valid' && primary.kind === 'unsupported-version') return { kind: 'mixed', source: 'backup', snapshot: backup.snapshot, incompatible: records[0]!.value };
   if (primary.kind === 'valid') return { kind: 'saved', source: 'primary', snapshot: primary.snapshot };
   if (backup.kind === 'valid') return { kind: 'saved', source: 'backup', snapshot: backup.snapshot };
   if (primary.kind === 'unsupported-version' || backup.kind === 'unsupported-version') return { kind: 'unsupported-version' };
@@ -51,9 +54,8 @@ export class SaveDatabase extends Dexie {
 
   async read(): Promise<SaveRead> {
     return this.transaction('r', this.slots, async () => {
-      const primary = inspect(await this.slots.get('primary'));
-      const backup = inspect(await this.slots.get('backup'));
-      return select(primary, backup);
+      const records = [await this.slots.get('primary'), await this.slots.get('backup')];
+      return select(inspect(records[0]), inspect(records[1]), records);
     });
   }
 
@@ -75,9 +77,32 @@ export class SaveDatabase extends Dexie {
    * moves to the backup and is rechecked as for any write; unreadable slots are dropped.
    */
   async replace(copy: SaveEnvelope, observed: SaveRead): Promise<void> {
-    if (observed.kind === 'saved') await this.write({ ...copy, saveRevision: observed.snapshot.saveRevision + 1 }, observed.snapshot);
+    if (observed.kind === 'mixed') {
+      await this.resolveMixed(observed, copy);
+    } else if (observed.kind === 'saved') await this.write({ ...copy, saveRevision: observed.snapshot.saveRevision + 1 }, observed.snapshot);
     else if (observed.kind === 'empty') await this.write({ ...copy, saveRevision: 1 }, null);
     else await this.restartUnreadable(copy);
+  }
+
+  /** Resolve exactly the pair the player saw; optionally replace the readable game. */
+  async resolveMixed(observed: Extract<SaveRead, { kind: 'mixed' }>, replacement?: SaveEnvelope): Promise<void> {
+    const candidate = replacement ? readSnapshot(replacement) : readSnapshot(observed.snapshot);
+    if (!candidate.ok) throw new SaveDataError(candidate.reason);
+    await this.transaction('rw', this.slots, async () => {
+      const records = [await this.slots.get('primary'), await this.slots.get('backup')];
+      const current = select(inspect(records[0]), inspect(records[1]), records);
+      if (current.kind !== 'mixed' || current.source !== observed.source ||
+          JSON.stringify(current.snapshot) !== JSON.stringify(observed.snapshot) ||
+          JSON.stringify(current.incompatible) !== JSON.stringify(observed.incompatible)) throw new SaveConflictError();
+      if (replacement) {
+        await this.slots.put({ slot: 'backup', value: observed.snapshot });
+        await this.slots.put({ slot: 'primary', value: { ...candidate.snapshot, saveRevision: observed.snapshot.saveRevision + 1 } });
+      } else {
+        await this.slots.clear();
+        await this.slots.put({ slot: 'primary', value: candidate.snapshot });
+      }
+    });
+    this.askToPersist();
   }
 
   /** What an unreadable or older save holds, as it is, for the player to keep before it is replaced. */
