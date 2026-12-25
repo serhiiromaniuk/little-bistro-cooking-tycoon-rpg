@@ -240,7 +240,7 @@ describe('greeting', () => {
 
 
 
-it.each([['student', 400], ['grandma', 600], ['office', 300], ['couple', 800], ['gourmet', 700]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
+it.each([['student', 200], ['grandma', 300], ['office', 150], ['couple', 400], ['gourmet', 350]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
   const state = service(); state.arrivals = [];
   state.guests = [{ ...guest('g1-1', 'eating', 800, 'table-1'), type, cell: { x: 9, y: 2 }, sinceTick: 10 }];
   state.tick = 10 + duration - 1;

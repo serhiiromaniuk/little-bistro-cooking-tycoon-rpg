@@ -29,7 +29,7 @@ it('records the chosen liked dish, a served visit and the actual returned or lef
   expect(state.book.facts['student:hearty']).toEqual({ count: 1, day: 1 });
   state.characters[1]!.carrying = plated(); useTarget(state, state.characters[1]!, 'table-1');
   expect(state.book.visits.student).toBe(1);
-  state.tick = 400; advanceGuests(state);
+  state.tick = 200; advanceGuests(state);
   expect(state.book.facts['student:returns']).toBeUndefined();
   guest.cell = { ...HATCH_CELL }; guest.path = []; advanceGuests(state);
   expect(state.book.facts['student:returns']).toEqual({ count: 1, day: 1 });

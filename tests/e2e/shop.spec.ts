@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
-import { guestTypes } from '../../src/content/guests';
+import { mealTicks } from '../../src/core/guests';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { post } from '../../src/core/ledger';
@@ -89,7 +89,7 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   await tap(page, 'table-1');
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
   const eating = (await saved(page)).guests.find(guest => guest.phase === 'eating')!;
-  await skipTo(page, eating.sinceTick + guestTypes.find(type => type.id === eating.type)!.eatingSeconds * 20 + 1);
+  await skipTo(page, eating.sinceTick + mealTicks(eating.type) + 1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/, { timeout: 20_000 });
   // The ticket says so while the guest is still on the way, by the hatch, to the desk.
   await skipTo(page, await tickNow(page) + 60);

@@ -704,7 +704,7 @@ describe('saved food and cash', () => {
 
   it('reloads a meal near its end and frees the table on the same tick', () => {
     const data = serving();
-    data.state.tick = 409;
+    data.state.tick = 209;
     const { state } = accepted(data);
     advanceGuests(state);
     expect(state.guests[0]!.phase).toBe('eating');
@@ -713,7 +713,19 @@ describe('saved food and cash', () => {
     expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null });
   });
 
-  it.each([['office', 300], ['couple', 800], ['gourmet', 700]] as const)('reloads the long meal of the %s guest and ends it after %i ticks', (type, duration) => {
+  it('finishes an overdue v28 meal on the first active tick after loading', () => {
+    const data = serving();
+    data.schemaVersion = 28;
+    data.state.tick = 310;
+    const { state } = accepted(data);
+    expect(state.guests[0]!.phase).toBe('eating');
+    expect(accepted(createSnapshot(state, 2)).state).toEqual(state);
+    state.tick++;
+    advanceGuests(state);
+    expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null, ware: 'plate' });
+  });
+
+  it.each([['office', 150], ['couple', 400], ['gourmet', 350]] as const)('reloads the long meal of the %s guest and ends it after %i ticks', (type, duration) => {
     const data = serving();
     Object.assign(data.state, { day: 2, phase: 'service' });
     data.state.tick = 10 + duration - 1;
@@ -739,7 +751,7 @@ describe('saved food and cash', () => {
     ['food with an owner', (state) => { state.pass[0].orderId = 'g1-1'; }],
     ['negative cash', (state) => { state.cashMinor = -1; }],
     ['fractional cash', (state) => { state.cashMinor = 1.5; }],
-    ['a meal that should be over', (state) => { state.tick = 610; }],
+    ['a meal that should be over', (state) => { state.tick = 210; }],
     ['a meal from the future', (state) => { state.guests[0].sinceTick = 51; }],
     ['a timed guest who is not timed', (state) => { state.guests[0].phase = 'waiting-food'; }],
     ['a payer at a table', (state) => { state.guests[1].tableId = 'table-2'; }],

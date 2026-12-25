@@ -13,7 +13,7 @@ import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
-import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
+import { HATCH_CELL, mealTicks, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { dishes as dishesForPrices, findDish, type Dish, type WareKind } from '../content/dishes.ts';
 import { startLayout, STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 28;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 29;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -329,8 +329,12 @@ function readGuests(value: unknown, day: number, tick: number, schemaVersion: nu
     const tableId = item.tableId;
     if (schemaVersion < since || (seated ? typeof tableId !== 'string' || !Object.hasOwn(startLayout.guestCells.seats, tableId) : tableId !== null)) return null;
     // Only eating and waiting at the desk are timed, and a meal that is over has already ended.
-    const sinceTick = schemaVersion < 8 ? 0 : item.sinceTick;
-    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - guestTypes.find(type => type.id === arrival.type)!.eatingSeconds * 20 + 1) : 0, phase === 'eating' || phase === 'paying' ? tick : 0)) return null;
+    const duration = mealTicks(arrival.type);
+    const savedDuration = schemaVersion < 29 ? duration * 2 : duration;
+    const savedSince = schemaVersion < 8 ? 0 : item.sinceTick;
+    if (!isInteger(savedSince, phase === 'eating' ? Math.max(0, tick - savedDuration + 1) : 0, phase === 'eating' || phase === 'paying' ? tick : 0)) return null;
+    // A meal already past the corrected time ends on the first active tick, never during load.
+    const sinceTick = phase === 'eating' ? Math.max(savedSince, tick - duration + 1) : savedSince;
     // Only a guest who was served has a quality; one served before recipes keeps none.
     const quality = schemaVersion < 9 ? null : item.quality;
     const served = phase === 'eating' || phase === 'to-desk' || phase === 'paying' || phase === 'leaving';

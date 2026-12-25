@@ -69,8 +69,10 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await button(page, 'Перейти до ранку').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('morning');
 
-  // No guest of the first two types can pay for pasta yet, so two orders are put on the tables.
+  // Seat two guests who can afford their orders.
   const service = awaitEggs(await saved(page), 2);
+  Object.assign(service.guests[0]!, { budgetMinor: 8000, patience: 1800 });
+  Object.assign(service.guests[1]!, { type: 'couple', budgetMinor: 12000, patience: 2200 });
   expect(service.menu).toEqual(['tea', 'toast', 'fried-eggs', 'salad', 'pasta']);
   Object.assign(service, { phase: 'service', phaseStartTick: service.tick });
   for (const [i, dishId] of ['salad', 'pasta'].entries()) Object.assign(service.orders[i]!, { dishId, priceMinor: findDish(dishId)!.priceMinor });
@@ -87,9 +89,11 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await work(page, 'counter', 2);
   await pass(page);
 
-  // The pasta is half cut when the page is reloaded.
+  // Pause to commit the work in progress before reloading between autosaves.
   await tap(page, 'cutting-board');
   await expect.poll(async () => (await heroes(page))[0]!.task?.progress ?? 0, { timeout: 15_000 }).toBeGreaterThan(30);
+  await button(page, 'Пауза').tap();
+  await expect.poll(async () => (await saved(page)).characters[0]!.task?.progress ?? 0).toBeGreaterThan(30);
   await page.reload();
   await resume(page);
   expect((await heroes(page))[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'pasta', stage: 'working' });
@@ -146,6 +150,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await expect.poll(async () => (await saved(page)).phase).toBe('morning');
 
   const service = awaitEggs(await saved(page));
+  Object.assign(service.guests[0]!, { type: 'grandma', budgetMinor: 9500, patience: 3600 });
   Object.assign(service, { phase: 'service', phaseStartTick: service.tick });
   Object.assign(service.orders[0]!, { dishId: 'pancakes', priceMinor: 9500 });
   await page.goto('about:blank');

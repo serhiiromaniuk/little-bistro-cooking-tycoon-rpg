@@ -36,6 +36,11 @@ export type GuestEvent =
   | { type: 'GUEST_GREETED'; guestId: string }
   | { type: 'GUEST_LEFT'; guestId: string; reason: LeaveReason };
 
+/** A meal runs at 10 ticks per second. Patience uses two units per tick at the table. */
+export function mealTicks(type: GuestTypeId): number {
+  return guestTypes.find(item => item.id === type)!.eatingSeconds * 10;
+}
+
 /** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
 export function fullPatience(type: GuestTypeId, day: number): number {
   return guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (day === 1 ? 1.5 : 1);
@@ -146,7 +151,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       }
     } else if (guest.phase === 'eating') {
       // Eating costs no patience, and frees the table only when it is over.
-      if (state.tick - guest.sinceTick < guestTypes.find(type => type.id === guest.type)!.eatingSeconds * 20) continue;
+      if (state.tick - guest.sinceTick < mealTicks(guest.type)) continue;
       if (guest.ware && !guest.returnsDishes) {
         events.push(...observe(state, `${guest.type}:leaves`));
         state.tableWares[guest.tableId!] = guest.ware;
