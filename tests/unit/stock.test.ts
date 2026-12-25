@@ -6,7 +6,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { orderTickets, reservedIngredients } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
-import { consumeIngredients, startingBatches, type BasketLine } from '../../src/core/stock';
+import { consumeIngredients, coveredPortions, startingBatches, type BasketLine } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
@@ -463,4 +463,29 @@ it('does not let an order for salad use what is being cut for another', () => {
   for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100 });
   state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'salad' };
   expect(orderTickets(state).map(({ state, next }) => [state, next])).toEqual([['cooking', 'Нарізати на дошці'], ['waiting', 'Немає продуктів']]);
+});
+
+describe('portions the stock covers', () => {
+  const stock = (counts: Partial<Record<(typeof ingredients)[number]['id'], number>>) =>
+    Object.entries(counts).map(([ingredientId, count]) => ({ id: ingredientId, ingredientId: ingredientId as (typeof ingredients)[number]['id'], count: count!, unitCostMinor: 100 }));
+  const recipes = (...ids: string[]) => ids.map(id => findDish(id)!.ingredients);
+
+  it('spends a shared unit once, however many dishes could use it', () => {
+    const batches = stock({ bread: 5, cheese: 5, tomato: 5 });
+    expect(coveredPortions(batches, recipes('toast', 'hot-sandwich'), 6)).toBe(5);
+    expect(batches.map(batch => batch.count)).toEqual([5, 5, 5]);
+  });
+
+  it('finds the best mix, not the first dish that fits', () => {
+    const batches = stock({ bread: 1, cheese: 1 });
+    expect(coveredPortions(batches, [['bread', 'cheese'], ['bread'], ['cheese']], 6)).toBe(2);
+    expect(coveredPortions(batches, [['bread', 'bread']], 6)).toBe(0);
+  });
+
+  it('adds up batches and dishes, and stops at the limit', () => {
+    const batches = [...stock({ tea: 2, water: 9, eggs: 3, butter: 3 }), ...stock({ tea: 1 })];
+    expect(coveredPortions(batches, recipes('tea', 'fried-eggs'), 9)).toBe(6);
+    expect(coveredPortions(batches, recipes('tea', 'fried-eggs'), 4)).toBe(4);
+    expect(coveredPortions([], recipes('tea'), 6)).toBe(0);
+  });
 });

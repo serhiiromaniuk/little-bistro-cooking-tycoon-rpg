@@ -104,7 +104,7 @@ it('loads a v29 book with the same totals and only the last 30 days of detail', 
   const state = await longGame(40);
   const old = JSON.parse(JSON.stringify(createSnapshot(state, 1)));
   old.schemaVersion = 29;
-  delete old.state.soldItems;
+  delete old.state.soldItems; delete old.state.loan;
   delete old.state.book.totals;
   const loaded = reload(old);
   expect(loaded.book.totals).toEqual({ student: { dishes: { tea: 20, toast: 20 }, cheap: 20, fast: 13 } });

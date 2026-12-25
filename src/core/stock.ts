@@ -20,6 +20,28 @@ export function hasIngredients(batches: readonly Batch[], required: readonly Ing
     >= required.filter(other => other === id).length);
 }
 
+/** The most portions of these recipes the stock makes at once, no unit used twice, counted up to `limit`. */
+export function coveredPortions(batches: readonly Batch[], recipes: readonly (readonly IngredientId[])[], limit: number): number {
+  const left = new Map<IngredientId, number>();
+  for (const { ingredientId, count } of batches) left.set(ingredientId, (left.get(ingredientId) ?? 0) + count);
+  const use = (recipe: readonly IngredientId[], by: number) => {
+    for (const id of recipe) left.set(id, (left.get(id) ?? 0) - by);
+  };
+  // Every mix is tried once, its recipes in list order. Taking the first that fits would miss that
+  // one dish can use up what two others need.
+  const most = (from: number, room: number): number => {
+    let best = 0;
+    for (let i = from; i < recipes.length && best < room; i += 1) {
+      const recipe = recipes[i]!;
+      use(recipe, 1);
+      if (recipe.every(id => left.get(id)! >= 0)) best = Math.max(best, 1 + most(i, room - 1));
+      use(recipe, -1);
+    }
+    return best;
+  };
+  return most(0, limit);
+}
+
 /** Consume a recipe atomically in FIFO order, returning its exact cost, or null if unavailable. */
 export function consumeIngredients(batches: Batch[], required: readonly IngredientId[]): number | null {
   if (!hasIngredients(batches, required)) return null;

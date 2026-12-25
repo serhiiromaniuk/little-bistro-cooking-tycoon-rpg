@@ -107,7 +107,7 @@ it('requires F05, then unlocks pancakes once without supplying ingredients', () 
 it('migrates the old price map with the recommended pancake price', () => {
   const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
   old.schemaVersion = 23;
-  delete old.state.soldItems;
+  delete old.state.soldItems; delete old.state.loan;
   delete old.state.book.orders;
   delete old.state.book.totals;
   delete old.state.dishwasher;
@@ -175,7 +175,7 @@ describe('selling equipment back', () => {
     expect(again.history).toEqual(s.history);
     // The money from the shop is neither revenue nor part of the day's result.
     expect(dayReport(again.history[0]!).resultMinor).toBe(0);
-    expect(eveningReport(again).lastNight).toEqual({ purchasesMinor: 0, equipmentMinor: 8_000, resaleMinor: 4_000 });
+    expect(eveningReport(again).lastNight).toEqual({ purchasesMinor: 0, equipmentMinor: 8_000, resaleMinor: 4_000, loanMinor: 0 });
   });
 
   it('is only for the night', () => {
@@ -243,7 +243,7 @@ describe('selling equipment back', () => {
     s.items = ['breakfast-book'];
     const old: any = JSON.parse(JSON.stringify(createSnapshot(s, 1)));
     old.schemaVersion = 33;
-    delete old.state.soldItems;
+    delete old.state.soldItems; delete old.state.loan;
     const result = readSnapshot(old);
     if (!result.ok) throw Error('save rejected');
     const migrated = result.snapshot.state;

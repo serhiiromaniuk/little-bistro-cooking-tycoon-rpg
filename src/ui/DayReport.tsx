@@ -51,12 +51,17 @@ export function DayReport({ report, scene = null, next, save }: { report: Report
           {losses.map(([reason, count]) => <div key={reason}><dt>{reasons[reason]}</dt><dd>{count}</dd></div>)}
           <div><dt>Найкраща страва</dt><dd>{best.length ? `${findDish(best[0]![0])?.name ?? best[0]![0]} · ${best[0]![1]}` : 'Ще немає'}</dd></div>
           <div><dt>Каса на початку</dt><dd>{money(report.openingMinor)}</dd></div>
+          {(report.debtMinor > 0 || report.repaymentMinor > 0) && <>
+            <div><dt>Повернення позики</dt><dd>{money(report.repaymentMinor)}</dd></div>
+            <div><dt>Лишилося повернути</dt><dd>{money(report.debtMinor)}</dd></div>
+          </>}
           <div><dt>Каса зараз</dt><dd>{money(report.closingMinor)}</dd></div>
         </dl></div>
         <div><h3>Минула ніч</h3><dl>
           <div><dt>Закупівлі</dt><dd>{money(report.lastNight.purchasesMinor)}</dd></div>
           <div><dt>Обладнання</dt><dd>{money(report.lastNight.equipmentMinor)}</dd></div>
           <div><dt>Продано обладнання</dt><dd>{money(report.lastNight.resaleMinor)}</dd></div>
+          {report.lastNight.loanMinor > 0 && <div><dt>Позика</dt><dd>{money(report.lastNight.loanMinor)}</dd></div>}
         </dl></div>
       </div>
       <button type="button" onClick={event => { if (event.detail <= 1) next(); }}>До ночі</button>

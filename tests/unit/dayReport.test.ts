@@ -92,3 +92,16 @@ test('shows the XP of the day, the level and the free SP of each hero', () => {
   expect(html).toContain('Лев · +40 досвіду · рівень 2 (7/45) · вільних очок навичок: 1');
   expect(html).toContain('Міра · +10 досвіду · рівень 1 (25/30) · вільних очок навичок: 0');
 });
+
+test('shows the loan of the night before, what was paid back and what is still owed', () => {
+  const state = createGameState(1);
+  expect(render(state)).not.toContain('позик');
+  Object.assign(state, { phase: 'night' });
+  post(state, 'loan', 40_000, 'loan-1');
+  state.loan = { borrowedDay: 1, owedMinor: 40_000, repaidDay: null };
+  startNextDay(state);
+  post(state, 'repayment', 3_700, '2');
+  state.loan.owedMinor = 36_300;
+  const html = render(state);
+  for (const text of ['Позика', '400 ₴', 'Повернення позики', '37 ₴', 'Лишилося повернути', '363 ₴']) expect(html).toContain(text);
+});

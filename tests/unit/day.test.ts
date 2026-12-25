@@ -6,7 +6,7 @@ import { createGameState, heroStartCells, type HeroId } from '../../src/core/sta
 import { heatOf } from '../../src/core/heat';
 import { nextStep } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, spendingReport, todayRecord } from '../../src/core/day';
+import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, todayRecord } from '../../src/core/day';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
 import { paths } from '../../src/core/movement';
@@ -451,5 +451,130 @@ describe('the spending of a day and what earns the equipment back (D06)', () => 
 
   it('still estimates on a day whose result is a loss after waste and upkeep', () => {
     expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 4000], ['upkeep', 10_000], ['equipment', 8000]).salesToCover).toBe(2);
+  });
+});
+
+describe('the night loan', () => {
+  type Stock = Partial<Record<(typeof ingredients)[number]['id'], number>>;
+  const batchesOf = (stock: Stock) => ingredients.filter(({ id }) => stock[id])
+    .map(({ id, unitCostMinor }) => ({ id: `test-${id}`, ingredientId: id, count: stock[id]!, unitCostMinor }));
+
+  /** A night with this much in the till and in the stock. */
+  function night(cashMinor: number, stock: Stock = {}, menu = ['tea', 'toast', 'fried-eggs']) {
+    const state = createGameState(1);
+    Object.assign(state, { phase: 'night', cashMinor, menu, batches: batchesOf(stock) });
+    state.ledger.openingMinor = cashMinor;
+    return state;
+  }
+  const send = (state: GameState, command: Parameters<typeof dispatch>[2]) => dispatch(state, createPauseController(), command);
+  const borrow = (state: GameState) => send(state, { type: 'TAKE_LOAN' });
+
+  /** The next day takes this much, is closed, and its night begins. */
+  function nextNight(state: GameState, salesMinor: number) {
+    expect(startNextDay(state)).toBe(true);
+    if (salesMinor) post(state, 'sale', salesMinor, `g${state.day}-1`);
+    closeBooks(state);
+    state.phase = 'night';
+  }
+  const repaid = (state: GameState) => state.ledger.entries.filter(entry => entry.kind === 'repayment').map(entry => entry.amountMinor);
+
+  it('is offered below 200 ₴ with fewer than six portions, and only at night', () => {
+    const five = { tea: 5, water: 5 };
+    expect(loanOffered(night(19_999, five))).toBe(true);
+    expect(loanOffered(night(20_000, five))).toBe(false);
+    expect(loanOffered(night(19_999, { tea: 6, water: 6 }))).toBe(false);
+    // Three of one and three of another make six.
+    expect(loanOffered(night(19_999, { tea: 3, water: 3, eggs: 3, butter: 3 }))).toBe(false);
+    // Bread and cheese serve either dish, not both.
+    expect(loanOffered(night(19_999, { bread: 5, cheese: 5, tomato: 5 }, ['toast', 'hot-sandwich']))).toBe(true);
+
+    const morning = night(0);
+    morning.phase = 'morning';
+    expect(loanOffered(morning)).toBe(false);
+    expect(borrow(morning)).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+    expect(borrow(night(20_000))).toMatchObject({ accepted: false, reason: 'loan-unavailable' });
+  });
+
+  it('comes with a purchase that empties the till and leaves too little food', () => {
+    const state = night(25_000);
+    expect(loanOffered(state)).toBe(false);
+    expect(send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'bread', count: 8 }] }).accepted).toBe(true);
+    expect(state.cashMinor).toBe(19_400);
+    expect(loanOffered(state)).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
+    expect(loanOffered(state)).toBe(false);
+  });
+
+  it('comes and goes with the menu', () => {
+    const state = night(10_000, { tea: 6, water: 6 });
+    expect(loanOffered(state)).toBe(false);
+    expect(send(state, { type: 'SET_MENU', dishIds: ['toast'] }).accepted).toBe(true);
+    expect(loanOffered(state)).toBe(true);
+    expect(send(state, { type: 'SET_MENU', dishIds: ['toast', 'tea'] }).accepted).toBe(true);
+    expect(loanOffered(state)).toBe(false);
+  });
+
+  it('pays 400 ₴ once, replays the same from a save and stays out of the result', () => {
+    const state = night(10_000);
+    const loaded = reload(state);
+    expect(borrow(state)).toMatchObject({ accepted: true, events: [{ type: 'LOAN_TAKEN', amountMinor: 40_000 }] });
+    borrow(loaded);
+    expect(loaded).toEqual(state);
+    expect(state).toMatchObject({ cashMinor: 50_000, loan: { borrowedDay: 1, owedMinor: 40_000, repaidDay: null } });
+    expect(dayReport(todayRecord(state))).toMatchObject({ revenueMinor: 0, resultMinor: 0, loanMinor: 40_000 });
+    expect(spendingReport(state)).toMatchObject({ totalMinor: 0 });
+    // Short again, but still owing.
+    post(state, 'purchase', 45_000, 'drain');
+    const again = reload(state);
+    expect(borrow(again)).toMatchObject({ accepted: false, reason: 'loan-unavailable' });
+    expect(again).toEqual(state);
+    startNextDay(again);
+    expect(eveningReport(again)).toMatchObject({ lastNight: { loanMinor: 40_000 }, debtMinor: 40_000 });
+  });
+
+  it('takes 50 ₴ from the third open day, never below 200 ₴, and carries the rest', () => {
+    let state = night(10_000);
+    borrow(state);
+    for (const day of [2, 3]) {
+      nextNight(state, 30_000);
+      expect([state.day, repaid(state)]).toEqual([day, []]);
+    }
+    nextNight(state, 30_000);
+    expect([state.day, repaid(state), state.loan!.owedMinor]).toEqual([4, [5_000], 35_000]);
+    // Replayed after a load, the closing takes nothing more.
+    state = reload(state);
+    expect(closeBooks(state)).toEqual([]);
+    expect(repaid(state)).toEqual([5_000]);
+    // Financing is apart from what the day earned: 300 ₴ of sales less 100 ₴ of upkeep.
+    expect(dayReport(todayRecord(state))).toMatchObject({ resultMinor: 20_000, repaymentMinor: 5_000 });
+
+    // Upkeep leaves 220 ₴: only 20 ₴ is above the floor.
+    post(state, 'purchase', state.cashMinor - 12_000, 'drain');
+    nextNight(state, 20_000);
+    expect([state.cashMinor, repaid(state), state.loan!.owedMinor]).toEqual([20_000, [2_000], 33_000]);
+    nextNight(state, 0);
+    expect([state.cashMinor, repaid(state), state.loan!.owedMinor]).toEqual([10_000, [], 33_000]);
+    expect(reload(state)).toEqual(state);
+  });
+
+  it('lends again only after seven full open days without debt', () => {
+    let state = night(10_000);
+    borrow(state);
+    while (state.loan!.owedMinor) {
+      nextNight(state, 30_000);
+      state = reload(state);
+    }
+    expect(state.loan).toEqual({ borrowedDay: 1, owedMinor: 0, repaidDay: 11 });
+    post(state, 'purchase', state.cashMinor - 10_000, 'drain');
+    state.batches = [];
+    for (let day = 11; day < 18; day += 1) {
+      expect([state.day, borrow(state).accepted]).toEqual([day, false]);
+      // Upkeep and the sales cancel out, so the till stays low.
+      nextNight(state, 10_000);
+    }
+    state = reload(state);
+    expect(state.day).toBe(18);
+    expect(borrow(state).accepted).toBe(true);
+    expect(state.loan).toEqual({ borrowedDay: 18, owedMinor: 40_000, repaidDay: null });
   });
 });

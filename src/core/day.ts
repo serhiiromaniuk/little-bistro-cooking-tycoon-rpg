@@ -2,15 +2,20 @@
 // evening that closes the books, the night, and what is kept of a finished day.
 import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
-import { closeBooks, daySums, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
+import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
+import { coveredPortions } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
-import { dishes } from '../content/dishes.ts';
+import { dishes, findDish } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
+/** A night with fewer portions than this in stock, and little money, is short (GDD §7, TUNE). */
+export const NEEDED_PORTIONS = 6;
+/** Open days that must finish after the last payment before the next loan. */
+export const LOAN_COOLDOWN_DAYS = 7;
 
 export type LossReason = Exclude<LeaveReason, 'paid'>;
 
@@ -50,7 +55,9 @@ export interface EveningReport extends DayReport {
   /** Where each hero stands, with the XP gained today. */
   growth: Growth;
   /** Money moved on the night before this day; a night comes after its day's report. */
-  lastNight: Pick<DaySums, 'purchasesMinor' | 'equipmentMinor' | 'resaleMinor'>;
+  lastNight: Pick<DaySums, 'purchasesMinor' | 'equipmentMinor' | 'resaleMinor' | 'loanMinor'>;
+  /** What is still owed on the loan. */
+  debtMinor: number;
 }
 
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
@@ -88,9 +95,9 @@ export function dayReport(record: DayRecord): DayReport {
 
 export function eveningReport(state: GameState): EveningReport {
   const before = state.history.at(-1);
-  const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0 } = before ?? {};
+  const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
   return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
-    growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor } };
+    growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0 };
 }
 
 /** What D06 shows at night: the money paid out today and what it takes to earn the equipment back. */
@@ -107,6 +114,36 @@ export interface SpendingReport {
 export function spendingReport(state: GameState): SpendingReport {
   const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor } = sums, { paid } = state.tally;
   return { purchasesMinor, equipmentMinor, upkeepMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor, paid, salesToCover: salesToCover(sums, paid) };
+}
+
+/** How many portions of the current menu the stock holds, counted up to the six a night needs. */
+export function menuPortions({ batches, menu }: Pick<GameState, 'batches' | 'menu'>): number {
+  return coveredPortions(batches, menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS);
+}
+
+/** Too little money and too little food to go on (GDD §7). */
+export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'menu'>): boolean {
+  return state.cashMinor < CASH_FLOOR_MINOR && menuPortions(state) < NEEDED_PORTIONS;
+}
+
+/** One loan at a time, and a rest after it is paid off. */
+export function canBorrow({ loan, day }: Pick<GameState, 'loan' | 'day'>): boolean {
+  return !loan || (loan.repaidDay !== null && day - loan.repaidDay >= LOAN_COOLDOWN_DAYS);
+}
+
+/** Looked at afresh every time, so a purchase or a menu change can bring the offer or take it away. */
+export function loanOffered(state: GameState): boolean {
+  return state.phase === 'night' && canBorrow(state) && runningShort(state);
+}
+
+export type LoanRejection = 'wrong-phase' | 'loan-unavailable';
+export interface LoanEvent { type: 'LOAN_TAKEN'; amountMinor: number }
+
+export function takeLoan(state: GameState): LoanEvent[] | LoanRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!loanOffered(state) || !post(state, 'loan', LOAN_MINOR, `loan-${state.day}`)) return 'loan-unavailable';
+  state.loan = { borrowedDay: state.day, owedMinor: LOAN_MINOR, repaidDay: null };
+  return [{ type: 'LOAN_TAKEN', amountMinor: LOAN_MINOR }];
 }
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */

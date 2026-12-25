@@ -120,6 +120,16 @@ it('brings a resale into the till, apart from revenue, and saves it', () => {
   expect(daySums(state.ledger)).toMatchObject({ resaleMinor: 8000, revenueMinor: 0 });
   expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
   const old = createSnapshot(state, 1) as any;
-  delete old.state.soldItems;
+  delete old.state.soldItems; delete old.state.loan;
   expect(readSnapshot({ ...old, schemaVersion: 33 })).toEqual({ ok: false, reason: 'corrupt' });
+});
+
+it('moves cash for a loan and its payment, apart from revenue', () => {
+  const state = createGameState(1);
+  expect(post(state, 'loan', 40_000, 'loan-1')).toBe(true);
+  expect(post(state, 'loan', 40_000, 'loan-1')).toBe(false);
+  expect(post(state, 'repayment', 5_000, '1')).toBe(true);
+  expect(post(state, 'repayment', 5_000, '1')).toBe(false);
+  expect(state.cashMinor).toBe(state.ledger.openingMinor + 35_000);
+  expect(daySums(state.ledger)).toMatchObject({ loanMinor: 40_000, repaymentMinor: 5_000, revenueMinor: 0, resaleMinor: 0 });
 });

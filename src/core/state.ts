@@ -2,7 +2,7 @@
 import { startBook, type Book } from './book.ts';
 import { startingBatches, type Batch } from './stock.ts';
 import type { Order } from './orders.ts';
-import type { Ledger } from './ledger.ts';
+import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
 import type { Arrival, Guest } from './guests.ts';
 import { START_REPUTATION, type Review } from './reviews.ts';
@@ -130,6 +130,8 @@ export interface GameState {
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
   ledger: Ledger;
+  /** The night loan, paid off or not; null before the first one. */
+  loan: Loan | null;
   /** What happened today, for the report. */
   tally: Tally;
   /** Finished days, oldest first; the last 30. */
@@ -187,6 +189,7 @@ export function createGameState(seed: number): GameState {
     pass: [],
     cashMinor: START_CASH_MINOR,
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },
+    loan: null,
     tally: emptyTally(),
     history: [],
     items: [],

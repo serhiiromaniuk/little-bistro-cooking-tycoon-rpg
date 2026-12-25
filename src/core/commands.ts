@@ -2,7 +2,7 @@ import { startDishwasher } from './wares.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
-import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
+import { countEvents, goToNight, startNextDay, takeLoan, type DayEvent, type LoanEvent, type LoanRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
 import { learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
@@ -41,6 +41,8 @@ export type Command =
   | { type: 'BUY_ITEM'; itemId: string }
   /** Gives equipment back for half its price. */
   | { type: 'SELL_ITEM'; itemId: string }
+  /** The night loan, when it is offered. */
+  | { type: 'TAKE_LOAN' }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
   | { type: 'OPEN_BISTRO' }
@@ -68,7 +70,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | SkillEvent | TaskEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | GrowthEvent | StoryEvent;
+  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | GrowthEvent | StoryEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -80,7 +82,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
+  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | 'unknown-hint' | 'unknown-scene';
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -175,6 +177,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'SELL_ITEM': {
       if (isPaused(pause)) return rejected('paused');
       const result = sellItem(state, command.itemId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'TAKE_LOAN': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = takeLoan(state);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'SET_PRICE': {

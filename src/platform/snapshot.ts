@@ -4,7 +4,7 @@ import { items } from '../content/items.ts';
 import { heroRoles } from '../content/heroes.ts';
 import { writeOff } from '../core/ledger.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
-import { cashDirection, isOnce, type DaySums, type Ledger, type LedgerKind } from '../core/ledger.ts';
+import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
 import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task, 33 the electronic queue. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 34;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task, 33 the electronic queue, 34 equipment sold back, 35 the night loan. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 35;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -396,7 +396,7 @@ function readBatches(value: unknown): Batch[] | null {
 function readState(value: unknown, schemaVersion: number): GameState | null {
   const keys = ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters'] as const;
   // Versions 1 and 2 had no view choice, so they open focused; before 5 there was nothing on the stove.
-  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const), ...(schemaVersion < 23 ? [] : ['prices'] as const), ...(schemaVersion < 27 ? [] : ['dishwasher'] as const), ...(schemaVersion < 34 ? [] : ['soldItems'] as const)];
+  const added = [...(schemaVersion < 3 ? [] : ['view'] as const), ...(schemaVersion < 5 ? [] : ['stations'] as const), ...(schemaVersion < 6 ? [] : ['arrivals', 'guests'] as const), ...(schemaVersion < 7 ? [] : ['orders'] as const), ...(schemaVersion < 8 ? [] : ['pass', 'cashMinor'] as const), ...(schemaVersion < 10 ? [] : ['wares'] as const), ...(schemaVersion < 11 ? [] : ['tableWares'] as const), ...(schemaVersion < 12 ? [] : ['batches'] as const), ...(schemaVersion < 14 ? [] : ['ledger'] as const), ...(schemaVersion < 15 ? [] : ['tally', 'history'] as const), ...(schemaVersion < 16 ? [] : ['items', 'menu'] as const), ...(schemaVersion < 17 ? [] : ['stopList'] as const), ...(schemaVersion < 18 ? [] : ['reputation', 'reviews'] as const), ...(schemaVersion < 19 ? [] : ['growth'] as const), ...(schemaVersion < 20 ? [] : ['story'] as const), ...(schemaVersion < 22 ? [] : ['skills', 'book'] as const), ...(schemaVersion < 23 ? [] : ['prices'] as const), ...(schemaVersion < 27 ? [] : ['dishwasher'] as const), ...(schemaVersion < 34 ? [] : ['soldItems'] as const), ...(schemaVersion < 35 ? [] : ['loan'] as const)];
   if (!isRecord(value, [...keys, ...added])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, characters } = value;
   const view = schemaVersion < 3 ? 'focus' : value.view;
@@ -446,6 +446,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     pass: pass as Food[],
     cashMinor,
     ledger: { openingMinor: cashMinor, entries: [] },
+    loan: null,
     tally: emptyTally(),
     history: [],
     items: [],
@@ -593,6 +594,13 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (!ledger) return null;
     state.ledger = ledger;
   }
+  if (schemaVersion >= 35 && value.loan !== null) {
+    const loan = readLoan(value.loan, day);
+    if (!loan) return null;
+    state.loan = loan;
+  }
+  // A loan taken tonight is the one that is kept.
+  if (state.ledger.entries.some(({ kind }) => kind === 'loan') && state.loan?.borrowedDay !== day) return null;
   if (schemaVersion >= 15) {
     const tally = readTally(value.tally);
     const history = readHistory(value.history, day, schemaVersion);
@@ -606,10 +614,19 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   return waresAddUp(state, schemaVersion) ? state : null;
 }
 
+/** Owed in part with no last day, or paid off on a day that payments can have reached. */
+function readLoan(value: unknown, day: number): Loan | null {
+  if (!isRecord(value, ['borrowedDay', 'owedMinor', 'repaidDay'])) return null;
+  const { borrowedDay, owedMinor, repaidDay } = value;
+  if (!isInteger(borrowedDay, 1, day) || !isInteger(owedMinor, 0, LOAN_MINOR)) return null;
+  if (owedMinor) return repaidDay === null ? { borrowedDay, owedMinor, repaidDay } : null;
+  return isInteger(repaidDay, borrowedDay + REPAYMENT_FROM_DAY, day) ? { borrowedDay, owedMinor, repaidDay } : null;
+}
+
 /** Validate the journal and its cash balance before trusting a stored game. */
 function readLedger(value: unknown, day: number, cashMinor: number, unpaid: string[], schemaVersion: number): Ledger | null {
   if (!isRecord(value, ['openingMinor', 'entries']) || !isInteger(value.openingMinor, 0) || !Array.isArray(value.entries)) return null;
-  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'cogs', 'waste', ...(schemaVersion < 34 ? [] : ['resale'] as const)];
+  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'cogs', 'waste', ...(schemaVersion < 34 ? [] : ['resale'] as const), ...(schemaVersion < 35 ? [] : ['loan', 'repayment'] as const)];
   const entries: Ledger['entries'] = [];
   let cash = value.openingMinor;
   for (const item of value.entries) {
@@ -711,13 +728,13 @@ function readTotals(value: unknown, orders: readonly BookVisit[]): Book['totals'
   return holds ? totals : null;
 }
 
-const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor'];
+const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor', 'loanMinor', 'repaymentMinor'];
 
 /** Finished days in order, each with sums that lead from its opening cash to its closing cash. */
 function readHistory(value: unknown, today: number, schemaVersion: number): DayRecord[] | null {
   if (!Array.isArray(value) || value.length > HISTORY_DAYS) return null;
-  // Nothing could be sold back before schema 34.
-  const stored = schemaVersion < 34 ? sumKeys.filter(key => key !== 'resaleMinor') : sumKeys;
+  // Nothing could be sold back before schema 34, nor borrowed before 35.
+  const stored = sumKeys.filter(key => (schemaVersion >= 34 || key !== 'resaleMinor') && (schemaVersion >= 35 || (key !== 'loanMinor' && key !== 'repaymentMinor')));
   const history: DayRecord[] = [];
   for (const item of value) {
     if (!isRecord(item, ['day', 'openingMinor', 'closingMinor', 'tally', ...stored, ...(schemaVersion < 18 ? [] : ['reputation', 'reviewCount'] as const)])) return null;
@@ -730,7 +747,7 @@ function readHistory(value: unknown, today: number, schemaVersion: number): DayR
     if (!tally || !isInteger(day, (history.at(-1)?.day ?? 0) + 1, today - 1) || !isInteger(openingMinor, 0) || !isInteger(closingMinor, 0)
       || stored.some(key => !isInteger(item[key], 0))) return null;
     const sums = Object.fromEntries(sumKeys.map(key => [key, stored.includes(key) ? item[key] : 0])) as unknown as DaySums;
-    if (openingMinor + sums.revenueMinor + sums.resaleMinor - sums.upkeepMinor - sums.purchasesMinor - sums.equipmentMinor !== closingMinor) return null;
+    if (openingMinor + sums.revenueMinor + sums.resaleMinor + sums.loanMinor - sums.upkeepMinor - sums.purchasesMinor - sums.equipmentMinor - sums.repaymentMinor !== closingMinor) return null;
     history.push({ day, openingMinor, closingMinor, ...sums, tally, reputation, reviewCount });
   }
   return history;

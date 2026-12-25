@@ -6,26 +6,36 @@ import type { Food, GameState } from './state.ts';
 /** What one open day costs (GDD §10, TUNE). */
 export const UPKEEP_MINOR = 10_000;
 
-export type LedgerKind = 'sale' | 'resale' | 'purchase' | 'equipment' | 'upkeep' | 'cogs' | 'waste';
+/** The night loan (GDD §7, TUNE): no interest, one at a time. */
+export const LOAN_MINOR = 40_000;
+export const REPAYMENT_MINOR = 5_000;
+/** The first payment is at the close of this open day after borrowing. */
+export const REPAYMENT_FROM_DAY = 3;
+/** A loan is for a till below this, and a payment never takes it lower. */
+export const CASH_FLOOR_MINOR = 20_000;
+/** The latest loan; `repaidDay` is the day of its last payment, null while any is owed. */
+export interface Loan { borrowedDay: number; owedMinor: number; repaidDay: number | null }
+
+export type LedgerKind = 'sale' | 'resale' | 'purchase' | 'equipment' | 'upkeep' | 'cogs' | 'waste' | 'loan' | 'repayment';
 export interface LedgerEntry { id: string; day: number; kind: LedgerKind; amountMinor: number; entityId: string }
 export interface Ledger { openingMinor: number; entries: LedgerEntry[] }
 export interface BooksEvent { type: 'BOOKS_CLOSED'; day: number; wasteMinor: number; upkeepMinor: number }
 /** What a day's entries add up to, by kind. */
-export interface DaySums { revenueMinor: number; cogsMinor: number; wasteMinor: number; upkeepMinor: number; purchasesMinor: number; equipmentMinor: number; resaleMinor: number }
+export interface DaySums { revenueMinor: number; cogsMinor: number; wasteMinor: number; upkeepMinor: number; purchasesMinor: number; equipmentMinor: number; resaleMinor: number; loanMinor: number; repaymentMinor: number }
 
 /** How a kind of entry moves the till: in, out, or not at all. */
 export function cashDirection(kind: LedgerKind): 1 | -1 | 0 {
-  return kind === 'sale' || kind === 'resale' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' ? -1 : 0;
+  return kind === 'sale' || kind === 'resale' || kind === 'loan' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' || kind === 'repayment' ? -1 : 0;
 }
 
 /** Whether an entity can have only one entry of this kind. */
 export function isOnce(kind: LedgerKind): boolean {
-  return kind === 'sale' || kind === 'cogs' || kind === 'upkeep';
+  return kind === 'sale' || kind === 'cogs' || kind === 'upkeep' || kind === 'loan' || kind === 'repayment';
 }
 
 export function daySums({ entries }: Ledger): DaySums {
   const total = (kind: LedgerKind) => entries.reduce((sum, entry) => entry.kind === kind ? sum + entry.amountMinor : sum, 0);
-  return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment'), resaleMinor: total('resale') };
+  return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment'), resaleMinor: total('resale'), loanMinor: total('loan'), repaymentMinor: total('repayment') };
 }
 
 /**
@@ -55,9 +65,20 @@ export function writeOff(state: GameState, food: Food): void {
   if (isPlated(food)) state.wares[wareOf(food.dishId)].dirty += 1;
 }
 
+/** What the loan takes at the close of a day, as far as the till stays at the floor; the rest waits. */
+function repayLoan(state: GameState): void {
+  const { loan, day } = state;
+  if (!loan?.owedMinor || day - loan.borrowedDay < REPAYMENT_FROM_DAY) return;
+  const paidMinor = Math.min(REPAYMENT_MINOR, loan.owedMinor, Math.max(0, state.cashMinor - CASH_FLOOR_MINOR));
+  if (!paidMinor || !post(state, 'repayment', paidMinor, String(day))) return;
+  loan.owedMinor -= paidMinor;
+  if (!loan.owedMinor) loan.repaidDay = day;
+}
+
 /**
  * The end of a day (TR §3.3 «T15 ledger»): the food left on the stove, in hands and on the pass is
- * thrown away and the upkeep is paid, as far as the till goes. A second call for a day does nothing.
+ * thrown away, the upkeep is paid as far as the till goes, and then the loan. A second call for a day
+ * does nothing.
  */
 export function closeBooks(state: GameState): BooksEvent[] {
   const { day } = state;
@@ -80,5 +101,6 @@ export function closeBooks(state: GameState): BooksEvent[] {
   const wasteMinor = state.ledger.entries.slice(first).reduce((sum, entry) => sum + entry.amountMinor, 0);
   const upkeepMinor = Math.min(state.cashMinor, UPKEEP_MINOR);
   post(state, 'upkeep', upkeepMinor, String(day));
+  repayLoan(state);
   return [{ type: 'BOOKS_CLOSED', day, wasteMinor, upkeepMinor }];
 }

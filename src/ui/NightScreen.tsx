@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '../app/session';
-import type { SpendingReport } from '../core/day';
+import { NEEDED_PORTIONS, type SpendingReport } from '../core/day';
+import { CASH_FLOOR_MINOR, LOAN_MINOR, REPAYMENT_MINOR } from '../core/ledger';
 import type { GameState, HeroId } from '../core/state';
 import type { Hint } from '../core/story';
 import { HintCard } from './HintCard';
@@ -13,7 +14,7 @@ import { BookTab } from './BookTab';
 import { UpdateNote } from './UpdateNote';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
@@ -41,10 +42,14 @@ export function NightScreen({ day, cash, next, session, data, hint = null }: { d
   return <section className="strategy-screen night-screen" aria-labelledby="night-title">
     <div className="strategy-content night-content night-head">
       <div className="night-title">
-        <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}</p></div>
+        <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`}</p></div>
         <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
+      {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
+        <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
+        <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>
+      </section>}
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
       <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
     </div>
