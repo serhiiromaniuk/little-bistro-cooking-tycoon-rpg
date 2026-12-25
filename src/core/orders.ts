@@ -48,7 +48,7 @@ type Cover = 'cooking' | 'ready' | 'pass';
 type Covered = { at: Cover; next: string };
 
 /** Where an order goes to be started, by the first step of its recipe. */
-const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
+const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стійці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
 
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,

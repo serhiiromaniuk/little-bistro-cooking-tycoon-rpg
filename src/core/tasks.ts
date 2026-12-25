@@ -4,7 +4,7 @@ import { writeBoard } from './board.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
-import { ASSEMBLE_ID, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
+import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type TaskMode } from './state.ts';
 
@@ -43,7 +43,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (!worksAt(character.id, stationId)) return 'other-hero';
   if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
   const { task } = character;
-  if (task?.operationId === operationId && task.targetId === stationId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
   if (operationId === 'clear') {
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
@@ -51,13 +51,14 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     if (state.characters.some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
   }
   let dishId: string | null = null;
-  if (operationId === ASSEMBLE_ID) {
+  if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
     // A busy counter is the better reason than the dish its owner is already making.
     const owner = ownerOf(state, stationId);
     if (owner && owner !== character) return 'target-reserved';
     const reason = assembleRejection(state, character);
     if (reason) return reason;
     dishId = assembleDish(state, character);
+    operationId = counterOperation(state, character);
   }
   // With nothing on order to cut, the board still takes the practice chop, which makes no food.
   if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
@@ -94,7 +95,7 @@ export function stroke(character: CharacterState, state?: GameState): TaskEvent[
   const { task } = character;
   if (!task) return 'no-task';
   if (task.stage !== 'working' || task.mode !== 'manual') return 'not-manual';
-  const boostTicks = findOperation(task.operationId)!.boostTicks + (state?.skills.includes('F01') && ['chop', 'assemble'].includes(task.operationId) ? 1 : 0);
+  const boostTicks = findOperation(task.operationId)!.boostTicks + (state?.skills.includes('F01') && ['chop', 'assemble', 'mix'].includes(task.operationId) ? 1 : 0);
   if (task.boostTicks === boostTicks) return [];
   task.boostTicks = boostTicks;
   return [{ type: 'TASK_BOOSTED', characterId: character.id }];
@@ -119,6 +120,7 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
   const reason = chops ? chopRejection(state, character) : assembleRejection(state, character);
   if (reason) return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason };
   task.dishId = chops ? firstWanted(state, 'chop')! : assembleDish(state, character);
+  if (!chops) task.operationId = counterOperation(state, character);
   character.task = task;
   return null;
 }

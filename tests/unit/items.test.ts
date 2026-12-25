@@ -10,7 +10,7 @@ const send = (state: ReturnType<typeof createGameState>, command: Command) => di
 
 describe('night equipment and menu', () => {
   it.each(items)('buys $id once and retains it after a reload', item => {
-    const state = createGameState(1); state.phase = 'night';
+    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05');
     expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
     expect(state.cashMinor).toBe(90_000 - item.priceMinor);
     expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
@@ -70,4 +70,33 @@ it('sets whole prices within the recommended bounds atomically and saves them', 
   expect(cmd(2400).accepted).toBe(true);
   expect(cmd(4500).accepted).toBe(true);
   expect(readSnapshot(createSnapshot(s, 1))).toMatchObject({ ok: true, snapshot: { state: { prices: { tea: 4500 } } } });
+});
+
+
+it('requires F05, then unlocks pancakes once without supplying ingredients', () => {
+  const s = createGameState(1); s.phase = 'night';
+  const before = structuredClone(s);
+  expect(send(s, { type: 'BUY_ITEM', itemId: 'breakfast-book' })).toMatchObject({ accepted: false, reason: 'skill-locked' });
+  expect(s).toEqual(before);
+  expect(send(s, { type: 'SET_MENU', dishIds: ['pancakes'] })).toMatchObject({ accepted: false, reason: 'unknown-dish' });
+  s.skills.push('F05');
+  const batches = structuredClone(s.batches);
+  expect(send(s, { type: 'BUY_ITEM', itemId: 'breakfast-book' }).accepted).toBe(true);
+  expect(s.batches).toEqual(batches);
+  expect(s.growth['hero-1'].today).toBe(25);
+  expect(send(s, { type: 'SET_MENU', dishIds: ['pancakes'] }).accepted).toBe(true);
+  const save = readSnapshot(createSnapshot(s, 1));
+  expect(save.ok).toBe(true);
+  if (!save.ok) throw Error('save rejected');
+  expect(send(save.snapshot.state, { type: 'BUY_ITEM', itemId: 'breakfast-book' })).toMatchObject({ accepted: false, reason: 'already-owned' });
+  expect(save.snapshot.state.growth['hero-1'].today).toBe(25);
+});
+
+it('migrates the old price map with the recommended pancake price', () => {
+  const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
+  old.schemaVersion = 23;
+  delete old.state.prices.pancakes;
+  const loaded = readSnapshot(old);
+  expect(loaded.ok).toBe(true);
+  if (loaded.ok) expect(loaded.snapshot.state.prices.pancakes).toBe(9500);
 });

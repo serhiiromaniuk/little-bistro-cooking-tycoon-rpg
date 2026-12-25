@@ -56,3 +56,13 @@ describe('skills', () => {
     state.skills.push('D03'); greet(guest, state); greet(guest, state); expect(guest.patience).toBe(2970);
   });
 });
+
+it('learns F05 for one skill point and retains it', () => {
+  const state = createGameState(1);
+  state.phase = 'night'; state.growth['hero-1'].sp = 1;
+  const result = dispatch(state, createPauseController(), { type: 'ALLOCATE_SKILL', skillId: 'F05' });
+  expect(result.accepted).toBe(true);
+  expect(state.growth['hero-1'].sp).toBe(0);
+  const saved = readSnapshot(createSnapshot(state, 1));
+  expect(saved.ok && saved.snapshot.state.skills).toContain('F05');
+});

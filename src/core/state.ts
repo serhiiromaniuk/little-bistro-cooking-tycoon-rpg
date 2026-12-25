@@ -173,7 +173,7 @@ export function createGameState(seed: number): GameState {
     tally: emptyTally(),
     history: [],
     items: [],
-    menu: dishes.filter(dish => dish.fromDay === 1).map(dish => dish.id),
+    menu: dishes.filter(dish => dish.fromDay === 1 && dish.id !== 'pancakes').map(dish => dish.id),
     prices: Object.fromEntries(dishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,

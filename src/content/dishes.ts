@@ -2,7 +2,7 @@
 // Node runs this file directly for validate:content, so keep it free of runtime imports.
 
 /** `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
-export type Step = 'chop' | 'assemble' | 'heat' | 'plate';
+export type Step = 'chop' | 'mix' | 'assemble' | 'heat' | 'plate';
 export type Tag = 'light' | 'traditional' | 'hearty' | 'homely';
 /** Shown in the menu, so that the player can tell what a guest may like (GDD §6). */
 export const tagNames: Record<Tag, string> = { light: 'легке', traditional: 'традиційне', hearty: 'ситне', homely: 'домашнє' };
@@ -45,6 +45,7 @@ export const dishes: readonly Dish[] = [
   { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
   { id: 'pasta', name: 'Паста з томатами', gender: 'f', accusative: 'Пасту з томатами', steps: ['chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
   { id: 'soup', name: 'Домашній суп', gender: 'm', steps: ['chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
+  { id: 'pancakes', name: 'Млинці', gender: 'm', steps: ['mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'hot-sandwich', name: 'Гарячий бутерброд', gender: 'm', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
 ];
 

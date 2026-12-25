@@ -11,6 +11,7 @@ import type { CharacterState, Food, GameState, HeroId, TaskState } from './state
 
 /** The counter's operation: it assembles a dish and plates it. */
 export const ASSEMBLE_ID = 'assemble';
+export const MIX_ID = 'mix';
 /** The board's operation. Without a dish it is the practice chop of older saves. */
 export const CHOP_ID = 'chop';
 
@@ -21,7 +22,7 @@ const FRESH_TICKS = 150;
 const STALE_TICKS = 10;
 const FRESHNESS_FLOOR = 40;
 
-export type RecipeEvent = { type: 'DISH_CHOPPED' | 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
+export type RecipeEvent = { type: 'DISH_CHOPPED' | 'DISH_MIXED' | 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
 
 export type StartRejection = 'nothing-to-cook' | 'no-stock';
 
@@ -81,7 +82,7 @@ export function chopRejection(state: GameState, hero: CharacterState): StartReje
 
 /** Why the counter has nothing for this hero to do, or null. */
 export function assembleRejection(state: GameState, hero: CharacterState): AssembleRejection | null {
-  if (!hero.carrying) return startRejection(state, 'assemble');
+  if (!hero.carrying) return firstWanted(state, 'assemble') || firstWanted(state, 'mix') ? null : (startRejection(state, 'assemble') === 'no-stock' || startRejection(state, 'mix') === 'no-stock' ? 'no-stock' : 'nothing-to-cook');
   const step = nextStep(hero.carrying);
   if (step === 'heat') return 'needs-heat';
   if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return 'no-ware';
@@ -90,7 +91,12 @@ export function assembleRejection(state: GameState, hero: CharacterState): Assem
 
 /** What the counter would work on for this hero. Call only when `assembleRejection` is null. */
 export function assembleDish(state: GameState, hero: CharacterState): string {
-  return hero.carrying?.dishId ?? firstWanted(state, 'assemble')!;
+  return hero.carrying?.dishId ?? uncoveredOrders(state).map(order => order.dishId).find(id => id === firstWanted(state, 'assemble') || id === firstWanted(state, 'mix'))!;
+}
+
+export function counterOperation(state: GameState, hero: CharacterState): string {
+  const dishId = assembleDish(state, hero);
+  return (hero.carrying ? nextStep(hero.carrying) : findDish(dishId)?.steps[0]) === 'mix' ? MIX_ID : ASSEMBLE_ID;
 }
 
 /** The finished work on a dish: the food in hands gets its next step, or a new one lands there. */
@@ -105,7 +111,7 @@ export function finishStep(state: GameState, hero: CharacterState, task: TaskSta
     // Taken only now, so cancelled plating moves no ware.
     state.wares[wareOf(food.dishId)].clean -= 1;
   }
-  return { type: done ? 'DISH_PLATED' : task.operationId === CHOP_ID ? 'DISH_CHOPPED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
+  return { type: done ? 'DISH_PLATED' : task.operationId === CHOP_ID ? 'DISH_CHOPPED' : task.operationId === MIX_ID ? 'DISH_MIXED' : 'DISH_ASSEMBLED', characterId: hero.id, dishId: food.dishId };
 }
 
 /** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */

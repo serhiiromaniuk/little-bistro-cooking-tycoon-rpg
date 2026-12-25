@@ -1,25 +1,28 @@
 import { items } from '../content/items.ts';
 import { dishes } from '../content/dishes.ts';
+import { gainXp, type GrowthEvent } from './growth.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
 /** The recipes in the book: each comes on the night before its day (TR §3.3 «T22 recipes»). */
-export function knownDishes({ day, phase }: Pick<GameState, 'day' | 'phase'>) {
-  return dishes.filter(({ fromDay }) => fromDay <= (phase === 'night' ? day + 1 : day));
+export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' | 'phase' | 'items'>) {
+  return dishes.filter(({ id, fromDay }) => id === 'pancakes' ? owned.includes('breakfast-book') : fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
-export type ItemRejection = 'wrong-phase' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
-export type ItemEvent = { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
+export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
+export type ItemEvent = GrowthEvent | { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
 
 export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRejection {
   if (state.phase !== 'night') return 'wrong-phase';
   const item = items.find(item => item.id === itemId);
   if (!item) return 'unknown-item';
+  if (itemId === 'breakfast-book' && !state.skills.includes('F05')) return 'skill-locked';
   if (state.items.includes(itemId)) return 'already-owned';
   if (state.cashMinor < item.priceMinor) return 'not-enough-money';
   if (!post(state, 'equipment', item.priceMinor, itemId)) return 'not-enough-money';
   state.items.push(itemId);
-  return [{ type: 'ITEM_BOUGHT', itemId, priceMinor: item.priceMinor }];
+  const growth = itemId === 'breakfast-book' ? gainXp(state, 'hero-1', 25) : [];
+  return [{ type: 'ITEM_BOUGHT', itemId, priceMinor: item.priceMinor }, ...growth];
 }
 
 export function setMenu(state: GameState, dishIds: string[]): ItemEvent[] | ItemRejection {

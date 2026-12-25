@@ -114,7 +114,7 @@ export function validateDishes(list: readonly Dish[]): string[] {
     // right after chopping, and plating as the end.
     const { steps } = dish;
     if (heats > 1 || steps.length < 2 || steps.at(-1) !== 'plate' || steps.indexOf('plate') !== steps.length - 1
-      || steps.lastIndexOf('chop') > 0 || steps.some((step, i) => step === 'assemble' && i > 0 && steps[i - 1] !== 'chop')) errors.push(`${id}: unsupported steps`);
+      || steps.lastIndexOf('mix') > 0 || steps.lastIndexOf('chop') > 0 || steps.some((step, i) => step === 'assemble' && i > 0 && steps[i - 1] !== 'chop')) errors.push(`${id}: unsupported steps`);
   }
   return errors;
 }

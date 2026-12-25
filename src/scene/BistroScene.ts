@@ -257,7 +257,7 @@ export class BistroScene extends Phaser.Scene {
       const working = task?.stage === 'working' ? task : null;
       const hero = this.actors.find(actor => actor.id === id)?.image;
       // Food being plated lies on the counter, not in the hands.
-      if (carrying && hero && working?.operationId !== 'assemble') wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
+      if (carrying && hero && working?.operationId !== 'assemble' && working?.operationId !== 'mix') wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
       const frame = working && (working.dishId ? `food-${working.dishId}` : workFrames[working.operationId]);
       if (!working || !frame) continue;
       const station = this.station(working.targetId);

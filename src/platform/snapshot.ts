@@ -18,13 +18,13 @@ import { dishes as dishesForPrices, findDish, type Dish, type WareKind } from '.
 import { startLayout, type Cell } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
 import { paths, TICKS_PER_CELL } from '../core/movement.ts';
-import { ASSEMBLE_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
+import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 23;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 24;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -138,8 +138,8 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   const dishId = schemaVersion < 9 ? null : value.dishId;
   if (typeof targetId !== 'string' || !operation.stationIds.includes(targetId)) return null;
   if (schemaVersion < 11 && operation.id === 'clear') return null;
-  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
-  if (operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
+  if (!isInteger(progress, 0, operation.work - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (schemaVersion >= 22 && ['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
+  if (operation.id === MIX_ID ? !(typeof dishId === 'string' && !carrying && findDish(dishId)?.steps[0] === 'mix') : operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || mode !== 'passive' || progress > 0) return null;
@@ -419,8 +419,9 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     book: startBook(),
   };
   if (schemaVersion >= 23) {
-    if (!isRecord(value.prices, Object.keys(state.prices)) || Object.keys(value.prices).length !== Object.keys(state.prices).length) return null;
-    for (const dish of dishesForPrices) {
+    const priceDishes = schemaVersion < 24 ? dishesForPrices.filter(dish => dish.id !== 'pancakes') : dishesForPrices;
+    if (!isRecord(value.prices, priceDishes.map(dish => dish.id)) || Object.keys(value.prices).length !== priceDishes.length) return null;
+    for (const dish of priceDishes) {
       if (!validPrice(dish.priceMinor, value.prices[dish.id])) return null;
       state.prices[dish.id] = value.prices[dish.id] as number;
     }
@@ -444,7 +445,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   }
   if (schemaVersion >= 16) {
     if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
-    if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
+    if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];
   }

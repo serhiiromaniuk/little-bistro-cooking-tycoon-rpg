@@ -47,7 +47,8 @@ function withSalad(state: GameState) {
 function withEveryRecipe(state: GameState) {
   state.day = 5;
   state.menu = dishes.map(dish => dish.id);
-  return supply(state, ['tomato', 'cucumber', 'oil', 'pasta', 'carrot', 'potato', 'broth']);
+  state.skills.push('F05'); state.items.push('breakfast-book');
+  return supply(state, ['tomato', 'cucumber', 'oil', 'pasta', 'carrot', 'potato', 'broth', 'flour', 'milk']);
 }
 
 /** The game as a save of this moment brings it back. */
@@ -531,4 +532,19 @@ it('draws only dishes on the menu over 1000 choices', () => {
   for (let i = 0; i < 1000; i++) {
     expect(state.menu).toContain(chooseDish(state, { type: 'grandma', budgetMinor: 9500 })!.id);
   }
+});
+
+
+it('keeps the mixing task and its held ingredients across a reload', () => {
+  let state = awaitEggs(withEveryRecipe(service()));
+  Object.assign(state.orders[0]!, { dishId: 'pancakes', priceMinor: 9500 });
+  let game = kitchen(state);
+  expect(game.assemble().accepted).toBe(true);
+  game.until(() => game.hero().task?.stage === 'working');
+  game.tick(10);
+  expect(game.hero().task).toMatchObject({ operationId: 'mix', dishId: 'pancakes' });
+  state = reloaded(state); game = kitchen(state);
+  expect(game.hero().task).toMatchObject({ operationId: 'mix', dishId: 'pancakes' });
+  game.until(() => !game.hero().task);
+  expect(game.hero().carrying).toMatchObject({ dishId: 'pancakes', stepsDone: 1, costMinor: 3200 });
 });

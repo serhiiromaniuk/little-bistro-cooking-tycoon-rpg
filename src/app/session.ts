@@ -165,6 +165,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
     FOOD_PICKED: (id) => `${nameOf(id)} в руках`,
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
+    DISH_MIXED: (id) => `${nameOf(id)}: перемішано`,
     DISH_CHOPPED: (id) => `${nameOf(id)}: нарізано`,
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,

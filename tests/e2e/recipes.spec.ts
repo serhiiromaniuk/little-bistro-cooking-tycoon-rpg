@@ -113,11 +113,59 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
 
   // Both eat and pay; the desk takes one guest at a time.
   const cash = (await saved(page)).cashMinor;
-  await advance(page, 200);
+  await advance(page, 1000);
   for (const left of [1, 0]) {
     await tap(page, 'cash-desk');
     await expect(page.locator('.ticket')).toHaveCount(left, { timeout: 15_000 });
   }
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(cash + 7500 + 10_000);
   expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([2600, 3500]);
+});
+
+test('the breakfast book unlocks pancakes for shopping and service', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const night = createGameState(0);
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  await seedSave(page, night);
+  await page.reload();
+  await resume(page);
+  await button(page, 'Магазин').tap();
+  await expect(page.getByText('Рецепт млинців · потрібна навичка «Кулінарні спогади»')).toBeVisible();
+  await button(page, 'Купити: Книга «Домашні сніданки»').tap();
+  await expect.poll(async () => (await saved(page)).items).toContain('breakfast-book');
+  await button(page, 'Запаси').tap();
+  for (const name of ['Борошно', 'Молоко']) await button(page, `Більше: ${name}`).tap();
+  await button(page, 'Купити запаси').tap();
+  await button(page, 'Меню').tap();
+  await button(page, 'Додати: Млинці').tap();
+  await expect(page.getByText('Продукти: борошно, яйця, молоко, масло')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('pancakes-menu.png') });
+  await button(page, 'Перейти до ранку').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('morning');
+
+  const service = awaitEggs(await saved(page));
+  Object.assign(service, { phase: 'service', phaseStartTick: service.tick });
+  Object.assign(service.orders[0]!, { dishId: 'pancakes', priceMinor: 9500 });
+  await page.goto('about:blank');
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, service);
+  await page.reload();
+  await resume(page);
+  await expect(next(page, 'Млинці')).toHaveText('Перемішати на стійці');
+  await work(page, 'counter', 1);
+  await tap(page, 'stove');
+  await expect(next(page, 'Млинці')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
+  await advance(page, 140);
+  await work(page, 'stove', 2);
+  await work(page, 'counter', 3);
+  await pass(page);
+  await serve(page, 'pancakes', 'table-1');
+  const cash = (await saved(page)).cashMinor;
+  await advance(page, 1000);
+  await tap(page, 'cash-desk');
+  await expect(page.locator('.ticket')).toHaveCount(0, { timeout: 15_000 });
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(cash + 9500);
+  expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([3200]);
 });

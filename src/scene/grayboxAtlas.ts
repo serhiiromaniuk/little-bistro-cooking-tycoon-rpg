@@ -158,6 +158,12 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   for (const [x, y, color] of [[8, 9, '#d8433b'], [15, 8, '#3f8f3a'], [12, 12, '#8fcf5a'], [17, 12, '#d8433b']] as const) circle(salad + x, top + y, 3, color);
   texture.add('food-salad', 0, salad, top, 24, 18);
   // Pasta with tomato sauce on a plate.
+  const pancakes = 1650;
+  oval(pancakes + 12, top + 10, 11, 7, '#f4f6f4');
+  oval(pancakes + 12, top + 9, 8, 5, '#c98339');
+  oval(pancakes + 12, top + 7, 7, 4, '#eab967');
+  texture.add('food-pancakes', 0, pancakes, top, 24, 18);
+
   const pasta = 1370;
   oval(pasta + 12, top + 10, 11, 7, '#29343a');
   oval(pasta + 12, top + 10, 10, 6, '#f4f6f4');
