@@ -145,3 +145,47 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await expect(page.locator('.hud-info')).toContainText('Каса: 955 ₴');
   expect((await savedSlots(page)).primary!.state.orders).toHaveLength(0);
 });
+
+test('the daughter clears a table, then writes the board she lined up, across a reload', async ({ page }) => {
+  const { createGameState } = await import('../../src/core/state');
+  const { seedSave } = await import('./fixtures');
+  const initial = createGameState(0);
+  initial.activeCharacterId = 'hero-2';
+  initial.skills.push('D03', 'D11');
+  initial.items.push('chalkboard');
+  initial.tableWares['table-1'] = 'plate';
+  initial.wares.plate = { clean: 5, dirty: 0 };
+  // With an empty larder, a written board stops every dish on the menu.
+  initial.batches = [];
+  await page.goto('/?renderer=canvas');
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  await page.getByRole('button', { name: 'Назад' }).tap();
+  await seedSave(page, initial);
+  await page.reload();
+  const resume = async () => {
+    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  };
+  await resume();
+  await tapTarget(page, 'table-1');
+  const followUp = page.getByRole('button', { name: 'Потім: оновити дошку' });
+  await followUp.tap();
+  const queued = page.getByRole('button', { name: 'Прибрати з черги: оновити дошку' });
+  await expect(queued).toBeVisible();
+  await expect(followUp).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('queue.png') });
+  await hero(page, 1).tap();
+  await expect(queued).toHaveCount(0);
+  await page.getByRole('button', { name: 'Пауза' }).tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.characters[1]?.queued).toEqual({ operationId: 'board', targetId: 'entrance' });
+  await page.reload();
+  await resume();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.stopList.length, { timeout: 25_000 }).toBeGreaterThan(0);
+  const daughter = (await heroes(page))[1]!;
+  expect(daughter.task).toBeNull();
+  expect(daughter).not.toHaveProperty('queued');
+  const state = (await savedSlots(page)).primary!.state;
+  expect(state.characters[1]).not.toHaveProperty('queued');
+  expect(state.tableWares['table-1']).toBeNull();
+  expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+});

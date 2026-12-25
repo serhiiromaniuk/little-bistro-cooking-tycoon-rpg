@@ -148,6 +148,7 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
   for (const hero of state.characters) {
     hero.walk = null;
     hero.task = null;
+    delete hero.queued;
   }
   events.push(...closeBooks(state));
   if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
@@ -186,6 +187,7 @@ export function startNextDay(state: GameState): boolean {
     hero.cell = { ...heroStartCells[hero.id] };
     hero.walk = null;
     hero.task = null;
+    delete hero.queued;
   }
   state.phase = 'morning';
   state.phaseStartTick = state.tick;

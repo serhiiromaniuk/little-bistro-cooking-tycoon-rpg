@@ -3,6 +3,7 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
+import { fullPatience, type Guest } from '../../src/core/guests';
 import { awaitEggs } from './waiting';
 import type { TaskEvent } from '../../src/core/tasks';
 
@@ -356,5 +357,115 @@ describe('the professional knife', () => {
     Object.assign(one.state, { phase: 'night', skills: ['F01'] });
     expect(one.send({ type: 'BUY_ITEM', itemId: 'pro-knife' }).accepted).toBe(true);
     expect(one.hero().task!.progress).toBe(168);
+  });
+});
+
+describe('the daughter’s queue (D11)', () => {
+  /** The daughter in front, with a dirty table-1, a board and the skill. */
+  const hall = () => {
+    const one = game();
+    Object.assign(one.state, { skills: ['D03', 'D11'], items: ['chalkboard'] });
+    Object.assign(one.state.tableWares, { 'table-1': 'plate', 'table-2': 'cup' });
+    one.select('hero-2');
+    const daughter = () => one.hero('hero-2');
+    const clear = (targetId = 'table-1') => one.send({ type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId });
+    const queue = (operationId = 'board', targetId = 'entrance', characterId: HeroId = 'hero-2') => one.send({ type: 'QUEUE_TASK', characterId, operationId, targetId });
+    /** Ticks until the daughter has nothing left to do. */
+    const finish = () => {
+      for (let ticks = 0; daughter().task; ticks += 1) {
+        expect(ticks).toBeLessThan(500);
+        one.tick(1);
+      }
+    };
+    return { ...one, daughter, clear, queue, finish };
+  };
+  const done = (one: ReturnType<typeof hall>) => one.completions().map(event => (event as { operationId: string }).operationId);
+
+  it('does both jobs once, one after the other, with the cook in front', () => {
+    const one = hall();
+    one.clear();
+    expect(one.queue()).toMatchObject({ accepted: true, events: [{ type: 'TASK_QUEUED', characterId: 'hero-2', operationId: 'board' }] });
+    one.select('hero-1');
+    one.finish();
+    expect(done(one)).toEqual(['clear', 'board']);
+    expect(one.daughter()).not.toHaveProperty('queued');
+    one.tick(200);
+    expect(done(one)).toEqual(['clear', 'board']);
+  });
+
+  it('takes only hall work, one job deep, for a busy daughter who has the skill', () => {
+    const one = hall();
+    expect(one.queue()).toMatchObject({ accepted: false, reason: 'no-task' });
+    one.clear();
+    for (const [operationId, targetId] of [['wash', 'sink'], ['assemble', 'counter'], ['warn', 'table-2']]) {
+      expect(one.queue(operationId, targetId)).toMatchObject({ accepted: false, reason: 'not-hall-work' });
+    }
+    expect(one.queue('board', 'sink')).toMatchObject({ accepted: false, reason: 'unknown-target' });
+    expect(one.queue('clear', 'table-1')).toMatchObject({ accepted: false, reason: 'duplicate-task' });
+    expect(one.queue('board', 'entrance', 'hero-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
+    one.state.skills = ['D03'];
+    expect(one.queue()).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    one.state.skills = ['D03', 'D11'];
+    expect(one.queue().accepted).toBe(true);
+    expect(one.queue('clear', 'table-2')).toMatchObject({ accepted: false, reason: 'queue-full' });
+  });
+
+  it('drops a job that has nothing left to do by the time it could start', () => {
+    const one = hall();
+    one.clear();
+    one.queue('clear', 'table-2');
+    one.state.tableWares['table-2'] = null;
+    one.finish();
+    expect(done(one)).toEqual(['clear']);
+    expect(one.daughter()).toMatchObject({ walk: null, task: null });
+    expect(one.daughter()).not.toHaveProperty('queued');
+  });
+
+  it.each([
+    ['cancelling the queued job', { type: 'CANCEL_QUEUED', characterId: 'hero-2' }, true],
+    ['cancelling the task', { type: 'CANCEL_TASK', characterId: 'hero-2' }, false],
+    ['cancelling the walk to it', { type: 'CANCEL_WALK', characterId: 'hero-2' }, false],
+    ['other work', { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: 'table-2' }, false],
+    ['a walk elsewhere', { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' }, false],
+  ] as const)('clears the queue on %s', (_, command, keepsTask) => {
+    const one = hall();
+    one.clear();
+    one.queue();
+    expect(one.send(command).accepted).toBe(true);
+    expect(one.daughter()).not.toHaveProperty('queued');
+    expect(!!one.daughter().task).toBe(keepsTask || command.type === 'ASSIGN_TASK');
+  });
+
+  it('keeps the queue when the same job is asked for again', () => {
+    const one = hall();
+    one.clear();
+    one.queue();
+    one.clear();
+    expect(one.daughter().queued).toEqual({ operationId: 'board', targetId: 'entrance' });
+  });
+
+  it('starts the job when the guest she was to warn is gone', () => {
+    const one = hall();
+    Object.assign(one.state, { skills: ['D03', 'D04', 'D11'], phase: 'service' });
+    one.state.tableWares['table-1'] = null;
+    one.state.guests.push({ id: 'g1-1', type: 'student', budgetMinor: 100_000, tick: 0, returnsDishes: false, substituted: false, greeted: true, warned: false, patience: fullPatience('student', 1), phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 } as Guest);
+    one.state.orders.push({ id: 'g1-1', guestId: 'g1-1', dishId: 'toast', priceMinor: 5500 });
+    expect(one.send({ type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'warn', targetId: 'table-1' }).accepted).toBe(true);
+    one.queue();
+    expect(one.send({ type: 'REFUSE_ORDER', orderId: 'g1-1' }).accepted).toBe(true);
+    expect(one.daughter().task).toMatchObject({ operationId: 'board' });
+    expect(one.daughter()).not.toHaveProperty('queued');
+  });
+
+  it('drops both jobs when the evening begins', () => {
+    const one = hall();
+    Object.assign(one.state, { phase: 'closing', phaseStartTick: 0, guests: [], orders: [] });
+    one.clear();
+    one.queue();
+    one.tick(1);
+    expect(one.state.phase).toBe('evening');
+    expect(one.daughter()).toMatchObject({ task: null });
+    expect(one.daughter()).not.toHaveProperty('queued');
+    expect(one.queue()).toMatchObject({ accepted: false, reason: 'wrong-phase' });
   });
 });

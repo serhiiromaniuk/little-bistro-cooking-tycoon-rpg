@@ -18,6 +18,7 @@ export const skills: readonly Skill[] = [
   { id: 'D04', owner: 'hero-2', name: 'Чесна розмова', text: 'Міра раз за візит підходить до гостя, який чекає на страву, і попереджає про затримку: той чекає довше й тепліше згадує прийом. Кнопка «Попередити» — на замовленні.', effect: 'delay-warning', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 3 } },
   { id: 'D06', owner: 'hero-2', name: 'Я все порахувала', text: 'Уночі в «Запасах» і «Магазині» видно витрати за день і скільки ще продажів окуплять куплене сьогодні обладнання.', effect: 'spending', prerequisites: [], costSp: 1, position: { x: 2, y: 3 } },
   { id: 'D07', owner: 'hero-2', name: 'Копійка до копійки', text: 'Якщо брати одразу 10 або більше одиниць одного продукту, кожна коштує на 5% дешевше.', effect: 'bulk-discount', prerequisites: ['D06'], costSp: 1, position: { x: 3, y: 3 } },
+  { id: 'D11', owner: 'hero-2', name: 'Я не можу розірватися', text: 'Поки Міра зайнята, їй можна поставити в чергу ще одну справу в залі — прибрати стіл або оновити дошку. Вона візьметься за неї, щойно скінчить поточну.', effect: 'queue', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 4 } },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);
 /** How far a finger travels on the pad for one stroke, in CSS px. F02 shortens it for mixing and assembly only. */

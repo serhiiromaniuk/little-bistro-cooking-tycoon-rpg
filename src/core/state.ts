@@ -51,12 +51,20 @@ export interface TaskState {
   guestId?: string;
 }
 
+/** The hall work lined up behind the current task (D11). It reserves nothing until it starts. */
+export interface QueuedTask {
+  operationId: string;
+  targetId: string;
+}
+
 export interface CharacterState {
   id: HeroId;
   /** The last cell reached. */
   cell: Cell;
   walk: Walk | null;
   task: TaskState | null;
+  /** Only with a task, and absent when nothing is lined up. */
+  queued?: QueuedTask;
   /** The one food in this hero's hands (TR §3.3 «T13 orders»). */
   carrying: Food | null;
 }

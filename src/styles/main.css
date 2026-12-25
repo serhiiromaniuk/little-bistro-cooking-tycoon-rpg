@@ -40,6 +40,9 @@ button:disabled { opacity: .6; cursor: default; }
 .hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; }
 .hud-bottom button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
 .hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
+/* D11: what to do next, apart from the portraits. */
+.hud .queue-button { border: 2px dashed #ffdf71; font-size: .85rem; }
+.hud .queue-button.queued { border-style: solid; }
 .hero { display: flex; gap: .25rem; }
 .hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }

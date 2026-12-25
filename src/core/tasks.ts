@@ -8,18 +8,23 @@ import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
-import { worksAt, type CharacterState, type GameState, type HeroId, type TaskMode } from './state.ts';
+import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
 
 export type TaskEvent =
   | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_CANCELLED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_MODE_CHANGED'; characterId: HeroId; mode: TaskMode }
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
-  | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string };
+  | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
+  | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
+
+export type QueueRejection = 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
 
 export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
+/** What can be lined up behind another task: clearing a table and writing the board. */
+export const HALL_WORK: readonly string[] = ['clear', 'board'];
 
 /** Progress units of one finished operation: less of a chop with a better knife. */
 export function workOf(operationId: string, owned: readonly string[]): number {
@@ -90,6 +95,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     const ordered = orderWalk(state, character, stationId);
     if (typeof ordered === 'string') return ordered;
   }
+  // Other work in place of the current one also drops what was to follow it.
+  delete character.queued;
   const working = !character.walk;
   const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
   character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
@@ -102,7 +109,59 @@ export function cancelTask(character: CharacterState): TaskEvent[] {
   if (!task) return [];
   if (task.stage === 'walking') cancelWalk(character);
   character.task = null;
+  delete character.queued;
   return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId }];
+}
+
+/** Why this cannot be lined up behind the hero's task, or null. Міра's alone, and one job only. */
+function queueRejection(state: GameState, character: CharacterState, operationId: string, targetId: string): QueueRejection | null {
+  if (character.id !== 'hero-2') return 'other-hero';
+  if (!state.skills.includes('D11')) return 'skill-locked';
+  const { task, queued } = character;
+  if (!task) return 'no-task';
+  if (queued) return 'queue-full';
+  if (!HALL_WORK.includes(operationId)) return 'not-hall-work';
+  if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
+  if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
+  if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
+  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
+  return null;
+}
+
+/** The jobs that can be lined up right now. */
+export function followUps(state: GameState, character: CharacterState): QueuedTask[] {
+  return HALL_WORK.flatMap(operationId => findOperation(operationId)!.stationIds
+    .filter(targetId => !queueRejection(state, character, operationId, targetId))
+    .map(targetId => ({ operationId, targetId })));
+}
+
+export function queueTask(state: GameState, character: CharacterState, operationId: string, targetId: string): TaskEvent[] | QueueRejection {
+  const reason = queueRejection(state, character, operationId, targetId);
+  if (reason) return reason;
+  character.queued = { operationId, targetId };
+  return [{ type: 'TASK_QUEUED', characterId: character.id, operationId }];
+}
+
+/** Takes the lined up job off; the current task goes on. */
+export function cancelQueued(character: CharacterState): TaskEvent[] | 'nothing-queued' {
+  const { queued } = character;
+  if (!queued) return 'nothing-queued';
+  delete character.queued;
+  return [{ type: 'TASK_UNQUEUED', characterId: character.id, operationId: queued.operationId }];
+}
+
+/**
+ * A hero whose task has ended takes up the lined up job. It is judged now, like a fresh order, and
+ * one with nothing left to do is dropped.
+ */
+export function startQueued(state: GameState): TaskEvent[] {
+  return state.characters.flatMap((character) => {
+    const { task, queued } = character;
+    if (task || !queued) return [];
+    delete character.queued;
+    const events = assignTask(state, character, queued.operationId, queued.targetId);
+    return typeof events === 'string' ? [] : events;
+  });
 }
 
 export function setPassive(character: CharacterState): TaskEvent[] {

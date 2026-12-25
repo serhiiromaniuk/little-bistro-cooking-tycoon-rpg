@@ -10,7 +10,7 @@ import { advanceWalks } from './movement.ts';
 import type { RecipeEvent } from './recipes.ts';
 import { useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
-import { advanceTasks, type TaskEvent } from './tasks.ts';
+import { advanceTasks, startQueued, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
 
 export const TICK_MS = 100;
@@ -85,6 +85,8 @@ function tick(state: GameState, events: StepEvent[]): void {
   // Arrivals due on the opening tick come in on it.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) openBistro(state);
   if (state.phase === 'service' || state.phase === 'closing') events.push(...advanceGuests(state));
+  // Last, so that a task finished or called off on this tick passes its place on at once.
+  events.push(...startQueued(state));
   // What was done on the last tick of a phase still counts.
   advancePhase(state, events);
 }

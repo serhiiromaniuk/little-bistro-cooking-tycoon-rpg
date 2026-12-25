@@ -14,7 +14,7 @@ import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
-import { assignTask, cancelTask, followFocus, setPassive, stroke, type TaskEvent, type TaskRejection } from './tasks.ts';
+import { assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
@@ -23,6 +23,9 @@ export type Command =
   | { type: 'CANCEL_WALK'; characterId: string }
   /** `targetId` picks the station of an operation that has several, like the table to clear. */
   | { type: 'ASSIGN_TASK'; characterId: string; operationId: string; targetId?: string }
+  /** Lines up one more job behind the current task (D11). */
+  | { type: 'QUEUE_TASK'; characterId: string; operationId: string; targetId: string }
+  | { type: 'CANCEL_QUEUED'; characterId: string }
   /** One good stroke by the hero working by hand. */
   | { type: 'GESTURE_PROGRESS'; characterId: string }
   | { type: 'START_DISHWASHER' }
@@ -75,7 +78,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
+  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | 'unknown-hint' | 'unknown-scene';
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -130,6 +133,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const { task } = character;
       if (task && (task.targetId !== command.targetId || (task.guestId && character.carrying))) {
         character.task = null;
+        delete character.queued;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
       // A hero already standing there has arrived; otherwise the step that arrives acts.
@@ -144,7 +148,8 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'REFUSE_ORDER': {
       if (isPaused(pause)) return rejected('paused');
       const events = refuseOrder(state, command.orderId);
-      return typeof events === 'string' ? rejected(events) : accepted(events);
+      // A refused guest is not warned any more, which can free the hero for the next job.
+      return typeof events === 'string' ? rejected(events) : accepted([...events, ...startQueued(state)]);
     }
     case 'DISCARD_FOOD': {
       if (isPaused(pause)) return rejected('paused');
@@ -192,16 +197,20 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       return accepted(events);
     }
     case 'ASSIGN_TASK':
+    case 'QUEUE_TASK':
+    case 'CANCEL_QUEUED':
     case 'GESTURE_PROGRESS':
     case 'SET_PASSIVE':
     case 'CANCEL_TASK': {
       if (isPaused(pause)) return rejected('paused');
       // Releasing a station or letting go of it is fine when ticks are frozen; new work is not.
-      if ((command.type === 'ASSIGN_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
+      if ((command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
-      if (command.type !== 'ASSIGN_TASK' && !character.task) return rejected('no-task');
+      if (command.type !== 'ASSIGN_TASK' && command.type !== 'QUEUE_TASK' && !character.task) return rejected('no-task');
       const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
+        : command.type === 'QUEUE_TASK' ? queueTask(state, character, command.operationId, command.targetId)
+        : command.type === 'CANCEL_QUEUED' ? cancelQueued(character)
         : command.type === 'GESTURE_PROGRESS' ? stroke(character, state)
           : command.type === 'SET_PASSIVE' ? setPassive(character)
             : cancelTask(character);

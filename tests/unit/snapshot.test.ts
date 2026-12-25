@@ -1468,3 +1468,45 @@ it('keeps a warning on its way and one already given, and migrates schema 30 wit
   delete old.state.guests[0].warned;
   expect(accepted(old).state.guests[0]!.warned).toBe(false);
 });
+
+describe('schema 32 queued hall work', () => {
+  const lined = () => {
+    const state = createGameState(0);
+    Object.assign(state, { skills: ['D03', 'D11'], items: ['chalkboard'] });
+    state.tableWares['table-1'] = 'plate';
+    state.wares.plate.clean -= 1;
+    const daughter = state.characters[1]!;
+    daughter.cell = { x: 7, y: 2 };
+    daughter.task = { operationId: 'clear', targetId: 'table-1', stage: 'working', mode: 'passive', progress: 6, boostTicks: 0, boosted: 0, dishId: null };
+    daughter.queued = { operationId: 'board', targetId: 'entrance' };
+    return state;
+  };
+  const read = (change: (state: ReturnType<typeof lined>) => void = () => {}, schemaVersion: number = SCHEMA_VERSION) => {
+    const state = lined();
+    change(state);
+    return readSnapshot({ ...createSnapshot(state, 1), schemaVersion });
+  };
+
+  it('keeps the queued job', () => {
+    const result = read();
+    expect(result.ok && result.snapshot.state.characters[1]!.queued).toEqual({ operationId: 'board', targetId: 'entrance' });
+  });
+
+  it('rejects a queue no game could hold', () => {
+    const changes: ((state: ReturnType<typeof lined>) => void)[] = [
+      state => { state.skills = ['D03']; },
+      state => { state.items = []; },
+      state => { state.characters[1]!.task = null; },
+      state => { state.characters[1]!.queued = { operationId: 'wash', targetId: 'sink' }; },
+      state => { state.characters[1]!.queued = { operationId: 'clear', targetId: 'table-1' }; },
+      state => { state.characters[1]!.queued = { operationId: 'board', targetId: 'table-2' }; },
+      state => { Object.assign(state.characters[0]!, { queued: { operationId: 'board', targetId: 'entrance' } }); },
+    ];
+    for (const change of changes) expect(read(change)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+
+  it('reads a schema 31 save, which had no queue', () => {
+    expect(read(state => { delete state.characters[1]!.queued; }, 31).ok).toBe(true);
+    expect(read(undefined, 31)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});

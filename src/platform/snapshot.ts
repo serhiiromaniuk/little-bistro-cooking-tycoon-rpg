@@ -21,11 +21,11 @@ import { paths, TICKS_PER_CELL } from '../core/movement.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
-import { WARN_ID, workOf } from '../core/tasks.ts';
-import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
+import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
+import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 31;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 32;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -156,6 +156,15 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   return { operationId: operation.id, targetId, stage, mode, progress, boostTicks, boosted, dishId: dishId as string | null, ...(warns && { guestId: guestId as string }) };
 }
 
+/** D11: one hall job behind a task, never the same one again. Who may have it is checked later. */
+function readQueued(value: unknown, task: TaskState): QueuedTask | null {
+  if (!isRecord(value, ['operationId', 'targetId'])) return null;
+  const { operationId, targetId } = value;
+  if (typeof operationId !== 'string' || !HALL_WORK.includes(operationId) || typeof targetId !== 'string'
+    || !findOperation(operationId)!.stationIds.includes(targetId) || (operationId === task.operationId && targetId === task.targetId)) return null;
+  return { operationId, targetId };
+}
+
 /** Steps done after the heat include it; the others were counter work. */
 const counterSteps = ({ steps }: Dish, stepsDone: number) => steps.slice(0, stepsDone).filter(step => step !== 'heat').length;
 
@@ -198,7 +207,8 @@ function readHero(value: unknown, schemaVersion: number, tick: number, owned: re
   // Versions 2 and 3 had no tasks.
   const keys = ['id', 'cell', 'walk'] as const;
   const added = [...(schemaVersion < 4 ? [] : ['task'] as const), ...(schemaVersion < 8 ? [] : ['carrying'] as const)];
-  if (!isRecord(value, [...keys, ...added]) || !isHeroId(value.id)) return null;
+  const queues = schemaVersion >= 32 && typeof value === 'object' && value !== null && Object.hasOwn(value, 'queued');
+  if (!isRecord(value, [...keys, ...added, ...(queues ? ['queued'] as const : [])]) || !isHeroId(value.id)) return null;
   const cell = readCell(value.cell);
   if (!cell) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell);
@@ -209,9 +219,12 @@ function readHero(value: unknown, schemaVersion: number, tick: number, owned: re
     // Nobody can hold what no step has been done to.
     if (!carrying || carrying.stepsDone === 0) return null;
   }
-  if (schemaVersion < 4 || value.task === null) return { id: value.id, cell, walk, task: null, carrying };
+  if (schemaVersion < 4 || value.task === null) return queues ? null : { id: value.id, cell, walk, task: null, carrying };
   const task = readTask(value.task, cell, walk, carrying, schemaVersion, owned);
-  return task && { id: value.id, cell, walk, task, carrying };
+  if (!task) return null;
+  if (!queues) return { id: value.id, cell, walk, task, carrying };
+  const queued = readQueued((value as Record<string, unknown>).queued, task);
+  return queued && { id: value.id, cell, walk, task, carrying, queued };
 }
 
 function readHeroes(value: unknown, schemaVersion: number, tick: number, owned: readonly string[]): CharacterState[] | null {
@@ -566,6 +579,8 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
   // A warning is only on its way to the guest still waiting for food at that table.
   if (state.characters.some(({ task }) => task?.guestId !== undefined && !(state.skills.includes('D04')
     && state.guests.some(g => g.id === task.guestId && g.tableId === task.targetId && canWarn(g))))) return null;
+  if (state.characters.some(({ id, queued }) => queued && !(id === 'hero-2' && state.skills.includes('D11')
+    && (queued.operationId !== 'board' || state.items.includes('chalkboard'))))) return null;
   if (schemaVersion >= 14) {
     const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
     if (!ledger) return null;

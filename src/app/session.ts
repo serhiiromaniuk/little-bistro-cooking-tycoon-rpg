@@ -13,7 +13,7 @@ import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { startRejection } from '../core/recipes';
-import { WARN_ID, workOf } from '../core/tasks';
+import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -21,7 +21,7 @@ import { createGameState, focusedZone } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
-import type { GameState, HeroId } from '../core/state';
+import type { GameState, HeroId, QueuedTask } from '../core/state';
 import { STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { createCheckpoints } from './checkpoints';
 import { guestNotices } from '../ui/notices';
@@ -40,6 +40,7 @@ export const SCENE_TICKS = 120;
 /** A pan on a stove, as the player is shown it. */
 export interface Stove { slot: StoveSlot; stage: StoveSign; dishId: string }
 
+export interface Queue { queued: QueuedTask | null; options: QueuedTask[] }
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -69,7 +70,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const phaseChanged = state.phase !== priorPhase;
     priorPhase = state.phase;
     if (phaseChanged) commitPhase();
-    else if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
+    else if (events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     const observation = dishEvents(events);
     if (!phaseChanged) {
       playScene();
@@ -286,12 +287,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const fraction = path.length ? (stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
     return { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction };
   };
+  /** What is lined up behind the active hero's task, and what could be (D11). */
+  const queueSnapshot = () => {
+    const hero = state.characters.find(({ id }) => id === state.activeCharacterId)!;
+    return JSON.stringify({ queued: hero.queued ?? null, options: followUps(state, hero) } satisfies Queue);
+  };
+  let announcedQueue = queueSnapshot();
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene();
-    if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    const nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot();
+    if (nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+    announcedQueue = nextQueue;
     announcedScene = nextScene;
     announcedHint = nextHint;
     announcedHintsOn = nextHintsOn;
@@ -349,7 +357,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
     const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
-    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK';
+    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
@@ -386,7 +394,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           commitMoney(result.events, observation);
         }
       }
-      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED' || event.type === 'DISHWASHER_STARTED')) checkpoints?.save();
+      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED' || event.type === 'TASK_QUEUED' || event.type === 'TASK_UNQUEUED' || event.type === 'DISHWASHER_STARTED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
     if (takeChanges()) notify = true;
@@ -445,6 +453,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),
     letWork: () => send({ type: 'SET_PASSIVE', characterId: state.activeCharacterId }),
     cancelTask: () => send({ type: 'CANCEL_TASK', characterId: state.activeCharacterId }),
+    queueSnapshot,
+    queueTask: ({ operationId, targetId }: QueuedTask) => send({ type: 'QUEUE_TASK', characterId: state.activeCharacterId, operationId, targetId }),
+    cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The dishes on the pass, oldest first, to draw. */
