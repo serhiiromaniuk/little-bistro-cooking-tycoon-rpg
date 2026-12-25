@@ -9,16 +9,17 @@ import { BOOK_DAYS, factIds } from '../../src/core/book';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { dayReport, loanOffered, suppliesOffered, todayRecord } from '../../src/core/day';
+import { prepRejection } from '../../src/core/recipes';
 import { knownDishes } from '../../src/core/items';
 import { createPauseController } from '../../src/core/pause';
-import { createGameState, PASS_PLACES, type GameState, type HeroId } from '../../src/core/state';
-import { EMERGENCY_PORTIONS, unitPrice, type Batch } from '../../src/core/stock';
+import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { EMERGENCY_PORTIONS, PREP_PLACES, preparedPortions, unitPrice, type Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Both players decide once per interval and leave all work passive. They differ in what they buy. */
 export interface Strategy {
-  name: 'family' | 'hiring';
+  name: 'family' | 'hiring' | 'prep';
   /** Learned in this order, each as soon as its owner has the SP. */
   skills: readonly string[];
   /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
@@ -27,6 +28,8 @@ export interface Strategy {
   pricePercent: number;
   /** Hires Тарас and leaves the tables and the dishes to him. */
   hires: boolean;
+  /** Cuts portions ahead every morning, as many as fit, of one chop dish after another. */
+  preps?: boolean;
 }
 
 export const familyRun: Strategy = {
@@ -39,6 +42,13 @@ export const hiringRun: Strategy = {
   name: 'hiring', pricePercent: 100, hires: true,
   skills: ['D03', 'D11', 'F05', 'F14', 'D06', 'D07', 'F01', 'F03'],
   items: ['dishwasher', 'second-burner', 'e-queue', 'comfy-chairs', 'chalkboard', 'breakfast-book'],
+};
+
+/** The family, preparing ahead as soon as a write-off lets it. */
+export const prepRun: Strategy = {
+  ...familyRun, name: 'prep', preps: true,
+  skills: ['F07', ...familyRun.skills],
+  items: ['containers', ...familyRun.items],
 };
 
 const PORTIONS = 12;
@@ -58,7 +68,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const wageDays = new Set<string>();
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
-  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0 };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0 };
+  /** The last day the bot asked for a prep. */
+  let preppedOn = 0;
   /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
   const boughtOn = new Map<string, number>(state.batches.map(batch => [batch.id, 0]));
   /** Units of each ingredient that left the stock on the last day. */
@@ -97,6 +109,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         loan = { day: state.day, owedMinor: event.amountMinor };
         totals.loans += 1;
       } else if (event.type === 'SUPPLIES_TAKEN') totals.supplies += 1;
+      else if (event.type === 'DISH_PREPPED') totals.prepped += event.portions;
       else if (event.type === 'WORKER_DONE') totals[event.operationId === 'clear' ? 'cleared' : 'washed'] += event.count;
     }
   };
@@ -145,7 +158,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
   };
 
-  const stockValue = () => state.batches.reduce((sum, batch) => sum + batch.count * batch.unitCostMinor, 0);
+  const prepValue = (prep: GameState['preps'][number]) => prep.costsMinor.reduce((sum, cost) => sum + cost, 0);
+  const stockValue = () => state.batches.reduce((sum, batch) => sum + batch.count * batch.unitCostMinor, 0)
+    + state.preps.reduce((sum, prep) => sum + prepValue(prep), 0);
   const unitsOf = (ingredientId: string, batches: readonly Batch[] = state.batches) => batches.reduce((sum, batch) => batch.ingredientId === ingredientId ? sum + batch.count : sum, 0);
   const shelfOf = (ingredientId: string) => ingredients.find(({ id }) => id === ingredientId)!.shelfDays;
   /** The batches that will be past their date on `day`, by the bot's own note of when it bought them. */
@@ -165,8 +180,31 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     for (const batch of state.batches.slice(before)) boughtOn.set(batch.id, state.day);
   };
 
-  /** One decision: the most urgent move the hints know of. */
+  /** Asks for the day's prep before anything else; false when there is none to make today. */
+  const prep = () => {
+    if (!strategy.preps || preppedOn === state.day || state.phase !== 'morning') return false;
+    const cook = state.characters[0]!;
+    if (cook.task || cook.walk || cook.carrying) return false;
+    preppedOn = state.day;
+    const chops = dishes.filter(dish => dish.steps[0] === 'chop' && state.menu.includes(dish.id));
+    const dishesToday = [...chops.slice(state.day % chops.length), ...chops.slice(0, state.day % chops.length)];
+    const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
+    for (const dish of dishesToday) {
+      for (let portions = room; portions > 0; portions--) {
+        if (prepRejection(state, cook, dish.id, portions)) continue;
+        send({ type: 'PREP', characterId: cook.id, dishId: dish.id, portions });
+        totals.prepDays += 1;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  /** One decision: the prep, or else the most urgent move the hints know of. */
   const decide = () => {
+    if (prep()) return;
+    // «Відкрити» would not wait for a prep on the board.
+    if (state.phase === 'morning' && state.characters[0]!.task?.portions) return;
     // Forget the lessons in a read-only view, so the story stays as the game left it.
     const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
     let hint = hintOf(view);
@@ -178,15 +216,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         hint = hintOf(view);
       }
     }
-    if (!hint) {
-      // A jam: the pass is full and a hero holds what nobody waits for. Only «Викинути» gets out of it.
-      if (state.pass.length < PASS_PLACES) return;
-      const wanted = (dishId: string) => state.orders.some(order => order.dishId === dishId && state.guests.some(guest => guest.id === order.guestId && guest.phase === 'waiting-food'));
-      const stuck = state.characters.find(hero => hero.carrying && !hero.task && !hero.walk && !wanted(hero.carrying.dishId));
-      if (stuck) send({ type: 'DISCARD_FOOD', characterId: stuck.id });
-      return;
-    }
+    if (!hint) return;
     if (hint.lessonId === 'open') send({ type: 'OPEN_BISTRO' });
+    else if (hint.lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId: hint.characterId! });
     else if (hint.characterId && hint.targetId) {
       // A hint only names moves the core takes.
       send(hint.operationId
@@ -201,7 +233,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     else if (suppliesOffered(state)) send({ type: 'TAKE_SUPPLIES' });
     for (const id of strategy.skills) {
       const skill = findSkill(id)!;
-      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && state.growth[skill.owner].sp >= skill.costSp) send({ type: 'ALLOCATE_SKILL', skillId: id });
+      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && (!skill.unlock || state.wroteOff) && state.growth[skill.owner].sp >= skill.costSp) send({ type: 'ALLOCATE_SKILL', skillId: id });
     }
     if (strategy.hires && state.skills.includes('D11')) {
       const worker = state.staff[0];
@@ -310,11 +342,14 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (splurgeNights.includes(day)) splurge();
     else spendNight();
     audit();
-    const lost = pastDate(day + 1).filter(batch => batch.count > 0 && batch.unitCostMinor > 0);
+    const lost = [
+      ...pastDate(day + 1).filter(batch => batch.count > 0 && batch.unitCostMinor > 0).map(batch => [batch.id, batch.count * batch.unitCostMinor]),
+      ...state.preps.filter(prep => prep.lastDay < day + 1).map(prep => [prep.id, prepValue(prep)]),
+    ];
     send({ type: 'START_NEXT_DAY' });
     const writtenOff = state.ledger.entries.filter(entry => entry.kind === 'waste');
-    check(JSON.stringify(writtenOff.map(entry => [entry.entityId, entry.amountMinor])) === JSON.stringify(lost.map(batch => [batch.id, batch.count * batch.unitCostMinor])),
-      'The expired batches and the waste differ');
+    check(JSON.stringify(writtenOff.map(entry => [entry.entityId, entry.amountMinor])) === JSON.stringify(lost),
+      'What expired and the waste differ');
     check((state.tally.wasted.expired ?? 0) === writtenOff.reduce((sum, entry) => sum + entry.amountMinor, 0), 'Expired waste is not in the tally');
     audit();
     check(state.batches.every(batch => batch.count > 0), 'Empty batches kept overnight');
@@ -328,6 +363,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
       cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
       levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
+      prepped: totals.prepped, prepDays: totals.prepDays,
     },
   };
 }

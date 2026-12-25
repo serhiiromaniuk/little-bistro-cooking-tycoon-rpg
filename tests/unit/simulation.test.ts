@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familyRun, hiringRun, simulate } from './simulation';
+import { familyRun, hiringRun, prepRun, simulate } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -26,6 +26,20 @@ describe('long-running player simulations', () => {
       expect(row.cleared).toBeGreaterThan(0);
       expect(row.washed).toBeGreaterThan(0);
     }
+  }, 30_000);
+
+  it('keeps exact books for 30 days of preparing every morning', () => {
+    const { row, state, log } = simulate(1, 30, prepRun);
+    console.table([row]);
+    expect(state.skills).toContain('F07');
+    expect(state.items).toContain('containers');
+    // Day 1 has no dish for the board.
+    expect(row.prepDays).toBeGreaterThanOrEqual(20);
+    expect(row.prepped).toBeGreaterThan(40);
+    expect(log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
+    expect(state.history).toHaveLength(30);
   }, 30_000);
 
   it('recovers from a short till with the loan and pays it back', () => {

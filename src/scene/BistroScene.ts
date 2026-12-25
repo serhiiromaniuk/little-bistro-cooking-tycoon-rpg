@@ -454,7 +454,7 @@ export class BistroScene extends Phaser.Scene {
       if (!station) continue;
       const x = station.image.x - 25, y = station.image.y - station.image.height - 12;
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
-      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / workOf(hero.task.operationId, this.session.equipment()), 6, 2);
+      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / workOf(hero.task.operationId, this.session.equipment(), 'portions' in hero.task ? hero.task.portions : 1), 6, 2);
     }
     this.drawHintMark();
     if (this.session.paused()) return;

@@ -1,6 +1,6 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
 import { startBook, type Book } from './book.ts';
-import { startingBatches, type Batch } from './stock.ts';
+import { startingBatches, type Batch, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { WorkerJob } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
@@ -50,6 +50,8 @@ export interface TaskState {
   dishId: string | null;
   /** The guest a warning (D04) is for; only that task has it. */
   guestId?: string;
+  /** How many portions of the dish are cut ahead, with or without an order; only a prep has it. */
+  portions?: number;
 }
 
 /** The hall work lined up behind the current task (D11). It reserves nothing until it starts. */
@@ -144,6 +146,10 @@ export interface GameState {
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
   batches: Batch[];
+  /** What the containers hold, the oldest first. */
+  preps: Prep[];
+  /** Whether anything bought was ever written off, which opens F07 for good. */
+  wroteOff: boolean;
   /** The dirty dish left on each table, or null for a clean table. */
   tableWares: Record<string, WareKind | null>;
   arrivals: Arrival[];
@@ -207,6 +213,8 @@ export function createGameState(seed: number): GameState {
     staff: [],
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
+    preps: [],
+    wroteOff: false,
     dishwasher: null,
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),

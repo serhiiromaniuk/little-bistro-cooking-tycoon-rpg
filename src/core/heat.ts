@@ -3,7 +3,7 @@
 // Any recipe's `heat` step happens here (T14).
 import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
-import { firstWanted, nextStep, startFood, startRejection, type StartRejection } from './recipes.ts';
+import { beginFood, firstWanted, nextStep, startRejection, type StartRejection } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
 import type { StoveSlot } from '../content/layout.ts';
 
@@ -64,7 +64,7 @@ export function stoveRejection(state: GameState, cook: CharacterState, slot: Sto
 
 /**
  * The one obvious thing a hero at the stove does now: put on the food in hands, or cook for the
- * first uncovered order that starts here, take the dish into empty hands or swap it for the food that
+ * first order that starts here, from the stock or from the containers, take the dish into empty hands or swap it for the food that
  * goes on next, or throw a burnt one away.
  * Call only when `stoveRejection` is null.
  */
@@ -76,7 +76,7 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
     if (holdsRaw(cook)) {
       food = cook.carrying!;
       cook.carrying = null;
-    } else food = startFood(state, firstWanted(state, 'heat')!);
+    } else food = beginFood(state, firstWanted(state, 'heat')!);
     state.stations[slot] = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }

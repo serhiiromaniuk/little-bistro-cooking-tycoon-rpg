@@ -2,8 +2,8 @@
 // picks and how good the served dish is.
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
-import { uncoveredOrders } from './orders.ts';
-import { consumeIngredients, hasIngredients } from './stock.ts';
+import { openOrders, uncoveredOrders } from './orders.ts';
+import { consumeIngredients, CONTAINERS_ID, hasIngredients, PREP_PLACES, preparedPortions } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { wareOf } from './wares.ts';
@@ -22,11 +22,16 @@ const FRESH_TICKS = 150;
 const STALE_TICKS = 10;
 const FRESHNESS_FLOOR = 40;
 
-export type RecipeEvent = { type: 'DISH_CHOPPED' | 'DISH_MIXED' | 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string };
+export type RecipeEvent =
+  | { type: 'DISH_CHOPPED' | 'DISH_MIXED' | 'DISH_ASSEMBLED' | 'DISH_PLATED'; characterId: HeroId; dishId: string }
+  /** Portions cut into the containers. */
+  | { type: 'DISH_PREPPED'; characterId: HeroId; dishId: string; portions: number };
 
-export type StartRejection = 'nothing-to-cook' | 'no-stock';
+export type StartRejection = 'nothing-to-cook' | 'no-stock' | 'no-ware';
 
-export type AssembleRejection = StartRejection | 'needs-heat' | 'hands-full' | 'no-ware';
+export type AssembleRejection = StartRejection | 'needs-heat' | 'hands-full';
+
+export type PrepRejection = 'unknown-dish' | 'bad-count' | 'no-containers' | 'containers-full' | 'hands-full' | 'no-stock';
 
 /** The step this food needs next, or null once it is plated. */
 export function nextStep({ dishId, stepsDone }: Food): Step | null {
@@ -46,33 +51,84 @@ export function startFood(state: GameState, dishId: string): Food {
   return newFood(dishId, consumeIngredients(state.batches, findDish(dishId)!.ingredients)!);
 }
 
+/** The oldest prepared portion of a dish leaves the containers: the board is done with it. */
+function takePrep(state: GameState, dishId: string): Food {
+  const index = state.preps.findIndex(prep => prep.dishId === dishId);
+  const { costsMinor, boosted, worked } = state.preps[index]!;
+  const food = { ...newFood(dishId, costsMinor.shift()!), stepsDone: 1, boosted, worked };
+  if (!costsMinor.length) state.preps.splice(index, 1);
+  return food;
+}
+
+/**
+ * The food a station begins. Away from the board, a dish that starts there comes from the
+ * containers; anything else is a new portion from the stock.
+ */
+export function beginFood(state: GameState, dishId: string, atBoard = false): Food {
+  return !atBoard && findDish(dishId)!.steps[0] === 'chop' ? takePrep(state, dishId) : startFood(state, dishId);
+}
+
 /**
  * New dishes being worked on: not paid for yet, so their ingredients are still in stock but spoken
- * for, whoever waits for them. A walk there holds nothing, and dropping the task lets go.
+ * for, whoever waits for them. A walk there holds nothing, and dropping the task lets go. A prepared
+ * portion on the counter is paid for and counts in its container.
  */
 export function heldDishes(state: GameState): Dish[] {
-  return state.characters.flatMap(({ carrying, task }) =>
-    !carrying && task?.dishId && task.stage === 'working' ? [findDish(task.dishId)!] : []);
+  return state.characters.flatMap(({ carrying, task }) => {
+    if (carrying || !task?.dishId || task.stage !== 'working') return [];
+    const dish = findDish(task.dishId)!;
+    if (task.operationId !== CHOP_ID && dish.steps[0] === 'chop') return [];
+    return Array<Dish>(task.portions ?? 1).fill(dish);
+  });
 }
 
 export function heldIngredients(state: GameState): IngredientId[] {
   return heldDishes(state).flatMap(({ ingredients }) => ingredients);
 }
 
-/** The dishes of the uncovered orders whose recipe begins with this step, in priority order. */
-const wanted = (state: GameState, step: Step) =>
-  uncoveredOrders(state).map(({ dishId }) => findDish(dishId)!).filter(({ steps }) => steps[0] === step);
+/**
+ * The dishes a station can begin with this step for the orders, in priority order: a new one for an
+ * order with no food, or the next step of a prepared portion.
+ */
+const wanted = (state: GameState, step: Step) => openOrders(state).flatMap(({ dishId, prepared }) => {
+  const dish = findDish(dishId)!;
+  return dish.steps[prepared ? 1 : 0] === step ? [{ dish, prepared }] : [];
+});
 
-/** The dish of the first such order that the stock nobody holds can still make. */
+/** The dish of the first such order that can be begun: from the stock nobody holds, or prepared. */
 export function firstWanted(state: GameState, step: Step): string | undefined {
   const held = heldIngredients(state);
-  return wanted(state, step).find(({ ingredients }) => hasIngredients(state.batches, [...held, ...ingredients]))?.id;
+  return wanted(state, step).find(({ dish, prepared }) => prepared
+    ? step !== 'plate' || state.wares[dish.ware].clean > 0
+    : hasIngredients(state.batches, [...held, ...dish.ingredients]))?.dish.id;
 }
 
-/** Why no new dish can begin with this step now, or null. */
+/** Why no dish can begin with this step now, or null. */
 export function startRejection(state: GameState, step: Step): StartRejection | null {
   if (firstWanted(state, step)) return null;
-  return wanted(state, step).length ? 'no-stock' : 'nothing-to-cook';
+  const found = wanted(state, step);
+  if (!found.length) return 'nothing-to-cook';
+  return found.some(({ prepared }) => prepared) ? 'no-ware' : 'no-stock';
+}
+
+/**
+ * Why Лев cannot cut this many portions ahead now, or null. Without the containers it is one, into
+ * his hands. It never takes what an order for another dish is waiting on. Judged without his own task.
+ */
+export function prepRejection(state: GameState, hero: CharacterState, dishId: string, portions: number): PrepRejection | null {
+  const dish = findDish(dishId);
+  if (!dish || dish.steps[0] !== 'chop' || !state.menu.includes(dishId)) return 'unknown-dish';
+  if (!Number.isInteger(portions) || portions < 1) return 'bad-count';
+  if (!state.items.includes(CONTAINERS_ID)) {
+    if (portions > 1) return 'no-containers';
+  } else if (preparedPortions(state.preps) + portions > PREP_PLACES) return 'containers-full';
+  if (hero.carrying) return 'hands-full';
+  // The new portions cover that many orders of their own dish.
+  let covered = 0;
+  const others = uncoveredOrders(state).filter(order => order.dishId !== dishId || ++covered > portions);
+  const reserved = [...heldIngredients(state), ...others.flatMap(order => findDish(order.dishId)!.ingredients)]
+    .filter(id => dish.ingredients.includes(id));
+  return hasIngredients(state.batches, [...reserved, ...Array.from({ length: portions }, () => dish.ingredients).flat()]) ? null : 'no-stock';
 }
 
 /** Why the board has no dish for this hero to cut, or null. */
@@ -80,9 +136,15 @@ export function chopRejection(state: GameState, hero: CharacterState): StartReje
   return startRejection(state, 'chop') ?? (hero.carrying ? 'hands-full' : null);
 }
 
+/** What empty hands can begin at the counter; only a prepared portion starts with plating. */
+const COUNTER_STARTS: readonly Step[] = ['assemble', 'mix', 'plate'];
+
 /** Why the counter has nothing for this hero to do, or null. */
 export function assembleRejection(state: GameState, hero: CharacterState): AssembleRejection | null {
-  if (!hero.carrying) return firstWanted(state, 'assemble') || firstWanted(state, 'mix') ? null : (startRejection(state, 'assemble') === 'no-stock' || startRejection(state, 'mix') === 'no-stock' ? 'no-stock' : 'nothing-to-cook');
+  if (!hero.carrying) {
+    const reasons = COUNTER_STARTS.map(step => startRejection(state, step));
+    return reasons.includes(null) ? null : reasons.find(reason => reason !== 'nothing-to-cook') ?? 'nothing-to-cook';
+  }
   const step = nextStep(hero.carrying);
   if (step === 'heat') return 'needs-heat';
   if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return 'no-ware';
@@ -91,7 +153,9 @@ export function assembleRejection(state: GameState, hero: CharacterState): Assem
 
 /** What the counter would work on for this hero. Call only when `assembleRejection` is null. */
 export function assembleDish(state: GameState, hero: CharacterState): string {
-  return hero.carrying?.dishId ?? uncoveredOrders(state).map(order => order.dishId).find(id => id === firstWanted(state, 'assemble') || id === firstWanted(state, 'mix'))!;
+  if (hero.carrying) return hero.carrying.dishId;
+  const ready = COUNTER_STARTS.map(step => firstWanted(state, step));
+  return openOrders(state).find(({ dishId }) => ready.includes(dishId))!.dishId;
 }
 
 export function counterOperation(state: GameState, hero: CharacterState): string {
@@ -101,7 +165,7 @@ export function counterOperation(state: GameState, hero: CharacterState): string
 
 /** The finished work on a dish: the food in hands gets its next step, or a new one lands there. */
 export function finishStep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
-  const food = hero.carrying ??= startFood(state, task.dishId!);
+  const food = hero.carrying ??= beginFood(state, task.dishId!, task.operationId === CHOP_ID);
   food.stepsDone += 1;
   food.worked += work;
   food.boosted += task.boosted;
@@ -136,4 +200,20 @@ export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick:
   const base = doneness === null ? (45 * technique + 20 * freshness * worked) / (65 * worked)
     : (45 * technique + (35 * doneness + 20 * freshness) * worked) / (100 * worked);
   return Math.min(100, Math.floor(base) + bonus);
+}
+
+/**
+ * The finished work of a prep, with `work` and the task's boost counted for one portion: the portions
+ * go into the containers, or without them the one into his hands. The ingredients leave the stock
+ * here and only here. They keep through the next day, and no longer than what went into them.
+ */
+export function finishPrep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
+  if (!state.items.includes(CONTAINERS_ID)) return finishStep(state, hero, task, work);
+  const { ingredients } = findDish(task.dishId!)!;
+  const before = state.batches.map(({ count }) => count);
+  const costsMinor = Array.from({ length: task.portions! }, () => consumeIngredients(state.batches, ingredients)!);
+  const used = state.batches.filter(({ count }, index) => count < before[index]!);
+  state.preps.push({ id: `prep-${state.tick}`, dishId: task.dishId!, costsMinor, boosted: task.boosted, worked: work,
+    lastDay: Math.min(state.day + 1, ...used.flatMap(({ expiresDay }) => expiresDay ?? [])) });
+  return { type: 'DISH_PREPPED', characterId: hero.id, dishId: task.dishId!, portions: task.portions! };
 }

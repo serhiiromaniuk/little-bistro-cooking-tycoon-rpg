@@ -12,10 +12,10 @@ import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, u
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { dismissWorker, hireWorker, setShift, type StaffEvent, type StaffRejection } from './staff.ts';
-import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
+import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
-import { assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
+import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
@@ -24,6 +24,8 @@ export type Command =
   | { type: 'CANCEL_WALK'; characterId: string }
   /** `targetId` picks the station of an operation that has several, like the table to clear. */
   | { type: 'ASSIGN_TASK'; characterId: string; operationId: string; targetId?: string }
+  /** Cuts portions of a dish ahead, with or without an order (TR §3.3 «T25 prep»). */
+  | { type: 'PREP'; characterId: string; dishId: string; portions: number }
   /** Lines up one more job behind the current task (D11). */
   | { type: 'QUEUE_TASK'; characterId: string; operationId: string; targetId: string }
   | { type: 'CANCEL_QUEUED'; characterId: string }
@@ -90,7 +92,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | SkillRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
+  | SkillRejection | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -232,6 +234,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       return accepted(events);
     }
     case 'ASSIGN_TASK':
+    case 'PREP':
     case 'QUEUE_TASK':
     case 'CANCEL_QUEUED':
     case 'GESTURE_PROGRESS':
@@ -239,11 +242,12 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'CANCEL_TASK': {
       if (isPaused(pause)) return rejected('paused');
       // Releasing a station or letting go of it is fine when ticks are frozen; new work is not.
-      if ((command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
+      if ((command.type === 'ASSIGN_TASK' || command.type === 'PREP' || command.type === 'QUEUE_TASK' || command.type === 'GESTURE_PROGRESS') && !isTimedPhase(state.phase)) return rejected('wrong-phase');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
-      if (command.type !== 'ASSIGN_TASK' && command.type !== 'QUEUE_TASK' && !character.task) return rejected('no-task');
+      if (command.type !== 'ASSIGN_TASK' && command.type !== 'PREP' && command.type !== 'QUEUE_TASK' && !character.task) return rejected('no-task');
       const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
+        : command.type === 'PREP' ? assignPrep(state, character, command.dishId, command.portions)
         : command.type === 'QUEUE_TASK' ? queueTask(state, character, command.operationId, command.targetId)
         : command.type === 'CANCEL_QUEUED' ? cancelQueued(character)
         : command.type === 'GESTURE_PROGRESS' ? stroke(character, state)

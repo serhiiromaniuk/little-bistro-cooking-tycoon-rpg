@@ -14,6 +14,31 @@ export interface Batch {
   emergency?: true;
 }
 
+/**
+ * Portions cut ahead in one go at the board and kept in the containers (TR §3.3 «T25 prep»): their
+ * ingredients are paid for, and only the steps after the board are left.
+ */
+export interface Prep {
+  id: string;
+  dishId: string;
+  /** What each portion still there cost. */
+  costsMinor: number[];
+  /** The work on one portion, and how much of it was boosted by hand. */
+  boosted: number;
+  worked: number;
+  /** The last day they can be used. */
+  lastDay: number;
+}
+
+/** The shop item that keeps them. */
+export const CONTAINERS_ID = 'containers';
+/** How many portions the containers hold in all. TUNE. */
+export const PREP_PLACES = 6;
+
+export function preparedPortions(preps: readonly Prep[]): number {
+  return preps.reduce((sum, { costsMinor }) => sum + costsMinor.length, 0);
+}
+
 /** What the emergency menu is good for (GDD §7, TUNE): this many portions of each of these dishes. */
 export const EMERGENCY_DISHES: readonly string[] = ['tea', 'toast'];
 export const EMERGENCY_PORTIONS = 6;
@@ -46,17 +71,17 @@ export function goodOn(batches: readonly Batch[], day: number): Batch[] {
 }
 
 /**
- * Writes off what is past its date, on the ledger of the day that begins, and returns what it cost.
- * The batches leave the stock with it, so nothing is written off twice.
+ * Writes off what is past its date, batches and prepared portions alike, on the ledger of the day
+ * that begins, and returns what it cost. They leave with it, so nothing is written off twice.
  */
 export function removeExpired(state: GameState): number {
   const good = new Set(goodOn(state.batches, state.day));
   let wasteMinor = 0;
-  for (const batch of state.batches) {
-    const costMinor = batch.count * batch.unitCostMinor;
-    if (!good.has(batch) && costMinor && post(state, 'waste', costMinor, batch.id)) wasteMinor += costMinor;
-  }
+  const write = (costMinor: number, id: string) => { if (costMinor && post(state, 'waste', costMinor, id)) wasteMinor += costMinor; };
+  for (const batch of state.batches) if (!good.has(batch)) write(batch.count * batch.unitCostMinor, batch.id);
+  for (const prep of state.preps) if (prep.lastDay < state.day) write(prep.costsMinor.reduce((sum, cost) => sum + cost, 0), prep.id);
   state.batches = state.batches.filter(batch => good.has(batch));
+  state.preps = state.preps.filter(prep => prep.lastDay >= state.day);
   return wasteMinor;
 }
 

@@ -6,7 +6,7 @@ import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
-import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishStep, firstWanted, type AssembleRejection, type RecipeEvent } from './recipes.ts';
+import { ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { clearTable, hasDirtyWare, washWare } from './wares.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
 
@@ -20,18 +20,22 @@ export type TaskEvent =
 
 export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board';
 
-export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
+export type TaskRejection = 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
 /** What can be lined up behind another task: clearing a table and writing the board. */
 export const HALL_WORK: readonly string[] = ['clear', 'board'];
 
-/** Progress units of one finished operation: less of a chop with a better knife. */
-export function workOf(operationId: string, owned: readonly string[]): number {
+/**
+ * Progress units of one finished operation: less of a chop with a better knife, and half as much
+ * again for each further portion of a prep (TUNE).
+ */
+export function workOf(operationId: string, owned: readonly string[], portions = 1): number {
   const { work } = findOperation(operationId)!;
   if (operationId !== CHOP_ID) return work;
   const cut = items.reduce((sum, item) => owned.includes(item.id) ? sum + (item.chopCutPercent ?? 0) : sum, 0);
-  return Math.round(work * (100 - cut) / 100);
+  const one = Math.round(work * (100 - cut) / 100);
+  return one + (portions - 1) * Math.round(one / 2);
 }
 
 /** Only the active hero in focus view can work by hand, so there is at most one manual task. */
@@ -101,6 +105,31 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
   character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
+}
+
+/**
+ * Sends Лев to the board to cut this many portions ahead, replacing any other walk or task. Asking
+ * again for the prep he is on takes it back into his hands.
+ */
+export function assignPrep(state: GameState, character: CharacterState, dishId: string, portions: number): TaskEvent[] | TaskRejection {
+  const stationId = findOperation(CHOP_ID)!.stationIds[0]!;
+  if (!worksAt(character.id, stationId)) return 'other-hero';
+  const { task } = character;
+  if (task?.portions === portions && task.dishId === dishId) return handsOn(state, character) ? setMode(character, 'manual') : [];
+  // What his own task holds is free for the one that replaces it.
+  character.task = null;
+  const reason = prepRejection(state, character, dishId, portions);
+  character.task = task;
+  if (reason) return reason;
+  if (character.walk?.targetId !== stationId) {
+    const ordered = orderWalk(state, character, stationId);
+    if (typeof ordered === 'string') return ordered;
+  }
+  delete character.queued;
+  const working = !character.walk;
+  const mode = working && handsOn(state, character) ? 'manual' : 'passive';
+  character.task = { operationId: CHOP_ID, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, portions };
+  return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId: CHOP_ID }];
 }
 
 /** Drops the task and its progress, which releases the station. A begun step is still finished. */
@@ -196,9 +225,11 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
   const chops = task.operationId === CHOP_ID;
   // Its own dish would otherwise count as already being made.
   character.task = null;
-  const reason = chops ? chopRejection(state, character) : assembleRejection(state, character);
+  const reason = task.portions ? prepRejection(state, character, task.dishId, task.portions)
+    : chops ? chopRejection(state, character) : assembleRejection(state, character);
   if (reason) return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason };
-  task.dishId = chops ? firstWanted(state, 'chop')! : assembleDish(state, character);
+  // A prep keeps the dish it was asked for.
+  if (!task.portions) task.dishId = chops ? firstWanted(state, 'chop')! : assembleDish(state, character);
   if (!chops) task.operationId = counterOperation(state, character);
   character.task = task;
   return null;
@@ -218,7 +249,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
       continue;
     }
     const { passiveRate, boostRate } = findOperation(task.operationId)!;
-    const work = workOf(task.operationId, state.items);
+    const work = workOf(task.operationId, state.items, task.portions);
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
     const gain = Math.min(boosted ? boostRate : passiveRate, work - task.progress);
@@ -227,7 +258,10 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     if (task.progress < work) continue;
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
-    if (task.dishId) events.push(finishStep(state, character, task, work));
+    if (task.portions) {
+      const one = workOf(task.operationId, state.items);
+      events.push(finishPrep(state, character, { ...task, boosted: Math.round(task.boosted * one / work) }, one));
+    } else if (task.dishId) events.push(finishStep(state, character, task, work));
     if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === 'wash') washWare(state);
     if (task.operationId === 'clear') clearTable(state, task.targetId);

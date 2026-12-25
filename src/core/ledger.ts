@@ -57,6 +57,8 @@ export function post(state: GameState, kind: LedgerKind, amountMinor: number, en
   if (!Number.isSafeInteger(cash) || cash < 0) return false;
   state.ledger.entries.push({ id: `${state.day}-${state.ledger.entries.length + 1}`, day: state.day, kind, amountMinor, entityId });
   state.cashMinor = cash;
+  // Food that cost nothing is no real write-off.
+  if (kind === 'waste' && amountMinor > 0) state.wroteOff = true;
   return true;
 }
 

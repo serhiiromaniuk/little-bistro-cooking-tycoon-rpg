@@ -3,6 +3,8 @@ import type { HeroId } from '../core/state.ts';
 export interface Skill {
   id: string; owner: HeroId; name: string; text: string; effect: string;
   prerequisites: readonly string[]; costSp: number; position: { x: number; y: number };
+  /** Something that must have happened in the run first. */
+  unlock?: 'write-off';
 }
 
 export const skills: readonly Skill[] = [
@@ -11,6 +13,7 @@ export const skills: readonly Skill[] = [
   { id: 'F03', owner: 'hero-1', name: 'Не перша моя сковорідка', text: 'Страва на плиті лишається готовою на 15% довше, перш ніж почне пригоряти.', effect: 'ready', prerequisites: ['F01'], costSp: 1, position: { x: 1, y: 0 } },
   { id: 'F04', owner: 'hero-1', name: 'Вогонь — мій друг', text: 'Лев раніше помічає, що страва ось-ось буде готова, а вікно готовності стає довшим ще на 10%.', effect: 'warning', prerequisites: ['F03'], costSp: 1, position: { x: 2, y: 0 } },
   { id: 'F05', owner: 'hero-1', name: 'Кулінарні спогади', text: 'Відкриває в магазині книги домашніх сніданків та італійської кухні.', effect: 'breakfast-book', prerequisites: [], costSp: 1, position: { x: 3, y: 0 } },
+  { id: 'F07', owner: 'hero-1', name: 'Кожному своє місце', text: 'Відкриває в магазині контейнери: Лев нарізає заготовки наперед, до 6 порцій, і вони чекають на замовлення.', effect: 'containers', prerequisites: [], costSp: 1, position: { x: 0, y: 1 }, unlock: 'write-off' },
   { id: 'F14', owner: 'hero-1', name: 'Сучасна кухня', text: 'Відкриває посудомийку в магазині.', effect: 'dishwasher', prerequisites: ['F05'], costSp: 1, position: { x: 4, y: 0 } },
   { id: 'D01', owner: 'hero-2', name: 'Цікаві спостереження', text: 'Відкриває книгу гостей: Міра записує, хто повертається, хто лишає страву і що кому смакує.', effect: 'book', prerequisites: [], costSp: 1, position: { x: 0, y: 2 } },
   { id: 'D02', owner: 'hero-2', name: 'Я знаю, чого ви хочете', text: 'Показує замовлення кожного типу гостей, їхні смаки та недорогі й швидко подані замовлення.', effect: 'book-details', prerequisites: ['D01'], costSp: 1, position: { x: 1, y: 2 } },

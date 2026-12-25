@@ -7,7 +7,7 @@ import { heroRoles } from '../content/heroes.ts';
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients } from '../content/ingredients.ts';
-import { EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, type Batch } from '../core/stock.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, PREP_PLACES, preparedPortions, type Batch, type Prep } from '../core/stock.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
@@ -26,7 +26,7 @@ import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, inHomeZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 45;
+export const SCHEMA_VERSION = 46;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -116,7 +116,8 @@ const isAnchor = (entryId: string, { x, y }: Cell) =>
 function isAssembly(dishId: unknown, carrying: Food | null): dishId is string {
   const dish = typeof dishId === 'string' ? findDish(dishId) : undefined;
   if (!dish) return false;
-  if (!carrying) return dish.steps[0] === 'assemble';
+  // With empty hands, also the next step of a prepared portion.
+  if (!carrying) return dish.steps[0] === 'assemble' || (dish.steps[0] === 'chop' && (dish.steps[1] === 'assemble' || dish.steps[1] === 'plate'));
   const next = nextStep(carrying);
   return carrying.dishId === dishId && (next === 'assemble' || next === 'plate');
 }
@@ -128,12 +129,16 @@ const isChopping = (dishId: unknown, carrying: Food | null) =>
 /** A task that fits the hero: on the way there with a walk to its station, or standing at it. */
 function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food | null, owned: readonly string[]): TaskState | null {
   const warns = (value as { operationId?: unknown } | null)?.operationId === WARN_ID;
-  if (!isRecord(value, ['operationId', 'targetId', 'stage', 'mode', 'progress', 'boostTicks', 'boosted', 'dishId', ...(warns ? ['guestId'] as const : [])])) return null;
+  const preps = typeof value === 'object' && value !== null && Object.hasOwn(value, 'portions');
+  if (!isRecord(value, ['operationId', 'targetId', 'stage', 'mode', 'progress', 'boostTicks', 'boosted', 'dishId', ...(warns ? ['guestId'] as const : []), ...(preps ? ['portions'] as const : [])])) return null;
   const { operationId, targetId, stage, mode, progress, boostTicks, boosted, dishId } = value;
   const operation = typeof operationId === 'string' ? findOperation(operationId) : undefined;
   if (!operation || (mode !== 'manual' && mode !== 'passive')) return null;
   if (typeof targetId !== 'string' || !operation.stationIds.includes(targetId)) return null;
-  if (!isInteger(progress, 0, workOf(operation.id, owned) - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
+  // A prep is a chop of a named dish; more than one portion needs the containers.
+  const portions = preps ? (value as Record<string, unknown>).portions : undefined;
+  if (preps && (operation.id !== CHOP_ID || dishId === null || !isInteger(portions, 1, owned.includes(CONTAINERS_ID) ? PREP_PLACES : 1))) return null;
+  if (!isInteger(progress, 0, workOf(operation.id, owned, portions as number | undefined) - 1) || !isInteger(boostTicks, 0, operation.boostTicks + (['chop', 'assemble', 'mix'].includes(operation.id) ? 1 : 0)) || !isInteger(boosted, 0, progress)) return null;
   if (operation.id === MIX_ID ? !(typeof dishId === 'string' && !carrying && findDish(dishId)?.steps[0] === 'mix') : operation.id === ASSEMBLE_ID ? !isAssembly(dishId, carrying) : operation.id === CHOP_ID ? !isChopping(dishId, carrying) : dishId !== null) return null;
   if (mode === 'passive' && boostTicks > 0) return null;
   // Which guest it is for is checked once the guests are read.
@@ -144,7 +149,7 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   } else if (stage !== 'working' || walk || !isAnchor(targetId, cell)) {
     return null;
   }
-  return { operationId: operation.id, targetId, stage, mode, progress, boostTicks, boosted, dishId: dishId as string | null, ...(warns && { guestId: guestId as string }) };
+  return { operationId: operation.id, targetId, stage, mode, progress, boostTicks, boosted, dishId: dishId as string | null, ...(warns && { guestId: guestId as string }), ...(preps && { portions: portions as number }) };
 }
 
 /** D11: one hall job behind a task, never the same one again. Who may have it is checked later. */
@@ -360,9 +365,33 @@ function readBatches(value: unknown, day: number): Batch[] | null {
   return result;
 }
 
+/** What was cut today or the day before and is still good, no more than the containers hold. */
+function readPreps(value: unknown, day: number): Prep[] | null {
+  if (!Array.isArray(value)) return null;
+  const preps: Prep[] = [];
+  for (const item of value) {
+    if (!isRecord(item, ['id', 'dishId', 'costsMinor', 'boosted', 'worked', 'lastDay'])) return null;
+    const { id, dishId, costsMinor, boosted, worked, lastDay } = item;
+    if (typeof id !== 'string' || !id || preps.some(prep => prep.id === id)
+      || typeof dishId !== 'string' || findDish(dishId)?.steps[0] !== 'chop'
+      || !Array.isArray(costsMinor) || !costsMinor.length || costsMinor.length > PREP_PLACES || !Array.from(costsMinor).every(cost => isInteger(cost, 0))
+      || !isInteger(worked, 1) || !isInteger(boosted, 0, worked) || !isInteger(lastDay, day, day + 1)) return null;
+    preps.push({ id, dishId, costsMinor: [...costsMinor] as number[], boosted, worked, lastDay });
+  }
+  return preparedPortions(preps) <= PREP_PLACES ? preps : null;
+}
+
+/** A dish begun by a task and not yet taken: its prepared portion or its ingredients are still there. */
+function canFinish({ task, carrying }: CharacterState, batches: Batch[], preps: Prep[]): boolean {
+  if (!task?.dishId || task.stage !== 'working' || carrying) return true;
+  const dish = findDish(task.dishId)!;
+  return task.operationId !== CHOP_ID && dish.steps[0] === 'chop' ? preps.some(prep => prep.dishId === dish.id)
+    : hasIngredients(batches, Array.from({ length: task.portions ?? 1 }, () => dish.ingredients).flat());
+}
+
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -383,10 +412,10 @@ function readState(value: unknown): GameState | null {
   const wares = readWares(value.wares);
   const tableWares = readTableWares(value.tableWares);
   const batches = readBatches(value.batches, day);
-  if (!wares || !tableWares || !batches) return null;
+  const preps = readPreps(value.preps, day);
+  if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
-  if (heroes.some(({ task, carrying }) => task?.dishId && task.stage === 'working' && !carrying
-    && !hasIngredients(batches, findDish(task.dishId)!.ingredients))) return null;
+  if (!heroes.every(hero => canFinish(hero, batches, preps))) return null;
   const state: GameState = {
     seed,
     rngState,
@@ -400,6 +429,8 @@ function readState(value: unknown): GameState | null {
     staff,
     stations,
     batches,
+    preps,
+    wroteOff: value.wroteOff,
     wares,
     dishwasher: null,
     tableWares,
@@ -437,6 +468,7 @@ function readState(value: unknown): GameState | null {
   const owned: string[] = value.skills;
   if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
   state.skills = [...owned];
+  if (!state.wroteOff && owned.some(id => findSkill(id)!.unlock === 'write-off')) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
   if (!owned.includes('F01') && heroes.some(hero => hero.task && hero.task.boostTicks > findOperation(hero.task.operationId)!.boostTicks)) return null;
   if (!isRecord(value.book, ['visits', 'facts', 'orders', 'totals']) || typeof value.book.visits !== 'object' || value.book.visits === null || Array.isArray(value.book.visits) || typeof value.book.facts !== 'object' || value.book.facts === null || Array.isArray(value.book.facts)) return null;
@@ -467,6 +499,9 @@ function readState(value: unknown): GameState | null {
   if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
   state.items = [...value.items];
   state.menu = [...value.menu];
+  // What is kept, and what is being cut for keeping, fits the containers that are there.
+  const cutting = state.characters.reduce((sum, { task }) => sum + (state.items.includes(CONTAINERS_ID) ? task?.portions ?? 0 : 0), 0);
+  if ((preps.length && !state.items.includes(CONTAINERS_ID)) || preparedPortions(preps) + cutting > PREP_PLACES) return null;
   const sold = value.soldItems;
   if (!Array.isArray(sold) || sold.some(id => !items.some(item => item.id === id)) || new Set(sold).size !== sold.length) return null;
   state.soldItems = [...sold];

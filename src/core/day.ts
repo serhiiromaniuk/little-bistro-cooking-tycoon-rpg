@@ -4,7 +4,7 @@ import { day1Gift, gainXp, PAID_XP, PROFIT_XP, type Growth, type GrowthEvent } f
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
-import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, removeExpired } from './stock.ts';
+import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, preparedPortions, removeExpired } from './stock.ts';
 import type { OrderEvent } from './orders.ts';
 import { reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -187,15 +187,16 @@ export function spendingReport(state: GameState): SpendingReport {
 }
 
 /**
- * How many portions of the current menu the stock holds for tomorrow, counted up to the six a night
- * needs. It is asked at night, so a batch on its last day is not counted.
+ * How many portions of the current menu the stock and the containers hold for tomorrow, counted up
+ * to the six a night needs. It is asked at night, so what is on its last day is not counted.
  */
-export function menuPortions({ batches, menu, day }: Pick<GameState, 'batches' | 'menu' | 'day'>): number {
-  return coveredPortions(goodOn(batches, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS);
+export function menuPortions({ batches, preps, menu, day }: Pick<GameState, 'batches' | 'preps' | 'menu' | 'day'>): number {
+  const prepared = preparedPortions(preps.filter(prep => prep.lastDay > day && menu.includes(prep.dishId)));
+  return Math.min(NEEDED_PORTIONS, prepared + coveredPortions(goodOn(batches, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS));
 }
 
 /** Too little money and too little food to go on (GDD §7). */
-export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'menu' | 'day'>): boolean {
+export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'preps' | 'menu' | 'day'>): boolean {
   return state.cashMinor < CASH_FLOOR_MINOR && menuPortions(state) < NEEDED_PORTIONS;
 }
 

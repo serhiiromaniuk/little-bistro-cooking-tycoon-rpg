@@ -32,6 +32,8 @@ describe('new game state', () => {
       staff: [],
       stations: { stove: null, stove2: null },
       batches: startingBatches(),
+      preps: [],
+      wroteOff: false,
       dishwasher: null,
       wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
       tableWares: { 'table-1': null, 'table-2': null },

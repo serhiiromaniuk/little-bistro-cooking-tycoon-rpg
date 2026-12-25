@@ -14,6 +14,7 @@ import { money, type NightData } from './NightScreen';
 const about: Record<string, string> = {
   'breakfast-book': 'Рецепт млинців',
   'italian-book': 'Чотири рецепти: салат капрезе, брускета, паста з грибами, піца Маргарита',
+  containers: 'Заготовки: до 6 порцій, нарізаних наперед',
   chalkboard: 'Дошка для списку відсутніх страв',
   'comfy-chairs': 'Терпіння гостя за столом +15%',
   plant: 'Прикраса залу',
@@ -27,6 +28,7 @@ const about: Record<string, string> = {
 
 const blocks = {
   'item-busy': 'Спершу посуд має домитися',
+  'containers-busy': 'Спершу контейнери мають спорожніти',
   'empty-menu': 'Спершу додай у меню страву не з цієї книги',
 };
 
@@ -55,7 +57,7 @@ export function ShopTab({ data, cash, session, hinted }: { data: NightData; cash
     const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
     return <div className="night-row" key={item.id}>
       <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{about[item.id]}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}
-        {owned && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'empty-menu') && <> {blocks[blocked]}</>}</>}</span>
+        {owned && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
       <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>
     </div>;
   })}</div>;

@@ -33,6 +33,7 @@ function send(state: GameState, command: Command): DomainEvent[] {
 /** The move a hint asks for. */
 function moveOf({ lessonId, characterId, targetId, operationId }: Hint): Command {
   if (lessonId === 'open') return { type: 'OPEN_BISTRO' };
+  if (lessonId === 'discard') return { type: 'DISCARD_FOOD', characterId: characterId! };
   return operationId ? { type: 'ASSIGN_TASK', characterId: characterId!, operationId, targetId: targetId! }
     : { type: 'WALK', characterId: characterId!, targetId: targetId! };
 }
@@ -432,7 +433,7 @@ describe('the first week', () => {
     expect(state.history[4]!.tally.wasted).toEqual({ thrown: 1800, unsold: 2400 });
   });
 
-  it('ships with its 13 nodes, 10 items and whole recipes', () => {
+  it('ships with its 14 nodes, 12 items and whole recipes', () => {
     expect(validateRelease(skills, items, dishes)).toEqual([]);
     expect(validateRelease(skills.slice(1), items, dishes.filter(dish => dish.id !== 'soup'))).toEqual([
       expect.stringContaining('skills'), 'carrot: in no recipe', 'potato: in no recipe', 'broth: in no recipe',
@@ -487,6 +488,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
     case 'pass': return ['FOOD_PASSED'];
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
+    case 'discard': return ['FOOD_DISCARDED'];
     case 'plate': case 'chop': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
     // Night hints are bought, not walked to; they have their own tests above.
     case 'stock': return ['STOCK_BOUGHT'];
@@ -502,7 +504,7 @@ function check(state: GameState, hint: Hint): void {
   expect(now, where).toMatchObject({ accepted: true });
   const there = structuredClone(state);
   const hero = there.characters.find(({ id }) => id === hint.characterId);
-  if (hero) {
+  if (hero && hint.targetId) {
     const { anchors } = startLayout.entries.find(({ id }) => id === hint.targetId)!;
     hero.cell = { ...anchors.find(anchor => inHomeZone(hero.id, anchor))! };
     hero.walk = null;
@@ -554,7 +556,8 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
       }
     }
   }
-  const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop' && id !== 'skill');
+  // A jammed pass hardly comes up by chance; it has a test of its own.
+  const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop' && id !== 'skill' && id !== 'discard');
   expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(byDay));
   expect([...found]).toEqual(expect.arrayContaining(['load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
 }, 20_000);

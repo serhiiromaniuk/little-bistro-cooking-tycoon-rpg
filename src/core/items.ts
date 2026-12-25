@@ -4,7 +4,7 @@ import { gainXp, type GrowthEvent } from './growth.ts';
 import { CHOP_ID } from './recipes.ts';
 import { workOf } from './tasks.ts';
 import { post } from './ledger.ts';
-import { EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { GameState } from './state.ts';
 
 /**
@@ -34,9 +34,9 @@ function changeEquipment(state: GameState, owned: string[]): void {
 export const resalePrice = ({ priceMinor }: Item) => Math.floor(priceMinor / 2);
 
 /** Why this equipment cannot go just now; null when it can. */
-export function saleBlock({ items: owned, menu, dishwasher }: Pick<GameState, 'items' | 'menu' | 'dishwasher'>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
+export function saleBlock({ items: owned, menu, dishwasher, preps }: Pick<GameState, 'items' | 'menu' | 'dishwasher' | 'preps'>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
   if (!owned.includes(itemId)) return 'not-owned';
-  if (itemId === 'dishwasher' && dishwasher) return 'item-busy';
+  if ((itemId === 'dishwasher' && dishwasher) || (itemId === CONTAINERS_ID && preps.length)) return 'item-busy';
   // A book takes its recipes with it, and the menu cannot be left empty.
   return menu.every(id => findDish(id)!.book === itemId) ? 'empty-menu' : null;
 }

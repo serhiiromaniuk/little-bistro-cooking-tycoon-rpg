@@ -19,7 +19,7 @@ import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { hasDirtyWare } from './wares.ts';
-import { stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
+import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
@@ -32,7 +32,7 @@ export interface Hint {
   lessonId: LessonId;
   /** Null for «Відкрити» and for the night, which no hero does. */
   characterId: HeroId | null;
-  /** The station; at night the item or the ingredient to buy, or the skill to learn. */
+  /** The station; at night the item or the ingredient to buy, or the skill to learn. Null with a hero for «Викинути». */
   targetId: string | null;
   /** The work to assign at the station; null when a walk there is the whole order. */
   operationId: string | null;
@@ -158,6 +158,18 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     return onPass && idle(daughter) && !daughter.carrying && free(state, PASS_ID) ? walk(daughter, PASS_ID) : null;
   },
 
+  // A full pass and food nobody waits for: only «Викинути» frees those hands.
+  discard: state => {
+    if (state.pass.length < PASS_PLACES) return null;
+    const waited = (dishId: string) => state.orders.some(order => order.dishId === dishId
+      && state.guests.some(guest => guest.id === order.guestId && guest.phase === 'waiting-food'));
+    // What the hall can still serve off the pass makes room, unless the stuck one is who serves.
+    const clears = state.pass.some(food => waited(food.dishId));
+    const hero = state.characters.find(hero => idle(hero) && hero.carrying && isPlated(hero.carrying) && !waited(hero.carrying.dishId)
+      && (heroRoles[hero.id].zone === 'dining' || !clears));
+    return hero ? { characterId: hero.id, targetId: null, operationId: null } : null;
+  },
+
   pay: state => {
     const daughter = heroOf(state, 'hero-2');
     return state.guests.some(g => g.phase === 'paying') && idle(daughter) && free(state, DESK_ID) ? walk(daughter, DESK_ID) : null;
@@ -176,7 +188,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 };
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
-const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'pay', 'order', 'load', 'chop', 'clear', 'wash'];
+const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'discard', 'pay', 'order', 'load', 'chop', 'clear', 'wash'];
 /** At night food comes before comfort, and what costs money before what costs SP. */
 const nightUrgency: readonly LessonId[] = ['stock', 'shop', 'skill'];
 
@@ -213,7 +225,7 @@ export function explanationOf(state: GameState): ExplanationId | null {
 }
 
 const taughtBy: Readonly<Record<string, LessonId>> = {
-  BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_CHOPPED: 'chop', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
+  BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_CHOPPED: 'chop', DISH_PREPPED: 'chop', FOOD_DISCARDED: 'discard', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
   FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop', SKILL_ALLOCATED: 'skill',
 };
 

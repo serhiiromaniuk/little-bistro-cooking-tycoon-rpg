@@ -19,8 +19,9 @@ const rows = Math.max(...skills.map(skill => skill.position.y)) + 1;
 const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 1.5) * CELL.width, y: (y + 0.5) * CELL.height });
 
 export type SkillState = 'owned' | 'available' | 'locked';
-export const skillState = (skill: Skill, owned: readonly string[]): SkillState => owned.includes(skill.id) ? 'owned'
-  : skill.prerequisites.every(id => owned.includes(id)) ? 'available' : 'locked';
+/** `wroteOff` is whether anything was ever written off, which F07 waits for. */
+export const skillState = (skill: Skill, owned: readonly string[], wroteOff: boolean): SkillState => owned.includes(skill.id) ? 'owned'
+  : skill.prerequisites.every(id => owned.includes(id)) && (skill.unlock !== 'write-off' || wroteOff) ? 'available' : 'locked';
 function StateMark({ state }: { state: SkillState }) {
   return <svg className="skill-mark" viewBox="0 0 24 24" aria-hidden="true">
     {state === 'owned' ? <><circle cx="12" cy="12" r="10" /><path d="m7 12 3 3 7-7" /></>
@@ -31,17 +32,18 @@ function StateMark({ state }: { state: SkillState }) {
 const states: Record<SkillState, string> = { owned: 'вивчено', available: 'доступно', locked: 'замкнено' };
 
 /** Why the skill cannot be taken yet, one line for each reason. */
-export function missing(skill: Skill, owned: readonly string[], sp: number): string[] {
+export function missing(skill: Skill, owned: readonly string[], sp: number, wroteOff: boolean): string[] {
   if (owned.includes(skill.id)) return [];
   const lines = skill.prerequisites.filter(id => !owned.includes(id)).map(id => `Спершу вивчи «${findSkill(id)!.name}».`);
+  if (skill.unlock === 'write-off' && !wroteOff) lines.push('Відкриється після першого списання продуктів або страви.');
   if (sp < skill.costSp) lines.push(`Бракує очок навичок: ${skill.costSp - sp}. Нове очко дає новий рівень.`);
   return lines;
 }
 
 export function SkillDetails({ skill, data, hinted, learn, close }: { skill: Skill; data: NightData; hinted: boolean; learn: () => void; close: () => void }) {
   const { name } = heroRoles[skill.owner];
-  const state = skillState(skill, data.skills);
-  const lacks = missing(skill, data.skills, data.sp[skill.owner]);
+  const state = skillState(skill, data.skills, data.wroteOff);
+  const lacks = missing(skill, data.skills, data.sp[skill.owner], data.wroteOff);
   // The buttons stay at the top, where they are whatever the length of the text below.
   return <aside className="skill-details" aria-label={skill.name}>
     <div className="skill-actions">
@@ -86,7 +88,7 @@ export function SkillTab({ data, session, hinted, open = null }: { data: NightDa
         {(Object.keys(starts) as HeroId[]).map(id => { const { x, y } = at(starts[id]); const size = NODE.height * scale * 1.2; return <div className="skill-start" key={id} style={{ left: x, top: y, width: size, height: size, ...font }}>
           {heroRoles[id].name}<small>очок: {data.sp[id]}</small>
         </div>; })}
-        {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills); return <button type="button" className="skill-node" key={node.id}
+        {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data.wroteOff); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
           aria-label={`${node.name}, ${states[state]}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
           <StateMark state={state} /><span>{node.name}</span>

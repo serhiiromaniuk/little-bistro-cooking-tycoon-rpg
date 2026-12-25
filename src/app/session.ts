@@ -189,6 +189,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
+    'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати',
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
@@ -208,6 +209,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
     DISH_MIXED: (id) => `${nameOf(id)}: перемішано`,
     DISH_CHOPPED: (id) => `${nameOf(id)}: нарізано`,
+    DISH_PREPPED: (id) => `${nameOf(id)}: заготовлено`,
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
@@ -299,7 +301,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
   const manualProgress = () => {
     const task = state.characters.find(({ task }) => task?.mode === 'manual')?.task;
-    return task ? task.progress / workOf(task.operationId, state.items) : null;
+    return task ? task.progress / workOf(task.operationId, state.items, task.portions) : null;
   };
   let announcedManual = manualProgress();
   /** What is worked by hand, as `operation:dish`, the dish empty for work that makes none. */
@@ -553,7 +555,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery,
+      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

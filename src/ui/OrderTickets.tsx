@@ -3,10 +3,10 @@ import { agree, findDish } from '../content/dishes';
 import type { Ticket, TicketState } from '../core/orders';
 
 const stateNames: Record<TicketState, string> = {
-  waiting: 'Чекає', cooking: 'Готується', ready: 'Готова', pass: 'На видачі', eating: 'Їсть', paying: 'Платить',
+  waiting: 'Чекає', prepared: 'Заготовка', cooking: 'Готується', ready: 'Готова', pass: 'На видачі', eating: 'Їсть', paying: 'Платить',
 };
 /** An order can be refused until its dish is served. */
-const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'cooking', 'ready', 'pass']);
+const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'prepared', 'cooking', 'ready', 'pass']);
 
 /** One row per order, in cooking priority. «Відмовити» asks once more before the guest is sent away. */
 export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: readonly Ticket[]; refuse: (orderId: string) => void; prioritize: (orderId: string) => void; warn: (orderId: string) => void }) {

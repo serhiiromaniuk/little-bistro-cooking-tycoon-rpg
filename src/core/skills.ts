@@ -8,7 +8,7 @@ export function allocateSkill(state: GameState, id: string): SkillEvent[] | Skil
   const skill = findSkill(id);
   if (!skill) return 'unknown-skill';
   if (state.skills.includes(id)) return 'already-owned';
-  if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite))) return 'skill-locked';
+  if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite)) || (skill.unlock === 'write-off' && !state.wroteOff)) return 'skill-locked';
   if (state.growth[skill.owner].sp < skill.costSp) return 'not-enough-sp';
   state.growth[skill.owner].sp -= skill.costSp;
   state.skills.push(id);
