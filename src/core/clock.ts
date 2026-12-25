@@ -22,9 +22,13 @@ export function ticksToGameMinutes(ticks: number): number {
   return Math.floor(ticks / TICKS_PER_GAME_MINUTE);
 }
 
+export function isTimedPhase(phase: Phase): boolean {
+  return timedPhases.has(phase);
+}
+
 /** Advances one tick in a timed phase unless paused. Evening and night stay frozen. */
 export function step(state: GameState, pause: PauseController): boolean {
-  if (isPaused(pause) || !timedPhases.has(state.phase)) return false;
+  if (isPaused(pause) || !isTimedPhase(state.phase)) return false;
   state.tick += 1;
   return true;
 }
