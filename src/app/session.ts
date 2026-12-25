@@ -28,6 +28,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedFailure = false;
   // The zone of the last overview tap that needs another hero; a hint only, never saved.
   let foreignZone: ZoneId | null = null;
+  const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
+  let announcedWalking = walking();
+  const announceWalking = () => {
+    const next = walking();
+    if (next !== announcedWalking) {
+      announcedWalking = next;
+      for (const listener of listeners) listener();
+    }
+  };
   const pauseListeners = new Set<(reason: PauseReason) => void>();
   const known = new Set<PauseReason>(pause.reasons);
   /**
@@ -73,10 +82,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) for (const listener of listeners) listener();
     }
+    announceWalking();
     announce();
   };
   return {
     activeHero: () => state.activeCharacterId,
+    walking,
     selectHero: (characterId: string) => { setPrompt(null); send({ type: 'SELECT_CHARACTER', characterId }); },
     toggleOverview: () => { setPrompt(null); send({ type: 'TOGGLE_OVERVIEW' }); },
     overview: () => state.view === 'overview',
@@ -142,6 +153,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       driver.frame(now);
+      announceWalking();
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }

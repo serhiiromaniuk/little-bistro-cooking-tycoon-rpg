@@ -165,3 +165,14 @@ test('the active hero wins a tap over a station drawn across them, at both zooms
     await expect(page.getByRole('button', { name: 'Огляд' })).toHaveAttribute('aria-pressed', 'false');
   }
 });
+
+test('portrait status follows a walk from departure through arrival', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await page.getByRole('button', { name: 'Грати' }).tap();
+  const idle = page.getByRole('button', { name: 'Герой 1, готовий' });
+  await expect(idle).toBeVisible();
+  const point = await targetPoint(page, 'fridge');
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page.getByRole('button', { name: 'Герой 1, у дорозі' })).toBeVisible();
+  await expect(idle).toBeVisible({ timeout: 10000 });
+});

@@ -176,6 +176,7 @@ Hit areas більші за дрібні спрайти, priority: modal/HUD →
 
 - **Overview.** В overview не можна тихо призначити задачу іншому герою.
 - **T10 focus.** The active hero’s last reached cell determines the focused zone. The camera stays fixed within that zone. A portrait tap returns to focus, including a tap on the active hero. Overview toggles independently of selection, only while unpaused, in any phase. A foreign-zone tap in overview prompts a switch without ordering a walk. The pass is shared. Timed benchmarks keep the full room in view.
+- **T10 HUD.** Portraits show idle or walking from the actual walk state. Offscreen reasons share one expandable notice, sorted by urgency then stable ID; the summary takes the highest urgency and all reasons remain inspectable. T12 supplies real heat notices.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.
 - **Перемикання** активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input.

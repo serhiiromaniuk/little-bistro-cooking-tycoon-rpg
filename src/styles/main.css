@@ -32,6 +32,13 @@ button:disabled { opacity: .6; cursor: default; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
 .hud-info { background: #29343ae8; border-radius: .6rem; padding: .4rem .7rem; font-size: .85rem; }
 .hud small { font-weight: 400; }
+.hero-idle { color: #d6f3c8; }
+.hero-moving { color: #ffe28b; }
+.notice { position: absolute; pointer-events: auto; top: calc(var(--safe-top) + 4rem); left: calc(var(--safe-left) + .5rem); max-width: min(18rem, calc(100% - var(--safe-left) - var(--safe-right) - 1rem)); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.5rem); overflow: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
+.notice-critical { border-color: #ff8d7e; }
+.notice-info { border-color: #a9d5f7; }
+.notice summary { cursor: pointer; padding: .6rem; min-height: 44px; }
+.notice ul { margin: 0; padding: 0 .8rem .6rem 2rem; }
 /* Sits right above the portraits it points to; taps pass through to the room. */
 .switch-prompt { position: absolute; left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); max-width: 14rem; padding: .4rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 

@@ -12,6 +12,7 @@ import { createSnapshot } from '../platform/snapshot';
 import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { Hud } from '../ui/Hud';
+import type { Notice } from '../ui/notices';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { SaveErrorOverlay } from '../ui/SaveError';
 import { DevPanel } from '../ui/DevPanel';
@@ -47,6 +48,11 @@ function exportSave(session: Session) {
 }
 
 function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { minute: number; leave: () => void; finish: (report: RunReport) => void }) {
+  // Harness-only fixtures exercise the shared notice UI before T12 has heat events.
+  const notices: Notice[] = __HARNESS__ && new URLSearchParams(location.search).has('notice-fixture') ? [
+    { id: 'fixture-a', urgency: 'critical', reason: 'Перша причина' },
+    { id: 'fixture-b', urgency: 'critical', reason: 'Друга причина' },
+  ] : [];
   const parent = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
@@ -54,6 +60,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const paused = useSyncExternalStore(session.subscribe, session.paused);
   const activeHero = useSyncExternalStore(session.subscribe, session.activeHero);
   const overview = useSyncExternalStore(session.subscribe, session.overview);
+  const walking = useSyncExternalStore(session.subscribe, session.walking);
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   const switchPrompt = useSyncExternalStore(session.subscribe, session.switchPrompt);
   // The game never waits for this: the note appears only if the browser says no.
@@ -111,7 +118,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       }
     };
   }, [session]);
-  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
+  return <main ref={shell} className="game-screen" aria-label="Ігровий екран"><div className="game-area" ref={parent} /><Hud notices={notices} walking={walking} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} />{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && <PauseOverlay resume={session.resume} />}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main>;
 }
 
 export function App() {

@@ -80,3 +80,27 @@ test('portrait blocks taps and stops draws, then the same game handles a station
   await page.touchscreen.tap(point!.x, point!.y);
   await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
 });
+
+for (const side of ['left', 'right'] as const) {
+  test(`critical notices fit and reveal all reasons with ${side} inset`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.goto('/?renderer=canvas&notice-fixture');
+    await page.getByRole('button', { name: 'Грати' }).tap();
+    await page.locator('.game-screen').evaluate((el, side) => {
+      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+      (el as HTMLElement).style.setProperty('--safe-top', '12px');
+      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
+    }, side);
+    const notice = page.locator('.notice');
+    await expect(notice).toHaveCount(1);
+    await expect(notice.locator('summary')).toContainText('Терміново · 2');
+    await notice.locator('summary').tap();
+    await expect(notice.getByText('Перша причина')).toBeVisible();
+    await expect(notice.getByText('Друга причина')).toBeVisible();
+    const box = (await notice.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+    expect(box.x + box.width).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
+    expect(box.y + box.height).toBeLessThanOrEqual(320 - 12);
+    if (side === 'left') await page.screenshot({ path: test.info().outputPath('notices.png') });
+  });
+}
