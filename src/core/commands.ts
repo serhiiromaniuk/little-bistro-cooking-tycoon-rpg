@@ -1,6 +1,6 @@
 import { startDishwasher } from './wares.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
-import { buyItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
+import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { countEvents, goToNight, startNextDay, type DayEvent } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
@@ -39,6 +39,8 @@ export type Command =
   | { type: 'BUY_STOCK'; lines: BasketLine[] }
   | { type: 'ALLOCATE_SKILL'; skillId: string }
   | { type: 'BUY_ITEM'; itemId: string }
+  /** Gives equipment back for half its price. */
+  | { type: 'SELL_ITEM'; itemId: string }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
   | { type: 'OPEN_BISTRO' }
@@ -168,6 +170,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'BUY_ITEM': {
       if (isPaused(pause)) return rejected('paused');
       const result = buyItem(state, command.itemId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'SELL_ITEM': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = sellItem(state, command.itemId);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'SET_PRICE': {

@@ -135,6 +135,8 @@ export interface GameState {
   /** Finished days, oldest first; the last 30. */
   history: DayRecord[];
   items: string[];
+  /** Equipment ever sold back, so that what it taught is not rewarded again. */
+  soldItems: string[];
   menu: string[];
   prices: Record<string, number>;
   stopList: string[];
@@ -188,6 +190,7 @@ export function createGameState(seed: number): GameState {
     tally: emptyTally(),
     history: [],
     items: [],
+    soldItems: [],
     menu: dishes.filter(dish => dish.fromDay === 1 && dish.id !== 'pancakes').map(dish => dish.id),
     prices: Object.fromEntries(dishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],

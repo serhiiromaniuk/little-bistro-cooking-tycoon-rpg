@@ -320,7 +320,7 @@ const emptyStove = { stations: { stove: null, stove2: null } };
 const untaught = { learned: [], hints: false };
 /** What the guest schemas added, as an older save gets it. */
 const startingWares = { batches: createGameState(0).batches, wares: createGameState(0).wares, tableWares: createGameState(0).tableWares };
-const emptySkills = { skills: [], book: { visits: {}, facts: {}, orders: [], totals: {} }, prices: createGameState(0).prices };
+const emptySkills = { soldItems: [], skills: [], book: { visits: {}, facts: {}, orders: [], totals: {} }, prices: createGameState(0).prices };
 const defaultShop = { ...emptySkills, items: [], menu: ['tea', 'toast', 'fried-eggs'], stopList: [], reputation: 6500, reviews: [], growth: startGrowth(), story: untaught };
 /** What a save from after Day 1 gets: the gift of that evening. */
 const gifted = () => { const growth = startGrowth(); growth['hero-2'].sp = 1; return growth; };
@@ -358,6 +358,7 @@ describe('saved stove', () => {
   it('migrates a v22 pan and round trips two purchased pans', () => {
     const old = stored();
     old.schemaVersion = 22;
+    delete old.state.soldItems;
     delete old.state.book.orders;
     delete old.state.book.totals;
     delete old.state.dishwasher;
@@ -718,6 +719,7 @@ describe('saved food and cash', () => {
   it('finishes an overdue v28 meal on the first active tick after loading', () => {
     const data = serving();
     data.schemaVersion = 28;
+    delete data.state.soldItems;
     delete data.state.book.totals;
     for (const guest of data.state.guests) delete guest.warned;
     data.state.tick = 310;
@@ -993,7 +995,7 @@ describe('tally and history', () => {
       day: 3,
       tally: { arrived: 2, paid: 1, lost: { closed: 1 }, served: { tea: 1 } },
       history: [1, 2].map(day => ({ day, openingMinor: 90_000, closingMinor: day === 1 ? 83_000 : 79_500, revenueMinor: day === 1 ? 3000 : 0,
-        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 } }, reputation: 6700, reviewCount: day })),
+        cogsMinor: 600, wasteMinor: 0, upkeepMinor: 10_000, purchasesMinor: day === 1 ? 0 : 500, equipmentMinor: 0, resaleMinor: 0, tally: { arrived: 1, paid: 1, lost: {}, served: { tea: 1 } }, reputation: 6700, reviewCount: day })),
     });
     return data;
   }
@@ -1072,7 +1074,7 @@ describe('schema 18 reputation', () => {
   it('migrates v17 with the starting rating, no reviews and nobody greeted', () => {
     const state = accepted(freeze(structuredClone(v17Save))).state;
     expect(state).toStrictEqual({ ...v17Save.state, dishwasher: null, stations: { ...v17Save.state.stations, stove2: null }, guests: v17Save.state.guests.map(guest => ({ ...guest, greeted: false, warned: false })),
-      history: v17Save.state.history.map(day => ({ ...day, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
+      history: v17Save.state.history.map(day => ({ ...day, resaleMinor: 0, reputation: 6500, reviewCount: 0 })), reputation: 6500, reviews: [], growth: gifted(), story: untaught, ...emptySkills });
     expect(state.guests.length).toBeGreaterThan(0);
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
@@ -1115,13 +1117,14 @@ describe('schema 19 growth', () => {
   it('migrates v18 from zero, with the gift of a Day 1 that is over', () => {
     const state = accepted(freeze(structuredClone(v18Save))).state;
     expect(v18Save.state.day).toBe(2);
-    expect(state).toStrictEqual({ ...v18Save.state, guests: v18Save.state.guests.map(guest => ({ ...guest, warned: false })), dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
+    expect(state).toStrictEqual({ ...v18Save.state, history: v18Save.state.history.map(day => ({ ...day, resaleMinor: 0 })), guests: v18Save.state.guests.map(guest => ({ ...guest, warned: false })), dishwasher: null, stations: { ...v18Save.state.stations, stove2: null }, growth: gifted(), story: untaught, ...emptySkills });
     expect(accepted(createSnapshot(state, 2)).state).toStrictEqual(state);
   });
 
   it.each([['service', 0], ['closing', 0], ['evening', 1], ['night', 1]] as const)('gives a v18 save in the %s of Day 1 %i SP', (phase, sp) => {
     const data: any = stored();
     data.schemaVersion = 18;
+    delete data.state.soldItems;
     delete data.state.dishwasher;
     delete data.state.stations.stove2;
     delete data.state.growth;
@@ -1356,6 +1359,7 @@ describe('a sandwich at the counter in a save', () => {
 it('migrates v22 prices to recommendations and validates saved prices', () => {
   const data = stored();
   data.schemaVersion = 22;
+  delete data.state.soldItems;
     delete data.state.book.orders;
     delete data.state.book.totals;
     delete data.state.dishwasher;
@@ -1370,12 +1374,13 @@ describe('schema 25 decorations and knife', () => {
   it('accepts a v24 save without them and refuses one that already has them', () => {
     const data = stored();
     data.schemaVersion = 24;
+    delete data.state.soldItems;
     delete data.state.book.orders;
     delete data.state.book.totals;
     delete data.state.dishwasher;
     delete data.state.stations.stove2;
     expect(accepted(data).state.items).toEqual([]);
-    for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; delete d.state.stations.stove2; d.state.items = [id]; });
+    for (const id of ['plant', 'lamp', 'record-player', 'pro-knife']) expectRejected(d => { d.schemaVersion = 24; delete d.state.stations.stove2; delete d.state.soldItems; d.state.items = [id]; });
   });
 
   it('holds a chop to the shorter work of the knife', () => {
@@ -1394,6 +1399,7 @@ describe('schema 25 decorations and knife', () => {
 it('migrates schema 26 and rejects invalid dishwasher batches', () => {
   const old = stored();
   old.schemaVersion = 26;
+  delete old.state.soldItems;
     delete old.state.book.orders;
     delete old.state.book.totals;
   delete old.state.dishwasher;
@@ -1409,6 +1415,7 @@ it('migrates schema 26 and rejects invalid dishwasher batches', () => {
 it('migrates a schema 27 book without inventing D02 history', () => {
   const old = stored();
   old.schemaVersion = 27;
+  delete old.state.soldItems;
   delete old.state.book.orders;
   delete old.state.book.totals;
   expect(accepted(old).state.book.orders).toEqual([]);
@@ -1464,6 +1471,7 @@ it('keeps a warning on its way and one already given, and migrates schema 30 wit
 
   const old = data();
   old.schemaVersion = 30;
+  delete old.state.soldItems;
   old.state.guests[0].patience = 100;
   delete old.state.guests[0].warned;
   expect(accepted(old).state.guests[0]!.warned).toBe(false);
@@ -1484,7 +1492,9 @@ describe('schema 32 queued hall work', () => {
   const read = (change: (state: ReturnType<typeof lined>) => void = () => {}, schemaVersion: number = SCHEMA_VERSION) => {
     const state = lined();
     change(state);
-    return readSnapshot({ ...createSnapshot(state, 1), schemaVersion });
+    const save = createSnapshot(state, 1) as any;
+    if (schemaVersion < 34) delete save.state.soldItems;
+    return readSnapshot({ ...save, schemaVersion });
   };
 
   it('keeps the queued job', () => {
@@ -1515,5 +1525,30 @@ it('admits the electronic queue from schema 33', () => {
   const state = createGameState(0);
   state.items = ['e-queue'];
   expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { items: ['e-queue'] } } });
-  expect(readSnapshot({ ...createSnapshot(state, 1), schemaVersion: 32 })).toEqual({ ok: false, reason: 'corrupt' });
+  const old = createSnapshot(state, 1) as any;
+  delete old.state.soldItems;
+  expect(readSnapshot({ ...old, schemaVersion: 32 })).toEqual({ ok: false, reason: 'corrupt' });
+});
+
+it('saves what was sold back from schema 34, and gives an older history no resale', () => {
+  const state = createGameState(0);
+  state.day = 2;
+  state.soldItems = ['plant'];
+  state.history = [{ day: 1, openingMinor: 90_000, closingMinor: 90_000, revenueMinor: 0, cogsMinor: 0, wasteMinor: 0, upkeepMinor: 0, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0,
+    tally: { arrived: 0, paid: 0, lost: {}, served: {} }, reputation: 6500, reviewCount: 0 }];
+  const data = () => JSON.parse(JSON.stringify(createSnapshot(state, 1)));
+  expect(accepted(data()).state).toStrictEqual(state);
+  for (const damage of [
+    (saved: any) => { delete saved.soldItems; },
+    (saved: any) => { saved.soldItems = ['unknown']; },
+    (saved: any) => { saved.soldItems = ['plant', 'plant']; },
+    (saved: any) => { delete saved.history[0].resaleMinor; },
+    (saved: any) => { saved.history[0].resaleMinor = 4_000; },
+  ]) expectRejected(envelope => { envelope.state = data().state; damage(envelope.state); });
+
+  const old = data();
+  old.schemaVersion = 33;
+  delete old.state.soldItems;
+  delete old.state.history[0].resaleMinor;
+  expect(accepted(old).state).toMatchObject({ soldItems: [], history: [{ resaleMinor: 0 }] });
 });

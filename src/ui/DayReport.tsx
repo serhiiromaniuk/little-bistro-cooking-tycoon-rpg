@@ -53,9 +53,10 @@ export function DayReport({ report, scene = null, next, save }: { report: Report
           <div><dt>Каса на початку</dt><dd>{money(report.openingMinor)}</dd></div>
           <div><dt>Каса зараз</dt><dd>{money(report.closingMinor)}</dd></div>
         </dl></div>
-        <div><h3>Нічні витрати</h3><dl>
-          <div><dt>Закупівлі</dt><dd>{money(report.purchasesMinor)}</dd></div>
-          <div><dt>Обладнання</dt><dd>{money(report.equipmentMinor)}</dd></div>
+        <div><h3>Минула ніч</h3><dl>
+          <div><dt>Закупівлі</dt><dd>{money(report.lastNight.purchasesMinor)}</dd></div>
+          <div><dt>Обладнання</dt><dd>{money(report.lastNight.equipmentMinor)}</dd></div>
+          <div><dt>Продано обладнання</dt><dd>{money(report.lastNight.resaleMinor)}</dd></div>
         </dl></div>
       </div>
       <button type="button" onClick={event => { if (event.detail <= 1) next(); }}>До ночі</button>

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { DayReport } from '../../src/ui/DayReport';
-import { countEvents, eveningReport } from '../../src/core/day';
+import { countEvents, eveningReport, startNextDay } from '../../src/core/day';
 import { reputationAfter, reviewOf } from '../../src/core/reviews';
 import type { Guest } from '../../src/core/guests';
 import { reviewTexts } from '../../src/content/reviews';
@@ -13,16 +13,20 @@ const render = (state: ReturnType<typeof createGameState>) => renderToStaticMark
 
 test('reports the GDD day without wages, with purchases and equipment separate', () => {
   const state = createGameState(1);
-  state.cashMinor = state.ledger.openingMinor = 85_000;
+  // The night before, as the shop left it: the report comes before its own day's night.
+  Object.assign(state, { phase: 'night', cashMinor: 126_000 });
+  state.ledger.openingMinor = 126_000;
+  post(state, 'purchase', 20_000, 'batch');
+  post(state, 'equipment', 25_000, 'item');
+  post(state, 'resale', 4_000, 'item');
+  startNextDay(state);
   post(state, 'sale', 90_000, 'order');
   post(state, 'cogs', 26_000, 'order');
   post(state, 'waste', 3_000, 'dish');
   closeBooks(state);
-  post(state, 'purchase', 20_000, 'batch');
-  post(state, 'equipment', 25_000, 'item');
   countEvents(state.tally, [{ type: 'ORDER_PAID' }]);
   const html = render(state);
-  for (const text of ['900 ₴', '260 ₴', '30 ₴', '100 ₴', '510 ₴', '850 ₴', '1 200 ₴', '200 ₴', '250 ₴']) expect(html).toContain(text);
+  for (const text of ['900 ₴', '260 ₴', '30 ₴', '100 ₴', '510 ₴', '850 ₴', '1 650 ₴', '200 ₴', '250 ₴', '40 ₴']) expect(html).toContain(text);
 });
 
 test('shows served dishes and every loss reason counted from events', () => {

@@ -1,5 +1,6 @@
 import { clockMinutes } from '../core/clock';
 import { eveningReport, spendingReport } from '../core/day';
+import { daySums } from '../core/ledger';
 import { agree, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { heroRoles } from '../content/heroes';
@@ -233,7 +234,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (cashMinor > shownCash) setMessage([`Оплачено · +${(cashMinor - shownCash) / 100} ₴`, news].filter(Boolean).join(' · '));
     shownCash = cashMinor;
   };
-  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'MENU_SET', 'BOOKS_CLOSED']);
+  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'MENU_SET', 'BOOKS_CLOSED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
   const commitMoney = (events: readonly { type: string }[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
@@ -374,7 +375,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL') {
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -382,7 +383,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
             if (clearBasketOnCommit) basket = [];
             clearBasketOnCommit = false;
             nightPending = false;
-            showCash(state.cashMinor);
+            // Money back from the shop is not a guest's payment.
+            if (command.type === 'SELL_ITEM') shownCash = state.cashMinor;
+            else showCash(state.cashMinor);
             for (const listener of listeners) listener();
           };
           if (checkpoints) void checkpoints.commit().then(ok => { if (ok && !left) reveal(); });
@@ -490,11 +493,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
+    sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
-      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book,
+      day: committedState.day, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher,
+      resaleMinor: daySums(committedState.ledger).resaleMinor,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
     }),

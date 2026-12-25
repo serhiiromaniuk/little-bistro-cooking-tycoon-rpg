@@ -1,4 +1,4 @@
-import { items } from '../content/items.ts';
+import { items, type Item } from '../content/items.ts';
 import { dishes } from '../content/dishes.ts';
 import { gainXp, type GrowthEvent } from './growth.ts';
 import { CHOP_ID } from './recipes.ts';
@@ -11,8 +11,47 @@ export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' 
   return dishes.filter(({ id, fromDay }) => id === 'pancakes' ? owned.includes('breakfast-book') : fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
-export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
-export type ItemEvent = GrowthEvent | { type: 'ITEM_BOUGHT'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
+export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'not-enough-money' | 'empty-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
+export type ItemEvent = GrowthEvent | { type: 'ITEM_BOUGHT' | 'ITEM_SOLD'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
+
+/** A chop left half done keeps its share of the work when a knife makes it more or less. */
+function changeEquipment(state: GameState, owned: string[]): void {
+  const chopWork = workOf(CHOP_ID, state.items);
+  state.items = owned;
+  for (const { task } of state.characters) {
+    if (task?.operationId !== CHOP_ID) continue;
+    const share = (done: number) => Math.floor(done * workOf(CHOP_ID, owned) / chopWork);
+    task.progress = share(task.progress);
+    task.boosted = share(task.boosted);
+  }
+}
+
+/** What the shop gives back for equipment (GDD §7, TUNE). */
+export const resalePrice = ({ priceMinor }: Item) => Math.floor(priceMinor / 2);
+
+/** Why this equipment cannot go just now; null when it can. */
+export function saleBlock({ items: owned, menu, dishwasher }: Pick<GameState, 'items' | 'menu' | 'dishwasher'>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
+  if (!owned.includes(itemId)) return 'not-owned';
+  if (itemId === 'dishwasher' && dishwasher) return 'item-busy';
+  // The book takes its pancakes with it, and the menu cannot be left empty.
+  return itemId === 'breakfast-book' && menu.every(id => id === 'pancakes') ? 'empty-menu' : null;
+}
+
+export function sellItem(state: GameState, itemId: string): ItemEvent[] | ItemRejection {
+  if (state.phase !== 'night') return 'wrong-phase';
+  const item = items.find(item => item.id === itemId);
+  if (!item) return 'unknown-item';
+  const blocked = saleBlock(state, itemId) ?? (itemId === 'second-burner' && state.stations.stove2 ? 'item-busy' : null);
+  if (blocked) return blocked;
+  const priceMinor = resalePrice(item);
+  post(state, 'resale', priceMinor, itemId);
+  changeEquipment(state, state.items.filter(id => id !== itemId));
+  if (!state.soldItems.includes(itemId)) state.soldItems.push(itemId);
+  if (itemId === 'breakfast-book') state.menu = state.menu.filter(id => id !== 'pancakes');
+  if (itemId === 'chalkboard') state.stopList = [];
+  state.stopList = state.stopList.filter(id => state.menu.includes(id));
+  return [{ type: 'ITEM_SOLD', itemId, priceMinor }];
+}
 
 export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRejection {
   if (state.phase !== 'night') return 'wrong-phase';
@@ -22,16 +61,9 @@ export function buyItem(state: GameState, itemId: string): ItemEvent[] | ItemRej
   if (state.items.includes(itemId)) return 'already-owned';
   if (state.cashMinor < item.priceMinor) return 'not-enough-money';
   if (!post(state, 'equipment', item.priceMinor, itemId)) return 'not-enough-money';
-  const chopWork = workOf(CHOP_ID, state.items);
-  state.items.push(itemId);
-  // A chop left half done keeps its share of the work, now that there is less of it.
-  for (const { task } of state.characters) {
-    if (task?.operationId !== CHOP_ID) continue;
-    const share = (done: number) => Math.floor(done * workOf(CHOP_ID, state.items) / chopWork);
-    task.progress = share(task.progress);
-    task.boosted = share(task.boosted);
-  }
-  const growth = itemId === 'breakfast-book' ? gainXp(state, 'hero-1', 25) : [];
+  changeEquipment(state, [...state.items, itemId]);
+  // The book taught its recipe the first time; buying it back teaches nothing new.
+  const growth = itemId === 'breakfast-book' && !state.soldItems.includes(itemId) ? gainXp(state, 'hero-1', 25) : [];
   return [{ type: 'ITEM_BOUGHT', itemId, priceMinor: item.priceMinor }, ...growth];
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { items } from '../../src/content/items';
+import { dayReport, eveningReport } from '../../src/core/day';
 import { validateItems } from '../../scripts/validate-content';
 import { dispatch, type Command } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
@@ -106,6 +107,7 @@ it('requires F05, then unlocks pancakes once without supplying ingredients', () 
 it('migrates the old price map with the recommended pancake price', () => {
   const old = JSON.parse(JSON.stringify(createSnapshot(createGameState(1), 1)));
   old.schemaVersion = 23;
+  delete old.state.soldItems;
   delete old.state.book.orders;
   delete old.state.book.totals;
   delete old.state.dishwasher;
@@ -126,4 +128,127 @@ it('exposes the second stove only after buying it for 800 hryvnias', () => {
   state.phase = 'morning';
   awaitEggs(state);
   expect(walk().accepted).toBe(true);
+});
+
+describe('selling equipment back', () => {
+  /** A night with every skill the shop asks for and money for anything. */
+  function night() {
+    const s = createGameState(1);
+    Object.assign(s, { phase: 'night', skills: ['D03', 'D11', 'F05', 'F01', 'F14'], cashMinor: 300_000 });
+    s.ledger.openingMinor = 300_000;
+    return s;
+  }
+  const buy = (s: ReturnType<typeof night>, itemId: string) => send(s, { type: 'BUY_ITEM', itemId });
+  const sell = (s: ReturnType<typeof night>, itemId: string) => send(s, { type: 'SELL_ITEM', itemId });
+  const loaded = (s: ReturnType<typeof night>) => {
+    const result = readSnapshot(createSnapshot(s, 1));
+    if (!result.ok) throw Error('save rejected');
+    return result.snapshot.state;
+  };
+  const refuses = (s: ReturnType<typeof night>, itemId: string, reason: string) => {
+    const before = structuredClone(s);
+    expect(sell(s, itemId)).toMatchObject({ accepted: false, reason, changed: false });
+    expect(s).toEqual(before);
+  };
+
+  it.each(items)('pays half for $id once, after a reload too', item => {
+    const s = night();
+    refuses(s, item.id, 'not-owned');
+    buy(s, item.id);
+    expect(sell(s, item.id)).toMatchObject({ accepted: true, events: [{ type: 'ITEM_SOLD', itemId: item.id, priceMinor: item.priceMinor / 2 }] });
+    expect(s.items).toEqual([]);
+    expect(s.cashMinor).toBe(300_000 - item.priceMinor / 2);
+    expect(s.ledger.entries).toMatchObject([{ kind: 'equipment' }, { kind: 'resale', amountMinor: item.priceMinor / 2, entityId: item.id }]);
+    const again = loaded(s);
+    expect(again).toEqual(s);
+    refuses(again, item.id, 'not-owned');
+  });
+
+  it('keeps the sale in the finished day, where the next evening reads it', () => {
+    const s = night();
+    buy(s, 'plant');
+    sell(s, 'plant');
+    expect(send(s, { type: 'START_NEXT_DAY' }).accepted).toBe(true);
+    expect(s.history).toMatchObject([{ openingMinor: 300_000, closingMinor: 296_000, equipmentMinor: 8_000, resaleMinor: 4_000, revenueMinor: 0 }]);
+    expect(s.ledger).toEqual({ openingMinor: 296_000, entries: [] });
+    const again = loaded(s);
+    expect(again.history).toEqual(s.history);
+    // The money from the shop is neither revenue nor part of the day's result.
+    expect(dayReport(again.history[0]!).resultMinor).toBe(0);
+    expect(eveningReport(again).lastNight).toEqual({ purchasesMinor: 0, equipmentMinor: 8_000, resaleMinor: 4_000 });
+  });
+
+  it('is only for the night', () => {
+    const s = night();
+    buy(s, 'plant');
+    s.phase = 'morning';
+    refuses(s, 'plant', 'wrong-phase');
+    s.phase = 'night';
+    refuses(s, 'unknown', 'unknown-item');
+  });
+
+  it('does not take the only dish off the menu with the book', () => {
+    const s = night();
+    buy(s, 'breakfast-book');
+    send(s, { type: 'SET_MENU', dishIds: ['pancakes'] });
+    refuses(s, 'breakfast-book', 'empty-menu');
+    send(s, { type: 'SET_MENU', dishIds: ['pancakes', 'tea'] });
+    expect(sell(s, 'breakfast-book').accepted).toBe(true);
+    expect(s.menu).toEqual(['tea']);
+    expect(send(s, { type: 'SET_MENU', dishIds: ['pancakes'] })).toMatchObject({ accepted: false, reason: 'unknown-dish' });
+    expect(loaded(s)).toEqual(s);
+  });
+
+  it('leaves a running dishwasher where it is', () => {
+    const s = night();
+    buy(s, 'dishwasher');
+    s.wares.plate.clean -= 1;
+    s.dishwasher = { plate: 1, cup: 0, remaining: 10 };
+    refuses(s, 'dishwasher', 'item-busy');
+    s.dishwasher = null;
+    s.wares.plate.clean += 1;
+    expect(sell(s, 'dishwasher').accepted).toBe(true);
+  });
+
+  it('wipes the board that is sold', () => {
+    const s = night();
+    buy(s, 'chalkboard');
+    s.stopList = ['tea'];
+    expect(sell(s, 'chalkboard').accepted).toBe(true);
+    expect(s.stopList).toEqual([]);
+    expect(loaded(s)).toEqual(s);
+  });
+
+  it('keeps the share of a chop left half done', () => {
+    const s = night();
+    buy(s, 'pro-knife');
+    s.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 96, boostTicks: 0, boosted: 48, dishId: null };
+    expect(sell(s, 'pro-knife').accepted).toBe(true);
+    expect(s.characters[0]!.task).toMatchObject({ progress: 120, boosted: 60 });
+  });
+
+  it('gives the recipe back with a rebought book, and its experience only once', () => {
+    const s = night();
+    buy(s, 'breakfast-book');
+    expect(s.growth['hero-1'].today).toBe(25);
+    sell(s, 'breakfast-book');
+    const again = loaded(s);
+    expect(buy(again, 'breakfast-book').accepted).toBe(true);
+    expect(again.growth['hero-1'].today).toBe(25);
+    expect(send(again, { type: 'SET_MENU', dishIds: ['pancakes'] }).accepted).toBe(true);
+  });
+
+  it('pays no experience for a book bought before the shop took anything back', () => {
+    const s = night();
+    s.items = ['breakfast-book'];
+    const old: any = JSON.parse(JSON.stringify(createSnapshot(s, 1)));
+    old.schemaVersion = 33;
+    delete old.state.soldItems;
+    const result = readSnapshot(old);
+    if (!result.ok) throw Error('save rejected');
+    const migrated = result.snapshot.state;
+    expect(sell(migrated, 'breakfast-book').accepted).toBe(true);
+    expect(buy(migrated, 'breakfast-book').accepted).toBe(true);
+    expect(migrated.growth['hero-1'].today).toBe(0);
+  });
 });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { dispatch } from '../../src/core/commands';
-import { closeBooks, post } from '../../src/core/ledger';
+import { closeBooks, daySums, post } from '../../src/core/ledger';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -109,4 +109,17 @@ it('writes off both independent pans once at closing', () => {
   expect(state.stations.stove2).toBeNull();
   closeBooks(state);
   expect(state.ledger.entries.filter(entry => entry.kind === 'waste')).toHaveLength(2);
+});
+
+it('brings a resale into the till, apart from revenue, and saves it', () => {
+  const state = createGameState(1);
+  expect(post(state, 'resale', 4000, 'plant')).toBe(true);
+  // The same thing can be bought and sold again.
+  expect(post(state, 'resale', 4000, 'plant')).toBe(true);
+  expect(state.cashMinor).toBe(state.ledger.openingMinor + 8000);
+  expect(daySums(state.ledger)).toMatchObject({ resaleMinor: 8000, revenueMinor: 0 });
+  expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state } });
+  const old = createSnapshot(state, 1) as any;
+  delete old.state.soldItems;
+  expect(readSnapshot({ ...old, schemaVersion: 33 })).toEqual({ ok: false, reason: 'corrupt' });
 });

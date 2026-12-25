@@ -49,6 +49,8 @@ export interface EveningReport extends DayReport {
   groups: ReviewGroup[];
   /** Where each hero stands, with the XP gained today. */
   growth: Growth;
+  /** Money moved on the night before this day; a night comes after its day's report. */
+  lastNight: Pick<DaySums, 'purchasesMinor' | 'equipmentMinor' | 'resaleMinor'>;
 }
 
 export type DayEvent = { type: 'CLOSING_STARTED' | 'EVENING_STARTED' | 'NIGHT_STARTED' | 'DAY_STARTED' };
@@ -85,8 +87,10 @@ export function dayReport(record: DayRecord): DayReport {
 }
 
 export function eveningReport(state: GameState): EveningReport {
-  return { ...dayReport(todayRecord(state)), reputationBefore: state.history.at(-1)?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
-    growth: structuredClone(state.growth) };
+  const before = state.history.at(-1);
+  const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0 } = before ?? {};
+  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews),
+    growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor } };
 }
 
 /** What D06 shows at night: the money paid out today and what it takes to earn the equipment back. */

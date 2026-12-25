@@ -13,7 +13,7 @@ import { BookTab } from './BookTab';
 import { UpdateNote } from './UpdateNote';
 
 export const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book'> & { sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
+export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher'> & { resaleMinor: number; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 

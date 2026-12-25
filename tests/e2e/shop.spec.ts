@@ -216,7 +216,7 @@ test('decorations show what they give, stay after a reload and are judged by the
   await expect(row('Професійний ніж')).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
   for (const name of ['Рослина', 'Лампа', 'Вініловий програвач', 'Професійний ніж']) {
     await button(page, `Купити: ${name}`).tap();
-    await expect(row(name).getByRole('button')).toHaveText('Куплено');
+    await expect(row(name).getByRole('button', { name: 'Куплено' })).toBeDisabled();
     // The next button scrolls to the same spot, where a tap this soon would count as a double tap.
     await page.waitForTimeout(600);
   }
@@ -294,7 +294,7 @@ test('the electronic queue takes the order of a guest who sits down, with no tab
   await expect(row).toContainText(/1\s200 ₴/);
   await expect(row).toContainText('потрібна навичка «Я не можу розірватися»');
   await button(page, 'Купити: Електронна черга').tap();
-  await expect(row.getByRole('button')).toHaveText('Куплено');
+  await expect(row.getByRole('button', { name: 'Куплено' })).toBeDisabled();
   await page.screenshot({ path: test.info().outputPath('queue-shop.png') });
   await expect.poll(async () => (await saved(page)).items).toEqual(['e-queue']);
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(30_000);
@@ -307,4 +307,30 @@ test('the electronic queue takes the order of a guest who sits down, with no tab
   await expect(ticket(page)).toHaveCount(1);
   expect(await saved(page)).toMatchObject({ orders: [{ guestId: first!.id }], guests: [{ id: first!.id, phase: 'waiting-food', greeted: false }] });
   await page.screenshot({ path: test.info().outputPath('queue-ticket.png') });
+});
+
+test('a decoration sold back pays half, once, and the till keeps it after a reload', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night', items: ['plant', 'breakfast-book'], menu: ['pancakes'] });
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Магазин').tap();
+  await expect(button(page, 'Продати за 150 ₴: Книга «Домашні сніданки»')).toBeDisabled();
+  await expect(page.getByText('Спершу додай у меню ще щось, крім млинців')).toBeVisible();
+  await button(page, 'Продати за 40 ₴: Рослина').tap();
+  await expect(button(page, 'Купити: Рослина')).toBeVisible();
+  await expect(button(page, /^Продати .*Рослина$/)).toHaveCount(0);
+  await expect(page.getByText('Продано обладнання сьогодні: +40 ₴')).toBeVisible();
+  await expect(page.getByText('Каса: 940 ₴')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('sold.png') });
+  await page.reload();
+  await resume(page);
+  await expect(page.getByText('Каса: 940 ₴')).toBeVisible();
+  await button(page, 'Магазин').tap();
+  await expect(button(page, 'Купити: Рослина')).toBeVisible();
+  expect(await saved(page)).toMatchObject({ cashMinor: 94_000, items: ['breakfast-book'], soldItems: ['plant'] });
 });
