@@ -9,6 +9,8 @@ import { factors, guestTypes } from '../src/content/guests.ts';
 import { dishes, masteryStages, tagNames, type Dish } from '../src/content/dishes.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
+import { layoutWith, projects, type Project } from '../src/content/projects.ts';
+import { createPaths } from '../src/core/paths.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -19,6 +21,7 @@ export function validateLayout(layout: Layout): string[] {
   const grid = { x: 0, y: 0, ...layout.size };
   const ids = new Set<string>();
   const occupied = new Map<string, string>();
+  const onFloor = (cell: Cell) => isInside(cell, grid) && Object.values(layout.zones).some((zone) => isInside(cell, zone));
 
   for (const { id, zone, position, footprint, item } of layout.entries) {
     if (item && !items.some(known => known.id === item)) errors.push(`${id}: unknown item ${item}`);
@@ -47,7 +50,7 @@ export function validateLayout(layout: Layout): string[] {
     if (anchors.length === 0) errors.push(`${id}: no anchor`);
     for (const anchor of anchors) {
       const at = `${anchor.x},${anchor.y}`;
-      if (!Number.isInteger(anchor.x) || !Number.isInteger(anchor.y) || !isInside(anchor, grid)) {
+      if (!Number.isInteger(anchor.x) || !Number.isInteger(anchor.y) || !onFloor(anchor)) {
         errors.push(`${id}: anchor ${at} is off the grid`);
       } else if (occupied.has(at)) {
         errors.push(`${id}: anchor ${at} is on ${occupied.get(at)}`);
@@ -56,7 +59,7 @@ export function validateLayout(layout: Layout): string[] {
   }
 
   const cells = [layout.guestCells.door, ...layout.guestCells.queue, ...Object.values(layout.guestCells.seats), layout.guestCells.desk];
-  const free = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && isInside(cell, grid) && !occupied.has(`${cell.x},${cell.y}`);
+  const free = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && onFloor(cell) && !occupied.has(`${cell.x},${cell.y}`);
   const visited = new Set<string>();
   const todo = free(layout.guestCells.door) ? [layout.guestCells.door] : [];
   for (let i = 0; i < todo.length; i++) {
@@ -70,6 +73,54 @@ export function validateLayout(layout: Layout): string[] {
   }
   for (const cell of cells) if (!free(cell) || !visited.has(`${cell.x},${cell.y}`)) errors.push(`guest cell ${cell.x},${cell.y}: blocked or unreachable`);
   for (const id of Object.keys(layout.guestCells.seats)) if (!layout.entries.some(entry => entry.id === id)) errors.push(`${id}: unknown table`);
+  return errors;
+}
+
+/** Every combination of the projects, each in catalog order. */
+function combinations(list: readonly Project[]): Project[][] {
+  return list.reduce<Project[][]>((sets, project) => [...sets, ...sets.map(set => [...set, project])], [[]]).slice(1);
+}
+
+/** What any finished projects must keep (TR §3.3 «T27 rooms»). */
+export function validateProjects(list: readonly Project[]): string[] {
+  const errors: string[] = [];
+  if (new Set(list.map(project => project.id)).size !== list.length) errors.push('duplicate project');
+  for (const project of list) {
+    const { id, priceMinor, days, shiftCutPercent, upkeepMinor, adds } = project;
+    if (![priceMinor, days, shiftCutPercent, upkeepMinor].every(Number.isSafeInteger) || priceMinor < 1 || days < 1 || shiftCutPercent < 0 || shiftCutPercent >= 100 || upkeepMinor < 0) errors.push(`${id}: invalid price or time`);
+    const { floor, entries, seats } = adds;
+    const old = startLayout.zones[floor.zone];
+    const grown = layoutWith([project]).zones[floor.zone];
+    const overlaps = Object.values(startLayout.zones).some(zone => floor.x < zone.x + zone.w && zone.x < floor.x + floor.w && floor.y < zone.y + zone.h && zone.y < floor.y + floor.h);
+    if (overlaps || floor.x < 0 || floor.y < 0 || grown.w * grown.h !== old.w * old.h + floor.w * floor.h) errors.push(`${id}: floor must extend the ${floor.zone} zone to a larger rectangle`);
+    // A cell that was free stays free, so a saved walk still has somewhere to go.
+    for (const { id: entryId, position, footprint } of entries) {
+      const last = { x: position.x + footprint.w - 1, y: position.y + footprint.h - 1 };
+      if (![position, last].every(cell => isInside(cell, floor))) errors.push(`${id}: ${entryId} does not stand on the new floor`);
+    }
+    for (const seat of Object.keys(seats)) if (!entries.some(entry => entry.id === seat)) errors.push(`${id}: seat ${seat} has no new table`);
+  }
+
+  for (const set of combinations(list)) {
+    const name = set.map(project => project.id).join('+');
+    const layout = layoutWith(set);
+    const found = validateLayout(layout);
+    const { door, queue, seats, desk } = layout.guestCells;
+    const guests = [door, ...queue, ...Object.values(seats), desk];
+    if (new Set(guests.map(({ x, y }) => `${x},${y}`)).size !== guests.length) found.push('two guest cells in one place');
+    const paths = createPaths(layout);
+    // Guests stay in the hall, the dish return included.
+    const hatch = layout.entries.find(entry => entry.id === 'dish-return')!.anchors[0]!;
+    for (const cell of [...guests, hatch]) if (!paths.findPath(door, cell, 'dining')) found.push(`guests cannot reach ${cell.x},${cell.y} inside the dining zone`);
+    // Each hero walks only their own zone: every new entry is reached from where the zone is entered.
+    for (const project of set) {
+      for (const entry of project.adds.entries) {
+        const from = entry.zone === 'dining' ? door : startLayout.entries.find(({ id }) => id === 'pass')!.anchors[0]!;
+        if (!paths.pathToEntry(from, entry.id, entry.zone)) found.push(`${entry.id}: not reached inside the ${entry.zone} zone`);
+      }
+    }
+    errors.push(...found.map(error => `${name}: ${error}`));
+  }
   return errors;
 }
 
@@ -196,6 +247,7 @@ export function validateRelease(skillList: readonly { id: string }[], itemList: 
 export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
   return [
     ...layout.entries.map(({ id, name }): [string, string] => [id, name]),
+    ...projects.flatMap(({ id, name, about, adds }): [string, string][] => [[id, name], [id, about], ...adds.entries.map((entry): [string, string] => [entry.id, entry.name])]),
     ...Object.entries(heroes).flatMap(([id, { name, genitive, accusative }]): [string, string][] => [[id, name], [id, genitive], [id, accusative]]),
     ...[...items, ...ingredients, ...dishes, ...skills].map(({ id, name }): [string, string] => [id, name]),
     ...dishes.flatMap(({ id, accusative }): [string, string][] => accusative === undefined ? [] : [[id, accusative]]),
@@ -218,11 +270,11 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
+  const errors = [...validateSkills(skills), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateOperations(operations, startLayout), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}.`);
   }
 }

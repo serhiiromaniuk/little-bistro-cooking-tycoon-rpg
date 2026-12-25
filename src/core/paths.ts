@@ -1,4 +1,4 @@
-import { startLayout, type Cell, type Layout, type ZoneId } from '../content/layout';
+import { startLayout, type Cell, type Layout, type ZoneId } from '../content/layout.ts';
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const copy = (path: readonly Cell[]) => path.map(({ x, y }) => ({ x, y }));
@@ -14,12 +14,13 @@ export function createPaths(layout: Layout = startLayout) {
       for (let x = position.x; x < position.x + footprint.w; x++) blocked.add(key({ x, y }));
     }
   }
-  const free = ({ x, y }: Cell) => Number.isInteger(x) && Number.isInteger(y)
-    && x >= 0 && y >= 0 && x < w && y < h && !blocked.has(key({ x, y }));
-  const cache = new Map<string, Cell[] | null>();
-
   const contains = (cell: Cell, zone: Cell & { w: number; h: number }) =>
     cell.x >= zone.x && cell.x < zone.x + zone.w && cell.y >= zone.y && cell.y < zone.y + zone.h;
+  // The floor is what the zones cover: an enlarged room need not fill the whole grid.
+  const free = ({ x, y }: Cell) => Number.isInteger(x) && Number.isInteger(y)
+    && x >= 0 && y >= 0 && x < w && y < h && !blocked.has(key({ x, y }))
+    && Object.values(zones).some((zone) => contains({ x, y }, zone));
+  const cache = new Map<string, Cell[] | null>();
 
   /** Includes both endpoints; null means either endpoint is invalid or unreachable. `within` keeps the route in one zone. */
   function findPath(from: Cell, to: Cell, within?: ZoneId): Cell[] | null {
