@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, startNewGame, test } from './fixtures';
+import { expect, heroes, setHidden, startNewGame, targetPoint, test, ticksLeft, watchArrival } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -45,8 +45,8 @@ async function resumeWithoutCatchUp(page: Page, frozen: Awaited<ReturnType<typeo
     sprite: window.__bistro!.spritePosition!('hero-1')!,
   }));
   expect(after.tick - frozen.tick).toBeLessThanOrEqual(Math.floor(after.elapsed / 100) + 1);
-  // The hero walks 6 world px per second.
-  expect(Math.hypot(after.sprite.x - frozen.sprite.x, after.sprite.y - frozen.sprite.y)).toBeLessThanOrEqual(after.elapsed * 0.006 + 0.5);
+  // The callers leave the heroes at rest; a walking one is covered below.
+  expect(after.sprite).toEqual(frozen.sprite);
   await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(frozen.tick + 3);
   expect(await page.evaluate(() => window.__bistro!.session!().reasons)).toEqual([]);
 }
@@ -65,6 +65,43 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     await resumeWithoutCatchUp(page, frozen);
     await page.touchscreen.tap(fridge.x, fridge.y);
     await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
+  });
+}
+
+for (const fps of [60, 30]) {
+  test(`${fps} FPS cap: «Пауза» freezes a moving hero, which then walks only the remaining ticks`, async ({ page }) => {
+    await play(page, `?renderer=canvas&fps=${fps}`);
+    const cashDesk = await targetPoint(page, 'cash-desk');
+    const fridge = await targetPoint(page, 'fridge');
+    await page.touchscreen.tap(cashDesk.x, cashDesk.y);
+    // Pause in the middle of a step, in the same task that sees it.
+    await page.waitForFunction(() => {
+      const walk = window.__bistro!.heroes!()[0]!.walk;
+      if (!walk || walk.path.length > 8 || walk.stepTicks !== 1) return false;
+      document.querySelector<HTMLButtonElement>('.hud-top button')!.click();
+      return true;
+    });
+    await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+    const walking = await heroes(page);
+    const walk = walking[0]!.walk!;
+    expect(walk).toMatchObject({ targetId: 'cash-desk', stepTicks: 1 });
+    expect(walking[0]!.cell).not.toEqual({ x: 2, y: 3 });
+    // A tap that would redirect the walk does nothing.
+    await page.touchscreen.tap(fridge.x, fridge.y);
+    const frozen = await expectFrozen(page);
+    expect(await heroes(page)).toEqual(walking);
+    await test.info().attach(`paused-walk-${fps}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    const arrival = watchArrival(page);
+    const resumedAt = Date.now();
+    await resumeButton(page).tap();
+    const { lastWalking, arrived, cell } = await arrival;
+    const due = frozen.tick + ticksLeft(walk);
+    expect(lastWalking).toBeLessThan(due);
+    expect(arrived).toBeGreaterThanOrEqual(due);
+    expect(cell).toEqual(walk.path.at(-1));
+    // The pause is not made up for: the rest of the walk takes its full time.
+    expect(Date.now() - resumedAt).toBeGreaterThan((ticksLeft(walk) - 1) * 100);
   });
 }
 

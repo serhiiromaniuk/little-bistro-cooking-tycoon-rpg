@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import type { CharacterState, GameState } from '../../src/core/state';
 
 /** `test` that also fails on console errors, page errors and requests to another origin. */
 export const test = base.extend<{ cleanBrowser: void }>({
@@ -49,7 +50,7 @@ export async function startNewGame(page: Page) {
   await page.getByRole('button', { name: 'Почати заново' }).tap();
 }
 
-type Saved = { saveRevision: number; state: { tick: number } } | undefined;
+type Saved = { saveRevision: number; state: GameState } | undefined;
 
 /** Both stored slots. Call only once the app has opened its database. */
 export function savedSlots(page: Page) {
@@ -66,6 +67,36 @@ export function savedSlots(page: Page) {
         resolve({ primary: primary.result?.value, backup: backup.result?.value });
       };
     };
+  }));
+}
+
+/** The heroes as the game holds them, without the interpolated feet. */
+export function heroes(page: Page): Promise<CharacterState[]> {
+  return page.evaluate(() => window.__bistro!.heroes!().map(({ id, cell, walk }) => ({ id, cell, walk })));
+}
+
+/** Where to tap a target, once the scene has loaded. */
+export async function targetPoint(page: Page, id: string) {
+  const find = () => page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id);
+  await expect.poll(find).not.toBeNull();
+  return (await find())!;
+}
+
+/** Ticks until an unfinished walk arrives: 3 per cell, less those spent on the current step. */
+export const ticksLeft = (walk: NonNullable<CharacterState['walk']>) => walk.path.length * 3 - walk.stepTicks;
+
+/** Watches hero-1 from inside the page, from now until it has no walk. */
+export function watchArrival(page: Page) {
+  return page.evaluate(() => new Promise<{ lastWalking: number; arrived: number; cell: { x: number; y: number } }>((resolve) => {
+    let lastWalking = -1;
+    const look = () => {
+      const { tick } = window.__bistro!.session!();
+      const { walk, cell } = window.__bistro!.heroes!()[0]!;
+      if (!walk) return resolve({ lastWalking, arrived: tick, cell });
+      lastWalking = tick;
+      requestAnimationFrame(look);
+    };
+    look();
   }));
 }
 

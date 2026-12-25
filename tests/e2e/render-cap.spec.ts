@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, startNewGame, test } from './fixtures';
+import { expect, startNewGame, targetPoint, test } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -60,7 +60,53 @@ async function measure(page: Page) {
   return { draws, callbacks, distance: path / straight.reduce((sum, step) => sum + step.ms / 1000, 0) };
 }
 
+/** Rates and hero-1's speed in cells per second, read from its sprite while it walks to the cash desk. */
+async function measureWalk(page: Page) {
+  const cashDesk = await targetPoint(page, 'cash-desk');
+  await page.touchscreen.tap(cashDesk.x, cashDesk.y);
+  await page.waitForFunction(() => window.__bistro!.heroes!()[0]!.walk);
+  return page.evaluate(() => new Promise<{ draws: number; callbacks: number; speed: number; seconds: number }>((resolve) => {
+    const sample = () => {
+      const { walk } = window.__bistro!.heroes!()[0]!;
+      const sprite = window.__bistro!.spritePosition!('hero-1')!;
+      // Undo the projection of the scene to get the drawn feet in cells.
+      const across = (sprite.x - 400) / 32, down = (sprite.y - 105) / 16;
+      const next = walk?.path[0];
+      const left = next ? walk.path.length - 1 + Math.abs(next.x - (down + across) / 2) + Math.abs(next.y - (down - across) / 2) : 0;
+      return { time: performance.now(), left, ...window.__bistro!.loopCounts!() };
+    };
+    const first = sample();
+    let last = first;
+    const timer = setInterval(() => {
+      const now = sample();
+      // Stop within the last cell, while the hero is still surely moving.
+      if (now.left >= 1) { last = now; return; }
+      clearInterval(timer);
+      const seconds = (last.time - first.time) / 1000;
+      resolve({ draws: (last.draws - first.draws) / seconds, callbacks: (last.callbacks - first.callbacks) / seconds, speed: (first.left - last.left) / seconds, seconds });
+    }, 50);
+  }));
+}
+
 for (const hz of [120, 60]) {
+  test(`a ${hz} Hz screen: a hero walks as fast at either render cap`, { tag: '@timing' }, async ({ page }) => {
+    await page.addInitScript(simulateScreen, hz);
+    const speeds = [];
+    for (const fps of [60, 30]) {
+      await play(page, `?fps=${fps}&renderer=canvas`);
+      const result = await measureWalk(page);
+      test.info().annotations.push({ type: `walk, cap ${fps}`, description: JSON.stringify(result) });
+      test.skip(!!process.env.CI && result.callbacks <= hz * 0.9, `runner reached only ${result.callbacks.toFixed(0)} of ${hz} Hz`);
+      expect(result.draws).toBeGreaterThan(fps * 0.9);
+      expect(result.draws).toBeLessThan(fps * 1.1);
+      expect(result.seconds).toBeGreaterThan(2);
+      speeds.push(result.speed);
+    }
+    // 3 ticks of 100 ms per cell.
+    for (const speed of speeds) expect(Math.abs(speed - 10 / 3)).toBeLessThan(0.2);
+    expect(Math.abs(speeds[0]! - speeds[1]!)).toBeLessThan(0.15);
+  });
+
   test(`a ${hz} Hz screen gets 60 or 30 real draws without changing walking speed`, { tag: '@timing' }, async ({ page }) => {
     await page.addInitScript(simulateScreen, hz);
     const results = [];
