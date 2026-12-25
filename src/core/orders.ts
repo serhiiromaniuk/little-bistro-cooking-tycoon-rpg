@@ -35,6 +35,7 @@ const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => 
 
 /** Where the food that will serve an order is now. */
 type Cover = 'cooking' | 'ready' | 'pass';
+type Covered = { at: Cover; next: string };
 
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
@@ -42,27 +43,27 @@ type Cover = 'cooking' | 'ready' | 'pass';
  * food is none. A dish being assembled stands for an order only `withTasks`: it has taken nothing
  * from the stock yet.
  */
-function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Cover | null>; spare: string[] } {
+function coverage(state: GameState, withTasks: boolean): { covers: Map<Order, Covered | null>; spare: string[] } {
   const pan = state.stations.stove;
   const stage = pan && heatOf(pan, state.tick).stage;
   const held = state.characters.flatMap(({ carrying }) => carrying ? [carrying] : []);
-  const food: { dishId: string; at: Cover }[] = [
-    ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const })),
-    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [] : [{ dishId, at: 'ready' as const }]),
-    ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const }] : []),
+  const food: ({ dishId: string } & Covered)[] = [
+    ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
+    ...held.flatMap(food => food.doneness === null ? [] : [{ dishId: food.dishId, at: 'ready' as const, next: isPlated(food) ? 'Подати гостю' : 'Викласти на стійці' }]),
+    ...(pan && stage !== 'burnt' ? [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }] : []),
     // Assembled and still to be heated, or being assembled now.
-    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const }] : []),
+    ...held.flatMap(({ dishId, doneness }) => doneness === null ? [{ dishId, at: 'cooking' as const, next: 'Поставити на плиту' }] : []),
     ...state.characters.flatMap(({ carrying, task }) =>
-      withTasks && !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const }] : []),
+      withTasks && !carrying && task?.operationId === ASSEMBLE_ID ? [{ dishId: task.dishId!, at: 'cooking' as const, next: 'Зібрати на стійці' }] : []),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
-    return [order, found < 0 ? null : food.splice(found, 1)[0]!.at];
+    return [order, found < 0 ? null : food.splice(found, 1)[0]!];
   }));
   return { covers, spare: food.map(({ dishId }) => dishId) };
 }
 
-const uncovered = (covers: Map<Order, Cover | null>) => [...covers].flatMap(([order, cover]) => cover ? [] : [order]);
+const uncovered = (covers: Map<Order, Covered | null>) => [...covers].flatMap(([order, cover]) => cover ? [] : [order]);
 
 /** The orders, in priority order, for which no food exists yet. */
 export function uncoveredOrders(state: GameState): Order[] {
@@ -84,16 +85,36 @@ function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
 export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
-export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState }
+export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string }
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
   const { covers } = coverage(state, true);
+  const available = structuredClone(state.batches);
+  // An assembly has not consumed its ingredients yet, but will need them on completion.
+  for (const hero of state.characters) {
+    if (hero.carrying || hero.task?.operationId !== ASSEMBLE_ID || !hero.task.dishId) continue;
+    for (const id of findDish(hero.task.dishId)!.ingredients) {
+      const batch = available.find(b => b.ingredientId === id && b.count > 0);
+      if (batch) batch.count--;
+    }
+  }
   return state.orders.map(order => {
     const guest = state.guests.find(g => g.id === order.guestId)!;
-    const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order) ?? 'waiting'
+    const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order)?.at ?? 'waiting'
       : guest.phase === 'eating' ? 'eating' : 'paying';
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState };
+    let next: string;
+    if (ticketState === 'waiting') {
+      const ingredients = findDish(order.dishId)!.ingredients;
+      if (!hasIngredients(available, ingredients)) next = 'Немає продуктів';
+      else {
+        for (const id of ingredients) { const batch = available.find(b => b.ingredientId === id && b.count > 0)!; batch.count--; }
+        next = findDish(order.dishId)!.steps[0] === 'assemble' ? 'Зібрати на стійці' : 'Поставити на плиту';
+      }
+    } else if (ticketState === 'cooking' || ticketState === 'ready' || ticketState === 'pass') next = covers.get(order)!.next;
+    else if (ticketState === 'eating') next = 'Гість їсть';
+    else next = 'Прийняти оплату';
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next };
   });
 }
 
@@ -193,4 +214,13 @@ export function refuseOrder(state: GameState, orderId: string): GuestEvent[] | '
   const events: GuestEvent[] = [{ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id }];
   leave(guest, 'refused', events);
   return events;
+}
+
+/** Move an existing order to the front without disturbing the others. */
+export function prioritizeOrder(state: GameState, orderId: string): boolean | 'unknown-order' {
+  const index = state.orders.findIndex(order => order.id === orderId);
+  if (index < 0) return 'unknown-order';
+  if (index === 0) return false;
+  state.orders.unshift(state.orders.splice(index, 1)[0]!);
+  return true;
 }

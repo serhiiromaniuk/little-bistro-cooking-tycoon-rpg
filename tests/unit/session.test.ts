@@ -522,7 +522,7 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state }], hands: [null, null], pass: [] });
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок' }], hands: [null, null], pass: [] });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
@@ -618,4 +618,16 @@ test('says when the kitchen is out of stock, and when a guest leaves over it', (
   next.walkTo('table-1');
   while (next.walking()) next.frame(now += 100);
   expect(next.message()).toBe('Немає продуктів · гість пішов');
+});
+
+
+test('ticket prioritization updates the session and the rendered next step', () => {
+  const state = awaitEggs(createGameState(1), 2);
+  const session = createSession(() => {}, { state });
+  session.prioritizeOrder('g1-2');
+  const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
+  expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
+  expect(hud).toContain('Поставити на плиту');
+  expect(hud).toContain('На початок черги');
 });

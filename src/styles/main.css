@@ -98,3 +98,5 @@ button:disabled { opacity: .6; cursor: default; }
 .run-actions button { flex: 1; }
 .run-interrupted { font-weight: 700; color: #9c2a12; }
 .run-result textarea { width: 100%; font: .75rem ui-monospace, monospace; }
+
+.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .65rem; background: transparent; border: 0; padding: .15rem; }

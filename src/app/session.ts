@@ -218,7 +218,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       dishEvents(result.events);
       previousStage = stoveStage();
-      if (result.events.some(savesNow)) checkpoints?.save();
+      if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
       commitPayment(result.events);
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
@@ -272,6 +272,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)) })),
+    prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
     /** The committed sum, in minor units. */

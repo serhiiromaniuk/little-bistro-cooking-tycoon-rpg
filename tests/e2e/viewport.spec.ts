@@ -173,16 +173,16 @@ for (const side of ['left', 'right'] as const) {
     // The room is framed beside the tickets: nothing covers a kitchen station.
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
-    await expectHudClear(page, side, 11);
+    await expectHudClear(page, side, 13);
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
     const board = await targetPoint(page, 'cutting-board');
     await page.touchscreen.tap(board.x, board.y);
     await expect(page.locator('.task-panel')).toBeVisible();
-    await expectHudClear(page, side, 14);
+    await expectHudClear(page, side, 16);
 
     await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
     await expect(tickets.first().getByRole('button', { name: 'Так, відмовити' })).toBeVisible();
-    await expectHudClear(page, side, 15);
+    await expectHudClear(page, side, 16);
     await tickets.first().getByRole('button', { name: 'Ні' }).tap();
     await expect(tickets).toHaveCount(2);
     await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
@@ -194,7 +194,7 @@ for (const side of ['left', 'right'] as const) {
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText('Страву викинуто');
-    await expectHudClear(page, side, 12);
+    await expectHudClear(page, side, 13);
   });
 }
 

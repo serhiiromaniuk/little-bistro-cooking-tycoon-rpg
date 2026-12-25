@@ -272,3 +272,41 @@ describe('from the door to the money', () => {
     expect(uncoveredOrders(state)).toHaveLength(1);
   });
 });
+
+it('moves a ticket to the front, preserves the rest and rejects missing orders', () => {
+  const state = service(2);
+  const result = dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: 'g1-2' });
+  expect(result).toMatchObject({ accepted: true, changed: true, events: [{ type: 'ORDER_PRIORITIZED', orderId: 'g1-2' }] });
+  expect(state.orders.map(o => o.id)).toEqual(['g1-2', 'g1-1']);
+  expect(dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: 'g1-2' })).toMatchObject({ accepted: true, changed: false });
+  expect(dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: 'missing' })).toMatchObject({ accepted: false, reason: 'unknown-order' });
+  expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { orders: state.orders } } });
+});
+
+it('names the next step at each stage and identifies stock lost to a burnt dish', async () => {
+  const { orderTickets } = await import('../../src/core/orders');
+  const state = service();
+  const next = () => orderTickets(state)[0]!.next;
+  expect(next()).toBe('Поставити на плиту');
+  state.orders[0]!.dishId = 'toast';
+  expect(next()).toBe('Зібрати на стійці');
+  state.orders[0]!.dishId = 'fried-eggs';
+  state.stations.stove = pan(0);
+  expect(next()).toBe('Зачекати біля плити');
+  state.tick = 120;
+  expect(next()).toBe('Зняти з плити');
+  state.stations.stove = null;
+  state.characters[0]!.carrying = cooked();
+  expect(next()).toBe('Викласти на стійці');
+  state.characters[0]!.carrying = plated();
+  expect(next()).toBe('Подати гостю');
+  state.pass = [state.characters[0]!.carrying]; state.characters[0]!.carrying = null;
+  expect(next()).toBe('Подати гостю');
+  state.pass = []; state.guests[0]!.phase = 'eating';
+  expect(next()).toBe('Гість їсть');
+  state.guests[0]!.phase = 'paying';
+  expect(next()).toBe('Прийняти оплату');
+  state.guests[0]!.phase = 'waiting-food'; state.tick = 280; state.stations.stove = pan(0);
+  state.batches.find(b => b.ingredientId === 'eggs')!.count = 0;
+  expect(next()).toBe('Немає продуктів');
+});

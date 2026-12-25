@@ -1,6 +1,6 @@
 import { canAdvance } from './clock.ts';
 import type { HeatEvent } from './heat.ts';
-import { discardFood, refuseOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
+import { discardFood, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { ASSEMBLE_ID, type RecipeEvent } from './recipes.ts';
@@ -20,6 +20,7 @@ export type Command =
   | { type: 'SET_PASSIVE'; characterId: string }
   | { type: 'CANCEL_TASK'; characterId: string }
   | { type: 'REFUSE_ORDER'; orderId: string }
+  | { type: 'PRIORITIZE_ORDER'; orderId: string }
   /** Throws away what the hero holds, wherever they are. */
   | { type: 'DISCARD_FOOD'; characterId: string }
   | { type: 'PAUSE' }
@@ -30,6 +31,7 @@ export type DomainEvent =
   | { type: 'VIEW_CHANGED'; view: View }
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
+  | { type: 'ORDER_PRIORITIZED'; orderId: string }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | TaskEvent
@@ -97,6 +99,11 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
       // A hero already standing there has arrived; otherwise the step that arrives acts.
       if (!character.walk) events.push(...useTarget(state, character, command.targetId));
       return accepted(events);
+    }
+    case 'PRIORITIZE_ORDER': {
+      if (isPaused(pause)) return rejected('paused');
+      const changed = prioritizeOrder(state, command.orderId);
+      return changed === 'unknown-order' ? rejected(changed) : accepted(changed ? [{ type: 'ORDER_PRIORITIZED', orderId: command.orderId }] : []);
     }
     case 'REFUSE_ORDER': {
       if (isPaused(pause)) return rejected('paused');

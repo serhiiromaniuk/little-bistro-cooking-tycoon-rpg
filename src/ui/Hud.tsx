@@ -8,7 +8,7 @@ import { TaskPanel, type ManualTask } from './TaskPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 
-export function Hud({ paused = false, minute, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, kitchen = emptyKitchen, refuseOrder = () => {}, discardFood = () => {} }: { paused?: boolean; minute: number; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: 'kitchen' | 'dining' | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void }) {
+export function Hud({ paused = false, minute, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, discardFood = () => {} }: { paused?: boolean; minute: number; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: 'kitchen' | 'dining' | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; discardFood?: (heroId: string) => void }) {
   const time = 8 * 60 + 30 + minute;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
@@ -28,7 +28,7 @@ export function Hud({ paused = false, minute, pause, selectHero, activeHero, tog
     {task && <TaskPanel {...task} paused={paused} />}
     {/* Always here, so an opened notice stays open while tickets come and go. */}
     <div className="side-column">
-      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} refuse={refuseOrder} />}
+      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} refuse={refuseOrder} prioritize={prioritizeOrder} />}
       {alert && <details className={`notice notice-${alert.urgency}`}><summary><span aria-hidden="true">⚠</span> {alert.urgency === 'critical' ? 'Терміново' : alert.urgency === 'warning' ? 'Увага' : 'Повідомлення'} · {alert.reasons.length}</summary><ul>{alert.reasons.map(({ id, reason }) => <li key={id}>{reason}</li>)}</ul></details>}
     </div>
     <div className="toasts">
