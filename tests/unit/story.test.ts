@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { startLayout } from '../../src/content/layout';
-import { lessons, type LessonId } from '../../src/content/story';
+import { lessons, scenes, type LessonId } from '../../src/content/story';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, inHomeZone, type GameState, type HeroId } from '../../src/core/state';
-import { hintOf, type Hint } from '../../src/core/story';
+import { hintOf, sceneOf, type Hint } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const pause = createPauseController();
@@ -31,9 +31,9 @@ function moveOf({ lessonId, characterId, targetId, operationId }: Hint): Command
 
 const busy = (state: GameState) => state.characters.some(hero => hero.walk || hero.task);
 
-function until(state: GameState, done: () => boolean): void {
+function until(state: GameState, done: () => boolean, ticks = 2000): void {
   for (let i = 0; !done(); i += 1) {
-    if (i > 2000) throw Error('it never happened');
+    if (i > ticks) throw Error('it never happened');
     step(state, pause);
   }
 }
@@ -169,6 +169,122 @@ describe('skipping and turning off', () => {
   });
 });
 
+/** Day 1 played to the night: the first guest by the hints, the rest of the day left alone. */
+function night(seed = 1): GameState {
+  const state = createGameState(seed);
+  followHints(state, () => state.story.learned.includes('pay'));
+  until(state, () => state.phase === 'evening', 7000);
+  expect(hintOf(state)).toBeNull();
+  send(state, { type: 'GO_TO_NIGHT' });
+  return state;
+}
+
+const shopping = (targetId: string, lessonId: LessonId = 'shop') => ({ lessonId, characterId: null, targetId, operationId: null });
+
+describe('the night', () => {
+  it('leads to an item the till can pay for, once', () => {
+    let state = night();
+    expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
+    send(state, { type: 'BUY_ITEM', itemId: 'comfy-chairs' });
+    expect(state.story.learned).toContain('shop');
+    state = reload(state);
+    expect(hintOf(state)).toBeNull();
+  });
+
+  it('names the board after a guest left for want of food, and only an item still to be had', () => {
+    const state = night();
+    state.tally.lost.stockout = 1;
+    expect(hintOf(state)).toEqual(shopping('chalkboard'));
+    state.items = ['chalkboard'];
+    expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
+    state.items = ['chalkboard', 'comfy-chairs'];
+    expect(hintOf(state)).toBeNull();
+    state.items = [];
+    state.cashMinor = 24_999;
+    expect(hintOf(state)).toBeNull();
+  });
+
+  it('puts an ingredient the menu is running out of before the item', () => {
+    const state = night();
+    for (const batch of state.batches) if (batch.ingredientId === 'eggs') batch.count = 3;
+    expect(hintOf(state)).toEqual(shopping('eggs', 'stock'));
+    // A dish off the menu needs nothing.
+    send(state, { type: 'SET_MENU', dishIds: ['tea'] });
+    expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
+    send(state, { type: 'SET_MENU', dishIds: ['tea', 'fried-eggs'] });
+    send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'eggs', count: 1 }] });
+    expect(state.story.learned).toContain('stock');
+    expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
+  });
+
+  it('can be skipped and turned off like any hint', () => {
+    const state = night();
+    send(state, { type: 'SET_HINTS', on: false });
+    expect(hintOf(state)).toBeNull();
+    send(state, { type: 'SET_HINTS', on: true });
+    send(state, { type: 'SKIP_HINT', lessonId: 'shop' });
+    expect(hintOf(state)).toBeNull();
+  });
+});
+
+/** Puts up whatever scene is due, as the session does. */
+function see(state: GameState): string | null {
+  const sceneId = sceneOf(state);
+  if (sceneId) send(state, { type: 'SEE_SCENE', sceneId });
+  return sceneId;
+}
+
+describe('the scenes', () => {
+  it('come at the first morning, payment, evening and second morning, each once over reloads', () => {
+    let state = createGameState(1);
+    expect(see(state)).toBe('first-morning');
+    state = reload(state);
+    expect(see(state)).toBeNull();
+    followHints(state, () => state.story.learned.includes('pay'));
+    expect(see(state)).toBe('first-payment');
+    expect(see(state)).toBeNull();
+    until(state, () => state.phase === 'evening', 7000);
+    expect(see(state)).toBe('first-evening');
+    state = reload(state);
+    expect(see(state)).toBeNull();
+    send(state, { type: 'GO_TO_NIGHT' });
+    expect(see(state)).toBeNull();
+    send(state, { type: 'START_NEXT_DAY' });
+    expect(see(state)).toBe('second-morning');
+    state = reload(state);
+    expect(see(state)).toBeNull();
+    expect(state.story.learned).toEqual(expect.arrayContaining(scenes.map(({ id }) => id)));
+    // Its evening has nothing more to say.
+    until(state, () => state.phase === 'evening', 9000);
+    expect(see(state)).toBeNull();
+  });
+
+  it('greet the first payment on a later day, but no payment after it', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 3, phase: 'service' });
+    state.tally.paid = 1;
+    state.history = [{ day: 2, tally: { paid: 0 } }] as GameState['history'];
+    expect(sceneOf(state)).toBe('first-payment');
+    state.history = [{ day: 2, tally: { paid: 4 } }] as GameState['history'];
+    expect(sceneOf(state)).toBeNull();
+  });
+
+  it('are seen with hints off too, and an unknown one is refused', () => {
+    const state = createGameState(1);
+    state.story.hints = false;
+    expect(see(state)).toBe('first-morning');
+    expect(send(state, { type: 'SEE_SCENE', sceneId: 'first-morning' })).toEqual([]);
+    expect(dispatch(state, pause, { type: 'SEE_SCENE', sceneId: 'finale' })).toMatchObject({ accepted: false, reason: 'unknown-scene' });
+  });
+
+  it('are three short lines at the most', () => {
+    for (const { lines } of scenes) {
+      expect(lines.length).toBeLessThanOrEqual(3);
+      for (const { text } of lines) expect(text.length).toBeLessThanOrEqual(60);
+    }
+  });
+});
+
 /** What has to happen when the move of a hint is made by a hero who is already there. */
 function expected({ lessonId, targetId }: Hint): string[] {
   switch (lessonId) {
@@ -180,6 +296,9 @@ function expected({ lessonId, targetId }: Hint): string[] {
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
     case 'plate': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
+    // Night hints are bought, not walked to; they have their own tests above.
+    case 'stock': return ['STOCK_BOUGHT'];
+    case 'shop': return ['ITEM_BOUGHT'];
   }
 }
 
@@ -236,6 +355,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
       }
     }
   }
-  expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(lessons.map(({ id }) => id)));
+  const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop');
+  expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(byDay));
   expect([...found]).toEqual(expect.arrayContaining(['load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
 }, 20_000);

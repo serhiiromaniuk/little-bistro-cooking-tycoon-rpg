@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
 import { NightScreen } from '../../src/ui/NightScreen';
-import { createSession, SMILE_TICKS, type Kitchen } from '../../src/app/session';
+import { createSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
 import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
@@ -958,13 +958,54 @@ test('the hint is published as it changes, and skipping and the switch are saved
   expect(session.hintTarget()).toBeNull();
   session.skipHint('open');
   expect(shown()).toBeNull();
-  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: true });
   session.pause();
   session.setHints(false);
-  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: false });
+  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: false });
   session.setHints(true);
-  expect(saves.at(-1)).toEqual({ learned: ['open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['first-morning', 'open'], hints: true });
   expect(seen).toEqual([[undefined, true], [undefined, true], [undefined, false], [undefined, true]]);
+});
+
+test('a scene is saved as seen when it goes up, leaves the day after a while and never returns', () => {
+  const saved: ReturnType<typeof createGameState>[] = [];
+  const keep = (state: ReturnType<typeof createGameState>) => { saved.push(structuredClone(state)); return Promise.resolve(); };
+  const writer = { autosave: keep, commit: keep, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { writer });
+  expect(session.scene()).toBe('first-morning');
+  const seen: (string | null)[] = [];
+  session.subscribe(() => { if (seen.at(-1) !== session.scene()) seen.push(session.scene()); });
+  let now = 0;
+  session.frame(now);
+  for (let i = 0; i < SCENE_TICKS - 1; i += 1) session.frame(now += 100);
+  expect(session.scene()).toBe('first-morning');
+  session.frame(now += 100);
+  expect(seen.at(-1)).toBeNull();
+  expect(saved.at(-1)!.story.learned).toContain('first-morning');
+  const again = createSession(() => {}, { state: saved.at(-1), restored: true });
+  expect(again.scene()).toBeNull();
+});
+
+test('the evening keeps its scene on the report, which the night and a reload do not repeat', async () => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'closing', tick: 6599, phaseStartTick: 6599 });
+  state.story.learned = ['first-morning'];
+  const saved: ReturnType<typeof createGameState>[] = [];
+  const keep = (next: ReturnType<typeof createGameState>) => { saved.push(structuredClone(next)); return Promise.resolve(); };
+  const writer = { autosave: keep, commit: keep, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+  const session = createSession(() => {}, { state, writer });
+  session.frame(0);
+  session.frame(100);
+  await vi.waitFor(() => expect(session.strategy()).toBe('evening'));
+  expect(session.scene()).toBe('first-evening');
+  expect(saved.at(-1)!.story.learned).toContain('first-evening');
+  expect(createSession(() => {}, { state: saved.at(-1), restored: true }).scene()).toBeNull();
+  session.goToNight();
+  await vi.waitFor(() => expect(session.strategy()).toBe('night'));
+  expect(session.scene()).toBeNull();
+  session.startNextDay();
+  await vi.waitFor(() => expect(session.strategy()).toBeNull());
+  expect(session.scene()).toBe('second-morning');
 });
 
 test('the card names the hero and the station, asks for the portrait, and the pause screen lists every hint', () => {

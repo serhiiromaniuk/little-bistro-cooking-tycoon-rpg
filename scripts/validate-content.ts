@@ -2,7 +2,7 @@
 import { items, type Item } from '../src/content/items.ts';
 import { heroRoles } from '../src/content/heroes.ts';
 import { reviewTexts } from '../src/content/reviews.ts';
-import { lessons, type Lesson } from '../src/content/story.ts';
+import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
 import { dishes, type Dish } from '../src/content/dishes.ts';
@@ -148,6 +148,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...[...items, ...ingredients, ...dishes].map(({ id, name }): [string, string] => [id, name]),
     ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),
     ...(lessons as readonly Lesson[]).flatMap(({ id, title, text, at }): [string, string][] => [title, text, ...Object.values(at ?? {})].map(value => [id, value])),
+    ...scenes.flatMap(({ id, lines }) => lines.map(({ text }): [string, string] => [id, text])),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
 }

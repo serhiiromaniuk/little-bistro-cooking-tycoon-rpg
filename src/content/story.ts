@@ -1,5 +1,7 @@
-// What the first service teaches (TR §3.3 «T19 story»). A text must fit the small hint card.
+// What the first service and night teach, and the short scenes of Lev and Mira (TR §3.3 «T19 story»).
+// A lesson text must fit the small hint card, and a scene three short lines.
 // Node may run content files directly, so keep this one free of runtime imports.
+import type { HeroId } from '../core/state.ts';
 import type { GuestTypeId } from './guests.ts';
 
 export interface Lesson {
@@ -8,11 +10,11 @@ export interface Lesson {
   title: string;
   /** Said on the card and listed on the pause screen. */
   text: string;
-  /** What the card says instead at a particular station. */
+  /** What the card says instead at a particular station or about a particular item. */
   at?: Readonly<Record<string, string>>;
 }
 
-/** In the order the pause screen lists them: the way of one order, then the chores. */
+/** In the order the pause screen lists them: the way of one order, the chores, then the night. */
 export const lessons = [
   { id: 'open', title: 'Відкриття', text: 'Торкнися «Відкрити», щоб пустити гостей.' },
   { id: 'order', title: 'Замовлення', text: 'Торкнися стола гостя, щоб прийняти замовлення.' },
@@ -24,9 +26,42 @@ export const lessons = [
   { id: 'pay', title: 'Оплата', text: 'Торкнися каси, щоб прийняти гроші.' },
   { id: 'clear', title: 'Брудний стіл', text: 'Торкнися брудного стола, щоб прибрати.' },
   { id: 'wash', title: 'Миття', text: 'Торкнися мийки, щоб помити посуд.' },
+  { id: 'stock', title: 'Запаси', text: 'Продуктів мало: відкрий «Запаси», додай «+» і купи.' },
+  { id: 'shop', title: 'Магазин', text: 'Купи зручні стільці в «Магазині»: гості чекатимуть довше.', at: { chalkboard: 'Купи дошку в «Магазині»: на ній видно, чого вже немає.' } },
 ] as const satisfies readonly Lesson[];
 
 export type LessonId = typeof lessons[number]['id'];
+
+export interface Scene {
+  /** Saved in `story.learned` once seen, so never renamed. */
+  id: string;
+  lines: readonly { hero: HeroId; text: string }[];
+}
+
+export const scenes = [
+  { id: 'first-morning', lines: [
+    { hero: 'hero-1', text: 'Чайник уже теплий. Ось вона, наша справа.' },
+    { hero: 'hero-2', text: 'Зал мій, кухня твоя. І не засинай біля плити.' },
+  ] },
+  { id: 'first-payment', lines: [
+    { hero: 'hero-2', text: 'Перша оплата! Заношу в таблицю.' },
+    { hero: 'hero-1', text: 'Спершу в рамку. Таблиця зачекає.' },
+  ] },
+  { id: 'first-evening', lines: [
+    { hero: 'hero-1', text: 'Ноги гудуть. Але гарно гудуть.' },
+    { hero: 'hero-2', text: 'Чай потім. Уночі заглянемо в «Магазин».' },
+  ] },
+  { id: 'second-morning', lines: [
+    { hero: 'hero-2', text: 'День другий. Я все спланувала.' },
+    { hero: 'hero-1', text: 'А гості про твій план уже знають?' },
+  ] },
+] as const satisfies readonly Scene[];
+
+export type SceneId = typeof scenes[number]['id'];
+
+export function findScene(id: string): (Scene & { id: SceneId }) | undefined {
+  return scenes.find(scene => scene.id === id);
+}
 
 export function findLesson(id: string): (Lesson & { id: LessonId }) | undefined {
   return lessons.find(lesson => lesson.id === id);

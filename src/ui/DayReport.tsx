@@ -1,9 +1,11 @@
 import { findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
+import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
 import type { EveningReport as Report, LossReason } from '../core/day';
 import { levelCost } from '../core/growth';
 import type { HeroId } from '../core/state';
+import { StoryLines } from './StoryLines';
 
 const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
@@ -11,12 +13,13 @@ const reasons: Record<LossReason, string> = {
 };
 const money = (minor: number) => `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(minor / 100)} ₴`;
 
-export function DayReport({ report, next }: { report: Report; next: () => void }) {
+export function DayReport({ report, scene = null, next }: { report: Report; scene?: SceneId | null; next: () => void }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
+      {scene && <StoryLines sceneId={scene} />}
       <div className="report-rating">
         <h3>Рейтинг</h3>
         <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>

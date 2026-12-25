@@ -1,6 +1,10 @@
-// Teaching the first service (TR §3.3 «T19 story»). A hint is read off the state and never waited for:
-// an event teaches its lesson however it came about, and a hint only ever names a move the core takes.
-import { lessons, type LessonId } from '../content/story.ts';
+// Teaching the first service and telling the story (TR §3.3 «T19 story»). A hint is read off the
+// state and never waited for: an event teaches its lesson however it came about, and a hint only ever
+// names a move the core takes. A scene is read off the state too, and stops nothing.
+import { dishes } from '../content/dishes.ts';
+import { ingredients, type IngredientId } from '../content/ingredients.ts';
+import { items } from '../content/items.ts';
+import { findScene, lessons, type LessonId, type SceneId } from '../content/story.ts';
 import { heatOf, STOVE_ID, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, useRejection } from './orders.ts';
@@ -9,22 +13,23 @@ import { hasDirtyWare } from './wares.ts';
 import type { CharacterState, GameState, HeroId } from './state.ts';
 
 export interface Story {
-  /** Lessons learned or skipped. */
-  learned: LessonId[];
+  /** Lessons learned or skipped, and scenes seen. */
+  learned: (LessonId | SceneId)[];
   hints: boolean;
 }
 
 /** The move that would teach a lesson now. */
 export interface Hint {
   lessonId: LessonId;
-  /** Null for «Відкрити», which no hero does. */
+  /** Null for «Відкрити» and for the night, which no hero does. */
   characterId: HeroId | null;
+  /** The station; at night the item or the ingredient to buy. */
   targetId: string | null;
   /** The work to assign at the station; null when a walk there is the whole order. */
   operationId: string | null;
 }
 
-export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId } | { type: 'HINTS_SET'; on: boolean };
+export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId };
 
 export function startStory(): Story {
   return { learned: [], hints: true };
@@ -43,8 +48,34 @@ const free = (state: GameState, targetId: string) => !ownerOf(state, targetId);
 
 const heroOf = (state: GameState, id: HeroId) => state.characters.find(hero => hero.id === id)!;
 
+const buy = (targetId: string): Move => ({ characterId: null, targetId, operationId: null });
+
+/** Fewer portions than this of a dish on the menu are worth a purchase (TUNE). */
+const LOW_PORTIONS = 4;
+
+/** The first ingredient the menu is running out of and the till can pay for, or undefined. */
+function lowIngredient(state: GameState): IngredientId | undefined {
+  const needed = dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients);
+  return ingredients.find(({ id, unitCostMinor }) => needed.includes(id) && unitCostMinor <= state.cashMinor
+    && state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0) < LOW_PORTIONS)?.id;
+}
+
 const moves: Record<LessonId, (state: GameState) => Move | null> = {
   open: state => state.phase === 'morning' ? { characterId: null, targetId: null, operationId: null } : null,
+
+  stock: state => {
+    const ingredientId = state.phase === 'night' ? lowIngredient(state) : undefined;
+    return ingredientId ? buy(ingredientId) : null;
+  },
+
+  // The board answers guests who found nothing left; otherwise the chairs keep them waiting longer.
+  shop: state => {
+    if (state.phase !== 'night') return null;
+    const order = state.tally.lost.stockout ? ['chalkboard', 'comfy-chairs'] : ['comfy-chairs', 'chalkboard'];
+    const itemId = order.find(id => !state.items.includes(id));
+    const item = items.find(({ id }) => id === itemId);
+    return item && item.priceMinor <= state.cashMinor ? buy(item.id) : null;
+  },
 
   order: state => {
     const daughter = heroOf(state, 'hero-2');
@@ -110,11 +141,13 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
 const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'pay', 'order', 'load', 'clear', 'wash'];
+/** At night food comes before comfort. */
+const nightUrgency: readonly LessonId[] = ['stock', 'shop'];
 
 /** The most urgent thing to do now that is not learned, or null. */
 export function hintOf(state: GameState): Hint | null {
-  if (!state.story.hints || state.phase === 'evening' || state.phase === 'night') return null;
-  for (const lessonId of urgency) {
+  if (!state.story.hints || state.phase === 'evening') return null;
+  for (const lessonId of state.phase === 'night' ? nightUrgency : urgency) {
     if (state.story.learned.includes(lessonId)) continue;
     const move = moves[lessonId](state);
     if (move) return { lessonId, ...move };
@@ -124,7 +157,7 @@ export function hintOf(state: GameState): Hint | null {
 
 const taughtBy: Readonly<Record<string, LessonId>> = {
   BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
-  FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay',
+  FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop',
 };
 
 /** What the player has done needs no hint, also while hints are off. */
@@ -143,6 +176,29 @@ export function skipHint(state: GameState, lessonId: string): StoryEvent[] | 'un
   if (state.story.learned.includes(lesson.id)) return [];
   state.story.learned.push(lesson.id);
   return [{ type: 'HINT_SKIPPED', lessonId: lesson.id }];
+}
+
+/** Whether the moment of each scene is now. */
+const moments: Record<SceneId, (state: GameState) => boolean> = {
+  'first-morning': state => state.day === 1 && state.phase === 'morning',
+  // The first money of the game, on whatever day it comes.
+  'first-payment': state => (state.phase === 'service' || state.phase === 'closing') && state.tally.paid > 0 && state.history.every(day => !day.tally.paid),
+  'first-evening': state => state.day === 1 && state.phase === 'evening',
+  'second-morning': state => state.day === 2 && state.phase === 'morning',
+};
+
+/** The scene to play now: its moment has come and it has not been seen. */
+export function sceneOf(state: GameState): SceneId | null {
+  return (Object.keys(moments) as SceneId[]).find(id => moments[id](state) && !state.story.learned.includes(id)) ?? null;
+}
+
+/** A scene counts as seen from the moment it is shown, so a reload never repeats it. */
+export function seeScene(state: GameState, sceneId: string): StoryEvent[] | 'unknown-scene' {
+  const scene = findScene(sceneId);
+  if (!scene) return 'unknown-scene';
+  if (state.story.learned.includes(scene.id)) return [];
+  state.story.learned.push(scene.id);
+  return [{ type: 'SCENE_SEEN', sceneId: scene.id }];
 }
 
 export function setHints(state: GameState, on: boolean): StoryEvent[] {

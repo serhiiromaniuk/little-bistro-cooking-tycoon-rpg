@@ -10,7 +10,7 @@ import { hasIngredients, startingBatches, type Batch } from '../core/stock.ts';
 import { EATING_TICKS, factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
-import { findLesson } from '../content/story.ts';
+import { findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
 import { HATCH_CELL, planDay, type Arrival, type Guest } from '../core/guests.ts';
 import { findDish, type Dish, type WareKind } from '../content/dishes.ts';
@@ -21,7 +21,7 @@ import { ASSEMBLE_ID, isPlated, newFood, nextStep } from '../core/recipes.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { createGameState, heroStartCells, inHomeZone, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Phase, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned and the hint switch, 21 the split of work between the heroes. Older versions are migrated on read. */
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes. Older versions are migrated on read. */
 export const SCHEMA_VERSION = 21;
 export const CONTENT_VERSION = 1;
 
@@ -551,7 +551,7 @@ function readGrowth(value: unknown): Growth | null {
 
 function readStory(value: unknown): Story | null {
   if (!isRecord(value, ['learned', 'hints']) || typeof value.hints !== 'boolean' || !Array.isArray(value.learned)) return null;
-  const learned = Array.from(value.learned, id => typeof id === 'string' ? findLesson(id)?.id : undefined).filter(id => id !== undefined);
+  const learned = Array.from(value.learned, id => typeof id === 'string' ? (findLesson(id) ?? findScene(id))?.id : undefined).filter(id => id !== undefined);
   return learned.length === value.learned.length && new Set(learned).size === learned.length ? { learned, hints: value.hints } : null;
 }
 

@@ -7,7 +7,8 @@ import { isTimedPhase, ticksToGameMinutes, type StepEvent } from '../core/clock'
 import { fullPatience } from '../core/guests';
 import { heatOf } from '../core/heat';
 import { orderTickets } from '../core/orders';
-import { hintOf } from '../core/story';
+import { hintOf, sceneOf } from '../core/story';
+import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import { MAX_LINE_COUNT, type BasketLine } from '../core/stock';
 import { ingredients, type IngredientId } from '../content/ingredients';
@@ -30,6 +31,8 @@ const BOARD_ID = 'cutting-board';
 export const SMILE_TICKS = 20;
 /** How long the notice about the other hero's work offers the switch. */
 export const SWITCH_PROMPT_TICKS = 80;
+/** How long a scene of the story stays on the screen of a running day. */
+export const SCENE_TICKS = 120;
 
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
@@ -62,7 +65,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (phaseChanged) commitPhase();
     else if (events.some((event) => event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_COMPLETED' || savesNow(event))) checkpoints?.save();
     dishEvents(events);
-    if (!phaseChanged) commitMoney(events);
+    if (!phaseChanged) {
+      playScene();
+      commitMoney(events);
+    }
     const stage = stoveStage();
     if (stage !== previousStage && stage === 'ready') setMessage(`${readyText(stoveDish()!)} до зняття`);
     previousStage = stage;
@@ -81,6 +87,21 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let rejectionUntil = 0;
   let message: string | null = null;
   let messageUntil = 0;
+  /** The scene on screen. The state keeps that it was seen; only its time on screen lives here. */
+  let played: { id: SceneId; screen: 'evening' | 'night' | null; until: number } | null = null;
+  /**
+   * Puts up the scene whose moment has come. It counts as seen at once, so call this before the
+   * commit of what brought it: the same write keeps both.
+   */
+  const playScene = () => {
+    const id = sceneOf(state);
+    if (!id) return;
+    dispatch(state, pause, { type: 'SEE_SCENE', sceneId: id });
+    const screen = state.phase === 'evening' || state.phase === 'night' ? state.phase : null;
+    played = { id, screen, until: state.tick + SCENE_TICKS };
+  };
+  // At the start there is no commit: the next checkpoint writes it, and every way out makes one.
+  playScene();
   const stoveStage = () => state.stations.stove ? heatOf(state.stations.stove, state.tick).stage : null;
   let previousStage = stoveStage();
   const stoveDish = () => state.stations.stove?.food.dishId ?? null;
@@ -95,6 +116,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const strategy = () => committedState.phase === 'evening' || committedState.phase === 'night' ? committedState.phase : null;
   const worldHeld = () => isPaused(pause) || phasePending || !isTimedPhase(state.phase);
   let announcedStrategy = strategy();
+  /** A scene of the day runs out with time; one of the evening stays with its screen. */
+  const scene = () => played && played.screen === strategy() && (played.screen || state.tick < played.until) ? played.id : null;
+  let announcedScene = scene();
   const clock = () => { const visible = phasePending ? committedState : state; return JSON.stringify({ day: visible.day, phase: visible.phase, minute: clockMinutes(visible) }); };
   let announcedClock = clock();
   const clockListeners = new Set<() => void>();
@@ -201,6 +225,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     for (const listener of listeners) listener();
   };
   const commitPhase = () => {
+    // Yesterday's talk does not go on into the morning.
+    if (state.phase === 'morning') played = null;
+    playScene();
     if (!checkpoints) { revealPhase(); return; }
     driver.reset();
     phasePending = true;
@@ -232,9 +259,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn();
+    const nextStatus = status(), nextManual = manualProgress(), nextStage = stoveStage(), nextDish = stoveDish(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene();
     if (nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn) return false;
+      && nextStage === announcedStage && nextDish === announcedDish && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+    announcedScene = nextScene;
     announcedHint = nextHint;
     announcedHintsOn = nextHintsOn;
     announcedStrategy = nextStrategy;
@@ -323,7 +351,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           if (checkpoints) void checkpoints.commit().then(ok => { if (ok && !left) reveal(); });
           else reveal();
           notify = true;
-        } else commitMoney(result.events);
+        } else {
+          // A hero already at the desk is paid by the tap itself.
+          playScene();
+          commitMoney(result.events);
+        }
       }
       if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
@@ -347,6 +379,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     kitchenSnapshot,
     hint,
     hintsOn,
+    /** The scene of the story on screen, or null. */
+    scene,
     /** The station of the hint, for the scene to outline. */
     hintTarget: () => hintOf(state)?.targetId ?? null,
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
