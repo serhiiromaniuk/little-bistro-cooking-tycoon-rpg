@@ -4,7 +4,7 @@ import { dispatch } from '../../src/core/commands';
 import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
-import { uncoveredOrders } from '../../src/core/orders';
+import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
 import { awaitEggs, cooked, pan, plated, wantDish, takeWares } from './waiting';
 import { findDish } from '../../src/content/dishes';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -338,4 +338,66 @@ it('snapshots the chosen price and counts an unaffordable visit without a review
   expect(unaffordable.tally.lost['priced-out']).toBe(1);
   expect(unaffordable.orders).toEqual([]);
   expect(unaffordable.reviews).toEqual([]);
+});
+
+describe('the electronic queue', () => {
+  /** A guest one tick from sitting down, who would draw fried eggs. */
+  function sitting(change: (state: GameState, guest: Guest) => void) {
+    const state = setup();
+    const guest = state.guests[0]!;
+    // Not the scripted first guest, who asks only for tea.
+    Object.assign(guest, { id: 'g1-2', phase: 'to-table' });
+    wantDish(state, guest, 'fried-eggs');
+    change(state, guest);
+    return state;
+  }
+  /** The same guest ordered by a table tap and by the queue. */
+  function both(change: (state: GameState, guest: Guest) => void = () => {}) {
+    const tapped = sitting(change), queued = sitting(change);
+    queued.items.push('e-queue');
+    const tap: StepEvent[] = [], seat: StepEvent[] = [];
+    step(tapped, pause, tap);
+    tap.push(...useTarget(tapped, tapped.characters[1]!, 'table-1'));
+    step(queued, pause, seat);
+    // The queue neither greets nor is anybody; all else about the order is the same.
+    expect(seat).toEqual(tap.filter(event => event.type !== 'GUEST_GREETED')
+      .map(event => event.type === 'ORDER_TAKEN' ? { ...event, characterId: null } : event));
+    expect(queued.orders).toEqual(tapped.orders);
+    expect(orderTickets(queued)).toEqual(orderTickets(tapped));
+    expect(queued.rngState).toBe(tapped.rngState);
+    expect(queued.book).toEqual(tapped.book);
+    return { tapped: tapped.guests[0]!, queued: queued.guests[0]!, state: queued, events: seat };
+  }
+
+  it('orders on seating as a table tap does, without the greeting', () => {
+    const { tapped, queued, state, events } = both();
+    expect(events).toContainEqual({ type: 'ORDER_TAKEN', orderId: 'g1-2', guestId: 'g1-2', characterId: null });
+    expect(orderTickets(state)).toMatchObject([{ dishId: 'fried-eggs', tableId: 'table-1', state: 'waiting' }]);
+    expect(queued).toEqual({ ...tapped, greeted: false });
+    expect(tapped.greeted).toBe(true);
+    reload(state);
+  });
+  it('substitutes a dish there is nothing left for, at the same loss of patience', () => {
+    const { tapped, queued, state } = both(state => { state.batches = state.batches.filter(batch => batch.ingredientId !== 'eggs'); });
+    expect(state.orders[0]!.dishId).not.toBe('fried-eggs');
+    expect(queued).toEqual({ ...tapped, greeted: false });
+    expect(queued).toMatchObject({ substituted: true, patience: 1000 - fullPatience('student', 1) * 0.25 });
+  });
+  it('lets a guest go who can pay for nothing', () => {
+    const { queued, state, events } = both((_state, guest) => { guest.budgetMinor = 100; });
+    expect(events).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-2', reason: 'priced-out' });
+    expect(state.orders).toEqual([]);
+    expect(queued.phase).toBe('leaving');
+  });
+  it('offers nothing the board has crossed out', () => {
+    const { tapped, queued, state } = both(state => { state.items.push('chalkboard'); state.stopList = ['fried-eggs']; });
+    expect(state.orders).toHaveLength(1);
+    expect(state.orders[0]!.dishId).not.toBe('fried-eggs');
+    expect(queued).toEqual({ ...tapped, greeted: false });
+  });
+  it('keeps the greeting given in the line, with the patience it brought', () => {
+    const { tapped, queued } = both((state, guest) => { state.skills = ['D03']; guest.greeted = true; guest.patience += 90; });
+    expect(queued).toEqual(tapped);
+    expect(queued).toMatchObject({ greeted: true, patience: 1090 });
+  });
 });

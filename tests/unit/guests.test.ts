@@ -231,6 +231,15 @@ describe('greeting', () => {
     expect(hellos(arrive(walking))).toHaveLength(2);
   });
 
+  it('is not given by the electronic queue, which leaves the food and the money to Міра', () => {
+    const state = service();
+    state.items = ['e-queue'];
+    const events: StepEvent[] = [];
+    for (let i = 0; i < 1000; i++) step(state, pause, events);
+    expect(events.filter(event => event.type === 'ORDER_TAKEN').length).toBeGreaterThan(0);
+    expect(events.filter(event => ['GUEST_GREETED', 'FOOD_SERVED', 'ORDER_PAID'].includes(event.type))).toEqual([]);
+    expect(state.guests.every(guest => guest.phase !== 'ordering' && !guest.greeted)).toBe(true);
+  });
   it('is nothing the father does at the door', () => {
     const state = crowded();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'entrance' });

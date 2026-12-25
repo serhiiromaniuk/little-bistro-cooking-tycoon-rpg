@@ -20,6 +20,7 @@ const about: Record<string, string> = {
   'pro-knife': 'Нарізання на 20% швидше',
   dishwasher: 'Миє до шести предметів сама за 12 с',
   'second-burner': 'Дві страви гріються водночас',
+  'e-queue': 'Гість замовляє сам, щойно сяде. Вітати й подавати — за Мірою',
 };
 
 /** The figure an item changes, without it and with it. */

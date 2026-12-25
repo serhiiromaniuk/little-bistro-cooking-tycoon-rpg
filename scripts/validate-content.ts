@@ -146,7 +146,10 @@ export function validateBudgets(types: readonly { id: string; budgetMin: number 
 export function validateItems(list: readonly Item[]): string[] {
   const errors: string[] = [];
   if (new Set(list.map(item => item.id)).size !== list.length) errors.push('duplicate item');
-  for (const item of list) if (!item.id || !item.name || !Number.isSafeInteger(item.priceMinor) || item.priceMinor < 1) errors.push(`${item.id}: invalid item`);
+  for (const item of list) {
+    if (!item.id || !item.name || !Number.isSafeInteger(item.priceMinor) || item.priceMinor < 1) errors.push(`${item.id}: invalid item`);
+    if (item.requires && !skills.some(skill => skill.id === item.requires)) errors.push(`${item.id}: unknown skill ${item.requires}`);
+  }
   return errors;
 }
 

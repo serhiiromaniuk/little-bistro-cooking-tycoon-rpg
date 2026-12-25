@@ -20,4 +20,5 @@ export const items: readonly Item[] = [
   { id: 'pro-knife', name: 'Професійний ніж', priceMinor: 45_000, requires: 'F01', chopCutPercent: 20 },
   { id: 'dishwasher', name: 'Посудомийка', priceMinor: 240_000, requires: 'F14' },
   { id: 'second-burner', name: 'Друга конфорка', priceMinor: 80_000 },
+  { id: 'e-queue', name: 'Електронна черга', priceMinor: 120_000, requires: 'D11' },
 ];

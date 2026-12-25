@@ -11,7 +11,7 @@ const send = (state: ReturnType<typeof createGameState>, command: Command) => di
 
 describe('night equipment and menu', () => {
   it.each(items)('buys $id once and retains it after a reload', item => {
-    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F01', 'F14'); state.cashMinor = 300_000; state.ledger.openingMinor = 300_000;
+    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F01', 'F14', 'D03', 'D11'); state.cashMinor = 300_000; state.ledger.openingMinor = 300_000;
     expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
     expect(state.cashMinor).toBe(300_000 - item.priceMinor);
     expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
@@ -33,12 +33,13 @@ describe('night equipment and menu', () => {
       expect(s).toEqual(before);
     }
   });
-  it.each([['breakfast-book', 'F05'], ['pro-knife', 'F01']])('sells %s only with the skill %s', (itemId, skillId) => {
-    const s = createGameState(1); s.phase = 'night';
+  it.each([['breakfast-book', 'F05'], ['pro-knife', 'F01'], ['e-queue', 'D11']])('sells %s only with the skill %s', (itemId, skillId) => {
+    const s = createGameState(1); s.phase = 'night'; s.cashMinor = s.ledger.openingMinor = 150_000;
     const before = structuredClone(s);
     expect(send(s, { type: 'BUY_ITEM', itemId })).toMatchObject({ accepted: false, reason: 'skill-locked' });
     expect(s).toEqual(before);
-    s.skills.push(skillId);
+    // With D03, which D11 stands on.
+    s.skills.push('D03', skillId);
     expect(send(s, { type: 'BUY_ITEM', itemId }).accepted).toBe(true);
   });
   it('requires a nonempty, unique menu of known dishes at night', () => {
@@ -63,6 +64,7 @@ describe('night equipment and menu', () => {
   it('validates equipment content', () => {
     expect(validateItems(items)).toEqual([]);
     expect(validateItems([items[0]!, items[0]!, { id: '', name: '', priceMinor: -1 }])).toHaveLength(2);
+    expect(validateItems([{ ...items[0]!, requires: 'D99' }])).toEqual(['breakfast-book: unknown skill D99']);
   });
 });
 

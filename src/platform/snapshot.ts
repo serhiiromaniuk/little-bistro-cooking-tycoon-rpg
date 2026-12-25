@@ -24,8 +24,8 @@ import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, WARN_ID, workOf } from '../core/tasks.ts';
 import { createGameState, heroStartCells, inHomeZone, isInstalled, worksAt, PASS_PLACES, START_CASH_MINOR, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk } from '../core/state.ts';
 
-/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task. Older versions are migrated on read. */
-export const SCHEMA_VERSION = 32;
+/** 2 added hero cells and walks, 3 the view choice, 4 tasks, 5 the stove, 6 guests, 7 orders, 8 food and cash, 9 recipes, 10 ware counts, 11 wares in use, 12 batches, 13 food costs, 14 the day ledger, 15 the tally and history, 16 items and menu, 17 stop list and guest substitutions, 18 the rating, reviews and greetings, 19 the heroes' levels, XP and SP, 20 the lessons learned, the scenes seen and the hint switch, 21 the split of work between the heroes, 22 skills and the guest book, 23 menu prices, 24 the breakfast recipe price, 25 the decorations and the professional knife, 26 the second burner and its pan, 27 the dishwasher batch, 28 D02 order observations, 29 corrected meal timing, 30 lifetime order totals and 30 days of order detail, 31 the warning of a delay: given to a guest, or on its way, 32 the job lined up behind a task, 33 the electronic queue. Older versions are migrated on read. */
+export const SCHEMA_VERSION = 33;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -512,6 +512,7 @@ function readState(value: unknown, schemaVersion: number): GameState | null {
     if (schemaVersion < 25 && value.items.some(id => itemsSince25.includes(id as string))) return null;
     if (schemaVersion < 26 && value.items.includes('second-burner')) return null;
     if (schemaVersion < 27 && value.items.includes('dishwasher')) return null;
+    if (schemaVersion < 33 && value.items.includes('e-queue')) return null;
     if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
     state.items = [...value.items];
     state.menu = [...value.menu];

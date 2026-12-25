@@ -1510,3 +1510,10 @@ describe('schema 32 queued hall work', () => {
     expect(read(undefined, 31)).toEqual({ ok: false, reason: 'corrupt' });
   });
 });
+
+it('admits the electronic queue from schema 33', () => {
+  const state = createGameState(0);
+  state.items = ['e-queue'];
+  expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { items: ['e-queue'] } } });
+  expect(readSnapshot({ ...createSnapshot(state, 1), schemaVersion: 32 })).toEqual({ ok: false, reason: 'corrupt' });
+});

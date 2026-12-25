@@ -26,7 +26,8 @@ export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-pla
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
-  | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId }
+  /** `characterId` is null for an order the electronic queue took. */
+  | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId | null }
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number }
@@ -173,34 +174,43 @@ function greetQueue(state: GameState): GuestEvent[] {
   return state.guests.filter(guest => guest.phase === 'queue').flatMap(guest => greet(guest, state));
 }
 
+/** The choice of a seated guest, by the hero at the table or by the electronic queue (null). */
+function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): (OrderEvent | GuestEvent | GrowthEvent)[] {
+  const events: (OrderEvent | GuestEvent)[] = [];
+  // The scripted first guest draws like anyone, from a menu of one.
+  let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
+  if (dish && !canOrder(state, dish)) {
+    events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
+    if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
+    guest.substituted = true;
+    dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
+  }
+  if (!dish) {
+    const affordable = dishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
+    leave(state, guest, affordable ? 'stockout' : 'priced-out', events);
+    return events;
+  }
+  const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: state.prices[dish.id]! };
+  state.orders.push(order);
+  recordOrder(state, guest, order);
+  guest.phase = 'waiting-food';
+  const likes = guestTypes.find(type => type.id === guest.type)!.likes;
+  return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
+}
+
+/** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). */
+export function takeSeatedOrders(state: GameState): (OrderEvent | GuestEvent | GrowthEvent)[] {
+  if (!state.items.includes('e-queue')) return [];
+  return state.guests.filter(guest => guest.phase === 'ordering').flatMap(guest => takeOrder(state, guest, null));
+}
+
 function useTable(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | GuestEvent | GrowthEvent)[] {
   // Arriving to clear or to warn is not a tap on the table.
   if (hero.task?.targetId === targetId) return [];
   const guest = state.guests.find(g => g.tableId === targetId);
   const characterId = hero.id;
-  if (guest?.phase === 'ordering') {
-    // Also when it turns out that there is nothing for them.
-    const events: (OrderEvent | GuestEvent)[] = greet(guest, state);
-    // The scripted first guest draws like anyone, from a menu of one.
-    let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
-    if (dish && !canOrder(state, dish)) {
-      events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
-      if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
-      guest.substituted = true;
-      dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
-    }
-    if (!dish) {
-      const affordable = dishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
-      leave(state, guest, affordable ? 'stockout' : 'priced-out', events);
-      return events;
-    }
-    const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: state.prices[dish.id]! };
-    state.orders.push(order);
-    recordOrder(state, guest, order);
-    guest.phase = 'waiting-food';
-    const likes = guestTypes.find(type => type.id === guest.type)!.likes;
-    return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
-  }
+  // Also greeted when it turns out that there is nothing for them.
+  if (guest?.phase === 'ordering') return [...greet(guest, state), ...takeOrder(state, guest, characterId)];
   const skipped = (reason: 'nothing-to-serve' | 'wrong-dish' | 'not-plated'): OrderEvent[] => [{ type: 'ACTION_SKIPPED', characterId, targetId, reason }];
   if (guest?.phase !== 'waiting-food' || !hero.carrying) return skipped('nothing-to-serve');
   const order = state.orders.find(o => o.guestId === guest.id)!;

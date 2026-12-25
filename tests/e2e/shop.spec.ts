@@ -278,3 +278,33 @@ test('ten units of one product come 5% cheaper once D07 is learned', async ({ pa
   await expect(page.getByText('Каса: 656,5 ₴')).toBeVisible();
   expect((await saved(page)).batches.slice(-3).map(({ count, unitCostMinor }) => [count, unitCostMinor])).toEqual([[9, 700], [10, 1710], [10, 95]]);
 });
+
+test('the electronic queue takes the order of a guest who sits down, with no table tap', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night', cashMinor: 150_000, skills: ['D03', 'D11'] });
+  state.ledger.openingMinor = state.cashMinor;
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Магазин').tap();
+  const row = page.locator('.night-row', { hasText: 'Електронна черга' });
+  await expect(row).toContainText(/1\s200 ₴/);
+  await expect(row).toContainText('потрібна навичка «Я не можу розірватися»');
+  await button(page, 'Купити: Електронна черга').tap();
+  await expect(row.getByRole('button')).toHaveText('Куплено');
+  await page.screenshot({ path: test.info().outputPath('queue-shop.png') });
+  await expect.poll(async () => (await saved(page)).items).toEqual(['e-queue']);
+  await expect.poll(async () => (await saved(page)).cashMinor).toBe(30_000);
+
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('service');
+  const [first] = (await saved(page)).arrivals;
+  await skipTo(page, first!.tick + 60);
+  await expect(ticket(page)).toHaveCount(1);
+  expect(await saved(page)).toMatchObject({ orders: [{ guestId: first!.id }], guests: [{ id: first!.id, phase: 'waiting-food', greeted: false }] });
+  await page.screenshot({ path: test.info().outputPath('queue-ticket.png') });
+});
