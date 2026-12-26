@@ -216,13 +216,14 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   const stopped = stopListOf(state);
   // Only Міра remembers the regular; a waiter or the queue takes an ordinary order.
   const usual = guest.type === 'regular' && characterId ? findDish(state.regular.favorite ?? '') : undefined;
+  const choose = (canMake: (dish: Dish) => boolean) => guest.type === 'critic' ? bestKnownDish(state, guest, canMake) : chooseDish(state, guest, canMake);
   let dish = usual ? offerUsual(state, guest, usual)
-    : chooseDish(state, guest, found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
+    : choose(found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
   if (!usual && dish && !canOrder(state, dish)) {
     events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
     if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
     guest.substituted = true;
-    dish = chooseDish(state, guest, found => !stopped.includes(found.id) && canOrder(state, found));
+    dish = choose(found => !stopped.includes(found.id) && canOrder(state, found));
   }
   if (!dish) {
     const affordable = allDishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
@@ -238,6 +239,12 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   const recognised: OrderEvent[] = !usual ? [] : dish.id === usual.id ? [{ type: 'USUAL_OFFERED', guestId: guest.id, dishId: usual.id }]
     : [{ type: 'USUAL_MISSING', guestId: guest.id, dishId: usual.id, offeredId: dish.id }];
   return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }, ...recognised];
+}
+
+/** The critic asks for what is cooked here best: the most served by Лев's own hands, then the dearest. */
+function bestKnownDish(state: GameState, guest: Guest, canMake: (dish: Dish) => boolean): Dish | undefined {
+  return allDishes.filter(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= guest.budgetMinor && canMake(dish))
+    .sort((a, b) => (state.mastery[b.id] ?? 0) - (state.mastery[a.id] ?? 0) || b.priceMinor - a.priceMinor)[0];
 }
 
 /**

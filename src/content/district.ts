@@ -56,7 +56,7 @@ export const districtEvents: readonly DistrictEvent[] = [
     effects: [{ guest: 'student', hours: { from: 13, to: 24 }, percent: 60 }, { guest: 'couple', hours: { from: 18, to: 24 }, percent: -30 }] },
   { id: 'school-holidays', major: false, headline: 'Почалися шкільні канікули', forecast: 'Завтра канікули: бабусі вийдуть з онуками, а в офісах поменшає людей.',
     effects: [{ guest: 'grandma', percent: 40 }, { guest: 'office', percent: -20 }] },
-  { id: 'critic', major: false, headline: 'У районі помітили ресторанного критика', forecast: 'Завтра тут гулятиме критик: цінителів смаку побільшає.',
+  { id: 'critic', major: false, headline: 'У районі помітили ресторанного критика', forecast: 'Завтра до нас зайде ресторанний критик, а цінителів смаку побільшає.',
     effects: [{ guest: 'gourmet', percent: 80 }] },
   { id: 'conference', major: false, headline: 'У бізнес-центрі велика конференція', forecast: 'Завтра конференція: в обід наринуть офісні гості.',
     effects: [{ guest: 'office', hours: { from: 11, to: 15 }, percent: 70 }] },

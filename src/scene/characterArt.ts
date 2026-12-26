@@ -72,6 +72,15 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     rect(36, 33, 6, 13, '#f1ead8'); rect(37, 36, 4, 1, ink); rect(37, 39, 4, 1, ink);
     oval(9, 39, 3, 4, skin); oval(38, 41, 3, 4, skin);
   }, 400);
+  // The critic: a long dark coat, round glasses and an open notebook with a pen.
+  frame('critic', 1056, () => {
+    legs('#2b2730'); shape([[14, 26], [34, 26], [39, 48], [9, 48]], '#4b3a5c');
+    shape([[20, 27], [28, 27], [24, 38]], '#f5efdf'); shape([[22, 27], [26, 27], [24, 31]], '#b0392f');
+    face(24, 17, 9); oval(24, 8, 10, 4, '#b9b4ad'); oval(21, 17, 3, 3, ink); oval(27, 17, 3, 3, ink); oval(21, 17, 2, 2, skin); oval(27, 17, 2, 2, skin);
+    oval(21, 17, 1, 1, ink); oval(27, 17, 1, 1, ink); rect(23, 16, 2, 1, ink);
+    rect(28, 33, 12, 10, '#f5efdf'); rect(30, 36, 8, 1, ink); rect(30, 39, 8, 1, ink); rect(38, 28, 2, 9, '#d9a441');
+    oval(10, 39, 3, 4, skin); oval(39, 41, 3, 4, skin);
+  }, 400);
   // The hired cook: younger than Лев, in a dark jacket and a flat white cap.
   frame('cook', 1056, () => {
     legs('#3b3f46'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#2f3b44');

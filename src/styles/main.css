@@ -213,6 +213,10 @@ p.prep-count { justify-content: center; }
 .report-grid dd { margin: 0; text-align: right; }
 .report-rating p, .report-growth p, .report-helper p { margin: .25rem 0; }
 .report-rating ul { margin: 0; padding-left: 1.2rem; }
+.report-critic { margin: .5rem 0; padding: .5rem .8rem; background: #f3ecd9; color: #2f2a24; border-top: 4px double #2f2a24; border-bottom: 4px double #2f2a24; font-family: Georgia, 'Times New Roman', serif; }
+.report-critic h3 { margin: .2rem 0; color: inherit; }
+.report-critic p { margin: .25rem 0; }
+.report-critic-paper, .report-critic-note { font-size: .8rem; font-style: italic; }
 .report-total { font-weight: 700; border-top: 1px solid #8d9a98; }
 .report-detail { padding-left: .8rem; font-size: .85em; color: #b9c3c1; }
 .report-week p, .report-advice p { margin: .25rem 0; }

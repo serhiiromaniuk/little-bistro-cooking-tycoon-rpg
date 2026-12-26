@@ -227,6 +227,8 @@ export interface GameState {
   lab: import('./lab.ts').LabState;
   book: Book;
   regular: Regular;
+  /** The last day the critic's column praised the house; null before the first. */
+  criticPraiseDay: number | null;
   /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
   mastery: Record<string, number>;
 }
@@ -299,6 +301,7 @@ export function createGameState(seed: number): GameState {
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
     regular: startRegular(),
+    criticPraiseDay: null,
     mastery: {},
   };
 }

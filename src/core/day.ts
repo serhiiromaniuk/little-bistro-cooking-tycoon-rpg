@@ -7,7 +7,7 @@ import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, 
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies, preparedPortions, receiveDeliveries, removeExpired, stockOn } from './stock.ts';
 import { SUBSTITUTES_SKILL } from './substitutes.ts';
 import { collectPayment, type OrderEvent } from './orders.ts';
-import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
+import { criticColumn, dayScores, reputationAfter, reviewGroups, START_REPUTATION, type CriticColumn, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
 import { allDishes, dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
@@ -73,6 +73,8 @@ export interface EveningReport extends DayReport {
   groups: ReviewGroup[];
   /** Whether the day was closed early, which is a review of its own beside the groups. */
   closedEarly: boolean;
+  /** The critic's column, on a day they judged. */
+  critic: CriticColumn | null;
   /** Where each hero stands, with the XP gained today. */
   growth: Growth;
   /** Money moved on the night before this day; a night comes after its day's report. */
@@ -134,7 +136,7 @@ export function dayReport(record: DayRecord): DayReport {
 export function eveningReport(state: GameState): EveningReport {
   const before = state.history.at(-1);
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
-  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews), closedEarly: state.earlyCloseTicks !== null,
+  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews), closedEarly: state.earlyCloseTicks !== null, critic: criticColumn(state.reviews),
     growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0,
     shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })),
     mastered: movedUp(state) };
@@ -335,6 +337,7 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
   if (resultOf(daySums(state.ledger)) > 0) for (const { id } of state.characters) events.push(...gainXp(state, id, PROFIT_XP));
   events.push(...day1Gift(state));
   state.reputation = reputationAfter(state.reputation, dayScores(state.reviews, state.earlyCloseTicks !== null));
+  if (criticColumn(state.reviews)?.praised) state.criticPraiseDay = state.day;
   state.phase = 'evening';
   state.phaseStartTick = state.tick;
   events.push({ type: 'EVENING_STARTED' });

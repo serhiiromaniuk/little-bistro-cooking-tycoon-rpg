@@ -343,9 +343,10 @@ export function validateReach(content: Content = releaseContent): string[] {
     if ((quality === 'good') !== (priceMinor !== undefined)) errors.push(`${id}: a good variation and only it has a price`);
   }
 
-  // The regular has no share: it is one person, who comes by their own memory.
+  // The regular and the critic have no share: each is one person, who comes by their memory or with the news.
   for (const { id, openingWeight, weight, lateWeight } of content.guestTypes) {
-    if (id !== 'regular' && !(openingWeight || weight || lateWeight)) errors.push(`${id}: never comes`);
+    const invited = id === 'regular' || (id === 'critic' && districtEvents.some(event => event.id === id));
+    if (!invited && !(openingWeight || weight || lateWeight)) errors.push(`${id}: never comes`);
   }
   const workers = new Set<string>();
   for (const { id, requires, dishes: known = [] } of content.staff) {

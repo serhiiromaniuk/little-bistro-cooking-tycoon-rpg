@@ -43,7 +43,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 70;
+export const SCHEMA_VERSION = 71;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -570,7 +570,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -662,6 +662,7 @@ function readState(value: unknown): GameState | null {
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
     regular: startRegular(),
+    criticPraiseDay: null,
     mastery: {},
   };
   const mastery = readCounts(value.mastery, name => findDish(name) !== undefined);
@@ -758,6 +759,8 @@ function readState(value: unknown): GameState | null {
   const regular = readRegular(value.regular, day);
   if (!regular) return null;
   state.regular = regular;
+  if (value.criticPraiseDay !== null && !isInteger(value.criticPraiseDay, DISTRICT_FROM_DAY, day)) return null;
+  state.criticPraiseDay = value.criticPraiseDay;
   if (value.assistantPrep !== null) {
     if (!isRecord(value.assistantPrep, ['dishId', 'count']) || typeof value.assistantPrep.dishId !== 'string' || findDish(value.assistantPrep.dishId)?.steps[0] !== 'chop' || !isInteger(value.assistantPrep.count, 1, PREP_PLACES)) return null;
     state.assistantPrep = { dishId: value.assistantPrep.dishId, count: value.assistantPrep.count };
@@ -944,13 +947,16 @@ function readReviews(value: unknown, day: number): Review[] | null {
   if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
   const reviews: Review[] = [];
   for (const item of value) {
-    if (!isRecord(item, ['guestId', 'type', 'scores', 'score'])) return null;
+    const named = isRecord(item, ['guestId', 'type', 'scores', 'score', 'dishId']);
+    if (!named && !isRecord(item, ['guestId', 'type', 'scores', 'score'])) return null;
     const { guestId, score } = item;
+    const dishId = named ? item.dishId : undefined;
+    if (named && (item.type !== 'critic' || typeof dishId !== 'string' || !findDish(dishId))) return null;
     const type = guestTypes.find(({ id }) => id === item.type)?.id;
     const scores = readCounts(item.scores, name => factors.some(factor => factor === name), 0, 100);
     if (typeof guestId !== 'string' || !guestIdPattern(day).test(guestId) || reviews.some(review => review.guestId === guestId)
       || !type || !scores || !Object.hasOwn(scores, 'speed') || !isInteger(score, 0, 100)) return null;
-    reviews.push({ guestId, type, scores, score });
+    reviews.push({ guestId, type, scores, score, ...(typeof dishId === 'string' && { dishId }) });
   }
   return reviews;
 }

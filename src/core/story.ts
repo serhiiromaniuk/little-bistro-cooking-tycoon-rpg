@@ -7,6 +7,7 @@ import { heroRoles } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
+import { districtOf } from './district.ts';
 import { CONTAINERS_ID, goodOn } from './stock.ts';
 import { BREAK_ID, breakLeftTicks, isSpent, shiftAllowed } from './shift.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
@@ -224,6 +225,8 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
+    // From the morning, so that there is time to get ready.
+    ['critic', (state.phase === 'morning' || state.phase === 'service' || state.phase === 'closing') && districtOf(state.seed, state.day).event?.id === 'critic'],
     ['regular', state.guests.some(guest => guest.type === 'regular' && (guest.phase === 'to-table' || guest.phase === 'ordering'))],
     ['freelancer', state.guests.some(guest => guest.type === 'freelancer' && guest.phase === 'eating')],
     ['expired', (state.tally.wasted.expired ?? 0) > 0],

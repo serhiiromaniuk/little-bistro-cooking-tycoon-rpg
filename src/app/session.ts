@@ -754,7 +754,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
       shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
-      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
+      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, criticPraiseDay: committedState.criticPraiseDay, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

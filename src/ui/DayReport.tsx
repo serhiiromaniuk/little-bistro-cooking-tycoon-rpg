@@ -2,13 +2,16 @@ import { DistrictBulletin } from './DistrictBulletin';
 import { useDishOf } from './familyBook';
 import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
-import { reviewTexts, starsText } from '../content/reviews';
+import { criticHeadlines, criticTexts, reviewTexts, starsText } from '../content/reviews';
+import { findDish } from '../content/dishes';
+import { guestTypes } from '../content/guests';
 import { money } from '../content/money';
 import { findWorker, type WorkerJob } from '../content/staff';
 import type { DayRecord, EveningReport as Report, LossReason, WeekReport } from '../core/day';
 import type { Advice, NightTab } from '../core/story';
 import { levelCost } from '../core/growth';
-import { EARLY_CLOSE_SCORE } from '../core/reviews';
+import { CRITIC_WEIGHT, PRAISE_DAYS } from '../core/critic';
+import { EARLY_CLOSE_SCORE, type CriticColumn } from '../core/reviews';
 import type { HeroId } from '../core/state';
 import { HistoryReport, reasons, Wasted } from './HistoryReport';
 import { StoryLines } from './StoryLines';
@@ -47,6 +50,20 @@ function Week({ week }: { week: WeekReport }) {
   </section>;
 }
 
+/** The critic's review, printed as a short column of the district paper. */
+function Column({ column }: { column: CriticColumn }) {
+  const dishOf = useDishOf();
+  const { praised, score, dishId, pleased, displeased } = column;
+  return <article className="report-critic" aria-labelledby="critic-title">
+    <p className="report-critic-paper">Районний вісник · пише {guestTypes.find(({ id }) => id === 'critic')!.name}</p>
+    <h3 id="critic-title">{criticHeadlines[praised ? 'praised' : score >= 55 ? 'fair' : 'poor']}</h3>
+    <p>{dishId ? `Куштував страву «${(dishOf(dishId) ?? findDish(dishId))!.name}».` : 'До страви справа не дійшла.'}</p>
+    {pleased.length > 0 && <p><strong>Сподобалось:</strong> {pleased.map(factor => criticTexts[factor].good).join('; ')}.</p>}
+    {displeased.length > 0 && <p><strong>Не сподобалось:</strong> {displeased.map(factor => criticTexts[factor].bad).join('; ')}.</p>}
+    <p className="report-critic-note">Оцінка {score} зі 100, важить як {CRITIC_WEIGHT} відгуків.{praised && ` Гурманів буде більше ще ${PRAISE_DAYS} дні.`}</p>
+  </article>;
+}
+
 /** What each worker's count stands for. */
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
@@ -58,6 +75,7 @@ export function DayReport({ seed, items, report, days, week = null, advice = nul
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
+      {report.critic && <Column column={report.critic} />}
       <DistrictBulletin seed={seed} items={items} day={report.day + 1} />
       {scene && <StoryLines sceneId={scene} />}
       {week && <Week week={week} />}

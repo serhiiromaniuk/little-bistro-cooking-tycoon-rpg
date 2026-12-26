@@ -3,6 +3,7 @@ import { findDish } from '../content/dishes.ts';
 import { items } from '../content/items.ts';
 import { BASE_ATMOSPHERE, MAX_ATMOSPHERE } from '../content/reviews.ts';
 import type { Order } from './orders.ts';
+import { CRITIC_PRAISE, CRITIC_WEIGHT } from './critic.ts';
 import { factors, guestTypes, type Factor, type GuestTypeId } from '../content/guests.ts';
 import { fullPatience, type Guest, type LeaveReason } from './guests.ts';
 
@@ -15,7 +16,14 @@ export function atmosphereOf(owned: readonly string[]): number {
 
 /** Only what the guest lived through has a key. */
 export type Scores = Partial<Record<Factor, number>>;
-export interface Review { guestId: string; type: GuestTypeId; scores: Scores; score: number }
+export interface Review {
+  guestId: string;
+  type: GuestTypeId;
+  scores: Scores;
+  score: number;
+  /** What the critic was served; only their review names it. */
+  dishId?: string;
+}
 
 /** The mean of the factors present, weighed as this type of guest weighs them. */
 function weighedScore(type: GuestTypeId, scores: Scores): number {
@@ -46,7 +54,8 @@ export function reviewOf(guest: Guest, reason: LeaveReason, day: number, owned: 
     scores = { ...(quality === null ? {} : { quality }), speed, hospitality, atmosphere,
       ...(price === null ? {} : { price }), reliability: guest.substituted ? 40 : 100 };
   } else return null;
-  return { guestId: guest.id, type: guest.type, scores, score: weighedScore(guest.type, scores) };
+  return { guestId: guest.id, type: guest.type, scores, score: weighedScore(guest.type, scores),
+    ...(guest.type === 'critic' && order && { dishId: order.dishId }) };
 }
 
 /** A factor scored from here up is praised, one below is complained about. */
@@ -78,14 +87,30 @@ export function reviewGroups(reviews: readonly Review[]): ReviewGroup[] {
 export const EARLY_CLOSE_SCORE = 0;
 
 /** Everything the day is judged by: the guests' reviews, and the one for closing early. */
-export function dayScores(reviews: readonly Review[], closedEarly: boolean): readonly Pick<Review, 'score'>[] {
+export function dayScores(reviews: readonly Review[], closedEarly: boolean): readonly (Pick<Review, 'score'> & Partial<Pick<Review, 'type'>>)[] {
   return closedEarly ? [...reviews, { score: EARLY_CLOSE_SCORE }] : reviews;
 }
 
-/** `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. */
-export function reputationAfter(reputation: number, reviews: readonly Pick<Review, 'score'>[]): number {
+/**
+ * `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. The critic's
+ * review weighs `CRITIC_WEIGHT` in the mean, so it is never more than the one day's step.
+ */
+export function reputationAfter(reputation: number, reviews: readonly (Pick<Review, 'score'> & Partial<Pick<Review, 'type'>>)[]): number {
   if (!reviews.length) return reputation;
-  const total = reviews.reduce((sum, review) => sum + review.score, 0);
+  const weightOf = ({ type }: Partial<Pick<Review, 'type'>>) => type === 'critic' ? CRITIC_WEIGHT : 1;
+  const count = reviews.reduce((sum, review) => sum + weightOf(review), 0);
+  const total = reviews.reduce((sum, review) => sum + weightOf(review) * review.score, 0);
   // Whole numbers up to the one division, so no fraction is rounded on the way.
-  return Math.round((85 * reputation * reviews.length + 1500 * total) / (100 * reviews.length));
+  return Math.round((85 * reputation * count + 1500 * total) / (100 * count));
+}
+
+/** The column the critic prints in the evening, or null when they left no review. */
+export interface CriticColumn { score: number; praised: boolean; dishId: string | null; pleased: Factor[]; displeased: Factor[] }
+
+export function criticColumn(reviews: readonly Review[]): CriticColumn | null {
+  const review = reviews.find(({ type }) => type === 'critic');
+  if (!review) return null;
+  const judged = factors.filter(factor => review.scores[factor] !== undefined);
+  return { score: review.score, praised: review.score >= CRITIC_PRAISE, dishId: review.dishId ?? null,
+    pleased: judged.filter(factor => review.scores[factor]! >= NEUTRAL), displeased: judged.filter(factor => review.scores[factor]! < NEUTRAL) };
 }

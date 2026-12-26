@@ -9,7 +9,8 @@ export function BookTab({ data }: { data: NightData }) {
   const dishOf = useDishOf();
   if (!data.skills.includes('D01')) return <div className="night-panel"><p>Книгу гостей відкриває навичка Міри «Цікаві спостереження».</p></div>;
   return <div className="night-panel book-tab">
-    {guestTypes.filter(guest => guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {
+    {/* The critic has a page only once they have been served. */}
+    {guestTypes.filter(guest => guest.id === 'critic' ? data.book.visits.critic : guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {
       const facts = Object.entries(guest.factLines);
       const known = facts.filter(([kind]) => data.book.facts[`${guest.id}:${kind}`]);
       return <section key={guest.id} aria-label={guest.name}>

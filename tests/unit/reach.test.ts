@@ -28,6 +28,6 @@ describe('content reachability', () => {
     const swap = variants[0]!;
     expect(validateReach({ ...content, variants: [...variants, swap] })).toContain(`${swap.id}: duplicate ID`);
     expect(validateReach({ ...content, variants: [{ ...swap, removes: 'bread' }] })).toContain(`${swap.id}: not a swap of one product in a known dish`);
-    expect(validateReach({ ...content, guestTypes: [{ id: 'critic', openingWeight: 0, weight: 0, lateWeight: 0 }] })).toContain('critic: never comes');
+    expect(validateReach({ ...content, guestTypes: [{ id: 'inspector', openingWeight: 0, weight: 0, lateWeight: 0 }] })).toContain('inspector: never comes');
   });
 });

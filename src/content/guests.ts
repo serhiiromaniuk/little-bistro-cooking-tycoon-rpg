@@ -5,8 +5,8 @@ export type Factor = typeof factors[number];
 /**
  * Guest tuning from GDD §6. Budgets are in minor currency units; `likes` are dish tags; `weights` are percent (GDD §7).
  * `openingWeight` is the share of the type on Day 1, `weight` from Day 2 and `lateWeight` from Day 8, all in percent; a
- * draw goes through the list in this order, so the order must not change. The regular has no share: it is one person,
- * who comes by their own memory (core/book.ts).
+ * draw goes through the list in this order, so the order must not change. The regular and the critic have no share: each
+ * is one person, who comes by their own rule (core/book.ts, core/critic.ts).
  */
 export const guestTypes = [
   { id: 'student', name: 'Студент', line: 'Що є ситне й недороге?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', hearty: 'Обирає ситні страви' }, openingWeight: 55, weight: 30, lateWeight: 27, eatingSeconds: 20, patienceSeconds: 90, budgetMin: 4000, budgetMax: 8000, returnChance: 70, likes: ['hearty'],
@@ -24,5 +24,8 @@ export const guestTypes = [
     weights: { quality: 15, speed: 10, hospitality: 15, atmosphere: 35, price: 15, reliability: 10 } },
   { id: 'regular', name: 'Сусід Марко', line: 'Мені як завжди', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 30, patienceSeconds: 110, budgetMin: 9000, budgetMax: 13000, returnChance: 80, likes: [],
     weights: { quality: 25, speed: 15, hospitality: 30, atmosphere: 10, price: 5, reliability: 15 } },
+  // Also one person, who comes only on the day of the district's news of them (core/critic.ts).
+  { id: 'critic', name: 'Критик Вербицький', line: 'Що тут подають найкраще?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 40, patienceSeconds: 110, budgetMin: 25000, budgetMax: 35000, returnChance: 50, likes: [],
+    weights: { quality: 60, speed: 5, hospitality: 10, atmosphere: 10, price: 5, reliability: 10 } },
 ] as const;
 export type GuestTypeId = typeof guestTypes[number]['id'];

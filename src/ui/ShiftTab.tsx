@@ -3,6 +3,7 @@ import { findWorker } from '../content/staff';
 import { findProject } from '../content/projects';
 import { money } from '../content/money';
 import { guestTypes } from '../content/guests';
+import { criticVisit, praiseHolds } from '../core/critic';
 import { dayForecast, demandPlan, regularVisit } from '../core/guests';
 import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
 import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, kitchenCoverage, PACE_ID, serviceTicks, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
@@ -38,13 +39,15 @@ function Radar({ data }: { data: NightData }) {
   const share = tomorrow.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight';
   const types = guestTypes.filter(guest => guest[share] > 0);
   const regular = regularVisit(tomorrow, ticks);
+  const critic = criticVisit(data.seed, tomorrow.day, ticks);
   const usual = data.regular.favorite;
   const dishOf = useDishOf();
   return <section className="radar" aria-label="Районний радар">
     <h3>Завтра чекаємо ≈{guestCount(total)} гостей</h3>
     <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
-      : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
+      : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
     {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
+    {critic && <p>Завітає критик, близько {clockAt(critic.tick)}.</p>}
     <table>
       <thead><tr><th scope="col">Година</th>{types.map(({ id, name }) => <th scope="col" key={id}>{name}</th>)}<th scope="col">Разом</th></tr></thead>
       <tbody>{byHour.map(hour => <tr key={hour.hour}>

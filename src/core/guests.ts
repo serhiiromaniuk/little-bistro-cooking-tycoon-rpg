@@ -7,6 +7,7 @@ import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
 import { roomOf } from './room.ts';
 import { finishedProjects } from './works.ts';
 import { demandOffsets } from './demand.ts';
+import { criticVisit, PRAISE_GOURMET_PERCENT, praiseHolds } from './critic.ts';
 import { dayStream, districtOf, DISTRICT_FROM_DAY } from './district.ts';
 import { drawArrivals, forecastFor, type Forecast } from './forecast.ts';
 import { serviceTicks } from './shift.ts';
@@ -57,7 +58,7 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 
 const ARRIVALS_STREAM = 0x4272c0de;
 const REGULAR_STREAM = 0x3a9d51e7;
-type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular'>;
+type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay'>;
 
 const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
 
@@ -71,10 +72,10 @@ export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>,
     returnsDishes: drawInt(stream, 100) < returnChance };
 }
 
-/** The guests expected on `state.day`, without the regular. The day is planned from it, and D08 shows it the night before. */
+/** The guests expected on `state.day`, without the regular and the critic. The day is planned from it, and D08 shows it the night before. */
 export const dayForecast = (state: DemandState, duration: number): Forecast =>
   forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day),
-    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight');
+    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0);
 
 function districtArrivals(state: DemandState, duration: number) {
   return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
@@ -84,8 +85,8 @@ function districtArrivals(state: DemandState, duration: number) {
 export function demandPlan(state: DemandState, duration: number): number[] {
   if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration);
   const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
-  const visit = regularVisit(state, duration);
-  return visit ? [...offsets, visit.tick].sort((a, b) => a - b) : offsets;
+  const visits = [regularVisit(state, duration), criticVisit(state.seed, state.day, duration)];
+  return [...offsets, ...visits.flatMap(visit => visit ? [visit.tick] : [])].sort((a, b) => a - b);
 }
 
 export function planDay(state: GameState): void {
@@ -101,16 +102,16 @@ export function planDay(state: GameState): void {
     const arrival: Arrival = { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor, returnsDishes, patience: fullPatience(type.id, state.day) };
     return arrival.id === firstGuest.id ? scripted(arrival) : arrival;
   });
-  addRegular(state);
+  addVisitor(state, 'regular', regularVisit(state, serviceTicks(state)));
+  addVisitor(state, 'critic', criticVisit(state.seed, state.day, serviceTicks(state)));
 }
 
-/** The regular is one guest more, on a tick nobody else has. */
-function addRegular(state: GameState): void {
-  const visit = regularVisit(state, serviceTicks(state));
+/** The regular and the critic are each one guest more, on a tick nobody else has. */
+function addVisitor(state: GameState, type: 'regular' | 'critic', visit: ReturnType<typeof regularVisit>): void {
   if (!visit) return;
   let tick = state.phaseStartTick + visit.tick;
   while (state.arrivals.some(arrival => arrival.tick === tick)) tick++;
-  state.arrivals.push({ ...visit, id: `g${state.day}-${state.arrivals.length + 1}`, tick, type: 'regular', patience: fullPatience('regular', state.day) });
+  state.arrivals.push({ ...visit, id: `g${state.day}-${state.arrivals.length + 1}`, tick, type, patience: fullPatience(type, state.day) });
   state.arrivals.sort((a, b) => a.tick - b.tick);
 }
 
