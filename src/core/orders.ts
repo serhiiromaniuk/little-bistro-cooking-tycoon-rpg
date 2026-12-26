@@ -15,10 +15,10 @@ import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { chooseDish, heldDishes, heldIngredients, isPlated, nextStep, qualityOf, type PrepRejection } from './recipes.ts';
+import { chooseDish, holdFor, isPlated, nextStep, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { isSpent } from './shift.ts';
-import { hasIngredients } from './stock.ts';
+import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
@@ -53,7 +53,7 @@ const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => 
 
 /** Where the food that will serve an order is now. */
 type Cover = 'prepared' | 'cooking' | 'ready' | 'pass';
-type Covered = { at: Cover; next: string };
+type Covered = { at: Cover; next: string; swapped?: IngredientId[] };
 
 /** Where an order goes next, by that step of its recipe. */
 const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стійці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
@@ -75,21 +75,21 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     const pan = state.stations[slot];
     if (!pan) return [];
     const stage = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot)).stage;
-    return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
+    return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, swapped: pan.food.swapped, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
   });
   const held = [...state.characters, ...state.staff].flatMap(({ carrying }) => carrying ? [carrying] : []);
+  const isHero = (holderId: string) => state.characters.some(({ id }) => id === holderId);
   const food: ({ dishId: string } & Covered)[] = [
-    ...state.pass.map(({ dishId }) => ({ dishId, at: 'pass' as const, next: 'Подати гостю' })),
+    ...state.pass.map(({ dishId, swapped }) => ({ dishId, swapped, at: 'pass' as const, next: 'Подати гостю' })),
     // Plated, or off the stove. A cook brings his own to the pass.
-    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, at: 'ready' as const, next: state.staff.some(({ carrying, id }) => carrying === food && findWorker(id)?.jobs.includes('cook')) ? cooks(state) : 'Подати гостю' }]
-      : food.doneness !== null ? [{ dishId: food.dishId, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стійці' }] : []),
+    ...held.flatMap(food => isPlated(food) ? [{ dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: state.staff.some(({ carrying, id }) => carrying === food && findWorker(id)?.jobs.includes('cook')) ? cooks(state) : 'Подати гостю' }]
+      : food.doneness !== null ? [{ dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стійці' }] : []),
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...held.flatMap(food => isPlated(food) || food.doneness !== null ? []
-      : [{ dishId: food.dishId, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
-    ...state.preps.flatMap(({ dishId, costsMinor }) => costsMinor.map(() => ({ dishId, at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
-    ...heldDishes(state, state.characters).map(({ id, steps }) => ({ dishId: id, at: 'cooking' as const, next: startAt[steps[0]!] })),
-    ...heldDishes(state, state.staff).map(({ id }) => ({ dishId: id, at: 'cooking' as const, next: cooks(state) })),
+      : [{ dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
+    ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ dishId, swapped: swapped?.[i], at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
+    ...workInProgress(state).held.map(({ holderId, dish, swapped }) => ({ dishId: dish.id, swapped, at: 'cooking' as const, next: isHero(holderId) ? startAt[dish.steps[0]!] : cooks(state) })),
   ];
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
@@ -111,24 +111,30 @@ export function openOrders(state: GameState): { dishId: string; prepared: boolea
 }
 
 /**
- * The stock that is spoken for: by the work begun and by the orders with no food yet (TR §3.3
- * «T14 stock», «Shared ingredients»). Never stored.
+ * The stock that is spoken for, by the work begun and by the orders with no food yet, as the units
+ * each would take, and what that leaves (TR §3.3 «T14 stock», «Shared ingredients», «T29
+ * substitutes»). Never stored.
  */
-export function reservedIngredients(state: GameState): IngredientId[] {
-  return [...heldIngredients(state), ...uncovered(coverage(state).covers).flatMap(({ dishId }) => findDish(dishId)!.ingredients)];
+function reserve(state: GameState): { reserved: IngredientId[]; free: Units } {
+  const { held, free } = workInProgress(state);
+  const reserved = [...held.flatMap(({ units }) => units), ...uncovered(coverage(state).covers).flatMap(({ dishId }) => holdFor(state, free, dishId))];
+  return { reserved, free };
 }
 
+export const reservedIngredients = (state: GameState): IngredientId[] => reserve(state).reserved;
+export const freeUnits = (state: GameState): Units => reserve(state).free;
+
 /** Whether one more order of this dish could be served: from spare food, or from unreserved stock. */
-export function canOrder(state: GameState, { id, ingredients }: Dish): boolean {
-  if (coverage(state).spare.includes(id)) return true;
-  const reserved = reservedIngredients(state).filter(item => ingredients.includes(item));
-  return hasIngredients(state.batches, [...reserved, ...ingredients]);
+export function canOrder(state: GameState, { id }: Dish): boolean {
+  return coverage(state).spare.includes(id) || takePortion(state, freeUnits(state), id) !== null;
 }
 
 export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
-export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning }
+export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning;
+  /** What a substitute stands in for, or would, in the dish for this order. */
+  swapped?: IngredientId[] }
 /** The D04 warning of a guest still waiting: to be given, on its way, or spent. */
 export type Warning = 'offer' | 'going' | 'done';
 
@@ -142,18 +148,20 @@ function warningOf(state: GameState, guest: Guest): Warning | undefined {
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
   const { covers } = coverage(state);
-  // What is spoken for so far, the work begun first, then the waiting tickets in priority order.
-  const spoken = heldIngredients(state);
+  // What is left so far: the work begun has its units, then the waiting tickets in priority order.
+  const { free } = workInProgress(state);
   return state.orders.map(order => {
     const guest = state.guests.find(g => g.id === order.guestId)!;
     const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order)?.at ?? 'waiting'
       : guest.phase === 'eating' ? 'eating' : 'paying';
     let next: string;
+    // Food already served says nothing more about what went into it.
+    let swapped = covers.get(order)?.swapped;
     if (ticketState === 'waiting') {
-      const ingredients = findDish(order.dishId)!.ingredients;
-      if (!hasIngredients(state.batches, [...spoken, ...ingredients])) next = 'Немає продуктів';
+      const recipe = takePortion(state, free, order.dishId);
+      if (!recipe) next = 'Немає продуктів';
       else {
-        spoken.push(...ingredients);
+        swapped = recipe.swaps.map(swap => swap.ingredient);
         const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
         next = !isSpent(state) ? startAt[findDish(order.dishId)!.steps[0]!]
           : cook && cookDishes(state, cook.id).includes(order.dishId) ? `Візьме ${findWorker(cook.id)!.name}` : 'Лев відпрацював своє';
@@ -162,7 +170,7 @@ export function orderTickets(state: GameState): Ticket[] {
     else if (ticketState === 'paying') next = 'Прийняти оплату';
     else next = covers.get(order)!.next;
     const warning = warningOf(state, guest);
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(warning && { warning }) };
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
   });
 }
 

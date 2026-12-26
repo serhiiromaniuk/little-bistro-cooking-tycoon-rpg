@@ -66,6 +66,8 @@ export interface PrepOffer {
   seconds: number;
   handSeconds: number;
   lastDay: number | null;
+  /** By portion, what a substitute would stand in for (F06). */
+  swapped: IngredientId[][];
   /** Why it cannot be cut now, or null. */
   refusal: string | null;
 }
@@ -204,13 +206,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const prepSnapshot = () => {
     if (!prep) return 'null';
     const { dishId, portions } = prep;
-    const { rejection: refused, costMinor, lastDay } = prepQuote(state, cook(), dishId, portions);
+    const { rejection: refused, costMinor, lastDay, swapped } = prepQuote(state, cook(), dishId, portions);
     const work = workOf(CHOP_ID, state.items, portions) * (isSlow(state, 'cutting-board') ? SLOW_PERCENT / 100 : 1);
     const { passiveRate, boostRate } = findOperation(CHOP_ID)!;
     const seconds = (rate: number) => ticksToActiveMs(Math.ceil(work / rate)) / 1000;
     const freePlaces = state.items.includes(CONTAINERS_ID) ? PREP_PLACES - preparedPortions(state.preps) : null;
     return JSON.stringify({
-      dishes: prepDishes(state), dishId, portions, freePlaces, costMinor, lastDay,
+      dishes: prepDishes(state), dishId, portions, freePlaces, costMinor, lastDay, swapped,
       more: !prepQuote(state, cook(), dishId, portions + 1).rejection,
       seconds: seconds(passiveRate), handSeconds: seconds(boostRate),
       // Products an order waits for are not free, though the shelf is not empty.

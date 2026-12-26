@@ -102,4 +102,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T29 D08 «Районний радар»: on both phones check that the hour-by-type table under «Зміна» reads well; inspected only at 667×320 in the desktop browser.
 
 - T29 auto-stop-list: check the list and informed departures on both phones; desktop browser only.
-- T29 F06 preview: check the skill node and its explanation on both phones; inspected only at 667×320 in a desktop browser.
+- T29 F06 substitutes: check the skill node, the swap line in a ticket and in the prep quote on both phones; inspected only at 667×320 in a desktop browser.

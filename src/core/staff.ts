@@ -11,9 +11,9 @@ import { heatOf } from './heat.ts';
 import { post } from './ledger.ts';
 import { ownerOf } from './movement.ts';
 import { roomOf } from './room.ts';
-import { openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, beginFood, CHOP_ID, cutPortions, heldIngredients, nextStep } from './recipes.ts';
-import { hasIngredients, PREP_PLACES } from './stock.ts';
+import { freeUnits, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
+import { advanceFood, beginFood, CHOP_ID, cutPortions, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
+import { PREP_PLACES } from './stock.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
 import { PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
@@ -158,11 +158,11 @@ function cookMove(state: GameState, worker: WorkerState, at?: string): Move | nu
   const { carrying } = worker;
   if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId));
   const known = cookDishes(state, worker.id);
-  const held = heldIngredients(state);
+  const { free } = workInProgress(state);
   for (const { dishId, prepared } of openOrders(state)) {
     if (!known.includes(dishId)) continue;
-    const { steps, ingredients } = findDish(dishId)!;
-    if (!prepared && !hasIngredients(state.batches, [...held, ...ingredients])) continue;
+    const { steps } = findDish(dishId)!;
+    if (!prepared && !takePortion(state, new Map(free), dishId)) continue;
     const move = here(placeFor(state, worker, steps[prepared ? 1 : 0]!, dishId));
     if (move) return { ...move, dishId };
   }
@@ -211,7 +211,7 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
   task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(task.operationId)!.passiveRate));
   if (task.progress < total) return [];
   worker.task = null;
-  const food = worker.carrying ??= { ...beginFood(state, task.dishId!, task.operationId === CHOP_ID), byStaff: true };
+  const food = worker.carrying ??= { ...beginFood(state, task.dishId!, task.operationId === CHOP_ID, worker), byStaff: true };
   advanceFood(state, food, total);
   return [];
 }
@@ -283,8 +283,8 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(CHOP_ID)!.passiveRate));
     if (task.progress < total) return [];
     worker.task = null;
-    const { costsMinor, lastDay } = cutPortions(state.batches, prep.dishId, 1, state.day, state.skills);
-    state.preps.push({ id: `prep-${state.tick}`, dishId: prep.dishId, costsMinor, lastDay, boosted: 0, worked: total });
+    // Ahead of any order she takes only originals nobody waits for.
+    storePrep(state, prep.dishId, cutPortions(state.batches, freeUnits(state), prep.dishId, 1, state.day, state.skills, false)!, 0, total);
     return [{ type: 'WORKER_DONE', workerId: worker.id, operationId: 'chop', count: 1 }];
   }
   if (task.stage === 'walking') {

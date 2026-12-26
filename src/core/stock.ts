@@ -1,5 +1,6 @@
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import type { SupplierId } from '../content/suppliers.ts';
+import { takeRecipe, unitsOf } from './substitutes.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
@@ -24,6 +25,8 @@ export interface Prep {
   dishId: string;
   /** What each portion still there cost. */
   costsMinor: number[];
+  /** By portion, as `costsMinor`: the ingredients a substitute stood in for. Absent when none did. */
+  swapped?: IngredientId[][];
   /** The work on one portion, and how much of it was boosted by hand. */
   boosted: number;
   worked: number;
@@ -115,22 +118,21 @@ export function hasIngredients(batches: readonly Batch[], required: readonly Ing
     >= required.filter(other => other === id).length);
 }
 
-/** The most portions of these recipes the stock makes at once, no unit used twice, counted up to `limit`. */
-export function coveredPortions(batches: readonly Batch[], recipes: readonly (readonly IngredientId[])[], limit: number): number {
-  const left = new Map<IngredientId, number>();
-  for (const { ingredientId, count } of batches) left.set(ingredientId, (left.get(ingredientId) ?? 0) + count);
-  const use = (recipe: readonly IngredientId[], by: number) => {
-    for (const id of recipe) left.set(id, (left.get(id) ?? 0) - by);
-  };
+/**
+ * The most portions of these recipes the stock makes at once, no unit used twice, counted up to
+ * `limit`. With `substitute` a missing ingredient may be replaced (F06).
+ */
+export function coveredPortions(batches: readonly Batch[], recipes: readonly (readonly IngredientId[])[], limit: number, substitute = false): number {
+  const left = unitsOf(batches);
   // Every mix is tried once, its recipes in list order. Taking the first that fits would miss that
   // one dish can use up what two others need.
   const most = (from: number, room: number): number => {
     let best = 0;
     for (let i = from; i < recipes.length && best < room; i += 1) {
-      const recipe = recipes[i]!;
-      use(recipe, 1);
-      if (recipe.every(id => left.get(id)! >= 0)) best = Math.max(best, 1 + most(i, room - 1));
-      use(recipe, -1);
+      const taken = takeRecipe(left, recipes[i]!, substitute);
+      if (!taken) continue;
+      best = Math.max(best, 1 + most(i, room - 1));
+      for (const id of taken.ingredients) left.set(id, left.get(id)! + 1);
     }
     return best;
   };

@@ -481,9 +481,9 @@ describe('the chooser at the board', () => {
     const price = (id: IngredientId) => ingredients.find(item => item.id === id)!.unitCostMinor;
     const salad = price('tomato') + price('cucumber') + price('oil');
     // The old tomatoes go first and end today.
-    expect(prepQuote(state, hero(state), 'salad', 3)).toEqual({ rejection: null, costMinor: 3 * salad, lastDay: 5 });
+    expect(prepQuote(state, hero(state), 'salad', 3)).toEqual({ rejection: null, costMinor: 3 * salad, lastDay: 5, swapped: [[], [], []] });
     expect(prepQuote(state, hero(state), 'salad', 6)).toMatchObject({ rejection: null, lastDay: 5 });
-    expect(prepQuote(state, hero(state), 'soup', 1)).toEqual({ rejection: 'no-stock', costMinor: null, lastDay: null });
+    expect(prepQuote(state, hero(state), 'soup', 1)).toEqual({ rejection: 'no-stock', costMinor: null, lastDay: null, swapped: [] });
     expect(state).toStrictEqual(before);
     expect(prepQuote(morning(false), hero(morning(false)), 'salad', 1)).toMatchObject({ rejection: null, lastDay: null });
   });

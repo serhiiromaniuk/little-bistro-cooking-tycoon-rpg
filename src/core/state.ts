@@ -1,5 +1,6 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
 import { startBook, type Book } from './book.ts';
+import type { IngredientId } from '../content/ingredients.ts';
 import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { ShiftHours } from './shift.ts';
@@ -118,6 +119,8 @@ export interface Food {
   platedTick: number | null;
   /** What its ingredients cost when they left the stock. */
   costMinor: number;
+  /** The ingredients a substitute stood in for (F06); each costs quality. Absent when none did. */
+  swapped?: IngredientId[];
   /** Made by a hired cook, so it adds nothing to Лев's mastery. Absent on a hero's. */
   byStaff?: true;
   /** This portion came out of the containers, even if its original guest left. */

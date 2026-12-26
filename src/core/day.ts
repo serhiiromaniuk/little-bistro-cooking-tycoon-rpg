@@ -5,6 +5,7 @@ import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies, preparedPortions, receiveDeliveries, removeExpired, stockOn } from './stock.ts';
+import { SUBSTITUTES_SKILL } from './substitutes.ts';
 import { collectPayment, type OrderEvent } from './orders.ts';
 import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -212,13 +213,13 @@ export function spendingReport(state: GameState): SpendingReport {
  * to the six a night needs. It is asked at night, so what is on its last day is not counted, and what
  * arrives in the morning is.
  */
-export function menuPortions({ batches, deliveries, preps, menu, day }: Pick<GameState, 'batches' | 'deliveries' | 'preps' | 'menu' | 'day'>): number {
+export function menuPortions({ batches, deliveries, preps, menu, day, skills }: Pick<GameState, 'batches' | 'deliveries' | 'preps' | 'menu' | 'day' | 'skills'>): number {
   const prepared = preparedPortions(preps.filter(prep => prep.lastDay > day && menu.includes(prep.dishId)));
-  return Math.min(NEEDED_PORTIONS, prepared + coveredPortions(stockOn({ batches, deliveries }, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS));
+  return Math.min(NEEDED_PORTIONS, prepared + coveredPortions(stockOn({ batches, deliveries }, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS, skills.includes(SUBSTITUTES_SKILL)));
 }
 
 /** Too little money and too little food to go on (GDD §7). */
-export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'deliveries' | 'preps' | 'menu' | 'day'>): boolean {
+export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'deliveries' | 'preps' | 'menu' | 'day' | 'skills'>): boolean {
   return state.cashMinor < CASH_FLOOR_MINOR && menuPortions(state) < NEEDED_PORTIONS;
 }
 

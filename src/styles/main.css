@@ -80,6 +80,8 @@ button:disabled { opacity: .6; cursor: default; }
 .ticket-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ticket-text span { display: block; }
 .ticket-text strong { color: #ffe28b; }
+.ticket-text .ticket-swap { white-space: normal; color: #ffb4a8; }
+.ticket:has(.ticket-swap) { height: auto; min-height: 3rem; }
 .hud .ticket button { flex: none; min-width: 4.75rem; padding: .2rem .4rem; font-size: .75rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */
@@ -129,6 +131,7 @@ p.prep-count { justify-content: center; }
 .hud .prep-count button { min-width: 44px; font-size: 1.1rem; }
 .prep-facts { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .prep-facts p { margin: 0; }
+.prep-swap { color: #ffb4a8; }
 .prep-refusal { color: #ffb4a8; font-weight: 700; }
 .prep-actions { display: flex; flex: none; gap: .375rem; }
 .hud .prep-actions button { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }

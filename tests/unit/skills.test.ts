@@ -68,19 +68,16 @@ it('learns F05 for one skill point and retains it', () => {
   expect(saved.ok && saved.snapshot.state.skills).toContain('F05');
 });
 
-it('shows F06 after F05 on the map but refuses to learn or load it until built', () => {
+it('learns F06 after F05 and keeps it across a reload', () => {
   const state = createGameState(1);
   state.phase = 'night';
-  state.skills = ['F05'];
   state.growth['hero-1'].sp = 1;
-  const skill = findSkill('F06')!;
-  expect(skill.prerequisites).toEqual(['F05']);
-  expect(isShown(skill, state)).toBe(true);
-  const before = structuredClone(state);
-  expect(dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId: 'F06' })).toMatchObject({ accepted: false, reason: 'not-built-yet' });
-  expect(state).toEqual(before);
-  state.skills.push('F06');
-  expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(false);
+  const learn = () => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId: 'F06' });
+  expect(learn()).toMatchObject({ accepted: false, reason: 'skill-locked' });
+  state.skills = ['F05'];
+  expect(learn().accepted).toBe(true);
+  const saved = readSnapshot(createSnapshot(state, 1));
+  expect(saved.ok && saved.snapshot.state.skills).toEqual(['F05', 'F06']);
 });
 
 it('requires F14 to buy the dishwasher without charging a locked purchase', async () => {

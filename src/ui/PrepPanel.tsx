@@ -1,6 +1,7 @@
 import { findDish } from '../content/dishes';
 import { money } from '../content/money';
 import type { PrepOffer } from '../app/session';
+import { portionSwapTexts } from './swaps';
 
 export type PrepChooser = { offer: PrepOffer; choose: (dishId: string) => void; change: (delta: number) => void; confirm: () => void; close: () => void };
 
@@ -10,7 +11,7 @@ const seconds = (value: number) => `${value.toLocaleString('uk-UA')}\u00a0с`;
 
 /** The board's chooser (TR §3.3 «T25 prep»): which dish to prepare ahead, how many and at what price. */
 export function PrepPanel({ offer, choose, change, confirm, close }: PrepChooser) {
-  const { dishes, dishId, portions, freePlaces, more, costMinor, handSeconds, lastDay, refusal } = offer;
+  const { dishes, dishId, portions, freePlaces, more, costMinor, handSeconds, lastDay, refusal, swapped } = offer;
   return <section className="prep-panel" role="dialog" aria-label="Заготовка">
     <div className="prep-dishes">
       <h2>Нарізати наперед</h2>
@@ -24,6 +25,7 @@ export function PrepPanel({ offer, choose, change, confirm, close }: PrepChooser
       </div>}
       <div className="prep-facts">
         {costMinor !== null && <p>Продукти: {money(costMinor)}</p>}
+        {portionSwapTexts(swapped).map(text => <p key={text} className="prep-swap">Заміна {text}</p>)}
         <p>Нарізати: {seconds(offer.seconds)}, руками {seconds(handSeconds)}</p>
         {lastDay !== null && <p>Зберігати до Дня {lastDay}</p>}
         {refusal && <p className="prep-refusal" role="status">{refusal}</p>}

@@ -54,7 +54,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Complete Міра’s guest tools (GDD §§7–9).
   - [x] [worker] Give Лев F08 «Акуратні заготовки» (F07).
   - [x] [worker] Show F06 «З нічого — вечеря» as a locked preview on the skill map.
-  - [ ] [worker] Wire F06 «З нічого — вечеря» (F05), TR §3.3 «T29 substitutes». In src/core/orders.ts, recipes.ts, staff.ts and stock.ts use recipeFor to reserve actual units for waiting orders and work in progress, consume FIFO once and carry the loss through prep, cooking and delivery. Show swaps and quality cost in tickets and prep quotes, and include them in stock estimates and the board. Remove comingSoon, update saves and validation. Done when unit tests cover competing orders, cancellation, staff, expiry, COGS and reload, and a browser order uses a substitute and shows its cost.
+  - [x] [worker] Wire F06 «З нічого — вечеря» (F05), TR §3.3 «T29 substitutes».
   - [ ] [worker] Wire D09 «А якщо прикрутити ось це?» (TR §3.3 «T29 modifications»). Fit, replace and remove parts at night in BuildTab, showing both effects and price. Use src/core/modifications.ts in tasks, staff, heat and wares, including broken stations. D09 is already on the map as `comingSoon`: drop that flag. Save fittings, block sale of fitted equipment and changes to a running dishwasher, and update validation. Done when unit tests exercise every part, mixed hand/passive work, heat windows and batch limits, and a browser purchase changes a station after reload.
   - [ ] [worker] Wire D10 «Це не баг, це особливість» (D09) in src/core/repair.ts, breakdowns.ts, heat.ts and RepairPanel. Offer the temporary fix alongside full repair with price and remaining time (TR §3.3). Save the paid intervals for today so heat survives repeated patches and reloads. When a burner goes out under a pan, let that pan finish slowly and refuse new loads. Test expiry, repeat payment, full repair and the ledger, including a staff pan. Browser test patches, reloads and sees the fault return.
   - [ ] [worker] Finish the map with J02 «Сімейна справа» and paid respec (GDD §8, TR §3.3 «T29 respec»). In src/core/skills.ts and SkillTab spend both heroes’ SP atomically, confirm large purchases and show dependencies and refunds. In StaffTab and staff.ts let the player pick the dish the cook and waiter prioritize. Block refunds that would invalidate saved data, including fittings, priorities, lessons and F08 preps dated two days ahead. Done when validation covers all 27 nodes, tests prove joint costs, delegation and safe refunds, and a browser test buys and returns J02 on the full map at 667×320 (Q17/Q28).
@@ -88,6 +88,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- F06 is visible but `comingSoon` prevents learning it until its full substitute flow is wired; D09 is likewise pending.
-- F08 and D09 remain hidden until their events; J01 waits for R5.
+- F06 is wired. Stock is never counted directly: use `workInProgress`/`takePortion` (recipes.ts) or `freeUnits` (orders.ts), so reservations, quotes and consumption name the same units.
+- D09 is still `comingSoon`; F08 and D09 stay hidden until their events; J01 waits for R5.
 - Phone checks and sound remain postponed.

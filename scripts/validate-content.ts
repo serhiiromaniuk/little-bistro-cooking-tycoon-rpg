@@ -285,12 +285,13 @@ export function validateRelease(skillList: readonly { id: string }[], itemList: 
 /** Substitutions must name distinct known ingredients and have a meaningful cost. */
 export function validateSubstitutes(list: readonly Substitute[]): string[] {
   const errors: string[] = [];
-  const pairs = new Set<string>();
+  // One swap per ingredient: a portion records only what was replaced.
+  const replaced = new Set<string>();
   for (const { ingredient, replacement, loss, note } of list) {
     const key = `${ingredient}:${replacement}`;
-    if (pairs.has(key) || ingredient === replacement || !ingredients.some(item => item.id === ingredient) || !ingredients.some(item => item.id === replacement)) errors.push(`${key}: invalid or duplicate substitution`);
+    if (replaced.has(ingredient) || ingredient === replacement || !ingredients.some(item => item.id === ingredient) || !ingredients.some(item => item.id === replacement)) errors.push(`${key}: invalid or duplicate substitution`);
     if (!Number.isSafeInteger(loss) || loss < 1 || !note.trim()) errors.push(`${key}: invalid loss or note`);
-    pairs.add(key);
+    replaced.add(ingredient);
   }
   return errors;
 }

@@ -8,8 +8,10 @@ import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, ty
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { suppliers } from '../content/suppliers.ts';
-import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, prepDays, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, coveredPortions, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, prepDays, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
 import { hasHappened } from '../core/skills.ts';
+import { SUBSTITUTES_SKILL } from '../core/substitutes.ts';
+import { substitutes } from '../content/substitutes.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
@@ -33,7 +35,7 @@ import { cookDishes, workerLevel } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 58;
+export const SCHEMA_VERSION = 59;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -174,10 +176,24 @@ function readQueued(value: unknown, task: TaskState): QueuedTask | null {
 /** Steps done after the heat include it; the others were counter work. */
 const counterSteps = ({ steps }: Dish, stepsDone: number) => steps.slice(0, stepsDone).filter(step => step !== 'heat').length;
 
+/** Ingredients of this recipe that have a substitute, none more often than the recipe holds it. */
+function readSwapped(value: unknown, dish: Dish): IngredientId[] | null {
+  if (!Array.isArray(value)) return null;
+  const left = dish.ingredients.filter(id => substitutes.some(swap => swap.ingredient === id));
+  const swapped: IngredientId[] = [];
+  for (const id of value) {
+    const index = left.indexOf(id as IngredientId);
+    if (index < 0) return null;
+    swapped.push(...left.splice(index, 1));
+  }
+  return swapped;
+}
+
 function readFood(value: unknown, tick: number): Food | null {
   const hired = typeof value === 'object' && value !== null && Object.hasOwn(value, 'byStaff');
   const prepared = typeof value === 'object' && value !== null && Object.hasOwn(value, 'fromPrep');
-  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor', ...(hired ? ['byStaff'] as const : []), ...(prepared ? ['fromPrep'] as const : [])])) return null;
+  const swaps = typeof value === 'object' && value !== null && Object.hasOwn(value, 'swapped');
+  if (!isRecord(value, ['dishId', 'stepsDone', 'boosted', 'worked', 'doneness', 'platedTick', 'costMinor', ...(hired ? ['byStaff'] as const : []), ...(prepared ? ['fromPrep'] as const : []), ...(swaps ? ['swapped'] as const : [])])) return null;
   if (hired && (value as Record<string, unknown>).byStaff !== true) return null;
   const { dishId, stepsDone, boosted, worked, doneness, platedTick, costMinor } = value;
   if (!isInteger(costMinor, 0)) return null;
@@ -189,7 +205,9 @@ function readFood(value: unknown, tick: number): Food | null {
   const heated = heat >= 0 && stepsDone > heat;
   if (heated ? !isInteger(doneness, 40, 100) : doneness !== null) return null;
   if (stepsDone === dish.steps.length ? !isInteger(platedTick, 0, tick) : platedTick !== null) return null;
-  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }), ...(prepared && { fromPrep: true as const }) };
+  const swapped = swaps ? readSwapped((value as Record<string, unknown>).swapped, dish) : null;
+  if (swaps && !swapped?.length) return null;
+  return { dishId: dish.id, stepsDone, boosted, worked, doneness: doneness as number | null, platedTick: platedTick as number | null, costMinor, ...(hired && { byStaff: true as const }), ...(prepared && { fromPrep: true as const }), ...(swapped && { swapped }) };
 }
 
 function readHero(value: unknown, tick: number, owned: readonly string[], room: Room): CharacterState | null {
@@ -514,23 +532,29 @@ function readPreps(value: unknown, day: number): Prep[] | null {
   if (!Array.isArray(value)) return null;
   const preps: Prep[] = [];
   for (const item of value) {
-    if (!isRecord(item, ['id', 'dishId', 'costsMinor', 'boosted', 'worked', 'lastDay'])) return null;
+    const swaps = typeof item === 'object' && item !== null && Object.hasOwn(item, 'swapped');
+    if (!isRecord(item, ['id', 'dishId', 'costsMinor', 'boosted', 'worked', 'lastDay', ...(swaps ? ['swapped'] as const : [])])) return null;
     const { id, dishId, costsMinor, boosted, worked, lastDay } = item;
     if (typeof id !== 'string' || !id || preps.some(prep => prep.id === id)
       || typeof dishId !== 'string' || findDish(dishId)?.steps[0] !== 'chop'
       || !Array.isArray(costsMinor) || !costsMinor.length || costsMinor.length > PREP_PLACES || !Array.from(costsMinor).every(cost => isInteger(cost, 0))
       || !isInteger(worked, 1) || !isInteger(boosted, 0, worked) || !isInteger(lastDay, day, day + prepDays(['F08']))) return null;
-    preps.push({ id, dishId, costsMinor: [...costsMinor] as number[], boosted, worked, lastDay });
+    // One list per portion, and at least one of them holds a swap.
+    const lists = (item as Record<string, unknown>).swapped;
+    const swapped = Array.isArray(lists) && lists.length === costsMinor.length ? Array.from(lists, list => readSwapped(list, findDish(dishId)!)) : null;
+    if (swaps && !(swapped?.every(list => list !== null) && swapped.some(list => list!.length))) return null;
+    preps.push({ id, dishId, costsMinor: [...costsMinor] as number[], ...(swaps && { swapped: swapped as IngredientId[][] }), boosted, worked, lastDay });
   }
   return preparedPortions(preps) <= PREP_PLACES ? preps : null;
 }
 
 /** A dish begun by a task and not yet taken: its prepared portion or its ingredients are still there. */
-function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Batch[], preps: Prep[]): boolean {
+function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Batch[], preps: Prep[], substitute: boolean): boolean {
   if (!task?.dishId || task.stage !== 'working' || carrying) return true;
   const dish = findDish(task.dishId)!;
-  return task.operationId !== CHOP_ID && dish.steps[0] === 'chop' ? preps.some(prep => prep.dishId === dish.id)
-    : hasIngredients(batches, Array.from({ length: 'portions' in task ? task.portions ?? 1 : 1 }, () => dish.ingredients).flat());
+  if (task.operationId !== CHOP_ID && dish.steps[0] === 'chop') return preps.some(prep => prep.dishId === dish.id);
+  const portions = 'portions' in task ? task.portions ?? 1 : 1;
+  return coveredPortions(batches, [dish.ingredients], portions, substitute) === portions;
 }
 
 /** Returns a new GameState built from valid data, or null. */
@@ -569,7 +593,8 @@ function readState(value: unknown): GameState | null {
   if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
   // The assistant reserves nothing and looks again on every tick.
-  if (![...heroes, ...staff.filter(({ id }) => id !== 'assistant-1')].every(holder => canFinish(holder, batches, preps))) return null;
+  const substitute = Array.isArray(value.skills) && value.skills.includes(SUBSTITUTES_SKILL);
+  if (![...heroes, ...staff.filter(({ id }) => id !== 'assistant-1')].every(holder => canFinish(holder, batches, preps, substitute))) return null;
   const state: GameState = {
     seed,
     rngState,
