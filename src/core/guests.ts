@@ -16,6 +16,7 @@ import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
 import { loyaltyAfter, nextVisitDay, observe } from './book.ts';
 import type { GrowthEvent } from './growth.ts';
+import { REGULAR_PLACE } from '../content/skills.ts';
 import { firstGuest } from '../content/story.ts';
 import { drawInt } from './rng.ts';
 import type { GameState } from './state.ts';
@@ -91,7 +92,7 @@ export function familiarVisits(state: Pick<GameState, 'skills' | 'seed' | 'day'>
 /** The guests expected on `state.day`, without the regular and the critic. The day is planned from it, and D08 shows it the night before. */
 export const dayForecast = (state: DemandState, duration: number): Forecast =>
   forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day),
-    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0, state.skills.includes('J05') ? 0.8 : 1, attractionOf(state));
+    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0, state.skills.includes('J05') ? REGULAR_PLACE.demandScale : 1, attractionOf(state));
 
 function districtArrivals(state: DemandState, duration: number) {
   return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);

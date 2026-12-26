@@ -22,6 +22,7 @@ test('shows the gain and price before learning family traditions', async ({ page
   await expect(details).toContainText('кухарі не отримують');
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
+  await expect(details.getByRole('alert')).toContainText('по 3 ₴ чайових');
   await page.screenshot({ path: test.info().outputPath('traditions.png') });
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary!.state.skills).toContain('J03');

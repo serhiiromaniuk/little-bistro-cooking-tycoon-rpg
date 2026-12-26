@@ -5,7 +5,7 @@ import { breakdownOf } from '../core/breakdowns.ts';
 import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
 import { findStrip } from '../content/comics.ts';
-import { BREAKS_NEEDED, competingKeystone, findSkill, FUTURE_TIP } from '../content/skills.ts';
+import { BREAKS_NEEDED, competingKeystone, findSkill, FUTURE_TIP, KEYSTONE_TIPS, REGULAR_PLACE, TRADITION_TIP } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
 import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
@@ -44,7 +44,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 74;
+export const SCHEMA_VERSION = 75;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -822,8 +822,10 @@ function readState(value: unknown): GameState | null {
         state.orders.some(o => o.id === item.id || o.guestId === item.guestId)) return null;
     const tip = tipped ? (item as Record<string, unknown>).tipMinor : 0;
     const prepAllowed = state.items.includes(CONTAINERS_ID) && findDish(item.dishId)!.steps[0] === CHOP_ID;
-    const validTip = tip === 0 || (tip === PREP_TIP.minor && prepAllowed) || (tip === FUTURE_TIP.minor && state.skills.includes('J04')) ||
-      (tip === PREP_TIP.minor + FUTURE_TIP.minor && prepAllowed && state.skills.includes('J04'));
+    const guestType = state.guests.find(g => g.id === item.guestId)!.type;
+    const choiceTips = [0, ...state.skills.includes('J03') ? [TRADITION_TIP.minor] : [], ...state.skills.includes('J04') ? [FUTURE_TIP.minor] : [],
+      ...state.skills.includes('J05') && REGULAR_PLACE.guests.includes(guestType) ? [REGULAR_PLACE.tipMinor] : []];
+    const validTip = choiceTips.some(extra => tip === extra || (prepAllowed && tip === PREP_TIP.minor + extra));
     if (!validTip || (tipped && (tip === 0 || state.guests.some(g => g.id === item.guestId && g.phase === 'waiting-food')))) return null;
     state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor, ...(tipped && { tipMinor: tip as number }) });
   }
@@ -993,7 +995,8 @@ function readStory(value: unknown): Story | null {
 
 function readTally(value: unknown): Tally | null {
   if (!isRecord(value, ['arrived', 'paid', 'tipsMinor', 'lost', 'served', 'servedByStaff', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
-  if (!isInteger(value.tipsMinor, 0, value.paid * (PREP_TIP.minor + FUTURE_TIP.minor)) || value.tipsMinor % FUTURE_TIP.minor !== 0) return null;
+  // A day may hold the tips of a joint choice given back since. All tips are whole hryvnias.
+  if (!isInteger(value.tipsMinor, 0, value.paid * (PREP_TIP.minor + Math.max(...KEYSTONE_TIPS))) || value.tipsMinor % 100 !== 0) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   const missing = readCounts(value.missing, name => findDish(name) !== undefined);

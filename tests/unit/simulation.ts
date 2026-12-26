@@ -550,7 +550,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const paidToday = paidOrders.size - paidBefore;
     const dayRevenue = till - morning.tillMinor;
     // The finished rooms cost their own from the first day they are open.
-    const upkeepMinor = Math.min(till, 10_000 + (state.skills.includes('J04') ? 12_000 : 0) + (builtFrom && day > builtFrom.day + builtFrom.days ? builtFrom.upkeepMinor : 0));
+    const upkeepMinor = Math.min(till, 10_000 + (state.skills.includes('J04') ? findSkill('J04')!.upkeepMinor! : 0) + (builtFrom && day > builtFrom.day + builtFrom.days ? builtFrom.upkeepMinor : 0));
     till -= upkeepMinor;
     let wageMinor = 0;
     const expectedWages = onShift.map(id => {

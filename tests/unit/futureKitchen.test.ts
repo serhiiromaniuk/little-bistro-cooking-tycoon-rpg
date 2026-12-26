@@ -88,7 +88,7 @@ describe('Кухня майбутнього', () => {
     expect(readSnapshot(createSnapshot(older, 1)).ok).toBe(true);
   });
 
-  it('adds 120 ₴ to what every closed day costs', () => {
+  it('adds 95 ₴ to what every closed day costs', () => {
     const paid = (skills: string[]) => {
       const state = night(skills);
       state.phase = 'service';
@@ -96,8 +96,8 @@ describe('Кухня майбутнього', () => {
       closeBooks(state);
       return 100_000 - state.cashMinor;
     };
-    expect(upkeepOf(night(['J04']))).toBe(UPKEEP_MINOR + 12_000);
-    expect(paid(['J04'])).toBe(paid([]) + 12_000);
+    expect(upkeepOf(night(['J04']))).toBe(UPKEEP_MINOR + 9500);
+    expect(paid(['J04'])).toBe(paid([]) + 9500);
   });
   it('rewards a quick delivery, including staff food, but not a late one or a kitchen without the skill', () => {
     for (const [skill, elapsed, staff, expected] of [[true, FUTURE_TIP.ticks, false, FUTURE_TIP.minor], [true, FUTURE_TIP.ticks, true, FUTURE_TIP.minor], [true, FUTURE_TIP.ticks + 1, false, 0], [false, 0, false, 0]] as const) {

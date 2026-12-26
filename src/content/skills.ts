@@ -18,10 +18,18 @@ export interface Skill {
   quickerPercent?: number;
   /** While learned: added to what an open day costs. */
   upkeepMinor?: number;
+  /** What the confirmation says it brings, before it is learned. */
+  gains?: string;
 }
 
-/** A quick delivery earns this tip on top of any preparation tip. */
+// What each joint choice adds to a bill, on top of any preparation tip (GDD §8 Keystone). TUNE.
+/** J04: a delivery this quick. */
 export const FUTURE_TIP = { ticks: 600, minor: 500 };
+/** J03: Лев's own dish at least this good. */
+export const TRADITION_TIP = { quality: 90, minor: 300 };
+/** J05: every visit of one of «свої», who come in place of some of the new guests. */
+export const REGULAR_PLACE = { tipMinor: 1500, demandScale: 0.85, guests: ['regular', 'oksana', 'taras'] as readonly string[] };
+export const KEYSTONE_TIPS = [FUTURE_TIP.minor, TRADITION_TIP.minor, REGULAR_PLACE.tipMinor] as const;
 
 /** Whose SP the node takes, and gets back. */
 export const payersOf = ({ owner }: Pick<Skill, 'owner'>): readonly HeroId[] => owner === 'joint' ? ['hero-1', 'hero-2'] : [owner];
@@ -61,9 +69,9 @@ export const skills: readonly Skill[] = [
   { id: 'D12', owner: 'hero-2', name: 'Передай далі', text: 'Уночі в «Персоналі» можна змінювати порядок справ кожного працівника.', effect: 'staff-priority', prerequisites: ['D11'], costSp: 1, position: { x: 2, y: 6 } },
   { id: 'J01', owner: 'joint', name: 'Сімейна кулінарна книга', text: 'Лев пробує заміни у відомих стравах, а Міра дає назви вдалим знахідкам у нічній лабораторії.', effect: 'family-lab', prerequisites: ['F06', 'D02'], costSp: 1, position: { x: 4, y: 3 }, unlock: 'stable-dish', large: true },
   { id: 'J02', owner: 'joint', name: 'Сімейна справа', text: 'Уночі в «Персоналі» можна обрати сімейну страву: кухар та офіціантка беруться за неї першою, коли можуть.', effect: 'family-dish', prerequisites: ['F10', 'D12'], costSp: 1, position: { x: 4, y: 4 }, large: true },
-  { id: 'J03', owner: 'joint', name: 'Сімейні традиції', text: 'Страви Лева отримують +8 до якості; кухарі не отримують цього бонусу.', effect: 'family-traditions', prerequisites: ['F04', 'D08'], costSp: 1, position: { x: 5, y: 2 }, large: true },
-  { id: 'J04', owner: 'joint', name: 'Кухня майбутнього', text: 'Плити, дошка, стійка, мийка й посудомийка працюють на чверть швидше — у героїв і в кухарів. За подачу протягом 60 с від замовлення гість залишає 5 ₴ чайових. Утримання бістро дорожчає на 120 ₴ кожного дня.', effect: 'future-kitchen', prerequisites: ['F14', 'D10'], costSp: 1, position: { x: 5, y: 0 }, unlock: 'bulletin', hidden: true, large: true, quickerPercent: 25, upkeepMinor: 12_000 },
-  { id: 'J05', owner: 'joint', name: 'Місце для своїх', text: 'Щодня приходять постійні гості Оксана й Тарас поруч із Марком. Нових гостей на 20% менше. Лише один такий великий вибір до перерозподілу.', effect: 'regular-place', prerequisites: ['F10', 'D08'], costSp: 1, position: { x: 5, y: 4 }, unlock: 'bulletin', hidden: true, large: true },
+  { id: 'J03', owner: 'joint', name: 'Сімейні традиції', text: 'Страви Лева отримують +8 до якості; за його страву з якістю від 90 гість залишає 3 ₴ чайових, а кухарі не отримують цього бонусу.', effect: 'family-traditions', prerequisites: ['F04', 'D08'], costSp: 1, position: { x: 5, y: 2 }, unlock: 'bulletin', hidden: true, large: true, gains: 'Страви Лева з якістю від 90 приносять по 3 ₴ чайових.' },
+  { id: 'J04', owner: 'joint', name: 'Кухня майбутнього', text: 'Плити, дошка, стійка, мийка й посудомийка працюють на чверть швидше — у героїв і в кухарів. За подачу протягом 60 с від замовлення гість залишає 5 ₴ чайових. Утримання бістро дорожчає на 95 ₴ кожного дня.', effect: 'future-kitchen', prerequisites: ['F14', 'D10'], costSp: 1, position: { x: 5, y: 0 }, unlock: 'bulletin', hidden: true, large: true, quickerPercent: 25, upkeepMinor: 9500, gains: 'Швидка подача приносить 5 ₴ чайових.' },
+  { id: 'J05', owner: 'joint', name: 'Місце для своїх', text: 'Щодня приходять постійні гості Оксана й Тарас поруч із Марком, і кожен із трьох «своїх» залишає 15 ₴ чайових. Нових гостей на 15% менше. Лише один такий великий вибір до перерозподілу.', effect: 'regular-place', prerequisites: ['F10', 'D08'], costSp: 1, position: { x: 5, y: 4 }, unlock: 'bulletin', hidden: true, large: true, gains: '«Свої» залишають по 15 ₴ чайових, а нових гостей буде на 15% менше.' },
   { id: 'D11', owner: 'hero-2', name: 'Я не можу розірватися', text: 'Поки Міра зайнята, їй можна поставити в чергу ще одну справу в залі — прибрати стіл або оновити дошку. Вона візьметься за неї, щойно скінчить поточну. А вночі в «Персоналі» можна найняти прибиральника й мийника.', effect: 'queue', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 5 }, large: true },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);

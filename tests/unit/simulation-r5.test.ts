@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type * as clock from '../../src/core/clock';
 import { guestTypes } from '../../src/content/guests';
+import { findSkill } from '../../src/content/skills';
 import { variants } from '../../src/content/variants';
 import { authorRun, familyRun, simulate, staffedRun, type Strategy } from './simulation';
 
@@ -107,8 +108,8 @@ describe.skipIf(!process.env.SIM_LONG)('R5 joint specializations over 30 days', 
       expect(learned).toBeLessThan(30);
       expect(run.restoredAt).toBeGreaterThan(0);
       expect(choices.filter(id => run.state.skills.includes(id))).toEqual([choice]);
-      expect(run.daily.slice(learned!).every(day => day.upkeepMinor === (choice === 'J04' ? 22_000 : 10_000))).toBe(true);
-      expect(run.row.upkeep).toBe(30 * 100 + (choice === 'J04' ? (30 - learned!) * 120 : 0));
+      expect(run.daily.slice(learned!).every(day => day.upkeepMinor === (choice === 'J04' ? 10_000 + findSkill('J04')!.upkeepMinor! : 10_000))).toBe(true);
+      expect(run.row.upkeep).toBe(30 * 100 + (choice === 'J04' ? (30 - learned!) * findSkill('J04')!.upkeepMinor! / 100 : 0));
       expect(run.row.result).toBeGreaterThan(0);
       console.log(JSON.stringify({ choice, learned, paid: run.row.paid, lost: run.row.lost, upkeep: run.row.upkeep, profit: run.row.result }));
       return run;

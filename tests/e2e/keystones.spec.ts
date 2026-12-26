@@ -61,7 +61,9 @@ async function closeDay(page: Page) {
   await until(page, async () => (await saved(page)).phase).toBe('evening');
 }
 
-const upkeepRow = (page: Page) => page.locator('.report-grid dl > div').filter({ hasText: 'Утримання' }).locator('dd');
+const reportRow = (page: Page, label: string) => page.locator('.report-grid dl > div').filter({ hasText: label });
+const upkeepRow = (page: Page) => reportRow(page, 'Утримання').locator('dd');
+const tipsRow = (page: Page) => reportRow(page, 'Чайові').locator('dd');
 
 test('a place for regulars brings its guests, then gives way to the future kitchen', async ({ page }) => {
   test.setTimeout(150_000);
@@ -80,9 +82,11 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   const details = page.locator('.skill-details');
   await expect(details).toContainText('Оксана й Тарас');
-  await expect(details).toContainText('на 20% менше');
+  await expect(details).toContainText('15 ₴ чайових');
+  await expect(details).toContainText('на 15% менше');
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
+  await expect(details.getByRole('alert')).toContainText('«Свої» залишають по 15 ₴ чайових');
   await page.screenshot({ path: test.info().outputPath('keystone.png') });
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await saved(page)).skills).toContain('J05');
@@ -147,6 +151,8 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   }
   await closeDay(page);
   await expect(upkeepRow(page)).toHaveText('100 ₴');
+  // 15 ₴ from each of the two.
+  await expect(tipsRow(page)).toHaveText('30 ₴');
   await button(page, 'До ночі').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('night');
 
@@ -176,12 +182,12 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
   await expect(details.getByRole('alert')).toContainText('Швидка подача приносить 5 ₴ чайових.');
-  await expect(details.getByRole('alert')).toContainText('Утримання подорожчає на 120 ₴ за день.');
+  await expect(details.getByRole('alert')).toContainText('Утримання подорожчає на 95 ₴ за день.');
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await saved(page)).skills).toContain('J04');
   for (const id of ['hero-1', 'hero-2'] as const) expect((await saved(page)).growth[id].sp).toBe(sp[id].sp - 1);
   await button(page, 'Зміна').tap();
-  await expect(page.getByText('Утримання 220 ₴ за день, з них «Кухня майбутнього» — 120 ₴.')).toBeVisible();
+  await expect(page.getByText('Утримання 195 ₴ за день, з них «Кухня майбутнього» — 95 ₴.')).toBeVisible();
 
   await openDay(page);
   await edit(page, state => { state.arrivals = state.arrivals.slice(0, 1); state.guests = []; state.orders = []; });
@@ -208,10 +214,10 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await tapTarget(page, 'cash-desk');
   await until(page, async () => (await saved(page)).guests.length).toBe(0);
   await closeDay(page);
-  await expect(upkeepRow(page)).toHaveText('220 ₴');
-  await expect(page.locator('.report-grid dl > div').filter({ hasText: 'Чайові за швидкість' }).locator('dd')).toHaveText('5 ₴');
-  await page.getByText('Чайові за швидкість').scrollIntoViewIfNeeded();
+  await expect(upkeepRow(page)).toHaveText('195 ₴');
+  await expect(tipsRow(page)).toHaveText('5 ₴');
+  await tipsRow(page).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('future-report.png') });
   const { ledger, day } = await saved(page);
-  expect(ledger.entries.filter(entry => entry.kind === 'upkeep' && entry.entityId === String(day)).map(entry => entry.amountMinor)).toEqual([22_000]);
+  expect(ledger.entries.filter(entry => entry.kind === 'upkeep' && entry.entityId === String(day)).map(entry => entry.amountMinor)).toEqual([19_500]);
 });

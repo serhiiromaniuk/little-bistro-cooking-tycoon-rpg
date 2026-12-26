@@ -56,7 +56,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Make the finished «Більша зала» draw more guests in arrivals and the forecast.
   - [x] [worker] Make growth pay (GDD §10 «Два стилі», §15 last table).
   - [x] [worker] Add quick-service tips to «Кухня майбутнього».
-  - [ ] [worker] Make each joint choice worth taking (GDD §8 Keystone, §15). Tune «Кухня майбутнього» and give «Місце для своїх» a noticeable gain suited to its build while keeping a real price; check «Сімейні традиції» too. Over 45 days on seeds 7/19/31 each choice must earn 3–15% more than no choice in its own build and lose at most 8% in the others; cover new rules with unit tests, update tests/e2e/keystones.spec.ts and record the numbers in GDD §15. The first J04 tip attempt and its misses are recorded there.
+  - [x] [worker] Make each joint choice worth taking (GDD §8 Keystone, §15).
   - [ ] [worker] Build «Тераса», a second project (GDD §10; Roadmap §8). Two tables outside, open on dry days and closed in rain and frost; the bulletin and the forecast say so the night before, and nobody is seated there when closed. It can be built before or after «Більша зала», one at a time, and draws its own guests in good weather. Files: src/content/projects.ts, src/core/works.ts, forecast.ts, guest seating, validate-content, the room art in src/scene, BuildTab. Done when: unit tests cover both building orders, a closed day, and a reload on each; the 45-day run pays it back by about Day 40; one browser test builds it, seats a guest there and shows it closed in rain at 667×320, no frame cost beyond the 20-guest stress scene.
   - [ ] [worker] (free) Tell the story after the first week, which now falls silent on Day 8. Add 6–8 two-line scenes to src/content/story.ts, each on the first time something real happens: the critic's praise or blame, new rooms opened, the first late shift, the first named dish sold, a joint choice learned, Марко's highest loyalty. Add one comic strip «Перший місяць» of three panels on the evening of Day 30 in src/content/comics.ts, about what this bistro became. Лев and Міра keep their voices and jobs; Ukrainian only. Moments go into src/core/story.ts, read from the state with no new saved field. Done when: unit tests show each scene once and never twice after a reload, and the strip fits in the existing comic browser test.
 
@@ -90,7 +90,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- J04 pays 5 ₴ for serving within 60 s, in addition to prep tips; upkeep remains 120 ₴. Schema is 74.
-- The 45-day measurements in GDD §15 miss the target for seed 31; tune J04 and implement J05 in the next slice.
-- Comparison used familyRun, staffedRun and authorRun with the same ordered prerequisites and each build’s other skills, J04 inserted after those prerequisites; `simulate(seed, 45, strategy)`.
+- All three joint choices meet the 45-day target (GDD §15 table). They open on Day 8; J04 upkeep is 95 ₴; J03 and J05 now tip too. Schema is 75.
+- `npm run test:sim` guards it (`tests/unit/choiceRuns.ts`, about 7 min). Changes to demand, prices, upkeep or bot strategies can move J04: its team margins are small (103.5–114.5%).
 - Phone checks and sound remain postponed; WebGL remains provisional.
