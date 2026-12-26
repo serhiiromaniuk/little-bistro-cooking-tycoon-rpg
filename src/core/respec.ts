@@ -13,10 +13,10 @@ export const RESPEC_MINOR = 20_000;
 export type RespecRejection = 'wrong-phase' | 'unknown-skill' | 'not-owned' | 'respec-blocked' | 'not-enough-money';
 
 /** Saved work that a node alone keeps valid, besides what is bought and hired. */
-export type RespecHold = 'lessons' | 'priorities' | 'fittings' | 'patches' | 'preps' | 'dish';
+export type RespecHold = 'lessons' | 'priorities' | 'fittings' | 'patches' | 'preps' | 'dish' | 'lab';
 
 /** What a quote is judged from; the night screen has no more of a worker than this. */
-export type RespecState = Pick<GameState, 'phase' | 'day' | 'skills' | 'items' | 'training' | 'fitted' | 'patchTicks' | 'preps' | 'familyDish'>
+export type RespecState = Pick<GameState, 'phase' | 'day' | 'skills' | 'items' | 'training' | 'fitted' | 'patchTicks' | 'preps' | 'familyDish' | 'lab'>
   & { staff: readonly Pick<WorkerState, 'id' | 'jobs'>[] };
 
 const holds: Readonly<Record<string, readonly [RespecHold, (state: RespecState) => boolean]>> = {
@@ -25,6 +25,7 @@ const holds: Readonly<Record<string, readonly [RespecHold, (state: RespecState) 
   D09: ['fittings', ({ fitted }) => Object.keys(fitted).length > 0],
   D10: ['patches', ({ patchTicks }) => patchTicks.length > 0],
   D12: ['priorities', ({ staff }) => staff.some(({ id, jobs }) => jobs.some((job, i) => job !== findWorker(id)!.jobs[i]))],
+  J01: ['lab', ({ lab }) => lab.book.length > 0],
   J02: ['dish', ({ familyDish }) => familyDish !== null],
 };
 
@@ -74,6 +75,7 @@ export function respecSkill(state: GameState, id: string): SkillEvent[] | Respec
   if (typeof quote === 'string') return quote;
   if (!quote.allowed) return 'respec-blocked';
   if (!post(state, 'equipment', quote.priceMinor, `respec-${id}`)) return 'not-enough-money';
+  if (id === 'J01') state.lab.latest = null;
   state.skills = state.skills.filter(owned => owned !== id);
   for (const hero of quote.owners) state.growth[hero].sp += quote.sp;
   return [{ type: 'SKILL_REFUNDED', skillId: id }];

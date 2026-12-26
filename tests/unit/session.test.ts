@@ -1182,3 +1182,20 @@ test('a hero refused a station the helper holds is told who is there', () => {
   expect(session.rejection()).toBe('Тут уже працює Тарас');
   expect(session.workers()).toEqual([{ id: 'helper-1', task: state.staff[0]!.task, carrying: null, foot: { x: 3, y: 6 } }]);
 });
+
+test('lab trials and names are committed before the night screen shows them', async () => {
+  const state = createGameState(1); state.phase = 'night';
+  state.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
+  state.batches.push({ id: 'lab-mozzarella', ingredientId: 'mozzarella', count: 1, unitCostMinor: 2000, expiresDay: 7 });
+  const durable: SaveEnvelope[] = [];
+  const writer = createSaveWriter({ write: async snapshot => { durable.push(snapshot); } }, null);
+  const session = createSession(() => {}, { state, writer });
+  session.tryVariant('toast-cheese-mozzarella', 0);
+  expect(JSON.parse(session.nightSnapshot()).lab.latest).toBeNull();
+  await settle();
+  expect(JSON.parse(session.nightSnapshot()).lab.latest.variantId).toBe('toast-cheese-mozzarella');
+  expect(durable.at(-1)!.state.lab.sequence).toBe(1);
+  session.nameVariant(1, 'Тепла мрія');
+  await settle();
+  expect(durable.at(-1)!.state.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
+});

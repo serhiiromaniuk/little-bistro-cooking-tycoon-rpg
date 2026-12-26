@@ -10,6 +10,7 @@ import { money } from '../content/money';
 import { StoryLines } from './StoryLines';
 import { HintCard } from './HintCard';
 import { EMERGENCY_PORTIONS, type BasketLine } from '../core/stock';
+import { LabTab } from './LabTab';
 import { StockTab } from './StockTab';
 import { ShopTab } from './ShopTab';
 import { MenuTab } from './MenuTab';
@@ -22,7 +23,7 @@ import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'patchTicks' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
+export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
@@ -57,7 +58,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>
-      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('shift', 'Зміна')}{tabButton('build', 'Будівництво')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}</nav>
+      <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('shift', 'Зміна')}{tabButton('build', 'Будівництво')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}{data.skills.includes('J01') && tabButton('lab', 'Лабораторія')}</nav>
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
@@ -76,6 +77,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
       {tab === 'menu' && <MenuTab data={data} session={session} />}
+      {tab === 'lab' && data.skills.includes('J01') && <LabTab data={data} session={session} />}
       {tab === 'book' && <BookTab data={data} />}
       {tab === 'staff' && <StaffTab data={data} cash={cash} session={session} showSkill={(skillId) => { setWanted(skillId); setTab('skills'); }} />}
       {tab === 'shift' && <ShiftTab data={data} session={session} />}

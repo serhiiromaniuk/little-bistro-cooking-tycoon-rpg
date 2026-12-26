@@ -110,3 +110,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T29 J02: on the full skill map buy and give back «Сімейна справа»; both confirmations and the reasons that block a refund are readable.
 - T29 Q28: on both phones pan the full map at minimum zoom and check the hidden branches after the first write-off and Day 8.
 - T34 skill search: on both phones type a name with the keyboard up, check the page does not zoom or stay shifted, and follow the links to «Сімейна справа».
+
+- T34 laboratory: check the trial, naming, and result on both phones; not yet tested.

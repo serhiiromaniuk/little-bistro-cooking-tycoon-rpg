@@ -224,6 +224,7 @@ export interface GameState {
   /** Which lessons are learned, and whether hints are shown. */
   story: Story;
   skills: string[];
+  lab: import('./lab.ts').LabState;
   book: Book;
   /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
   mastery: Record<string, number>;
@@ -294,6 +295,7 @@ export function createGameState(seed: number): GameState {
     growth: startGrowth(),
     story: startStory(),
     skills: [],
+    lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
     mastery: {},
   };

@@ -275,7 +275,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build';
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build' | 'lab';
 export interface Choice {
   tab: NightTab;
   label: string;

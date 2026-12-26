@@ -1,3 +1,5 @@
+import { variants } from '../content/variants.ts';
+import { validLabName, type LabBookEntry } from '../core/lab.ts';
 import { breakdownOf } from '../core/breakdowns.ts';
 import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
@@ -40,7 +42,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 63;
+export const SCHEMA_VERSION = 64;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -567,7 +569,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -656,6 +658,7 @@ function readState(value: unknown): GameState | null {
     growth: startGrowth(),
     story: { learned: [], hints: false },
     skills: [],
+    lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
     mastery: {},
   };
@@ -671,6 +674,20 @@ function readState(value: unknown): GameState | null {
   const owned: string[] = value.skills;
   if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
   state.skills = [...owned];
+  if (!isRecord(value.lab, ['sequence', 'latest', 'book']) || !isInteger(value.lab.sequence, 0) || !Array.isArray(value.lab.book)) return null;
+  const labBook: LabBookEntry[] = [];
+  for (const entry of value.lab.book) {
+    if (!isRecord(entry, ['variantId', 'name']) || typeof entry.variantId !== 'string' || typeof entry.name !== 'string'
+      || !variants.some(v => v.id === entry.variantId && v.quality === 'good') || labBook.some(e => e.variantId === entry.variantId)
+      || !validLabName(entry.name, labBook)) return null;
+    labBook.push({ variantId: entry.variantId, name: entry.name });
+  }
+  const latest = value.lab.latest;
+  if (latest !== null && (!isRecord(latest, ['sequence', 'variantId', 'costMinor']) || latest.sequence !== value.lab.sequence
+    || typeof latest.variantId !== 'string' || !variants.some(v => v.id === latest.variantId) || !isInteger(latest.costMinor, 0))) return null;
+  if ((value.lab.sequence === 0 && latest !== null) || ((latest !== null || labBook.length > 0) && !owned.includes('J01'))) return null;
+  state.lab = { sequence: value.lab.sequence, latest: latest as typeof state.lab.latest, book: labBook };
+
   // F12's breaks are judged below, once they are read.
   if (owned.map(id => findSkill(id)!).some(skill => skill.comingSoon
     || (skill.unlock !== 'breaks' && !hasHappened(skill, { day, wroteOff: state.wroteOff, breaks: 0 })))) return null;
