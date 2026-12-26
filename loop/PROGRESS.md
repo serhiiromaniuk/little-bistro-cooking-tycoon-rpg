@@ -63,7 +63,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Translate TR §§3.2–4 into plain English, including headings and references.
   - [x] [worker] (free) Translate TR §§5–8 into plain English, including headings, anchors and references in other files.
   - [x] [worker] (free) Translate TR §§9–12 and the remaining table of contents into plain English, including headings and references.
-  - [ ] [worker] (free) Translate docs/Little_Bistro_Roadmap.md, docs/Built_Contracts.md and docs/Device_Testing.md.
+  - [x] [worker] (free) Translate docs/Built_Contracts.md.
+  - [ ] [worker] (free) Translate docs/Little_Bistro_Roadmap.md.
+  - [ ] [worker] (free) Translate docs/Device_Testing.md.
   - [ ] [worker] (free) Translate README.md and docs/Phone_Checks.md.
   - [ ] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings. Done when `git grep -P '[\x{0400}-\x{04FF}]'` shows only game texts, test assertions on them and quoted game strings, and `npm run check` passes.
 
@@ -93,5 +95,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T38: the whole TR is in English (§§9–12 already were; Markdown links and anchors resolve). Next: Roadmap, Built_Contracts and Device_Testing.
-- The candidate still awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.
+- T38: Built_Contracts prose uses English names; quoted game strings remain Ukrainian. Translate the roadmap and device testing protocol next.
+- The candidate awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.
