@@ -1,11 +1,12 @@
 // Station modifications (D09) and temporary fixes (D10) as pure functions (TR §3.3 «T29
-// modifications»). Nothing here is saved or wired into the game yet.
+// modifications»).
 import { MAX_PERCENT, MIN_PERCENT, modifications, temporaryFix, type Modification, type ModStat, type ModStation } from '../content/modifications.ts';
 import type { Dish } from '../content/dishes.ts';
 import type { Breakdown } from './breakdowns.ts';
 import { TICKS_PER_GAME_HOUR } from './shift.ts';
 import { DISHWASHER_LOAD, DISHWASHER_TICKS } from './wares.ts';
 import type { GameState } from './state.ts';
+import { post } from './ledger.ts';
 
 export const MODIFY_SKILL = 'D09';
 export const FIX_SKILL = 'D10';
@@ -101,4 +102,22 @@ export function fixRejection(state: Pick<GameState, 'phase' | 'skills' | 'cashMi
   if (!breakdown) return 'no-fault';
   if (fixHolds(fixedTick, state.tick)) return 'already-fixed';
   return state.cashMinor < temporaryFixOf(breakdown).costMinor ? 'not-enough-money' : null;
+}
+
+/** Fit or remove the dishwasher rack at night. */
+export function changeDishwasherFitting(state: GameState, id: string | null): ModificationRejection | 'item-busy' | 'not-fitted' | null {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!state.skills.includes(MODIFY_SKILL)) return 'skill-locked';
+  if (state.dishwasher) return 'item-busy';
+  if (id === null) {
+    if (!state.fitted.dishwasher) return 'not-fitted';
+    state.fitted = unfit(state.fitted, 'dishwasher');
+    return null;
+  }
+  if (id !== 'double-rack') return 'wrong-station';
+  const reason = modificationRejection(state, state.fitted, 'dishwasher', id);
+  if (reason) return reason;
+  post(state, 'equipment', findModification(id)!.priceMinor, id);
+  state.fitted = fit(state.fitted, 'dishwasher', id);
+  return null;
 }

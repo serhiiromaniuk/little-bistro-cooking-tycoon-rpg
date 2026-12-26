@@ -169,17 +169,13 @@ describe('hidden skills', () => {
     expect(loads(state)).toBe(false);
   });
 
-  it('shows D09 from Day 8, and nobody can have it before its modifications exist', () => {
+  it('shows and teaches D09 from Day 8', () => {
     const state = atNight(7);
     expect(isShown(findSkill('D09')!, state)).toBe(false);
     expect(learn(state, 'D09')).toMatchObject({ accepted: false, reason: 'skill-locked' });
     state.day = 8;
     expect(isShown(findSkill('D09')!, state)).toBe(true);
-    const before = structuredClone(state);
-    expect(learn(state, 'D09')).toMatchObject({ accepted: false, reason: 'not-built-yet' });
-    expect(state).toEqual(before);
+    expect(learn(state, 'D09')).toMatchObject({ accepted: true });
     expect(loads(state)).toBe(true);
-    state.skills = ['D09'];
-    expect(loads(state)).toBe(false);
   });
 });

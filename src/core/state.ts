@@ -165,6 +165,7 @@ export interface GameState {
   wares: Wares;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
+  fitted: import('./modifications.ts').Fitted;
   batches: Batch[];
   /** Orders paid for that arrive after the next morning, the oldest first. */
   deliveries: Delivery[];
@@ -257,6 +258,7 @@ export function createGameState(seed: number): GameState {
     preps: [],
     wroteOff: false,
     dishwasher: null,
+    fitted: {},
     works: null,
     built: [],
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },

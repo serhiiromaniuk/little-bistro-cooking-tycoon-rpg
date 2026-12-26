@@ -111,3 +111,35 @@ describe('temporary fix (D10)', () => {
     expect(fixRejection({ ...state, cashMinor: 7_999 }, breakdown, null)).toBe('not-enough-money');
   });
 });
+
+describe('dishwasher fitting in play', () => {
+  it('charges, persists, changes the batch, blocks changes while running, and can be removed', async () => {
+    const { createGameState } = await import('../../src/core/state.ts');
+    const { dispatch } = await import('../../src/core/commands.ts');
+    const { createPauseController } = await import('../../src/core/pause.ts');
+    const { loadDishwasher, advanceDishwasher } = await import('../../src/core/wares.ts');
+    const { createSnapshot, readSnapshot } = await import('../../src/platform/snapshot.ts');
+    const state = createGameState(1);
+    Object.assign(state, { day: 8, phase: 'night', skills: ['D09', 'F05', 'F14'], items: ['dishwasher'], cashMinor: 100_000, ledger: { openingMinor: 100_000, entries: [] } });
+    const send = (id: string | null) => dispatch(state, createPauseController(), { type: 'FIT_DISHWASHER', id });
+    expect(send('double-rack').accepted).toBe(true);
+    expect(state.cashMinor).toBe(60_000);
+    expect(send('double-rack')).toMatchObject({ accepted: false, reason: 'already-fitted' });
+    expect(dispatch(state, createPauseController(), { type: 'SELL_ITEM', itemId: 'dishwasher' })).toMatchObject({ accepted: false, reason: 'item-busy' });
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+    state.wares.plate = { clean: 0, dirty: 6 }; state.wares.cup = { clean: 0, dirty: 2 };
+    expect(loadDishwasher(state)).toBe(true);
+    expect(state.dishwasher).toEqual({ plate: 6, cup: 2, remaining: 168 });
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+    expect(send(null)).toMatchObject({ accepted: false, reason: 'item-busy' });
+    for (let i = 0; i < 167; i++) advanceDishwasher(state);
+    expect(state.dishwasher?.remaining).toBe(1);
+    advanceDishwasher(state);
+    expect(state.wares.plate.clean + state.wares.cup.clean).toBe(8);
+    expect(send(null).accepted).toBe(true);
+    expect(send('double-rack').accepted).toBe(true);
+    expect(state.cashMinor).toBe(20_000);
+    const corrupt = createSnapshot(state, 1); corrupt.state.skills = ['F05', 'F14'];
+    expect(readSnapshot(corrupt).ok).toBe(false);
+  });
+});

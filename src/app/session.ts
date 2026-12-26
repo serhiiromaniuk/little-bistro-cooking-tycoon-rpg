@@ -516,7 +516,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
         if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL'
-          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT') {
+          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT' || command.type === 'FIT_DISHWASHER') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -704,6 +704,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     purchaseBasket: () => send({ type: 'BUY_STOCK', supplierId, lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
+    fitDishwasher: (id: string | null) => send({ type: 'FIT_DISHWASHER', id }),
     startProject: (projectId: string) => send({ type: 'START_PROJECT', projectId }),
     sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
     takeLoan: () => send({ type: 'TAKE_LOAN' }),
@@ -729,7 +730,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
       shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
-      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
+      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

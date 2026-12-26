@@ -34,9 +34,9 @@ function changeEquipment(state: GameState, owned: string[]): void {
 export const resalePrice = ({ priceMinor }: Item) => Math.floor(priceMinor / 2);
 
 /** Why this equipment cannot go just now; null when it can. */
-export function saleBlock({ items: owned, menu, dishwasher, preps }: Pick<GameState, 'items' | 'menu' | 'dishwasher' | 'preps'>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
+export function saleBlock({ items: owned, menu, dishwasher, preps, fitted }: Pick<GameState, 'items' | 'menu' | 'dishwasher' | 'preps'> & Partial<Pick<GameState, 'fitted'>>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
   if (!owned.includes(itemId)) return 'not-owned';
-  if ((itemId === 'dishwasher' && dishwasher) || (itemId === CONTAINERS_ID && preps.length)) return 'item-busy';
+  if ((itemId === 'dishwasher' && (dishwasher || fitted?.dishwasher)) || (itemId === CONTAINERS_ID && preps.length)) return 'item-busy';
   // A book takes its recipes with it, and the menu cannot be left empty.
   return menu.every(id => findDish(id)!.book === itemId) ? 'empty-menu' : null;
 }

@@ -35,7 +35,7 @@ import { cookDishes, workerLevel } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 59;
+export const SCHEMA_VERSION = 60;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -559,7 +559,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -615,6 +615,7 @@ function readState(value: unknown): GameState | null {
     wroteOff: value.wroteOff,
     wares,
     dishwasher: null,
+    fitted: {},
     works,
     built: [...built] as string[],
     tableWares,
@@ -727,10 +728,15 @@ function readState(value: unknown): GameState | null {
   const sold = value.soldItems;
   if (!Array.isArray(sold) || sold.some(id => !items.some(item => item.id === id)) || new Set(sold).size !== sold.length) return null;
   state.soldItems = [...sold];
+  if (typeof value.fitted !== 'object' || value.fitted === null || Array.isArray(value.fitted)) return null;
+  const fitting = value.fitted as Record<string, unknown>;
+  if (Object.keys(fitting).some(key => key !== 'dishwasher') || (fitting.dishwasher !== undefined &&
+    (fitting.dishwasher !== 'double-rack' || !state.skills.includes('D09') || !state.items.includes('dishwasher')))) return null;
+  state.fitted = fitting.dishwasher ? { dishwasher: 'double-rack' } : {};
   if (value.dishwasher !== null) {
     const batch = value.dishwasher;
-    if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, 6) || !isInteger(batch.cup, 0, 2)
-      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > 6 || !isInteger(batch.remaining, 1, 120)
+    if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, state.fitted.dishwasher ? 9 : 6) || !isInteger(batch.cup, 0, 2)
+      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > (state.fitted.dishwasher ? 9 : 6) || !isInteger(batch.remaining, 1, state.fitted.dishwasher ? 168 : 120)
       || !state.items.includes('dishwasher')) return null;
     state.dishwasher = { plate: batch.plate, cup: batch.cup, remaining: batch.remaining };
   }

@@ -1,3 +1,4 @@
+import { modifications } from '../content/modifications';
 import { money } from '../content/money';
 import { projects, type Project } from '../content/projects';
 import { cutByWorks, shiftOf, TICKS_PER_GAME_HOUR } from '../core/shift';
@@ -32,6 +33,17 @@ function Progress({ project, daysLeft }: { project: Project; daysLeft: number })
 /** The night's building works: what each project costs before it is bought, how far it is after. */
 export function BuildTab({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
   return <div className="night-panel"><h3>Будівництво</h3>
+    {data.skills.includes('D09') && data.items.includes('dishwasher') && (() => {
+      const rack = modifications.find(part => part.id === 'double-rack')!;
+      const fitted = data.fitted.dishwasher === rack.id;
+      return <section className="staff-card" aria-label="Посудомийка">
+        <p><strong>{rack.name}</strong> · {money(rack.priceMinor)}</p>
+        <p>{rack.gain.text} До 9 предметів замість 6. {rack.cost.text} 16,8 с замість 12 с.</p>
+        {data.dishwasher && <p>Дочекайтеся завершення миття.</p>}
+        {fitted ? <button disabled={data.pending || !!data.dishwasher} onClick={() => session.fitDishwasher(null)}>Зняти кошик</button>
+          : <button disabled={data.pending || !!data.dishwasher || cash < rack.priceMinor} onClick={() => session.fitDishwasher(rack.id)}>Встановити кошик</button>}
+      </section>;
+    })()}
     {projects.map(project => {
       const built = data.built.includes(project.id);
       const running = data.works?.projectId === project.id ? data.works : null;
