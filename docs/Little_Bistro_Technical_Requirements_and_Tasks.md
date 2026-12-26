@@ -1,13 +1,13 @@
 # Little Bistro — Technical Requirements & Tasks
 
 **v1.1 · 25.12.2026 · Implementation contract for coding agents**  
-Супутні: [GDD](Little_Bistro_GDD.md) · [Roadmap](Little_Bistro_Roadmap.md). GDD визначає поведінку гри; цей документ — як її реалізувати, перевірити й розбити на невеликі задачі. Числа — початкові engineering budgets та acceptance targets, не факти вже виконаного тестування.
+Related: [GDD](Little_Bistro_GDD.md) · [Roadmap](Little_Bistro_Roadmap.md). The GDD defines game behavior; this document explains how to implement it, test it, and split it into small tasks. Numbers are initial engineering budgets and acceptance targets, not results of completed tests.
 
-## Зміст
+## Contents
 
-- [1. Scope, пріоритети та заборонений overengineering](#1-scope-пріоритети-та-заборонений-overengineering)
-- [2. Стек та вибір рендерера](#2-стек-та-вибір-рендерера)
-- [3. Архітектура й мінімальні контракти](#3-архітектура-й-мінімальні-контракти)
+- [1. Scope, priorities and prohibited overengineering](#1-scope-priorities-and-prohibited-overengineering)
+- [2. Stack and renderer choice](#2-stack-and-renderer-choice)
+- [3. Architecture and minimal contracts](#3-architecture-and-minimal-contracts)
 - [4. Lifecycle, pause/resume і збереження (P0)](#4-lifecycle-pauseresume-і-збереження-p0)
 - [5. Mobile shell, rendering, audio, offline](#5-mobile-shell-rendering-audio-offline)
 - [6. Performance, energy & thermal: вимірювані вимоги](#6-performance-energy--thermal-вимірювані-вимоги)
@@ -18,44 +18,44 @@
 - [11. Sources / verification notes](#11-sources--verification-notes)
 - [12. Final decision register / limitations](#12-final-decision-register--limitations)
 
-## 1. Scope, пріоритети та заборонений overengineering
+## 1. Scope, priorities and prohibited overengineering
 
-- Mobile-first, landscape, single-player, 2D isometric, статичний frontend. Цільові пристрої: **iPhone 14 Plus (Safari), Pixel 10 Pro (Chrome)**; конкретні OS/browser versions записуються при запуску тестів. PWA optional, браузерний запуск обов'язковий. Desktop — розробка/допоміжне керування мишею, не окремий дизайн.
-- 100% game logic on client, IndexedDB, offline після першого повного завантаження. No backend, accounts, cloud save, multiplayer, monetization, analytics, third-party runtime APIs/CDN, server simulation, background jobs.
-- Найважливіше: stable save/resume, touch accuracy, smooth frame pacing, низьке енергоспоживання, без відчутного перегріву протягом зміни. Нуль нагріву фізично не можна гарантувати; критерій визначено у §6. Якщо 60 FPS та певний ефект не проходять gate, пріоритет — стабільні 30 FPS/нижчі витрати, а не красивий benchmark.
-- Без мікросервісів, DI container, generic ECS, Redux middleware orchestration, окремого domain framework, складних event sourcing/CQRS, worker pool, складної фізики, navmesh, runtime shader pipeline, власного рушія без доказу потреби. Без окремого security workstream; перевірка формату сейву, коректність даних і HTTPS для можливостей PWA — вимоги стабільності, не enterprise security.
-- Код і конфігурація англійською, UI українською. Один репозиторій, один build, один активний game instance. Мінімум бібліотек; не додавати залежність, якщо коротка звичайна функція достатня.
+- Mobile-first, landscape, single-player, 2D isometric, static frontend. Target devices: **iPhone 14 Plus (Safari), Pixel 10 Pro (Chrome)**; record OS and browser versions when testing. PWA is optional, browser play is required. Desktop supports development and mouse control, not a separate design.
+- All game logic runs on the client, with IndexedDB and offline play after the first complete load. No backend, accounts, cloud save, multiplayer, monetization, analytics, third-party runtime APIs/CDN, server simulation, or background jobs.
+- Priorities: stable save/resume, touch accuracy, smooth frame pacing, low energy use, and no noticeable overheating during a shift. Zero heating cannot physically be guaranteed; §6 defines the criterion. If 60 FPS and an effect fail the gate, prefer stable 30 FPS and lower costs to a beautiful benchmark.
+- No microservices, DI container, generic ECS, Redux middleware orchestration, separate domain framework, complex event sourcing/CQRS, worker pool, complex physics, navmesh, runtime shader pipeline, or custom engine without demonstrated need. No separate security workstream; save format validation, data correctness and HTTPS for PWA capabilities are stability requirements, not enterprise security.
+- Code and configuration are in English; UI is in Ukrainian. One repository, one build, one active game instance. Keep libraries to a minimum; do not add a dependency when a short ordinary function suffices.
 
-## 2. Стек та вибір рендерера
+## 2. Stack and renderer choice
 
-| Компонент | Baseline | Рішення |
+| Component | Baseline | Decision |
 |---|---|---|
-| Runtime | TypeScript strict + ES modules + Vite | SPA, static deploy, lockfile, Node LTS сумісний із обраним Vite |
+| Runtime | TypeScript strict + ES modules + Vite | SPA, static deploy, lockfile, Node LTS compatible with the chosen Vite |
 | Scene | Phaser 4.3.0 (candidate) | Released 10.12.2026; 2D-only, explicit renderer after R0 |
-| Alternate | Phaser 3.90.0 або Canvas 2D | Тільки при відтворюваній проблемі; не підтримувати два рушії |
-| UI | React + CSS | DOM overlays / strategic panels; не використовувати React для кожного спрайта |
-| State | Pure TS state + simple store/subscriptions | `useSyncExternalStore` або малий Zustand adapter тільки за потреби; не два джерела правди |
-| Save | IndexedDB через Dexie | Два snapshots в одній DB, atomic transaction, migrations; без хмарного sync |
-| Audio | Phaser audio / Web Audio | Один audio owner, не два контексти; gesture unlock |
-| Offline | Manifest + service worker | Мінімальний precache build assets; можна Workbox/Vite plugin лише якщо спрощує update flow |
-| Testing | Vitest, Playwright | Core unit/integration, браузерний E2E, реальні hardware checks |
-| Deploy | Статичний HTTPS hosting | GitHub Pages / Cloudflare Pages як приклади; провайдер поки не фіксується |
+| Alternate | Phaser 3.90.0 or Canvas 2D | Only for a reproducible problem; do not support two engines |
+| UI | React + CSS | DOM overlays / strategic panels; do not use React for every sprite |
+| State | Pure TS state + simple store/subscriptions | `useSyncExternalStore` or a small Zustand adapter only if needed; no two sources of truth |
+| Save | IndexedDB via Dexie | Two snapshots in one DB, atomic transaction, migrations; no cloud sync |
+| Audio | Phaser audio / Web Audio | One audio owner, not two contexts; gesture unlock |
+| Offline | Manifest + service worker | Minimal precache of build assets; Workbox/Vite plugin only if it simplifies update flow |
+| Testing | Vitest, Playwright | Core unit/integration, browser E2E, real hardware checks |
+| Deploy | Static HTTPS hosting | GitHub Pages / Cloudflare Pages as examples; provider not yet fixed |
 
-Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в AUTO за невдалого створення WebGL [S01–S03].
+Phaser 4.3 has a new WebGL renderer, agent skills and a Canvas fallback in AUTO if WebGL creation fails [S01–S03].
 
-- **Порівняння.** Не припускати, що v4 або Canvas автоматично економніші. У R0 порівняти WebGL і Canvas однаковим fixture; pin перевірену версію.
-- **Сумісність.** Не використовувати v4-only shaders, lighting, 3D чи filters, щоб залишити 2D fallback простим.
-- **Вибір.** Зафіксувати renderer mode після фізичних вимірів; в build залишити підтриманий варіант fallback лише якщо він справді проходить функціональні тести.
-- **Залежності** версіонувати lockfile.
-- **Sizing.** Не копіювати налаштування `resolution` із Phaser 3 у Phaser 4: у v4 інша модель sizing [S04].
-- **Документація.** Агенти читають документацію pinned версії; optional vendor skills у package `node_modules/phaser/skills`, не встановлювати необмежений набір зовнішніх агентних правил.
+- **Comparison.** Do not assume v4 or Canvas is automatically more efficient. Compare WebGL and Canvas with the same fixture in R0; pin the tested version.
+- **Compatibility.** Avoid v4-only shaders, lighting, 3D and filters to keep a 2D fallback simple.
+- **Choice.** Fix the renderer mode after physical measurements; keep a supported fallback in the build only if it actually passes functional tests.
+- **Dependencies.** Version them in the lockfile.
+- **Sizing.** Do not copy `resolution` settings from Phaser 3 into Phaser 4: v4 has a different sizing model [S04].
+- **Documentation.** Agents read the pinned version's documentation; optional vendor skills are in `node_modules/phaser/skills`. Do not install an unlimited set of external agent rules.
 
-## 3. Архітектура й мінімальні контракти
+## 3. Architecture and minimal contracts
 
-### 3.1 Структура репозиторію (орієнтир)
+### 3.1 Repository structure (guide)
 
 ```text
-/docs/                         # три базові документи, рішення/зміни
+/docs/                         # three base documents, decisions/changes
 /src/
   core/                        # pure TS: state, tick, commands, rules
     state.ts, clock.ts, commands.ts, rng.ts
@@ -72,16 +72,16 @@ Phaser 4.3 має новий WebGL renderer, agent skills і Canvas fallback в 
 /scripts/                      # content validation, headless simulation (when useful)
 ```
 
-Це карта відповідальності, не вимога створити всі файли в R0.
+This is a map of responsibilities, not a requirement to create every file in R0.
 
-- **Ізоляція core.** Геймплейний core не імпортує Phaser, React, DOM, IndexedDB або `Date.now()`.
-- **Власник state.** Єдиний власник state — core; UI і scene лише читають/надсилають команди.
-- **Оновлення.** Функція `step` може змінювати внутрішній state у контрольованому місці (не deep clone кожного тіка); UI отримує компактні immutable view snapshots за зміною.
-- **Події.** Відсутня потреба в event bus бібліотеці — список подій поточного тіка/команди для UI, audio, save.
-- **Заборонено у state.** Не зберігати в state Phaser objects, функції, Promise, DOM references або timers.
+- **Core isolation.** The gameplay core does not import Phaser, React, DOM, IndexedDB or `Date.now()`.
+- **State owner.** The core is the sole owner of state; UI and scene only read it and send commands.
+- **Updates.** `step` may mutate internal state in a controlled place (no deep clone on every tick); the UI receives compact immutable view snapshots on change.
+- **Events.** No event bus library is needed: provide a list of events from the current tick or command for UI, audio and save.
+- **Forbidden in state.** Do not store Phaser objects, functions, promises, DOM references or timers in state.
 
 ```ts
-// Contract sketch, не вимога копіювати дослівно
+// Contract sketch, not a requirement to copy verbatim
 interface GameState {
   schemaVersion: number;
   contentVersion: number;
@@ -110,22 +110,22 @@ interface TickResult { events: DomainEvent[]; changed: boolean; }
 // dispatch(state, command): validate, apply atomically, return events/result
 ```
 
-`RestaurantState` має stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere, reputation.
+`RestaurantState` has a stable restaurantId, slot/layout, station states, table states, construction, open hours, atmosphere and reputation.
 
-- **Один ресторан.** У 1.0 один restaurant, не `Restaurant[]` або generic multi-tenant модель без потреби. Ізоляція домену достатня для 2.0.
-- **Каса.** Не дублювати загальну касу в різних store.
+- **One restaurant.** In 1.0 there is one restaurant, not `Restaurant[]` or an unnecessary generic multi-tenant model. Domain isolation suffices for 2.0.
+- **Cash.** Do not duplicate the shared cash balance across stores.
 - `TaskState`: id, actorId, targetId, taskType, stage (walking/working/done/cancelled), mode (manual/passive), progress, startedTick, duration, path/segment, resource reservations.
 - `StationState`: occupancy/reservation, process type, readiness/burn tick, output items.
-- `OrderState`: guestId, dishId, price snapshot; стан замовлення виводиться з фази гостя та наявної їжі (§3.3 «T13 orders»), оплачене замовлення видаляється.
-- **Inventory batches**: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay; `expiresDay` починає діяти з T25 (0.2). Резерв не зберігається, а виводиться з розпочатої роботи та непокритих замовлень (§3.3 «T14 stock», «Shared ingredients»).
-- **Мутації.** Ресурси віднімаються/резервуються тільки в core.
+- `OrderState`: guestId, dishId, price snapshot; order state is derived from the guest phase and available food (§3.3 «T13 orders»); a paid order is removed.
+- **Inventory batches**: stable ID, ingredientId, count in integer units, unitCostMinor, expiresDay; `expiresDay` takes effect in T25 (0.2). Reservations are derived from started work and uncovered orders, not stored (§3.3 «T14 stock», «Shared ingredients»).
+- **Mutations.** Resources are deducted or reserved only in the core.
 
-Дії — прості typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_PROGRESS`, `SET_PASSIVE`, `CANCEL_TASK`, `PLACE_ORDER`, `SERVE_ORDER`, `PAY_ORDER`, `BUY_ITEM`, `ALLOCATE_SKILL`, `NEXT_PHASE` тощо).
+Actions are simple typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_PROGRESS`, `SET_PASSIVE`, `CANCEL_TASK`, `PLACE_ORDER`, `SERVE_ORDER`, `PAY_ORDER`, `BUY_ITEM`, `ALLOCATE_SKILL`, `NEXT_PHASE` and so on).
 
-- **Дублікати.** Ідентичні тапи на один ресурс у межах тіка не можуть створити дві задачі/дві оплати.
-- **Валідація** current phase, actor, target, prerequisites, funds, reservation.
-- **Відхилення.** Відхилена команда не змінює state й повертає конкретну причину.
-- **RNG** seed зберігається; random choice тільки в core, renderer/audio можуть мати окремий декоративний RNG, який не впливає на результат.
+- **Duplicates.** Identical taps on one resource within a tick cannot create two tasks or payments.
+- **Validation.** Check current phase, actor, target, prerequisites, funds and reservation.
+- **Rejection.** A rejected command does not change state and returns a specific reason.
+- **RNG.** Persist the seed; random choices happen only in the core. Renderer/audio may have a separate decorative RNG that does not affect the outcome.
 - **RNG contract.** Mulberry32 uses an unsigned 32-bit integer seed and state (0 through 4294967295 inclusive); zero is valid. Each raw draw adds `0x6D2B79F5` modulo 2³² and applies the Mulberry32 integer mixing operations. Bounded draws return an integer in `[0, bound)`, with integer bounds 1 through 2³² inclusive; rejection sampling avoids modulo bias. Invalid seeds or bounds throw, and an invalid bound does not advance state. Persist `rngState` for replay and restore.
 
 ### 3.2 Tick та час
