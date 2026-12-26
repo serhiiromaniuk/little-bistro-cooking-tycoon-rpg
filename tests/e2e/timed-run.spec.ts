@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, test, playMorning } from './fixtures';
+import { continueFrom, savedSlots, expect, setHidden, test, playMorning } from './fixtures';
 
 async function choose(page: Page, names: string[]) {
   for (const name of names) {
@@ -52,9 +52,17 @@ test('a short run started by taps ends with a report to export and copy', async 
   await expect(page.getByRole('button', { name: 'Стрес · 20' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('hiding the page marks the run as interrupted and leaves the gap out', async ({ page }) => {
+test('an interrupted run leaves the gap out and both save slots intact', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await playMorning(page);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(40);
+  await page.getByRole('button', { name: 'Назад' }).tap();
+  await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
+  const saved = await savedSlots(page);
+
   await page.goto('/?renderer=canvas&run=0.1');
   await playMorning(page);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeLessThan(saved.primary!.state.tick);
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(10);
   await setHidden(page, true);
   await page.waitForTimeout(1500);
@@ -72,4 +80,10 @@ test('hiding the page marks the run as interrupted and leaves the gap out', asyn
   expect(data).toMatchObject({ runMs: 6000, interrupted: true, hiddenCount: 1 });
   expect(data.hiddenMs).toBeGreaterThanOrEqual(1500);
   expect(data.total.frameMaxMs).toBeLessThan(1400);
+  expect(await savedSlots(page)).toEqual(saved);
+
+  await page.goto('/?renderer=canvas');
+  await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
+  expect(await savedSlots(page)).toEqual(saved);
+  await continueFrom(page, saved.primary!.state.tick);
 });

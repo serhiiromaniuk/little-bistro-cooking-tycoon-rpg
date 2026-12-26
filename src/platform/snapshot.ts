@@ -11,9 +11,9 @@ import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, ty
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { suppliers } from '../content/suppliers.ts';
-import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, coveredPortions, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, prepDays, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, prepDays, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
 import { hasHappened } from '../core/skills.ts';
-import { SUBSTITUTES_SKILL } from '../core/substitutes.ts';
+import { SUBSTITUTES_SKILL, takeRecipe, unitsOf, type Units } from '../core/substitutes.ts';
 import { substitutes } from '../content/substitutes.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
@@ -554,12 +554,15 @@ function readPreps(value: unknown, day: number): Prep[] | null {
 }
 
 /** A dish begun by a task and not yet taken: its prepared portion or its ingredients are still there. */
-function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Batch[], preps: Prep[], substitute: boolean): boolean {
+function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units, preps: Prep[], substitute: boolean): boolean {
   if (!task?.dishId || task.stage !== 'working' || carrying) return true;
   const dish = findDish(task.dishId)!;
   if (task.operationId !== CHOP_ID && dish.steps[0] === 'chop') return preps.some(prep => prep.dishId === dish.id);
   const portions = 'portions' in task ? task.portions ?? 1 : 1;
-  return coveredPortions(batches, [dish.ingredients], portions, substitute) === portions;
+  for (let i = 0; i < portions; i++) {
+    if (!takeRecipe(free, dish.ingredients, substitute)) return false;
+  }
+  return true;
 }
 
 /** Returns a new GameState built from valid data, or null. */
@@ -599,7 +602,9 @@ function readState(value: unknown): GameState | null {
   // A first step takes the ingredients only when it finishes, so they must still be there.
   // The assistant reserves nothing and looks again on every tick.
   const substitute = Array.isArray(value.skills) && value.skills.includes(SUBSTITUTES_SKILL);
-  if (![...heroes, ...staff.filter(({ id }) => id !== 'assistant-1')].every(holder => canFinish(holder, batches, preps, substitute))) return null;
+  // All cooks draw on the same stock, in workInProgress order, including substitutes.
+  const free = unitsOf(batches);
+  if (![...heroes, ...staff.filter(({ id }) => id !== 'assistant-1')].every(holder => canFinish(holder, free, preps, substitute))) return null;
   const state: GameState = {
     seed,
     rngState,

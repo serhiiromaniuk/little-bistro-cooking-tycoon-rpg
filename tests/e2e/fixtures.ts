@@ -59,6 +59,22 @@ export async function playMorning(page: Page) {
   await skipComic(page);
 }
 
+/** From the title: loads the save, proves it stays at `expected` until resumed, then resumes. */
+export async function continueFrom(page: Page, expected: number) {
+  const resume = page.getByRole('button', { name: 'Продовжити', exact: true });
+  const tick = () => page.evaluate(() => window.__bistro?.session?.().tick);
+  await resume.tap();
+  await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
+  // The dialog is up before the game has loaded and can report its tick.
+  await expect.poll(tick).toBe(expected);
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.__bistro!.session!())).toEqual({ tick: expected, phase: 'morning', paused: true, reasons: ['restored'] });
+  await resume.tap();
+  await expect.poll(tick).toBeGreaterThan(expected);
+  // Far fewer ticks than the time spent away would hold.
+  expect(await tick()).toBeLessThan(expected + 20);
+}
+
 /** From the title of a saved game: starts over, confirming as a player does. */
 export async function startNewGame(page: Page) {
   await page.getByRole('button', { name: 'Нова гра' }).tap();

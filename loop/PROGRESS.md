@@ -48,21 +48,17 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T26 Guest management tools, shifts, staff learning and priorities
 - [x] T27 Fixed-slot renovation and construction
 - [x] T36 District events, weather, suppliers, breakdowns
-- [ ] T29 Full seed graph except J01 (TR §3.3, GDD §8)
-  - [x] [worker] (free) Give Міра D08 «Районний радар» (D02+D06).
-  - [x] [worker] (free) Check R4 balance across low, medium and high demand (Roadmap §7).
-  - [x] [worker] Complete Міра’s guest tools (GDD §§7–9).
-  - [x] [worker] Give Лев F08 «Акуратні заготовки» (F07).
-  - [x] [worker] Show F06 «З нічого — вечеря» as a locked preview on the skill map.
-  - [x] [worker] Wire F06 «З нічого — вечеря» (F05), TR §3.3 «T29 substitutes».
-  - [x] [worker] Wire D09 «А якщо прикрутити ось це?» for the dishwasher rack (TR §3.3 «T29 modifications»).
-  - [x] [worker] Finish D09 fittings for both burners, cutting board, counter and sink (TR §3.3 «T29 modifications»).
-  - [x] [worker] Wire D10 «Це не баг, це особливість» (D09) in src/core/repair.ts, breakdowns.ts, heat.ts and RepairPanel.
-  - [x] [worker] Finish the map with J02 «Сімейна справа» and paid respec (GDD §8, TR §3.3 «T29 respec»).
+- [x] T29 Full seed graph except J01, hidden perks, joint node J02, respec
 
 ## R5 + R6: depth and release
 
 - [ ] T34 Content expansion, family lab, 15h shifts
+  - [ ] [worker] (free) Make the skill map searchable by Ukrainian name and let a tap on a prerequisite or successor center it and open details. Show the missing route to a selected skill, including both branches of joint nodes, without revealing hidden nodes. Files: src/ui/SkillTab.tsx, SkillTab.css. Done when: tests/e2e/skills.spec.ts finds J02, follows each route and returns at 667×320 with insets, zoom and no page scroll (Q28).
+  - [ ] [simple] (free) Write the family lab's tasting combinations in src/content/variants.ts (GDD §5). Give salad, soup, toast and pancakes each two one-product swaps using existing ingredients, at least one good and one failed per base. List the result, Ukrainian tasting note, tags and quality for each. Keep the base steps and ware. Done when: tests/unit/variants.test.ts checks unique pairs, known products, valid resulting recipes and both outcomes per base.
+  - [ ] [worker] Open the night lab with J01 (F06+D02, 1 SP each, GDD §§5,8). Let Лев try a swap on a known dish and Міра name a success. Quote actual FIFO cost, quality, tags and stations. Spend stock once, book waste, keep the latest result across reload, guard respec. Files: src/core/lab.ts, state.ts, commands.ts, respec.ts, src/content/skills.ts, scripts/validate-content.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/NightScreen.tsx and LabTab.tsx. Done when: unit tests cover both outcomes, duplicate taps, insufficient stock, invalid names, refund and reload (Q30).
+  - [ ] [worker] Put the family book into service. Resolve saved variations per game by stable ID, including after selling the base book. Wire menu, prices, demand, stock, prep, staff lessons, mastery, tickets, reports, art and snapshot validation. Let Міра export the book locally. Files: src/core, src/platform/snapshot.ts, src/app/session.ts, src/ui, src/scene. Done when: unit tests cover independent saves and stock accounting, and tests/e2e/lab.spec.ts tries a failure and a success, reloads, sells a named dish and exports it (Q30).
+  - [ ] [worker] Extend the night schedule to 22:00 and midnight with trained kitchen coverage (GDD §3). Explain missing dishes, show the effective length after staffing or menu changes and keep construction, radar and the closing clock consistent. Files: src/core/shift.ts, guests.ts, clock.ts, src/ui/ShiftTab.tsx, works.tsx, src/platform/snapshot.ts. Done when: unit tests cover coverage, fallback and 18,000 ticks, and tests/e2e/shiftLength.spec.ts plays a midnight shift through reload, wages and report, then closes early on another day (Q29).
+  - [ ] [worker] Bring in the freelancer and a returning regular from Day 8 (GDD §6). Give the freelancer a taste for drinks and a longer stay. Let Міра recognize a regular and offer their last favorite when affordable and available, with a fallback and loyalty based on service. Files: src/content/guests.ts, src/core/guests.ts, book.ts, orders.ts, src/platform/snapshot.ts, guest art and book UI. Done when: seeded unit tests verify repeat visits, fallback and forecast, and a browser test follows a regular across two days and a reload.
 - [ ] T35 Release candidate checks
 
 ## Owner decisions
@@ -89,7 +85,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All T29 slices are ticked; a planner decides on the ticket. 27 nodes are built, J01 waits for T34's lab.
-- A skill that guards saved data needs a hold in `src/core/respec.ts`, or the refunded game will not load.
-- `staff.spec.ts` changed for the new confirmation; the whole browser suite was not run.
-- Phone checks and sound remain postponed.
+- R4 is built. T29 contracts moved to Built_Contracts.md. J01 starts with the family lab.
+- Start T34 with map navigation and tasting data. GDD §§3, 5 now specify long shifts and trials.
+- After these slices, finish R5 with original story and art, distinct builds and seeded 100-day checks (Roadmap §8).
+- Renderer provisional. Phone checks and sound remain postponed.

@@ -152,6 +152,25 @@ describe('work in progress', () => {
     expect(reservedIngredients(state)).toEqual(['bread', 'mozzarella', 'eggs', 'butter']);
   });
 
+  it('rejects a save where two cooks at different stations claim the same last fat', () => {
+    const state = service(['salad', 'pancakes'], [
+      batch('tomato', 1), batch('cucumber', 1), batch('flour', 1), batch('eggs', 1),
+      batch('milk', 1), batch('butter', 1), batch('oil', 1),
+    ]);
+    state.skills.push('F07', 'F09', 'F10');
+    state.wroteOff = true;
+    state.items = ['breakfast-book'];
+    state.training.taught = ['pancakes'];
+    state.phase = 'night';
+    send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
+    state.phase = 'service';
+    send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    until(state, () => hero(state).task?.stage === 'working' && state.staff[0]!.task?.stage === 'working');
+    reload(state);
+    state.batches.find(b => b.ingredientId === 'butter')!.count = 0;
+    expect(loads(state)).toBe(false);
+  });
+
   it('has the assistant cut from originals only', () => {
     const state = service([], [batch('tomato', 3), batch('cucumber', 3), batch('butter', 3)]);
     Object.assign(state, { items: ['containers'], menu: ['salad'] });

@@ -1,11 +1,10 @@
-// The real IndexedDB of each browser across reloads, leaving and timed runs (TR §4.2, Q11/Q12).
+// The real IndexedDB of each browser across reloads and leaving (TR §4.2, Q11/Q12).
 import type { Page } from '@playwright/test';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot } from '../../src/platform/snapshot';
-import { expect, savedSlots, test, playMorning } from './fixtures';
+import { continueFrom, expect, savedSlots, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
-const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const pauseDialog = (page: Page) => page.getByRole('dialog', { name: 'Пауза' });
 
@@ -28,20 +27,6 @@ async function betweenAutosaves(page: Page, act: 'pause' | 'block-writes') {
     return now;
   }, act);
   return at.jsonValue() as Promise<number>;
-}
-
-/** From the title: loads the save, proves it stays at `expected` until resumed, then resumes. */
-async function continueFrom(page: Page, expected: number) {
-  await button(page, 'Продовжити').tap();
-  await expect(pauseDialog(page)).toBeVisible();
-  // The dialog is up before the game has loaded and can report its tick.
-  await expect.poll(() => tick(page)).toBe(expected);
-  await page.waitForTimeout(700);
-  expect(await session(page)).toEqual({ tick: expected, phase: 'morning', paused: true, reasons: ['restored'] });
-  await button(page, 'Продовжити').tap();
-  await expect.poll(() => tick(page)).toBeGreaterThan(expected);
-  // Far fewer ticks than the time spent away would hold.
-  expect(await tick(page)).toBeLessThan(expected + 20);
 }
 
 test('the paused first frame places heroes by ID even when the save lists hero-2 first', async ({ page }) => {
@@ -163,24 +148,4 @@ test('a damaged primary recovers from the backup, and the next save repairs it',
   const repaired = await savedSlots(page);
   expect(repaired.primary!.saveRevision).toBe(backup!.saveRevision + 1);
   expect(repaired.backup).toEqual(backup);
-});
-
-test('a finished timed run leaves both slots untouched', async ({ page }) => {
-  await newGame(page);
-  await betweenAutosaves(page, 'pause');
-  await button(page, 'Назад').tap();
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  const saved = await savedSlots(page);
-
-  await page.goto('/?renderer=canvas&run=0.1');
-  await playMorning(page);
-  // A new game, not the saved one, which is already past this.
-  await expect.poll(() => tick(page)).toBeLessThan(saved.primary!.state.tick);
-  await expect(page.getByRole('heading', { name: 'Результат запису' })).toBeVisible({ timeout: 30_000 });
-  expect(await savedSlots(page)).toEqual(saved);
-
-  await page.goto('/?renderer=canvas');
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  expect(await savedSlots(page)).toEqual(saved);
-  await continueFrom(page, saved.primary!.state.tick);
 });
