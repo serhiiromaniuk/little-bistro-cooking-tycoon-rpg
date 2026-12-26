@@ -1,0 +1,80 @@
+/// <reference types="node" />
+// The R5 check (Roadmap §8): the three builds over 100 days. Minutes long, so it runs only by `npm run test:sim`.
+import { describe, expect, it, vi } from 'vitest';
+import type * as clock from '../../src/core/clock';
+import { guestTypes } from '../../src/content/guests';
+import { variants } from '../../src/content/variants';
+import { authorRun, familyRun, simulate, staffedRun, type Strategy } from './simulation';
+
+/** The core step budget of TR §6.1, in ms. Here it is measured on a desktop, so it says nothing of a phone. */
+const STEP_BUDGET_MS = 3;
+const LATE_FROM_DAY = 71;
+const SEEDS = [7, 19, 31];
+
+const stepMs = vi.hoisted((): number[] => []);
+vi.mock('../../src/core/clock', async importOriginal => {
+  const core = await importOriginal<typeof clock>();
+  const step: typeof core.step = (state, pause, events) => {
+    if (state.day < LATE_FROM_DAY) return core.step(state, pause, events);
+    const start = performance.now();
+    const moved = core.step(state, pause, events);
+    stepMs.push(performance.now() - start);
+    return moved;
+  };
+  return { ...core, step };
+});
+
+/** The author with the breakfast book too, so that all four family dishes can be found. */
+const wholeBook: Strategy = {
+  ...authorRun, items: ['breakfast-book', ...authorRun.items],
+  familyNames: { ...authorRun.familyNames, 'pancakes-milk-cream': 'Вершкові млинці' },
+};
+
+const builds = [
+  ...[familyRun, staffedRun, authorRun].flatMap(strategy => SEEDS.map(seed => ({ name: strategy.name, strategy, seed }))),
+  { name: 'author, whole book', strategy: wholeBook, seed: SEEDS[0]! },
+];
+
+describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
+  it.each(builds)('$name, seed $seed', ({ strategy, seed }) => {
+    stepMs.length = 0;
+    const author = !!strategy.familyNames;
+    const { row, state, log, daily, longDays, restoredAt } = simulate(seed, 100, strategy, author ? { restoreDay: 80 } : {});
+    stepMs.sort((a, b) => a - b);
+    const at = (share: number) => +stepMs[Math.floor((stepMs.length - 1) * share)]!.toFixed(3);
+    const late = daily.slice(LATE_FROM_DAY - 1);
+    const saveKB = (days: typeof daily) => Math.round(Math.max(...days.map(day => day.saveBytes)) / 1024);
+    /** Long days on which Остап took every order before Лев could. */
+    const levIdleDays = longDays.filter(day => !day.levServed).length;
+    const came = guestTypes.filter(({ id }) => state.book.totals[id]).map(({ id }) => id);
+    console.log(JSON.stringify({
+      ...row, lossDays: daily.filter(day => day.resultMinor < 0).length,
+      lateResultPerDay: Math.round(late.reduce((sum, day) => sum + day.resultMinor, 0) / late.length / 100),
+      saveKB: [saveKB(daily.slice(30, 60)), saveKB(late)], stepMs: { steps: stepMs.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) },
+      levIdleDays, skills: state.skills.length, items: state.items.length, guestTypes: came.length, familyDishes: state.lab.book.length,
+    }));
+
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
+    expect([row.loans, row.supplies]).toEqual([0, 0]);
+    expect(late.reduce((sum, day) => sum + day.resultMinor, 0)).toBeGreaterThan(0);
+    // The history, the book and the ledger are all trimmed, so a late save is no larger than a middle one.
+    expect(saveKB(late)).toBeLessThanOrEqual(saveKB(daily.slice(30, 60)) * 1.1);
+    expect(at(0.95)).toBeLessThanOrEqual(STEP_BUDGET_MS);
+    expect(came).toHaveLength(guestTypes.length);
+    if (strategy.shiftHours) {
+      expect(state.shiftHours).toBe(15);
+      expect(longDays.length).toBeGreaterThanOrEqual(80);
+      for (const day of longDays) expect(Math.min(day.cookServed, day.paidAfterStop)).toBeGreaterThan(0);
+      // A quiet day may leave Лев nothing to cook; many of them would be a kitchen that stopped him.
+      expect(levIdleDays).toBeLessThanOrEqual(longDays.length / 10);
+    }
+    if (author) {
+      expect(restoredAt).toBeGreaterThan(0);
+      const names = Object.keys(strategy.familyNames!);
+      expect(state.lab.book.map(entry => entry.variantId).sort()).toEqual(names.sort());
+      for (const id of names) expect(log.some(event => event.type === 'FOOD_SERVED' && event.dishId === id)).toBe(true);
+    }
+    if (strategy === wholeBook) expect(state.lab.book).toHaveLength(variants.filter(({ quality }) => quality === 'good').length);
+  }, 600_000);
+});

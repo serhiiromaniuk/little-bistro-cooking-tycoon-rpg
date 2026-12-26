@@ -59,7 +59,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Draw a short original comic for naming the first family dish.
   - [x] [worker] Make the staffed build pay for its longer day (Roadmap §8).
   - [x] [worker] Play an author’s kitchen from a new game (Roadmap §8, GDD §5).
-  - [ ] [worker] Verify R5 against Roadmap §8 and TR §§6,8. Files: tests/unit/simulation.ts, scripts/validate-content.ts, GDD §15. Run 100 days on different seeds for the family, staffed and author builds using the existing audits. Check recipe, guest, item and skill IDs and reachability, including the lab. Compare late-game step time and production payload against §6.1 and the previous plan on this machine. Done when: the three builds stay viable and bounded, and a short note gives seeds, outcomes and any regressions. Keep the long runs out of the routine check.
+  - [x] [worker] Verify R5 against Roadmap §8 and TR §§6,8.
 - [ ] T35 Release candidate checks
 
 ## Owner decisions
@@ -86,10 +86,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `authorRun` in `tests/unit/simulation.ts` found no core bug; `restoreDay` swaps any run onto its own save mid-service, and every run now audits mastery and the history's results.
-- It earns J01 by night 2 on seeds 1–12, very early for a 0.3+ node: weigh that in balancing.
+- R5 verification is in GDD §15 «T34, перевірка R5»; `npm run test:sim` repeats the 100-day runs (≈6 min) and `validate:content` now checks reachability.
+- Balance to weigh: on long days Остап takes orders before Лев can (Лев serves about a fifth, none on one day of seed 19), against «both heroes needed».
+- The hired team earns only 2–8% more than the family over 100 days; the author build earns J01 by night 2 on seeds 1–12, very early for a 0.3+ node.
 - At 115% students can afford only tea, which is about two thirds of the author's servings.
-- On 15 h days Лев cooked only 2–8 dishes against Остап's 11–38: weigh that against «both heroes needed».
 - The `first-dish` strip plays on the first name in the family book; a fixture that names a dish must mark it learned or close it (schema 69).
 - The `late-shift` card names Остап in its text: change it if another cook is ever added.
 - On the night screen only `late-shift` scrolls its card into view; other cards can sit above the fold after scrolling.

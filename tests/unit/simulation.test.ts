@@ -55,7 +55,7 @@ describe('long-running player simulations', () => {
   }, 60_000);
 
   it('counts payback only from the morning after the purchase', () => {
-    const daily = (results: number[]) => results.map(resultMinor => ({ resultMinor, wasteMinor: 0, lost: 0 }));
+    const daily = (results: number[]) => results.map(resultMinor => ({ resultMinor, wasteMinor: 0, lost: 0, saveBytes: 0 }));
     const baseline = { daily: daily([0, 0, 10_000, 10_000, 10_000]) };
     const run = { daily: daily([100_000, 100_000, 20_000, 20_000, 20_000]), purchaseDays: { 'italian-book': 2 } };
     expect(paybackDay(baseline, run, 'italian-book')).toBe(5);

@@ -18,7 +18,8 @@ npm run preview                            # переглянути зібран
 npm run preview:phone                      # harness для телефона в локальній мережі
 npm run typecheck                          # перевірка типів
 npm test                                   # unit-тести (Vitest), без watch
-npm run validate:content                   # перевірка контенту (розкладка ресторану)
+npm run validate:content                   # перевірка контенту: розкладка, ID, досяжність
+npm run test:sim                           # 100-денні прогони ботів, кілька хвилин, не входить у check
 npm run check                              # typecheck + test + validate:content + build
 npm run test:e2e                           # Playwright: Chromium і WebKit, touch, 844x390
 ```

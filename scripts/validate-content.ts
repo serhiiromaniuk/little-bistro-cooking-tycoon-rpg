@@ -6,14 +6,16 @@ import { reviewTexts } from '../src/content/reviews.ts';
 import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
-import { dishes, masteryStages, tagNames, type Dish } from '../src/content/dishes.ts';
+import { allDishes, dishes, masteryStages, tagNames, type Dish } from '../src/content/dishes.ts';
+import { variants, type Variant } from '../src/content/variants.ts';
+import { staff, type Worker } from '../src/content/staff.ts';
 import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
 import { layoutWith, projects, type Project } from '../src/content/projects.ts';
 import { createPaths } from '../src/core/paths.ts';
 import { districtEvents, MAX_DEMAND_PERCENT, MIN_DEMAND_PERCENT, QUIET_WEATHER, weathers, type DistrictEvent, type Weather } from '../src/content/district.ts';
 import { demandPercent } from '../src/core/district.ts';
-import { suppliers } from '../src/content/suppliers.ts';
+import { suppliers, type Supplier } from '../src/content/suppliers.ts';
 import { faults } from '../src/content/breakdowns.ts';
 import { substitutes, type Substitute } from '../src/content/substitutes.ts';
 import { MAX_PERCENT, MIN_PERCENT, modifications, MORE_IS_BETTER, stationStats, temporaryFix, type Modification, type ModStation } from '../src/content/modifications.ts';
@@ -292,6 +294,69 @@ export function validateRelease(skillList: readonly { id: string }[], itemList: 
   return errors;
 }
 
+const releaseContent = { skills, items, dishes, variants, guestTypes, staff, suppliers };
+export interface Content {
+  skills: readonly Skill[];
+  items: readonly Item[];
+  dishes: readonly Dish[];
+  variants: readonly Variant[];
+  guestTypes: readonly { id: string; openingWeight: number; weight: number; lateWeight: number }[];
+  staff: readonly Pick<Worker, 'id' | 'requires' | 'dishes'>[];
+  suppliers: readonly Pick<Supplier, 'goods'>[];
+}
+
+/**
+ * Everything in the content can be had in some run (Roadmap §8): no node, item, recipe, family dish, guest or
+ * worker waits for what never comes. Levels have no cap, so SP is never what stops a node.
+ */
+export function validateReach(content: Content = releaseContent): string[] {
+  const errors: string[] = [];
+  const learnable = new Set<string>();
+  // A node waits for the nodes before it, so go round until a pass adds none.
+  for (let added = true; added;) {
+    added = false;
+    for (const skill of content.skills) {
+      // A write-off and a district bulletin come to every run; breaks need the skill that gives them.
+      const happens = skill.unlock !== 'breaks' || content.skills.some(other => other.effect === 'break' && learnable.has(other.id));
+      if (learnable.has(skill.id) || skill.comingSoon || !happens || !skill.prerequisites.every(id => learnable.has(id))) continue;
+      learnable.add(skill.id);
+      added = true;
+    }
+  }
+  for (const { id } of content.skills) if (!learnable.has(id)) errors.push(`${id}: cannot be learned`);
+
+  const buyable = new Set(content.items.filter(item => !item.requires || learnable.has(item.requires)).map(item => item.id));
+  for (const { id } of content.items) if (!buyable.has(id)) errors.push(`${id}: cannot be bought`);
+
+  const sold = (id: string) => content.suppliers.some(({ goods }) => !goods || goods.some(good => good === id));
+  const cookable = new Set(content.dishes.filter(dish => (!dish.book || buyable.has(dish.book)) && dish.ingredients.every(sold)).map(dish => dish.id));
+  for (const { id } of content.dishes) if (!cookable.has(id)) errors.push(`${id}: cannot be cooked`);
+
+  const lab = content.skills.some(skill => skill.effect === 'family-lab' && learnable.has(skill.id));
+  const variantIds = new Set<string>();
+  for (const { id, base, removes, adds, quality, priceMinor } of content.variants) {
+    const dish = content.dishes.find(dish => dish.id === base);
+    if (variantIds.has(id) || content.dishes.some(dish => dish.id === id)) errors.push(`${id}: duplicate ID`);
+    variantIds.add(id);
+    if (!dish || !dish.ingredients.includes(removes) || dish.ingredients.includes(adds)) errors.push(`${id}: not a swap of one product in a known dish`);
+    else if (!lab || !cookable.has(base) || !sold(adds)) errors.push(`${id}: cannot be tried`);
+    if ((quality === 'good') !== (priceMinor !== undefined)) errors.push(`${id}: a good variation and only it has a price`);
+  }
+
+  // The regular has no share: it is one person, who comes by their own memory.
+  for (const { id, openingWeight, weight, lateWeight } of content.guestTypes) {
+    if (id !== 'regular' && !(openingWeight || weight || lateWeight)) errors.push(`${id}: never comes`);
+  }
+  const workers = new Set<string>();
+  for (const { id, requires, dishes: known = [] } of content.staff) {
+    if (workers.has(id)) errors.push(`${id}: duplicate ID`);
+    workers.add(id);
+    if (!learnable.has(requires)) errors.push(`${id}: cannot be hired`);
+    if (known.some(dish => !cookable.has(dish))) errors.push(`${id}: knows a dish nobody can cook`);
+  }
+  return errors;
+}
+
 /** Substitutions must name distinct known ingredients and have a meaningful cost. */
 export function validateSubstitutes(list: readonly Substitute[]): string[] {
   const errors: string[] = [];
@@ -366,11 +431,11 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes), ...validateModifications(modifications)];
+  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(allDishes), ...validateReach(), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes), ...validateModifications(modifications)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}, weathers: ${weathers.length}, district events: ${districtEvents.length}, modifications: ${modifications.length}.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, lab variations: ${variants.length}, guests: ${guestTypes.length}, items: ${items.length}, skills: ${skills.length}, projects: ${projects.length}, weathers: ${weathers.length}, district events: ${districtEvents.length}, modifications: ${modifications.length}.`);
   }
 }

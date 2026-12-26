@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "validate:content": "node scripts/validate-content.ts",
     "test": "vitest run",
+    "test:sim": "SIM_LONG=1 vitest run tests/unit/simulation-r5.test.ts --silent=false",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run test && npm run validate:content && npm run build"
   },

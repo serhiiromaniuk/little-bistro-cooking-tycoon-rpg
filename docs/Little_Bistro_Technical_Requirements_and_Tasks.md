@@ -451,7 +451,7 @@ Playwright emulation задає viewport, UA, touch; WebKit build не є спр
 
 ### 7.2 Commands / fixtures
 
-Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2.
+Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2: 100-денні прогони R5 з `tests/unit/simulation-r5.test.ts`, кілька хвилин, поза `check`.
 
 - **README.** Exact commands можуть змінюватись, README обов'язково оновити.
 - **Без CI.** Під час роботи — лише тести зміненого коду; `npm run check` один раз наприкінці ходу. `npm run test:e2e` — один раз за хід планувальника, не для кожної задачі.

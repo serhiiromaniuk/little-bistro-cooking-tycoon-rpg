@@ -139,7 +139,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
   /** The days of more than ten hours, which no kitchen gets through without a cook. */
   const longDays: { levServed: number; cookServed: number; paidAfterStop: number; resultMinor: number }[] = [];
-  const daily: { resultMinor: number; wasteMinor: number; lost: number }[] = [];
+  /** `saveBytes`: the size of the save the next morning, which must not grow with the days. */
+  const daily: { resultMinor: number; wasteMinor: number; lost: number; saveBytes: number }[] = [];
   const purchaseDays: Record<string, number> = {};
   /** The last day the bot was through with its prep, and the last one counted as a prep day. */
   let preppedOn = 0, countedOn = 0;
@@ -537,7 +538,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (resultMinor > 0) for (const hero of Object.values(xp)) hero.earned += 15;
     audit();
 
-    daily.push({ resultMinor, wasteMinor: Object.values(report.tally.wasted).reduce((sum, amount) => sum + amount, 0), lost: Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0) });
+    daily.push({ resultMinor, wasteMinor: Object.values(report.tally.wasted).reduce((sum, amount) => sum + amount, 0), lost: Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0), saveBytes: 0 });
     totals.arrived += report.tally.arrived;
     totals.paid += paidToday;
     totals.lost += Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0);
@@ -575,6 +576,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     audit();
     check(state.batches.every(batch => batch.count > 0), 'Empty batches kept overnight');
     check(!pastDate(state.day).length, 'Food past its date kept overnight');
+    daily.at(-1)!.saveBytes = new TextEncoder().encode(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))).length;
   }
 
   if (days <= HISTORY_DAYS) check(state.history.reduce((sum, day) => sum + dayReport(day).resultMinor, 0) === totals.resultMinor, 'The kept days give another result');

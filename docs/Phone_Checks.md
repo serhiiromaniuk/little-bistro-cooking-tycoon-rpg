@@ -2,6 +2,7 @@
 
 What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newest first. None of it has been done on a real phone; the owner postponed it. Steps are in [Device_Testing.md](Device_Testing.md). Agents add one short line per finished feature under this text and need not read the rest.
 
+- T34 R5: on both phones run 30 minutes of a 15-hour shift with the hired team and note heat and smoothness; only desktop core step time was measured.
 - T34: on both phones check that the history shows tasting costs under «Списано» after a night in the laboratory.
 - T28 controls: on both phones check both landscape directions, safe edges, pause with four comics, night loan and hint, fullscreen note, skill map, touch targets and scrolling; compare opaque mode and performance.
 - T22 stove swap: on both phones chop for the next soup while one is cooking, then tap the stove when it is ready and check that it is clear that the two changed places.
