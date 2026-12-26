@@ -6,7 +6,7 @@ import type { NightData } from './NightScreen';
 
 /** The clock this many ticks of service after 09:00. */
 export function clockAt(ticks: number): string {
-  const minutes = 9 * 60 + ticks * 60 / TICKS_PER_GAME_HOUR;
+  const minutes = (9 * 60 + ticks * 60 / TICKS_PER_GAME_HOUR) % (24 * 60);
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 

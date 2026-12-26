@@ -42,7 +42,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 65;
+export const SCHEMA_VERSION = 66;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -698,6 +698,11 @@ function readState(value: unknown): GameState | null {
   const training = readTraining(value.training, owned);
   if (!training) return null;
   state.training = training;
+  // Coverage depends on the saved menu, including family dishes.
+  if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
+  if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[], lab: state.lab }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
+  state.items = [...value.items];
+  state.menu = [...value.menu];
   // J02: a chosen dish stays chosen when the menu drops it.
   const { familyDish } = value;
   if (familyDish !== null && !(typeof familyDish === 'string' && findDish(familyDish) && owned.includes(FAMILY_SKILL))) return null;
@@ -748,10 +753,6 @@ function readState(value: unknown): GameState | null {
   // What the book holds is kept when D01 is given back, so none of it is rewarded twice.
   if (!totals) return null;
   state.book.totals = totals;
-  if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
-  if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[], lab: state.lab }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
-  state.items = [...value.items];
-  state.menu = [...value.menu];
   if (value.assistantPrep !== null) {
     if (!isRecord(value.assistantPrep, ['dishId', 'count']) || typeof value.assistantPrep.dishId !== 'string' || findDish(value.assistantPrep.dishId)?.steps[0] !== 'chop' || !isInteger(value.assistantPrep.count, 1, PREP_PLACES)) return null;
     state.assistantPrep = { dishId: value.assistantPrep.dishId, count: value.assistantPrep.count };

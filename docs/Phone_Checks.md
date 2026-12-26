@@ -113,3 +113,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T34 laboratory: check the trial, naming, and result on both phones; not yet tested.
 - T34 family book: check that «Міра: зберегти книгу у файл» leaves a readable Ukrainian file on both phones, and that the four family dishes can be told from their base dishes in hands and on the pass.
+- T34 late shifts: check the coverage warning, midnight clock and forecast on both phones; not yet tested.

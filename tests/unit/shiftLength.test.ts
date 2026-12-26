@@ -8,7 +8,7 @@ import { dispatch, type Command, type DomainEvent } from '../../src/core/command
 import { flow } from '../../src/core/demand';
 import { demandPlan, planDay } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
-import { budgetLeftTicks, isSpent, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
+import { budgetLeftTicks, isSpent, kitchenCoverage, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { explanationOf, hintOf } from '../../src/core/story';
 import { lessons } from '../../src/content/story';
@@ -55,6 +55,48 @@ function longDay(elapsed: number): GameState {
 }
 
 describe('the length of the day', () => {
+  it('requires one working cook to know the entire menu for late shifts, and falls back when coverage changes', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10'], wroteOff: true, menu: ['tea', 'toast', 'salad'] });
+    expect(order(state, { type: 'HIRE_WORKER', workerId: 'cook-1' })).toBeNull();
+    expect(kitchenCoverage(state)[0]!.missing).toEqual(['salad']);
+    expect(order(state, { type: 'SET_SHIFT_HOURS', hours: 13 })).toBe('shift-too-long');
+    const warning = renderToStaticMarkup(createElement(ShiftTab, { data: { ...state, pending: false } as never, session: {} as never }));
+    expect(warning).toContain('Кухар ще не знає страви з меню: Остап:');
+    expect(warning).toContain('Овочевий салат');
+    state.training.taught.push('salad');
+    expect(order(state, { type: 'SET_SHIFT_HOURS', hours: 13 })).toBeNull();
+    expect(serviceTicks(state)).toBe(15_600);
+    expect(order(state, { type: 'SET_SHIFT_HOURS', hours: 15 })).toBeNull();
+    expect(shiftOf(reload(state))).toBe(15);
+    state.menu.push('soup');
+    expect(shiftOf(state)).toBe(10);
+    state.menu.pop();
+    expect(shiftOf(state)).toBe(15);
+    state.staff[0]!.works = false;
+    expect(shiftOf(state)).toBe(6);
+  });
+
+  it('runs all 18,000 ticks to midnight, survives reload and applies construction consistently', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10'], wroteOff: true, menu: ['tea', 'toast'], cashMinor: 100_000 });
+    state.ledger.openingMinor = state.cashMinor;
+    expect(order(state, { type: 'HIRE_WORKER', workerId: 'cook-1' })).toBeNull();
+    expect(order(state, { type: 'SET_SHIFT_HOURS', hours: 15 })).toBeNull();
+    state.phase = 'morning';
+    expect(order(state, { type: 'OPEN_BISTRO' })).toBeNull();
+    state.arrivals = [];
+    for (let i = 0; i < 17_999; i++) step(state, pause);
+    expect(state.phase).toBe('service');
+    expect(clockMinutes(state)).toBe(23 * 60 + 59);
+    const loaded = reload(state);
+    awaitEggs(loaded);
+    step(loaded, pause);
+    expect(loaded.phase).toBe('closing');
+    expect(clockMinutes(reload(loaded))).toBe(0);
+    state.works = { projectId: 'larger-hall', daysLeft: 1 };
+    expect(serviceTicks(state)).toBe(13_500);
+  });
   it.each([[4, 4800, 13], [6, 7200, 15], [8, 9600, 17], [10, 12_000, 19]] as const)('closes a %i-hour shift after %i ticks, at %i:00', (hours, ticks, closes) => {
     const state = createGameState(1);
     Object.assign(state, { day: 5, shiftHours: hours, breaks: 3, skills: ['F11', 'F12', 'F13'] });

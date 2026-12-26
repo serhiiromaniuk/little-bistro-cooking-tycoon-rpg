@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { createGameState, type GameState } from '../../src/core/state';
 import { lessons } from '../../src/content/story';
 import { awaitEggs } from '../unit/waiting';
+import { dispatch } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
 import { expect, savedSlots, seedSave, test } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -58,4 +60,50 @@ test('an eight-hour shift is chosen at night, spends Лев’s budget and ends 
   await expect(page.locator('.hud-info')).toContainText('17:00');
   await expect.poll(async () => (await saved(page))?.phase).toBe('closing');
   await page.screenshot({ path: test.info().outputPath('shift-closing.png') });
+});
+
+test('a trained cook covers midnight through reload, wages and report, then closes early the next day', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(1);
+  Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D08'], wroteOff: true, menu: ['tea', 'toast'], cashMinor: 200_000 });
+  state.ledger.openingMinor = state.cashMinor;
+  state.story.learned = ['intro', ...lessons.map(({ id }) => id)];
+  state.story.hints = false;
+  expect(dispatch(state, createPauseController(), { type: 'HIRE_WORKER', workerId: 'cook-1' }).accepted).toBe(true);
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await button(page, 'Зміна').tap();
+  await button(page, 'Працювати 15 год').tap();
+  await expect(page.getByText('Фактично завтра: до 00:00.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Районний радар' })).toContainText('23:00–00:00');
+  await page.screenshot({ path: test.info().outputPath('midnight-shift.png') });
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro!.advanceFrames!(1000));
+    return (await saved(page))?.tick;
+  }, { timeout: 60_000 }).toBeGreaterThan(8000);
+  await reloadAndContinue(page);
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro!.advanceFrames!(1000));
+    return (await saved(page))?.phase;
+  }, { timeout: 60_000 }).toBe('evening');
+  const evening = (await saved(page))!;
+  expect(evening.day).toBe(6);
+  expect(evening.ledger.entries.filter(entry => entry.kind === 'wages').map(entry => entry.amountMinor)).toEqual([30_000]);
+  await expect(page.locator('.report-grid')).toContainText('Зарплата');
+  await expect(page.locator('.report-helper')).toContainText('Остап');
+  await button(page, 'До ночі').tap();
+  await button(page, 'Перейти до ранку').tap();
+  await button(page, 'Відкрити').tap();
+  await page.locator('button.hud-info').tap();
+  await button(page, 'Зачинити раніше').tap();
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro!.advanceFrames!(700));
+    return (await saved(page))?.phase;
+  }, { timeout: 30_000 }).toBe('evening');
+  expect((await saved(page))!.day).toBe(7);
+  await expect(page.locator('.report-rating')).toContainText('Зачинилися раніше');
 });

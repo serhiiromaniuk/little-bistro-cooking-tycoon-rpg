@@ -4,7 +4,7 @@ import { findProject } from '../content/projects.ts';
 import { findWorker } from '../content/staff.ts';
 import type { GameState } from './state.ts';
 
-export const SHIFT_HOURS = [4, 6, 8, 10] as const;
+export const SHIFT_HOURS = [4, 6, 8, 10, 13, 15] as const;
 export type ShiftHours = typeof SHIFT_HOURS[number];
 /** 20 ticks a game minute. */
 export const TICKS_PER_GAME_HOUR = 1200;
@@ -22,10 +22,18 @@ export const PACE_ID = 'F13';
 
 type Skilled = Pick<GameState, 'skills'>;
 /** What the length of a day depends on besides the choice: Лев's skills and who else cooks. */
-type Kitchen = Skilled & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
+type Kitchen = Skilled & Pick<GameState, 'menu' | 'training'> & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
 export const cookOnShift = ({ staff }: Pick<Kitchen, 'staff'>): boolean =>
   staff.some(({ id, works }) => works && findWorker(id)?.jobs.includes('cook'));
+
+/** Missing dishes for each on-duty cook; a single cook must cover the whole menu. */
+export function kitchenCoverage(state: Pick<Kitchen, 'staff' | 'menu' | 'training'>) {
+  return state.staff.filter(({ id, works }) => works && findWorker(id)?.jobs.includes('cook')).map(({ id }) => {
+    const known = [...findWorker(id)!.dishes ?? [], ...state.training.taught];
+    return { id, missing: state.menu.filter(dish => !known.includes(dish)) };
+  });
+}
 
 /** Service time Лев may work without a break. */
 export function budgetTicks({ skills }: Skilled): number {
@@ -40,6 +48,7 @@ export function breakReturnTicks({ skills }: Skilled): number {
 
 /** A shift may outlast his budget, the break counted, by its last hour and no more, unless a cook works it. */
 export function shiftAllowed(state: Kitchen, hours: ShiftHours): boolean {
+  if (hours > 10) return kitchenCoverage(state).some(cook => cook.missing.length === 0);
   return cookOnShift(state) || (hours - GRACE_HOURS) * TICKS_PER_GAME_HOUR <= budgetTicks(state) + breakReturnTicks(state);
 }
 
@@ -67,7 +76,7 @@ export function cutByWorks(works: GameState['works'], ticks: number): number {
   return Math.floor(left / TICKS_PER_GAME_MINUTE) * TICKS_PER_GAME_MINUTE;
 }
 
-type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'shiftHours' | 'works' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
+type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'menu' | 'training' | 'shiftHours' | 'works' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
 
 /**
  * The tick of service at which Лев stops. A break adds its return to the budget, or, taken when
