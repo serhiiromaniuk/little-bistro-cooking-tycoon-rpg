@@ -1,3 +1,4 @@
+import { fullNight } from "./late-game-fixture";
 // The production build without a network (T21, Q22) and its update (Q23). Each test has a server
 // of its own over `dist/`, which it can stop for good, make lose a file or hand a newer build.
 import { cp, readdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -346,4 +347,59 @@ cutShort('an update cut off halfway leaves the old build working offline', async
   await playMorning(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
+});
+
+test('a populated late-game save survives an offline reload', async ({ page, site, request }) => {
+  await noFullscreen(page);
+  await page.goto('/');
+  await ready(page);
+  await seedSave(page, fullNight());
+  await page.reload();
+  await ready(page);
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  await button(page, 'Перейти до ранку').tap();
+  await expect(page.getByText(/День 41 · 08:30/)).toBeVisible();
+  await button(page, 'Пауза').tap();
+  await button(page, 'Назад').tap();
+  await expect(button(page, 'Продовжити')).toBeVisible();
+  const before = (await savedSlots(page)).primary!.state;
+  expect(before).toMatchObject({ day: 41, phase: 'morning' });
+  await site.stop();
+  await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  expect((await savedSlots(page)).primary!.state).toEqual(before);
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.getByText(/День 41 · 08:30/)).toBeVisible();
+  await button(page, 'Відкрити').tap();
+  await expect(button(page, 'Відкрити')).toHaveCount(0);
+});
+
+test('an update preserves a populated late-game save', async ({ page, site }) => {
+  await noFullscreen(page);
+  await page.goto('/');
+  await ready(page);
+  await seedSave(page, fullNight());
+  await page.reload();
+  await ready(page);
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  site.publish((await nextBuild(test.info().outputPath('late-build'))).directory);
+  expect(await fetchUpdate(page)).toBe('installed');
+  await expect(offer(page)).toBeVisible();
+  const before = (await savedSlots(page)).primary!.state;
+  await offer(page).tap();
+  await expect(newBuild(page)).toHaveCount(1);
+  await ready(page);
+  expect((await savedSlots(page)).primary!.state).toEqual(before);
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  await button(page, 'Перейти до ранку').tap();
+  await expect(page.getByText(/День 41 · 08:30/)).toBeVisible();
 });

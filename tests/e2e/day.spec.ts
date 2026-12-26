@@ -1,3 +1,4 @@
+import { fullNight } from "./late-game-fixture";
 import type { Page } from '@playwright/test';
 import { expect, savedSlots, seedSave, test, skipComic } from './fixtures';
 import { createGameState } from '../../src/core/state';
@@ -137,6 +138,41 @@ test('closing, durable report and night, and repeated strategy transitions', asy
     await expect(page.getByText(new RegExp(`День ${day + 1} · 08:30`))).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(evening.draws);
     objects.push((await counts(page)).liveObjects);
+  }
+  expect(Math.max(...objects) - Math.min(...objects)).toBeLessThanOrEqual(8);
+});
+
+test('20 late-game days keep scene resources bounded across day and night', async ({ page }) => {
+  test.setTimeout(240_000);
+  const state = fullNight();
+  state.cashMinor = 100_000_000;
+  state.ledger.openingMinor = state.cashMinor;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await resumeSaved(page);
+  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  const baseline = await held(page);
+  const objects: number[] = [baseline.liveObjects];
+  expect(baseline.liveObjects).toBeGreaterThan(0);
+  expect(baseline.textures).toBeGreaterThan(0);
+  for (let day = 41; day <= 60; day++) {
+    await button(page, 'Перейти до ранку').tap();
+    await expect(page.getByText(new RegExp(`День ${day} · 08:30`))).toBeVisible();
+    const morning = await counts(page);
+    objects.push(morning.liveObjects);
+    expect(morning.textures).toBe(baseline.textures);
+    await finishDay(page, day);
+    const evening = await held(page);
+    objects.push(evening.liveObjects);
+    expect(evening.textures).toBe(baseline.textures);
+    await button(page, 'До ночі').tap();
+    await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
+    const night = await held(page);
+    objects.push(night.liveObjects);
+    expect(night.textures).toBe(baseline.textures);
+    expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
+    await expect(page.locator('canvas')).toHaveCount(1);
   }
   expect(Math.max(...objects) - Math.min(...objects)).toBeLessThanOrEqual(8);
 });
