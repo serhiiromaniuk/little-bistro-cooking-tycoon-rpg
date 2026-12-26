@@ -1100,7 +1100,7 @@ test('the night shows the spending only with D06, and says why it cannot estimat
 
 test('the skill details say the effect, the price and what is missing', () => {
   const session = createSession(() => {}, { state: skillNight() });
-  const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, cash: session.cash(), hinted: false, learn: () => {}, refund: () => {}, close: () => {} }));
+  const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, cash: session.cash(), hinted: false, learn: () => {}, refund: () => {}, close: () => {}, follow: () => {} }));
   expect(panel('D01')).toContain(findSkill('D01')!.text);
   expect(panel('D01')).toContain('є: 1');
   expect(panel('D01')).toMatch(/class="skill-learn">Вивчити/);

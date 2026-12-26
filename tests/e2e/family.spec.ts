@@ -29,7 +29,7 @@ test('buys J02 from both heroes on the full map at 667×320, uses it and gives i
   const node = button(/^Сімейна справа,/);
   await node.tap();
   const details = page.locator('.skill-details');
-  await expect(details).toContainText('Стоїть на: «Старий вовк біля плити», «Передай далі».');
+  await expect(details.getByRole('group', { name: 'Стоїть на' }).getByRole('button')).toHaveText(['«Старий вовк біля плити»', '«Передай далі»']);
   await button('Вивчити').tap();
   await expect(details.getByRole('alert')).toHaveText('Вивчити? Спишеться 1 очко Лева і 1 очко Міри.');
   await expect(button('Так, вивчити')).toBeInViewport();

@@ -53,7 +53,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 ## R5 + R6: depth and release
 
 - [ ] T34 Content expansion, family lab, 15h shifts
-  - [ ] [worker] (free) Make the skill map searchable by Ukrainian name and let a tap on a prerequisite or successor center it and open details. Show the missing route to a selected skill, including both branches of joint nodes, without revealing hidden nodes. Files: src/ui/SkillTab.tsx, SkillTab.css. Done when: tests/e2e/skills.spec.ts finds J02, follows each route and returns at 667×320 with insets, zoom and no page scroll (Q28).
+  - [x] [worker] (free) Make the skill map searchable by Ukrainian name and let a tap on a prerequisite or successor center it and open details.
   - [ ] [simple] (free) Write the family lab's tasting combinations in src/content/variants.ts (GDD §5). Give salad, soup, toast and pancakes each two one-product swaps using existing ingredients, at least one good and one failed per base. List the result, Ukrainian tasting note, tags and quality for each. Keep the base steps and ware. Done when: tests/unit/variants.test.ts checks unique pairs, known products, valid resulting recipes and both outcomes per base.
   - [ ] [worker] Open the night lab with J01 (F06+D02, 1 SP each, GDD §§5,8). Let Лев try a swap on a known dish and Міра name a success. Quote actual FIFO cost, quality, tags and stations. Spend stock once, book waste, keep the latest result across reload, guard respec. Files: src/core/lab.ts, state.ts, commands.ts, respec.ts, src/content/skills.ts, scripts/validate-content.ts, src/platform/snapshot.ts, src/app/session.ts, src/ui/NightScreen.tsx and LabTab.tsx. Done when: unit tests cover both outcomes, duplicate taps, insufficient stock, invalid names, refund and reload (Q30).
   - [ ] [worker] Put the family book into service. Resolve saved variations per game by stable ID, including after selling the base book. Wire menu, prices, demand, stock, prep, staff lessons, mastery, tickets, reports, art and snapshot validation. Let Міра export the book locally. Files: src/core, src/platform/snapshot.ts, src/app/session.ts, src/ui, src/scene. Done when: unit tests cover independent saves and stock accounting, and tests/e2e/lab.spec.ts tries a failure and a success, reloads, sells a named dish and exports it (Q30).
@@ -85,7 +85,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- R4 is built. T29 contracts moved to Built_Contracts.md. J01 starts with the family lab.
-- Start T34 with map navigation and tasting data. GDD §§3, 5 now specify long shifts and trials.
-- After these slices, finish R5 with original story and art, distinct builds and seeded 100-day checks (Roadmap §8).
+- Skill map search, links, back and missing route are built (`SkillTab.tsx`). Next T34 slice: tasting data in `src/content/variants.ts`.
+- At 667×320 with side insets the night tabs take two rows and leave the map about 135 px high; left for the owner's interface pass.
+- In e2e, the harness «Діагностика» button can cover the skill panel, and a quick second tap on one spot counts as a double tap.
+- After the lab slices, finish R5 with original story and art, distinct builds and seeded 100-day checks (Roadmap §8).
 - Renderer provisional. Phone checks and sound remain postponed.

@@ -56,6 +56,35 @@ export function missing(skill: Skill, owned: readonly string[], sp: Record<HeroI
   return lines;
 }
 
+/** What of the skill's prerequisites is still to be learned, each after what it stands on. */
+export function missingRoute(skill: Skill, owned: readonly string[], unlocks: Unlocks): Skill[] {
+  const route = new Set<Skill>();
+  const walk = (node: Skill) => {
+    for (const id of node.prerequisites) {
+      const before = findSkill(id)!;
+      if (owned.includes(id) || route.has(before) || !isShown(before, unlocks)) continue;
+      walk(before);
+      route.add(before);
+    }
+  };
+  walk(skill);
+  return [...route];
+}
+/** Phones type the apostrophe in several ways, or leave it out. */
+const spelled = (text: string) => text.toLocaleLowerCase('uk').replace(/['’ʼ`]/g, '').trim();
+/** The skills on the map with that in their name. */
+export function findByName(query: string, unlocks: Unlocks): Skill[] {
+  const wanted = spelled(query);
+  return wanted ? skills.filter(skill => isShown(skill, unlocks) && spelled(skill.name).includes(wanted)) : [];
+}
+/** What the whole route costs, the skill at its end included: «Лев 4 · Міра 4». */
+function price(route: readonly Skill[]) {
+  const sp: Record<HeroId, number> = { 'hero-1': 0, 'hero-2': 0 };
+  for (const node of route) for (const hero of payersOf(node)) sp[hero] += node.costSp;
+  const cash = route.reduce((sum, node) => sum + (node.costMinor ?? 0), 0);
+  return [...(Object.keys(sp) as HeroId[]).filter(hero => sp[hero]).map(hero => `${heroRoles[hero].name} ${sp[hero]}`), cash && money(cash)].filter(Boolean).join(' · ');
+}
+
 /** «1 очко Лева і 1 очко Міри». */
 const points = (skill: Skill) => payersOf(skill).map(hero => `${skill.costSp} очко ${heroRoles[hero].genitive}`).join(' і ');
 const named = (names: readonly string[]) => names.join(', ');
@@ -81,9 +110,19 @@ export function inTheWay({ neededBy, holds, priceMinor }: RespecQuote, cash: num
   ].filter((line): line is string => !!line);
 }
 
-type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn: () => void; refund: () => void; close: () => void };
+const once = (act: () => void) => (event: { detail: number }) => { if (event.detail <= 1) act(); };
 
-export function SkillDetails({ skill, data, cash, hinted, learn, refund, close }: Details) {
+/** A named skill to tap: the map turns to it and its details open. */
+function SkillLink({ skill, data, follow }: { skill: Skill; data: NightData; follow: (id: string) => void }) {
+  const state = skillState(skill, data.skills, data);
+  return <button type="button" className="skill-link" aria-label={`Перейти: ${skill.name}, ${states[state]}`} onClick={once(() => follow(skill.id))}>
+    <StateMark state={state} /><span>«{skill.name}»</span>
+  </button>;
+}
+
+type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn: () => void; refund: () => void; close: () => void; follow: (id: string) => void; back?: (() => void) | undefined };
+
+export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, follow, back }: Details) {
   const [confirming, setConfirming] = useState(false);
   const state = skillState(skill, data.skills, data);
   const owned = state === 'owned';
@@ -91,8 +130,13 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close }
   const quote = owned ? respecQuote({ ...data, phase: 'night' }, skill.id) as RespecQuote : null;
   const blocks = quote ? inTheWay(quote, cash) : [];
   const shoes = skill.costMinor !== undefined;
-  const follow = skills.filter(node => node.prerequisites.includes(skill.id) && isShown(node, data));
-  const once = (act: () => void) => (event: { detail: number }) => { if (event.detail <= 1) act(); };
+  const before = skill.prerequisites.map(id => findSkill(id)!);
+  const after = skills.filter(node => node.prerequisites.includes(skill.id) && isShown(node, data));
+  const route = owned ? [] : missingRoute(skill, data.skills, data);
+  const links = (title: string, nodes: readonly Skill[]) => nodes.length > 0 && <div className="skill-links" role="group" aria-label={title}>
+    <p>{title}:</p>
+    {nodes.map(node => <SkillLink key={node.id} skill={node} data={data} follow={follow} />)}
+  </div>;
   const action = owned ? { label: 'Віддати', blocked: blocks.length > 0, ask: true, act: refund }
     : { label: state === 'locked' ? 'Замкнено' : 'Вивчити', blocked: lacks.length > 0, ask: !!skill.large, act: learn };
   // The buttons stay at the top, where they are whatever the length of the text below.
@@ -103,6 +147,8 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close }
         <button type="button" onClick={once(() => setConfirming(false))}>Ні</button>
       </> : <button type="button" className="skill-learn" data-hinted={hinted || undefined} disabled={data.pending || action.blocked}
         onClick={once(action.ask ? () => setConfirming(true) : action.act)}>{action.label}</button>}
+      {/* Tapped again and again it goes further back, so it takes a quick second tap too. */}
+      {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
       <button type="button" aria-label="Закрити" onClick={close}>✕</button>
     </div>
     {confirming && <p className="skill-confirm" role="alert">{owned
@@ -120,8 +166,13 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close }
         : `${heroRoles[skill.owner].name} · ціна в очках навичок: ${skill.costSp} · є: ${data.sp[skill.owner]}`}</p>
       {skill.costMinor !== undefined && !owned && <p>І ще {money(skill.costMinor)} з каси.</p>}
       {lacks.map(line => <p key={line}><strong>{line}</strong></p>)}
-      {skill.prerequisites.length > 0 && <p>Стоїть на: {quoted(skill.prerequisites)}.</p>}
-      {follow.length > 0 && <p>Веде далі: {quoted(follow.map(node => node.id))}.</p>}
+      {route.length > 0 && <div className="skill-links" role="group" aria-label="Шлях">
+        <p>Шлях, ще вивчити по черзі:</p>
+        <ol>{route.map(node => <li key={node.id}><SkillLink skill={node} data={data} follow={follow} /></li>)}</ol>
+        <p>Очки разом із цією: {price([...route, skill])}.</p>
+      </div>}
+      {links('Стоїть на', before)}
+      {links('Веде далі', after)}
     </div>
   </aside>;
 }
@@ -130,6 +181,9 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close }
 export function SkillTab({ data, cash, session, hinted, open = null }: { data: NightData; cash: number; session: Session; hinted: string | null; open?: string | null }) {
   const [zoom, setZoom] = useState(1);
   const [selected, setSelected] = useState<string | null>(open);
+  /** The skills the links led away from, for the way back. */
+  const [trail, setTrail] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
   const map = useRef<HTMLDivElement>(null);
   const shown = useRef(zoom);
   const scale = ZOOMS[zoom]!;
@@ -145,19 +199,29 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
   }, [zoom, scale]);
   const at = (place: { x: number; y: number }) => { const { x, y } = middle(place); return { x: x * scale, y: y * scale }; };
   const font = { fontSize: `${Math.max(12, 13 * scale)}px` };
+  const route = skill && !data.skills.includes(skill.id) ? missingRoute(skill, data.skills, data).map(node => node.id) : null;
+  /** Puts the node in the middle of the view, as far as the edges of the board allow. */
+  const show = (id: string, way: string[]) => {
+    const view = map.current!, { x, y } = at(findSkill(id)!.position);
+    view.scrollTo(x - view.clientWidth / 2, y - view.clientHeight / 2);
+    setSelected(id);
+    setTrail(way);
+  };
+  const select = (id: string | null) => { setSelected(id); setTrail([]); };
   return <div className="skill-tab">
     <div className="skill-map" ref={map} role="group" aria-label="Карта навичок">
       <div className="skill-canvas" style={{ width: columns * CELL.width * scale, height: rows * CELL.height * scale }}>
         <svg width="100%" height="100%" aria-hidden="true">{shownSkills.flatMap(node => (node.prerequisites.length ? node.prerequisites.flatMap(id => shownSkills.find(other => other.id === id)?.position ?? []) : payersOf(node).map(id => starts[id])).map((from, index) => {
           const a = at(from), b = at(node.position);
-          return <line key={`${node.id}-${index}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} data-owned={data.skills.includes(node.id) || undefined} />;
+          return <line key={`${node.id}-${index}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} data-owned={data.skills.includes(node.id) || undefined}
+            data-route={(route && (node.id === selected || route.includes(node.id))) || undefined} />;
         }))}</svg>
         {(Object.keys(starts) as HeroId[]).map(id => { const { x, y } = at(starts[id]); const size = NODE.height * scale * 1.2; return <div className="skill-start" key={id} style={{ left: x, top: y, width: size, height: size, ...font }}>
           {heroRoles[id].name}<small>очок: {data.sp[id]}</small>
         </div>; })}
-        {shownSkills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); return <button type="button" className="skill-node" key={node.id}
+        {shownSkills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); const onRoute = route?.includes(node.id); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
-          aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
+          data-route={onRoute || undefined} aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}${onRoute ? ', на шляху' : ''}`} aria-pressed={selected === node.id} onClick={() => select(selected === node.id ? null : node.id)}>
           <StateMark state={state} /><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>
         </button>; })}
       </div>
@@ -168,7 +232,21 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
     </div>
     {/* Another node, or the same one bought or given back, asks nothing that was asked before. */}
     {skill ? <SkillDetails key={`${skill.id}:${data.skills.includes(skill.id)}`} skill={skill} data={data} cash={cash} hinted={hinted === skill.id}
-      learn={() => session.learnSkill(skill.id)} refund={() => session.refundSkill(skill.id)} close={() => setSelected(null)} />
-      : <aside className="skill-details"><div className="skill-text"><p>Торкнися вузла, щоб побачити, що він дає.</p><div className="skill-legend">{(['owned', 'available', 'locked'] as const).map(state => <span key={state}><StateMark state={state} /> {states[state]}</span>)}</div></div></aside>}
+      learn={() => session.learnSkill(skill.id)} refund={() => session.refundSkill(skill.id)} close={() => select(null)}
+      follow={id => show(id, [...trail, skill.id])} back={trail.length ? () => show(trail.at(-1)!, trail.slice(0, -1)) : undefined} />
+      : <aside className="skill-details">
+        {/* The keyboard's own key puts it away, so the results can be seen. */}
+        <input type="search" className="skill-search" aria-label="Пошук навички" placeholder="Пошук за назвою" autoComplete="off" enterKeyHint="search"
+          value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+        <div className="skill-text" aria-live="polite">
+          {query.trim() ? <div className="skill-links">
+            {findByName(query, data).map(node => <SkillLink key={node.id} skill={node} data={data} follow={id => show(id, [])} />)}
+            {findByName(query, data).length === 0 && <p>Такої навички на карті немає.</p>}
+          </div> : <>
+            <p>Торкнися вузла, щоб побачити, що він дає.</p>
+            <div className="skill-legend">{(['owned', 'available', 'locked'] as const).map(state => <span key={state}><StateMark state={state} /> {states[state]}</span>)}</div>
+          </>}
+        </div>
+      </aside>}
   </div>;
 }

@@ -399,3 +399,104 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
     await button(page, 'Закрити').tap();
   });
 }
+
+test('the map finds J02 by name and follows both of its routes and back, without showing hidden skills', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(0);
+  // Day 2 with nothing written off: F08, D09 and D10 are hidden.
+  Object.assign(state, { day: 2, phase: 'night' });
+  state.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await page.locator('.game-screen').evaluate(el => {
+    for (const side of ['left', 'right']) (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
+    (el as HTMLElement).style.setProperty('--safe-bottom', '21px');
+  });
+  // The diagnostics button of the test build lies over the panel; the game has none.
+  await page.addStyleTag({ content: '.dev-panel { display: none; }' });
+  await button(page, 'Навички').tap();
+  const map = page.getByRole('group', { name: 'Карта навичок' });
+  const details = page.locator('.skill-details');
+  const search = page.getByRole('searchbox', { name: 'Пошук навички' });
+  const scrolled = () => page.evaluate(() => [window.scrollX, window.scrollY, document.scrollingElement!.scrollTop]);
+  const still = await scrolled();
+
+  /** The details are open on the skill, and its node is as near the middle of the view as the board's edges allow. */
+  async function at(name: string) {
+    await expect(details.locator('h3')).toHaveText(name);
+    const node = map.locator('.skill-node[aria-pressed="true"]');
+    await expect(node).toHaveAttribute('aria-label', new RegExp(`^${name},`));
+    const off = await map.evaluate(view => {
+      const node = view.querySelector<HTMLElement>('.skill-node[aria-pressed="true"]')!;
+      const near = (middle: number, size: number, whole: number, scroll: number) => Math.abs(scroll - Math.max(0, Math.min(whole - size, middle - size / 2)));
+      return [near(node.offsetLeft, view.clientWidth, view.scrollWidth, view.scrollLeft), near(node.offsetTop, view.clientHeight, view.scrollHeight, view.scrollTop)];
+    });
+    expect(Math.max(...off), `${name} is off the middle`).toBeLessThanOrEqual(2);
+    await expect(node).toBeInViewport({ ratio: 1 });
+    expect(await scrolled()).toEqual(still);
+  }
+  const follow = async (group: 'Шлях' | 'Стоїть на' | 'Веде далі', name: string) => {
+    const link = details.getByRole('group', { name: group }).getByRole('button', { name: `Перейти: ${name},` });
+    await link.scrollIntoViewIfNeeded();
+    const box = (await link.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    // Sooner after the last tap on this spot it is a double tap, which a link ignores.
+    await page.waitForTimeout(600);
+    await link.tap();
+    await at(name);
+  };
+  const back = async (name: string) => {
+    await button(page, 'До попередньої навички').tap();
+    await at(name);
+  };
+
+  // Hidden skills are not found, whatever part of the name is typed.
+  for (const hidden of ['Акуратні', 'прикрутити', 'не баг']) {
+    await search.fill(hidden);
+    await expect(details).toContainText('Такої навички на карті немає.');
+  }
+  await search.fill('сімейна СПРАВА');
+  await details.getByRole('button', { name: 'Перейти: Сімейна справа,' }).tap();
+  await at('Сімейна справа');
+
+  // The whole missing route, both branches, each step after what it stands on.
+  const route = details.getByRole('group', { name: 'Шлях' });
+  await expect(route.getByRole('button')).toHaveText(['Кожному своє місце', 'Дві справи одразу', 'Старий вовк біля плити',
+    'Посмішка нічого не коштує', 'Я не можу розірватися', 'Передай далі'].map(name => `«${name}»`));
+  await expect(route).toContainText('Лев 4 · Міра 4');
+  await expect(map.locator('.skill-node[data-route]')).toHaveCount(6);
+  await expect(map.locator('line[data-route]')).not.toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('family-route.png') });
+
+  // One step of the route directly, then both branches down to their roots and back.
+  await follow('Шлях', 'Кожному своє місце');
+  await back('Сімейна справа');
+  for (const branch of [['Старий вовк біля плити', 'Дві справи одразу', 'Кожному своє місце'], ['Передай далі', 'Я не можу розірватися', 'Посмішка нічого не коштує']]) {
+    for (const name of branch) await follow('Стоїть на', name);
+    for (const name of [branch[1]!, branch[0]!, 'Сімейна справа']) await back(name);
+    await expect(button(page, 'До попередньої навички')).toHaveCount(0);
+  }
+
+  // Forward along a successor, at another zoom.
+  await button(page, 'Збільшити').tap();
+  await follow('Стоїть на', 'Передай далі');
+  await follow('Веде далі', 'Сімейна справа');
+  await back('Передай далі');
+  await button(page, 'Зменшити').tap();
+  await button(page, 'Зменшити').tap();
+  await follow('Стоїть на', 'Я не можу розірватися');
+  for (const control of [button(page, 'Закрити'), button(page, 'До попередньої навички'), button(page, 'Замкнено')]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(667 - 44);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+
+  // Closing returns to what was searched for.
+  await button(page, 'Закрити').tap();
+  await expect(search).toHaveValue('сімейна СПРАВА');
+  await page.screenshot({ path: test.info().outputPath('skill-search.png') });
+  expect(await scrolled()).toEqual(still);
+});
