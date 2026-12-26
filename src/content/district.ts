@@ -1,4 +1,4 @@
-// The district's weather and news (GDD §11; TR §3.3 «T36 district rules»). Numbers are TUNE. Not in the game yet.
+// The district's weather and news (GDD §11; TR §3.3 «T36 district rules»). Numbers are TUNE.
 // Node runs this file directly for validate:content.
 import type { GuestTypeId } from './guests.ts';
 

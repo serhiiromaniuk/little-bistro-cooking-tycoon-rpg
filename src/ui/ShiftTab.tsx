@@ -39,7 +39,7 @@ export function ShiftTab({ data, session }: { data: NightData; session: Session 
       const ticks = cutByWorks(data.works, hours * TICKS_PER_GAME_HOUR);
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
         <p><strong>{hours} год</strong> · до {clockAt(ticks)}</p>
-        <p>≈{demandPlan(data, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
+        <p>≈{demandPlan({ ...data, day: data.day + 1 }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
         <p>{allowed ? cookText(data.skills, ticks, cook) : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
         <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>

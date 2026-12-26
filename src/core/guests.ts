@@ -6,6 +6,8 @@ import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
 import { roomOf } from './room.ts';
 import { finishedProjects } from './works.ts';
 import { demandOffsets } from './demand.ts';
+import { dayStream, districtOf, DISTRICT_FROM_DAY } from './district.ts';
+import { drawArrivals, forecastFor } from './forecast.ts';
 import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
 import { observe } from './book.ts';
@@ -52,20 +54,31 @@ export function fullPatience(type: GuestTypeId, day: number): number {
   return guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (day === 1 ? 1.5 : 1);
 }
 
-/** When the guests of a day this long are expected, after Day 1 (TR §3.3 «T16 day»). */
-export function demandPlan(state: Pick<GameState, 'reputation' | 'menu' | 'built' | 'works'>, duration: number): number[] {
-  // Asked at night, this counts the tables that open in the morning too.
+const ARRIVALS_STREAM = 0x4272c0de;
+type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day'>;
+
+function districtArrivals(state: DemandState, duration: number) {
   const tables = Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
-  return demandOffsets(state.reputation / 100, state.menu.length, tables, duration);
+  const forecast = forecastFor(state.reputation / 100, state.menu.length, tables, duration, districtOf(state.seed, state.day));
+  return drawArrivals(forecast, dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
+}
+
+/** Expected arrival times for the given day and shift length. */
+export function demandPlan(state: DemandState, duration: number): number[] {
+  const tables = Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
+  return state.day < DISTRICT_FROM_DAY
+    ? demandOffsets(state.reputation / 100, state.menu.length, tables, duration)
+    : districtArrivals(state, duration).map(arrival => arrival.tick);
 }
 
 export function planDay(state: GameState): void {
-  const offsets = state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandPlan(state, serviceTicks(state));
+  const districtDraw = state.day >= DISTRICT_FROM_DAY ? districtArrivals(state, serviceTicks(state)) : null;
+  const offsets = districtDraw?.map(arrival => arrival.tick) ?? (state.day === 1 ? [20, 700, 1400, 2000, 2700, 3400, 4100, 4800] : demandPlan(state, serviceTicks(state)));
   let previous = 0;
   state.arrivals = offsets.map((offset, i) => {
-    const tick = Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
+    const tick = districtDraw ? state.phaseStartTick + offset : Math.max(previous + 1, state.phaseStartTick + offset + (state.day === 1 && i === 0 ? 0 : drawInt(state, 200)));
     previous = tick;
-    const type = drawType(state);
+    const type = districtDraw ? guestTypes.find(type => type.id === districtDraw[i]!.type)! : drawType(state);
     const budgetMinor = type.budgetMin + drawInt(state, type.budgetMax - type.budgetMin + 1);
     const returnsDishes = drawInt(state, 100) < type.returnChance;
     const arrival: Arrival = { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor, returnsDishes, patience: fullPatience(type.id, state.day) };

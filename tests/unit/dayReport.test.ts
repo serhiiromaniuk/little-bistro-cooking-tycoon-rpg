@@ -9,7 +9,7 @@ import { reviewTexts } from '../../src/content/reviews';
 import { closeBooks, post } from '../../src/core/ledger';
 import { createGameState } from '../../src/core/state';
 
-const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { report: eveningReport(state), next: () => {} }));
+const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { seed: 1, report: eveningReport(state), next: () => {} }));
 
 test('reports the GDD day without wages, with purchases and equipment separate', () => {
   const state = createGameState(1);
@@ -104,4 +104,14 @@ test('shows the loan of the night before, what was paid back and what is still o
   state.loan.owedMinor = 36_300;
   const html = render(state);
   for (const text of ['Позика', '400 ₴', 'Повернення позики', '37 ₴', 'Лишилося повернути', '363 ₴']) expect(html).toContain(text);
+});
+
+test('the evening report prints tomorrow’s district forecast', () => {
+  const state = createGameState(1);
+  state.day = 7;
+  const html = render(state);
+  expect(html).toContain('Районний вісник · завтра');
+  expect(html).toContain('Дощ на весь день');
+  expect(html).toContain('На площі вирує ярмарок');
+  expect(html).toContain('10:00–16:00');
 });

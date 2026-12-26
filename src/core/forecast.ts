@@ -1,4 +1,4 @@
-// Demand and arrivals share the same hourly, type-specific rates; not wired into service yet.
+// Demand and arrivals share the same hourly, type-specific rates.
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { flow } from './demand.ts';
 import { demandPercent, type District } from './district.ts';

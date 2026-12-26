@@ -235,10 +235,10 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (cook.task || cook.walk || cook.carrying) return false;
     const chops = dishes.filter(dish => dish.steps[0] === 'chop' && state.menu.includes(dish.id));
     const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
-    // Only what the day is likely to ask for is cut, the most wanted first.
+    // Round expected demand up: a fraction of an order still needs a whole portion, the most wanted first.
     for (const dish of [...chops].sort((a, b) => usual(b.id) - usual(a.id))) {
       const kept = state.preps.reduce((sum, prep) => prep.dishId === dish.id ? sum + prep.costsMinor.length : sum, 0);
-      for (let portions = Math.min(room, Math.round(usual(dish.id)) - kept); portions > 0; portions--) {
+      for (let portions = Math.min(room, Math.ceil(usual(dish.id)) - kept); portions > 0; portions--) {
         if (prepRejection(state, cook, dish.id, portions)) continue;
         send({ type: 'PREP', characterId: cook.id, dishId: dish.id, portions });
         if (countedOn !== state.day) totals.prepDays += 1;

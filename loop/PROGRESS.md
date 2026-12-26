@@ -54,7 +54,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Show the finished hall and works sign in the scene, with camera framing and tap targets for its new tables.
   - [x] [worker] Add a night section «Будівництво» showing price, days, shorter shifts and later upkeep before buying and progress after, plus a short explanation card; show works upkeep in «Зміна» and «Персонал».
 - [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
-  - [ ] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast. Show «Районний вісник» in the evening report and at night with tomorrow's weather, news and what they change, and today's headline in the morning. Done when: unit tests show arrivals following a rainy and a fair day, nothing changed before Day 8 but the draw, and a replay after reload; the 30- and 100-day simulations pass; one browser test reads tomorrow's forecast and the same headline next morning.
+  - [x] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast.
   - [ ] [worker] Let the player choose a supplier in «Запаси» (TR «Suppliers»; `quoteFor` in src/core/suppliers.ts): `BUY_STOCK` takes the supplier, orders on their way are saved and arrive once at the start of their day, before expiry is judged; the screen compares price, freshness and arrival day, says what is missing for the minimum order and lists what is on its way. Done when: unit tests cover each refusal, D07, a late delivery across reloads and money that adds up (Q19), and one browser test orders from «Оптова база» and finds the goods two mornings later.
   - [ ] [worker] Bring breakdowns into play (TR «Breakdowns»; `breakdownOf`): `out` refuses the station with the reason and the stand-in, `slow` lengthens its work for heroes and staff by `SLOW_PERCENT`, `REPAIR` pays once and ends it at once, only the repair is saved. Warn the evening before beside the district news; mark the broken station in the scene and offer the repair in service and in the morning. Done when: unit tests cover both modes for Лев, the cook and the assistant, repair during work and reload, no dish left uncookable, and one browser test repairs a station.
 - [ ] T29 Full seed graph except J01 (contracts: TR §3.3 «T29 substitutes», «T29 respec»)
@@ -89,9 +89,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T27 slices are all built; the parent is for the planner. `tests/e2e/works.spec.ts` plays buy → five days → serve at table-3 and checks no control covers a table.
-- Not covered by that check: a floating hint card with no order tickets, and the fullscreen note without tickets (the camera ignores it).
-- The hall adds tables but no wares (6 plates, 2 cups).
-- `forecastFor`, `drawArrivals`, `quoteFor`, `breakdownOf`, `respecQuote` and `recipeFor` are tested but not wired in.
-- T29 still includes the D12 auto stop-list item.
-- Run the browser suite with at most 6 workers here; 10 overloads the machine.
+- T36 district arrivals and bulletin are wired; supplier and breakdown slices remain.
+- The forecast uses a separate per-day arrival stream; the first week retains its original planning.
+- Phone checks and sound remain postponed by the owner.

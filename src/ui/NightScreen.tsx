@@ -18,9 +18,10 @@ import { StaffTab } from './StaffTab';
 import { ShiftTab } from './ShiftTab';
 import { BuildTab } from './BuildTab';
 import { UpdateNote } from './UpdateNote';
+import { DistrictBulletin } from './DistrictBulletin';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
+export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
@@ -59,6 +60,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      <DistrictBulletin seed={data.seed} day={day + 1} />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>

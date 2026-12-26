@@ -1,3 +1,4 @@
+import { DistrictBulletin } from './DistrictBulletin';
 import { findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
@@ -47,13 +48,14 @@ function Week({ week }: { week: WeekReport }) {
 /** What each worker's count stands for. */
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
-export function DayReport({ report, days, week = null, advice = null, scene = null, next, save }: { report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+export function DayReport({ seed, report, days, week = null, advice = null, scene = null, next, save }: { seed: number; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
+      <DistrictBulletin seed={seed} day={report.day + 1} />
       {scene && <StoryLines sceneId={scene} />}
       {week && <Week week={week} />}
       {advice && <section className="report-advice" aria-labelledby="advice-title">
