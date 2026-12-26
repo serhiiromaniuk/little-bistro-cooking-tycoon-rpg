@@ -113,6 +113,21 @@ describe('experience and levels', () => {
     expect(state.growth['hero-2']).toEqual({ level: 2, xp: 0, sp: 1, today: 5 });
     expect(state.growth['hero-1'].today).toBe(0);
   });
+
+  it('awards a warned visit once on delivery, including after reload', () => {
+    let state = awaitEggs(createGameState(1));
+    state.phase = 'service';
+    state.skills = ['D03', 'D04'];
+    state.guests[0]!.warned = true;
+    state.characters[1]!.carrying = plated();
+    takeWares(state);
+    state = reload(state);
+    expect(useTarget(state, state.characters[1]!, 'table-1')).toContainEqual(expect.objectContaining({ type: 'FOOD_SERVED', warned: true }));
+    expect(state.growth['hero-2'].today).toBe(5);
+    state = reload(state);
+    useTarget(state, state.characters[1]!, 'table-1');
+    expect(reload(state).growth['hero-2'].today).toBe(5);
+  });
 });
 
 describe('the evening', () => {

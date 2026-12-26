@@ -128,6 +128,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         till += event.priceMinor + (event.tipMinor ?? 0);
         xp['hero-2'].earned += 5;
       } else if (event.type === 'FOOD_SERVED') {
+        if (event.warned) xp['hero-2'].earned += 5;
         const earned = event.quality >= 80 ? 8 : 5;
         xp['hero-1'].earned += event.byStaff ? Math.floor(earned / 2) : earned;
       }

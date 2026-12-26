@@ -1,6 +1,7 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
 import { observe, recordOrder, recordDelivery } from './book.ts';
+import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut, stoveSlowUntil } from './breakdowns.ts';
 import { PREP_TIP } from '../content/items.ts';
@@ -34,7 +35,7 @@ export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
   /** `characterId` is null for an order the electronic queue took. */
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId | null }
-  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true }
+  | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true; warned?: true }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
@@ -200,16 +201,17 @@ function greetQueue(state: GameState): GuestEvent[] {
 function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): (OrderEvent | GuestEvent | GrowthEvent)[] {
   const events: (OrderEvent | GuestEvent)[] = [];
   // The scripted first guest draws like anyone, from a menu of one.
-  let dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
+  const stopped = stopListOf(state);
+  let dish = chooseDish(state, guest, found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
   if (dish && !canOrder(state, dish)) {
     events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
     if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
     guest.substituted = true;
-    dish = chooseDish(state, guest, found => !state.stopList.includes(found.id) && canOrder(state, found));
+    dish = chooseDish(state, guest, found => !stopped.includes(found.id) && canOrder(state, found));
   }
   if (!dish) {
     const affordable = dishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
-    leave(state, guest, affordable ? 'stockout' : 'priced-out', events);
+    leave(state, guest, affordable ? (state.items.includes(AUTO_STOP_LIST) ? 'informed' : 'stockout') : 'priced-out', events);
     return events;
   }
   const order: Order = { id: guest.id, guestId: guest.id, dishId: dish.id, priceMinor: state.prices[dish.id]! };
@@ -272,8 +274,9 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   guest.sinceTick = state.tick;
   callOffWarning(state, guest.id);
   // Лев earns it, though the daughter carried the dish; half of it as the mentor of a hired cook.
-  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality, ...(byStaff && { byStaff }) },
-    ...gainXp(state, 'hero-1', byStaff ? Math.floor(servedXp(quality) / 2) : servedXp(quality))];
+  return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality, ...(byStaff && { byStaff }), ...(guest.warned && { warned: true }) },
+    ...gainXp(state, 'hero-1', byStaff ? Math.floor(servedXp(quality) / 2) : servedXp(quality)),
+    ...(guest.warned ? gainXp(state, 'hero-2', 5) : [])];
 }
 
 /** Puts down what the hero holds. The hall side also takes: the oldest food somebody waits for, else the oldest. */

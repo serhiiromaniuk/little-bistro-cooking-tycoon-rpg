@@ -1,0 +1,40 @@
+import { cameraSettled, expect, savedSlots, seedSave, test } from './fixtures';
+import { createGameState } from '../../src/core/state';
+import { explanations, lessons } from '../../src/content/story';
+
+test('buys the automatic list and informs guests when the menu is unavailable', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(1);
+  Object.assign(state, { day: 2, phase: 'night', cashMinor: 300_000, skills: ['D03', 'D11', 'D12'], menu: ['tea'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week', 'third-morning'], hints: false } });
+  state.ledger.openingMinor = 300_000;
+  state.batches.forEach(batch => { batch.count = 0; });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  await page.getByRole('button', { name: 'Магазин', exact: true }).tap();
+  const row = page.locator('.night-row').filter({ hasText: 'Авто-стоп-лист' });
+  await expect(row).toContainText(/1\s*800/);
+  await row.getByRole('button', { name: 'Купити: Авто-стоп-лист' }).tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.items).toContain('auto-stop-list');
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('auto-stop-list.png') });
+  await page.getByRole('button', { name: 'Перейти до ранку' }).tap();
+  await expect(page.getByRole('button', { name: 'Відкрити', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  await cameraSettled(page);
+  await page.screenshot({ path: testInfo.outputPath('board.png') });
+  await page.getByRole('button', { name: 'Відкрити', exact: true }).tap();
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.phase).toBe('service');
+  const service = (await savedSlots(page)).primary!.state;
+  await page.evaluate(count => window.__bistro?.advanceFrames?.(count), Math.max(0, service.arrivals[0]!.tick - service.tick - 5));
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__bistro?.advanceFrames?.(10));
+    return (await page.locator('.order-message').allTextContents()).join(' ');
+  }, { timeout: 30000, intervals: [50] }).toContain('Гість прочитав дошку');
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tally.lost.informed ?? 0).toBeGreaterThan(0);
+});

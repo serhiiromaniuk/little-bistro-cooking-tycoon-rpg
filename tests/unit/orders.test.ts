@@ -395,6 +395,17 @@ describe('the electronic queue', () => {
     expect(state.orders[0]!.dishId).not.toBe('fried-eggs');
     expect(queued).toEqual({ ...tapped, greeted: false });
   });
+  it('uses live availability at the table when stock runs out after entry', () => {
+    const { queued, state, events } = both(state => {
+      state.items.push('auto-stop-list');
+      state.menu = ['fried-eggs'];
+      state.batches.find(batch => batch.ingredientId === 'eggs')!.count = 0;
+    });
+    expect(events).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-2', reason: 'informed' });
+    expect(events).not.toContainEqual(expect.objectContaining({ type: 'DISH_UNAVAILABLE' }));
+    expect(state.orders).toEqual([]);
+    expect(queued.substituted).toBe(false);
+  });
   it('keeps the greeting given in the line, with the patience it brought', () => {
     const { tapped, queued } = both((state, guest) => { state.skills = ['D03']; guest.greeted = true; guest.patience += 90; });
     expect(queued).toEqual(tapped);

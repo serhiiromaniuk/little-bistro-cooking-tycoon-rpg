@@ -1,4 +1,5 @@
 import { roomOf } from '../core/room';
+import { AUTO_STOP_LIST, hasBoard, stopListOf } from '../core/board';
 import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { keptDays } from '../core/history';
@@ -546,7 +547,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const publishPrep = () => { if (takeChanges()) for (const listener of listeners) listener(); };
   const closePrep = () => { prep = null; publishPrep(); };
   return {
-    board: () => ({ owned: state.items.includes('chalkboard'), menu: [...state.menu], prices: { ...state.prices }, stopList: [...state.stopList] }),
+    board: () => ({ owned: hasBoard(state), menu: [...state.menu], prices: { ...state.prices }, stopList: [...stopListOf(state)] }),
     activeHero: () => state.activeCharacterId,
     /** The equipment bought, to draw. */
     equipment: (): readonly string[] => state.items,
@@ -618,7 +619,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           return;
         }
       }
-      const operation = nothingToCut || (targetId === 'entrance' && !state.items.includes('chalkboard')) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+      const operation = nothingToCut || (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
       // A tap on a table clears it only when a dish was left there.
       if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
       else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });

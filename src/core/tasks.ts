@@ -1,7 +1,7 @@
 // Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
 // until it ends, and ticks advance its progress.
 import { handWorkRate } from './breakdowns.ts';
-import { writeBoard } from './board.ts';
+import { AUTO_STOP_LIST, writeBoard } from './board.ts';
 import { items } from '../content/items.ts';
 import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
@@ -71,7 +71,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const stationId = targetId ?? operation.stationIds[0]!;
   if (!operation.stationIds.includes(stationId)) return 'unknown-target';
   if (!worksAt(character.id, stationId)) return 'other-hero';
-  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
+  if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   const { task } = character;
   if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
@@ -164,7 +164,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
   if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
-  if (operationId === 'board' && !state.items.includes('chalkboard')) return 'no-board';
+  if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
   if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { writeBoard } from '../../src/core/board';
+import { stopListOf, writeBoard } from '../../src/core/board';
 import { step } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
 import { startNextDay } from '../../src/core/day';
@@ -7,7 +7,7 @@ import { advanceGuests } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitToast } from './waiting';
+import { awaitToast, plated, takeWares } from './waiting';
 
 const pause = createPauseController();
 const arrival = { id: 'g1-1', tick: 1, type: 'student' as const, budgetMinor: 3000, returnsDishes: true, patience: 2700 };
@@ -88,5 +88,31 @@ describe('chalkboard', () => {
     state.phase = 'night';
     expect(startNextDay(state)).toBe(true);
     expect(state.stopList).toEqual([]);
+  });
+});
+
+describe('automatic stop list', () => {
+  it('tracks reservations, freed stock and spare food, and returns to the manual board after resale', () => {
+    const state = awaitToast(createGameState(1));
+    Object.assign(state, { phase: 'service', menu: ['toast'], items: ['chalkboard', 'auto-stop-list'], skills: ['D03', 'D11', 'D12'] });
+    for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 1;
+    expect(stopListOf(state)).toEqual(['toast']);
+    expect(dispatch(state, pause, { type: 'REFUSE_ORDER', orderId: state.orders[0]!.id }).accepted).toBe(true);
+    expect(stopListOf(state)).toEqual([]);
+    for (const batch of state.batches) if (batch.ingredientId === 'bread') batch.count = 0;
+    expect(stopListOf(state)).toEqual(['toast']);
+    state.pass.push(plated(100, 'toast')); takeWares(state);
+    expect(stopListOf(state)).toEqual([]);
+    state.phase = 'night';
+    state.stopList = ['toast'];
+    expect(dispatch(state, pause, { type: 'SELL_ITEM', itemId: 'auto-stop-list' }).accepted).toBe(true);
+    expect(stopListOf(state)).toEqual(['toast']);
+  });
+
+  it('informs arrivals without a chalkboard when stock runs out', () => {
+    const state = createGameState(1);
+    Object.assign(state, { items: ['auto-stop-list'], menu: ['tea'], tick: 1, arrivals: [arrival] });
+    state.batches.find(b => b.ingredientId === 'tea')!.count = 0;
+    expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
   });
 });

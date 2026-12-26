@@ -18,6 +18,7 @@ export const items: readonly Item[] = [
   { id: 'italian-book', name: 'Книга італійської кухні', priceMinor: 30_000, requires: 'F05' },
   { id: 'containers', name: 'Контейнери', priceMinor: 25_000, requires: 'F07' },
   { id: 'chalkboard', name: 'Дошка', priceMinor: 25_000 },
+  { id: 'auto-stop-list', name: 'Авто-стоп-лист', priceMinor: 180_000, requires: 'D12' },
   { id: 'comfy-chairs', name: 'Зручні стільці', priceMinor: 25_000 },
   { id: 'plant', name: 'Рослина', priceMinor: 8_000, atmosphere: 5 },
   { id: 'lamp', name: 'Лампа', priceMinor: 12_000, atmosphere: 8 },
