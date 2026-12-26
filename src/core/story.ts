@@ -219,6 +219,8 @@ export function hintOf(state: GameState): Hint | null {
 export function explanationOf(state: GameState): ExplanationId | null {
   if (!state.story.hints || hintOf(state)) return null;
   const moments: [ExplanationId, boolean][] = [
+    // Ahead of the rest of the night, so that it answers the choice just made.
+    ['late-shift', state.phase === 'night' && state.shiftHours > 10],
     ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
@@ -433,6 +435,7 @@ export function comicOf(state: GameState): Strip['id'] | null {
     ['intro', state.day === 1 && state.phase === 'morning'],
     ['first-evening', state.day === 1 && state.phase === 'evening'],
     ['first-helper', state.staff.some(({ id }) => id === 'helper-1')],
+    ['first-dish', state.lab.book.length > 0],
     ['first-week', state.day === WEEK_DAYS && state.phase === 'evening'],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;

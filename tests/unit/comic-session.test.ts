@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createSession } from '../../src/app/session';
-import { comicOf } from '../../src/core/story';
+import { comicOf, explanationOf } from '../../src/core/story';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -72,6 +72,51 @@ test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening']] as con
   expect(session.snapshot().tick).toBe(state.tick);
   session.closeComic();
   expect(session.exportSave().state.story.learned).toContain(id);
+});
+
+test('naming the first family dish opens its strip, and skip, reload and replay keep the dish and stock', () => {
+  const state = createGameState(1);
+  state.phase = 'night'; state.skills = ['F05', 'F06', 'D01', 'D02', 'J01']; state.story.learned = ['intro', 'first-evening'];
+  state.batches = [
+    { id: 'bread', ingredientId: 'bread', count: 2, unitCostMinor: 700, expiresDay: 3 },
+    { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 2000, expiresDay: 8 },
+  ];
+  const session = createSession(() => {}, { state });
+  session.tryVariant('toast-cheese-mozzarella', 0);
+  expect(session.comic()).toBeNull();
+  session.nameVariant(1, 'Тепла мрія');
+  expect(session.comic()).toBe('first-dish');
+  const unread = session.exportSave().state;
+  const kept = { lab: unread.lab, batches: unread.batches, ledger: unread.ledger };
+  expect(kept.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
+
+  const loaded = readSnapshot(createSnapshot(unread, 1));
+  if (!loaded.ok) throw new Error(loaded.reason);
+  const reloaded = createSession(() => {}, { state: loaded.snapshot.state, restored: true });
+  expect(reloaded.comic()).toBe('first-dish');
+  // The one way out is the same for «Пропустити» and for the last panel.
+  reloaded.closeComic();
+  expect(reloaded.comic()).toBeNull();
+  reloaded.pause(); reloaded.readComic('first-dish');
+  expect(reloaded.comic()).toBe('first-dish');
+  reloaded.closeComic();
+  const after = reloaded.exportSave().state;
+  expect(after).toMatchObject(kept);
+  expect(after.story.learned.filter(id => id === 'first-dish')).toHaveLength(1);
+  expect(readSnapshot(createSnapshot(after, 2)).ok).toBe(true);
+});
+
+test('choosing the first late shift brings its card, once', () => {
+  const state = createGameState(1);
+  state.phase = 'night'; state.story.hints = true;
+  expect(explanationOf(state)).not.toBe('late-shift');
+  state.shiftHours = 13;
+  // No night hint is left to stand before it.
+  state.story.learned = ['stock', 'shop', 'skill'];
+  expect(explanationOf(state)).toBe('late-shift');
+  state.story.learned.push('late-shift');
+  expect(explanationOf(state)).not.toBe('late-shift');
+  expect(readSnapshot(createSnapshot({ ...createGameState(1), story: state.story }, 1)).ok).toBe(true);
 });
 
 test('hiring opens the helper strip immediately', () => {

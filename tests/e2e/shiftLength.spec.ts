@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createGameState, type GameState } from '../../src/core/state';
-import { lessons } from '../../src/content/story';
+import { explanations, lessons } from '../../src/content/story';
 import { awaitEggs } from '../unit/waiting';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
@@ -68,14 +68,22 @@ test('a trained cook covers midnight through reload, wages and report, then clos
   const state = createGameState(1);
   Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D08'], wroteOff: true, menu: ['tea', 'toast'], cashMinor: 200_000 });
   state.ledger.openingMinor = state.cashMinor;
-  state.story.learned = ['intro', ...lessons.map(({ id }) => id)];
-  state.story.hints = false;
+  // Hints are on, and only the late shift still has something to tell.
+  state.story.learned = ['intro', ...lessons.map(({ id }) => id), ...explanations.map(({ id }) => id).filter(id => id !== 'late-shift')];
   expect(dispatch(state, createPauseController(), { type: 'HIRE_WORKER', workerId: 'cook-1' }).accepted).toBe(true);
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await reloadAndContinue(page);
   await button(page, 'Зміна').tap();
+  const card = page.getByRole('region', { name: 'Підказка' });
+  await expect(card).toHaveCount(0);
   await button(page, 'Працювати 15 год').tap();
+  await expect(card).toContainText('Коли Лев відпрацює, готуватиме Остап');
+  await expect(card).toContainText('день скоротиться');
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: test.info().outputPath('late-shift-card.png') });
+  await card.getByRole('button', { name: 'Зрозуміло' }).tap();
+  await expect(card).toHaveCount(0);
   await expect(page.getByText('Фактично завтра: до 00:00.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Районний радар' })).toContainText('23:00–00:00');
   await page.screenshot({ path: test.info().outputPath('midnight-shift.png') });

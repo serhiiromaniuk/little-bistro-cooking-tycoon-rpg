@@ -10,7 +10,7 @@ export interface Panel {
 
 export interface Strip {
   /** Saved in `story.learned` once closed, so never renamed. */
-  id: 'intro' | 'first-evening' | 'first-helper' | 'first-week';
+  id: 'intro' | 'first-evening' | 'first-helper' | 'first-dish' | 'first-week';
   /** What the pause screen calls it. */
   title: string;
   panels: readonly Panel[];
@@ -177,6 +177,27 @@ export const strips: readonly Strip[] = [
         taras(84, 204, 1, [[-22, -58], [26, -60]]), rect(44, 148, 80, 56, '#7b898f', 3), rect(94, 135, 30, 6, CREAM, 3),
         sign(260, 80, 88, '120 ₴', 20), label(260, 103, 'за зміну', 14),
         mira(262, 208, 0.9, [[-30, -48], [18, -46]]), paper(212, 150, 28, 36)) },
+  ] },
+  { id: 'first-dish', title: 'Перша сімейна страва', panels: [
+    { text: 'Лев пробує заміну: страва знайома, а один продукт інший. Куштує раз, удруге — і вуса схвально ворушаться.',
+      picture: sheet(room('#e9d5b0', '#c1b5a5'), windowAt(22, 30, '#232c47', true),
+        rect(132, 26, 170, 58, CREAM, 6), circle(162, 55, 14, '#d0342c'), shape('M162 41q8 -9 14 -3q-6 8 -14 3Z', '#7fae4f'),
+        stroke('M188 55H238M228 46l11 9l-11 9', BROWN, 4), shape('M256 66L268 42H290L280 66Z', GOLD), circle(270, 57, 2.5, WOOD, false),
+        stove(196, 140), pot(225, 140),
+        lev(108, 208, 1.05, [[-30, -36], [26, -84]]), stroke('M136 118L124 106', '#6d7a80', 4), circle(123, 105, 5, '#9aa7ad')) },
+    { text: 'Міра відкриває сімейну книгу й пише назву. Тепер удалу знахідку не загублять між чеками.',
+      picture: sheet(room('#dce8d2', '#c9a47c'), sign(160, 38, 148, 'СІМЕЙНА КНИГА'),
+        mira(160, 190, 1.05, [[-34, -40], [26, -44]]),
+        rect(70, 156, 180, 9, WOOD, 3), rect(152, 165, 16, 38, BROWN), rect(132, 200, 56, 7, BROWN, 3),
+        paper(108, 122, 52, 34), paper(160, 122, 52, 34), stroke('M188 147L210 126', GOLD, 5), stroke('M188 147l-4 4', INK, 3),
+        lev(48, 208, 0.9, [[-30, -36], [36, -52]]), cup(83, 160), circle(276, 148, 16, CREAM), circle(276, 148, 9, GOLD), rect(250, 160, 52, 6, WOOD, 2)) },
+    { text: '«Пропоную в меню», — Міра стукає олівцем по дошці. Додати страву можна вночі у вкладці «Меню».',
+      picture: sheet(room('#e9d5b0', '#c9a47c'),
+        rect(96, 18, 128, 122, BROWN, 5), rect(104, 26, 112, 106, '#2f4a42', 3),
+        label(160, 46, 'МЕНЮ', 15, CREAM), stroke('M118 62h66M118 78h54M118 94h72', '#8d9a98', 3),
+        label(146, 120, '+ наша!', 16, GOLD),
+        mira(252, 208, 1, [[-56, -104], [22, -44]]), stroke('M196 104L180 116', GOLD, 4),
+        lev(62, 208, 1, [[-30, -36], [36, -52]]), cup(99, 156)) },
   ] },
   { id: 'first-week', title: 'Перший тиждень', panels: [
     { text: 'Тиждень! Таблиця Міри вже довша за меню, а Лев досі певен, що смак у стовпчик не запишеш.',

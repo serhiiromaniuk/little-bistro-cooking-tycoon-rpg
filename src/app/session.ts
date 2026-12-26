@@ -524,7 +524,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       const observation = dishEvents(result.events);
       previousStages = stoveStages();
-      if (command.type === 'HIRE_WORKER' && result.accepted) playComic();
+      if ((command.type === 'HIRE_WORKER' || command.type === 'NAME_VARIANT') && result.accepted) playComic();
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();

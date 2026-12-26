@@ -22,7 +22,10 @@ const tapTarget = async (page: Page, id: string) => {
 async function resume(page: Page) {
   await button(page, 'Продовжити').tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await dismissNote(page);
 }
+/** The browser is refused fullscreen, so each way in from the title leaves its note over the screen. */
+const dismissNote = (page: Page) => page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
 async function load(page: Page, state: GameState) {
   await seedSave(page, state);
   await page.reload();
@@ -40,7 +43,8 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   test.setTimeout(150_000);
   const night = createGameState(1);
   night.phase = 'night';
-  night.story = { learned: strips.map(({ id }) => id), hints: false };
+  // Every comic is read but the one that naming a dish brings.
+  night.story = { learned: strips.map(({ id }) => id).filter(id => id !== 'first-dish'), hints: false };
   night.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
   night.batches = [
     { id: 'bread', ingredientId: 'bread', count: 4, unitCostMinor: 700, expiresDay: 3 },
@@ -48,8 +52,8 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
     { id: 'tomato', ingredientId: 'tomato', count: 2, unitCostMinor: 1200, expiresDay: 5 },
     { id: 'cheese', ingredientId: 'cheese', count: 2, unitCostMinor: 1100, expiresDay: 8 },
   ];
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
-  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await load(page, night);
 
   await button(page, 'Лабораторія').tap();
@@ -65,12 +69,32 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await expect(lab).toContainText('Остання проба: вдалася');
   await lab.getByLabel('Назва від Міри').fill(NAME);
   await button(page, 'Записати').tap();
-  await expect(lab).toContainText(`Міра записала: ${NAME}`);
+  const comic = page.getByRole('dialog', { name: 'Перша сімейна страва' });
+  await expect(comic).toContainText('Лев пробує заміну');
   await expect.poll(async () => (await saved(page)).lab.book).toEqual([{ variantId: DISH, name: NAME }]);
   expect((await saved(page)).reputation).toBe(night.reputation);
+  const stock = (await saved(page)).batches;
 
+  // Left unread, it starts over after a reload; skipped, it stays on the pause screen.
   await page.reload();
-  await resume(page);
+  await button(page, 'Продовжити').tap();
+  await expect(comic).toContainText('1 / 3');
+  await comic.getByRole('button', { name: 'Далі' }).tap();
+  await comic.getByRole('button', { name: 'Далі' }).tap();
+  await expect(comic).toContainText('«Пропоную в меню»');
+  await page.screenshot({ path: test.info().outputPath('family-comic.png') });
+  await comic.getByRole('button', { name: 'Пропустити' }).tap();
+  await expect.poll(async () => (await saved(page)).story.learned).toContain('first-dish');
+  const pauseScreen = page.getByRole('dialog', { name: 'Пауза' });
+  if (!await pauseScreen.isVisible()) await button(page, 'Пауза').tap();
+  await pauseScreen.getByRole('button', { name: 'Перша сімейна страва' }).tap();
+  await comic.getByRole('button', { name: 'Пропустити' }).tap();
+  await pauseScreen.getByRole('button', { name: 'Продовжити' }).tap();
+  await dismissNote(page);
+  await button(page, 'Лабораторія').tap();
+  await expect(lab).toContainText(`Міра записала: ${NAME}`);
+  expect((await saved(page)).lab.book).toEqual([{ variantId: DISH, name: NAME }]);
+  expect((await saved(page)).batches).toEqual(stock);
   await button(page, 'Меню').tap();
   await button(page, `Додати: ${NAME}`).tap();
   await expect.poll(async () => (await saved(page)).menu).toContain(DISH);
@@ -121,7 +145,8 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   const download = page.waitForEvent('download');
   await button(page, 'Міра: зберегти книгу у файл').tap();
   const file = await download;
-  expect(file.suggestedFilename()).toBe('Сімейна книга.txt');
+  // WebKit suggests an underscore for the space.
+  expect(file.suggestedFilename().replace('_', ' ')).toBe('Сімейна книга.txt');
   const text = await readFile((await file.path())!, 'utf8');
   expect(text).toContain(`1. ${NAME}`);
   expect(text).toContain('Продукти: хліб, моцарела');

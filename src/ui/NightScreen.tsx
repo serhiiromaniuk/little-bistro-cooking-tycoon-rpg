@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../app/session';
 import { NEEDED_PORTIONS, type SpendingReport } from '../core/day';
 import { CASH_FLOOR_MINOR, LOAN_MINOR, REPAYMENT_MINOR } from '../core/ledger';
@@ -49,6 +49,11 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   // The hint leads one tap at a time: first to its tab, then to what to take there.
   const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
+  // The late shift is chosen far down its tab, and its card stands at the top.
+  const body = useRef<HTMLDivElement>(null);
+  // An explanation card travels as a hint too.
+  const card: string | undefined = hint?.lessonId;
+  useEffect(() => { if (card === 'late-shift') body.current?.querySelector('.hint-card')?.scrollIntoView({ block: 'nearest' }); }, [card]);
   const tabButton = (id: typeof tab, label: string) => <button type="button" aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => { setWanted(null); setTab(id); }}>{label}</button>;
   // The top stays put and only the tab below it scrolls, so the way to the morning is always in reach.
   return <section className="strategy-screen night-screen" aria-labelledby="night-title">
@@ -61,7 +66,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       <nav className="night-tabs" aria-label="Ніч">{tabButton('stock', 'Запаси')}{tabButton('shop', 'Магазин')}{tabButton('menu', 'Меню')}{tabButton('staff', 'Персонал')}{tabButton('shift', 'Зміна')}{tabButton('build', 'Будівництво')}{tabButton('skills', 'Навички')}{tabButton('book', 'Книга')}{data.skills.includes('J01') && tabButton('lab', 'Лабораторія')}</nav>
     </div>
     {/* A new tab starts from its top. */}
-    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+    <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       <DistrictBulletin seed={data.seed} items={data.items} day={day + 1} />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>

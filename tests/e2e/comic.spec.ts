@@ -39,7 +39,7 @@ test('all strips fit beside their controls at 667 × 320', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 320 });
   await page.goto('/?renderer=canvas');
   const state = createGameState(0);
-  state.story.learned = ['intro', 'first-evening', 'first-helper', 'first-week'];
+  state.story.learned = strips.map(({ id }) => id);
   await seedSave(page, state);
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

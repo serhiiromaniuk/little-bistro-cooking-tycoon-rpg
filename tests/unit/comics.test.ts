@@ -10,8 +10,8 @@ import { Comic } from '../../src/ui/Comic';
 
 const panels = strips.flatMap(strip => strip.panels.map((panel, i) => ({ ...panel, name: `${strip.id} ${i + 1}` })));
 
-test('has the four strips, the intro of four panels and short ones after it', () => {
-  expect(strips.map(strip => strip.id)).toEqual(['intro', 'first-evening', 'first-helper', 'first-week']);
+test('has the five strips, the intro of four panels and short ones after it', () => {
+  expect(strips.map(strip => strip.id)).toEqual(['intro', 'first-evening', 'first-helper', 'first-dish', 'first-week']);
   expect(findStrip('intro')!.panels).toHaveLength(4);
   for (const { panels } of strips.slice(1)) {
     expect(panels.length).toBeGreaterThanOrEqual(1);
