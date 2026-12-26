@@ -15,6 +15,8 @@ export interface Worker {
   about: string;
   /** What one shift costs. */
   wageMinor: number;
+  /** How many percent of the usual visitors come while he is on the shift; more than 100 is a gain. */
+  demandPercent?: number;
   /** The skill that lets him be hired. */
   requires: string;
   /** The work he takes by himself, the first first. */
@@ -41,13 +43,13 @@ export const staff: readonly Worker[] = [
     wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'wash'], startCell: { x: 3, y: 6 }, frame: 'helper' },
   { id: 'waiter-1', name: 'Софія', role: 'офіціантка',
     about: 'Сама приймає замовлення і подає готові страви. Привітання та оплата залишаються за Мірою.',
-    wageMinor: 22_000, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
+    wageMinor: 22_000, demandPercent: 120, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
   { id: 'cook-1', name: 'Остап', role: 'кухар',
     about: 'Бере замовлення на страви, які знає, коли Лев зайнятий, відпочиває чи відпрацював або замовлення чекає кілька секунд, і доводить їх до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
     wageMinor: 20_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
     about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',
-    wageMinor: 18_000, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
+    wageMinor: 18_000, demandPercent: 115, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
 ];
 
 /** What is said over a worker on the way to each job, and at it. */

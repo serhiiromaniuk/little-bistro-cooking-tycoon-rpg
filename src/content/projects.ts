@@ -15,6 +15,8 @@ export interface Project {
   shiftCutPercent: number;
   /** What the finished rooms cost a day. */
   upkeepMinor: number;
+  /** How many percent of the usual visitors the finished project draws; more than 100 is a gain. */
+  demandPercent: number;
   /** What the finished project adds to the layout. It moves nothing that is there. */
   adds: {
     /** New floor. With what its zone already has, it makes a rectangle again. */
@@ -34,7 +36,7 @@ const table = (number: number, x: number, y: number, anchorX: number): LayoutEnt
 export const projects: readonly Project[] = [
   {
     id: 'larger-hall', name: 'Більша зала', about: 'Ще чотири столики та два місця в черзі.',
-    priceMinor: 350_000, days: 5, shiftCutPercent: 25, upkeepMinor: 8_000,
+    priceMinor: 350_000, days: 5, shiftCutPercent: 25, upkeepMinor: 8_000, demandPercent: 150,
     adds: {
       // The hall grows away from the door, which stays on its outer wall.
       floor: { zone: 'dining', x: 6, y: 8, w: 6, h: 3 },

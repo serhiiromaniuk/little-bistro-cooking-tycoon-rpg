@@ -84,11 +84,12 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     if (strategy === wholeBook) expect(state.lab.book).toHaveLength(variants.filter(({ quality }) => quality === 'good').length);
   }, 600_000);
 
-  it('pays the staffed team 15–30% more than the family', () => {
+  // The larger hall and fifteen hours against six (GDD §15 «ріст окупається»).
+  it('pays the staffed team about twice what the family earns', () => {
     for (const seed of SEEDS) {
       const ratio = results.get(`${staffedRun.name} ${seed}`)! / results.get(`${familyRun.name} ${seed}`)!;
-      expect(ratio, `seed ${seed}`).toBeGreaterThanOrEqual(1.15);
-      expect(ratio, `seed ${seed}`).toBeLessThanOrEqual(1.3);
+      expect(ratio, `seed ${seed}`).toBeGreaterThanOrEqual(1.9);
+      expect(ratio, `seed ${seed}`).toBeLessThanOrEqual(2.5);
     }
   });
 });

@@ -29,6 +29,25 @@ describe('district service planning', () => {
     state.built = ['larger-hall'];
     expect(dayForecast(state, ticks).total).toBe(forecast.total);
   });
+  it('draws more guests only while Софія or Оля is on the shift', () => {
+    const state = fixture(7, 8);
+    // Six tables, so that the ceiling of guests a table takes stays out of the way.
+    state.built = ['larger-hall'];
+    const ticks = serviceTicks(state);
+    const alone = dayForecast(state, ticks).total;
+    const worker = (id: string) => ({ id, works: true, xp: 0, level: 1, jobs: [], cell: { x: 0, y: 0 }, walk: null, task: null, carrying: null });
+    state.staff = [worker('helper-1')];
+    expect(dayForecast(state, ticks).total).toBe(alone);
+    state.staff.push(worker('waiter-1'));
+    const withSofia = dayForecast(state, ticks).total;
+    expect(withSofia).toBeCloseTo(alone * 1.2);
+    planDay(state);
+    expect(Math.abs(state.arrivals.filter(a => a.type !== 'regular' && a.type !== 'critic').length - withSofia)).toBeLessThan(1.01);
+    state.staff.push(worker('assistant-1'));
+    expect(dayForecast(state, ticks).total).toBeCloseTo(alone * 1.2 * 1.15);
+    state.staff[1]!.works = false;
+    expect(dayForecast(state, ticks).total).toBeCloseTo(alone * 1.15);
+  });
   it.each(['rain', 'fair'])('draws the type and hourly rates of a %s day', kind => {
     const seed = Array.from({ length: 1000 }, (_, i) => i + 1).find(i => {
       const d = districtOf(i, 8);

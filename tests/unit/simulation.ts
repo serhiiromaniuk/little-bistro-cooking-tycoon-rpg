@@ -19,7 +19,9 @@ import { hasHappened } from '../../src/core/skills';
 import { createPauseController } from '../../src/core/pause';
 import { BREAK_ID, budgetLeftTicks, isSpent, serviceTicks, shiftAllowed, TICKS_PER_GAME_HOUR, type ShiftHours } from '../../src/core/shift';
 import { cookDishes, lessonRejection } from '../../src/core/staff';
+import { dayForecast } from '../../src/core/guests';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { finishedProjects } from '../../src/core/works';
 import { EMERGENCY_PORTIONS, PREP_PLACES, preparedPortions, unitPrice, type Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -35,6 +37,8 @@ export interface Strategy {
   pricePercent: number;
   /** Hired as soon as their skill allows; the tables and the dishes are then left to Тарас. */
   crew?: readonly string[];
+  /** Hired once the project is finished, when there is work for one more. */
+  later?: readonly string[];
   /** Cuts ahead every morning what the last days' orders ask for, up to two portions of a dish. */
   preps?: boolean;
   /** Hires only once the containers are bought, and sets the assistant to work in them. */
@@ -118,6 +122,9 @@ const LEAST = 2;
 /** How many days of orders the bot goes by. */
 const DEMAND_DAYS = 5;
 const RESERVE_MINOR = 30_000;
+/** What a bot of long days buys over the forecast, and how much more of one ingredient it may hold. */
+const FORECAST_MARGIN = 1.4;
+const LONG_DAY_STOCK = 2;
 
 /** Levels and SP of one hero, counted from events alone. */
 interface Expected { earned: number; spent: number; gifts: number }
@@ -177,11 +184,15 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     return past.reduce((sum, day) => sum + (day[dishId] ?? 0), 0) / Math.max(1, past.length);
   };
   const tomorrowHours = () => serviceTicks({ ...state, day: state.day + 1 }) / TICKS_PER_GAME_HOUR;
-  /** A player who has chosen a longer day buys by the hour: tomorrow may run longer than the last days did. */
+  /**
+   * A player who has chosen a longer day buys for the guests expected tomorrow (D08), split as the
+   * last days' orders were, with a margin: by past orders alone, what ran out would never show.
+   */
   const expected = (dishId: string) => {
-    const past = hours.slice(-DEMAND_DAYS);
-    if (!strategy.shiftHours || !past.length) return usual(dishId);
-    return usual(dishId) * Math.max(1, tomorrowHours() / (past.reduce((sum, day) => sum + day, 0) / past.length));
+    if (!strategy.shiftHours) return usual(dishId);
+    const all = state.menu.reduce((sum, id) => sum + usual(id), 0);
+    const tomorrow = { ...state, day: state.day + 1 };
+    return usual(dishId) / Math.max(1, all) * dayForecast(tomorrow, serviceTicks(tomorrow)).total * FORECAST_MARGIN;
   };
   let till = state.cashMinor;
   let loan = null as { day: number; owedMinor: number } | null;
@@ -440,7 +451,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && hasHappened(skill, state) && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
     }
     if (strategy.crew && (!strategy.allStaff || state.items.includes('containers'))) {
-      for (const id of strategy.crew) {
+      const grown = !!strategy.project && finishedProjects(state).includes(strategy.project);
+      for (const id of [...strategy.crew, ...(grown ? strategy.later ?? [] : [])]) {
         if (!state.skills.includes(findWorker(id)!.requires)) continue;
         const worker = state.staff.find(worker => worker.id === id);
         if (!worker) send({ type: 'HIRE_WORKER', workerId: id });
@@ -462,9 +474,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     send({ type: 'SET_MENU', dishIds: menu.map(dish => dish.id) });
     if (trained && strategy.shiftHours && state.shiftHours !== strategy.shiftHours && shiftAllowed(state, strategy.shiftHours)) send({ type: 'SET_SHIFT_HOURS', hours: strategy.shiftHours });
     // A day twice as long as the usual six hours may use twice as much.
-    const most = Math.ceil(PORTIONS * Math.max(1, tomorrowHours() / 6));
+    const most = Math.ceil(PORTIONS * Math.max(1, tomorrowHours() / 6) * (strategy.shiftHours ? LONG_DAY_STOCK : 1));
     mostPortions = Math.max(mostPortions, most);
-    if (strategy.allStaff && state.staff.some(worker => worker.id === 'assistant-1') && state.items.includes('containers') && menu.some(dish => dish.id === 'salad') && !state.assistantPrep) send({ type: 'SET_ASSISTANT_PREP', dishId: 'salad', count: 2 });
+    if (state.staff.some(worker => worker.id === 'assistant-1') && state.items.includes('containers') && menu.some(dish => dish.id === 'salad') && !state.assistantPrep) send({ type: 'SET_ASSISTANT_PREP', dishId: 'salad', count: 2 });
     for (const dish of menu) {
       const priceMinor = Math.round(dish.priceMinor * strategy.pricePercent / 10_000) * 100;
       if (state.prices[dish.id] !== priceMinor) send({ type: 'SET_PRICE', dishId: dish.id, priceMinor });

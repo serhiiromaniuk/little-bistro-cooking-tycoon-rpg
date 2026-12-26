@@ -6,6 +6,8 @@ import { startLayout, type Cell } from '../content/layout.ts';
 import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
 import { roomOf } from './room.ts';
 import { finishedProjects } from './works.ts';
+import { findProject } from '../content/projects.ts';
+import { findWorker } from '../content/staff.ts';
 import { demandOffsets } from './demand.ts';
 import { criticVisit, PRAISE_GOURMET_PERCENT, praiseHolds } from './critic.ts';
 import { dayStream, districtOf, DISTRICT_FROM_DAY } from './district.ts';
@@ -58,11 +60,13 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 
 const ARRIVALS_STREAM = 0x4272c0de;
 const REGULAR_STREAM = 0x3a9d51e7;
-type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay' | 'skills'>;
+type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay' | 'skills'>
+  & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
 const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
-/** A completed larger hall attracts more visitors, including in tomorrow's forecast. */
-const attractionOf = (state: DemandState) => finishedProjects(state).includes('larger-hall') ? 1.5 : 1;
+/** What finished projects and the workers on the shift draw on top, arrivals and tomorrow's forecast alike. */
+const attractionOf = (state: DemandState) => state.staff.reduce((all, { id, works }) => works ? all * (findWorker(id)!.demandPercent ?? 100) / 100 : all,
+  finishedProjects(state).reduce((all, id) => all * findProject(id)!.demandPercent / 100, 1));
 
 /** The regular's visit on `state.day`, with the tick from opening, or null on the days without one. */
 export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>, duration: number) {
