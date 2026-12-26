@@ -197,6 +197,8 @@ Spend about four hours on **one table, one station and one hero**. Use the exist
 3. **75 min** — Build a single idle `lev` from simple rounded shapes. Check the toque, moustache, apron, feet and carrying position. Render at 48×54.
 4. **45 min** — Insert the three frames and play the first tea order. Use Mira to take the order, Lev to heat at the stove, collect, plate at the counter and leave it at the pass. Switch back to Mira for delivery.
 
+The trial sprites are built with `blender -b -P art/render.py && python3 art/pack.py` and load from `src/scene/art/`. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger set. The room stays at 1× in both.
+
 ### 2× resolution test
 
 The reference is far richer than 48×54 px sprites can show, and a 960×540 canvas may look soft on a sharp phone screen. Settle this in the same evening, before making more assets.

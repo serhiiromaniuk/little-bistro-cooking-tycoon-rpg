@@ -13,7 +13,8 @@ import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, type Framing } from './camera';
 import { runMinutes } from '../platform/perfRun';
-import { atlasKey, createGrayboxAtlas, paintRooms, terraceBox, view } from './grayboxAtlas';
+import { atlasKey, createGrayboxAtlas, look, paintRooms, terraceBox, view } from './grayboxAtlas';
+import { loadArt } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
@@ -84,6 +85,10 @@ export class BistroScene extends Phaser.Scene {
   /** A paused session keeps the world still and rejects taps. */
   constructor(private readonly session: Session) { super('bistro'); }
 
+  preload() {
+    loadArt(this);
+  }
+
   create() {
     const colours = this.session.bistro();
     createGrayboxAtlas(this, ...shadesOf(colours));
@@ -113,7 +118,8 @@ export class BistroScene extends Phaser.Scene {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
       const p = project({ x, y }, view);
       this.feet.set(entry.id, { x, y });
-      const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
+      const { key, scale } = look(this, entry.id);
+      const image = this.add.image(p.x, p.y, key, entry.id).setOrigin(0.5, 1).setScale(scale);
       this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
     }
     this.syncRoom();
@@ -128,7 +134,9 @@ export class BistroScene extends Phaser.Scene {
       const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const image = this.add.image(p.x, p.y, atlasKey, hero ? (hero.id === 'hero-1' ? 'lev' : 'mira') : (['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!)).setOrigin(0.5, 1);
+      const frame = hero ? (hero.id === 'hero-1' ? 'lev' : 'mira') : ['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!;
+      const { key, scale } = look(this, frame);
+      const image = this.add.image(p.x, p.y, key, frame).setOrigin(0.5, 1).setScale(scale);
       const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
@@ -509,8 +517,8 @@ export class BistroScene extends Phaser.Scene {
   }
   private bounds(target: Target) {
     const { image } = target;
-    const width = image.width + 12, height = image.height + 12;
-    return { left: image.x - width / 2, right: image.x + width / 2, top: image.y - image.height - 6, bottom: image.y + 6, height };
+    const width = image.displayWidth + 12, height = image.displayHeight + 12;
+    return { left: image.x - width / 2, right: image.x + width / 2, top: image.y - image.displayHeight - 6, bottom: image.y + 6, height };
   }
   private hits(x: number, y: number) {
     return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
@@ -586,7 +594,7 @@ export class BistroScene extends Phaser.Scene {
       const stage = this.session.stoveStage(slot);
       if (!stage) continue;
       const stove = this.station(slot);
-      const x = stove.x, y = stove.y - stove.height - 14;
+      const x = stove.x, y = stove.y - stove.displayHeight - 14;
       this.heat.fillStyle(0x29343a, 0.95).fillCircle(x, y, 14);
       if (stage === 'heating') this.heat.fillStyle(0x83c9f4).fillCircle(x, y, 8);
       // Almost ready: the outline of the ready triangle.
@@ -602,7 +610,7 @@ export class BistroScene extends Phaser.Scene {
       if (hero.task?.stage !== 'working' || !findOperation(hero.task.operationId)) continue;
       const station = this.targets.find(({ id }) => id === hero.task?.targetId);
       if (!station) continue;
-      const x = station.image.x - 25, y = station.image.y - station.image.height - 12;
+      const x = station.image.x - 25, y = station.image.y - station.image.displayHeight - 12;
       this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
       this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / workOf(hero.task.operationId, this.session.equipment(), 'portions' in hero.task ? hero.task.portions : 1), 6, 2);
     }
