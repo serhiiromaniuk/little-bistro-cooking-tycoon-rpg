@@ -1,7 +1,7 @@
 // The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
-// Every move is a real tap on what the card names; only the rest of Day 1 is hurried by the test clock.
+// Every move is a real tap on what the card names; the test clock hurries the waiting between them.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
+import { advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -80,7 +80,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
     }
     const asked = await readCard(page);
     if (!asked) {
-      await page.waitForTimeout(100);
+      await advanceUntil(page, async () => await resumeAfterStall(page) || await letWork.isVisible() || await paid() || await readCard(page) !== null).toBe(true);
       continue;
     }
     if (!asked.title.includes(' → ')) {
@@ -90,11 +90,11 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
     followed.push(asked.title);
     await followCard(page, asked);
     // The next card, or none, takes its place once the tap is obeyed.
-    await expect.poll(async () => {
+    await advanceUntil(page, async () => {
       // The pause may have taken the tap, so it is made again.
       if (await resumeAfterStall(page) && (await readCard(page))?.title === asked.title) await followCard(page, asked);
       return (await readCard(page))?.title;
-    }, { timeout: 10_000 }).not.toBe(asked.title);
+    }).not.toBe(asked.title);
   }
   // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
   expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
@@ -198,22 +198,29 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   const tapTarget = async (id: string) => { const point = await targetPoint(page, id); await page.touchscreen.tap(point.x, point.y); };
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await tapTarget(guest.tableId!);
-  await expect(page.locator('.ticket')).toContainText('Чай', { timeout: 10000 });
+  const ticket = page.locator('.ticket');
+  const ticketSays = (label: RegExp) => advanceUntil(page, () => ticket.and(page.getByLabel(label)).count()).toBe(1);
+  await advanceUntil(page, () => ticket.filter({ hasText: 'Чай' }).count()).toBe(1);
+  await expect(ticket).toContainText('Чай', { timeout: 10000 });
   await page.getByRole('button', { name: /^Лев,/ }).tap();
   await tapTarget('stove');
-  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Готовий/, { timeout: 20000 });
+  await ticketSays(/Готовий/);
+  await expect(ticket).toHaveAttribute('aria-label', /Готовий/, { timeout: 20000 });
   await tapTarget('stove');
   await tapTarget('counter');
+  await advanceUntil(page, () => button(page, 'Хай робить сам').isVisible()).toBe(true);
   await expect(button(page, 'Хай робить сам')).toBeVisible();
   await button(page, 'Хай робить сам').tap();
-  await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.stepsDone, { timeout: 10000 }).toBe(2);
+  await advanceUntil(page, async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.stepsDone).toBe(2);
   await tapTarget('pass');
-  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /На видачі/, { timeout: 10000 });
+  await ticketSays(/На видачі/);
+  await expect(ticket).toHaveAttribute('aria-label', /На видачі/, { timeout: 10000 });
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await tapTarget('pass');
-  await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[1]!.carrying?.dishId).toBe('tea');
+  await advanceUntil(page, async () => (await page.evaluate(() => window.__bistro!.heroes!()))[1]!.carrying?.dishId).toBe('tea');
   await tapTarget(guest.tableId!);
-  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Їсть/, { timeout: 10000 });
+  await ticketSays(/Їсть/);
+  await expect(ticket).toHaveAttribute('aria-label', /Їсть/, { timeout: 10000 });
   await expect.poll(async () => {
     await page.evaluate(() => window.__bistro?.advanceFrames?.(300));
     return Object.keys((await saved(page))?.book.facts ?? {}).length;
