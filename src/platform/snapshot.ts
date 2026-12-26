@@ -28,7 +28,7 @@ import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipe
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
-import { cookDishes } from '../core/staff.ts';
+import { cookDishes, workerLevel } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
@@ -281,7 +281,7 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   if (!worker || typeof works !== 'boolean' || !cell) return null;
   if (!isInteger(value.xp, 0) || !Array.isArray(value.jobs) || value.jobs.length !== worker.jobs.length || new Set(value.jobs).size !== worker.jobs.length || value.jobs.some(job => !worker.jobs.includes(job))) return null;
   const xp = value.xp, level = value.level, jobs = value.jobs as WorkerJob[];
-  if (level !== Math.min(6, 1 + Math.floor(xp / 10))) return null;
+  if (level !== workerLevel(xp)) return null;
   const cooks = worker.jobs.includes('cook');
   const shift = works && (phase === 'service' || phase === 'closing');
   let carrying: Food | null = null;
@@ -634,6 +634,7 @@ function readState(value: unknown): GameState | null {
   state.skills = [...owned];
   if (!state.wroteOff && owned.some(id => findSkill(id)!.unlock === 'write-off')) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
+  if (!owned.includes('D12') && state.staff.some(({ id, jobs }) => jobs.some((job, i) => job !== findWorker(id)!.jobs[i]))) return null;
   const training = readTraining(value.training, owned);
   if (!training) return null;
   state.training = training;

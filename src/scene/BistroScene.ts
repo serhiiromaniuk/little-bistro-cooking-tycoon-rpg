@@ -219,12 +219,12 @@ export class BistroScene extends Phaser.Scene {
     const scale = this.scale.height / (rect.height || this.scale.height);
     const top = document.querySelector('.hud-top')?.getBoundingClientRect();
     // While the task panel is open the room stays centred: beside the tickets, the panel would hide the work.
-    const tickets = document.querySelector('.task-panel') ? undefined : document.querySelector('.tickets')?.getBoundingClientRect();
-    // The fullscreen note matters only while the tickets push the room towards it.
-    const note = tickets && document.querySelector('.fullscreen-note')?.getBoundingClientRect();
+    const column = document.querySelector('.task-panel') ? undefined : document.querySelector('.tickets, .district-morning')?.getBoundingClientRect();
+    // The fullscreen note matters only while the left column pushes the room towards it.
+    const note = column && document.querySelector('.fullscreen-note')?.getBoundingClientRect();
     const bottom = document.querySelector('.hud-bottom')?.getBoundingClientRect();
     return frameCamera(this.framing, this.scale.width, this.scale.height, {
-      left: Math.max(8, tickets ? tickets.right - rect.left + 8 : 0) * scale,
+      left: Math.max(8, column ? column.right - rect.left + 8 : 0) * scale,
       right: Math.max(8, note ? rect.right - note.left + 8 : 0) * scale,
       top: Math.max(8, (top?.bottom ?? rect.top) - rect.top + 8) * scale,
       bottom: Math.max(8, rect.bottom - (bottom?.top ?? rect.bottom) + 8) * scale,
@@ -233,8 +233,8 @@ export class BistroScene extends Phaser.Scene {
   /** Changes whenever the room has to be framed anew for the same view. */
   private viewKey() {
     const { width, height, left, top } = this.game.canvas.getBoundingClientRect();
-    const tickets = document.querySelector('.task-panel') ? null : document.querySelector('.tickets');
-    const beside = tickets ? `${tickets.getBoundingClientRect().right},${document.querySelector('.fullscreen-note') !== null}` : '';
+    const column = document.querySelector('.task-panel') ? null : document.querySelector('.tickets, .district-morning');
+    const beside = column ? `${column.getBoundingClientRect().right},${document.querySelector('.fullscreen-note') !== null}` : '';
     return `${width},${height},${left},${top},${beside}`;
   }
   private applyCamera() {

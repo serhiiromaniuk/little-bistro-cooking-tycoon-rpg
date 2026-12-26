@@ -225,6 +225,7 @@ describe('his work', () => {
       data => { data.staff[0].id = 'nobody'; },
       data => { data.staff.push(structuredClone(data.staff[0])); },
       data => { data.staff[0].works = false; },
+      data => { data.staff[0].jobs = ['wash', 'clear']; },
       data => { data.staff[0].walk = null; },
       data => { data.staff[0].task = null; },
       data => { data.staff[0].task.operationId = 'chop'; },

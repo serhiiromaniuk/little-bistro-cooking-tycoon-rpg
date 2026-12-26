@@ -45,21 +45,18 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 ## R4: 0.2
 
 - [x] T25 Mise en place, expiry, mastery, containers, reports
-- [ ] T26 Guest management tools (contracts: TR §3.3 «T26 shifts», «T26 staff»)
-  - [x] [worker] Give workers experience and Міра D12 «Передай далі» (TR §3.3 «T26 staff», «Experience»): XP and level per worker in the saved state, faster passive work up to 1.5×, shown on the card in «Персонал»; with D12 a list there orders each worker's own jobs, and `takeJob` in src/core/staff.ts follows it, the assistant's cutting and the waiter's delivery included.
-  - [x] [worker] (free) Make the Italian book worth buying (GDD end, «T26, книга й контейнери»).
-  - [x] [hard] Make the containers worth buying (GDD end, «T26, книга й контейнери»).
-- [ ] T27 Fixed-slot renovation and construction (contract: TR §3.3 «T27 rooms», «T27 works»)
-  - [x] [worker] Build the larger hall in the core (TR §3.3 «T27 works»): saved works and finished projects, `START_PROJECT` at night, the shorter shift, progress, completion and upkeep.
-  - [x] [worker] Show the finished hall and works sign in the scene, with camera framing and tap targets for its new tables.
-  - [x] [worker] Add a night section «Будівництво» showing price, days, shorter shifts and later upkeep before buying and progress after, plus a short explanation card; show works upkeep in «Зміна» and «Персонал».
-- [ ] T36 District events, weather, suppliers, breakdowns (contract: TR §3.3 «T36 district rules»)
-  - [x] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast.
-  - [x] [worker] Let the player choose a supplier in «Запаси» (TR «Suppliers»; `quoteFor` in src/core/suppliers.ts): `BUY_STOCK` takes the supplier, orders on their way are saved and arrive once at the start of their day, before expiry is judged; the screen compares price, freshness and arrival day, says what is missing for the minimum order and lists what is on its way.
-  - [x] [worker] Slow hand work at a broken cutting board, counter or sink, and warn beside district news.
-  - [x] [worker] Complete breakdowns (TR «Breakdowns»; `breakdownOf`): `out` refuses the station with the reason and stand-in, `slow` also lengthens stove work for heroes and staff by `SLOW_PERCENT`, `REPAIR` pays once and ends the active fault at once, and only the repair is saved.
-- [ ] T29 Full seed graph except J01 (contracts: TR §3.3 «T29 substitutes», «T29 respec»)
-  - [x] [worker] (free) Describe D09 «А якщо прикрутити ось це?» and D10 «Це не баг, це особливість» (GDD §8) as data and pure functions in new files src/content/modifications.ts and src/core/modifications.ts, not wired in: 4 to 6 modifications, one per station at a time, each with a price, a gain and a cost the player feels, in the GDD §9 limits of 0.5 to 2.0; for D10 what a temporary fix of a `Fault` costs and how long it holds. Done when: validate:content checks IDs, stations and limits, and unit tests show a station's work time and heat window with and without each. Add the rules in two sentences to TR §3.3.
+- [x] T26 Guest management tools, shifts, staff learning and priorities
+- [x] T27 Fixed-slot renovation and construction
+- [x] T36 District events, weather, suppliers, breakdowns
+- [ ] T29 Full seed graph except J01 (TR §3.3, GDD §8)
+  - [ ] [worker] (free) Give Міра D08 «Районний радар» (D02+D06). In src/ui/ShiftTab.tsx show tomorrow’s expected guests by hour and type for the actual shift, including works, new tables and district effects. Use forecastFor and the same inputs as planDay, with a clear estimate for the quiet first week. Add the node in src/content/skills.ts and update scripts/validate-content.ts. Done when a unit test compares the forecast to the core on a shortened day and a browser test learns D08 and sees the estimates change with the shift.
+  - [ ] [worker] (free) Check R4 balance across low, medium and high demand (Roadmap §7). Use tests/unit/simulation.ts in a separate headless test or temporary script, comparing 30 days each of familyRun and hiringRun on matched seeds chosen by forecast demand. Include the larger hall and allStaffRun as a high-demand comparison. Done when the real core audits pass and a short note at the end of GDD gives seeds, paid guests, losses, result and till for each, identifying where a strategy fails. Leave tuning to the planner.
+  - [ ] [worker] Complete Міра’s guest tools (GDD §§7–9). Add the D12 auto-stop-list for 1800 ₴ to src/content/items.ts and ShopTab. It replaces the chalkboard’s manual updates while owned. In src/core/board.ts, guests.ts and orders.ts use live canOrder before entry and ordering, including spare food and reservations. Give Міра 5 XP when a warned guest receives food, once per visit. Done when tests cover stockout, restocking via a freed reservation, resale, no repeat XP on reload, and the browser shows the list and informed departures. Update release validation and simulation XP accounting.
+  - [ ] [worker] Give Лев F08 «Акуратні заготовки» (F07). In src/core/recipes.ts and staff.ts extend container life by one day up to the earliest ingredient date, for Лев and Оля. Match PrepPanel quotes, StockTab warnings and snapshot validation. Hide F08 until the first write-off and D09 until the first district bulletin (Day 8); in SkillTab hide links too and enforce both gates in core/skills.ts and saves. Done when tests cover dates, expiry and locked commands, and the browser shows the reveals and new date. Update release validation.
+  - [ ] [worker] Wire F06 «З нічого — вечеря» (F05), TR §3.3 «T29 substitutes». In src/core/orders.ts, recipes.ts, staff.ts and stock.ts use recipeFor to reserve actual units for waiting orders and work in progress, consume FIFO once and carry the loss through prep, cooking and delivery. Show swaps and quality cost in tickets and prep quotes, and include them in stock estimates and the board. Update saves and validation. Done when unit tests cover competing orders, cancellation, staff, expiry, COGS and reload, and a browser order uses a substitute and shows its cost.
+  - [ ] [worker] Wire D09 «А якщо прикрутити ось це?» (TR §3.3 «T29 modifications»). Fit, replace and remove parts at night in BuildTab, showing both effects and price. Use src/core/modifications.ts in tasks, staff, heat and wares, including broken stations. Save fittings, block sale of fitted equipment and changes to a running dishwasher, and update validation. Done when unit tests exercise every part, mixed hand/passive work, heat windows and batch limits, and a browser purchase changes a station after reload.
+  - [ ] [worker] Wire D10 «Це не баг, це особливість» (D09) in src/core/repair.ts, breakdowns.ts, heat.ts and RepairPanel. Offer the temporary fix alongside full repair with price and remaining time (TR §3.3). Save the paid intervals for today so heat survives repeated patches and reloads. When a burner goes out under a pan, let that pan finish slowly and refuse new loads. Test expiry, repeat payment, full repair and the ledger, including a staff pan. Browser test patches, reloads and sees the fault return.
+  - [ ] [worker] Finish the map with J02 «Сімейна справа» and paid respec (GDD §8, TR §3.3 «T29 respec»). In src/core/skills.ts and SkillTab spend both heroes’ SP atomically, confirm large purchases and show dependencies and refunds. In StaffTab and staff.ts let the player pick the dish the cook and waiter prioritize. Block refunds that would invalidate saved data, including fittings, priorities and lessons. Done when validation covers all 27 nodes, tests prove joint costs, delegation and safe refunds, and a browser test buys and returns J02 on the full map at 667×320 (Q17/Q28).
 
 ## R5 + R6: depth and release
 
@@ -90,8 +87,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T36 breakdowns are complete: `activeBreakdown` and its helpers in src/core/breakdowns.ts answer what is broken now, `REPAIR` (src/core/repair.ts) ends it.
-- Choose a stove with `workingStoves`, not `stoveSlots`, and judge a pan with `stoveSlowUntil`.
-- A run from Day 8 can meet a broken station, so a test that needs sound equipment should pick its seed.
-- Food for tomorrow includes deliveries: use `stockOn(state, day)` when looking ahead.
-- Phone checks and sound remain postponed by the owner.
+- T26, T27 and T36 contracts moved to Built_Contracts.md. The larger hall opens the morning after the fifth close.
+- Day 8 starts district effects. Use workingStoves and stoveSlowUntil, and stockOn for tomorrow’s deliveries.
+- T29 starts with 21 nodes. Add each node with its effect and update validate:content. J01 waits for R5.
+- F08 gains a day of storage because prep has no separate trimming losses. Keep the ingredient cap.
+- D09/D10, F06 and respec already have pure helpers. Wire them through commands, session, saves and the screens.
+- Phone checks and sound remain postponed.

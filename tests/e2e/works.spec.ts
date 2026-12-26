@@ -18,6 +18,8 @@ const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
 async function resume(page: Page) {
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
 }
 
 /** Leaves to the title, so that nothing writes over the save put there, and continues from it. */
@@ -100,10 +102,15 @@ test('the works are bought at night, finish after five days and a new table serv
 
   await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expectTablesClear(page);
+  for (const id of ['table-3', 'table-4', 'table-5', 'table-6']) expect(await targetPoint(page, id)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath('focus.png') });
   await page.getByRole('button', { name: 'Огляд' }).tap();
   await expectTablesClear(page);
   await page.screenshot({ path: testInfo.outputPath('overview.png') });
+  for (const id of ['table-3', 'table-4', 'table-5', 'table-6']) {
+    await tapTarget(page, id);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(id);
+  }
 
   // Guests fill the tables in order; the third one sits at the first new table.
   state = await saved(page);

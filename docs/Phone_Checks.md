@@ -98,3 +98,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T36 suppliers: on both phones check that the three supplier cards in «Запаси» read well and are comfortable to tap; desktop screenshot only.
 
 - T36 breakdowns: on both phones check the bulletin, the broken-station sign in focus and overview, and the «Ремонт» button and panel; untested on real phones.
+- T27/T36: check the left morning bulletin scroll and table taps in the larger hall on both phones.
