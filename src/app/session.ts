@@ -16,6 +16,7 @@ import { orderTickets } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
+import { activeBreakdown, faultText, isSlow, SLOW_PERCENT, stationOf, stoveSlowUntil } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import type { SupplierId } from '../content/suppliers';
@@ -87,6 +88,8 @@ export interface CookState {
   /** At something, so he cannot sit down yet. */
   busy: boolean;
 }
+/** Today's breakdown while it can be repaired. */
+export interface RepairOffer { headline: string; stillWorks: string; costMinor: number; affordable: boolean }
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -181,7 +184,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   playScene();
   const stoveStage = (slot: StoveSlot = 'stove') => {
     const pan = state.stations[slot];
-    return pan ? stoveSign(pan, state.tick, state.skills) : null;
+    return pan ? stoveSign(pan, state.tick, state.skills, stoveSlowUntil(state, slot)) : null;
   };
   const stoveStages = () => STOVE_SLOTS.map(slot => stoveStage(slot));
   let previousStages = stoveStages();
@@ -201,7 +204,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (!prep) return 'null';
     const { dishId, portions } = prep;
     const { rejection: refused, costMinor, lastDay } = prepQuote(state, cook(), dishId, portions);
-    const work = workOf(CHOP_ID, state.items, portions);
+    const work = workOf(CHOP_ID, state.items, portions) * (isSlow(state, 'cutting-board') ? SLOW_PERCENT / 100 : 1);
     const { passiveRate, boostRate } = findOperation(CHOP_ID)!;
     const seconds = (rate: number) => ticksToActiveMs(Math.ceil(work / rate)) / 1000;
     const freePlaces = state.items.includes(CONTAINERS_ID) ? PREP_PLACES - preparedPortions(state.preps) : null;
@@ -264,6 +267,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     } satisfies CookState);
   };
   let announcedCook = cookSnapshot();
+  const repairSnapshot = () => {
+    const broken = isTimedPhase(state.phase) ? activeBreakdown(state) : null;
+    return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor } satisfies RepairOffer : null);
+  };
+  let announcedRepair = repairSnapshot();
   /** Whether Лев had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
   /** The hint to show and whether hints are on, as one string that changes with them. */
@@ -284,7 +292,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
-    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується` : refusals[reason];
+    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується`
+      // A broken thing is refused with what still works.
+      : reason === 'broken' ? faultText(activeBreakdown(state)!) : refusals[reason];
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
   const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
     const targetId = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
@@ -292,7 +302,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
   };
   const news: Record<string, string> = {
-    BREAK_STARTED: 'Лев п’є чай: плита гріє далі', ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
+    BREAK_STARTED: 'Лев п’є чай: плита гріє далі', REPAIRED: 'Полагоджено', ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
   };
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
@@ -346,14 +356,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET' || event.type === 'BREAK_STARTED'
-    || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
+    || event.type === 'REPAIRED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.
     if (cashMinor > shownCash) setMessage([`Оплачено · +${(cashMinor - shownCash) / 100} ₴`, news].filter(Boolean).join(' · '));
     shownCash = cashMinor;
   };
-  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED']);
+  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED', 'REPAIRED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
   const commitMoney = (events: readonly (DomainEvent | StepEvent)[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
@@ -419,11 +429,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot();
-    if (nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
+    if (nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
     announcedShift = nextShift;
     announcedCook = nextCook;
+    announcedRepair = nextRepair;
     announcedPrep = nextPrep;
     announcedQueue = nextQueue;
     announcedScene = nextScene;
@@ -488,8 +499,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
     if (foreign) rejection = null;
-    else if (order || command.type === 'DISCARD_FOOD') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[command.characterId as HeroId].name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
-    if (rejection && (order || command.type === 'DISCARD_FOOD')) rejectionUntil = state.tick + 40;
+    else if (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    if (rejection && (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
     if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
     let notify = false;
     if (result.changed) {
@@ -703,6 +714,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     teachDish: (dishId: string) => send({ type: 'TEACH_DISH', dishId }),
     takeBreak: () => send({ type: 'TAKE_BREAK' }),
     cookSnapshot,
+    repairSnapshot,
+    repair: () => send({ type: 'REPAIR' }),
+    /** Where today's fault stands, to mark in the scene; null when nothing is broken. */
+    broken: () => {
+      const broken = activeBreakdown(state);
+      return broken && { targetId: stationOf(broken.fault.id), out: broken.mode === 'out' };
+    },
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),

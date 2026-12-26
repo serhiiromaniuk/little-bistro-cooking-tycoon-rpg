@@ -57,7 +57,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Bring the district into the game: from Day 8 `planDay` takes `forecastFor` and `drawArrivals` for `districtOf(seed, day)` (seed them from `dayStream`; Day 1 stays scripted), and `demandPlan` in ShiftTab uses the same forecast.
   - [x] [worker] Let the player choose a supplier in «Запаси» (TR «Suppliers»; `quoteFor` in src/core/suppliers.ts): `BUY_STOCK` takes the supplier, orders on their way are saved and arrive once at the start of their day, before expiry is judged; the screen compares price, freshness and arrival day, says what is missing for the minimum order and lists what is on its way.
   - [x] [worker] Slow hand work at a broken cutting board, counter or sink, and warn beside district news.
-  - [ ] [worker] Complete breakdowns (TR «Breakdowns»; `breakdownOf`): `out` refuses the station with the reason and stand-in, `slow` also lengthens stove work for heroes and staff by `SLOW_PERCENT`, `REPAIR` pays once and ends the active fault at once, and only the repair is saved. Extend the evening warning to every fault, mark the broken station in the scene and offer repair in service and morning. Done when: unit tests cover both modes for Лев, the cook and the assistant, repair during work and reload, no dish left uncookable, and one browser test repairs a station.
+  - [x] [worker] Complete breakdowns (TR «Breakdowns»; `breakdownOf`): `out` refuses the station with the reason and stand-in, `slow` also lengthens stove work for heroes and staff by `SLOW_PERCENT`, `REPAIR` pays once and ends the active fault at once, and only the repair is saved.
 - [ ] T29 Full seed graph except J01 (contracts: TR §3.3 «T29 substitutes», «T29 respec»)
   - [ ] [worker] (free) Describe D09 «А якщо прикрутити ось це?» and D10 «Це не баг, це особливість» (GDD §8) as data and pure functions in new files src/content/modifications.ts and src/core/modifications.ts, not wired in: 4 to 6 modifications, one per station at a time, each with a price, a gain and a cost the player feels, in the GDD §9 limits of 0.5 to 2.0; for D10 what a temporary fix of a `Fault` costs and how long it holds. Done when: validate:content checks IDs, stations and limits, and unit tests show a station's work time and heat window with and without each. Add the rules in two sentences to TR §3.3.
 
@@ -90,7 +90,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T36 hand-work faults now slow the board, counter and hand-washing; only these faults are announced until the remaining breakdown slice is built.
-- `handWorkRate` derives fractional progress from the tick; account for repair without losing already earned progress.
+- T36 breakdowns are complete: `activeBreakdown` and its helpers in src/core/breakdowns.ts answer what is broken now, `REPAIR` (src/core/repair.ts) ends it.
+- Choose a stove with `workingStoves`, not `stoveSlots`, and judge a pan with `stoveSlowUntil`.
+- A run from Day 8 can meet a broken station, so a test that needs sound equipment should pick its seed.
 - Food for tomorrow includes deliveries: use `stockOn(state, day)` when looking ahead.
 - Phone checks and sound remain postponed by the owner.

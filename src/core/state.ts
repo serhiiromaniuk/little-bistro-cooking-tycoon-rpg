@@ -184,6 +184,8 @@ export interface GameState {
   shiftHours: ShiftHours;
   /** Tick at which Лев began today's break (F11); null when he has had none. */
   breakTick: number | null;
+  /** Tick at which today's breakdown was repaired (T36); null while it has not been. */
+  repairTick: number | null;
   /** Shifts in which he had a break, which F12 waits for. */
   breaks: number;
   guests: Guest[];
@@ -261,6 +263,7 @@ export function createGameState(seed: number): GameState {
     earlyCloseTicks: null,
     shiftHours: 6,
     breakTick: null,
+    repairTick: null,
     breaks: 0,
     guests: [],
     orders: [],

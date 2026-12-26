@@ -11,6 +11,7 @@ import { OrderTickets } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
 import { PrepPanel, type PrepChooser } from './PrepPanel';
 import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
+import { RepairPanel, type RepairChooser } from './RepairPanel';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 const emptyQueue: Queue = { queued: null, options: [] };
@@ -31,16 +32,18 @@ const strengthText = ({ left, resting }: CookState) => {
   return { short: `⏳ ${time}`, full: left ? `сил лишилося на ${time}` : 'відпрацював своє' };
 };
 
-export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
+export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
   // The day whose clock was tapped, so that the choice does not come back open the next morning.
   const [shiftDay, setShiftDay] = useState<number | null>(null);
   const shiftOpen = shift !== null && shiftDay === gameClock.day && !paused;
+  const [repairDay, setRepairDay] = useState<number | null>(null);
+  const repairOpen = repair !== null && repairDay === gameClock.day && !paused;
   const info = <>День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{shift && ' ▾'}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {String(cash / 100).replace('.', ',')} ₴ · Рейтинг: {starsText(reputation)}</>;
   return <div className="hud" aria-label="Ігрова панель">
-    <div className="hud-top">{shift ? <button type="button" className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={() => setShiftDay(shiftOpen ? null : gameClock.day)}>{info}</button> : <div className="hud-info">{info}</div>}<div>{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
+    <div className="hud-top">{shift ? <button type="button" className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={() => { setRepairDay(null); setShiftDay(shiftOpen ? null : gameClock.day); }}>{info}</button> : <div className="hud-info">{info}</div>}<div>{repair && <button type="button" className="repair-button" aria-expanded={repairOpen} disabled={paused} onClick={() => { setShiftDay(null); setRepairDay(repairOpen ? null : gameClock.day); }}>⚠ Ремонт</button>}{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
     <div className="hud-bottom">{(['hero-1', 'hero-2'] as const).map((id, index) => {
       const hero = heroRoles[id];
       const ready = agree(hero, 'готова', 'готовий');
@@ -62,6 +65,7 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
     {/* The chooser takes the place of the hand work; a pause covers both. */}
     {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
     {shiftOpen && <ShiftPanel {...shift} close={() => setShiftDay(null)} />}
+    {repairOpen && <RepairPanel {...repair} close={() => setRepairDay(null)} />}
     {/* Always here, so an opened notice stays open while tickets come and go. */}
     <div className="side-column">
       {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} />}

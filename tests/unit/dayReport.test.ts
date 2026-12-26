@@ -9,7 +9,7 @@ import { reviewTexts } from '../../src/content/reviews';
 import { closeBooks, post } from '../../src/core/ledger';
 import { createGameState } from '../../src/core/state';
 
-const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { seed: 1, report: eveningReport(state), next: () => {} }));
+const render = (state: ReturnType<typeof createGameState>) => renderToStaticMarkup(createElement(DayReport, { seed: 1, items: [], report: eveningReport(state), next: () => {} }));
 
 test('reports the GDD day without wages, with purchases and equipment separate', () => {
   const state = createGameState(1);

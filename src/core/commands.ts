@@ -1,4 +1,6 @@
 import { startDishwasher } from './wares.ts';
+import { isOut } from './breakdowns.ts';
+import { repair, type RepairEvent, type RepairRejection } from './repair.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
@@ -36,6 +38,8 @@ export type Command =
   /** One good stroke by the hero working by hand. */
   | { type: 'GESTURE_PROGRESS'; characterId: string }
   | { type: 'START_DISHWASHER' }
+  /** Pays to end today's breakdown (T36). */
+  | { type: 'REPAIR' }
   | { type: 'SET_PASSIVE'; characterId: string }
   | { type: 'CANCEL_TASK'; characterId: string }
   | { type: 'REFUSE_ORDER'; orderId: string }
@@ -97,7 +101,7 @@ export type DomainEvent =
   | { type: 'DISHWASHER_STARTED' }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
+  | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
   | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
@@ -110,7 +114,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection;
+  | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -303,7 +307,13 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'START_DISHWASHER': {
       if (isPaused(pause)) return rejected('paused');
       if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
+      if (isOut(state, 'dishwasher')) return rejected('broken');
       return startDishwasher(state) ? accepted([{ type: 'DISHWASHER_STARTED' }]) : rejected('dishwasher-unavailable');
+    }
+    case 'REPAIR': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = repair(state);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'SET_SHIFT_HOURS': {
       if (isPaused(pause)) return rejected('paused');

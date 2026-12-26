@@ -60,7 +60,7 @@ export interface DayRecord extends DaySums {
 }
 
 export interface DayReport extends DayRecord {
-  /** Revenue less COGS, waste, upkeep and wages. Purchases and equipment are reported apart. */
+  /** Revenue less COGS, waste, upkeep, repair and wages. Purchases and equipment are reported apart. */
   resultMinor: number;
   averageCheckMinor: number;
 }
@@ -120,8 +120,8 @@ export function todayRecord(state: GameState): DayRecord {
     reputation: state.reputation, reviewCount: dayScores(state.reviews, state.earlyCloseTicks !== null).length };
 }
 
-/** Revenue less COGS, waste, upkeep and wages. */
-const resultOf = ({ revenueMinor, cogsMinor, wasteMinor, upkeepMinor, wagesMinor }: DaySums) => revenueMinor - cogsMinor - wasteMinor - upkeepMinor - wagesMinor;
+/** Revenue less COGS, waste, upkeep, repair and wages. */
+const resultOf = ({ revenueMinor, cogsMinor, wasteMinor, upkeepMinor, repairMinor, wagesMinor }: DaySums) => revenueMinor - cogsMinor - wasteMinor - upkeepMinor - repairMinor - wagesMinor;
 
 export function dayReport(record: DayRecord): DayReport {
   const { revenueMinor, tally } = record;
@@ -169,7 +169,7 @@ export function weekReport(state: GameState): WeekReport | null {
 /** Finished days added up: their sums, the result of those and their tallies. */
 export function addUp(records: readonly DayRecord[]): DaySums & { resultMinor: number; tally: Tally } {
   const sum = (key: keyof DaySums) => records.reduce((total, record) => total + record[key], 0);
-  const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'), wagesMinor: sum('wagesMinor'),
+  const sums: DaySums = { revenueMinor: sum('revenueMinor'), cogsMinor: sum('cogsMinor'), wasteMinor: sum('wasteMinor'), upkeepMinor: sum('upkeepMinor'), repairMinor: sum('repairMinor'), wagesMinor: sum('wagesMinor'),
     purchasesMinor: sum('purchasesMinor'), equipmentMinor: sum('equipmentMinor'), resaleMinor: sum('resaleMinor'), loanMinor: sum('loanMinor'), repaymentMinor: sum('repaymentMinor') };
   const tally = emptyTally();
   const add = <K extends string>(into: Partial<Record<K, number>>, from: Partial<Record<K, number>>) => {
@@ -194,6 +194,7 @@ export interface SpendingReport {
   purchasesMinor: number;
   equipmentMinor: number;
   upkeepMinor: number;
+  repairMinor: number;
   wagesMinor: number;
   totalMinor: number;
   paid: number;
@@ -202,8 +203,8 @@ export interface SpendingReport {
 
 /** Waste and COGS are food already paid for, so they are not spending. */
 export function spendingReport(state: GameState): SpendingReport {
-  const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor, wagesMinor } = sums, { paid } = state.tally;
-  return { purchasesMinor, equipmentMinor, upkeepMinor, wagesMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor + wagesMinor, paid, salesToCover: salesToCover(sums, paid) };
+  const sums = daySums(state.ledger), { purchasesMinor, equipmentMinor, upkeepMinor, repairMinor, wagesMinor } = sums, { paid } = state.tally;
+  return { purchasesMinor, equipmentMinor, upkeepMinor, repairMinor, wagesMinor, totalMinor: purchasesMinor + equipmentMinor + upkeepMinor + repairMinor + wagesMinor, paid, salesToCover: salesToCover(sums, paid) };
 }
 
 /**
@@ -362,6 +363,7 @@ export function startNextDay(state: GameState): boolean {
   state.reviews = [];
   state.earlyCloseTicks = null;
   state.breakTick = null;
+  state.repairTick = null;
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
   // What arrives this morning is in the stock before the dates are looked at.

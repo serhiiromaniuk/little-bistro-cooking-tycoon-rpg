@@ -1,4 +1,4 @@
-import { handWorkBreakdown } from '../core/breakdowns';
+import { breakdownOf } from '../core/breakdowns';
 import { guestTypes } from '../content/guests';
 import type { DemandEffect, DistrictNews } from '../content/district';
 import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
@@ -15,10 +15,11 @@ function News({ item }: { item: DistrictNews }) {
   </div>;
 }
 
-export function DistrictBulletin({ seed, day, morning = false }: { seed: number; day: number; morning?: boolean }) {
+/** `items` decide what can break; `repaired` drops this morning's fault once it is paid for. */
+export function DistrictBulletin({ seed, day, items, morning = false, repaired = false }: { seed: number; day: number; items: readonly string[]; morning?: boolean; repaired?: boolean }) {
   if (day < DISTRICT_FROM_DAY) return null;
   const { weather, event } = districtOf(seed, day);
-  const breakdown = handWorkBreakdown(seed, day);
+  const breakdown = repaired ? null : breakdownOf(seed, day, items);
   return <section className={morning ? 'story-lines district-morning' : 'district-bulletin'} aria-label="Районний вісник">
     <h3>Районний вісник · {morning ? 'сьогодні' : 'завтра'}</h3>
     {breakdown && <div><strong>{breakdown.fault.headline}</strong><p>{morning ? breakdown.stillWorks : breakdown.fault.forecast}</p>{!morning && <p>{breakdown.stillWorks}</p>}</div>}

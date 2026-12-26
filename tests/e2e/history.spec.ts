@@ -15,7 +15,7 @@ let cashMinor = 80_000;
 const past: DayRecord[] = Array.from({ length: 10 }, (_, index) => {
   const day = index + 1, revenueMinor = day % 3 ? 30_000 + day * 3000 : 6000, openingMinor = cashMinor;
   cashMinor += revenueMinor - 10_000;
-  return { day, openingMinor, closingMinor: cashMinor, revenueMinor, cogsMinor: revenueMinor / 4, wasteMinor: 500, upkeepMinor: 10_000, wagesMinor: 0,
+  return { day, openingMinor, closingMinor: cashMinor, revenueMinor, cogsMinor: revenueMinor / 4, wasteMinor: 500, upkeepMinor: 10_000, repairMinor: 0, wagesMinor: 0,
     purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
     tally: { ...emptyTally(), arrived: 8, paid: 6, lost: { queue: 2 }, served: { tea: 4, toast: 2 }, missing: { toast: 1 }, wasted: { burnt: 500 } }, reputation: 6500, reviewCount: 6 };
 });

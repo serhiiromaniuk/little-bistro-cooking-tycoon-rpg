@@ -271,7 +271,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     const work = workOf(task.operationId, state.items, task.portions);
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
-    const gain = Math.min(handWorkRate(state.seed, state.day, task.targetId, state.tick, boosted ? boostRate : passiveRate), work - task.progress);
+    const gain = Math.min(handWorkRate(state, task.targetId, boosted ? boostRate : passiveRate), work - task.progress);
     task.progress += gain;
     if (boosted) task.boosted += gain;
     if (task.progress < work) continue;

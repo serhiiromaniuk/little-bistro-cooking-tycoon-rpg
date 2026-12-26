@@ -5,7 +5,7 @@ import { closeBooks, post } from '../../src/core/ledger';
 import { createGameState } from '../../src/core/state';
 
 const record = (day: number, over: Partial<DayRecord> = {}): DayRecord => ({ day, openingMinor: 0, closingMinor: 0,
-  revenueMinor: day * 1000, cogsMinor: day * 100, wasteMinor: day * 10, upkeepMinor: 10_000, wagesMinor: day, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
+  revenueMinor: day * 1000, cogsMinor: day * 100, wasteMinor: day * 10, upkeepMinor: 10_000, repairMinor: 0, wagesMinor: day, purchasesMinor: 0, equipmentMinor: 0, resaleMinor: 0, loanMinor: 0, repaymentMinor: 0,
   tally: { ...emptyTally(), arrived: 3, paid: 2, lost: { queue: 1 }, served: { tea: 1, toast: day % 2 }, missing: day % 2 ? { tea: 1 } : {}, wasted: { burnt: day * 10 } },
   reputation: 6500, reviewCount: 0, ...over });
 

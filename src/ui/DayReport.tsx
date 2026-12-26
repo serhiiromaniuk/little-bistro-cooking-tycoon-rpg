@@ -27,6 +27,7 @@ function Week({ week }: { week: WeekReport }) {
         <div><dt>Списано</dt><dd>{money(week.wasteMinor)}</dd></div>
         <Wasted wasted={week.tally.wasted} />
         <div><dt>Утримання</dt><dd>{money(week.upkeepMinor)}</dd></div>
+        {week.repairMinor > 0 && <div><dt>Ремонт</dt><dd>{money(week.repairMinor)}</dd></div>}
         {week.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>{money(week.wagesMinor)}</dd></div>}
         <div className="report-total"><dt>Результат</dt><dd>{money(week.resultMinor)}</dd></div>
       </dl>
@@ -37,6 +38,7 @@ function Week({ week }: { week: WeekReport }) {
         <div><dt>Обладнання</dt><dd>−{money(week.equipmentMinor)}</dd></div>
         <div><dt>Продано обладнання</dt><dd>+{money(week.resaleMinor)}</dd></div>
         <div><dt>Утримання</dt><dd>−{money(week.upkeepMinor)}</dd></div>
+        {week.repairMinor > 0 && <div><dt>Ремонт</dt><dd>−{money(week.repairMinor)}</dd></div>}
         {week.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>−{money(week.wagesMinor)}</dd></div>}
         {week.loanMinor > 0 && <><div><dt>Позика</dt><dd>+{money(week.loanMinor)}</dd></div><div><dt>Повернення позики</dt><dd>−{money(week.repaymentMinor)}</dd></div></>}
         <div className="report-total"><dt>Каса зараз</dt><dd>{money(week.closingMinor)}</dd></div>
@@ -48,14 +50,14 @@ function Week({ week }: { week: WeekReport }) {
 /** What each worker's count stands for. */
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
-export function DayReport({ seed, report, days, week = null, advice = null, scene = null, next, save }: { seed: number; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+export function DayReport({ seed, items, report, days, week = null, advice = null, scene = null, next, save }: { seed: number; items: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <h2 id="day-title">Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
-      <DistrictBulletin seed={seed} day={report.day + 1} />
+      <DistrictBulletin seed={seed} items={items} day={report.day + 1} />
       {scene && <StoryLines sceneId={scene} />}
       {week && <Week week={week} />}
       {advice && <section className="report-advice" aria-labelledby="advice-title">
@@ -99,6 +101,7 @@ export function DayReport({ seed, report, days, week = null, advice = null, scen
           <div><dt>Списано</dt><dd>{money(report.wasteMinor)}</dd></div>
           <Wasted wasted={report.tally.wasted} />
           <div><dt>Утримання</dt><dd>{money(report.upkeepMinor)}</dd></div>
+          {report.repairMinor > 0 && <div><dt>Ремонт</dt><dd>{money(report.repairMinor)}</dd></div>}
           {report.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>{money(report.wagesMinor)}</dd></div>}
           <div className="report-total"><dt>Результат</dt><dd>{money(report.resultMinor)}</dd></div>
           <div><dt>Середній чек</dt><dd>{money(report.averageCheckMinor)}</dd></div>

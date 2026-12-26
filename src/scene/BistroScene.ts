@@ -65,6 +65,8 @@ export class BistroScene extends Phaser.Scene {
   private cameraSize = '';
   private roomImage!: Phaser.GameObjects.Image;
   private worksSign!: Phaser.GameObjects.Text;
+  /** Hangs on the station that broke today (T36). */
+  private brokenSign!: Phaser.GameObjects.Text;
   private roomKey = '';
   private feet = new Map<string, { x: number; y: number }>();
 
@@ -118,6 +120,8 @@ export class BistroScene extends Phaser.Scene {
     this.fullSign = this.add.text(bx - 3, by - 6, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
     this.patience = this.add.graphics().setDepth(99999);
+    this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
+      .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
     this.addContainers();
     this.syncGuests();
     this.syncStaff();
@@ -179,6 +183,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
+      window.__bistro.brokenSign = () => this.brokenSign.visible ? this.brokenSign.text : null;
       window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
@@ -188,7 +193,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -518,6 +523,12 @@ export class BistroScene extends Phaser.Scene {
       });
     }
     this.fullSign.setVisible(this.session.seatingStopped());
+    const broken = this.session.broken();
+    this.brokenSign.setVisible(!!broken);
+    if (broken) {
+      const { x, y } = this.station(broken.targetId);
+      this.brokenSign.setText(broken.out ? '⚠ Зламано' : '⚠ Барахлить').setPosition(x, y - 14);
+    }
     this.heat.clear();
     for (const slot of STOVE_SLOTS) {
       const stage = this.session.stoveStage(slot);

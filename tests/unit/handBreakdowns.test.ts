@@ -1,13 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { handWorkBreakdown, handWorkRate, SLOW_PERCENT } from '../../src/core/breakdowns';
+import { breakdownOf, handWorkRate, SLOW_PERCENT } from '../../src/core/breakdowns';
 import { createGameState } from '../../src/core/state';
 import { advanceTasks } from '../../src/core/tasks';
 import { advanceStaff, hireWorker } from '../../src/core/staff';
 import { DistrictBulletin } from '../../src/ui/DistrictBulletin';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
+const handWorkBreakdown = (seed: number, day: number) => breakdownOf(seed, day, []);
 const seedFor = (id: string) => {
   const seed = Array.from({ length: 1000 }, (_, i) => i).find(i => handWorkBreakdown(i, 8)?.fault.id === id);
   if (seed === undefined) throw new Error(`No seed for ${id}`);
@@ -17,7 +18,7 @@ const seedFor = (id: string) => {
 describe('hand-work breakdowns', () => {
   it.each(['cutting-board', 'counter', 'sink'])('slows %s, without affecting another station', id => {
     const seed = seedFor(id);
-    const total = (target: string, rate: number) => Array.from({ length: 150 }, (_, tick) => handWorkRate(seed, 8, target, tick, rate)).reduce((a, b) => a + b, 0);
+    const total = (target: string, rate: number) => Array.from({ length: 150 }, (_, tick) => handWorkRate({ seed, day: 8, items: [], repairTick: null, tick }, target, rate)).reduce((a, b) => a + b, 0);
     expect(total(id, 3)).toBe(150 * 3 * 100 / SLOW_PERCENT);
     expect(total('entrance', 3)).toBe(150 * 3);
     expect(handWorkBreakdown(seed, 7)).toBeNull();
@@ -59,12 +60,12 @@ describe('hand-work breakdowns', () => {
   it('warns tomorrow and shows the same fault in the morning', () => {
     const seed = seedFor('counter');
     const fault = handWorkBreakdown(seed, 8)!;
-    const evening = renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 8 }));
-    const morning = renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 8, morning: true }));
+    const evening = renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 8, items: [] }));
+    const morning = renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 8, items: [], morning: true }));
     expect(evening).toContain(fault.fault.forecast);
     expect(evening).toContain(fault.stillWorks);
     expect(morning).toContain(fault.fault.headline);
     expect(morning).toContain(fault.stillWorks);
-    expect(renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 7 }))).not.toContain(fault.fault.forecast);
+    expect(renderToStaticMarkup(createElement(DistrictBulletin, { seed, day: 7, items: [] }))).not.toContain(fault.fault.forecast);
   });
 });

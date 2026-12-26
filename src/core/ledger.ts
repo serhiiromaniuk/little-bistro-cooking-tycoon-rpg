@@ -18,26 +18,26 @@ export const CASH_FLOOR_MINOR = 20_000;
 /** The latest loan; `repaidDay` is the day of its last payment, null while any is owed. */
 export interface Loan { borrowedDay: number; owedMinor: number; repaidDay: number | null }
 
-export type LedgerKind = 'sale' | 'resale' | 'purchase' | 'equipment' | 'upkeep' | 'wages' | 'cogs' | 'waste' | 'loan' | 'repayment';
+export type LedgerKind = 'sale' | 'resale' | 'purchase' | 'equipment' | 'upkeep' | 'repair' | 'wages' | 'cogs' | 'waste' | 'loan' | 'repayment';
 export interface LedgerEntry { id: string; day: number; kind: LedgerKind; amountMinor: number; entityId: string }
 export interface Ledger { openingMinor: number; entries: LedgerEntry[] }
 export interface BooksEvent { type: 'BOOKS_CLOSED'; day: number; wasteMinor: number; upkeepMinor: number }
 /** What a day's entries add up to, by kind. */
-export interface DaySums { revenueMinor: number; cogsMinor: number; wasteMinor: number; upkeepMinor: number; wagesMinor: number; purchasesMinor: number; equipmentMinor: number; resaleMinor: number; loanMinor: number; repaymentMinor: number }
+export interface DaySums { revenueMinor: number; cogsMinor: number; wasteMinor: number; upkeepMinor: number; repairMinor: number; wagesMinor: number; purchasesMinor: number; equipmentMinor: number; resaleMinor: number; loanMinor: number; repaymentMinor: number }
 
 /** How a kind of entry moves the till: in, out, or not at all. */
 export function cashDirection(kind: LedgerKind): 1 | -1 | 0 {
-  return kind === 'sale' || kind === 'resale' || kind === 'loan' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' || kind === 'wages' || kind === 'repayment' ? -1 : 0;
+  return kind === 'sale' || kind === 'resale' || kind === 'loan' ? 1 : kind === 'purchase' || kind === 'equipment' || kind === 'upkeep' || kind === 'repair' || kind === 'wages' || kind === 'repayment' ? -1 : 0;
 }
 
 /** Whether an entity can have only one entry of this kind. */
 export function isOnce(kind: LedgerKind): boolean {
-  return kind === 'sale' || kind === 'cogs' || kind === 'upkeep' || kind === 'wages' || kind === 'loan' || kind === 'repayment';
+  return kind === 'sale' || kind === 'cogs' || kind === 'upkeep' || kind === 'repair' || kind === 'wages' || kind === 'loan' || kind === 'repayment';
 }
 
 export function daySums({ entries }: Ledger): DaySums {
   const total = (kind: LedgerKind) => entries.reduce((sum, entry) => entry.kind === kind ? sum + entry.amountMinor : sum, 0);
-  return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), wagesMinor: total('wages'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment'), resaleMinor: total('resale'), loanMinor: total('loan'), repaymentMinor: total('repayment') };
+  return { revenueMinor: total('sale'), cogsMinor: total('cogs'), wasteMinor: total('waste'), upkeepMinor: total('upkeep'), repairMinor: total('repair'), wagesMinor: total('wages'), purchasesMinor: total('purchase'), equipmentMinor: total('equipment'), resaleMinor: total('resale'), loanMinor: total('loan'), repaymentMinor: total('repayment') };
 }
 
 /**

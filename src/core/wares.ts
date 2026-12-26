@@ -1,6 +1,7 @@
 // Plates and cups (TR §3.3 «T14 wares»). Clean and dirty ones are counted; one in use is wherever
 // it is: under plated food, with a guest or on a table.
 import { findDish, type WareKind } from '../content/dishes.ts';
+import { isOut } from './breakdowns.ts';
 import { isPlated } from './recipes.ts';
 import type { Food, GameState } from './state.ts';
 
@@ -14,9 +15,10 @@ export function startDishwasher(state: GameState): boolean {
   return true;
 }
 
-/** Fills the dishwasher, if it is there, free and there is something to wash. Whoever does it must be at the sink. */
+/** Fills the dishwasher, if it is there, sound, free and there is something to wash. Whoever does it must be at the sink. */
 export function loadDishwasher(state: GameState): boolean {
-  if (!state.items.includes('dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
+  // A batch already running finishes even if the machine then breaks.
+  if (!state.items.includes('dishwasher') || isOut(state, 'dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
   const plate = Math.min(6, state.wares.plate.dirty);
   const cup = Math.min(6 - plate, state.wares.cup.dirty);
   state.wares.plate.dirty -= plate;

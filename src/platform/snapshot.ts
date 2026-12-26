@@ -32,7 +32,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 57;
+export const SCHEMA_VERSION = 58;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -534,7 +534,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -597,6 +597,7 @@ function readState(value: unknown): GameState | null {
     earlyCloseTicks: null,
     shiftHours: 6,
     breakTick: null,
+    repairTick: null,
     breaks: 0,
     guests: [],
     orders: [],
@@ -747,6 +748,11 @@ function readState(value: unknown): GameState | null {
   const ledger = readLedger(value.ledger, day, cashMinor, state.orders.map(order => order.id));
   if (!ledger) return null;
   state.ledger = ledger;
+  // T36: a repair is today's, and its payment is in the ledger.
+  const { repairTick } = value;
+  if (repairTick !== null && !isInteger(repairTick, 0, state.tick)) return null;
+  if ((repairTick !== null) !== ledger.entries.some(({ kind }) => kind === 'repair')) return null;
+  state.repairTick = repairTick;
   if (value.loan !== null) {
     const loan = readLoan(value.loan, day);
     if (!loan) return null;
@@ -790,7 +796,7 @@ function readLoan(value: unknown, day: number): Loan | null {
 /** Validate the journal and its cash balance before trusting a stored game. */
 function readLedger(value: unknown, day: number, cashMinor: number, unpaid: string[]): Ledger | null {
   if (!isRecord(value, ['openingMinor', 'entries']) || !isInteger(value.openingMinor, 0) || !Array.isArray(value.entries)) return null;
-  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'wages', 'cogs', 'waste', 'resale', 'loan', 'repayment'];
+  const kinds: LedgerKind[] = ['sale', 'purchase', 'equipment', 'upkeep', 'wages', 'cogs', 'waste', 'resale', 'loan', 'repayment', 'repair'];
   const entries: Ledger['entries'] = [];
   let cash = value.openingMinor;
   for (const item of value.entries) {
@@ -800,8 +806,8 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
         item.id !== `${day}-${entries.length + 1}`) return null;
     const kind = item.kind as LedgerKind;
     if (isOnce(kind) && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
-    // The upkeep is filed under its day, which is what keeps it from being taken twice.
-    if (kind === 'upkeep' && item.entityId !== String(day)) return null;
+    // The upkeep and a repair are filed under their day, which is what keeps them from being taken twice.
+    if ((kind === 'upkeep' || kind === 'repair') && item.entityId !== String(day)) return null;
     // A wage is filed under its worker, who may have been dismissed since.
     if (kind === 'wages' && !(item.amountMinor <= (findWorker(item.entityId)?.wageMinor ?? -1))) return null;
     if (kind === 'sale' && unpaid.includes(item.entityId)) return null;
@@ -900,7 +906,7 @@ function readTotals(value: unknown, orders: readonly BookVisit[]): Book['totals'
   return holds ? totals : null;
 }
 
-const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'wagesMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor', 'loanMinor', 'repaymentMinor'];
+const sumKeys: readonly (keyof DaySums)[] = ['revenueMinor', 'cogsMinor', 'wasteMinor', 'upkeepMinor', 'repairMinor', 'wagesMinor', 'purchasesMinor', 'equipmentMinor', 'resaleMinor', 'loanMinor', 'repaymentMinor'];
 
 /** Finished days in order, each with sums that lead from its opening cash to its closing cash. */
 function readHistory(value: unknown, today: number): DayRecord[] | null {
@@ -915,7 +921,7 @@ function readHistory(value: unknown, today: number): DayRecord[] | null {
     if (!tally || !isInteger(day, (history.at(-1)?.day ?? 0) + 1, today - 1) || !isInteger(openingMinor, 0) || !isInteger(closingMinor, 0)
       || sumKeys.some(key => !isInteger(item[key], 0))) return null;
     const sums = Object.fromEntries(sumKeys.map(key => [key, item[key]])) as unknown as DaySums;
-    if (openingMinor + sums.revenueMinor + sums.resaleMinor + sums.loanMinor - sums.upkeepMinor - sums.wagesMinor - sums.purchasesMinor - sums.equipmentMinor - sums.repaymentMinor !== closingMinor) return null;
+    if (openingMinor + sums.revenueMinor + sums.resaleMinor + sums.loanMinor - sums.upkeepMinor - sums.repairMinor - sums.wagesMinor - sums.purchasesMinor - sums.equipmentMinor - sums.repaymentMinor !== closingMinor) return null;
     history.push({ day, openingMinor, closingMinor, ...sums, tally, reputation, reviewCount });
   }
   return history;

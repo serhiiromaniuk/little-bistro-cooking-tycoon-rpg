@@ -74,6 +74,7 @@ function Summary({ days: records, period }: { days: DayRecord[]; period: Period 
         <div><dt>Списано</dt><dd>{money(summary.wasteMinor)}</dd></div>
         <Wasted wasted={tally.wasted} />
         <div><dt>Утримання</dt><dd>{money(summary.upkeepMinor)}</dd></div>
+        {summary.repairMinor > 0 && <div><dt>Ремонт</dt><dd>{money(summary.repairMinor)}</dd></div>}
         {summary.wagesMinor > 0 && <div><dt>Зарплата</dt><dd>{money(summary.wagesMinor)}</dd></div>}
         <div className="report-total"><dt>Результат</dt><dd>{money(summary.resultMinor)}</dd></div>
         <div><dt>Середній чек</dt><dd>{money(summary.averageCheckMinor)}</dd></div>

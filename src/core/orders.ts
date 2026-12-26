@@ -2,6 +2,7 @@
 // order, so whatever a guest leaves behind serves the next order of that dish.
 import { observe, recordOrder, recordDelivery } from './book.ts';
 import { guestTypes } from '../content/guests.ts';
+import { isOut, stoveSlowUntil } from './breakdowns.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
@@ -27,7 +28,7 @@ export const ENTRANCE_ID = 'entrance';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number; tipMinor?: number }
 
-export type UseRejection = HeatRejection | 'other-hero' | 'pass-full' | 'not-plated' | 'target-reserved';
+export type UseRejection = HeatRejection | 'other-hero' | 'broken' | 'pass-full' | 'not-plated' | 'target-reserved';
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
@@ -72,7 +73,7 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
   const pans = STOVE_SLOTS.flatMap(slot => {
     const pan = state.stations[slot];
     if (!pan) return [];
-    const stage = heatOf(pan, state.tick, state.skills).stage;
+    const stage = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot)).stage;
     return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
   });
   const held = [...state.characters, ...state.staff].flatMap(({ carrying }) => carrying ? [carrying] : []);
@@ -164,12 +165,13 @@ export function orderTickets(state: GameState): Ticket[] {
   });
 }
 
-/** Why a hero can do nothing at the target now, or null. Besides another hero's work, only the stove and the pass refuse. */
+/** Why a hero can do nothing at the target now, or null. Besides another hero's work, only a stove, broken or busy, and the pass refuse. */
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
   if (!worksAt(hero.id, targetId)) return 'other-hero';
   // Nothing to say about what is not in the room: the walk there is refused as unknown.
   if (!isInstalled(state, targetId)) return null;
   // A cook's stove is his, whether he is on the way to it or watching his pan.
+  if (isStove(targetId) && isOut(state, targetId)) return 'broken';
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';

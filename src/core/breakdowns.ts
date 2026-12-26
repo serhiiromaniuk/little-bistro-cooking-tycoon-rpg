@@ -1,8 +1,10 @@
 // What breaks on a day (TR §3.3 «T36 district rules»): a pure function of the run's seed, the day and
 // the equipment owned. A breakdown is a major negative event and keeps its distance from the district's.
-import { faults, type Fault } from '../content/breakdowns.ts';
+import { faults, type Fault, type FaultId } from '../content/breakdowns.ts';
 import { dayStream, DISTRICT_FROM_DAY, districtDays, MAJOR_CLEAR_DAYS } from './district.ts';
 import { drawInt } from './rng.ts';
+import { stoveSlots, type GameState } from './state.ts';
+import type { StoveSlot } from '../content/layout.ts';
 
 const STREAM = 0x2e9a41c7;
 /** Chance in percent of a day that may have a breakdown. TUNE. */
@@ -45,23 +47,57 @@ export function breakdownOf(seed: number, day: number, items: readonly string[])
   return null;
 }
 
-let cachedSeed = -1;
-let cachedDay = -1;
-let cachedHandFault: Breakdown | null = null;
+let cachedKey = '';
+let cached: Breakdown | null = null;
 
-/** Hand-work faults currently in play; stove and dishwasher faults await the rest of T36. */
-export function handWorkBreakdown(seed: number, day: number): Breakdown | null {
-  if (seed !== cachedSeed || day !== cachedDay) {
-    cachedSeed = seed; cachedDay = day;
-    const fault = breakdownOf(seed, day, []);
-    cachedHandFault = fault && ['cutting-board', 'counter', 'sink'].includes(fault.fault.id) ? fault : null;
+/** `breakdownOf`, remembered: every tick and frame asks about the day being played. */
+function faultOf({ seed, day, items }: Pick<GameState, 'seed' | 'day' | 'items'>): Breakdown | null {
+  const key = `${seed}:${day}:${items.includes('second-burner')}:${items.includes('dishwasher')}`;
+  if (key !== cachedKey) {
+    cachedKey = key;
+    cached = breakdownOf(seed, day, items);
   }
-  return cachedHandFault;
+  return cached;
 }
 
+type Today = Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick'>;
+
+/** What is broken now: the day's fault until it is repaired. */
+export function activeBreakdown(state: Today): Breakdown | null {
+  return state.repairTick === null ? faultOf(state) : null;
+}
+
+/** The layout entry where a fault shows: the dishwasher stands at the sink. */
+export const stationOf = (id: FaultId): string => id === 'dishwasher' ? 'sink' : id;
+
+/** Whether this thing cannot be used at all today. */
+export function isOut(state: Today, id: FaultId): boolean {
+  const broken = activeBreakdown(state);
+  return broken?.mode === 'out' && broken.fault.id === id;
+}
+
+/** Whether work at this station is slowed now. */
+export function isSlow(state: Today, targetId: string): boolean {
+  const broken = activeBreakdown(state);
+  return broken?.mode === 'slow' && broken.fault.id === targetId;
+}
+
+/** The stoves that can be used. */
+export function workingStoves(state: Today): StoveSlot[] {
+  return stoveSlots(state.items).filter(slot => !isOut(state, slot));
+}
+
+/** The tick until which this stove heats weakly: its repair, `Infinity` without one, 0 for a sound stove. */
+export function stoveSlowUntil(state: Today, slot: StoveSlot): number {
+  const broken = faultOf(state);
+  return broken?.mode === 'slow' && broken.fault.id === slot ? state.repairTick ?? Infinity : 0;
+}
+
+/** What the player is told of a fault, with what still works. */
+export const faultText = ({ fault, stillWorks }: Breakdown): string => `${fault.headline}. ${stillWorks}`;
+
 /** Whole progress gained this tick, preserving fractional speed over time without saving it. */
-export function handWorkRate(seed: number, day: number, targetId: string, tick: number, rate: number): number {
-  const slow = handWorkBreakdown(seed, day)?.fault.id === targetId;
-  const effective = rate * (slow ? 100 / SLOW_PERCENT : 1);
-  return Math.floor((tick + 1) * effective) - Math.floor(tick * effective);
+export function handWorkRate(state: Today & Pick<GameState, 'tick'>, targetId: string, rate: number): number {
+  const effective = rate * (isSlow(state, targetId) ? 100 / SLOW_PERCENT : 1);
+  return Math.floor((state.tick + 1) * effective) - Math.floor(state.tick * effective);
 }

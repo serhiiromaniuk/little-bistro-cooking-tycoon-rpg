@@ -1,6 +1,6 @@
 // Hired staff (TR §3.3 «T23 helper», «T26 staff»): who is on the payroll and on the shift, and the
 // work each takes by himself. His walk and task are his reservations, like a hero's.
-import { handWorkRate } from './breakdowns.ts';
+import { handWorkRate, stoveSlowUntil, workingStoves } from './breakdowns.ts';
 import { assistantPrepCount } from './assistantPrep.ts';
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
 import { findOperation } from '../content/operations.ts';
@@ -16,7 +16,7 @@ import { advanceFood, beginFood, CHOP_ID, cutPortions, heldIngredients, nextStep
 import { hasIngredients, PREP_PLACES } from './stock.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
-import { PASS_PLACES, stoveSlots, type GameState, type WorkerState, type WorkerTask } from './state.ts';
+import { PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
 
@@ -64,7 +64,7 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
 export const workerLevel = (xp: number) => Math.min(6, 1 + Math.floor(xp / 10));
 export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) / 10;
 const progressRate = (state: GameState, worker: WorkerState, rate: number) =>
-  handWorkRate(state.seed, state.day, worker.task!.targetId, state.tick, rate * workerSpeed(worker.xp));
+  handWorkRate(state, worker.task!.targetId, rate * workerSpeed(worker.xp));
 
 export function setWorkerJobs(state: GameState, workerId: string, jobs: WorkerJob[]): StaffEvent[] | StaffRejection {
   if (state.phase !== 'night') return 'wrong-phase';
@@ -140,7 +140,7 @@ function placeFor(state: GameState, worker: WorkerState, step: Step | null, dish
   const free = (targetId: string) => { const owner = ownerOf(state, targetId); return !owner || owner === worker; };
   if (step === null) return state.pass.length < PASS_PLACES && free(PASS_ID) ? { operationId: 'pass', targetId: PASS_ID } : null;
   if (step === 'heat') {
-    const slot = stoveSlots(state.items).find(slot => !state.stations[slot] && free(slot));
+    const slot = workingStoves(state).find(slot => !state.stations[slot] && free(slot));
     return slot ? { operationId: 'heat', targetId: slot } : null;
   }
   if (step === 'chop') return free('cutting-board') ? { operationId: CHOP_ID, targetId: 'cutting-board' } : null;
@@ -200,7 +200,7 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
   if (task.operationId === 'heat') {
     const slot = task.targetId as 'stove' | 'stove2';
     const pan = state.stations[slot]!;
-    const { doneness } = heatOf(pan, state.tick, state.skills);
+    const { doneness } = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot));
     if (doneness === null) return [];
     state.stations[slot] = null;
     worker.carrying = { ...pan.food, stepsDone: pan.food.stepsDone + 1, doneness };

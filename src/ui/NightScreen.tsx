@@ -35,7 +35,7 @@ function payback({ equipmentMinor, paid, salesToCover }: SpendingReport): string
 /** D06: where today's money went, and how long the equipment takes to pay for itself. */
 function Spending({ spending }: { spending: SpendingReport }) {
   return <section className="night-spending" aria-label="Витрати за день">
-    <p><strong>Витрати за день: {money(spending.totalMinor)}</strong> · запаси {money(spending.purchasesMinor)} · обладнання {money(spending.equipmentMinor)} · утримання {money(spending.upkeepMinor)}{spending.wagesMinor > 0 && ` · зарплата ${money(spending.wagesMinor)}`}</p>
+    <p><strong>Витрати за день: {money(spending.totalMinor)}</strong> · запаси {money(spending.purchasesMinor)} · обладнання {money(spending.equipmentMinor)} · утримання {money(spending.upkeepMinor)}{spending.repairMinor > 0 && ` · ремонт ${money(spending.repairMinor)}`}{spending.wagesMinor > 0 && ` · зарплата ${money(spending.wagesMinor)}`}</p>
     <p>{payback(spending)}</p>
   </section>;
 }
@@ -61,7 +61,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
-      <DistrictBulletin seed={data.seed} day={day + 1} />
+      <DistrictBulletin seed={data.seed} items={data.items} day={day + 1} />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>
