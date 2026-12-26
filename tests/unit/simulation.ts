@@ -1,18 +1,20 @@
 // Headless players for T33. Each one keeps books of its own from the events and the documented
 // rules (GDD §7, §8, §10), and stops the run as soon as the game disagrees.
-import { dishes } from '../../src/content/dishes';
+import { dishes, findDish, type Dish } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
 import { findSkill, payersOf } from '../../src/content/skills';
 import { findProject } from '../../src/content/projects';
 import { findWorker, LESSON_MINOR } from '../../src/content/staff';
+import { variants } from '../../src/content/variants';
 import { BOOK_DAYS, factIds } from '../../src/core/book';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
-import { CLOSING_TICKS, dayReport, loanOffered, suppliesOffered, todayRecord } from '../../src/core/day';
+import { CLOSING_TICKS, dayReport, loanOffered, suppliesOffered, todayRecord, HISTORY_DAYS } from '../../src/core/day';
 import { heldIngredients, prepRejection } from '../../src/core/recipes';
 import { knownDishes } from '../../src/core/items';
+import { labQuote } from '../../src/core/lab';
 import { createPauseController } from '../../src/core/pause';
 import { isSpent, serviceTicks, shiftAllowed, TICKS_PER_GAME_HOUR, type ShiftHours } from '../../src/core/shift';
 import { cookDishes, lessonRejection } from '../../src/core/staff';
@@ -23,7 +25,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Both players decide once per interval and leave all work passive. They differ in what they buy. */
 export interface Strategy {
-  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall' | 'staffed';
+  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall' | 'staffed' | 'author';
   /** Learned in this order, each as soon as its owner has the SP. */
   skills: readonly string[];
   /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
@@ -42,6 +44,11 @@ export interface Strategy {
   shiftHours?: ShiftHours;
   /** Builds it as soon as the till keeps the reserve on top of the price, before more equipment. */
   project?: string;
+  /**
+   * The names Міра gives Лев's swaps (GDD §5). With them the bot tries every swap of a dish it knows
+   * once the laboratory opens, sells the good ones and picks the rest of the menu by the guest book.
+   */
+  familyNames?: Readonly<Record<string, string>>;
 }
 
 export const familyRun: Strategy = {
@@ -85,6 +92,16 @@ export const staffedRun: Strategy = {
   items: ['second-burner', 'comfy-chairs', 'chalkboard'],
 };
 
+/** An author's kitchen: up to the family book (J01) first, then its own dishes (GDD §5). */
+export const authorRun: Strategy = {
+  name: 'author', pricePercent: 115,
+  skills: ['F05', 'D01', 'F06', 'D02', 'J01', 'D06', 'F01', 'D03', 'F03'],
+  items: ['comfy-chairs', 'chalkboard', 'second-burner', 'plant', 'lamp'],
+  familyNames: { 'salad-cucumber-basil': 'Пряний салат Міри', 'soup-water-milk': 'Молочний суп Лева', 'toast-cheese-mozzarella': 'Тягучий тост' },
+};
+/** How many dishes an author's menu has. */
+const AUTHOR_MENU = 6;
+
 /** The most of one ingredient a bot holds after shopping for a day of six hours; more for a longer one. */
 const PORTIONS = 12;
 /** Morning ticks a bot may spend cutting ahead before it opens. */
@@ -100,16 +117,26 @@ const RESERVE_MINOR = 30_000;
 /** Levels and SP of one hero, counted from events alone. */
 interface Expected { earned: number; spent: number; gifts: number }
 
-export function simulate(seed: number, days: number, strategy: Strategy, options: { interval?: number; splurgeNights?: readonly number[] } = {}) {
-  const { interval = 5, splurgeNights = [] } = options;
-  const state = createGameState(seed);
+/**
+ * `restoreDay`: on that day, while a family dish is on order, the game goes on from its own save,
+ * as after a reload.
+ */
+export function simulate(seed: number, days: number, strategy: Strategy, options: { interval?: number; splurgeNights?: readonly number[]; restoreDay?: number } = {}) {
+  const { interval = 5, splurgeNights = [], restoreDay } = options;
+  let state = createGameState(seed);
   const pause = createPauseController();
   const log: DomainEvent[] = [];
   const paidOrders = new Set<string>();
+  /** Лев's own servings of each dish, which is what mastery counts. */
+  const servings: Record<string, number> = {};
+  /** Swaps already tried, and what tonight's trials cost. */
+  const tried = new Set<string>();
+  let trialsMinor = 0;
+  let restoredAt = 0;
   const wageDays = new Set<string>();
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
-  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0 };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
   /** The days of more than ten hours, which no kitchen gets through without a cook. */
   const longDays: { levServed: number; cookServed: number; paidAfterStop: number; resultMinor: number }[] = [];
   const daily: { resultMinor: number; wasteMinor: number; lost: number }[] = [];
@@ -118,6 +145,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   let preppedOn = 0, countedOn = 0;
   /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
   const boughtOn = new Map<string, number>(state.batches.map(batch => [batch.id, 0]));
+  /** Orders that were served as a family dish and are still to be paid. */
+  const familyOrders = new Set<string>();
   /** Orders taken after Лев had stopped for the day. */
   const lateOrders = new Set<string>();
   /** The most of one ingredient the bot has meant to hold, which grows with the day. */
@@ -160,14 +189,19 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (event.type === 'ORDER_PAID') {
         check(!paidOrders.has(event.orderId), `Paid twice for ${event.orderId}`);
         paidOrders.add(event.orderId);
+        if (familyOrders.has(event.orderId)) totals.familySold += 1;
         if (lateOrders.has(event.orderId)) totals.paidAfterStop += 1;
         till += event.priceMinor + (event.tipMinor ?? 0);
         xp['hero-2'].earned += 5;
       } else if (event.type === 'FOOD_SERVED') {
         if (event.warned) xp['hero-2'].earned += 5;
+        if (findDish(event.dishId)!.base) familyOrders.add(event.orderId);
         const earned = event.quality >= 80 ? 8 : 5;
         if (event.byStaff) totals.cookServed += 1;
-        else totals.levServed += 1;
+        else {
+          totals.levServed += 1;
+          servings[event.dishId] = (servings[event.dishId] ?? 0) + 1;
+        }
         xp['hero-1'].earned += event.byStaff ? Math.floor(earned / 2) : earned;
       }
       else if (event.type === 'STOCK_BOUGHT') till -= event.totalMinor;
@@ -216,6 +250,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       for (let past = 1; past < level; past++) earned += 30 + 15 * (past - 1);
       check(earned === xp[id].earned, `XP of ${id} is ${earned}, events give ${xp[id].earned}`);
       check(sp === level - 1 + xp[id].gifts - xp[id].spent, `SP of ${id} does not add up`);
+    }
+    for (const id of new Set([...Object.keys(state.mastery), ...Object.keys(servings)])) {
+      check((state.mastery[id] ?? 0) === (servings[id] ?? 0), `Mastery of ${id} is ${state.mastery[id]}, Лев served ${servings[id]}`);
     }
   };
 
@@ -319,6 +356,49 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     }
   };
 
+  /**
+   * Every swap of a known dish, tried once, the dish the book shows ordered most first. One portion of
+   * the stock goes into each, and what it cost is the day's waste.
+   */
+  const tryFamilyDishes = () => {
+    const names = strategy.familyNames;
+    if (!names || !state.skills.includes('J01')) return;
+    const ordersOf = (dishId: string) => Object.values(state.book.totals).reduce((sum, type) => sum + (type.dishes[dishId] ?? 0), 0);
+    const known = knownDishes(state);
+    const untried = variants.filter(variant => !tried.has(variant.id) && known.some(dish => dish.id === variant.base))
+      .sort((a, b) => ordersOf(b.base) - ordersOf(a.base));
+    for (const variant of untried) {
+      const recipe = findDish(variant.base)!.ingredients.map(id => id === variant.removes ? variant.adds : id);
+      const missing = ingredients.filter(({ id }) => recipe.includes(id) && !unitsOf(id));
+      if (missing.reduce((sum, { unitCostMinor }) => sum + unitCostMinor, 0) > state.cashMinor) continue;
+      if (missing.length) buy(missing.map(({ id }) => ({ ingredientId: id, count: 1 })));
+      const before = { units: ingredients.map(({ id }) => unitsOf(id)), worthMinor: stockValue(), quote: labQuote(state, variant.id) };
+      send({ type: 'TRY_VARIANT', variantId: variant.id, sequence: state.lab.sequence });
+      check(ingredients.every(({ id }, index) => unitsOf(id) === before.units[index]! - (recipe.includes(id) ? 1 : 0)), `A trial of ${variant.id} took the wrong stock`);
+      const costMinor = before.worthMinor - stockValue();
+      check(costMinor === before.quote && costMinor === state.lab.latest?.costMinor, `Wrong cost of a trial of ${variant.id}`);
+      tried.add(variant.id);
+      trialsMinor += costMinor;
+      totals.trials += 1;
+      // The result is on the screen now, and only a good one can be named.
+      if (variant.quality === 'good') send({ type: 'NAME_VARIANT', sequence: state.lab.sequence, name: names[variant.id]! });
+    }
+  };
+
+  /**
+   * The family dishes, each in place of the one it was made from, and beside them the dishes that
+   * most of the visits in the guest book were from guests who like. Until there is one, everything.
+   */
+  const byTheBook = (known: readonly Dish[]) => {
+    const family = known.filter(dish => dish.base);
+    if (!family.length) return known;
+    const visitsLiking = (dish: Dish) => guestTypes.reduce((sum, { id }) =>
+      dish.tags.some(tag => state.book.facts[`${id}:${tag}`]) ? sum + (state.book.visits[id] ?? 0) : sum, 0);
+    const others = known.filter(dish => !dish.base && !family.some(({ base }) => base === dish.id))
+      .sort((a, b) => visitsLiking(b) - visitsLiking(a));
+    return [...family, ...others.slice(0, Math.max(0, AUTHOR_MENU - family.length))];
+  };
+
   /** Skills, equipment, menu, prices, staff and stock, in that order. */
   const spendNight = () => {
     if (loanOffered(state)) send({ type: 'TAKE_LOAN' });
@@ -344,7 +424,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (lesson && state.cashMinor >= LESSON_MINOR + RESERVE_MINOR) send({ type: 'TEACH_DISH', dishId: lesson });
     const hired = state.staff.some(worker => worker.id === 'cook-1' && worker.works);
     const trained = !!strategy.teach && hired && strategy.teach.every(id => cookDishes(state).includes(id));
-    const menu = knownDishes(state).filter(dish => !trained || cookDishes(state).includes(dish.id));
+    tryFamilyDishes();
+    const known = knownDishes(state).filter(dish => !trained || cookDishes(state).includes(dish.id));
+    const menu = strategy.familyNames ? byTheBook(known) : known;
     send({ type: 'SET_MENU', dishIds: menu.map(dish => dish.id) });
     if (trained && strategy.shiftHours && state.shiftHours !== strategy.shiftHours && shiftAllowed(state, strategy.shiftHours)) send({ type: 'SET_SHIFT_HOURS', hours: strategy.shiftHours });
     // A day twice as long as the usual six hours may use twice as much.
@@ -408,6 +490,12 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (prepIds) totals.assistantPrepped += state.preps.filter(prep => !prepIds.has(prep.id)).length;
       // The evening's own entries are reckoned below, after what was paid on its last tick.
       record(events);
+      if (day === restoreDay && !restoredAt && state.orders.some(order => findDish(order.dishId)!.base)) {
+        const saved = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))));
+        if (!saved.ok) fail(`The save does not load (${saved.reason})`);
+        else state = saved.snapshot.state;
+        restoredAt = state.tick;
+      }
       if ((state.phase as GameState['phase']) !== 'evening' && state.tick % 100 === 0) audit();
     }
     check(!state.guests.length && !state.orders.length && !state.pass.length, 'The house is not empty');
@@ -463,6 +551,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     xp['hero-1'].earned += 25 * dishes.filter(dish => dish.fromDay === day + 1).length;
     send({ type: 'GO_TO_NIGHT' });
     audit();
+    trialsMinor = 0;
     if (splurgeNights.includes(day)) splurge();
     else spendNight();
     audit();
@@ -475,19 +564,30 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     check(JSON.stringify(writtenOff.map(entry => [entry.entityId, entry.amountMinor])) === JSON.stringify(lost),
       'What expired and the waste differ');
     check((state.tally.wasted.expired ?? 0) === writtenOff.reduce((sum, entry) => sum + entry.amountMinor, 0), 'Expired waste is not in the tally');
+    // The night's trials belong to the day that was closed, after its evening report.
+    const closed = dayReport(state.history.at(-1)!);
+    check((closed.tally.wasted.trial ?? 0) === trialsMinor && closed.wasteMinor === report.wasteMinor + trialsMinor
+      && closed.resultMinor === resultMinor - trialsMinor, 'The history does not hold the trials');
+    daily.at(-1)!.wasteMinor += trialsMinor;
+    daily.at(-1)!.resultMinor -= trialsMinor;
+    totals.resultMinor -= trialsMinor;
+    totals.trialsMinor += trialsMinor;
     audit();
     check(state.batches.every(batch => batch.count > 0), 'Empty batches kept overnight');
     check(!pastDate(state.day).length, 'Food past its date kept overnight');
   }
 
+  if (days <= HISTORY_DAYS) check(state.history.reduce((sum, day) => sum + dayReport(day).resultMinor, 0) === totals.resultMinor, 'The kept days give another result');
+
   return {
-    state, log, daily, longDays, purchaseDays,
+    state, log, daily, longDays, purchaseDays, restoredAt,
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
       revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
       cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
       levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
       prepped: totals.prepped, prepDays: totals.prepDays, assistantPrepped: totals.assistantPrepped, fullStaffDays: totals.fullStaffDays,
+      trials: totals.trials, trialsCost: totals.trialsMinor / 100, familySold: totals.familySold,
       longDays: longDays.length, paidAfterStop: totals.paidAfterStop, levServed: totals.levServed, cookServed: totals.cookServed,
     },
   };

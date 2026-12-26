@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allStaffRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate, staffedRun } from './simulation';
+import { allStaffRun, authorRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate, staffedRun } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -110,6 +110,35 @@ describe('long-running player simulations', () => {
     expect(row.result).toBeGreaterThan(0);
     expect(row.till).toBeGreaterThan(0);
     expect(state.book.orders.length).toBeGreaterThan(0);
+    expect(state.history).toHaveLength(30);
+  }, 60_000);
+
+  it.each([1, 2])('runs an author’s kitchen from a new game and goes on from its save, seed %i', (seed) => {
+    const { row, state, log, restoredAt } = simulate(seed, 30, authorRun, { restoreDay: 15 });
+    console.table([row]);
+    // A save made with a family dish on order plays on as the game that was never closed.
+    expect(restoredAt).toBeGreaterThan(0);
+    const unbroken = simulate(seed, 30, authorRun);
+    expect(log).toEqual(unbroken.log);
+    expect(state).toEqual(unbroken.state);
+
+    expect(log).toContainEqual({ type: 'SKILL_ALLOCATED', skillId: 'J01' });
+    // Toast, salad and soup: one swap of each makes a dish and the other is only a lesson.
+    expect(row.trials).toBe(6);
+    expect(row.trialsCost).toBeGreaterThan(0);
+    const names = authorRun.familyNames!;
+    expect(Object.fromEntries(state.lab.book.map(({ variantId, name }) => [variantId, name]))).toEqual(names);
+    for (const id of Object.keys(names)) {
+      expect(state.menu).toContain(id);
+      expect(state.mastery[id]).toBeGreaterThanOrEqual(8);
+    }
+    expect(Math.max(...Object.keys(names).map(id => state.mastery[id]!))).toBeGreaterThanOrEqual(15);
+    // The family dishes have taken the place of the ones they came from.
+    for (const id of ['toast', 'salad', 'soup']) expect(state.menu).not.toContain(id);
+    expect(state.prices['toast-cheese-mozzarella']).toBe(8600);
+    expect(row.familySold).toBeGreaterThan(40);
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
     expect(state.history).toHaveLength(30);
   }, 60_000);
 
