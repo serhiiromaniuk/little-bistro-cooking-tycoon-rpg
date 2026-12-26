@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 ## Repo in English
 
 - [ ] T38 Everything in the repo in English except texts the player sees (TR §9)
-  - [ ] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English. Keep section numbers, IDs, tables and LOCK/TUNE marks; fix the table of contents and every link to a renamed heading.
+  - [x] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English.
   - [ ] [worker] (free) Translate docs/Little_Bistro_Technical_Requirements_and_Tasks.md the same way, including anchors and section titles quoted by other files.
   - [ ] [worker] (free) Translate docs/Little_Bistro_Roadmap.md, docs/Built_Contracts.md and docs/Device_Testing.md.
   - [ ] [worker] (free) Translate README.md and docs/Phone_Checks.md.
@@ -90,7 +90,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- R5 and R6 are complete. No open tickets remain in TR §9.
-- The morning bulletin now holds dialogue beside the tables. The late-game update and offline reload share one test.
-- `npm run check` passed. The full browser run found three failures in both engines. All 40 affected cases and four timing tests passed after fixes.
-- The candidate awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.
+- T38: the GDD is in English; game strings stay in Ukrainian inside «», usually with an English gloss. Use the same way in the other documents.
+- GDD headings quoted elsewhere were updated too: «Comic and explanations», «Variations», «Respec», «growth pays off».
+- `npm run check` passed. No browser run: only documents and comments changed.
+- The candidate still awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.

@@ -1,739 +1,739 @@
 # Little Bistro — Game Design Document
 
-**v1.1 · 25.12.2026 · Baseline для реалізації агентами**  
-Супутні документи: [Roadmap](Little_Bistro_Roadmap.md) · [Technical Requirements & Tasks](Little_Bistro_Technical_Requirements_and_Tasks.md).
+**v1.1 · 25.12.2026 · Baseline for implementation by agents**  
+Companion documents: [Roadmap](Little_Bistro_Roadmap.md) · [Technical Requirements & Tasks](Little_Bistro_Technical_Requirements_and_Tasks.md).
 
-Цей документ визначає правила гри. Roadmap визначає порядок доставки, Technical Requirements — архітектуру, задачі та критерії перевірки. Вимоги з позначкою **LOCK** — погоджені в обговоренні; **BASELINE** — конкретизація автора документа, яку агенти можуть реалізувати без додаткового погодження; **TUNE** — початкове балансне значення, яке має змінюватись конфігурацією, а не кодом. Не трактувати числа як результати playtest: гри ще немає.
+This document defines the rules of the game. The Roadmap defines the delivery order; the Technical Requirements define the architecture, tasks and acceptance criteria. Requirements marked **LOCK** were agreed in discussion; **BASELINE** is the document author's own detail, which agents may implement without further approval; **TUNE** is a starting balance value that must be changed through configuration, not code. Do not treat the numbers as playtest results: there is no game yet. Text in «guillemets» is what the player sees, quoted in Ukrainian.
 
-## Зміст
+## Contents
 
-- [1. Концепція та принципи](#1-концепція-та-принципи)
-- [2. Світ, сюжет та герої](#2-світ-сюжет-та-герої)
-- [3. Ігровий час та цикл (GD-01)](#3-ігровий-час-та-цикл-gd-01)
-- [4. Простір, камера, керування (GD-02)](#4-простір-камера-керування-gd-02)
-- [5. Готування, посуд і рецепти (GD-03)](#5-готування-посуд-і-рецепти-gd-03)
-- [6. Гості, поведінка та книга гостей (GD-04)](#6-гості-поведінка-та-книга-гостей-gd-04)
-- [7. Комунікація, репутація та попит (GD-05)](#7-комунікація-репутація-та-попит-gd-05)
-- [8. Розвиток персонажів та дерево (GD-06)](#8-розвиток-персонажів-та-дерево-gd-06)
-- [9. Предмети, бафи, персонал (GD-07 / GD-08)](#9-предмети-бафи-персонал-gd-07--gd-08)
-- [10. Економіка, звіти та будівництво (GD-09 / GD-10)](#10-економіка-звіти-та-будівництво-gd-09--gd-10)
-- [11. Живий світ, події та retention (GD-11)](#11-живий-світ-події-та-retention-gd-11)
+- [1. Concept and principles](#1-concept-and-principles)
+- [2. World, story and heroes](#2-world-story-and-heroes)
+- [3. Game time and loop (GD-01)](#3-game-time-and-loop-gd-01)
+- [4. Space, camera, controls (GD-02)](#4-space-camera-controls-gd-02)
+- [5. Cooking, ware and recipes (GD-03)](#5-cooking-ware-and-recipes-gd-03)
+- [6. Guests, behavior and the guest book (GD-04)](#6-guests-behavior-and-the-guest-book-gd-04)
+- [7. Communication, reputation and demand (GD-05)](#7-communication-reputation-and-demand-gd-05)
+- [8. Character growth and the tree (GD-06)](#8-character-growth-and-the-tree-gd-06)
+- [9. Items, buffs, staff (GD-07 / GD-08)](#9-items-buffs-staff-gd-07--gd-08)
+- [10. Economy, reports and building (GD-09 / GD-10)](#10-economy-reports-and-building-gd-09--gd-10)
+- [11. Living world, events and retention (GD-11)](#11-living-world-events-and-retention-gd-11)
 - [12. UX / Art / Audio (GD-12)](#12-ux--art--audio-gd-12)
-- [13. Обсяг і критерії дизайну](#13-обсяг-і-критерії-дизайну)
-- [14. Референси та рішення після дослідження](#14-референси-та-рішення-після-дослідження)
-- [15. Реєстр рішень та межі](#15-реєстр-рішень-та-межі)
+- [13. Scope and design criteria](#13-scope-and-design-criteria)
+- [14. References and decisions after research](#14-references-and-decisions-after-research)
+- [15. Decision log and boundaries](#15-decision-log-and-boundaries)
 
-## 1. Концепція та принципи
+## 1. Concept and principles
 
-**LOCK.** Single-player cozy restaurant RPG / tycoon з активним тайм-менеджментом.
+**LOCK.** A single-player cozy restaurant RPG / tycoon with active time management.
 
-- **Світ.** Маленьке сімейне бістро, одна локація, без дискретних рівнів або втрати ресторану після невдачі.
-- **Герої.** Гравчиня керує батьком-шефом та донькою-рестораторкою, перемикаючись між ними.
-- **Ритм.** Вдень — активний сервіс, вночі — стратегія, розвиток та експерименти.
-- **Платформа.** Мобільний веб, горизонтальний екран, ізометрична 2D-графіка без справжнього 3D.
-- **Межі.** Прогрес тільки локально; жодних акаунтів, серверної логіки, реклами, покупок за реальні гроші або вимоги заходити щодня.
+- **World.** A small family bistro, one location, with no discrete levels and no losing the restaurant after a failure.
+- **Heroes.** The player controls a father who is a chef and a daughter who runs the restaurant, switching between them.
+- **Rhythm.** Active service by day; strategy, growth and experiments by night.
+- **Platform.** Mobile web, landscape screen, isometric 2D graphics without real 3D.
+- **Boundaries.** Progress is local only; no accounts, server logic, ads, real-money purchases or demands to log in daily.
 
-**Обіцянка гравцю:** «Я зробила цей ресторан своїм і він став кращим, бо я зрозуміла його проблеми». На початку вона миє кожну тарілку, наприкінці вчить команду, обирає меню й керує потоком; ручна робота завжди залишається доступною.
+**The promise to the player:** "I made this restaurant mine, and it got better because I understood its problems." At the start she washes every plate; at the end she trains the team, chooses the menu and manages the flow; manual work always stays available.
 
-П'ять дизайн-принципів:
+Five design principles:
 
-1. Тиск створюють паралельні задачі й обмежені ресурси, а не непередбачувані штрафи або вимога надлюдської швидкості.
-2. Кожне покращення усуває вже відчутну проблему або відкриває новий спосіб гри. Після піку навантаження є період полегшення.
-3. Знання ≠ предмет ≠ персонал ≠ репутація. Вони взаємодіють, але не підмінюють одне одного.
-4. Глибина — у симуляції, а не на HUD. Гравчиня бачить те, що потрібно саме зараз; решта за натисканням або вночі.
-5. Реальне життя має пріоритет: пауза у будь-який момент, нуль фонового ігрового прогресу, відновлення активної зміни.
+1. Pressure comes from parallel tasks and limited resources, not from unpredictable penalties or a demand for superhuman speed.
+2. Every improvement removes a problem the player has already felt or opens a new way to play. A peak of load is followed by a period of relief.
+3. Knowledge ≠ item ≠ staff ≠ reputation. They interact but do not replace one another.
+4. Depth lives in the simulation, not on the HUD. The player sees what she needs right now; the rest is one tap away or at night.
+5. Real life comes first: pause at any moment, zero background game progress, the active shift is restored.
 
-Ціль: одна коротка перерва може вмістити частину зміни, а повна сесія — зміну й нічне планування. Гра не вимагає завершити день за один захід. Початкова мова — українська: **LOCK**, усе, що бачить гравчиня, лише українською, разом із підписами станцій на сцені, іменами героїв і повідомленнями; назви й рядки винесені в словник для майбутньої локалізації. Гравчині гра називається «Маленьке бістро»; Little Bistro — робоча назва проєкту. Валюта — умовні ₴; жодного зв'язку з реальними грошима.
+Goal: one short break can hold part of a shift, and a full session holds a shift plus night planning. The game does not require finishing a day in one sitting. The starting language is Ukrainian: **LOCK**, everything the player sees is in Ukrainian only, including station labels on the scene, hero names and messages; names and strings live in a dictionary for future localization. To the player the game is called «Маленьке бістро»; Little Bistro is the project's working title. The currency is notional ₴; there is no connection to real money.
 
-## 2. Світ, сюжет та герої
+## 2. World, story and heroes
 
-**LOCK.** Батько — теплий, добрий, міцний, досвідчений шеф на пенсії, який любить чай і спокій. Архетип Айро з Avatar, не копія зовнішності, імені чи голосу.
+**LOCK.** The father is a warm, kind, sturdy, experienced retired chef who loves tea and calm. The archetype is Iroh from Avatar, not a copy of the looks, name or voice.
 
-- **Донька** — допитлива, технічна, винахідлива, продумує процеси наперед; архетип Гаєчки.
-- **Оригінальність.** Обидва оригінальні персонажі. Робочі імена: Лев і Міра (BASELINE; замінні без зміни систем).
-- **Початок історії.** Гра починається, коли вони відкривають маленьке бістро в затишному районі; їхня мета — не мережа за будь-яку ціну, а власна сімейна справа.
+- **Daughter.** Curious, technical, inventive, thinks processes through in advance; the archetype is Gadget Hackwrench.
+- **Originality.** Both are original characters. Working names: Lev and Mira (BASELINE; replaceable without changing systems).
+- **Start of the story.** The game begins when they open a small bistro in a cozy district; their aim is not a chain at any cost but a family business of their own.
 
-| Герой | Домен | Розвиток | Обмеження на старті |
+| Hero | Domain | Growth | Limits at the start |
 |---|---|---|---|
-| Батько | Кухня, якість, рецепти, заготовки, кухонна команда | Відновлення форми, техніки, сучасні інструменти, наставництво | 6 годин робочої зміни, базові станції |
-| Донька | Гості, меню, сервіс, каса, фінанси, закупівлі, організація | Спостереження, комунікація, управління, інженерія | Початкові знання, коротка черга задач |
+| Father | Kitchen, quality, recipes, prep, kitchen team | Getting back in shape, techniques, modern tools, mentoring | 6-hour working shift, basic stations |
+| Daughter | Guests, menu, service, till, finances, purchasing, organization | Observation, communication, management, engineering | Basic knowledge, short task queue |
 
-**LOCK. Розподіл праці — суть гри.** Один герой не може робити все: день тримається на тому, що кухня й зал працюють разом, а гравчиня вирішує, де вона потрібна зараз.
+**LOCK. The division of labor is the point of the game.** One hero cannot do everything: the day depends on the kitchen and the hall working together, and the player decides where she is needed right now.
 
-- **Лев** працює лише на кухні: холодильник, дошка, плита, стільниця, мийка та кухонний бік видачі.
-- **Міра** працює лише в залі: столики, вхід, каса, повернення посуду та бік видачі з боку залу.
-- **Видача** — єдине місце, де страва переходить від Лева до Міри. Лев не носить їжу до столу, Міра не готує й не миє посуд.
-- **Чужа робота.** Натискання на неї нікого не відправляє, а коротко каже, чия це робота, і пропонує перемкнутися.
-- **Розвиток.** Навички, предмети й персонал посилюють домен героя або знімають рутину, але не стирають межу між героями.
-- **Баланс.** Замовлення мають навантажувати обох; якщо за одного героя можна не братися, це помилка балансу.
+- **Lev** works only in the kitchen: fridge, cutting board, stove, counter, sink and the kitchen side of the pass.
+- **Mira** works only in the hall: tables, entrance, till, ware return and the hall side of the pass.
+- **The pass** is the only place where a dish goes from Lev to Mira. Lev does not carry food to a table; Mira does not cook or wash ware.
+- **The other's job.** Tapping it sends nobody; it briefly says whose job it is and offers to switch.
+- **Growth.** Skills, items and staff strengthen a hero's domain or take away routine, but do not erase the line between the heroes.
+- **Balance.** Orders must load both; if one hero can be ignored, that is a balance bug.
 
-**Тон:** тепла іронія, побутові жарти, легкі суперечки про досвід і цифри.
+**Tone:** warm irony, everyday jokes, light arguments about experience versus numbers.
 
-- **Діалоги** 1–3 короткі репліки, без тривалого блокування гри.
-- **Вечір.** Увечері — optional сюжетні сцени, нові уміння та реакції на події.
-- **Приклад репліки.** Приклад: «Це не підгоріло. Це інтенсивна карамелізація». — «Запишу як інтенсивні збитки».
-- **День.** Удень — короткі бульбашки над героями; важливий туторіал можна зупинити паузою.
-- **Голос.** Озвучення: оригінальні короткі мугикання, сміх, зітхання й емоційні склади; не синтезувати копії впізнаваних голосів.
-- **Темп історії.** Історія розвивається по діях, а не календарних дедлайнах; відсутність ритуалу чаю не блокує обов'язкові механіки.
+- **Dialogues** are 1–3 short lines and do not block the game for long.
+- **Evening.** In the evening: optional story scenes, new skills and reactions to events.
+- **Sample line.** For example: «Це не підгоріло. Це інтенсивна карамелізація». — «Запишу як інтенсивні збитки». ("It's not burnt. It's intensive caramelization." — "I'll book it as intensive losses.")
+- **Day.** By day: short bubbles over the heroes; an important tutorial may be stopped with a pause.
+- **Voice.** Voice acting: original short hums, laughs, sighs and emotional syllables; do not synthesize copies of recognizable voices.
+- **Story pace.** The story advances with actions, not calendar deadlines; skipping the tea ritual does not block required mechanics.
 
-## 3. Ігровий час та цикл (GD-01)
+## 3. Game time and loop (GD-01)
 
-**LOCK:** ранок і день мають таймер; вечір і ніч необмежені; наступний день починається лише після кнопки. Фоновий час не враховується. Денний лічильник — одиниця для будівництва, запасів, зарплат, новин.
+**LOCK:** morning and day have a timer; evening and night are unlimited; the next day starts only after a button. Background time does not count. The day counter is the unit for building, stock, wages and news.
 
-**BASELINE:** єдиний коефіцієнт 1 ігрова хвилина = 2 реальні секунди, 30×.
+**BASELINE:** a single ratio of 1 game minute = 2 real seconds, 30×.
 
-- **Тривалість змін.** Це дає 12 хв на 6 годин (а не рівно 10), 20 хв на 10 годин, 30 хв на 15 годин.
-- **День 1.** Щоб перша сесія була ближче до 10 хв, День 1 має сюжетну скорочену 5-годинну зміну; з Дня 2 — базові 6 годин.
-- **Сталість.** Час не прискорюється через зростання бізнесу.
-- **Одиниці.** Усі тривалості дій, терпіння і фізичні переміщення зберігаються у simulation ticks, а не в wall-clock; UI показує час відповідно до контексту.
+- **Shift length.** This gives 12 min for 6 hours (not exactly 10), 20 min for 10 hours, 30 min for 15 hours.
+- **Day 1.** To keep the first session closer to 10 min, Day 1 has a shortened 5-hour story shift; from Day 2 the base is 6 hours.
+- **Constancy.** Time does not speed up as the business grows.
+- **Units.** All action durations, patience and physical movement are stored in simulation ticks, not wall-clock time; the UI shows time as the context requires.
 
-| Фаза | Час | Дії / перехід |
+| Phase | Time | Actions / transition |
 |---|---|---|
-| Ранок | 08:30–09:00, 60 реальних с (TUNE) | Розкласти заготовки, оглянути запаси, короткі підказки; «Відкрити» пропускає залишок підготовки без завершення незакінчених дій |
-| День | 09:00–14:00 (День 1), далі до 13:00 / 15:00 / 17:00 / 19:00 / 22:00 / 00:00 | Потік гостей, активне готування, зал, каса. Графік обрано вночі в межах доступного персоналу. Закриття о 13:00, 17:00 і 19:00 — з 0.2, о 22:00 і 00:00 — з 0.3+ |
-| Закриття | До 60 реальних с (TUNE) | Не пускати нових; завершити прийняті замовлення, оплату. Коли всі вийшли — одразу вечір; по дедлайну скасувати залишок із прозорим наслідком |
-| Вечір | Без таймера | Підсумок дня, відгуки, фінанси, сюжетні діалоги; звіт формується рівно один раз |
-| Ніч | Без таймера | Меню, закупівлі, будівництво, навички, персонал, декор, лабораторія; кнопка «Перейти до ранку» |
+| Morning | 08:30–09:00, 60 real s (TUNE) | Lay out prep, check stock, short hints; «Відкрити» (Open) skips the rest of the preparation without completing unfinished actions |
+| Day | 09:00–14:00 (Day 1), later until 13:00 / 15:00 / 17:00 / 19:00 / 22:00 / 00:00 | Guest flow, active cooking, hall, till. The schedule is chosen at night within the available staff. Closing at 13:00, 17:00 and 19:00 from 0.2; at 22:00 and 00:00 from 0.3+ |
+| Closing | Up to 60 real s (TUNE) | Let no new guests in; finish accepted orders and payments. When everyone has left, go straight to the evening; at the deadline cancel the remainder with a transparent consequence |
+| Evening | No timer | Day summary, reviews, finances, story dialogues; the report is generated exactly once |
+| Night | No timer | Menu, purchasing, building, skills, staff, decor, lab; the «Перейти до ранку» (Go to morning) button |
 
-Тривалість ранку/закриття не входить у робочі 12/20/30 хв.
+The length of morning and closing is not part of the working 12/20/30 min.
 
-- **Новий день.** Ігровий календар переходить на наступний день атомарно після натискання «Перейти до ранку»: закриття попереднього дня вже зафіксовано; будівництво/вік запасів/новини оновлюються один раз.
-- **Опівніч.** Перехід через 00:00 не збільшує день сам собою.
-- **Повернення.** При поверненні з паузи гравчиня натискає «Продовжити».
-- **Стратегічні екрани.** У стратегічних екранах годинник зупинений.
+- **New day.** The game calendar moves to the next day atomically after «Перейти до ранку» is pressed: the previous day's closing is already recorded; building, stock age and news update once.
+- **Midnight.** Passing 00:00 does not advance the day by itself.
+- **Return.** On returning from a pause the player presses «Продовжити» (Continue).
+- **Strategy screens.** The clock is stopped on strategy screens.
 
-Графік росте через витривалість і змінність персоналу.
+The schedule grows through stamina and shift rotation of the staff.
 
-- **Ліміт батька.** Початкові 6 годин — ліміт батька, а не всієї гри.
-- **Попередження.** Нічне планування попереджає про нестачу кваліфікованого кухаря після виходу батька.
-- **Заборона.** Не дозволяти графік, який гарантовано неможливо обслужити; після найму можна відкривати довші зміни.
-- **Довгі зміни.** До 22:00 чи 00:00 потрібен кухар на зміні, який знає все меню. Зміна складу чи меню знову перевіряє покриття. Якщо його бракує, показати причину й скоротити день за правилами T26.
-- **Витривалість** у першій версії — бюджет робочого часу, не додатковий постійний бар на екрані. Пізніше додається відпочинок і перки.
+- **The father's limit.** The initial 6 hours is the father's limit, not the whole game's.
+- **Warning.** Night planning warns when there will be no qualified cook after the father leaves.
+- **Prohibition.** Do not allow a schedule that is guaranteed to be impossible to serve; after hiring, longer shifts can be opened.
+- **Long shifts.** Until 22:00 or 00:00 a cook who knows the whole menu must be on shift. A change of staff or menu checks coverage again. If it is missing, show the reason and shorten the day under the T26 rules.
+- **Stamina** in the first version is a working-time budget, not an extra permanent bar on screen. Rest and perks are added later.
 
-Реконструкція (GD-10): напр. +4 столики за 3500 ₴, 5 робочих днів, −25% доступного денного вікна під час робіт, +80 ₴/день утримання після завершення (TUNE).
+Renovation (GD-10): e.g. +4 tables for 3500 ₴, 5 working days, −25% of the available day window during the works, +80 ₴/day upkeep after completion (TUNE).
 
-- **Скорочення зміни.** Годинник стартує о 09:00, скорочення округлюється до найближчої ігрової хвилини вниз; 6 год → 4:30 (9 хв реального часу).
-- **Витрати.** Денні витрати не скорочуються автоматично.
-- **Відлік днів.** Перший день робіт — наступний відкритий день; лише завершені робочі дні рахуються; дострокове закриття зараховується, повний вихідний — ні.
-- **Завершення.** Розширення активується після п'ятого закриття, доступне вночі.
-- **Прозорість.** Ці умови показати до купівлі.
+- **Shift shortening.** The clock starts at 09:00, the shortening is rounded down to the nearest game minute; 6 h → 4:30 (9 min of real time).
+- **Costs.** Daily costs are not reduced automatically.
+- **Counting days.** The first day of works is the next open day; only finished working days count; an early close counts, a full day off does not.
+- **Completion.** The extension activates after the fifth closing and is available at night.
+- **Transparency.** Show these terms before purchase.
 
-## 4. Простір, камера, керування (GD-02)
+## 4. Space, camera, controls (GD-02)
 
-**LOCK:** ізометрія / псевдо-3D, фіксовані слоти з переміщенням і апгрейдами. Гібрид камери: кухня, зал, загальний огляд. Активний один герой, перемикання портретом. Неактивний виконує поточну задачу пасивно. Не потрібні джойстик, вільна ходьба, складна фізика або 3D-камера.
+**LOCK:** isometric / pseudo-3D, fixed slots with moving and upgrades. Hybrid camera: kitchen, hall, overview. One hero is active, switched by portrait. The inactive one performs the current task passively. No joystick, free walking, complex physics or 3D camera is needed.
 
-Стартова карта: кухня (склад/холодильник, дошка, плита на одну конфорку, мийка, стільниця, видача) та зал (2 столики, вхід, каса, місце повернення посуду).
+Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter, pass) and hall (2 tables, entrance, till, ware return spot).
 
-- **Видача** — спільна межа, доступна обом з відповідної точки.
-- **Посуд.** На початку шість чистих тарілок і дві чашки як конфігурований ресурс (TUNE).
-- **Переставляння.** Фіксовані станції займають слоти; дозволене переставляння вночі між сумісними слотами, якщо є зв'язний шлях.
-- **Декор** може бути косметичним, без обов'язкового бафу.
-- **Дані.** Розміри, варіанти станцій та точки взаємодії описуються даними.
+- **The pass** is a shared boundary, reachable by both from the matching point.
+- **Ware.** At the start six clean plates and two cups as a configurable resource (TUNE).
+- **Rearranging.** Fixed stations occupy slots; moving them at night between compatible slots is allowed if a connected path exists.
+- **Decor** may be cosmetic, with no mandatory buff.
+- **Data.** Sizes, station variants and interaction points are described by data.
 
-Камера при перемиканні рухається 180–250 мс (TUNE), потім стоїть на зоні, а не невпинно слідкує за персонажем.
+On a switch the camera moves for 180–250 ms (TUNE), then rests on the zone instead of constantly following the character.
 
-- **Загальний огляд** не перемикає активного героя; взаємодія з чужою зоною підказує перемикання, не виконує приховано команду.
-- **Перемикання під час мінігри.** Натискання портрета іншого героя працює й під час активної мінігри: вона переходить у passive, прогрес збережено.
-- **Швидкі перемикання.** У разі повторного перемикання камера не накопичує анімації, а перебудовує кінцеву точку.
-- **Зони натискання.** Усі важливі точки мають достатню зону натискання.
+- **Overview** does not switch the active hero; interacting with the other's zone suggests a switch and does not run a command covertly.
+- **Switching during a minigame.** Tapping the other hero's portrait works during an active minigame too: it goes passive and progress is kept.
+- **Quick switches.** On a repeated switch the camera does not stack animations; it recomputes the end point.
+- **Tap targets.** All important points have a large enough tap target.
 
-**Tap-to-task:** натиснути стіл, станцію чи предмет → одна очевидна дія одразу, кілька варіантів — маленький селектор → герой іде автоматично до точки → виконує.
+**Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it.
 
-- **Перенаправлення.** Під час руху можна перенаправити героя.
-- **Одна задача.** Базово одна поточна задача; заміна запитує підтвердження тільки якщо втратяться ресурси.
-- **Черга.** Відкрити чергу 2–3 задач можна через перк; поза активною зоною неактивний герой завершує свою поточну задачу і вже призначену чергу, але не вигадує нових.
-- **Працівники** діють автономно за правилами.
-- **Резервування.** Зайняті станції резервуються, а не стають джерелом дублювання.
+- **Redirecting.** The hero can be redirected while moving.
+- **One task.** By default one current task; replacing it asks for confirmation only if resources would be lost.
+- **Queue.** A queue of 2–3 tasks can be unlocked by a perk; outside the active zone the inactive hero finishes the current task and the already assigned queue but invents no new ones.
+- **Workers** act on their own by rules.
+- **Reservation.** Busy stations are reserved rather than becoming a source of duplication.
 
-## 5. Готування, посуд і рецепти (GD-03)
+## 5. Cooking, ware and recipes (GD-03)
 
-Гібрид ручних та пасивних дій.
+A hybrid of manual and passive actions.
 
-- **Manual і passive.** Ручна мінігра прискорює виконання при успішних жестах, а passive повільніший, але не потребує уваги.
-- **Увага до passive.** Пасивність не означає автоматичну бездоганність: операції зі своїм таймером можуть потребувати зняття з плити.
-- **Автоматизація.** Рівень навички/апгрейд може автоматизувати завершення.
-- **Обмеження.** У будь-який момент не більше однієї ручної мінігри.
+- **Manual and passive.** A manual minigame speeds up the work on successful gestures, while passive is slower but needs no attention.
+- **Attention to passive work.** Passive does not mean automatically flawless: operations with their own timer may need taking off the stove.
+- **Automation.** A skill or upgrade level may automate the finish.
+- **Limit.** At any moment there is at most one manual minigame.
 
-| Операція | Manual (реальні с, TUNE) | Passive (реальні с, TUNE) | Особливість |
+| Operation | Manual (real s, TUNE) | Passive (real s, TUNE) | Note |
 |---|---:|---:|---|
-| Нарізати порцію | 3 | 8 | 3–5 коротких свайпів або еквівалентні taps |
-| Помити тарілку | 2 | 6 | Свайп/tap, чиста тарілка у запас |
-| Перемішати | 3 | 7 | Круговий жест або tap |
-| Зібрати страву | 3 | 7 | Tap по інгредієнтах або drag/drop |
-| Смажити / варити | Фіксований процес, ручне перевертання/зняття | Той самий тепловий процес | Не прискорювати нагрівання свайпами; passive потребує уваги до завершення |
-| Прибрати стіл | 2 | 5 | Донька, посуд → мийка |
+| Chop a portion | 3 | 8 | 3–5 short swipes or equivalent taps |
+| Wash a plate | 2 | 6 | Swipe/tap, a clean plate goes to stock |
+| Stir | 3 | 7 | Circular gesture or tap |
+| Assemble a dish | 3 | 7 | Tap the ingredients or drag/drop |
+| Fry / boil | Fixed process, manual flipping/removal | The same heat process | Swipes do not speed up heating; passive needs attention until the finish |
+| Clear a table | 2 | 5 | Daughter, ware → sink |
 
-Для активних операцій прогрес нормований 0..1; passive завершує залишок за своєю швидкістю.
+For active operations progress is normalized 0..1; passive finishes the remainder at its own speed.
 
-- **Повернення до manual.** Ручне повернення використовує вже виконану частину; невдалий свайп не відбирає ресурси.
-- **Паралельність.** Робоча станція зайнята, але персонаж може залишити самостійну теплову операцію й перейти до іншої станції (з базового старту для найпростіших рецептів; навички збільшують паралельність).
-- **Подача.** Приготовлена їжа не телепортується до гостя: потрібні видача, посуд і подача.
-- **Ланцюжок страви**: зарезервовані інгредієнти → підготовка → обробка → готовність → тарілка/видача → подача → оплата.
-- **Помилки.** Зіпсовані страви можна списати й повторити замовлення; вартість і причина відображаються у звіті.
+- **Return to manual.** Returning to manual uses the part already done; a failed swipe takes no resources.
+- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism).
+- **Serving.** Cooked food does not teleport to the guest: it needs the pass, ware and serving.
+- **Dish chain**: reserved ingredients → preparation → processing → ready → plate/pass → serving → payment.
+- **Mistakes.** Spoiled dishes can be written off and the order repeated; the cost and reason appear in the report.
 
-**Рецепти.** Базова книга батька, тематичні книги за гроші, потрібні техніки, постачальники та обладнання.
+**Recipes.** The father's base book, themed books for money, required techniques, suppliers and equipment.
 
-- **Доступність.** Відомий рецепт може бути недоступний через відсутність станції/інгредієнтів.
-- **Склад рецепта.** Рецепт — послідовність операцій, кількості, допустимі заміни, теги, собівартість, базова ціна та якість.
-- **Спрощення.** Не потрібна повна фізико-хімічна симуляція їжі.
-- **Інгредієнти.** Відкриття рецепта не купує інгредієнти автоматично.
-- **Меню.** Рецепти додаються до активного меню вночі; вдень можна тимчасово виключити позицію через стоп-лист.
+- **Availability.** A known recipe may be unavailable because a station or ingredients are missing.
+- **Recipe contents.** A recipe is a sequence of operations, quantities, allowed substitutes, tags, cost, base price and quality.
+- **Simplification.** No full physico-chemical food simulation is needed.
+- **Ingredients.** Unlocking a recipe does not buy its ingredients automatically.
+- **Menu.** Recipes are added to the active menu at night; by day an entry can be excluded temporarily through the stop list.
 
-Початкові дані для 0.1 (TUNE; усі порції абстрактні):
+Starting data for 0.1 (TUNE; all portions are abstract):
 
-| Рецепт | Інгредієнти | Станції / операції | Ціна / собівартість ₴ |
+| Recipe | Ingredients | Stations / operations | Price / cost ₴ |
 |---|---|---|---:|
-| Чай | чай, вода | нагрів → чашка | 30 / 6 |
-| Тост із сиром | хліб, сир | збір → плита → тарілка | 55 / 18 |
-| Яєчня | яйця, масло | плита → тарілка | 70 / 24 |
-| Овочевий салат | томат, огірок, олія | нарізання → збір | 75 / 26 |
-| Паста з томатами | паста, томат, олія | нарізання → варіння → збір | 100 / 35 |
-| Домашній суп | морква, картопля, вода, бульйон | нарізання → варіння | 85 / 29 |
-| Гарячий бутерброд | хліб, сир, томат | нарізання → збір → плита | 85 / 30 |
-| Млинці (після книги «Домашні сніданки») | борошно, яйце, молоко, масло | змішати → смажити | 95 / 32 |
-| Салат капрезе (книга італійської кухні, 0.2) | моцарела, томат, базилік, олія | нарізання → збір | 100 / 41 |
-| Брускета (та сама книга) | хліб, томат, базилік, олія | нарізання → збір → плита | 95 / 28 |
-| Паста з грибами (та сама книга) | паста, печериці, вершки | нарізання → варіння | 140 / 44 |
-| Піца Маргарита (та сама книга) | борошно, моцарела, томат, базилік | змішати → випікати на плиті | 130 / 40 |
+| «Чай» (tea) | tea, water | heat → cup | 30 / 6 |
+| «Тост із сиром» (cheese toast) | bread, cheese | assemble → stove → plate | 55 / 18 |
+| «Яєчня» (fried eggs) | eggs, butter | stove → plate | 70 / 24 |
+| «Овочевий салат» (vegetable salad) | tomato, cucumber, oil | chop → assemble | 75 / 26 |
+| «Паста з томатами» (tomato pasta) | pasta, tomato, oil | chop → boil → assemble | 100 / 35 |
+| «Домашній суп» (homemade soup) | carrot, potato, water, stock | chop → boil | 85 / 29 |
+| «Гарячий бутерброд» (hot sandwich) | bread, cheese, tomato | chop → assemble → stove | 85 / 30 |
+| «Млинці» (pancakes; after the «Домашні сніданки» book) | flour, egg, milk, butter | mix → fry | 95 / 32 |
+| «Салат капрезе» (caprese salad; Italian cooking book, 0.2) | mozzarella, tomato, basil, oil | chop → assemble | 100 / 41 |
+| «Брускета» (bruschetta; same book) | bread, tomato, basil, oil | chop → assemble → stove | 95 / 28 |
+| «Паста з грибами» (mushroom pasta; same book) | pasta, champignons, cream | chop → boil | 140 / 44 |
+| «Піца Маргарита» (pizza Margherita; same book) | flour, mozzarella, tomato, basil | mix → bake on the stove | 130 / 40 |
 
-**Теплові вікна** (реальні секунди, TUNE). Нагрів → вікно готовності з повною якістю → перетримка зі спадом якості → підгоряння і списання.
+**Heat windows** (real seconds, TUNE). Heating → ready window at full quality → overcooking with falling quality → burning and write-off.
 
-| Рецепт | Нагрів | Вікно готовності | Перетримка до підгоряння |
+| Recipe | Heating | Ready window | Overcooking until burnt |
 |---|---:|---:|---:|
-| Чай | 8 | 20 | Не підгоряє |
-| Тост із сиром | 10 | 8 | 8 |
-| Яєчня | 12 | 8 | 8 |
-| Гарячий бутерброд | 12 | 8 | 8 |
-| Млинці | 14 | 8 | 8 |
-| Паста з томатами | 20 | 12 | 12 |
-| Домашній суп | 30 | 20 | 20 |
-| Брускета | 10 | 8 | 8 |
-| Піца Маргарита | 20 | 10 | 10 |
-| Паста з грибами | 22 | 12 | 12 |
+| Tea | 8 | 20 | Does not burn |
+| Cheese toast | 10 | 8 | 8 |
+| Fried eggs | 12 | 8 | 8 |
+| Hot sandwich | 12 | 8 | 8 |
+| Pancakes | 14 | 8 | 8 |
+| Tomato pasta | 20 | 12 | 12 |
+| Homemade soup | 30 | 20 | 20 |
+| Bruschetta | 10 | 8 | 8 |
+| Pizza Margherita | 20 | 10 | 10 |
+| Mushroom pasta | 22 | 12 | 12 |
 
-F03 і F04 подовжують лише вікно готовності. Овочевий салат і салат капрезе теплової операції не мають.
+F03 and F04 lengthen only the ready window. Vegetable salad and caprese salad have no heat operation.
 
-**Якість страви** (BASELINE, числа TUNE): `Q = clamp(0.45*technique + 0.35*doneness + 0.20*freshness + mastery, 0, 100)`.
+**Dish quality** (BASELINE, numbers TUNE): `Q = clamp(0.45*technique + 0.35*doneness + 0.20*freshness + mastery, 0, 100)`.
 
-- **Technique.** Passive — рівно 55; manual — від 55 до 100 за часткою роботи, прискореної вдалими жестами. Невдалий жест не карає. Для змішаного виконання — середнє, зважене за часткою прогресу. Викладання на тарілку чи в чашку рахується як збирання, тому техніка є в кожного рецепта.
-- **Doneness.** 100 у вікні готовності; під час перетримки лінійно падає до 40. Без теплової операції фактор відсутній, решта ваг нормується.
-- **Freshness.** 100 протягом 15 с після готовності страви, далі −2 за секунду, мінімум 40.
-- **Mastery.** +0 / +3 / +6 / +10 за чотирма ступенями майстерності.
-- **Наслідок.** Вчасна passive-страва без майстерності дає 79.75, тобто трохи нижче порога високої якості (80). Ручна точність або майстерність його долає.
+- **Technique.** Passive is exactly 55; manual is from 55 to 100 by the share of work sped up by successful gestures. A failed gesture does not punish. For mixed execution it is the average weighted by share of progress. Plating or pouring into a cup counts as assembling, so every recipe has technique.
+- **Doneness.** 100 within the ready window; during overcooking it falls linearly to 40. Without a heat operation the factor is absent and the other weights are normalized.
+- **Freshness.** 100 for 15 s after the dish is ready, then −2 per second, minimum 40.
+- **Mastery.** +0 / +3 / +6 / +10 for the four mastery levels.
+- **Consequence.** A timely passive dish without mastery gives 79.75, just below the high-quality threshold (80). Manual precision or mastery clears it.
 
-На День 1 доступні чай, тост, яєчня. Уночі перед Днями 2–5 до книги Лева по черзі додаються салат, паста, суп і гарячий бутерброд. Гравчиня сама додає їх до меню. Млинці відкриває купівля книги «Домашні сніданки» з F05. Книгу італійської кухні (300 ₴, F05) купують так само: її чотири страви дорожчі, їх теги розраховані на офісних гостей, пари й гурманів, а моцарела (7 днів), базилік, печериці (по 5) й вершки (6) псуються. Кожен рецепт книги дає Леву 25 XP під час першої купівлі. Продаж книги прибирає її страви з меню, але не повертає досвід і не дає його вдруге при повторній купівлі.
+On Day 1 tea, toast and fried eggs are available. On the nights before Days 2–5 salad, pasta, soup and hot sandwich are added to Lev's book in turn. The player adds them to the menu herself. Pancakes are unlocked by buying the «Домашні сніданки» (Home Breakfasts) book with F05. The Italian cooking book (300 ₴, F05) is bought the same way: its four dishes are dearer, their tags aim at office guests, couples and gourmets, and mozzarella (7 days), basil, champignons (5 each) and cream (6) spoil. Each recipe of a book gives Lev 25 XP on the first purchase. Selling a book removes its dishes from the menu but does not take back the experience, nor give it again on a repeat purchase.
 
-- **Закупівлі** відбуваються вночі (у базовій версії миттєва доставка до ранку); майбутня система постачальників може вводити строки й знижки.
-- **Партії.** Продукти мають партії, кількість та ціну; списання за FIFO від першого релізу з інвентарем (0.0.2). Термін придатності за ігровими днями діє з 0.2; до того втрати дають лише зіпсовані та неподані страви.
-- Не списувати сировину двічі.
-- **Mise en place** (0.2): до перку доступна одиночна підготовка, після першого реального списання з'являється гілка партій/контейнерів. Після перку та контейнерів — заготовки до 6 порцій, видимий строк, автоматичне використання найстарішої сумісної партії.
-- **Втрати.** Списання — частина вартості, а не XP-ферма.
+- **Purchases** happen at night (in the base version delivery is instant, by morning); a future supplier system may introduce lead times and discounts.
+- **Batches.** Products have batches, quantity and price; write-off is FIFO from the first release with inventory (0.0.2). Shelf life in game days applies from 0.2; before that only spoiled and unserved dishes cause losses.
+- Do not write off raw ingredients twice.
+- **Mise en place** (0.2): before the perk only single preparation is available; after the first real write-off a batches/containers branch appears. After the perk and containers: prep of up to 6 portions, visible expiry, automatic use of the oldest compatible batch.
+- **Losses.** A write-off is part of the cost, not an XP farm.
 
-**Майстерність рецепта** (TUNE: 0/3/8/15 успішних подач): знайомство → освоєння → стабільність → майстерність (згодом відкриває навчання кухарів).
+**Recipe mastery** (TUNE: 0/3/8/15 successful servings): familiarity → command → consistency → mastery (later unlocks training cooks).
 
-- **Межі бонусів.** Прискорення ручної підготовки/допуски не накопичуються без меж.
-- **Лабораторія.** Сімейна лабораторія (0.3+) відкривається спільним вузлом батька й доньки після відповідних гілок.
-- **Проби.** Вночі тестуються допустимі варіації рецептів; немає таймера.
-- **Ціна проби.** Витрачати інгредієнти на пробу, показувати якість, собівартість, теги, потрібні станції, давати власну назву.
-- **Варіації.** Лев обирає відомий рецепт і замінює один продукт. Напрямок заміни визначає смак і теги, а не знижку F06. Міра дає страві назву й вирішує, чи додати її до меню. Одна проба витрачає одну порцію з наявних запасів і йде у списання. Показати результат до наступної проби.
-- **Збереження.** У сімейну книгу потрапляють лише вдалі варіації, по одній на поєднання. Вони лишаються після продажу вихідної книги, мають власну ціну й майстерність. Назва українською, до 24 символів, унікальна серед страв. Книгу можна вивантажити локально.
-- **Невдачі.** Дозволити невдалі експерименти без штрафу репутації.
+- **Bonus limits.** Faster manual preparation and wider tolerances do not stack without limit.
+- **Lab.** The family lab (0.3+) is unlocked by a joint node of father and daughter after the matching branches.
+- **Trials.** At night allowed recipe variations are tested; there is no timer.
+- **Cost of a trial.** Spend ingredients on a trial; show quality, cost, tags and required stations; let the player give it her own name.
+- **Variations.** Lev picks a known recipe and swaps one product. The direction of the swap determines taste and tags, not the F06 discount. Mira names the dish and decides whether to add it to the menu. One trial spends one portion from the stock on hand and goes to write-off. Show the result before the next trial.
+- **Saving.** Only successful variations enter the family book, one per combination. They stay after the source book is sold and have their own price and mastery. The name is in Ukrainian, up to 24 characters, unique among dishes. The book can be exported locally.
+- **Failures.** Allow failed experiments with no reputation penalty.
 
-## 6. Гості, поведінка та книга гостей (GD-04)
+## 6. Guests, behavior and the guest book (GD-04)
 
-Детермінований потік з випадковими варіаціями.
+A deterministic flow with random variations.
 
-- **Стан гостя.** Кожен гість має бюджет, базове терпіння, вподобання, ваги якості/сервісу/атмосфери, поведінку після їжі, стан відгуку та за потреби persistent ID.
-- **Тип гостя.** Тип — тенденція, не гарантія.
-- **Підказки.** Тексти та поведінка повинні давати зрозумілі підказки.
-- **Приклад.** Наприклад, студент може повернути тарілку до каси, бабуся — залишити на столі; в окремих гостей поведінка інша.
-- **Базова видимість.** Гра не приховує базове замовлення чи необхідну дію навіть до першого перку.
+- **Guest state.** Each guest has a budget, base patience, preferences, weights of quality/service/atmosphere, behavior after eating, review state and, if needed, a persistent ID.
+- **Guest type.** A type is a tendency, not a guarantee.
+- **Hints.** Texts and behavior must give understandable hints.
+- **Example.** A student may bring ware back to the till and a grandmother may leave it on the table; some individual guests behave differently.
+- **Basic visibility.** The game does not hide the basic order or a necessary action, even before the first perk.
 
-| Архетип | Підказка в репліці | Типове вподобання | Типова поведінка |
+| Archetype | Hint in their line | Typical preference | Typical behavior |
 |---|---|---|---|
-| Студент | «Що є ситне й недороге?» | Бюджет, ситність | Часто повертає посуд |
-| Бабуся | «Як пахне домашнім супом!» | Домашнє, традиційне | Часто залишає посуд |
-| Офісний гість | «У мене коротка перерва» | Швидке, доступне | Нетерплячий |
-| Пара | «Яке затишне місце» | Комфорт, презентація | Довше їсть |
-| Гурман | «Що порадить шеф?» | Якість, новинки | Вимогливий до смаку |
-| Фрилансер (пізніше) | «Є місце біля розетки?» | Напої, комфорт | Довше займає стіл |
-| Постійний гість (пізніше) | «Мені як завжди» | Індивідуальна пам'ять | Лояльність залежить від історії |
+| Student | «Що є ситне й недороге?» (Anything filling and cheap?) | Budget, filling food | Often returns ware |
+| Grandmother | «Як пахне домашнім супом!» (It smells of homemade soup!) | Homely, traditional | Often leaves ware |
+| Office guest | «У мене коротка перерва» (I have a short break) | Fast, affordable | Impatient |
+| Couple | «Яке затишне місце» (What a cozy place) | Comfort, presentation | Eats longer |
+| Gourmet | «Що порадить шеф?» (What does the chef recommend?) | Quality, new dishes | Demanding about taste |
+| Freelancer (later) | «Є місце біля розетки?» (Is there a seat by a socket?) | Drinks, comfort | Holds a table longer |
+| Regular (later) | «Мені як завжди» (The usual for me) | Individual memory | Loyalty depends on history |
 
-Життєвий цикл: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed.
+Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed.
 
-- **Стіл.** Окремий стан столу clean / reserved / occupied / dirty.
-- **Посуд.** Гість, який повернув посуд, звільняє чистий стіл; посуд потрапляє до мийки, не стає чистим автоматично.
-- **Відхід.** Гість може піти до замовлення, після відмови або після довгого очікування; вже оплачена страва не оплачується вдруге.
-- **Обсяг 0.1.** У 0.1 один гість/одна страва на столі; компанії та кілька курсів — пізніше. «Пара» у 0.1 — одна сутність гостя з одним спільним замовленням.
-- **Релізи архетипів.** У 0.0.2 працюють студент і бабуся, у 0.1 — перші п'ять архетипів таблиці, позначені «пізніше» — з 0.3+.
-- **Терпіння** витрачається лише у відповідних фазах; очікування їжі не відбувається під час споживання.
+- **Table.** A table has its own state: clean / reserved / occupied / dirty.
+- **Ware.** A guest who returns their ware frees a clean table; the ware goes to the sink and does not become clean automatically.
+- **Leaving.** A guest may leave before ordering, after a refusal or after a long wait; a paid dish is not paid for again.
+- **0.1 scope.** In 0.1 one guest and one dish per table; groups and several courses come later. A "couple" in 0.1 is one guest entity with one shared order.
+- **Archetype releases.** Student and grandmother work in 0.0.2; the first five archetypes of the table in 0.1; those marked "later" from 0.3+.
+- **Patience** is spent only in the matching phases; waiting for food does not happen while eating.
 
-Теги рецептів (домашнє, ситне, легке, солодке, гостре, традиційне, преміальне, вегетаріанське) зрозумілі у меню.
+Recipe tags (homely, filling, light, sweet, spicy, traditional, premium, vegetarian) are understandable in the menu.
 
-- **Динамічні теги.** «Недороге» динамічно від бюджету й ціни, «швидке» — від фактичного сервісу.
-- **Вибір** замовлення використовує відомі гостю меню, бюджет і теги.
-- **Немає бажаного.** Коли бажаного немає, можлива відмова, альтернативна страва чи відхід.
-- **День 1.** У перший день правила спрощені, щоб не карати навчання.
+- **Dynamic tags.** "Cheap" comes dynamically from budget and price, "fast" from actual service.
+- **Choosing** an order uses the menu the guest knows, their budget and tags.
+- **Nothing wanted.** When what they want is missing, a refusal, an alternative dish or leaving is possible.
+- **Day 1.** The rules are simplified on the first day so that learning is not punished.
 
-**Параметри архетипів** (TUNE; терпіння й тривалість їжі в реальних секундах):
+**Archetype parameters** (TUNE; patience and eating time in real seconds):
 
-| Архетип | Частка у 0.0.2 | Частка у 0.1 | Терпіння | Бюджет ₴ | Їжа | Повертає посуд |
+| Archetype | Share in 0.0.2 | Share in 0.1 | Patience | Budget ₴ | Eating | Returns ware |
 |---|---:|---:|---:|---:|---:|---:|
-| Студент | 55% | 30% | 90 | 40–80 | 20 | 70% |
-| Бабуся | 45% | 25% | 120 | 50–95 | 30 | 20% |
-| Офісний гість | — | 20% | 70 | 60–110 | 15 | 40% |
-| Пара | — | 15% | 110 | 90–160 | 40 | 30% |
-| Гурман | — | 10% | 100 | 100–200 | 35 | 20% |
+| Student | 55% | 30% | 90 | 40–80 | 20 | 70% |
+| Grandmother | 45% | 25% | 120 | 50–95 | 30 | 20% |
+| Office guest | — | 20% | 70 | 60–110 | 15 | 40% |
+| Couple | — | 15% | 110 | 90–160 | 40 | 30% |
+| Gourmet | — | 10% | 100 | 100–200 | 35 | 20% |
 
-З Дня 8 (T34, TUNE) частки такі: студент 27%, бабуся 22%, офісний гість 18%, пара 13%, гурман 8%, фрилансер 12%. Постійний гість — одна людина поза частками.
+From Day 8 (T34, TUNE) the shares are: student 27%, grandmother 22%, office guest 18%, couple 13%, gourmet 8%, freelancer 12%. The regular is one person outside the shares.
 
-| Архетип | Терпіння | Бюджет ₴ | Їжа | Повертає посуд | Вподобання |
+| Archetype | Patience | Budget ₴ | Eating | Returns ware | Preference |
 |---|---:|---:|---:|---:|---|
-| Фрилансер | 130 | 50–90 | 70 | 60% | напої |
-| Постійний гість (сусід Марко) | 110 | 90–130 | 30 | 80% | своє «як завжди» |
+| Freelancer | 130 | 50–90 | 70 | 60% | drinks |
+| Regular (neighbor Marko) | 110 | 90–130 | 30 | 80% | their own «як завжди» (the usual) |
 
-- **Постійний гість.** «Як завжди» — перша подана йому страва; вона змінюється лише тоді, коли її прибрали з меню. Пропонує її тільки Міра (електронна черга чекає на неї, офіціантка приймає звичайне замовлення); коли страви немає чи вона задорога, Міра радить схожу, а відгук рахує це заміною. Лояльність 0–5 (старт 3): відгук від 75 додає 1, нижче 55 забирає 1. За лояльності 3–5 він приходить щодня, за 1–2 — через день, за 0 — раз на чотири дні.
-- **Витрата терпіння.** Один запас на весь візит: у черзі 0.5 за секунду; під час замовлення, очікування їжі та оплати — 1 за секунду. Гість, який уже поїв, не йде без оплати: нульове терпіння лише псує відгук.
-- **Навчання.** У День 1 терпіння ×1.5.
-- **Чесне попередження (D04)** повертає 20% початкового терпіння, один раз на гостя.
+- **The regular.** "The usual" is the first dish served to them; it changes only when it is removed from the menu. Only Mira offers it (the electronic queue waits for her, a waiter takes an ordinary order); when the dish is out or too expensive, Mira recommends a similar one and the review counts it as a substitute. Loyalty 0–5 (start 3): a review of 75 or more adds 1, below 55 takes 1 away. At loyalty 3–5 they come every day, at 1–2 every other day, at 0 once in four days.
+- **Patience spending.** One reserve for the whole visit: 0.5 per second in the queue; 1 per second while ordering, waiting for food and paying. A guest who has eaten does not leave without paying: zero patience only spoils the review.
+- **Tutorial.** On Day 1 patience ×1.5.
+- **Honest warning (D04)** restores 20% of the starting patience, once per guest.
 
-**Книга гостей:** перший перк доньки (D01), доступний для купівлі вночі Дня 1.
+**Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1.
 
-- **Факти.** Запис фактів з реальних подій; поділ на «помічено одного разу» та «типова поведінка» (після 3 підтверджень, TUNE).
-- **XP.** Новий запис дає XP один раз на факт; перехід у «типову поведінку» XP не дає.
-- **Повідомлення.** Не спамити повідомленнями.
-- **Вміст.** Гравчиня бачить репліку, причину, джерело спостереження, відомі теги, відвідування та нерозкриті факти.
-- **Розвиток.** Пізніше — аналіз груп, персональні постійні гості, прогноз попиту.
-- **Атмосферні репліки.** Гості можуть говорити атмосферні репліки, але вони поступаються місцем терміновим сигналам.
+- **Facts.** Records facts from real events; split into "noticed once" and "typical behavior" (after 3 confirmations, TUNE).
+- **XP.** A new entry gives XP once per fact; the move to "typical behavior" gives none.
+- **Messages.** Do not spam with messages.
+- **Contents.** The player sees the guest's line, the reason, the source of the observation, known tags, visits and undiscovered facts.
+- **Growth.** Later: group analysis, personal regulars, demand forecast.
+- **Ambient lines.** Guests may say ambient lines, but these give way to urgent signals.
 
-## 7. Комунікація, репутація та попит (GD-05)
+## 7. Communication, reputation and demand (GD-05)
 
-Головний стратегічний механізм — керування очікуваннями.
+The main strategic mechanism is managing expectations.
 
-- **Без дошки** гість може попросити страву з оголошеного меню, яка скінчилась.
-- **З дошкою.** Дошка дає змогу до прийняття замовлення повідомити про стоп-лист; він знижує кількість розчарованих гостей, але частина не зайде.
-- **Завжди доступно.** Базове прийняття/відхилення замовлень доступне завжди.
-- **Оновлення дошки** — конкретна дія доньки, пізніше автоматична.
-- **Попередження** про чергу або затримку коштує часу; одноразово відновлює частину терпіння при правдивій обіцянці, повторні обіцянки не дають нескінченний бонус.
-- **Компенсації.** Альтернатива, знижка й комплімент від закладу мають витрати, видимий ефект та обмеження.
-- **Стоп приймання.** Табличка «Повна посадка» або контрольований стоп приймання відкриваються через навички.
+- **Without the board** a guest may ask for a dish from the announced menu that has run out.
+- **With the board.** The board lets the stop list be announced before an order is taken; it lowers the number of disappointed guests, but some will not come in.
+- **Always available.** Basic accepting and declining of orders is always available.
+- **Updating the board** is a concrete action of the daughter, later automatic.
+- **A warning** about a queue or delay costs time; it restores part of the patience once when the promise is truthful; repeated promises give no endless bonus.
+- **Compensation.** An alternative, a discount and a complimentary item have costs, a visible effect and limits.
+- **Stop taking guests.** The «Повна посадка» (House full) sign or a controlled stop of intake is unlocked through skills.
 
-Репутація ресторану: 0..100 внутрішньо, 1..5 зірок у HUD.
+Restaurant reputation: 0..100 internally, 1..5 stars on the HUD.
 
-- **Виміри.** Шість вимірів: якість їжі, швидкість, гостинність, атмосфера, ціна/якість, надійність.
-- **Відгук** розраховується лише по релевантних факторах: клієнт, який пішов до їжі, не оцінює смак.
-- **Пояснення.** Відгук з коротким поясненням домінантних факторів, без вигаданих причин.
-- **Чесна відмова.** Гість, який відмовився до входу після чесної дошки, — не негативний відгук (але упущений попит).
-- **Вплив.** Нова репутація змінюється поступово. Позитивні відгуки й лояльність впливають на майбутній потік, чайові та вимогливість, а не створюють нових гостей посеред вже розрахованої хвилі.
+- **Dimensions.** Six dimensions: food quality, speed, hospitality, atmosphere, value for money, reliability.
+- **A review** is computed only from the relevant factors: a customer who left before the food does not rate the taste.
+- **Explanation.** A review comes with a short explanation of the dominant factors, with no invented reasons.
+- **Honest refusal.** A guest who turned back at the door after an honest board is not a negative review (but is lost demand).
+- **Effect.** New reputation changes gradually. Positive reviews and loyalty affect future flow, tips and expectations; they do not create new guests in the middle of an already computed wave.
 
-**BASELINE/TUNE:** внутрішній рейтинг починається з 65; після дня з відгуками `R_new = clamp(0.85*R_old + 0.15*mean(reviewScores), 0, 100)`, де кожен `reviewScore` — 0..100.
+**BASELINE/TUNE:** the internal rating starts at 65; after a day with reviews `R_new = clamp(0.85*R_old + 0.15*mean(reviewScores), 0, 100)`, where each `reviewScore` is 0..100.
 
-- **Без відгуків** рейтинг незмінний.
-- **Зірки** `1+4*R/100`, округлити для HUD до 0.1.
-- **Ваги** індивідуальні, нормуються по наявних факторах.
-- **Надійність.** Рейтинг надійності може окремо отримати один відгук за раннє закриття (не −5% за кожне натискання).
-- **Потік** (TUNE): `гостей за ігрову годину = 2.0 * (0.5 + R/130) * (1 + 0.06*(страв у меню − 3)) * хвиля`. Множник меню — у межах 0.8..1.3. Хвиля — 1.5 о 12:00–14:00 та 18:00–20:00, інакше 0.75. Після завершення «Більшої зали» потік множиться на 1.5, Софія на зміні множить його ще на 1.2, Оля — на 1.15; стеля діє після множників (TUNE). Стеля — 1.8 гостя на столик за годину. День 1 має 8 scripted гостей; День 2 при R=65 і трьох стравах — 12.
-- **Попит** за інтервалами залежить від репутації попереднього дня, годин роботи, меню, місткості, погоди, новин та маркетингу; м'яка стеля потоку.
-- **Контроль.** Висока репутація не повинна автоматично робити гру непрохідною — гравчиня обмежує посадку, графік і меню.
+- **Without reviews** the rating is unchanged.
+- **Stars** `1+4*R/100`, rounded to 0.1 for the HUD.
+- **Weights** are individual and normalized over the factors present.
+- **Reliability.** The reliability rating may receive one separate review for an early close (not −5% for every tap).
+- **Flow** (TUNE): `guests per game hour = 2.0 * (0.5 + R/130) * (1 + 0.06*(dishes on menu − 3)) * wave`. The menu multiplier stays within 0.8..1.3. The wave is 1.5 at 12:00–14:00 and 18:00–20:00, otherwise 0.75. After «Більша зала» (Larger Hall) is completed the flow is multiplied by 1.5, Sofiia on shift multiplies it by a further 1.2, Olia by 1.15; the ceiling applies after the multipliers (TUNE). The ceiling is 1.8 guests per table per hour. Day 1 has 8 scripted guests; Day 2 with R=65 and three dishes has 12.
+- **Demand** by interval depends on the previous day's reputation, opening hours, menu, capacity, weather, news and marketing; a soft ceiling on flow.
+- **Control.** High reputation must not automatically make the game unbeatable: the player limits seating, schedule and menu.
 
-**Ваги відгуку за архетипами** (%, TUNE):
+**Review weights by archetype** (%, TUNE):
 
-| Архетип | Якість | Швидкість | Гостинність | Атмосфера | Ціна/якість | Надійність |
+| Archetype | Quality | Speed | Hospitality | Atmosphere | Value | Reliability |
 |---|---:|---:|---:|---:|---:|---:|
-| Студент | 20 | 15 | 10 | 10 | 35 | 10 |
-| Бабуся | 30 | 5 | 30 | 15 | 10 | 10 |
-| Офісний гість | 15 | 40 | 10 | 5 | 15 | 15 |
-| Пара | 20 | 10 | 20 | 35 | 5 | 10 |
-| Гурман | 50 | 5 | 15 | 15 | 5 | 10 |
+| Student | 20 | 15 | 10 | 10 | 35 | 10 |
+| Grandmother | 30 | 5 | 30 | 15 | 10 | 10 |
+| Office guest | 15 | 40 | 10 | 5 | 15 | 15 |
+| Couple | 20 | 10 | 20 | 35 | 5 | 10 |
+| Gourmet | 50 | 5 | 15 | 15 | 5 | 10 |
 
-Кожен вимір — 0..100 (TUNE):
+Each dimension is 0..100 (TUNE):
 
-- **Якість** = `Q` страви.
-- **Швидкість** = `min(100, 200 * залишок терпіння / початкове терпіння)`.
-- **Гостинність** = 70; +15 за привітання (донька сама приймає замовлення або підходить до входу, поки гість у черзі), +15 за правдиве попередження або компенсацію, −30 за відмову після прийняття замовлення.
-- **Атмосфера** = 50 + бонуси декору, максимум 100; кожна категорія декору має свою стелю (§9).
-- **Ціна/якість** = `clamp(80 − 100*(ціна/рекомендована − 1) + 0.4*(Q − 80), 0, 100)`.
-- **Надійність** = 100, якщо подано замовлене; 40 за погоджену заміну; 0 за скасування закладом.
+- **Quality** = the dish's `Q`.
+- **Speed** = `min(100, 200 * remaining patience / starting patience)`.
+- **Hospitality** = 70; +15 for a greeting (the daughter takes the order herself or walks up to the entrance while the guest is queuing), +15 for a truthful warning or compensation, −30 for a refusal after the order was accepted.
+- **Atmosphere** = 50 + decor bonuses, at most 100; each decor category has its own ceiling (§9).
+- **Value** = `clamp(80 − 100*(price/recommended − 1) + 0.4*(Q − 80), 0, 100)`.
+- **Reliability** = 100 if what was ordered is served; 40 for an agreed substitute; 0 for a cancellation by the bistro.
 
-Дострокове закриття після перку D05 (0.2): перестати приймати нових, завершити вже прийняті; оголошене заздалегідь скорочення зміни без штрафу; несподіване закриття знижує надійність, скасування прийнятих замовлень — сильніше.
+Early closing after perk D05 (0.2): stop taking new guests, finish those already accepted; a shortening announced in advance has no penalty, an unexpected closing lowers reliability, and cancelling accepted orders lowers it more.
 
-- **Пауза.** Пауза/вихід з браузера ніколи не має ігрового штрафу.
-- **Без банкрутства.** Без остаточного банкрутства: якщо немає грошей на мінімальні запаси, запропонувати разову відновлювальну позику/допомогу з кулдауном, або базове відновлювальне меню; продаж необов'язкового обладнання за 50% ціни (TUNE).
-- **Захищене обладнання.** Не позбавляти стартової плити/столу/мінімальних інструментів.
-- **Захист від зловживань.** Немає нескінченної можливості фармити допомогу — не видавати її, якщо достатньо грошових коштів/запасів.
-- **Позика** (TUNE): 400 ₴ без відсотків. Доступна вночі, якщо каса менша за 200 ₴ і запасів не вистачає на 6 порцій. Повернення — 50 ₴ за відкритий день, починаючи з третього дня після отримання; платіж не опускає касу нижче 200 ₴, залишок переноситься. Одночасно одна позика; наступна — через 7 відкритих днів після повного повернення.
-- **Відновлювальне меню.** Якщо умова позики виконана, але вона недоступна, гра дає інгредієнти рівно на 6 чаїв і 6 тостів. Їх не можна продати, залишок зникає після закриття.
+- **Pause.** Pausing or leaving the browser never has a game penalty.
+- **No bankruptcy.** There is no final bankruptcy: if there is no money for minimum stock, offer a one-off recovery loan/aid with a cooldown, or a basic recovery menu; optional equipment can be sold at 50% of its price (TUNE).
+- **Protected equipment.** Never take away the starting stove, table or minimum tools.
+- **Abuse protection.** Aid cannot be farmed endlessly: do not grant it if there is enough cash or stock.
+- **Loan** (TUNE): 400 ₴ interest-free. Available at night if the till holds less than 200 ₴ and stock is not enough for 6 portions. Repayment is 50 ₴ per open day, starting on the third day after receiving it; a payment does not push the till below 200 ₴, the rest carries over. One loan at a time; the next one 7 open days after full repayment.
+- **Recovery menu.** If the loan condition is met but the loan is unavailable, the game gives ingredients for exactly 6 teas and 6 toasts. They cannot be sold, and the remainder disappears after closing.
 
-## 8. Розвиток персонажів та дерево (GD-06)
+## 8. Character growth and the tree (GD-06)
 
-**LOCK:** велика графова карта в стилі PoE2, перки з характерними іменами та художнім описом у дусі KCD2.
+**LOCK:** a large PoE2-style graph map, perks with characterful names and artful descriptions in the spirit of KCD2.
 
-- **Дослідження.** Можна досліджувати майбутні гілки, масштабувати, рухати карту, натискати вузол для повного опису.
-- **Структура.** **BASELINE:** одне дерево з двома стартовими точками, спільні вузли в центрі; окремі XP і SP батька/доньки.
-- **Статус рішення.** Це запропоноване рішення, раніше не було прямо затверджене; вибране через спільну кулінарну лабораторію та прозорість взаємозалежностей.
-- **Обсяг.** Не будувати 300 вузлів до підтвердження базового циклу.
+- **Exploration.** Future branches can be explored, the map zoomed and panned, a node tapped for its full description.
+- **Structure.** **BASELINE:** one tree with two starting points and shared nodes in the center; separate XP and SP for father and daughter.
+- **Status of the decision.** This is a proposed decision that had not been approved directly before; chosen for the shared culinary lab and clear interdependencies.
+- **Scope.** Do not build 300 nodes before the basic loop is proven.
 
-Вузли: малі (простий бонус), іменні перки (ситуативна властивість), великі (механіка або предмет), keystone (стратегічний компроміс), приховані сюжетні вузли (необов'язкові).
+Nodes: small (simple bonus), named perks (situational property), large (mechanic or item), keystones (strategic trade-off), hidden story nodes (optional).
 
-- **Карта** показує різні форми й коротку назву; панель при tap — художній опис, ефект, точний діапазон, умови, SP і пов'язані предмети; додатковий розділ — формула/обмеження.
-- **Видимість.** Заблоковані видимі вузли можна читати; приховані — з'являються через події.
-- **Навігація.** Пошук/підсвічування шляху у 1.0; у MVP pan/zoom і tap достатньо.
-- **Витрачання SP** тільки вночі, підтвердження для великих вузлів.
-- **Перерозподіл** уночі (0.2+) за помірну ціну; не видаляти вузол, потрібний наявному обладнанню/персоналу, без попередження та вирішення залежностей. Ціна — 200 ₴ за вузол (TUNE), SP повертається власнику; поки від вузла залежать наступні вузли, речі чи працівники, його не віддати.
+- **The map** shows different shapes and a short name; the panel on tap shows the artful description, effect, exact range, conditions, SP and linked items; an extra section holds the formula/limits.
+- **Visibility.** Locked visible nodes can be read; hidden ones appear through events.
+- **Navigation.** Search and path highlighting in 1.0; in the MVP pan/zoom and tap are enough.
+- **Spending SP** only at night, with confirmation for large nodes.
+- **Respec** at night (0.2+) for a moderate price; do not remove a node needed by owned equipment or staff without a warning and resolving the dependencies. The price is 200 ₴ per node (TUNE), the SP returns to its owner; while later nodes, things or workers depend on a node, it cannot be given back.
 
-| Джерело XP | Батько | Донька |
+| XP source | Father | Daughter |
 |---|---:|---:|
-| Успішно подана страва | 5 | — |
-| Висока якість (≥80 зі 100, TUNE) | +3 | — |
-| Успішно обслужений гість | — | 5 |
-| Після попередження D04 гість дочекався страви (один раз за візит, з 0.2) | — | +5 |
-| Новий запис у книзі гостей (раз на факт) | — | +10 |
-| Перший новий рецепт | +25 | — |
-| Прибутковий день | +15 | +15 |
+| Dish served successfully | 5 | — |
+| High quality (≥80 of 100, TUNE) | +3 | — |
+| Guest served successfully | — | 5 |
+| Guest waited for the food after the D04 warning (once per visit, from 0.2) | — | +5 |
+| New guest book entry (once per fact) | — | +10 |
+| First new recipe | +25 | — |
+| Profitable day | +15 | +15 |
 
-TUNE: поріг переходу з рівня L на L+1 = 30 + 15*(L−1) XP; 1 SP за рівень. XP надлишок переноситься.
+TUNE: the threshold from level L to L+1 = 30 + 15*(L−1) XP; 1 SP per level. Excess XP carries over.
 
-- **Вартість вузла.** Вузол коштує 1 SP свого героя, якщо в таблиці не вказано інше.
-- **Гарантія Дня 1.** У кінці Дня 1 гарантувати хоча б 1 SP доньки через одноразову сюжетну нагороду, якщо інакше не вистачає.
-- **Захист від фарму.** Немає XP за повторне списання, безглузде клацання, неуспішні фальшиві задачі.
-- **Працівники.** Після найму 50% відповідного XP за успішний результат працівника йде наставнику (TUNE), не дублювати ручні бонуси; досвід працівника окремий.
+- **Node cost.** A node costs 1 SP of its hero unless the table says otherwise.
+- **Day 1 guarantee.** At the end of Day 1 guarantee at least 1 SP for the daughter through a one-off story reward if there is otherwise not enough.
+- **Farming protection.** No XP for repeated write-offs, meaningless tapping or failed fake tasks.
+- **Workers.** After hiring, 50% of the matching XP for a worker's successful result goes to the mentor (TUNE); do not duplicate manual bonuses; the worker's experience is separate.
 
-Початкове дерево — 28 вузлів (14 батька, 12 доньки, 2 спільні). Реліз вузла — перша версія, де його ефект працює: 4 вузли у 0.0.2, 13 у 0.1, 27 у 0.2; J01 чекає на лабораторію у 0.3+. Список нижче є seed backlog, а не обіцянкою остаточного балансу. Рецепти, предмети й механіки використовують стабільні ID вузлів.
+The starting tree has 28 nodes (14 father, 12 daughter, 2 joint). A node's release is the first version where its effect works: 4 nodes in 0.0.2, 13 in 0.1, 27 in 0.2; J01 waits for the lab in 0.3+. The list below is a seed backlog, not a promise of the final balance. Recipes, items and mechanics use stable node IDs.
 
-| ID | Вузол | Передумова; ефект (TUNE) | Реліз |
+| ID | Node | Prerequisite; effect (TUNE) | Release |
 |---|---|---|---|
-| F01 | Точна рука | Кожен вдалий рух за дошкою та стільницею діє на 1 тік довше, тож ручна робота точніша | 0.0.2 |
-| F02 | На око | F01; +20% допуск ручного перемішування та збирання | 0.1 |
-| F03 | Не перша моя сковорідка | F01; +15% вікно готовності | 0.0.2 |
-| F04 | Вогонь — мій друг | F03; сигнал готовності раніше, +10% вікно без підгоряння | 0.1 |
-| F05 | Кулінарні спогади | Нові тематичні книги в магазині | 0.1 |
-| F06 | З нічого — вечеря | F05; допустимі заміни інгредієнтів | 0.2 |
-| F07 | Кожному своє місце | Перше списання; партійні заготовки, контейнер у магазині | 0.2 |
-| F08 | Акуратні заготовки | F07; заготовки зберігаються на день довше, але не довше за найменш стійкий інгредієнт | 0.2 |
-| F09 | Дві справи одразу | F07; черга 2 задач батька | 0.2 |
-| F10 | Старий вовк біля плити | F09; найм/навчання кухонного персоналу | 0.2 |
-| F11 | Спочатку — чай | 1 раз/зміну, перерва 15 ігрових хв (30 реальних с) повертає 45 хв робочого бюджету | 0.2 |
-| F12 | Скрипить, але тримається | F11 + 3 зміни з перервою + 500 ₴ на ортопедичне взуття; +1 год ліміту роботи | 0.2 |
-| F13 | Здоровий темп | F12; ще +1 год ліміту, перерва F11 повертає 60 хв замість 45 | 0.2 |
-| F14 | Сучасна кухня | F05; професійні станції/посудомийка | 0.1 |
-| D01 | Цікаві спостереження | Книга гостей; перший рекомендований перк | 0.0.2 |
-| D02 | Я знаю, чого ви хочете | D01; теги вподобань і статистика типів | 0.1 |
-| D03 | Посмішка нічого не коштує | +10% початкового терпіння після привітання | 0.0.2 |
-| D04 | Чесна розмова | D03; одноразове попередження про затримку | 0.1 |
-| D05 | Дайте мені п'ять хвилин | D04; стоп нових гостей/раннє закриття | 0.2 |
-| D06 | Я все порахувала | Деталізація витрат і прогноз окупності | 0.1 |
-| D07 | Копійка до копійки | D06; −5% відповідної оптової закупівлі | 0.1 |
-| D08 | Районний радар | D02+D06; прогноз клієнтів/попиту | 0.2 |
-| D09 | А якщо прикрутити ось це? | Інженерні модифікації станцій | 0.2 |
-| D10 | Це не баг, це особливість | D09; тимчасове відновлення несправної станції (після подій) | 0.2 |
-| D11 | Я не можу розірватися | D03; черга 2 задач доньки й електронна черга (T22), найм прибиральника/мийника (T23), найм офіціанта з 0.2 | 0.1 |
-| D12 | Передай далі | D11; наставництво, пріоритети працівників | 0.2 |
-| J01 | Сімейна кулінарна книга | F06+D02 і одна страва Лева на «стабільності»; 1 SP кожного, авторські рецепти | 0.3+ |
-| J02 | Сімейна справа | F10+D12; 1 SP кожного, уночі обрати страву, яку кухар та офіціант обслуговують першою, коли можуть | 0.2 |
+| F01 | «Точна рука» (Sure Hand) | Each successful stroke at the cutting board and counter lasts 1 tick longer, so manual work is more precise | 0.0.2 |
+| F02 | «На око» (By Eye) | F01; +20% tolerance for manual stirring and assembling | 0.1 |
+| F03 | «Не перша моя сковорідка» (Not My First Pan) | F01; +15% ready window | 0.0.2 |
+| F04 | «Вогонь — мій друг» (Fire Is My Friend) | F03; earlier ready signal, +10% window without burning | 0.1 |
+| F05 | «Кулінарні спогади» (Cooking Memories) | New themed books in the shop | 0.1 |
+| F06 | «З нічого — вечеря» (Dinner from Nothing) | F05; allowed ingredient substitutes | 0.2 |
+| F07 | «Кожному своє місце» (A Place for Everything) | First write-off; batch prep, containers in the shop | 0.2 |
+| F08 | «Акуратні заготовки» (Tidy Prep) | F07; prep keeps a day longer, but no longer than its least durable ingredient | 0.2 |
+| F09 | «Дві справи одразу» (Two Things at Once) | F07; father's queue of 2 tasks | 0.2 |
+| F10 | «Старий вовк біля плити» (Old Hand at the Stove) | F09; hiring/training kitchen staff | 0.2 |
+| F11 | «Спочатку — чай» (Tea First) | Once per shift, a break of 15 game min (30 real s) restores 45 min of working budget | 0.2 |
+| F12 | «Скрипить, але тримається» (Creaks but Holds) | F11 + 3 shifts with a break + 500 ₴ for orthopedic shoes; +1 h work limit | 0.2 |
+| F13 | «Здоровий темп» (Healthy Pace) | F12; a further +1 h limit, the F11 break restores 60 min instead of 45 | 0.2 |
+| F14 | «Сучасна кухня» (Modern Kitchen) | F05; professional stations/dishwasher | 0.1 |
+| D01 | «Цікаві спостереження» (Curious Observations) | Guest book; first recommended perk | 0.0.2 |
+| D02 | «Я знаю, чого ви хочете» (I Know What You Want) | D01; preference tags and type statistics | 0.1 |
+| D03 | «Посмішка нічого не коштує» (A Smile Costs Nothing) | +10% starting patience after a greeting | 0.0.2 |
+| D04 | «Чесна розмова» (Honest Talk) | D03; one-off delay warning | 0.1 |
+| D05 | «Дайте мені п’ять хвилин» (Give Me Five Minutes) | D04; stop new guests/early close | 0.2 |
+| D06 | «Я все порахувала» (I've Done the Math) | Cost breakdown and payback forecast | 0.1 |
+| D07 | «Копійка до копійки» (Every Penny) | D06; −5% on the matching wholesale purchase | 0.1 |
+| D08 | «Районний радар» (District Radar) | D02+D06; customer/demand forecast | 0.2 |
+| D09 | «А якщо прикрутити ось це?» (What If We Bolt This On?) | Engineering modifications of stations | 0.2 |
+| D10 | «Це не баг, це особливість» (It's Not a Bug, It's a Feature) | D09; temporary recovery of a faulty station (after events) | 0.2 |
+| D11 | «Я не можу розірватися» (I Can't Split Myself) | D03; daughter's queue of 2 tasks and the electronic queue (T22), hiring a cleaner/dishwasher (T23), hiring a waiter from 0.2 | 0.1 |
+| D12 | «Передай далі» (Pass It On) | D11; mentoring, worker priorities | 0.2 |
+| J01 | «Сімейна кулінарна книга» (Family Cookbook) | F06+D02 and one of Lev's dishes at "consistency"; 1 SP from each, original recipes | 0.3+ |
+| J02 | «Сімейна справа» (Family Business) | F10+D12; 1 SP from each, at night choose the dish that the cook and the waiter serve first when they can | 0.2 |
 
-У 0.1 не показувати як доступний перк, чий ефект не реалізовано; можна показувати його сірим «майбутня можливість» тільки в dev/demo.
+In 0.1 do not show as an available perk one whose effect is not implemented; it may be shown grayed out as a "future possibility" only in dev/demo.
 
-- **Ріст дерева.** Поступово розвинути до 80–120 змістовних вузлів у 0.3–0.9; ціль 150–250 у 1.0, не обов'язкова кількість для релізу.
-- **Відчутність.** Не більше двох рівнів дрібних +% вузлів поспіль без відчутного результату.
-- **Keystone** (T34, TUNE), спільні, по 1 SP, з’являються з районними новинами (День 8). «Сімейні традиції» (F04+D08, для авторської кухні): +8 до якості страв Лева, за його страву з якістю від 90 — 3 ₴ чайових; кухарям бонусу немає. «Кухня майбутнього» (F14+D10, для команди; з’являється з D09–D10): час плит, дошки, стійки, мийки й посудомийки −25% базового в героїв і персоналу, 5 ₴ чайових за подачу протягом 60 с після замовлення, утримання +95 ₴ за день. «Місце для своїх» (F10+D08, для сімейної гри): щодня приходять Оксана й Тарас, окремо від Марка; кожен із трьох лишає 15 ₴ чайових; звичайний потік на 15% менший. Чайові вузла додаються до чайових за заготовку. Одночасно можна вивчити лише один із трьох до перерозподілу. Кожен має давати у своїй збірці на 3–15% більше, ніж гра без нього, і забирати в інших не більш як 8% (§15).
-- **Секрети.** Необов'язкові секрети за позитивне відновлення після помилки або кумедні події; не винагороджувати навмисне псування десятків страв.
+- **Tree growth.** Gradually grow to 80–120 meaningful nodes in 0.3–0.9; the target is 150–250 in 1.0, not a required number for release.
+- **Tangibility.** No more than two levels of small +% nodes in a row without a tangible result.
+- **Keystones** (T34, TUNE), joint, 1 SP from each, appear with the district news (Day 8). «Сімейні традиції» (Family Traditions; F04+D08, for signature cooking): +8 quality on Lev's dishes, a 3 ₴ tip for a dish of theirs with quality 90 or more; cooks get no bonus. «Кухня майбутнього» (Kitchen of the Future; F14+D10, for a team; appears with D09–D10): stove, cutting board, counter, sink and dishwasher times −25% of base for heroes and staff, a 5 ₴ tip for serving within 60 s of the order, upkeep +95 ₴ per day. «Місце для своїх» (A Place for Our Own; F10+D08, for family play): Oksana and Taras come every day, separately from Marko; each of the three leaves a 15 ₴ tip; ordinary flow is 15% smaller. A node's tips add to the tips for prep. Only one of the three can be learned at a time until a respec. Each must give 3–15% more in its own build than the game without it, and take no more than 8% from the others (§15).
+- **Secrets.** Optional secrets for positive recovery after a mistake or for funny events; do not reward deliberately spoiling dozens of dishes.
 
-## 9. Предмети, бафи, персонал (GD-07 / GD-08)
+## 9. Items, buffs, staff (GD-07 / GD-08)
 
-Магазин: базові за гроші, професійні за гроші + навичку, особливі за сюжет/репутацію.
+Shop: basic items for money, professional ones for money + a skill, special ones for story/reputation.
 
-- **Декор.** Близько половини декоративних предметів не вимагають SP.
-- **Ролі систем.** Предмет може змінити станцію, місткість, швидкість чи комфорт; навичка — можливість дії або ефективність героя; працівник — виконавець; репутація — наслідок обслуговування.
-- **Прозорість.** При tap на характеристику показати базу, джерела й підсумок.
-- **Межі модифікаторів.** TUNE: адитивні модифікатори швидкості в межах 0.5..2.0 від бази; терпіння в 0.6..1.6; різні категорії застосовуються до своїх величин.
-- **Стеля декору.** Не сумувати нескінченні рослини: декоративний бонус має стелю за категорією/зоною.
-- **Вкладка «Декор»** (ніч): назва бістро (правила назви страви, крім унікальності), кольори підлоги залу й стін (безкоштовно) та прикраси, кожна на своєму місці біля стіни залу, клітинок не займає. Категорії зі стелею (TUNE): зелень 10, світло 12, стіни 12, затишок 16. Назву видно на титулі, над дверима й у вечірньому звіті.
+- **Decor.** About half of the decorative items need no SP.
+- **Roles of the systems.** An item may change a station, capacity, speed or comfort; a skill, the ability to act or a hero's effectiveness; a worker is who performs; reputation is the consequence of service.
+- **Transparency.** Tapping a characteristic shows the base, the sources and the total.
+- **Modifier limits.** TUNE: additive speed modifiers stay within 0.5..2.0 of base; patience within 0.6..1.6; different categories apply to their own quantities.
+- **Decor ceiling.** Do not add up endless plants: a decorative bonus has a ceiling per category/zone.
+- **The «Декор» (Decor) tab** (night): the bistro's name (dish name rules, except uniqueness), hall floor and wall colors (free) and decorations, each in its own place by the hall wall, occupying no cells. Categories with a ceiling (TUNE): greenery 10, light 12, walls 12, comfort 16. The name is shown on the title screen, above the door and in the evening report.
 
-| Предмет | Ціна ₴ (TUNE) | Ефект / умова |
+| Item | Price ₴ (TUNE) | Effect / condition |
 |---|---:|---|
-| Крейдяна дошка | 250 | Ручний стоп-лист, безпосередня дія доньки |
-| Рослина / лампа | 80 / 120 | Атмосфера +5 / +8: зелень / світло |
-| Великий фікус / гірлянда | 180 / 150 | +8 / +7: зелень / світло; D01 / D03 |
-| Сімейні фото / картина | 100 / 350 | Стіни +6 / +10; картина — D02 |
-| Бабусин буфет | 400 | Затишок +10; F05 |
-| Зручні стільці | 250 | +15% терпіння сидячих гостей |
-| Вініловий програвач | 450 | Затишок +12, опційний звук |
-| Професійний ніж | 450 | −20% часу нарізання; F01 |
-| Контейнери | 250 | 6 порцій заготовок; F07 (0.2). Якщо подати страву із заготовки за 60 с від замовлення, гість залишить 20 ₴ чайових. Чайові входять у виручку при оплаті, ціна в меню й оцінка ціни не змінюються. |
-| Друга конфорка | 800 | +1 паралельний тепловий процес |
-| Книга «Домашні сніданки» | 300 | Рецепт млинців; F05 |
-| Книга італійської кухні | 300 | 4 рецепти; F05, потрібні інгредієнти (0.2) |
-| Посудомийка | 2400 | Пасивне миття партії; F14 |
-| Електронна черга | 1200 | Часткова автоматизація прийому; D11 |
-| Авто-стоп-лист | 1800 | Показує доступність із запасів, резервів і готових страв; замінює ручне оновлення дошки, доки належить гравчині; D12 (0.2) |
+| «Дошка» (chalkboard) | 250 | Manual stop list, a direct action of the daughter |
+| «Рослина» (plant) / «Лампа» (lamp) | 80 / 120 | Atmosphere +5 / +8: greenery / light |
+| «Великий фікус» (large ficus) / «Гірлянда» (string lights) | 180 / 150 | +8 / +7: greenery / light; D01 / D03 |
+| «Сімейні фото» (family photos) / «Картина з соняхами» (sunflower painting) | 100 / 350 | Walls +6 / +10; painting: D02 |
+| «Бабусин буфет» (grandma's sideboard) | 400 | Comfort +10; F05 |
+| «Зручні стільці» (comfortable chairs) | 250 | +15% patience of seated guests |
+| «Вініловий програвач» (record player) | 450 | Comfort +12, optional sound |
+| «Професійний ніж» (professional knife) | 450 | −20% chopping time; F01 |
+| «Контейнери» (containers) | 250 | 6 portions of prep; F07 (0.2). If a dish from prep is served within 60 s of the order, the guest leaves a 20 ₴ tip. Tips enter revenue at payment; the menu price and the value rating do not change. |
+| «Друга конфорка» (second burner) | 800 | +1 parallel heat process |
+| «Домашні сніданки» book (Home Breakfasts) | 300 | Pancake recipe; F05 |
+| Italian cooking book | 300 | 4 recipes; F05, ingredients required (0.2) |
+| «Посудомийка» (dishwasher) | 2400 | Passive washing of a batch; F14 |
+| «Електронна черга» (electronic queue) | 1200 | Partial automation of order taking; D11 |
+| «Авто-стоп-лист» (auto stop list) | 1800 | Shows availability from stock, reservations and ready dishes; replaces manual board updates while the player owns it; D12 (0.2) |
 
-Предмети без позначки релізу входять у 0.1: разом 10 позицій.
+Items without a release mark are part of 0.1: 10 entries in total.
 
-Персонал виключно passive, не керовані вручну аватари.
+Staff are purely passive, not manually controlled avatars.
 
-- **Порядок найму.** Перший найм у 0.1 — прибиральник/мийник (D11). З 0.2 — помічник кухаря і кухар (F10) та офіціант (D11), порядок найму залежить від bottleneck. Бариста й адміністратор — з 0.3+.
-- **Ролі 0.2** (TUNE). Кухар, 200 ₴: сам готує страви, які знає, від першого кроку до видачі. Поки Лев має сили й не на перерві, кухар бере лише те, до чого Лев не дійде: Лев зайнятий або замовлення чекає вже 6 с (TUNE); замовлення, по яке Лев іде до вільної плити, лишається Левові. Помічник кухаря, 180 ₴: нарізає обрані заготовки в контейнери й миє. Офіціант, 220 ₴: приймає замовлення й носить страви. Точна ручна робота лишається за Левом, а привітання, попередження й оплата — за Мірою.
-- **Дані працівника.** У кожного ID, ім'я, роль, доступні задачі, швидкість, якість, навчання, денна зарплата, призначена зміна, пріоритети.
-- **Наставництво.** Батько навчає кухонних працівників, донька — зал.
-- **Навчання** рецепта вночі потребує майстерності батька, вартості та одного завершеного дня до доступності; вечір без таймера не дозволяє нескінченно навчати задарма.
-- **Пріоритети.** Спочатку простий список пріоритетів; пізніше умови типу «якщо чистих тарілок <3 — мити».
-- **Обмеження.** Кухар не виконує рецепт, якого не знає.
-- **Зарплата** працівника 120–350 ₴/зміну (TUNE; перший прибиральник/мийник — 120), якщо призначено на день; незапланована зміна без зарплати.
-- **Найм і звільнення.** Найм/звільнення вночі; попередження про доступні кошти, навчання, роль та зарплату.
-- **Продуктивність.** Працівники можуть перевершити passive батька, але не створювати ресурси або замовлення з нічого.
-- **Поза scope.** Без механіки складних трудових контрактів, настрою та HR-симуляції у MVP.
+- **Hiring order.** The first hire in 0.1 is a cleaner/dishwasher (D11). From 0.2: a cook's assistant and a cook (F10) and a waiter (D11); the hiring order depends on the bottleneck. Barista and administrator from 0.3+.
+- **0.2 roles** (TUNE). Cook, 200 ₴: makes the dishes they know on their own, from the first step to the pass. While Lev has strength and is not on a break, the cook takes only what Lev will not get to: Lev is busy or the order has already waited 6 s (TUNE); an order for which Lev is walking to a free stove stays Lev's. Cook's assistant, 180 ₴: chops the chosen prep into containers and washes. Waiter, 220 ₴: takes orders and carries dishes. Precise manual work stays with Lev; greeting, warnings and payment stay with Mira.
+- **Worker data.** Each has an ID, name, role, available tasks, speed, quality, training, daily wage, assigned shift, priorities.
+- **Mentoring.** The father trains kitchen workers, the daughter the hall.
+- **Training** a recipe at night requires the father's mastery, a cost and one finished day before it is available; the untimed evening does not allow endless free training.
+- **Priorities.** First a simple priority list; later conditions such as "if clean plates <3, wash".
+- **Limit.** A cook does not make a recipe they do not know.
+- **Wages** are 120–350 ₴/shift per worker (TUNE; the first cleaner/dishwasher is 120) if assigned for the day; an unscheduled shift is unpaid.
+- **Hiring and firing.** Hire/fire at night; warn about available funds, training, role and wage.
+- **Productivity.** Workers may outdo the father's passive work, but never create resources or orders from nothing.
+- **Out of scope.** No mechanics of complex labor contracts, mood or HR simulation in the MVP.
 
-## 10. Економіка, звіти та будівництво (GD-09 / GD-10)
+## 10. Economy, reports and building (GD-09 / GD-10)
 
-Стартовий баланс 900 ₴ + стартове обладнання й запас на навчальний день (TUNE).
+Starting balance 900 ₴ + starting equipment and stock for a training day (TUNE).
 
-- **Постійні витрати.** Стартові постійні витрати 100 ₴/відкритий день; зарплати сім'ї = 0.
-- **Видимість.** Гравчиня бачить касу, денні операційні витрати, запас, собівартість, маржу та прогноз коштів до ранку.
-- **Ціни** можна змінювати вночі у прозорому діапазоні (TUNE: 0.8–1.5 від рекомендованої), гість реагує на співвідношення ціни й цінності.
-- **Чайові** входять у виручку окремим рядком.
-- **Інвентар** FIFO; резервування не є списанням, спожиті інгредієнти йдуть у собівартість проданої страви або списання, але не обидва.
-- **Закупівля** запасу — cash outflow, не повторна витрата при використанні.
-- **Обладнання.** Купівля обладнання — cash outflow, не операційна витрата; амортизація та податки поза scope.
+- **Fixed costs.** Starting fixed costs are 100 ₴ per open day; family wages = 0.
+- **Visibility.** The player sees the till, daily operating costs, stock, cost, margin and a forecast of funds until morning.
+- **Prices** can be changed at night within a transparent range (TUNE: 0.8–1.5 of the recommended one); a guest reacts to the price-to-value ratio.
+- **Tips** enter revenue as a separate line.
+- **Inventory** is FIFO; a reservation is not a write-off; consumed ingredients go into the cost of the sold dish or into write-off, but not both.
+- **Buying** stock is a cash outflow, not a second expense when used.
+- **Equipment.** Buying equipment is a cash outflow, not an operating expense; depreciation and taxes are out of scope.
 
-Приклад одного дня: початок 850, виручка 900, закупівлі 200, зарплата 120, утримання 100, апгрейд 250 → каса 1080.
+One-day example: opening 850, revenue 900, purchases 200, wages 120, upkeep 100, upgrade 250 → till 1080.
 
-- **Операційний результат.** Якщо собівартість проданої їжі 260 і списання 30, операційний результат 900−260−30−120−100 = 390.
-- **Різниця** каси й прибутку пояснюється запасами та покупкою.
-- **Звіт** закриття фіксує активну зміну, нічні покупки показує як окремий блок того ж дня; перехід до наступного дня переносить кінцеву касу.
-- **Точність.** Фінансові записи цілі (копійки, не float).
-- **Облік.** Достатньо однієї книги транзакцій і агрегатів за днями.
+- **Operating result.** If the cost of food sold is 260 and write-offs 30, the operating result is 900−260−30−120−100 = 390.
+- **The difference** between cash and profit is explained by stock and the purchase.
+- **The closing report** records the active shift and shows night purchases as a separate block of the same day; the move to the next day carries the closing cash over.
+- **Precision.** Financial records are integers (kopiikas, not float).
+- **Bookkeeping.** One ledger of transactions and per-day aggregates is enough.
 
-Звіт: виручка, операційний прибуток, каса, клієнти обслужено/втрачено, середній чек, списання, топ страви, відгуки, причини втрат, завантаження станцій, заробіток працівників.
+Report: revenue, operating profit, cash, customers served/lost, average bill, write-offs, top dishes, reviews, reasons for losses, station load, workers' earnings.
 
-- **Причини.** Пояснення «4 гості пішли через чергу» має бути з фактичних подій.
-- **Два стилі.** Висока сімейна маржа vs менша маржа з працівниками і більша пропускна здатність — обидва стилі життєздатні.
-- **Приклад.** Спрощений приклад: 22 замовлення * 65 ₴ маржинального доходу − 200 = 1230; команда 45 * 65 − 200 − 650 = 2075; при 22 замовленнях команда дає 580.
-- **Баланс.** Не балансувати лише абсолютним прибутком: ручна праця має ціну у вигляді уваги гравчині.
+- **Reasons.** An explanation like "4 guests left because of the queue" must come from actual events.
+- **Two styles.** A high family margin vs a smaller margin with workers and greater throughput: both styles are viable.
+- **Example.** A simplified example: 22 orders * 65 ₴ contribution margin − 200 = 1230; a team 45 * 65 − 200 − 650 = 2075; at 22 orders the team gives 580.
+- **Balance.** Do not balance on absolute profit alone: manual work has a price in the player's attention.
 
-Будівництво: зал, додаткова кухонна зона, склад, тераса — у межах однієї локації.
+Building: hall, extra kitchen zone, storage, terrace, all within one location.
 
-- **Тераса** (T34, TUNE). 1800 ₴, 3 дні робіт (зміни коротші на 10%), утримання 30 ₴ за день, два столики надворі за стіною з дверима. У дощ і мороз зачинена: за ними ніхто не сидить і додаткових гостей немає; у суху погоду попит ×1.25. Вісник і радар кажуть про це напередодні. Будується до або після «Більшої зали».
+- **Terrace** (T34, TUNE). 1800 ₴, 3 days of works (shifts 10% shorter), upkeep 30 ₴ per day, two tables outside beyond a wall with a door. Closed in rain and frost: nobody sits at them and there are no extra guests; in dry weather demand ×1.25. The bulletin and the radar say so the day before. Built before or after «Більша зала» (Larger Hall).
 
-- **Строки.** Правила строку/скорочення див. GD-01.
-- **Оплата.** Кошти списуються один раз при старті, прогрес відображається; одна активна будова до 1.0, щоб не ускладнювати графік.
-- **Слоти.** Нові слоти доступні після завершення; переміщення обладнання тільки вночі, без блокування шляхів.
-- **Мережа** ресторанів — виключно 2.0; не створювати симуляцію інших локацій зараз.
+- **Timing.** For the duration/shortening rules see GD-01.
+- **Payment.** Money is taken once at the start, progress is shown; one active building project until 1.0, to keep the schedule simple.
+- **Slots.** New slots are available after completion; equipment is moved only at night, without blocking paths.
+- **A chain** of restaurants belongs strictly to 2.0; do not create a simulation of other locations now.
 
-## 11. Живий світ, події та retention (GD-11)
+## 11. Living world, events and retention (GD-11)
 
-Перші дні — scripted onboarding на основі реальних ситуацій, потім органічна прогресія.
+The first days are scripted onboarding built on real situations, then organic progression.
 
-- **Темп.** Перша зміна 5 год / 10 хв, але перше замовлення за 30–60 с; перша винагорода протягом 2–3 хв; перший вечірній вибір за підсумком зміни.
-- **Підказки** маленькі, пропускаються, можна перечитати.
-- **Пропуск** туторіалу не блокує механіки.
-- **Комікс і пояснення** (рішення власника).
-  - **Вступ.** Нова гра починається з короткого коміксу, 3–5 кадрів: хто такі Лев і Міра, чому вони відкривають бістро, чому кожен береться за свою частину роботи та звідки стартові гроші.
-  - **Стартовий бюджет** — частина історії, а не просто число: 900 ₴ — це заощадження Лева (робочий варіант), і кадр каже, на що їх має вистачити.
-  - **Ключові моменти.** Ще по 1–3 кадри: перший вечір, перший помічник, перша названа сімейна страва, підсумок першого тижня і першого місяця (вечір Дня 30). Кадри пояснюють, що відбувається, з погляду історії.
-  - **Легкі пояснення.** Нову механіку пояснює коротка картка, коли вона вперше стає потрібною; вона продовжує підказки першого замовлення, а не дублює їх.
-  - **Керування.** Кадри гортаються дотиком, їх можна пропустити й перечитати на паузі; час гри тоді стоїть.
-  - **Малюнки.** Спершу прості кадри в стилі гри, остаточні — разом з артом (T28).
-- **Retention.** Вимірювати retention для цієї приватної гри через добровільний playtest, не ставити аналітику/телеметрію.
+- **Pace.** The first shift is 5 h / 10 min, but the first order comes within 30–60 s; the first reward within 2–3 min; the first evening choice after the shift summary.
+- **Hints** are small, skippable and can be re-read.
+- **Skipping** the tutorial does not block mechanics.
+- **Comic and explanations** (owner's decision).
+  - **Intro.** A new game begins with a short comic of 3–5 panels: who Lev and Mira are, why they are opening a bistro, why each takes their own part of the work and where the starting money comes from.
+  - **The starting budget** is part of the story, not just a number: 900 ₴ is Lev's savings (working version), and a panel says what it has to cover.
+  - **Key moments.** A further 1–3 panels each: the first evening, the first helper, the first named family dish, the summary of the first week and of the first month (evening of Day 30). The panels explain what is happening from the story's point of view.
+  - **Light explanations.** A new mechanic is explained by a short card when it is first needed; these continue the hints of the first order rather than duplicating them.
+  - **Controls.** Panels are turned by touch, can be skipped and re-read from the pause menu; game time stands still meanwhile.
+  - **Drawings.** First simple panels in the game's style, the final ones together with the art (T28).
+- **Retention.** Measure retention for this private game through a voluntary playtest; do not add analytics or telemetry.
 
-| День / тригер | Проблема → можливість |
+| Day / trigger | Problem → opportunity |
 |---|---|
-| 1 | Зустріч героїв, перше замовлення, перша оплата, книга гостей |
-| 2 | Паралельні гості, ручне vs passive, покупка невеликого предмета |
-| 3 | Дефіцит продукту → дошка й стоп-лист |
-| 4 | Брудний посуд → можливість оптимізації / перша автоматизація |
-| 5 | Перше списання → причина втрат у звіті, точніша закупівля. Подія зберігається і з 0.2 відкриває F07 та контейнер |
-| 6 | F05 і книга «Домашні сніданки» → вибір меню |
-| 7 | Звіт за тиждень → перший помічник (D11) або інвестиція |
+| 1 | Meeting the heroes, first order, first payment, guest book |
+| 2 | Parallel guests, manual vs passive, buying a small item |
+| 3 | A product shortage → the board and the stop list |
+| 4 | Dirty ware → a chance to optimize / first automation |
+| 5 | First write-off → the reason for losses in the report, more accurate purchasing. The event is saved and from 0.2 unlocks F07 and the container |
+| 6 | F05 and the «Домашні сніданки» book → menu choice |
+| 7 | Weekly report → first helper (D11) or an investment |
 
-Це порядок знайомства, не примусово запрограмовані поразки.
+This is the order of introduction, not forcibly scripted defeats.
 
-- **Гнучкість.** Якщо реальна проблема не виникла, дати іншу навчальну ситуацію або відкласти.
-- **Цілі.** Раннє дерево та магазин показують зрозумілі цілі.
-- **Хвилі.** Після 7-го дня — хвилі: попит → bottleneck → апгрейд → полегшення.
-- **Складність.** Не масштабувати щодня на фіксований % незалежно від гравця.
-- **Події.** Погода, місцеві заходи, знижки, затримки поставки, ремонт, критик, постійні відвідувачі.
-- **Обмеження подій.** Не більше однієї значущої негативної події за день і cooldown (TUNE: 3 дні), попереджати про прогнозовані події через районний вісник.
-- **Критик** (T34, TUNE). У день новини про нього приходить одна людина поза частками: бюджет 250–350 ₴, бере найкраще освоєну страву меню, якість важить 60% відгуку. Відгук рахується як 5 звичайних у середньому дня й друкується ввечері колонкою. Від 85 балів це похвала: три наступні дні гурманів на 60% більше; поганий відгук не має наслідків поза звичайним денним кроком рейтингу.
-- **Без зовнішніх даних.** Не симулювати реальну погоду, календар, геолокацію або зовнішні API.
-- **Пізня гра**: різні restaurant builds, фірмові рецепти, декор, персонал, довгі зміни, реконструкція.
-- **Фінал.** Відсутній обов'язковий фінал; маленьке бістро — теж успіх.
+- **Flexibility.** If the real problem did not arise, give another learning situation or postpone.
+- **Goals.** The early tree and shop show clear goals.
+- **Waves.** After day 7, waves: demand → bottleneck → upgrade → relief.
+- **Difficulty.** Do not scale by a fixed % every day regardless of the player.
+- **Events.** Weather, local happenings, discounts, delivery delays, repairs, a critic, regular visitors.
+- **Event limits.** No more than one significant negative event per day, with a cooldown (TUNE: 3 days); warn about forecast events through the district bulletin.
+- **The critic** (T34, TUNE). On the day of the news about them one person outside the shares comes: budget 250–350 ₴, takes the best-mastered dish on the menu, quality counts for 60% of the review. The review counts as 5 ordinary ones in the day's average and is printed in the evening as a column. From 85 points it is praise: for the next three days there are 60% more gourmets; a bad review has no consequences beyond the ordinary daily rating step.
+- **No external data.** Do not simulate real weather, calendar, geolocation or external APIs.
+- **Late game**: different restaurant builds, signature recipes, decor, staff, long shifts, renovation.
+- **Ending.** There is no mandatory ending; a small bistro is success too.
 
 ## 12. UX / Art / Audio (GD-12)
 
-**LOCK:** landscape, cozy ізометрична 2D, Apple Liquid Glass-inspired, гібридна камера, мінімум постійного HUD.
+**LOCK:** landscape, cozy isometric 2D, inspired by Apple Liquid Glass, hybrid camera, a minimum of permanent HUD.
 
-- **Стиль.** Візуальний напрямок — теплі дерев'яні поверхні, пастельні зелені, м'які статичні тіні, оригінальні стилізовані герої; впізнавані силуети станцій, чітка різниця чистого/брудного/готового.
-- **Placeholder.** Не використовувати emoji як фінальну графіку; placeholder допустимі до підтвердження механіки.
-- **Оригінальність.** Не копіювати графіку референсів.
+- **Style.** The visual direction is warm wooden surfaces, pastel greens, soft static shadows, original stylized heroes; recognizable station silhouettes, a clear difference between clean, dirty and ready.
+- **Placeholders.** Do not use emoji as final graphics; placeholders are acceptable until a mechanic is confirmed.
+- **Originality.** Do not copy the graphics of the references.
 
-| Шар | Що показує |
+| Layer | What it shows |
 |---|---|
-| L0 — постійний | Верх: день/час, каса/рейтинг, пауза; низ: портрети двох героїв з 1 статусом і кнопка огляду |
-| L1 — світ | Посуд, рука гостя, їжа, пара, короткий прогрес, не більше двох бульбашок |
-| L2 — контекст | Доступна дія, склад замовлення, причина, мінігра; максимум одна контекстна панель |
-| L3 — стратегія | Окремі екрани меню, склад, магазин, персонажі/дерево, книга гостей, персонал, звіти, будівництво, налаштування |
+| L0 — permanent | Top: day/time, cash/rating, pause; bottom: portraits of the two heroes with 1 status and an overview button |
+| L1 — world | Ware, a guest's hand, food, steam, short progress, no more than two bubbles |
+| L2 — context | The available action, order contents, a reason, the minigame; at most one context panel |
+| L3 — strategy | Separate screens for menu, stock, shop, characters/tree, guest book, staff, reports, building, settings |
 
-Не перетворювати стратегічні екрани на активний HUD.
+Do not turn strategy screens into an active HUD.
 
-- **Під час зміни** доступна швидка панель замовлення/стоп-листа; відкриття повного звіту/магазину тільки вночі.
-- **Сигнал іншої зони.** Найважливіший сигнал іншої зони агреговано на портреті: нормальний/увага/терміново, колір + іконка + короткий текст.
-- **Пріоритет сигналів.** Максимум один критичний сигнал одночасно, без втрати інших причин у контекстному перегляді.
-- **Доступність.** Колір не є єдиним носієм інформації.
-- **Дотик.** Зона дотику 44×44 CSS px, де можливо; не перекривати безпечні краї, notch, браузерні панелі.
-- **Режими.** Два режими анімацій/прозорості.
-- **Скло** — лише controls і навігація: напівпрозорі заливки, контури, градієнт; без постійної рефракції чи розмиття Canvas.
-- **Мінігра** компактна, допускає tap-альтернативу; переривання жесту через системний екран зберігає виконану частину.
+- **During a shift** a quick order/stop-list panel is available; the full report and shop open only at night.
+- **Signal from the other zone.** The most important signal of the other zone is aggregated on the portrait: normal/attention/urgent, color + icon + short text.
+- **Signal priority.** At most one critical signal at a time, without losing the other reasons in the context view.
+- **Accessibility.** Color is not the only carrier of information.
+- **Touch.** A touch area of 44×44 CSS px where possible; do not overlap safe edges, the notch or browser bars.
+- **Modes.** Two modes of animation/transparency.
+- **Glass** is only for controls and navigation: translucent fills, outlines, gradient; no constant refraction or blur of the Canvas.
+- **The minigame** is compact and allows a tap alternative; a gesture interrupted by a system screen keeps the completed part.
 
-Стратегічний екран — звичайні читабельні DOM-панелі, скрол, фільтри; велике дерево — pan/zoom, вузли та панель деталей.
+A strategy screen is ordinary readable DOM panels with scroll and filters; the large tree uses pan/zoom, nodes and a detail panel.
 
-- **Pause меню.** У pause меню: продовжити, звук, графіка, сейв, вийти.
-- **PWA.** Підтримати Home Screen PWA як опцію, не вимагати встановлення.
-- **Fullscreen і portrait.** На старті кнопка «Грати / На весь екран», якщо браузер не підтримує fullscreen — грати у доступній області з поясненням; у portrait пауза і пропозиція повернути.
+- **Pause menu.** The pause menu has: continue, sound, graphics, save, exit.
+- **PWA.** Support a Home Screen PWA as an option; do not require installation.
+- **Fullscreen and portrait.** At the start a «Грати / На весь екран» (Play / Fullscreen) button; if the browser does not support fullscreen, play in the available area with an explanation; in portrait, pause and suggest rotating.
 
-Звук: двері, кроки, нарізання, шипіння, кипіння, готовність, посуд, каса, новий запис, SP, мугикання героїв.
+Sound: door, steps, chopping, sizzling, boiling, ready, ware, till, new entry, SP, the heroes' humming.
 
-- **Одночасність.** Не більше 6–8 одночасних джерел (TUNE), пріоритезувати функціональні сигнали; звукова інформація дублюється візуально.
-- **Гучність.** Окремі гучності музики/атмосфери/ефектів/голосів, mute.
-- **Пауза.** При паузі тиша; запуск після user gesture.
-- **Межі.** Відсутні важкі відео та процедурний звук у фоні.
+- **Concurrency.** No more than 6–8 simultaneous sources (TUNE), prioritize functional signals; sound information is duplicated visually.
+- **Volume.** Separate volumes for music/ambience/effects/voices, mute.
+- **Pause.** Silence on pause; playback starts after a user gesture.
+- **Limits.** No heavy video and no procedural sound in the background.
 
-## 13. Обсяг і критерії дизайну
+## 13. Scope and design criteria
 
-- 0.0.1: graybox кухня/зал, два герої, реальне керування, ручна/пасивна нарізка, таймер, pause/restore.
-- 0.0.2: 2 столики, 3 рецепти, 2 архетипи, повний День 1 і перехід у День 2, 4 вузли, дошка.
-- 0.1: один ресторан, 6–8 рецептів, 12–20 інгредієнтів, 4–5 архетипів, повний денний цикл, магазин, стоп-лист, книга гостей, базова репутація, фінанси, 13 вузлів, перший пасивний помічник.
-- 0.2: 27 вузлів з реальними ефектами, навчання, партії, події, будівництво, детальні звіти.
-- 0.3–1.0: лабораторія, сюжет, великі гілки, глибока автоматизація, кастомізація, масштабування в одній локації.
-- 2.0: декілька ресторанів.
+- 0.0.1: graybox kitchen/hall, two heroes, real controls, manual/passive chopping, timer, pause/restore.
+- 0.0.2: 2 tables, 3 recipes, 2 archetypes, a full Day 1 and the move to Day 2, 4 nodes, the board.
+- 0.1: one restaurant, 6–8 recipes, 12–20 ingredients, 4–5 archetypes, a full daily loop, shop, stop list, guest book, basic reputation, finances, 13 nodes, the first passive helper.
+- 0.2: 27 nodes with real effects, training, batches, events, building, detailed reports.
+- 0.3–1.0: lab, story, large branches, deep automation, customization, scaling within one location.
+- 2.0: several restaurants.
 
-Точний порядок і gates — у Roadmap.
+The exact order and gates are in the Roadmap.
 
-Дизайн проходить перевірку, якщо нова гравчиня за 1–2 хв розуміє як переключитися, прийняти/приготувати/подати замовлення; розуміє причину відмови гостя без сторонньої інструкції; після першого дня може назвати бажаний апгрейд та його користь; після 5–7 днів помітно менше повторюваних ручних дій або свідомо обирає сімейну ручну стратегію. Це критерії спостереження, не вже доведені висновки. Не вимагати 100% успіху в усіх днях. Фактичний баланс коригується з playtest.
+The design passes the check if a new player understands within 1–2 min how to switch and how to take, cook and serve an order; understands why a guest refused without outside instruction; after the first day can name a desired upgrade and its benefit; after 5–7 days does noticeably fewer repetitive manual actions or deliberately chooses a manual family strategy. These are criteria to observe, not proven conclusions. Do not require 100% success on every day. The actual balance is adjusted from playtests.
 
-## 14. Референси та рішення після дослідження
+## 14. References and decisions after research
 
-Перевірено 25.12.2026. Вивчено офіційні сторінки та матеріали розробників; не заявляємо, що самі пройшли ці ігри. Запозичуємо принципи, а не контент.
+Checked 25.12.2026. Official pages and developers' materials were studied; we do not claim to have played these games ourselves. We borrow principles, not content.
 
-- [PlateUp! — розповідь розробника Xbox Wire](https://news.xbox.com/en-us/2024/02/16/plateup-combining-kitchen-chaos-and-management/) — денна робота, нічне планування, обладнання, автоматизація. Наше рішення: постійний ресторан, без roguelite reset.
-- [Chef RPG — офіційна сторінка Steam](https://store.steampowered.com/app/1796790/Chef_RPG) та [оновлення розробників](https://steamcommunity.com/app/1796790/allnews/) — RPG-навігація, рецепти, окремі гілки ручного й автоматичного готування; наш підхід — коротші задачі, два герої й мобільний UX.
-- [Good Pizza, Great Pizza — TapBlaze у Google Play](https://play.google.com/store/apps/details?id=com.tapblaze.pizzabusiness) — читабельні замовлення, розвиток обладнання, декор. [Good Coffee, Great Coffee — press kit](https://tapblaze.com/gcgc/press/) — тактильність, короткі взаємодії, атмосфера та історія.
-- [Diner Dash — відео видавця](https://www.youtube.com/watch?v=wYnhLF0fGXQ) — логіка посадки, обслуговування та прибирання. Не копіювати жорстку рівневу гонку.
-- [Path of Exile 2 — Steam / Grinding Gear Games](https://store.steampowered.com/app/2694490/Path_of_Exile_2/) — великі графи, маршрути та спеціалізації; [Kingdom Come: Deliverance II — офіційна сторінка](https://www.deepsilver.com/games/kingdom-come-deliverance-ii) — розвиток через використання навичок, перки, наставники та сюжет. Розмір дерева Little Bistro навмисно набагато менший.
-- [Apple HIG — Materials](https://developer.apple.com/design/human-interface-guidelines/materials) — розмежування шару керування й контенту; наш glass-стиль є дешевою візуальною стилізацією, не буквальною системною технологією.
+- [PlateUp! — developer's account on Xbox Wire](https://news.xbox.com/en-us/2024/02/16/plateup-combining-kitchen-chaos-and-management/): day work, night planning, equipment, automation. Our decision: a permanent restaurant, without a roguelite reset.
+- [Chef RPG — official Steam page](https://store.steampowered.com/app/1796790/Chef_RPG) and [developer updates](https://steamcommunity.com/app/1796790/allnews/): RPG navigation, recipes, separate branches for manual and automatic cooking; our approach is shorter tasks, two heroes and mobile UX.
+- [Good Pizza, Great Pizza — TapBlaze on Google Play](https://play.google.com/store/apps/details?id=com.tapblaze.pizzabusiness): readable orders, equipment growth, decor. [Good Coffee, Great Coffee — press kit](https://tapblaze.com/gcgc/press/): tactility, short interactions, atmosphere and story.
+- [Diner Dash — publisher's video](https://www.youtube.com/watch?v=wYnhLF0fGXQ): the logic of seating, serving and clearing. Do not copy the rigid level race.
+- [Path of Exile 2 — Steam / Grinding Gear Games](https://store.steampowered.com/app/2694490/Path_of_Exile_2/): large graphs, routes and specializations; [Kingdom Come: Deliverance II — official page](https://www.deepsilver.com/games/kingdom-come-deliverance-ii): growth through using skills, perks, mentors and story. Little Bistro's tree is deliberately much smaller.
+- [Apple HIG — Materials](https://developer.apple.com/design/human-interface-guidelines/materials): separating the control layer from the content; our glass style is cheap visual styling, not literally the system technology.
 
-## 15. Реєстр рішень та межі
+## 15. Decision log and boundaries
 
-Затверджені: ізометрія, перемикання, поділ праці між Левом (кухня) і Мірою (зал), усі тексти гри українською, hybrid cooking, пасивні працівники, fixed slots, без остаточного банкрутства, час/пауза, гібридна камера, велике дерево, характери, книга гостей, одна локація, 2.0 мережа.
+Approved: isometry, switching, the division of labor between Lev (kitchen) and Mira (hall), all game texts in Ukrainian, hybrid cooking, passive workers, fixed slots, no final bankruptcy, time/pause, hybrid camera, a large tree, characters, the guest book, one location, a chain in 2.0.
 
-- **Конкретизації** без окремого погодження: імена Лев/Міра, спільне дерево, одна швидкість часу + короткий День 1, формули XP/репутації, початкові ціни/інвентар, 28 seed-вузлів, локальна українська мова, межі реконструкції.
-- **Зміни.** Вони не повинні блокувати агентів; змінювати після playtest з коротким записом причини.
-- **Поза scope.** Не додавати бойові, мережеві, платіжні, соціальні системи або складну бухгалтерію.
-- Не розширювати scope заради технічної демонстрації.
+- **Details** without separate approval: the names Lev/Mira, a shared tree, one time speed + a short Day 1, XP/reputation formulas, starting prices and inventory, 28 seed nodes, local Ukrainian language, renovation limits.
+- **Changes.** These must not block agents; change them after a playtest with a short note of the reason.
+- **Out of scope.** Do not add combat, network, payment or social systems or complex accounting.
+- Do not expand the scope for the sake of a technical demonstration.
 
-**Уточнення 25.12.2026** (усунення суперечностей між документами, BASELINE):
+**Clarifications of 25.12.2026** (removing contradictions between documents, BASELINE):
 
-| Рішення | Причина |
+| Decision | Reason |
 |---|---|
-| Кожен seed-вузол має реліз | 0.1 вимагала щонайменше 12 вузлів, але не називала їх |
-| F07, контейнери й строки придатності — 0.2 | День 5 у 0.1 посилався на механіку, яку Roadmap доставляє в R4 |
-| Перший найм — прибиральник/мийник через D11 | F10 залежить від F09 і F07, тому кухонний найм у 0.1 недосяжний |
-| J01 — 0.3+ | Лабораторія доставляється в R5 |
-| Книга «Домашні сніданки», 300 ₴ | Млинці потребували книги, якої не було в магазині |
-| F02 діє на перемішування та збирання | Операції «дозування» немає |
-| F13 підсилює перерву F11 | Втрата швидкості наприкінці зміни ніде не описана |
+| Every seed node has a release | 0.1 required at least 12 nodes but did not name them |
+| F07, containers and shelf life are 0.2 | Day 5 in 0.1 referred to a mechanic that the Roadmap delivers in R4 |
+| The first hire is a cleaner/dishwasher through D11 | F10 depends on F09 and F07, so a kitchen hire is unreachable in 0.1 |
+| J01 is 0.3+ | The lab is delivered in R5 |
+| The «Домашні сніданки» book, 300 ₴ | Pancakes needed a book that was not in the shop |
+| F02 applies to stirring and assembling | There is no "dosing" operation |
+| F13 strengthens the F11 break | A loss of speed at the end of a shift is described nowhere |
 
-**Початкові баланси 25.12.2026** (TUNE). Терпіння, бюджети, потік, якість, теплові вікна, ваги відгуку, позику й перерву F11 задано в §5–§8. Орієнтир — спрощена симуляція: 500 seeds на рядок, 2 столики, 60% ручних дій, базові 6 годин (День 1 — 5 годин). Це не playtest: підгоряння, помилки жестів, стоп-лист і час гравчині на рішення не моделювались.
+**Starting balances of 25.12.2026** (TUNE). Patience, budgets, flow, quality, heat windows, review weights, the loan and the F11 break are set in §5–§8. The guide is a simplified simulation: 500 seeds per row, 2 tables, 60% manual actions, the basic 6 hours (Day 1: 5 hours). It is not a playtest: burning, gesture errors, the stop list and the player's decision time were not modeled.
 
-| Сценарій | Обслужено | Втрачено | Маржа до постійних витрат ₴ | Середній відгук |
+| Scenario | Served | Lost | Margin before fixed costs ₴ | Average review |
 |---|---:|---:|---:|---:|
-| День 1, 8 гостей | 8.0 | 0.0 | 241 | 82 |
-| День 2, 12 гостей | 12.0 | 0.0 | 363 | 81 |
-| 0.1, 18 гостей, одна конфорка | 16.0 | 1.8 | 523 | 73 |
-| 0.1, 22 гості, одна конфорка | 17.3 | 4.0 | 536 | 67 |
-| 0.1, 22 гості, дві конфорки й мийник | 20.3 | 1.3 | 695 | 76 |
+| Day 1, 8 guests | 8.0 | 0.0 | 241 | 82 |
+| Day 2, 12 guests | 12.0 | 0.0 | 363 | 81 |
+| 0.1, 18 guests, one burner | 16.0 | 1.8 | 523 | 73 |
+| 0.1, 22 guests, one burner | 17.3 | 4.0 | 536 | 67 |
+| 0.1, 22 guests, two burners and a cleaner/dishwasher | 20.3 | 1.3 | 695 | 76 |
 
-«Обслужено» і «втрачено» не завжди дають суму: решта гостей ще в закладі на кінець закриття.
+"Served" and "lost" do not always add up to the total: the remaining guests are still inside at the end of closing.
 
-Числа нижче, до «T34, ріст окупається», переміряно на готовій грі 27.12.2026 (T35; боти й справжній core на комп’ютері, це не playtest і не замір на телефоні).
+The numbers below, up to "T34, growth pays off", were measured again on the finished game on 27.12.2026 (T35; bots and the real core on a computer; this is not a playtest and not a measurement on a phone).
 
-**30 і 100 днів, дві прості стратегії** (`tests/unit/simulation.ts`). Боти користуються підказками й лишають роботу пасивною. Того, що псується, вони вночі мають на звичайний денний попит і ще 1 порцію, але не менше 2; решти — 12. «Сімейна справа» нікого не наймає, бере кухонні навички, затишок і другу конфорку та ставить ціни 115%. «Наймання» йде через D11 до Тараса, купує посудомийку й електронну чергу та тримає ціни 100%. Прострочене вже враховано в результаті.
+**30 and 100 days, two simple strategies** (`tests/unit/simulation.ts`). The bots use the hints and leave the work passive. At night they hold, of what spoils, the ordinary daily demand plus 1 portion, but at least 2; of the rest, 12. "Family business" hires nobody, takes the kitchen skills, comfort and the second burner and sets prices at 115%. "Hiring" goes through D11 to Taras, buys the dishwasher and the electronic queue and keeps prices at 100%. Spoilage is already included in the result.
 
-| Прогін | Стратегія | Оплат / втрат | Результат ₴ | Прострочено ₴ | Каса ₴ | Зарплата ₴ | Тарас: столів / посуду |
+| Run | Strategy | Paid / lost | Result ₴ | Spoiled ₴ | Till ₴ | Wages ₴ | Taras: tables / ware |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 30 днів, seeds 1–2, рішення кожні 0,5 с | сімейна | 461–473 / 6–13 | 15714–15938 | 119–146 | 13521–13745 | 0 | — |
-| | наймання | 455–469 / 3–9 | 8793–10483 | 68–76 | 4072–5707 | 3360 | 232–246 / 434–450 |
-| 30 днів, seed 1, кожні 3 с | сімейна | 417 / 58 | 13446 | 135 | 11262 | 0 | — |
-| | наймання | 441 / 30 | 9290 | 71 | 4527 | 3360 | 218 / 430 |
-| 100 днів, seed 4, кожні 0,5 с | сімейна | 1621 / 37 | 56364 | 376 | 54163 | 0 | — |
-| | наймання | 1623 / 7 | 36536 | 300 | 31803 | 11760 | 894 / 1602 |
+| 30 days, seeds 1–2, decisions every 0.5 s | family | 461–473 / 6–13 | 15714–15938 | 119–146 | 13521–13745 | 0 | — |
+| | hiring | 455–469 / 3–9 | 8793–10483 | 68–76 | 4072–5707 | 3360 | 232–246 / 434–450 |
+| 30 days, seed 1, every 3 s | family | 417 / 58 | 13446 | 135 | 11262 | 0 | — |
+| | hiring | 441 / 30 | 9290 | 71 | 4527 | 3360 | 218 / 430 |
+| 100 days, seed 4, every 0.5 s | family | 1621 / 37 | 56364 | 376 | 54163 | 0 | — |
+| | hiring | 1623 / 7 | 36536 | 300 | 31803 | 11760 | 894 / 1602 |
 
-Помічник зменшує втрати, найпомітніше за повільних рішень, але зарплату за 6-годинної зміни не відбиває. Книга італійської кухні окупається на День 17 (seed 1) і 6 (seed 2), контейнери — на День 19 і 14.
+The helper reduces losses, most visibly with slow decisions, but does not earn back the wage on a 6-hour shift. The Italian cooking book pays off on Day 17 (seed 1) and 6 (seed 2), the containers on Day 19 and 14.
 
-**30 днів за низького, середнього й високого попиту** (seeds відібрано за прогнозом під час T29). Усі перевірки core пройшли.
+**30 days at low, medium and high demand** (seeds picked by the forecast during T29). All core checks passed.
 
-| Seed, попит | Стратегія | 0,5 с: оплат / втрат | Результат / каса ₴ | 3 с: оплат / втрат | Результат / каса ₴ |
+| Seed, demand | Strategy | 0.5 s: paid / lost | Result / till ₴ | 3 s: paid / lost | Result / till ₴ |
 |---|---|---:|---:|---:|---:|
-| 6, низький | сімейна | 445 / 5 | 15352 / 13175 | 408 / 40 | 13519 / 11329 |
-| | наймання | 442 / 4 | 8959 / 4244 | 417 / 20 | 8458 / 3727 |
-| 28, низький | сімейна | 445 / 8 | 14803 / 12594 | 418 / 32 | 13487 / 11329 |
-| | наймання | 439 / 5 | 9643 / 4908 | 420 / 22 | 8797 / 4062 |
-| 75, середній | сімейна | 462 / 14 | 15389 / 13225 | 427 / 46 | 13505 / 11348 |
-| | наймання | 466 / 4 | 10079 / 5365 | 438 / 26 | 8238 / 3505 |
-| 3, середній | сімейна | 467 / 10 | 15818 / 13622 | 427 / 48 | 13343 / 11173 |
-| | наймання | 461 / 8 | 10186 / 5462 | 434 / 30 | 9210 / 4482 |
-| 93, високий | сімейна | 470 / 18 | 16610 / 14368 | 431 / 51 | 14927 / 12739 |
-| | наймання | 474 / 8 | 10971 / 6207 | 441 / 34 | 9018 / 4276 |
-| | більший зал | 526 / 81 | 17937 / 12092 | 451 / 136 | 14415 / 8649 |
-| | уся команда | 532 / 14 | 851 / 298 | 485 / 53 | 430 / 2 |
-| 32, високий | сімейна | 489 / 12 | 16994 / 14807 | 441 / 55 | 13728 / 11577 |
-| | наймання | 489 / 5 | 10288 / 5589 | 458 / 30 | 9449 / 4714 |
-| | більший зал | 553 / 73 | 19239 / 13437 | 462 / 141 | 13499 / 7701 |
-| | уся команда | 519 / 33 | 1414 / 126 | 504 / 43 | 1320 / 0 |
+| 6, low | family | 445 / 5 | 15352 / 13175 | 408 / 40 | 13519 / 11329 |
+| | hiring | 442 / 4 | 8959 / 4244 | 417 / 20 | 8458 / 3727 |
+| 28, low | family | 445 / 8 | 14803 / 12594 | 418 / 32 | 13487 / 11329 |
+| | hiring | 439 / 5 | 9643 / 4908 | 420 / 22 | 8797 / 4062 |
+| 75, medium | family | 462 / 14 | 15389 / 13225 | 427 / 46 | 13505 / 11348 |
+| | hiring | 466 / 4 | 10079 / 5365 | 438 / 26 | 8238 / 3505 |
+| 3, medium | family | 467 / 10 | 15818 / 13622 | 427 / 48 | 13343 / 11173 |
+| | hiring | 461 / 8 | 10186 / 5462 | 434 / 30 | 9210 / 4482 |
+| 93, high | family | 470 / 18 | 16610 / 14368 | 431 / 51 | 14927 / 12739 |
+| | hiring | 474 / 8 | 10971 / 6207 | 441 / 34 | 9018 / 4276 |
+| | larger hall | 526 / 81 | 17937 / 12092 | 451 / 136 | 14415 / 8649 |
+| | whole team | 532 / 14 | 851 / 298 | 485 / 53 | 430 / 2 |
+| 32, high | family | 489 / 12 | 16994 / 14807 | 441 / 55 | 13728 / 11577 |
+| | hiring | 489 / 5 | 10288 / 5589 | 458 / 30 | 9449 / 4714 |
+| | larger hall | 553 / 73 | 19239 / 13437 | 462 / 141 | 13499 / 7701 |
+| | whole team | 519 / 33 | 1414 / 126 | 504 / 43 | 1320 / 0 |
 
-- **Сімейна й наймання** життєздатні на всіх трьох рівнях, без позик і екстрених наборів. Наймання дає на 31–42% менший результат; воно ще й тримає ціни 100% проти 115%.
-- **Більший зал** за 30 днів при 6-годинній зміні не повертає вкладеного: каса нижча за сімейну гру. Операційний результат вищий лише за швидких рішень.
-- **Уся команда на 6 годинах без більшої зали не тримається.** Зарплата з’їдає виторг: каса близько нуля, у трьох із чотирьох прогонів потрібна позика.
-- **Межі ботів:** закупівля лише на ринку, без оплати ремонту; працівників самі додому не відпускають.
+- **Family and hiring** are viable at all three levels, without loans or emergency kits. Hiring gives a 31–42% smaller result; it also keeps prices at 100% against 115%.
+- **The larger hall** does not return the investment in 30 days on a 6-hour shift: the till is lower than in family play. The operating result is higher only with fast decisions.
+- **The whole team cannot be sustained on 6 hours without the larger hall.** Wages eat the revenue: the till is near zero, and in three of four runs a loan is needed.
+- **Bot limits:** purchasing only at the market, without paying for repairs; they do not send workers home on their own.
 
-**100 днів, три збірки Roadmap §8, seeds 7 / 19 / 31** (`npm run test:sim`, рішення кожні 0,5 с).
+**100 days, the three builds of Roadmap §8, seeds 7 / 19 / 31** (`npm run test:sim`, decisions every 0.5 s).
 
-| Збірка | Оплат / втрат | Результат ₴ | Каса ₴ | Збереження KB |
+| Build | Paid / lost | Result ₴ | Till ₴ | Save KB |
 |---|---:|---:|---:|---:|
-| сімейна | 1593/41, 1602/44, 1585/40 | 55769, 53215, 55686 | 53582, 51043, 53460 | 86–87 |
-| з командою, 15 год | 4370/23, 4433/19, 4195/18 | 117319, 123520, 115431 | 111855, 118136, 109949 | 220–227 |
-| авторська | 1519/30, 1523/36, 1502/40 | 50744, 50125, 48826 | 49870, 49196, 47905 | 83–85 |
-| авторська з «Домашніми сніданками», лише seed 7 | 1510/41 | 49229 | 47965 | 85–86 |
+| family | 1593/41, 1602/44, 1585/40 | 55769, 53215, 55686 | 53582, 51043, 53460 | 86–87 |
+| with a team, 15 h | 4370/23, 4433/19, 4195/18 | 117319, 123520, 115431 | 111855, 118136, 109949 | 220–227 |
+| signature | 1519/30, 1523/36, 1502/40 | 50744, 50125, 48826 | 49870, 49196, 47905 | 83–85 |
+| signature with «Домашні сніданки», seed 7 only | 1510/41 | 49229 | 47965 | 85–86 |
 
-- **Контент.** `validate:content` перевіряє ID й досяжність: 31 вузол, 18 предметів, 12 страв, 8 варіацій лабораторії, 10 гостей; 4 працівники.
-- **Крок core, дні 71–100** (проти p95 ≤3 мс із TR §6.1): p95 0,004–0,005 мс, з командою 0,016–0,018; найдовший крок 1,6 мс.
-- **Пакет** (проти TR §6.1: 5 МБ передачі, 15 МБ офлайн-кешу): `dist` 2,31 МБ, 0,66 МБ gzip.
-- **Не виміряно:** крок на stress fixture телефона, FPS, відгук на дотик, запуск, пам’ять і запис збереження.
-- **30 днів, seed 7, сімейна гра з великим вибором:** J03 — 456 оплат і 16409 ₴, J04 — 456 і 15068 ₴, J05 — 448 і 16065 ₴.
+- **Content.** `validate:content` checks IDs and reachability: 31 nodes, 18 items, 12 dishes, 8 lab variations, 10 guests; 4 workers.
+- **Core step, days 71–100** (against p95 ≤3 ms from TR §6.1): p95 0.004–0.005 ms, with a team 0.016–0.018; the longest step 1.6 ms.
+- **Bundle** (against TR §6.1: 5 MB transfer, 15 MB offline cache): `dist` 2.31 MB, 0.66 MB gzip.
+- **Not measured:** the step on a phone stress fixture, FPS, touch response, startup, memory and save writing.
+- **30 days, seed 7, family play with a big choice:** J03: 456 payments and 16409 ₴, J04: 456 and 15068 ₴, J05: 448 and 16065 ₴.
 
-**T34, ріст окупається, 26.12.2026** (`npm run test:sim`, боти й справжній core; це не playtest). 15 год, «Більша зала» (попит ×1.5), 45 днів, Тарас і Остап; Софію (×1.2) та Олю з контейнерами (×1.15) наймають, коли зала відкрита. Зарплати не змінено, у «Будівництві» й «Персоналі» приріст гостей названо.
+**T34, growth pays off, 26.12.2026** (`npm run test:sim`, bots and the real core; not a playtest). 15 h, the «Більша зала» (Larger Hall, demand ×1.5), 45 days, Taras and Ostap; Sofiia (×1.2) and Olia with containers (×1.15) are hired once the hall is open. Wages unchanged; the gain in guests is named under «Будівництво» (Building) and «Персонал» (Staff).
 
-| Seed, рішення кожні | Пара: оплат, результат ₴ | + Софія | + Оля | Усі четверо |
+| Seed, decisions every | Pair: paid, result ₴ | + Sofiia | + Olia | All four |
 |---|---:|---:|---:|---:|
-| 7, 0,5 с | 1626, 41956 | 1806, 45016 | 1787, 47419 | 1978, 50375 |
-| 7, 3 с | 1569, 39890 | 1773, 44326 | 1715, 44469 | 1918, 49620 |
-| 19, 0,5 с | 1652, 43331 | 1848, 45450 | 1784, 47174 | 1983, 49326 |
-| 19, 3 с | 1594, 41676 | 1797, 43739 | 1752, 46785 | 1945, 48221 |
-| 31, 0,5 с | 1420, 35506 | 1570, 37256 | 1528, 37936 | 1672, 40157 |
-| 31, 3 с | 1280, 30697 | 1414, 31533 | 1386, 34324 | 1515, 36271 |
+| 7, 0.5 s | 1626, 41956 | 1806, 45016 | 1787, 47419 | 1978, 50375 |
+| 7, 3 s | 1569, 39890 | 1773, 44326 | 1715, 44469 | 1918, 49620 |
+| 19, 0.5 s | 1652, 43331 | 1848, 45450 | 1784, 47174 | 1983, 49326 |
+| 19, 3 s | 1594, 41676 | 1797, 43739 | 1752, 46785 | 1945, 48221 |
+| 31, 0.5 s | 1420, 35506 | 1570, 37256 | 1528, 37936 | 1672, 40157 |
+| 31, 3 s | 1280, 30697 | 1414, 31533 | 1386, 34324 | 1515, 36271 |
 
-- **Чому Софія зменшувала оплати.** Помилки core не знайдено. Бот наймав її на День 3, і 220 ₴ на день без роботи з’їдали касу: урок салату, 15 год і зала відкладались. Крім того, він купував лише за минулими замовленнями, тож брак продуктів ховав попит; тепер на довгих днях купує за прогнозом.
-- **Передчасний найм** і тепер збитковий: з Дня 3 Софія дає на 14–43% менший результат за пару й подекуди позику. «Персонал» про це попереджає.
-- **100 днів.** Команда заробляє у 2,07–2,32 раза більше за сімейну гру (таблиця «за 100 днів» вище; Лев подає 39–41% її страв). `test:sim` вимагає 1,9–2,5 раза. Маржа на гостя в команди менша (27–28 ₴ проти 33–35), як і задумано в §10 «Два стилі».
+- **Why Sofiia reduced payments.** No core bug was found. The bot hired her on Day 3, and 220 ₴ a day with no work ate the till: the salad lesson, 15 h and the hall were put off. It also bought only by past orders, so a shortage of products hid demand; on long days it now buys by the forecast.
+- **Premature hiring** still loses money: from Day 3 Sofiia gives a 14–43% smaller result than the pair and sometimes a loan. «Персонал» warns about this.
+- **100 days.** The team earns 2.07–2.32 times as much as family play (the 100-day table above; Lev serves 39–41% of its dishes). `test:sim` requires 1.9–2.5 times. The team's margin per guest is smaller (27–28 ₴ against 33–35), as intended in §10 "Two styles".
 
-**T34, тераса, 26.12.2026** (боти, справжній core, сімейна гра, 45 днів; не playtest). Куплена на День 7. Рішення кожні 0,5 с, seeds 7 / 19 / 31: окупність на Дні 24 / 31 / 34, операційний результат після купівлі більший на 4822 / 3869 / 3801 ₴. Рішення кожні 3 с: різниця лише 378 / 343 / −132 ₴, тож тераса не окупається — повільним рукам не бракує гостей.
+**T34, terrace, 26.12.2026** (bots, the real core, family play, 45 days; not a playtest). Bought on Day 7. Decisions every 0.5 s, seeds 7 / 19 / 31: payback on Days 24 / 31 / 34, the operating result after the purchase higher by 4822 / 3869 / 3801 ₴. Decisions every 3 s: the difference is only 378 / 343 / −132 ₴, so the terrace does not pay off: slow hands do not lack guests.
 
-**T34, три великі вибори, 26.12.2026** (`npm run test:sim`, боти й справжній core, рішення кожні 0,5 с; це не playtest). 45 днів; обидва прогони вчать ті самі передумови й навички збірки в тому самому порядку, вузол — останнім (усі три здобуто на День 8). Результат із вузлом у % від гри без нього, seeds 7 / 19 / 31; **жирним** — своя збірка.
+**T34, three big choices, 26.12.2026** (`npm run test:sim`, bots and the real core, decisions every 0.5 s; not a playtest). 45 days; both runs learn the same prerequisites and build skills in the same order, the node last (all three obtained on Day 8). The result with the node as a % of the game without it, seeds 7 / 19 / 31; **bold** marks the node's own build.
 
-| Вибір | Сімейна | Команда, зала й 15 год | Авторська |
+| Choice | Family | Team, hall and 15 h | Signature |
 |---|---:|---:|---:|
-| «Сімейні традиції» | 105,5 / 108,2 / 109,6 | 107,9 / 104,5 / 103,3 | **109,2 / 108,8 / 105,0** |
-| «Кухня майбутнього» | 99,5 / 99,7 / 100,2 | **114,5 / 109,1 / 103,5** | 96,0 / 99,1 / 96,5 |
-| «Місце для своїх» | **109,1 / 106,4 / 111,8** | 100,1 / 94,8 / 100,6 | 114,6 / 112,9 / 112,3 |
+| «Сімейні традиції» (Family Traditions) | 105.5 / 108.2 / 109.6 | 107.9 / 104.5 / 103.3 | **109.2 / 108.8 / 105.0** |
+| «Кухня майбутнього» (Kitchen of the Future) | 99.5 / 99.7 / 100.2 | **114.5 / 109.1 / 103.5** | 96.0 / 99.1 / 96.5 |
+| «Місце для своїх» (A Place for Our Own) | **109.1 / 106.4 / 111.8** | 100.1 / 94.8 / 100.6 | 114.6 / 112.9 / 112.3 |
 
-- **Що налаштовано.** «Традиції» від самої репутації давали 98–105% і, взяті на День 3, відкладали команді кухаря (seed 31: 87%): додано чайові й День 8. «Кухня» з утриманням 120 ₴ гальмувала зростання команди (seed 31: 97%): тепер 95 ₴. «Місце» з −20% гостей забирало в команди до 25%: тепер −15% і чайові «своїх».
-- **Межі.** «Місце для своїх» авторській кухні вигідне не менше, ніж сімейній: Лев і так готує кожну їхню страву, а гостей у неї не більше.
+- **What was tuned.** Traditions on reputation alone gave 98–105% and, taken on Day 3, delayed the team's cook (seed 31: 87%): a tip and Day 8 were added. Kitchen with an upkeep of 120 ₴ slowed the team's growth (seed 31: 97%): it is now 95 ₴. A Place with −20% guests took up to 25% from the team: it is now −15% plus tips from the "own" guests.
+- **Limits.** A Place for Our Own benefits signature cooking no less than the family one: Lev cooks every dish of theirs anyway, and it does not have more guests.

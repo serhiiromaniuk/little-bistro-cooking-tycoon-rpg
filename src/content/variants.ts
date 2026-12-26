@@ -1,4 +1,4 @@
-// Family lab tasting combinations (GDD §5 «Варіації»): one product swapped in a known dish. Steps and ware
+// Family lab tasting combinations (GDD §5 «Variations»): one product swapped in a known dish. Steps and ware
 // come from the base dish; the tags are the variant's own, because the direction of the swap sets them. TUNE.
 import type { Tag } from './dishes.ts';
 import type { IngredientId } from './ingredients.ts';

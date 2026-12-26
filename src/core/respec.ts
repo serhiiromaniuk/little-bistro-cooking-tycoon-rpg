@@ -1,4 +1,4 @@
-// Giving skills back (GDD §8 «Перерозподіл»; TR §3.3 «T29 respec»).
+// Giving skills back (GDD §8 «Respec»; TR §3.3 «T29 respec»).
 import { items } from '../content/items.ts';
 import { findSkill, payersOf } from '../content/skills.ts';
 import { findWorker } from '../content/staff.ts';

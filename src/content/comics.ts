@@ -1,4 +1,4 @@
-// The comic strips and their pictures (GDD §11 «Комікс і пояснення», TR §3.3 «T37 comic»). The pictures are
+// The comic strips and their pictures (GDD §11 «Comic and explanations», TR §3.3 «T37 comic»). The pictures are
 // original inline SVG, without ids, so any number of them can share a page.
 // Node may run content files directly, so keep this one free of runtime imports.
 

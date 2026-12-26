@@ -85,7 +85,7 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     if (strategy === wholeBook) expect(state.lab.book).toHaveLength(variants.filter(({ quality }) => quality === 'good').length);
   }, 600_000);
 
-  // The larger hall and fifteen hours against six (GDD §15 «ріст окупається»).
+  // The larger hall and fifteen hours against six (GDD §15 «growth pays off»).
   it('pays the staffed team about twice what the family earns', () => {
     for (const seed of SEEDS) {
       const ratio = results.get(`${staffedRun.name} ${seed}`)! / results.get(`${familyRun.name} ${seed}`)!;
