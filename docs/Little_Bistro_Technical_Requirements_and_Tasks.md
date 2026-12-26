@@ -648,7 +648,7 @@ Checked 25.12.2026. Official docs and primary sources below inform engineering d
 
 Confirmed product decisions: client only, mobile landscape, 2D iso, character switch, hybrid camera, manual faster / passive autonomous, staff passive only, minimal HUD, day/night cycle, save/reload, priority thermal/stability, no enterprise security or overengineering.
 
-- **Engineering baseline.** Author-selected engineering baseline: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol.
-- **Not tested yet**: there is no implementation or connected target phone in this document preparation task, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified.
+- **Engineering baseline.** Chosen by the author: Phaser 4.3 candidate vs 3.90 fallback; simple store, Dexie, fixed 10 Hz ticks, 2-second dirty snapshots, static HTTPS, optional PWA, first 960×540 candidate, release gate targets and device protocol.
+- **Not tested yet.** No target phone has run the game, so real FPS, battery, temperature, Safari behavior, game balance and user retention remain unverified.
 - **Release blockers.** The roadmap intentionally treats those checks as blockers before release, not as facts already established.
 - **Changes.** Update these requirements only with concrete evidence and a recorded rationale.
