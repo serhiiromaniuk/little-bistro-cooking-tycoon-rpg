@@ -11,9 +11,9 @@ import { hireWorker } from '../../src/core/staff';
 import { staff } from '../../src/content/staff';
 import { skills } from '../../src/content/skills';
 import { strips } from '../../src/content/comics';
-import { explanations, lessons } from '../../src/content/story';
+import { explanations, lessons, scenes } from '../../src/content/story';
 
-const everyNote = [...strips.map(x => x.id), ...lessons.map(x => x.id), ...explanations.map(x => x.id)];
+const everyNote = [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id);
 
 /** A Day-40 night that puts as much on every tab as one save can hold. */
 export function fullNight(): GameState {
@@ -22,6 +22,7 @@ export function fullNight(): GameState {
     skills: skills.filter(({ id, comingSoon }) => !comingSoon && id !== 'J04' && id !== 'J05').map(({ id }) => id),
     story: { learned: everyNote, hints: false } });
   state.works = { projectId: 'larger-hall', daysLeft: 0 }; openRooms(state);
+  state.works = { projectId: 'terrace', daysLeft: 0 }; openRooms(state);
   state.wroteOff = true; state.breaks = 3;
   state.mastery = Object.fromEntries(dishes.map(({ id }) => [id, 100]));
   state.items = ['containers', 'italian-book', 'breakfast-book', 'comfy-chairs', 'dishwasher', 'record-player'];

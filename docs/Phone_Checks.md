@@ -2,6 +2,7 @@
 
 What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newest first. None of it has been done on a real phone; the owner postponed it. Steps are in [Device_Testing.md](Device_Testing.md). Agents add one short line per finished feature under this text and need not read the rest.
 
+- T34: на обох телефонах перевірити розмову про відкриття зали й тераси у ранковому віснику, доступність столиків та комікс Дня 30.
 - T35 tickets: on both phones check that a ticket's table, dish and next step read whole with two orders and a long dish name; only desktop browsers were checked.
 - T34: on both phones compare the critic and Остап together in the hall after the atlas fix. Phone checks pending.
 - T35 README: on both phones check the iPhone Home Screen note after «Грати» (and none from the Home Screen icon), and that «Зберегти копію» and «Відкрити копію» work on the start screen.

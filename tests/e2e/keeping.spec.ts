@@ -46,6 +46,7 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
   await expect(node(page, 'F08')).toHaveCount(0);
   await expect(node(page, 'D09')).toHaveCount(0);
   await expect(node(page, 'D10')).toHaveCount(0);
+  await expect(node(page, 'J03')).toHaveCount(0);
   await expect(node(page, 'J04')).toHaveCount(0);
   await expect(node(page, 'J05')).toHaveCount(0);
   const links = page.locator('.skill-canvas line');
@@ -59,10 +60,11 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
   await button(page, 'Навички').tap();
   await expect(node(page, 'F08')).toBeVisible();
   await expect(node(page, 'D10')).toBeVisible();
+  await expect(node(page, 'J03')).toBeVisible();
   await expect(node(page, 'J04')).toBeVisible();
   await expect(node(page, 'J05')).toBeVisible();
-  // F07 → F08, Міра → D09 → D10, then two prerequisites each for J04 and J05.
-  await expect(links).toHaveCount(before + 3 + 2 + 2);
+  // F07 → F08, Міра → D09 → D10, then two prerequisites for each of the three choices.
+  await expect(links).toHaveCount(before + 3 + 3 * 2);
   await node(page, 'D09').tap();
   await expect(page.locator('.skill-details')).toContainText('Доробки плит');
   await node(page, 'F08').tap();

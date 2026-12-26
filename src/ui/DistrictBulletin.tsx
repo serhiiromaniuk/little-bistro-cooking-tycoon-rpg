@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { breakdownOf } from '../core/breakdowns';
 import { guestTypes } from '../content/guests';
 import type { DemandEffect, DistrictNews } from '../content/district';
@@ -20,7 +21,7 @@ function News({ item }: { item: DistrictNews }) {
  * `items` decide what can break and `finished` what the weather can shut; `repaired` drops this morning's fault once it is paid for.
  * `folded` is the night's one row of headlines, which opens to the full text.
  */
-export function DistrictBulletin({ seed, day, items, finished = [], morning = false, repaired = false, folded = false }: { seed: number; day: number; items: readonly string[]; finished?: readonly string[]; morning?: boolean; repaired?: boolean; folded?: boolean }) {
+export function DistrictBulletin({ seed, day, items, finished = [], morning = false, repaired = false, folded = false, children }: { seed: number; day: number; items: readonly string[]; finished?: readonly string[]; morning?: boolean; repaired?: boolean; folded?: boolean; children?: ReactNode }) {
   if (day < DISTRICT_FROM_DAY) return null;
   const { weather, event } = districtOf(seed, day);
   const breakdown = repaired ? null : breakdownOf(seed, day, items);
@@ -34,5 +35,6 @@ export function DistrictBulletin({ seed, day, items, finished = [], morning = fa
       <summary data-broken={breakdown ? true : undefined}><span>Вісник на завтра: {breakdown && <><strong>⚠ Поломка: {breakdown.fault.headline}</strong> · </>}{weather.headline}{event && ` · ${event.headline}`}</span></summary>
       {text}
     </details> : <><h3>Районний вісник · {morning ? 'сьогодні' : 'завтра'}</h3>{text}</>}
+    {children}
   </section>;
 }

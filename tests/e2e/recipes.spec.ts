@@ -28,26 +28,26 @@ async function resume(page: Page) {
 }
 
 /** Taps the station and waits until the food in the cook's hands has that many steps done. */
-async function work(page: Page, station: string, stepsDone: number, fast = false) {
+async function work(page: Page, station: string, stepsDone: number) {
   await tap(page, station);
-  if (fast) await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(stepsDone);
+  await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(stepsDone);
   await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(stepsDone);
 }
 
-async function pass(page: Page, fast = false) {
+async function pass(page: Page) {
   await tap(page, 'pass');
-  if (fast) await advanceUntil(page, () => carried(page)).toBeNull();
+  await advanceUntil(page, () => carried(page)).toBeNull();
   await expect.poll(async () => carried(page), { timeout: 15_000 }).toBeNull();
 }
 
 /** The daughter takes the dish from the pass to its table. */
-async function serve(page: Page, dishId: string, tableId: string, fast = false) {
+async function serve(page: Page, dishId: string, tableId: string) {
   await hero(page, 2);
   await tap(page, 'pass');
-  if (fast) await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe(dishId);
+  await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe(dishId);
   await expect.poll(async () => (await carried(page, 1))?.dishId, { timeout: 15_000 }).toBe(dishId);
   await tap(page, tableId);
-  if (fast) await advanceUntil(page, () => page.locator('.ticket', { hasText: findDish(dishId)!.name }).evaluate((el) => el.className)).toMatch(/ticket-(eating|paying)/);
+  await advanceUntil(page, () => page.locator('.ticket', { hasText: findDish(dishId)!.name }).evaluate((el) => el.className)).toMatch(/ticket-(eating|paying)/);
   await expect(page.locator('.ticket', { hasText: findDish(dishId)!.name })).toHaveClass(/ticket-(eating|paying)/, { timeout: 15_000 });
 }
 
@@ -89,10 +89,10 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await resume(page);
 
   await expect(next(page, 'Овочевий салат')).toHaveText('Нарізати на дошці');
-  await work(page, 'cutting-board', 1, true);
+  await work(page, 'cutting-board', 1);
   await expect(next(page, 'Овочевий салат')).toHaveText('Зібрати на стійці');
-  await work(page, 'counter', 2, true);
-  await pass(page, true);
+  await work(page, 'counter', 2);
+  await pass(page);
 
   // Pause to commit the work in progress before reloading between autosaves.
   await tap(page, 'cutting-board');
@@ -112,16 +112,16 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await expect(next(page, 'Паста з томатами')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
 
   // It boils while the daughter serves the salad.
-  await serve(page, 'salad', 'table-1', true);
+  await serve(page, 'salad', 'table-1');
   await advance(page, findDish('pasta')!.heatingTicks);
   await hero(page, 1);
   await expect(next(page, 'Паста з томатами')).toHaveText('Зняти з плити');
-  await work(page, 'stove', 2, true);
+  await work(page, 'stove', 2);
   await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стійці');
-  await work(page, 'counter', 3, true);
+  await work(page, 'counter', 3);
   await page.screenshot({ path: test.info().outputPath('pasta.png') });
-  await pass(page, true);
-  await serve(page, 'pasta', 'table-2', true);
+  await pass(page);
+  await serve(page, 'pasta', 'table-2');
 
   // Both eat and pay; the desk takes one guest at a time.
   const cash = (await saved(page)).cashMinor;
@@ -170,6 +170,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await expect(next(page, 'Млинці')).toHaveText('Перемішати на стійці');
   await work(page, 'counter', 1);
   await tap(page, 'stove');
+  await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекати біля плити');
   await expect(next(page, 'Млинці')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
   await advance(page, 140);
   await work(page, 'stove', 2);
@@ -179,6 +180,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   const cash = (await saved(page)).cashMinor;
   await advance(page, 1000);
   await tap(page, 'cash-desk');
+  await advanceUntil(page, () => page.locator('.ticket').count()).toBe(0);
   await expect(page.locator('.ticket')).toHaveCount(0, { timeout: 15_000 });
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(cash + 9500);
   expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([3200]);
@@ -226,6 +228,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await pass(page);
   await page.screenshot({ path: test.info().outputPath('italian-kitchen.png') });
   await serve(page, 'caprese', 'table-1');
+  await expect.poll(async () => (await saved(page)).mastery).toEqual({ caprese: 1 });
   const state = await saved(page);
   expect(state.mastery).toEqual({ caprese: 1 });
   expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([4100]);

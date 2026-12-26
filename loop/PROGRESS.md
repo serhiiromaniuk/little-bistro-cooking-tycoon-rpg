@@ -52,23 +52,8 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## R5 + R6: depth and release
 
-- [ ] T34 Content expansion, family lab, 15h shifts
-  - [x] [worker] Make the finished «Більша зала» draw more guests in arrivals and the forecast.
-  - [x] [worker] Make growth pay (GDD §10 «Два стилі», §15 last table).
-  - [x] [worker] Add quick-service tips to «Кухня майбутнього».
-  - [x] [worker] Make each joint choice worth taking (GDD §8 Keystone, §15).
-  - [x] [worker] Validate combined construction floors for independently built projects.
-  - [x] [worker] Build «Тераса», a second project (GDD §10; Roadmap §8).
-  - [x] [worker] (free) Tell the story after the first week, which now falls silent on Day 8.
-
-- [ ] T35 Release candidate checks
-  - [x] [worker] (free) Show the night tab before the district news.
-  - [x] [worker] (free) Take real waiting out of the prepared-portions browser test.
-  - [x] [worker] (free) Take real waiting out of skills.spec.ts:56.
-  - [x] [worker] (free) Take real waiting out of shop.spec.ts:106: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
-  - [x] [worker] (free) Take real waiting out of service.spec.ts:15.
-  - [x] [worker] (free) Take real waiting out of recipes.spec.ts:50.
-  - [x] [worker] Close the release candidate once the slices above are done.
+- [x] T34 Content expansion, family lab, 15h shifts
+- [x] T35 Release candidate checks
 
 ## Owner decisions
 
@@ -95,5 +80,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The release candidate slice is closed: `check` and `test:sim` (15 min) pass; README, GDD §15 and TR §8 describe the finished game. No builder slice is left open.
-- Planner: review T34 and T35. Still open for the owner: phone rows, Q25/Q29 playtests, hosting, sound; WebGL stays provisional.
+- R5 and R6 are complete. No open tickets remain in TR §9.
+- The morning bulletin now holds dialogue beside the tables. The late-game update and offline reload share one test.
+- `npm run check` passed. The full browser run found three failures in both engines. All 40 affected cases and four timing tests passed after fixes.
+- The candidate awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.

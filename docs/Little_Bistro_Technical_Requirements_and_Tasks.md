@@ -174,7 +174,7 @@ on frame: if paused/hidden/not timed phase -> no step
 Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
 
 - **Overview.** В overview не можна тихо призначити задачу іншому герою.
-- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T36 and T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
+- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29 and T34 to T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.
@@ -569,7 +569,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
 |---|---|---|---|
 | T34 P1 | T22,T25–T29,T33 | Content expansion, family lab, 15h shifts, original art/story, graph navigation | Q25/Q28–Q30; different restaurant builds, no new performance regression; split by feature |
-| T35 P0 | T24,T28,T32,T33,T34 | Release candidate checks, physical thermal runs, migrations, offline/upgrade, README | Full Q matrix applicable; all P0/P1 pass, no unresolved hardware gate, explicit known limitations |
+| T35 P0 | T24,T28,T32,T33,T34 | Release candidate checks, offline/upgrade, save compatibility (§4.2), README | Applicable automated Q checks pass, known limitations documented. Phone, sound and owner playtests remain release checks outside the loop |
 
 ### Cross-cutting (R0 onward)
 

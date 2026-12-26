@@ -15,6 +15,9 @@ test('tomorrow’s district forecast becomes the morning headline', async ({ pag
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   const bulletin = page.getByRole('region', { name: 'Районний вісник' });
+  await bulletin.locator('summary').tap();
+  await expect(bulletin.getByText(tomorrow.weather.forecast)).toBeVisible();
+  await expect(bulletin.getByText(tomorrow.event!.forecast)).toBeVisible();
   await expect(bulletin).toContainText(tomorrow.weather.headline);
   await expect(bulletin).toContainText(tomorrow.weather.forecast);
   await expect(bulletin).toContainText(tomorrow.event!.headline);

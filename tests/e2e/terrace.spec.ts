@@ -95,6 +95,9 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   expect(state).toMatchObject({ day: 12, built: ['terrace'] });
   await continueFrom(page, state);
   await expect.poll(() => terrace(page)).toEqual(['terrace', null]);
+  await expect(page.locator('[data-scene="terrace-open"]')).toBeVisible();
+  await page.getByRole('button', { name: /^Міра/ }).tap();
+  await expectClear(page, ['table-1', 'table-2', 'table-7', 'table-8']);
 
   crowd(state);
   const outside = () => state.guests.find(guest => guest.tableId === 'table-7');
@@ -114,7 +117,9 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   Object.assign(before, { day: rainy - 1, phase: 'night', built: ['terrace'], tableWares: state.tableWares, story: night.story });
   before.tableWares = { 'table-1': null, 'table-2': null, 'table-7': null, 'table-8': null };
   await continueFrom(page, before);
-  await expect(page.getByRole('region', { name: 'Районний вісник' })).toContainText('Тераса завтра зачинена: дощ.');
+  const bulletin = page.getByRole('region', { name: 'Районний вісник' });
+  await bulletin.locator('summary').tap();
+  await expect(bulletin.getByText('Тераса завтра зачинена: дощ.')).toBeVisible();
   await page.getByRole('button', { name: 'Будівництво' }).tap();
   await expect(card).toContainText('Тераса завтра зачинена: дощ.');
   await page.getByRole('button', { name: 'Перейти до ранку' }).tap();

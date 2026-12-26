@@ -99,6 +99,7 @@ test('the works are bought at night, finish after five days and a new table serv
   await page.getByRole('button', { name: 'Перейти до ранку' }).tap();
   await expect(page.getByRole('button', { name: 'Відкрити' })).toBeVisible();
   await expect.poll(async () => (await saved(page)).built).toEqual(['larger-hall']);
+  await expect(page.locator('[data-scene="larger-hall"]')).toBeVisible();
 
   await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expectTablesClear(page);

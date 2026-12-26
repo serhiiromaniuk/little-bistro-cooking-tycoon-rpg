@@ -349,13 +349,25 @@ cutShort('an update cut off halfway leaves the old build working offline', async
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
 
-test('a populated late-game save survives an offline reload', async ({ page, site, request }) => {
+test('a populated late-game save survives an update and an offline reload', async ({ page, site, request }) => {
+  test.setTimeout(60_000);
   await noFullscreen(page);
   await page.goto('/');
   await ready(page);
   await seedSave(page, fullNight());
   await page.reload();
   await ready(page);
+  await button(page, 'Продовжити').tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  site.publish((await nextBuild(test.info().outputPath('late-build'))).directory);
+  expect(await fetchUpdate(page)).toBe('installed');
+  await expect(offer(page)).toBeVisible();
+  const beforeUpdate = (await savedSlots(page)).primary!.state;
+  await offer(page).tap();
+  await expect(newBuild(page)).toHaveCount(1);
+  await ready(page);
+  expect((await savedSlots(page)).primary!.state).toEqual(beforeUpdate);
   await button(page, 'Продовжити').tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
@@ -369,6 +381,7 @@ test('a populated late-game save survives an offline reload', async ({ page, sit
   await site.stop();
   await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
   await page.reload();
+  await expect(newBuild(page)).toHaveCount(1);
   await ready(page);
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   expect((await savedSlots(page)).primary!.state).toEqual(before);
@@ -377,29 +390,4 @@ test('a populated late-game save survives an offline reload', async ({ page, sit
   await expect(page.getByText(/День 41 · 08:30/)).toBeVisible();
   await button(page, 'Відкрити').tap();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
-});
-
-test('an update preserves a populated late-game save', async ({ page, site }) => {
-  await noFullscreen(page);
-  await page.goto('/');
-  await ready(page);
-  await seedSave(page, fullNight());
-  await page.reload();
-  await ready(page);
-  await button(page, 'Продовжити').tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
-  site.publish((await nextBuild(test.info().outputPath('late-build'))).directory);
-  expect(await fetchUpdate(page)).toBe('installed');
-  await expect(offer(page)).toBeVisible();
-  const before = (await savedSlots(page)).primary!.state;
-  await offer(page).tap();
-  await expect(newBuild(page)).toHaveCount(1);
-  await ready(page);
-  expect((await savedSlots(page)).primary!.state).toEqual(before);
-  await button(page, 'Продовжити').tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
-  await button(page, 'Перейти до ранку').tap();
-  await expect(page.getByText(/День 41 · 08:30/)).toBeVisible();
 });
