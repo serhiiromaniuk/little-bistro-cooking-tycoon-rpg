@@ -55,7 +55,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [ ] T34 Content expansion, family lab, 15h shifts
   - [x] [worker] (free) Draw Пані Оксана and Пан Тарас as distinct guests in src/scene/characterArt.ts.
   - [x] [worker] (free) Compare the three joint specializations over 30 days from a new game (GDD §8, §15).
-  - [ ] [worker] Complete the joint choice in play (GDD §8, Q17). Files: tests/e2e/keystones.spec.ts and affected screens. Extend the existing J05 purchase through the next shift. Verify the radar, both new guests' sprite frames at the tables and their orders in Міра’s book after reload. Then refund it, learn J04 with both heroes and check the 120 ₴ increase in the confirmation, shift estimate and next evening's actual upkeep. Use the real scheduled visitors and fix any discrepancies.
+  - [x] [worker] Complete the joint choice in play (GDD §8, Q17).
 
 - [ ] T35 Release candidate checks
   - [ ] [worker] Check a busy evening at both landscape sizes with safe insets (Q28). Files: tests/e2e/late-game.spec.ts, late-game-fixture.ts, affected report UI and CSS. Replace the empty Day 40 report fixture with a closed day including the critic, staff, a long named family dish, shortages, wages and history. Verify these sections actually render, then check text and controls for clipping and overlap with the fullscreen note open and dismissed. Keep the existing pause and night checks.
@@ -85,6 +85,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34 still needs the joint choice browser slice; T35 needs a populated evening check.
-- The opt-in 30-day specialization comparison earns each choice, reloads after purchase and checks the premium and both regular guests.
+- T34's listed slices are done and wait for the planner; T35 still needs the populated evening check.
+- `tests/e2e/keystones.spec.ts` plays J05 through a shift and Міра's book, then J04's upkeep; it passes in Chromium and WebKit and found no game fault.
+- Seen in that run at 667×320, not fixed: order tickets cut «Поставити на плиту» short (for the T35 clipping check).
 - Phone checks and sound are postponed. WebGL remains provisional.
