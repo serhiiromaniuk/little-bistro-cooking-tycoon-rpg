@@ -130,10 +130,12 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   interval?: number;
   splurgeNights?: readonly number[];
   restoreDay?: number;
+  /** Reload immediately after this skill is learned at night. */
+  restoreSkill?: string;
   /** Called after every tick and command, where the game may be killed: a returned state goes on in its stead. */
   at?: (state: GameState) => GameState | void;
 } = {}) {
-  const { interval = 5, splurgeNights = [], restoreDay, at } = options;
+  const { interval = 5, splurgeNights = [], restoreDay, restoreSkill, at } = options;
   let state = createGameState(seed);
   const pause = createPauseController();
   const log: DomainEvent[] = [];
@@ -147,12 +149,14 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const wageDays = new Set<string>();
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
-  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, upkeepMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
   /** The days of more than ten hours, which no kitchen gets through without a cook. */
   const longDays: { levServed: number; cookServed: number; paidAfterStop: number; resultMinor: number }[] = [];
   /** `saveBytes`: the size of the save the next morning, which must not grow with the days. */
-  const daily: { resultMinor: number; wasteMinor: number; lost: number; saveBytes: number }[] = [];
+  const daily: { resultMinor: number; upkeepMinor: number; wasteMinor: number; lost: number; saveBytes: number }[] = [];
+  const menus: string[][] = [];
   const purchaseDays: Record<string, number> = {};
+  const skillDays: Record<string, number> = {};
   /** The last day the bot was through with its prep, and the last one counted as a prep day. */
   let preppedOn = 0, countedOn = 0;
   /** The night each batch was bought, as the player saw it; the starting ones count as night 0. */
@@ -231,6 +235,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         boughtBooks.add(event.itemId);
       } else if (event.type === 'SKILL_ALLOCATED') {
         const skill = findSkill(event.skillId)!;
+        skillDays[event.skillId] = state.day;
         for (const hero of payersOf(skill)) xp[hero].spent += skill.costSp;
       } else if (event.type === 'STORY_REWARD') xp[event.characterId].gifts += 1;
       else if (event.type === 'LOAN_TAKEN') {
@@ -296,6 +301,12 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     record(outcome.events);
     if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
     state = at?.(state) ?? state;
+    if (command.type === 'ALLOCATE_SKILL' && command.skillId === restoreSkill) {
+      const saved = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))));
+      if (!saved.ok) fail(`The save does not load (${saved.reason})`);
+      else state = saved.snapshot.state;
+      restoredAt = state.tick;
+    }
   };
 
   const prepValue = (prep: GameState['preps'][number]) => prep.costsMinor.reduce((sum, cost) => sum + cost, 0);
@@ -493,6 +504,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
 
   for (let day = 1; day <= days; day++) {
     check(state.day === day && state.phase === 'morning', `Cannot start day ${day}`);
+    menus.push([...state.menu]);
     const morning = { tillMinor: state.cashMinor, stockMinor: stockValue() };
     const paidBefore = paidOrders.size;
     const onShift = state.staff.filter(worker => worker.works).map(worker => worker.id);
@@ -526,7 +538,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const paidToday = paidOrders.size - paidBefore;
     const dayRevenue = till - morning.tillMinor;
     // The finished rooms cost their own from the first day they are open.
-    const upkeepMinor = Math.min(till, 10_000 + (builtFrom && day > builtFrom.day + builtFrom.days ? builtFrom.upkeepMinor : 0));
+    const upkeepMinor = Math.min(till, 10_000 + (state.skills.includes('J04') ? 12_000 : 0) + (builtFrom && day > builtFrom.day + builtFrom.days ? builtFrom.upkeepMinor : 0));
     till -= upkeepMinor;
     let wageMinor = 0;
     const expectedWages = onShift.map(id => {
@@ -553,19 +565,21 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const resultMinor = dayRevenue - foodMinor - expiredMinor - upkeepMinor - wageMinor;
     ordered.push({});
     const report = dayReport(todayRecord(state));
+    check(report.upkeepMinor === upkeepMinor, `Upkeep ${report.upkeepMinor}, expected ${upkeepMinor}`);
     check(report.revenueMinor === dayRevenue, `Revenue ${report.revenueMinor}, events ${dayRevenue}`);
     check(report.resultMinor === resultMinor, `Result ${report.resultMinor}, stock and till give ${resultMinor}`);
     check(report.tally.paid === paidToday && paidToday > 0, `Paid ${report.tally.paid}, events ${paidToday}`);
     if (resultMinor > 0) for (const hero of Object.values(xp)) hero.earned += 15;
     audit();
 
-    daily.push({ resultMinor, wasteMinor: Object.values(report.tally.wasted).reduce((sum, amount) => sum + amount, 0), lost: Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0), saveBytes: 0 });
+    daily.push({ resultMinor, upkeepMinor, wasteMinor: Object.values(report.tally.wasted).reduce((sum, amount) => sum + amount, 0), lost: Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0), saveBytes: 0 });
     totals.arrived += report.tally.arrived;
     totals.paid += paidToday;
     totals.lost += Object.values(report.tally.lost).reduce((sum, count) => sum + count, 0);
     totals.revenueMinor += dayRevenue;
     totals.resultMinor += resultMinor;
     totals.wagesMinor += wageMinor;
+    totals.upkeepMinor += upkeepMinor;
     totals.expiredMinor += expiredMinor;
     if (long) longDays.push({ levServed: totals.levServed - levServed, cookServed: totals.cookServed - cookServed, paidAfterStop: totals.paidAfterStop - paidAfterStop, resultMinor });
 
@@ -603,10 +617,10 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   if (days <= HISTORY_DAYS) check(state.history.reduce((sum, day) => sum + dayReport(day).resultMinor, 0) === totals.resultMinor, 'The kept days give another result');
 
   return {
-    state, log, daily, longDays, purchaseDays, restoredAt,
+    state, log, daily, longDays, menus, purchaseDays, skillDays, restoredAt,
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
-      revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
+      revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, upkeep: totals.upkeepMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
       cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
       levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
       prepped: totals.prepped, prepDays: totals.prepDays, assistantPrepped: totals.assistantPrepped, fullStaffDays: totals.fullStaffDays,
@@ -617,7 +631,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
 }
 
 /** First day that extra operating result since purchase covers its price, against the same seed. */
-export function paybackDay(baseline: Pick<ReturnType<typeof simulate>, 'daily'>, run: Pick<ReturnType<typeof simulate>, 'daily' | 'purchaseDays'>, itemId: string): number | null {
+export function paybackDay(baseline: { daily: readonly { resultMinor: number }[] }, run: { daily: readonly { resultMinor: number }[]; purchaseDays: Record<string, number> }, itemId: string): number | null {
   const bought = run.purchaseDays[itemId];
   if (bought === undefined) return null;
   const price = items.find(item => item.id === itemId)!.priceMinor;

@@ -92,3 +92,33 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     }
   });
 });
+
+// The same family earns the prerequisites in ordinary play, then chooses one specialization.
+describe.skipIf(!process.env.SIM_LONG)('R5 joint specializations over 30 days', () => {
+  it('compares the three choices with the same seed and menu', () => {
+    const choices = ['J03', 'J04', 'J05'] as const;
+    const common = ['D01', 'D02', 'D06', 'D08', 'D09', 'D10', 'F01', 'F03', 'F04', 'F05', 'F14', 'F07', 'F09', 'F10'];
+    const runs = choices.map(choice => {
+      const strategy: Strategy = { ...familyRun, skills: [...common, choice], items: ['comfy-chairs', 'chalkboard', 'second-burner'] };
+      const run = simulate(7, 30, strategy, { restoreSkill: choice });
+      const learned = run.skillDays[choice];
+      expect(learned).toBeGreaterThan(0);
+      expect(learned).toBeLessThan(30);
+      expect(run.restoredAt).toBeGreaterThan(0);
+      expect(choices.filter(id => run.state.skills.includes(id))).toEqual([choice]);
+      expect(run.daily.slice(learned!).every(day => day.upkeepMinor === (choice === 'J04' ? 22_000 : 10_000))).toBe(true);
+      expect(run.row.upkeep).toBe(30 * 100 + (choice === 'J04' ? (30 - learned!) * 120 : 0));
+      expect(run.row.result).toBeGreaterThan(0);
+      console.log(JSON.stringify({ choice, learned, paid: run.row.paid, lost: run.row.lost, upkeep: run.row.upkeep, profit: run.row.result }));
+      return run;
+    });
+    expect(runs[1]!.menus).toEqual(runs[0]!.menus);
+    expect(runs[2]!.menus).toEqual(runs[0]!.menus);
+    const regulars = runs[2]!;
+    for (const type of ['oksana', 'taras']) {
+      const served = regulars.state.book.orders.filter(order => order.type === type && order.servedTick !== null);
+      expect(served.length, type).toBeGreaterThan(0);
+      expect(served.some(order => regulars.log.some(event => event.type === 'ORDER_PAID' && event.orderId === order.id)), type).toBe(true);
+    }
+  }, 600_000);
+});
