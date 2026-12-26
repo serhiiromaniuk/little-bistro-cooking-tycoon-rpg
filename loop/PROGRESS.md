@@ -66,7 +66,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Translate docs/Built_Contracts.md.
   - [x] [worker] (free) Translate docs/Little_Bistro_Roadmap.md.
   - [x] [worker] (free) Translate docs/Device_Testing.md.
-  - [ ] [worker] (free) Translate README.md and docs/Phone_Checks.md.
+  - [x] [worker] (free) Translate README.md and docs/Phone_Checks.md.
   - [ ] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings. Done when `git grep -P '[\x{0400}-\x{04FF}]'` shows only game texts, test assertions on them and quoted game strings, and `npm run check` passes.
 
 ## Owner decisions
@@ -95,5 +95,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T38: translate README.md and docs/Phone_Checks.md next, then sweep remaining repository text.
+- T38: only the sweep slice is left (comments, test names, loop/, package and config text, references to translated headings).
+- README.md and Phone_Checks.md are English; Cyrillic there is only quoted game strings.
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner; WebGL remains provisional.

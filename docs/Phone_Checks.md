@@ -2,9 +2,9 @@
 
 What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newest first. None of it has been done on a real phone; the owner postponed it. Steps are in [Device_Testing.md](Device_Testing.md). Agents add one short line per finished feature under this text and need not read the rest.
 
-- T34: на обох телефонах перевірити розмову про відкриття зали й тераси у ранковому віснику, доступність столиків та комікс Дня 30.
+- T34: on both phones check the dialogue about opening the hall and terrace in the morning bulletin, that the tables are available, and the Day 30 comic.
 - T35 tickets: on both phones check that a ticket's table, dish and next step read whole with two orders and a long dish name; only desktop browsers were checked.
-- T34: on both phones compare the critic and Остап together in the hall after the atlas fix. Phone checks pending.
+- T34: on both phones compare the critic and Ostap together in the hall after the atlas fix. Phone checks pending.
 - T35 README: on both phones check the iPhone Home Screen note after «Грати» (and none from the Home Screen icon), and that «Зберегти копію» and «Відкрити копію» work on the start screen.
 - T34 R5: on both phones run 30 minutes of a 15-hour shift with the hired team and note heat and smoothness; only desktop core step time was measured.
 - T34: on both phones check that the history shows tasting costs under «Списано» after a night in the laboratory.
@@ -22,7 +22,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T22 dishwasher: on both phones learn F14, buy the dishwasher and start a batch at the sink; check the control and the remaining manual washing.
 - T22 second burner: on both phones buy it at night and cook two dishes; check both targets, stage signs and hall alerts, including taps when the stations overlap.
 - T22 decor and knife: on both phones buy the plant, lamp, record player and (after «Точна рука») the professional knife at night; check the longer shop rows and their figures, and in the morning that the three decorations and the knife can be made out in the room. Buying two items in quick succession: say whether a tap is ever ignored.
-- T22 pancakes: on both phones learn «Кулінарні спогади», buy the breakfast book and its ingredients, add млинці to the menu, then mix, fry and serve them; check the shop prerequisite, menu and mixing pad at landscape size.
+- T22 pancakes: on both phones learn «Кулінарні спогади», buy the breakfast book and its ingredients, add pancakes («млинці») to the menu, then mix, fry and serve them; check the shop prerequisite, menu and mixing pad at landscape size.
 - T22 F02 and F04: on both phones learn «На око» and check that a short swipe counts while assembling but not while chopping; with «Вогонь — мій друг» check that the early warning (message, outlined triangle, notice in the hall) is noticeable, and that the skill map with its new nodes scrolls well.
 - T22 prices: on both phones, change a night price and check the menu controls, margin, board and ticket at landscape size.
 - T22 guest types: on both phones, play Day 2 or later and check that the office guest, the couple and the gourmet are told apart in the room (the tables hide part of a seated guest), and that the menu's new «Теги» line and the five entries of the book scroll well.
@@ -30,23 +30,23 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T22 salad: on both phones, add «Овочевий салат» on Night 1, buy its three ingredients, then on Day 2 cut it at the board and finish it at the counter; check the cutting pad, the salad picture and the four-line chalkboard.
 - T22 ingredients: on both phones check the expanded night stock list and basket controls.
 - T18: on both phones, compare the HUD stars with the evening report and the next morning. Check the greeting smile and the advice after a refusal and a paid meal.
-- T21 update (needs HTTPS hosting): on both phones follow `docs/Device_Testing.md` §7 «Безпечне оновлення», including airplane mode and the iPhone Home Screen. Checked in desktop Playwright with Chromium on localhost and WebKit on loopback HTTPS.
+- T21 update (needs HTTPS hosting): on both phones follow `docs/Device_Testing.md` §7 "Safe update", including airplane mode and the iPhone Home Screen. Checked in desktop Playwright with Chromium on localhost and WebKit on loopback HTTPS.
 - T21 offline: needs HTTPS hosting (see below). Then on both phones: open the game, wait for «Офлайн готово», turn on airplane mode, reload, continue and start a new game; on iPhone also from the Home Screen icon, and say whether the icon and name look right. Checked in desktop Playwright with Chromium on localhost and WebKit on loopback HTTPS.
-- T20 two-day playtest: on both phones, follow `docs/Device_Testing.md` §7 «Карта навичок і два дні з книгою», including map finger scrolling and the iPhone Home Screen; report whether another day feels appealing.
+- T20 two-day playtest: on both phones, follow `docs/Device_Testing.md` §7 "Skill map and two days with the book", including map finger scrolling and the iPhone Home Screen; report whether another day feels appealing.
 - T20 skill map: on both phones, open «Навички» at night, drag the map with a finger, try + and −, tap nodes and learn «Цікаві спостереження»; scroll the long text beside the map and check that «Перейти до ранку» stays easy to hit on every tab.
-- T19 first two minutes: on both phones, follow `docs/Device_Testing.md` §7 «Перші дві хвилини»: from «Нова гра» play only by the hints, time the first payment (aim: within 90 s of «Відкрити»), check the first-payment dialogue and whether the night card makes clear what to buy and why.
+- T19 first two minutes: on both phones, follow `docs/Device_Testing.md` §7 "First two minutes": from «Нова гра» play only by the hints, time the first payment (aim: within 90 s of «Відкрити»), check the first-payment dialogue and whether the night card makes clear what to buy and why.
 - T19 names: on both phones, check that the station signs can be read in focus and in «Огляд», the two-line «Повернення посуду» too.
 - T19 roles: on both phones, tap the other hero's work in focus and in «Огляд»: nobody should walk, «Це робота …» and «Перемкнути» should be easy to read and hit, and the red frame on the tapped station easy to tell from the yellow one. Play two or three orders and say whether switching feels like the point of the game or like a chore.
 - T19 hints: on both phones, start a new game and follow the hint card through the first order: it should cover no button or station you need, its two buttons should be easy to hit, the outlined station easy to spot, and the hint list on the pause screen should scroll with a finger.
 - T19 experience: on both phones, check the level message during a day (also together with «Оплачено») and the «Досвід» block of the evening report at landscape size.
-- T17 night demo: on both phones, follow `docs/Device_Testing.md` §7 «Ніч, закупівля та дошка меню», including iPhone Home Screen.
+- T17 night demo: on both phones, follow `docs/Device_Testing.md` §7 "Night, shopping and menu board", including iPhone Home Screen.
 - T17 chalkboard: on both phones, check the board, crossed-out dishes, entrance tap and turn-away notices.
 - T17 night tabs: on both phones, check stock and basket, buying equipment, menu changes, scrolling and touch targets at landscape size, including iPhone Home Screen.
 - T16 full real-time Day 1 and change of day: follow `docs/Device_Testing.md` §7 on both phones, including iPhone Home Screen.
 - T16 demand and clock HUD: on both phones, check the day, clock and «Відкрити» control through early opening and the next morning.
 - T16 evening report and night: on both phones, check the figures, scrolling and both next-phase buttons at landscape size; no physical device check has been run.
 - T14 Q05/Q07/Q10 kitchen: follow the toast, payment, washing and table-clearing steps in `docs/Device_Testing.md` §7 on both phones (also iPhone Home Screen).
-- T13 Q07/Q11 on both phones: tap «Грати», seat a guest, take the order, cook with Лев (a toast is assembled at the counter first), plate at the counter, pass the food to Міра, serve, reload with payment pending, resume and collect payment; tap the desk again and reload to confirm cash increased only once.
+- T13 Q07/Q11 on both phones: tap «Грати», seat a guest, take the order, cook with Lev (a toast is assembled at the counter first), plate at the counter, pass the food to Mira, serve, reload with payment pending, resume and collect payment; tap the desk again and reload to confirm cash increased only once.
 - T13 order HUD: on both phones, with two orders, food in both heroes' hands and the Home Screen note open on iPhone, check that tickets, «Відмовити», «Викинути» and the notice are easy to hit, the ticket list scrolls with a finger when there are three, and the camera shift when an order is taken is comfortable.
 - T13 guest notices: on both phones, view the kitchen while guests want to order or pay and while patience falls below a quarter; check the notice and its reasons, then switch to the dining room and overview.
 - T04: hardware gate pending. Run the preview on iPhone 14 Plus and Pixel 10 Pro after T09, record versions and profile results, then confirm the renderer. WebGL is provisional.
@@ -67,7 +67,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T32 phone guide additions: on both phones, fill §7 rows for reload mid-walk, mid-work and mid-heating, system-edge swipe, two fingers on the pad and portrait switch during counter work.
 - T32: on both phones, play the Roadmap §4 demo script once on a toast (assemble half, switch, send hero 2, return and finish, heat, lock for a minute, reload mid-walk and mid-plating).
 - T14 kitchen scene: on both phones, check that the plate and cup counts on the signs are legible in the kitchen view and «Огляд», that dirty tables stand out, and that the dish, foam and cloth show which station is being worked.
-- T23: on both phones, check that the helper's name and job over his head can be read, that he is told apart from Лев and Міра, and that «Персонал» scrolls to its buttons.
+- T23: on both phones, check that the helper's name and job over his head can be read, that he is told apart from Lev and Mira, and that «Персонал» scrolls to its buttons.
 - T24: on both phones (Safari tab and Home Screen app), «Зберегти копію» must end in a file that «Відкрити копію» can pick, also after moving it to the other phone.
 - T37: after wiring, check all four comics and their touch controls on both phones; only desktop 667×320 screenshots have been inspected.
 
@@ -85,15 +85,15 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T25: the four Italian dishes are told apart in the hands, on the pass and on a table, and a board with all 12 dishes is readable.
 - T25 prep: on both phones check that the board's chooser, the containers' list on the kitchen floor and «Є порція» on tickets are readable and cover no control; inspected at 667×320 on desktop only.
 - T25 «Останні дні»: on both phones check that the chart reads, a day in the 30-day view can be picked by a tap and the button scrolls the panel into view; inspected at 667×320 on desktop only.
-- T26 D05: on both phones tap the clock in service; check that both prices read without scrolling, that «Зачинити раніше» is not hit by accident and that the «Повна посадка» sign is noticed at the door from Міра’s side.
-- T26 shift length: on both phones check the four lengths in «Зміна», the seven night tabs on one row, «⏳» and «Перерва» on Лев’s portrait and the price on the F12 node; inspected at 667×320 on desktop only.
+- T26 D05: on both phones tap the clock in service; check that both prices read without scrolling, that «Зачинити раніше» is not hit by accident and that the «Повна посадка» sign is noticed at the door from Mira’s side.
+- T26 shift length: on both phones check the four lengths in «Зміна», the seven night tabs on one row, «⏳» and «Перерва» on Lev’s portrait and the price on the F12 node; inspected at 667×320 on desktop only.
 - T26 cook: check his label, queued kitchen work and «Персонал» teaching controls on both phones; desktop browser screenshots only.
 
-- T26 waiter: check Софія's appearance and order-taking label on both phones; only an enlarged desktop sprite screenshot was inspected.
+- T26 waiter: check Sofiia's appearance and order-taking label on both phones; only an enlarged desktop sprite screenshot was inspected.
 - T26 waiter delivery: check on a real phone when available; not yet tested.
-- T26 assistant: check Оля's appearance and washing label on both phones; offline sprite rendering only.
+- T26 assistant: check Olia's appearance and washing label on both phones; offline sprite rendering only.
 
-- T26: Check Оля’s night preparation controls and container errands on a real phone; pending owner.
+- T26: Check Olia’s night preparation controls and container errands on a real phone; pending owner.
 
 - T26 D12: check worker levels and priority controls on both phones; desktop screenshot only.
 - T26 containers: check the shop text, payment message and tip in the evening report on both phones. Desktop report screenshot only.
@@ -120,25 +120,25 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 laboratory: check the trial, naming, and result on both phones; not yet tested.
 - T34 family book: check that «Міра: зберегти книгу у файл» leaves a readable Ukrainian file on both phones, and that the four family dishes can be told from their base dishes in hands and on the pass.
 - T34 late shifts: check the coverage warning, midnight clock and forecast on both phones; not yet tested.
-- T34 freelancer and regular: on both phones tell the two new figures from the others at a table and read Марко's message and book card; not yet tested.
+- T34 freelancer and regular: on both phones tell the two new figures from the others at a table and read Marko's message and book card; not yet tested.
 - T34 first-week comic: on both phones read the new second panel and its two small card labels; only a 667×320 desktop screenshot was inspected.
 - T34 critic: on both phones tell the critic's figure from the others and read the evening column; only desktop screenshots were inspected.
 - T34 decor: on both phones type a bistro name with the keyboard up, check the ten night tabs, and tell the eight pieces, the door sign and the four floor and wall colours apart in the hall; only desktop screenshots were inspected.
 - T34 traditions: check the skill details and confirmation on both phones; only a desktop screenshot was inspected.
 - T34 future kitchen: on both phones read the node's gain and upkeep in the confirmation and feel whether the quicker stations are noticeable; only a desktop screenshot was inspected.
-- T34 «Місце для своїх» і закриті взаємовиключні навички: перевірка на телефоні відкладена.
-- T35 late game: перевірити нічні вкладки на обох телефонах; перевірено лише у браузерах на комп’ютері.
-- T35: перевірити вечірній звіт і паузу на обох телефонах; перевірено лише у браузерах на комп’ютері.
-- T35: на iPhone пройти нічні вкладки з карткою про повний екран і після її закриття, відкрити списки й поле назви (без масштабування сторінки); перевірено лише у браузерах на комп’ютері.
+- T34 «Місце для своїх» and the locked mutually exclusive skills: the phone check is postponed.
+- T35 late game: check the night tabs on both phones; checked only in desktop browsers.
+- T35: check the evening report and pause on both phones; checked only in desktop browsers.
+- T35: on iPhone go through the night tabs with the fullscreen card and after closing it, open the lists and the name field (without page zoom); checked only in desktop browsers.
 
-- T35: перевірити 20 переходів пізньої гри та офлайн-продовження на обох телефонах; перевірено лише в браузерах на комп’ютері.
-- T35 Q-матриця: на обох телефонах пройти рядки TR §8 з позначкою «телефон»; жоден не перевірено.
+- T35: check 20 late-game transitions and offline continuation on both phones; checked only in desktop browsers.
+- T35 Q matrix: on both phones go through the TR §8 rows marked “phone”; none has been checked.
 
-- T35 Q28: перевірити насичений вечірній звіт з безпечними відступами й карткою повного екрана на обох телефонах; лише браузерні перевірки.
+- T35 Q28: check a full evening report with safe-area insets and the fullscreen card on both phones; browser checks only.
 
-- T34: перевірити опис чайових і вечірній звіт на обох телефонах; оглянуто лише знімок браузера 667×320.
-- T34 великі вибори: перевірити, чи вміщаються опис і підтвердження трьох вузлів та рядок «Чайові» у звіті; відкладено.
+- T34: check the tip description and the evening report on both phones; only a 667×320 browser screenshot was inspected.
+- T34 big choices: check that the description and confirmation of the three nodes and the «Чайові» row in the report fit; postponed.
 
-- T34 тераса: на обох телефонах перевірити, чи видно й зручно торкатися двох столиків надворі, чи помітно, що в дощ вона зачинена, і чи не падає плавність; оглянуто лише знімки браузера 667×320.
+- T34 terrace: on both phones check that the two outdoor tables are visible and comfortable to tap, that it is noticeable that the terrace is closed in rain, and that smoothness does not drop; only 667×320 browser screenshots were inspected.
 
 - T38: phone checks remain pending; the device-testing instructions have been translated.
