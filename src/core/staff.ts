@@ -1,5 +1,6 @@
 // Hired staff (TR §3.3 «T23 helper», «T26 staff»): who is on the payroll and on the shift, and the
 // work each takes by himself. His walk and task are his reservations, like a hero's.
+import { handWorkRate } from './breakdowns.ts';
 import { assistantPrepCount } from './assistantPrep.ts';
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
 import { findOperation } from '../content/operations.ts';
@@ -63,7 +64,7 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
 export const workerLevel = (xp: number) => Math.min(6, 1 + Math.floor(xp / 10));
 export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) / 10;
 const progressRate = (state: GameState, worker: WorkerState, rate: number) =>
-  Math.floor((state.tick + 1) * rate * workerSpeed(worker.xp)) - Math.floor(state.tick * rate * workerSpeed(worker.xp));
+  handWorkRate(state.seed, state.day, worker.task!.targetId, state.tick, rate * workerSpeed(worker.xp));
 
 export function setWorkerJobs(state: GameState, workerId: string, jobs: WorkerJob[]): StaffEvent[] | StaffRejection {
   if (state.phase !== 'night') return 'wrong-phase';

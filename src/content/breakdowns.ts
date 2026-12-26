@@ -1,4 +1,4 @@
-// What can break in the kitchen (TR §3.3 «T36 district rules»). Numbers are TUNE. Not in the game yet.
+// What can break in the kitchen (TR §3.3 «T36 district rules»). Numbers are TUNE.
 // Node may run content files directly, so keep this one free of runtime imports.
 
 /** A layout entry, or the dishwasher, which stands at the sink. */

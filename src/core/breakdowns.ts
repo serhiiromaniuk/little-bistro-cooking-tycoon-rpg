@@ -44,3 +44,24 @@ export function breakdownOf(seed: number, day: number, items: readonly string[])
   }
   return null;
 }
+
+let cachedSeed = -1;
+let cachedDay = -1;
+let cachedHandFault: Breakdown | null = null;
+
+/** Hand-work faults currently in play; stove and dishwasher faults await the rest of T36. */
+export function handWorkBreakdown(seed: number, day: number): Breakdown | null {
+  if (seed !== cachedSeed || day !== cachedDay) {
+    cachedSeed = seed; cachedDay = day;
+    const fault = breakdownOf(seed, day, []);
+    cachedHandFault = fault && ['cutting-board', 'counter', 'sink'].includes(fault.fault.id) ? fault : null;
+  }
+  return cachedHandFault;
+}
+
+/** Whole progress gained this tick, preserving fractional speed over time without saving it. */
+export function handWorkRate(seed: number, day: number, targetId: string, tick: number, rate: number): number {
+  const slow = handWorkBreakdown(seed, day)?.fault.id === targetId;
+  const effective = rate * (slow ? 100 / SLOW_PERCENT : 1);
+  return Math.floor((tick + 1) * effective) - Math.floor(tick * effective);
+}

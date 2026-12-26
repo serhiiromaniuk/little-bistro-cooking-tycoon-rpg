@@ -1,5 +1,6 @@
 // Station tasks (TR §3.3, T11). A task is plain saved data: it holds its station from the order
 // until it ends, and ticks advance its progress.
+import { handWorkRate } from './breakdowns.ts';
 import { writeBoard } from './board.ts';
 import { items } from '../content/items.ts';
 import { findOperation } from '../content/operations.ts';
@@ -270,7 +271,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     const work = workOf(task.operationId, state.items, task.portions);
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
-    const gain = Math.min(boosted ? boostRate : passiveRate, work - task.progress);
+    const gain = Math.min(handWorkRate(state.seed, state.day, task.targetId, state.tick, boosted ? boostRate : passiveRate), work - task.progress);
     task.progress += gain;
     if (boosted) task.boosted += gain;
     if (task.progress < work) continue;

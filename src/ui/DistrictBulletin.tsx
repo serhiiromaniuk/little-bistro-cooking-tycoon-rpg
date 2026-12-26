@@ -1,3 +1,4 @@
+import { handWorkBreakdown } from '../core/breakdowns';
 import { guestTypes } from '../content/guests';
 import type { DemandEffect, DistrictNews } from '../content/district';
 import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
@@ -17,8 +18,10 @@ function News({ item }: { item: DistrictNews }) {
 export function DistrictBulletin({ seed, day, morning = false }: { seed: number; day: number; morning?: boolean }) {
   if (day < DISTRICT_FROM_DAY) return null;
   const { weather, event } = districtOf(seed, day);
+  const breakdown = handWorkBreakdown(seed, day);
   return <section className={morning ? 'story-lines district-morning' : 'district-bulletin'} aria-label="Районний вісник">
     <h3>Районний вісник · {morning ? 'сьогодні' : 'завтра'}</h3>
+    {breakdown && <div><strong>{breakdown.fault.headline}</strong><p>{morning ? breakdown.stillWorks : breakdown.fault.forecast}</p>{!morning && <p>{breakdown.stillWorks}</p>}</div>}
     {morning ? <p>{weather.headline}{event && ` · ${event.headline}`}</p> : <><News item={weather} />{event ? <News item={event} /> : <p>Новин району немає.</p>}</>}
   </section>;
 }
