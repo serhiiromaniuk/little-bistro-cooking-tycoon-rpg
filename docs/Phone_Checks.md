@@ -140,3 +140,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 великі вибори: перевірити, чи вміщаються опис і підтвердження трьох вузлів та рядок «Чайові» у звіті; відкладено.
 
 - T34 тераса: на обох телефонах перевірити, чи видно й зручно торкатися двох столиків надворі, чи помітно, що в дощ вона зачинена, і чи не падає плавність; оглянуто лише знімки браузера 667×320.
+
+- T38: phone checks remain pending; the device-testing instructions have been translated.

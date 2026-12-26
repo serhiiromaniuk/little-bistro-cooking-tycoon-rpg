@@ -1,88 +1,88 @@
-# Перевірка на телефонах
+# Phone testing
 
-Покрокова інструкція для власника: iPhone 14 Plus (Safari) і Pixel 10 Pro (Chrome). Вимоги й targets — [TR §6](Little_Bistro_Technical_Requirements_and_Tasks.md#6-performance-energy-and-thermal-requirements). **Жодну перевірку ще не проведено: усі поля результатів порожні.**
+Step-by-step instructions for the owner: iPhone 14 Plus (Safari) and Pixel 10 Pro (Chrome). Requirements and targets: [TR §6](Little_Bistro_Technical_Requirements_and_Tasks.md#6-performance-energy-and-thermal-requirements). **No checks have been performed yet: all result fields are empty.**
 
-Зараз гра — graybox із ходьбою, ручною/пасивною роботою на кухні, приготуванням, збереженням і паузою. Нові ігрові дії можна перевірити в §7. Звук відкладено.
+The game is currently a graybox with walking, manual and passive kitchen work, cooking, saving and pausing. New game actions can be checked in §7. Sound is postponed.
 
-## 1. Запуск на комп'ютері
+## 1. Start on the computer
 
-1. Комп'ютер і телефон — в одній Wi-Fi мережі (не гостьовій).
-2. Зробіть commit своїх змін: хеш commit потрапляє в результати.
-3. У теці проєкту:
+1. Put the computer and phone on the same Wi-Fi network (not a guest network).
+2. Commit your changes: the commit hash goes into the results.
+3. In the project directory:
 
    ```bash
    npm ci
    npm run preview:phone
    ```
 
-4. Команда надрукує рядки `Network: http://192.168.…:4173/`. Це адреса для телефона.
-5. Сервер працює, доки відкритий термінал (зупинка — Ctrl-C). Поки він працює, гру бачать усі в цій мережі.
-6. Якщо сторінка не відкривається: перевірте мережу; firewall має пропускати порт 4173 (Ubuntu: `sudo ufw allow 4173/tcp`).
+4. The command prints lines such as `Network: http://192.168.…:4173/`. This is the phone's address.
+5. The server runs while the terminal is open (stop it with Ctrl-C). While it runs, everyone on the network can access the game.
+6. If the page does not open, check the network; the firewall must allow port 4173 (Ubuntu: `sudo ufw allow 4173/tcp`).
 
-Це звичайний HTTP у локальній мережі: не PWA, без offline. Нікуди в інтернет гра нічого не надсилає.
+This is ordinary HTTP on the local network: it is not a PWA and has no offline support. The game sends nothing to the internet.
 
-## 2. Підготовка телефонів
+## 2. Prepare the phones
 
-Для обох: зняти чохол, зарядка відключена, заряд 40–80%, кімната 20–24 °C без сонця, яскравість близько 50%, енергозбереження вимкнене, звук і мережа однакові в усіх прогонах.
+For both: remove the case, disconnect the charger, charge to 40–80%, use a room at 20–24 °C out of sunlight, set brightness to about 50%, turn off power saving, and keep sound and network settings the same across runs.
 
 **iPhone (Safari):**
 
-1. Settings → General → About: запишіть версію iOS (це й версія Safari).
-2. Settings → Accessibility → Display & Text Size → Auto-Brightness: вимкнути.
-3. Settings → Display & Brightness → Auto-Lock → **Never**. Інакше телефон засне й перерве запис. Після тестів поверніть.
-4. Settings → Battery: Low Power Mode вимкнений; запишіть Battery Health.
-5. У Control Center вимкніть блокування орієнтації.
+1. Settings → General → About: record the iOS version (also the Safari version).
+2. Settings → Accessibility → Display & Text Size → Auto-Brightness: turn off.
+3. Settings → Display & Brightness → Auto-Lock → **Never**. Otherwise the phone will sleep and interrupt the recording. Restore the setting after testing.
+4. Settings → Battery: turn off Low Power Mode and record Battery Health.
+5. Turn off orientation lock in Control Center.
 
 **Pixel (Chrome):**
 
-1. Settings → About phone: версія Android; у Chrome відкрийте `chrome://version` і запишіть версію.
-2. Settings → Display: Adaptive brightness вимкнути; Screen timeout — **30 minutes** (після тестів поверніть). У довгому прогоні торкайтеся екрана раз на кілька хвилин.
-3. Settings → Display → Smooth Display: не змінюйте, але запишіть (увімкнено — екран до 120 Гц).
-4. Settings → Battery: Battery Saver вимкнений.
-5. Увімкніть Auto-rotate.
+1. Settings → About phone: record the Android version; open `chrome://version` in Chrome and record its version.
+2. Settings → Display: turn off Adaptive brightness; set Screen timeout to **30 minutes** (restore it after testing). Touch the screen every few minutes during the long run.
+3. Settings → Display → Smooth Display: do not change it, but record its state (when enabled, the display reaches 120 Hz).
+4. Settings → Battery: turn off Battery Saver.
+5. Turn on Auto-rotate.
 
-## 3. Один прогін із записом
+## 3. One recorded run
 
-1. На телефоні відкрийте `Network`-адресу (Safari на iPhone, Chrome на Pixel). Адресу треба ввести лише раз; параметри вибирають кнопками.
-2. Поверніть телефон горизонтально.
-3. На стартовому екрані виберіть: **Рендерер**, **Розмір**, **Ліміт**, **Сцену** («Звичайна · 10» або «Стрес · 20») і **Запис**.
-4. Натисніть «Грати». Запис починається з першим кадром. Час на екрані результату — лише час із видимою сторінкою. Якщо з'явиться картка про повний екран, натисніть «Зрозуміло».
-5. Не натискайте «Назад», не перезавантажуйте сторінку: запис буде втрачено. Час від часу тапайте по станціях і столах (так вимірюється Input).
-6. Після закінчення гра сама покаже «Результат запису».
-7. Натисніть **Export JSON** (iPhone: файл у Files → Downloads; Pixel: Downloads; якщо Chrome попередить про незахищене завантаження — залиште файл). Або **Копіювати JSON** і вставте в нотатки. Якщо копіювання не спрацювало, виділіть текст у полі нижче вручну.
-8. «Новий запис» повертає на стартовий екран із тим самим вибором.
+1. Open the `Network` address on the phone (Safari on iPhone, Chrome on Pixel). Enter the address only once; select options with the buttons.
+2. Turn the phone to landscape.
+3. On the start screen select **Рендерер**, **Розмір**, **Ліміт**, **Сцена** («Звичайна · 10» or «Стрес · 20») and **Запис**.
+4. Tap «Грати». Recording starts with the first frame. Time on the results screen counts only time while the page is visible. If the fullscreen card appears, tap «Зрозуміло».
+5. Do not tap «Назад» or reload the page: the recording will be lost. Occasionally tap stations and tables (this measures Input).
+6. When the run ends, the game shows «Результат запису» automatically.
+7. Tap **Export JSON** (iPhone: file in Files → Downloads; Pixel: Downloads; if Chrome warns about an insecure download, keep the file). Alternatively, tap **Копіювати JSON** and paste it into notes. If copying fails, select the text in the field below manually.
+8. «Новий запис» returns to the start screen with the same selections.
 
-**Спочатку зробіть «Пробу · 12 с»** на кожному телефоні й переконайтеся, що файл зберігається.
+**First run «Проба · 12 с»** on each phone and confirm that the file is saved.
 
-У JSON: `total` — увесь прогін, `minutes` — кожна хвилина, `interrupted` / `hiddenCount` / `hiddenMs` / `hiddenDraws` — чи ховали сторінку, `callbacks` — виклики rAF. Значення `tickMs`, `saveMs`, `audioActive` поки `null`: цього в грі ще немає. `inputLatency…` — лише оцінка (від дотику до наступного кадру); відчуття перевірте й самі.
+In the JSON: `total` is the entire run, `minutes` is each minute, `interrupted` / `hiddenCount` / `hiddenMs` / `hiddenDraws` describe whether the page was hidden, and `callbacks` counts rAF calls. `tickMs`, `saveMs` and `audioActive` are still `null`: these are not yet in the game. `inputLatency…` is only an estimate (touch to next frame); also judge how it feels yourself.
 
-Під час прогону кнопка «Діагностика» показує поточні лічильники. Для thermal-прогонів тримайте панель закритою.
+During a run, «Діагностика» shows current counters. Keep the panel closed during thermal runs.
 
-## 4. Протокол TR §6.3
+## 4. TR §6.3 protocol
 
-Без зарядки, без USB і DevTools. Перед кожним прогоном дайте телефону охолонути до приблизно однакового стану. Не тестуйте в холодильнику й не грійте навмисно. **Якщо є попередження ОС або тримати неприємно — негайно зупиніть.**
+No charging, USB or DevTools. Let the phone cool to approximately the same state before each run. Do not test in a refrigerator or deliberately heat it. **Stop immediately if the OS warns you or the phone is uncomfortable to hold.**
 
-1. **Контроль, 30 хв:** залиште відкритим стартовий екран (він статичний) за тієї ж яскравості. Запишіть зміну заряду й відчуття.
-2. **Профілі, по 10 хв:** усі комбінації з таблиць нижче на обох телефонах, сцена «Звичайна». Спершу чотири прогони 960×540, потім 1280×720.
-3. **Стрес, 10 хв:** сцена «Стрес · 20» для найкращого профілю.
-4. **Обраний профіль, два прогони по 30 хв на кожному телефоні (Q24).** Спершу «Звичайна · 10», потім після охолодження «Стрес · 20». У кожному прогоні на 0, 5, 10, 20 і 30 хв запишіть заряд, температуру задньої панелі в одній і тій самій точці (ІЧ-термометр, якщо є), відчуття (cool / slightly warm / warm / hot), затемнення екрана, підгальмовування, попередження ОС. Дивитися на телефон можна, ховати сторінку — ні.
+1. **Control, 30 minutes:** leave the static start screen open at the same brightness. Record battery change and how it feels.
+2. **Profiles, 10 minutes each:** run every combination in the tables below on both phones using the «Звичайна» scene. Run the four 960×540 combinations first, then 1280×720.
+3. **Stress, 10 minutes:** use «Стрес · 20» with the best profile.
+4. **Selected profile, two 30-minute runs on each phone (Q24):** first «Звичайна · 10», then «Стрес · 20» after cooling. In each run, at 0, 5, 10, 20 and 30 minutes record battery charge, back surface temperature at the same point (using an IR thermometer if available), how it feels (cool / slightly warm / warm / hot), screen dimming, stutter and OS warnings. You may look at the phone, but do not hide the page.
 
-Без приладу пишіть «температура: лише на дотик»; не вигадуйте градуси. Спірний результат повторіть двічі.
+Without an instrument, write “temperature: touch only”; do not invent degrees. Repeat a disputed result twice.
 
-**Targets (попередні):**
+**Targets (provisional):**
 
-| Ліміт | FPS середнє | p50 | p95 | Кадри >50 ms | Input p95 |
+| Cap | Average FPS | p50 | p95 | Frames >50 ms | Input p95 |
 |---|---|---|---|---|---|
 | 60 | ≥55 | ≤18 ms | ≤25 ms | <1% | ≤100 ms |
 | 30 | ≥28 | ≤35 ms | ≤42 ms | <1% | ≤100 ms |
 
-Без регулярних зависань >100 ms. За 30 хв: без попереджень і затемнення, не «hot»; з приладом Δ поверхні ≤6 °C і не вище 38 °C; заряд −5 п. п. або менше, різниця з контролем ≤3 п. п.
+No regular freezes >100 ms. Over 30 minutes: no warnings or dimming, not “hot”; with an instrument, surface Δ ≤6 °C and temperature ≤38 °C; battery drop ≤5 percentage points and difference from control ≤3 percentage points.
 
-Окремо перевірте лічильник: на Pixel із 120 Гц кадри не мають перевищувати ліміт; на iPhone за ліміту 60 переконайтеся, що FPS не просідає приблизно до 55 (TR §6.1).
+Also check the counter: frames must not exceed the cap on a 120 Hz Pixel; on iPhone with the 60 cap, make sure FPS does not drop to about 55 (TR §6.1).
 
 ### iPhone 14 Plus
 
-| Рендерер | Розмір | Ліміт | FPS | p50 | p95 | >50 ms | Input p95 | Заряд до/після | Нагрів | PASS/FAIL |
+| Renderer | Size | Cap | FPS | p50 | p95 | >50 ms | Input p95 | Battery before/after | Heat | PASS/FAIL |
 |---|---|---|---|---|---|---|---|---|---|---|
 | WebGL | 960×540 | 60 | | | | | | | | |
 | WebGL | 960×540 | 30 | | | | | | | | |
@@ -95,7 +95,7 @@
 
 ### Pixel 10 Pro
 
-| Рендерер | Розмір | Ліміт | FPS | p50 | p95 | >50 ms | Input p95 | Заряд до/після | Нагрів | PASS/FAIL |
+| Renderer | Size | Cap | FPS | p50 | p95 | >50 ms | Input p95 | Battery before/after | Heat | PASS/FAIL |
 |---|---|---|---|---|---|---|---|---|---|---|
 | WebGL | 960×540 | 60 | | | | | | | | |
 | WebGL | 960×540 | 30 | | | | | | | | |
@@ -106,155 +106,155 @@
 | Canvas | 1280×720 | 60 | | | | | | | | |
 | Canvas | 1280×720 | 30 | | | | | | | | |
 
-## 5. Прихована сторінка, 5 хв (обидва телефони)
+## 5. Hidden page, 5 minutes (both phones)
 
-1. Запис «1 хв», «Грати», зачекайте близько 20 с. У «Діагностиці» запишіть tick і draws.
-2. Згорніть браузер (на головний екран) і зачекайте 5 хв.
-3. Після повернення перевірте, що tick і фігурки стоять, а кадри не продовжують малюватися. Натисніть «Продовжити»: tick і фігурки мають рухатися далі без стрибка чи прискорення.
-4. Дочекайтеся результату й експортуйте. Очікується: «Запис перерваний», `hiddenCount` 1, `hiddenMs` близько 300000, `hiddenDraws` 0 або кілька кадрів, записано близько 60 с.
-5. Якщо сторінка перезавантажилась і запис зник — це теж результат, запишіть його.
+1. Select recording «1 хв», tap «Грати» and wait about 20 seconds. Record tick and draws in «Діагностика».
+2. Minimize the browser (to the home screen) and wait 5 minutes.
+3. On return, check that tick and figures are stationary and frames are no longer drawn. Tap «Продовжити»: tick and figures should move again without a jump or acceleration.
+4. Wait for the result and export it. Expected: «Запис перерваний», `hiddenCount` 1, `hiddenMs` about 300000, `hiddenDraws` 0 or a few frames, about 60 seconds recorded.
+5. If the page reloaded and the recording disappeared, record that result too.
 
-Ігровий час іде після 09:00; на 6000 tick сервісу починається закриття, а потім вечір. Для цього тесту починайте з нової гри, якщо дійшли до межі.
+Game time advances after 09:00; closing starts at 6000 service ticks, followed by evening. Start a new game for this test if you have reached that boundary.
 
-| Телефон | Сторінка вціліла | Tick завмер / resume | Без стрибка | hiddenMs | hiddenDraws | PASS/FAIL |
+| Phone | Page survived | Tick stopped / resumed | No jump | hiddenMs | hiddenDraws | PASS/FAIL |
 |---|---|---|---|---|---|---|
 | iPhone 14 Plus | | | | | | |
 | Pixel 10 Pro | | | | | | |
 
-## 6. 20 циклів блокування (обидва телефони)
+## 6. 20 lock cycles (both phones)
 
-1. Запис «10 хв», «Грати». Відкрийте «Діагностику», запишіть «Об'єкти / текстури», закрийте панель.
-2. 20 разів: запишіть tick, заблокуйте телефон кнопкою, зачекайте кілька секунд і розблокуйте. Tick і кадр мають стояти до натискання «Продовжити»; після нього tick має рухатися без стрибка, а тап по станції — реагувати. За потреби почніть нову гру.
-3. Знову запишіть «Об'єкти / текстури»: мають не змінитися. Дочекайтеся результату й експортуйте; `hiddenCount` очікується 20 для одного запису або загалом 20 у кількох записах; збережіть усі експорти.
+1. Select recording «10 хв» and tap «Грати». Open «Діагностика», record «Об’єкти / текстури», and close the panel.
+2. Repeat 20 times: record tick, lock the phone with its button, wait a few seconds and unlock it. Tick and frame should stay still until «Продовжити» is tapped; afterward tick should advance without a jump and a tap on a station should respond. Start a new game if necessary.
+3. Record «Об’єкти / текстури» again: they should be unchanged. Wait for and export the result; expect `hiddenCount` 20 for one recording or 20 in total across several recordings; save every export.
 
-| Телефон | Об'єкти/текстури до → після | hiddenCount | Tick / resume щоразу | Тап працює щоразу | Несподіваний звук | PASS/FAIL |
+| Phone | Objects/textures before → after | hiddenCount | Tick / resume each time | Tap works each time | Unexpected sound | PASS/FAIL |
 |---|---|---|---|---|---|---|
 | iPhone 14 Plus | | | | | | |
 | Pixel 10 Pro | | | | | | |
 
-Це перевіряє лічильники, а не пам'ять процесу; heap можна подивитися окремо через Web Inspector (Mac) чи Chrome DevTools, не під час thermal-прогону.
+This checks counters, not process memory; heap can be inspected separately using Web Inspector (Mac) or Chrome DevTools, not during a thermal run.
 
-## 7. Збереження: reload і закриття браузера (Q11/Q12, обидва телефони)
+## 7. Saving: reload and browser closure (Q11/Q12, both phones)
 
-Гра зберігає кожні 20 tick (2 с) і одразу на паузі, згортанні чи «Назад». Тому без паузи можна втратити щонайбільше близько 20 tick. Нижче окремо перевіряються ходьба, робота на стійці та нагрівання.
+The game saves every 20 ticks (2 seconds), and immediately on pause, minimizing or «Назад». Without pausing, at most about 20 ticks can be lost. Walking, counter work and heating are checked separately below.
 
-Запис — «Без запису». Tick видно в «Діагностиці». Для окремого сценарію почніть з «Нова гра»; на 6000 tick сервісу починається закриття. Між кроками не змінюйте адресу комп'ютера, режим (вкладка чи Home Screen app) і не очищайте дані браузера, інакше збереження буде іншим. На iPhone перевірте Safari й окремо Home Screen app.
+Select «Без запису». Tick is visible in «Діагностика». Start each separate scenario with «Нова гра»; closing starts at 6000 service ticks. Between steps do not change the computer's address or the mode (tab or Home Screen app), and do not clear browser data, or the save will be different. On iPhone test Safari and the Home Screen app separately.
 
-Після кожного повернення очікується: «Продовжити» на стартовому екрані (не «Грати»), далі екран «Пауза»; tick стоїть 30 с; після «Продовжити» йде далі без стрибка.
+After each return expect «Продовжити» on the start screen (not «Грати»), followed by the «Пауза» screen; tick stays still for 30 seconds; after «Продовжити» it advances without a jump.
 
-1. **Reload.** Дочекайтеся tick понад 100 і перезавантажте сторінку, запам'ятавши tick. Якщо для цього довелося вийти з повного екрана чи гра встигла стати на паузу, запишіть tick на паузі: має відновитися рівно він. Інакше — не менше ніж на 25 tick нижче побаченого (із запасом на читання).
-2. **Швидкий вихід.** «Пауза», запишіть tick, «Назад» і одразу «Продовжити», 5 разів поспіль. Щоразу tick той самий, що перед «Назад».
-3. **Закриття одразу після збереження.** «Пауза», запишіть tick, зачекайте 2 с, змахніть браузер зі списку застосунків і відкрийте знову. Має відновитися рівно цей tick.
-4. **Обрив між автозбереженнями, 3 рази.** Під час гри, без паузи, примусово перезавантажте телефон (iPhone: натиснути гучність +, гучність −, тримати бічну кнопку до логотипа; Pixel: тримати кнопку живлення до перезавантаження). Запам'ятайте останній побачений tick. Відновлений — не менше ніж на 25 tick нижче. Якщо перед вимкненням з'явилося системне меню, гра могла зберегтися на паузі: відзначте це.
+1. **Reload.** Wait until tick exceeds 100, note the tick and reload the page. If you had to leave fullscreen or the game paused, record the paused tick: exactly that tick must be restored. Otherwise the restored tick must be no more than 25 ticks below the observed value (allowing for reading time).
+2. **Quick exit.** Tap «Пауза», record tick, then tap «Назад» and immediately «Продовжити», five times in a row. Each time tick is the same as before «Назад».
+3. **Close immediately after saving.** Tap «Пауза», record tick, wait 2 seconds, swipe the browser away from the app list and reopen it. Exactly that tick should be restored.
+4. **Interruption between autosaves, three times.** While playing, without pausing, force-restart the phone (iPhone: press volume up, volume down, then hold the side button until the logo; Pixel: hold the power button until restart). Note the last tick seen. The restored tick must be no more than 25 ticks below it. If a system menu appeared before shutdown, the game may have saved on pause: note this.
 
-Будь-який екран помилки збереження або «Грати» замість «Продовжити» — FAIL.
+Any save error screen or «Грати» instead of «Продовжити» is FAIL.
 
-### Додаткові дії та відновлення
+### Additional actions and restoration
 
-Для кожного рядка починайте з «Нова гра», потім виконайте вказану дію. Лев працює лише на кухні, Міра — лише в залі. Кухня працює лише під замовлення: зачекайте на першого гостя (близько 09:01), виберіть Міру, торкніться столика гостя, поки він замовляє, і дивіться на квиток. Для роботи на кухні виберіть Лева. Тост спершу збирається на стійці; чай і яєчня одразу ставляться на плиту. Щоб отримати ручну роботу на стійці з будь-якою стравою, приготуйте її, зніміть із плити й торкніться стійки. Практичного нарізання немає: дошка лише відповідає «Нічого нарізати». Перезавантаження робіть системною командою Reload браузера. Після reload натисніть «Продовжити» на стартовому екрані, потім «Продовжити» на паузі. Tick має стояти до resume; дія має зберегтися або жодного зайвого прогресу не мати.
+For each row start with «Нова гра», then perform the specified action. Lev works only in the kitchen, Mira only in the hall. The kitchen works only for an order: wait for the first guest (around 09:01), select Mira, tap the guest's table while they are ordering and watch the ticket. Select Lev for kitchen work. Toast is assembled at the counter first; tea and eggs go straight to the stove. To get manual counter work with any dish, cook it, remove it from the stove and tap the counter. There is no actual chopping: the board only responds «Нічого нарізати». Use the browser's system Reload command. After reload tap «Продовжити» on the start screen, then «Продовжити» on pause. Tick must stay still until resume; the action must be preserved or have no extra progress.
 
-1. **Reload mid-walk:** торкніться портрета героя, потім станції в його поточній зоні, яка не є його позицією. Коли на портреті з'явиться «У дорозі», reload до прибуття.
-2. **Reload mid-work:** почніть роботу на стійці, зробіть один swipe на «Торкайся, щоб збирати», reload під час «Збирає».
-3. **Reload mid-heating:** торкніться stove, дочекайтеся повідомлення «… на плиті» і reload до готовності.
-4. **System-edge swipe:** під час ручної роботи на стійці почніть swipe на pad і перервіть його системним жестом від краю екрана. Сторінка не має піти назад, а незавершений жест не додає прогресу; після цього pad знову працює.
-5. **Two fingers:** під час ручної роботи на стійці торкніться pad першим пальцем, потім другим; відпустіть обидва. Один жест не має додати зайвого прогресу чи порції, pad лишається придатним.
-6. **Portrait switch during work:** під час ручної роботи на стійці торкніться портрета другого героя, потім поверніться до першого. Прогрес зберігається, незавершений swipe не зараховується, ручний pad доступний після повернення.
+1. **Reload mid-walk:** tap a hero portrait, then a station in that hero's current zone away from their position. When «У дорозі» appears on the portrait, reload before arrival.
+2. **Reload mid-work:** start counter work, make one swipe on «Торкайся, щоб збирати», and reload during «Збирає».
+3. **Reload mid-heating:** tap the stove, wait for «… на плиті» and reload before it is ready.
+4. **System-edge swipe:** during manual counter work, start a swipe on the pad and interrupt it with a system gesture from the screen edge. The page must not go back and the unfinished gesture must add no progress; the pad must work again afterward.
+5. **Two fingers:** during manual counter work, touch the pad with one finger, then another; release both. One gesture must not add extra progress or a portion, and the pad remains usable.
+6. **Portrait switch during work:** during manual counter work, tap the other hero's portrait, then return to the first. Progress is preserved, an unfinished swipe is not counted, and the manual pad is available on return.
 
-| Телефон / режим | Mid-walk reload | Mid-work reload | Mid-heating reload | System-edge swipe | Two fingers | Portrait switch | PASS/FAIL |
+| Phone / mode | Mid-walk reload | Mid-work reload | Mid-heating reload | System-edge swipe | Two fingers | Portrait switch | PASS/FAIL |
 |---|---|---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | | | |
 | Pixel 10 Pro, Chrome | | | | | | | |
 
-| Телефон і режим | 1. Tick до/після | 2. Tick ×5 | 3. Tick до/після | 4. Tick до/після ×3 | Без стрибка | PASS/FAIL |
+| Phone / mode | 1. Tick before/after | 2. Tick ×5 | 3. Tick before/after | 4. Tick before/after ×3 | No jump | PASS/FAIL |
 |---|---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | | |
 | Pixel 10 Pro, Chrome | | | | | | |
 
-### Кухня: тост і посуд (Q05/Q07/Q10)
+### Kitchen: toast and dishes (Q05/Q07/Q10)
 
-На кожному телефоні почніть нову гру й Героєм 2 прийміть замовлення на тост. Героєм 1 на стійці зробіть приблизно половину роботи вручну, натисніть «Хай робить сам» і дочекайтеся завершення. Приготуйте тост на плиті, викладіть на тарілку, покладіть на видачу. Героєм 2 заберіть з видачі, подайте й прийміть оплату. Перевірте суму каси та що порція зібрана лише раз. Дочекайтеся повернення посуду або Героєм 2 приберіть брудний столик; Героєм 1 торкніться мийки та вимийте тарілку, потім Героєм 2 приберіть інший брудний столик. Перевірте лічильники чистого й брудного посуду та що за прибраний столик може сісти гість. Якщо гість не залишив посуд на столі, повторіть із наступним гостем.
+On each phone start a new game and use Hero 2 to take a toast order. With Hero 1, do about half the counter work manually, tap «Хай робить сам» and wait for completion. Cook the toast on the stove, plate it and put it on the serving counter. With Hero 2, collect it, serve it and take payment. Check the cash total and that the portion was assembled only once. Wait for the dishes to return or use Hero 2 to clear a dirty table; use Hero 1 to tap the sink and wash the plate, then Hero 2 to clear another dirty table. Check the clean and dirty dish counters and that a guest can sit at the cleared table. If the guest did not leave dishes on the table, repeat with the next guest.
 
-| Телефон / режим | Половина вручну / решта самостійно | Оплата | Миття / прибирання | PASS/FAIL |
+| Phone / mode | Half manual / rest automatic | Payment | Washing / clearing | PASS/FAIL |
 |---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | |
 | iPhone 14 Plus, Home Screen | | | | |
 | Pixel 10 Pro, Chrome | | | | |
 
-### Повний день і зміна екранів (Q01/Q15/Q16/Q27)
+### Full day and screen transitions (Q01/Q15/Q16/Q27)
 
-На кожному телефоні почніть нову гру без запису й грайте без раннього відкриття. Засічіть активний час: ранок і сервіс разом тривають 660 с, після чого закриття триває до 60 с, поки йдуть останні гості. Під час системних перерв час на паузі не зараховуйте. Запишіть час, кількість обслужених і касу.
+On each phone start a new game without recording and play without opening early. Time active play: morning and service together last 660 seconds, followed by up to 60 seconds of closing while the last guests leave. Exclude pause time during system interruptions. Record time, number served and cash.
 
-У вечірньому звіті звірте виручку, витрати, результат і касу; перезавантажте сторінку, відновіть гру і перевірте той самий звіт та суму. Двічі швидко торкніться «До ночі». Перезавантажте вночі, відновіть гру і двічі швидко торкніться «Перейти до ранку»: має настати лише День 2, без повторного списання. На обох стратегічних екранах перевірте в «Діагностиці», що tick і draws стоять; наступного ранку вони знову рухаються без стрибка. Запишіть результат; окремо повторіть на iPhone з Home Screen.
+In the evening report check revenue, expenses, result and cash; reload, restore the game and check the same report and amount. Quickly tap «До ночі» twice. Reload at night, restore the game and quickly tap «Перейти до ранку» twice: only Day 2 should begin, without a repeated charge. On both strategy screens check in «Діагностика» that tick and draws are stationary; next morning they move again without a jump. Record the result; repeat separately on iPhone from Home Screen.
 
-| Телефон / режим | Активний час до закриття / вечора | Звіт і reload | Подвійні тапи / День 2 | Tick і draws | PASS/FAIL |
+| Phone / mode | Active time to closing / evening | Report and reload | Double taps / Day 2 | Tick and draws | PASS/FAIL |
 |---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | |
 | Pixel 10 Pro, Chrome | | | | | |
 
-### Ніч, закупівля та дошка меню (Q08/Q19)
+### Night, shopping and menu board (Q08/Q19)
 
-На кожному телефоні почніть нову гру, зіграйте День 1 і натисніть «До ночі» (на iPhone окремо повторіть із Home Screen).
+On each phone start a new game, play Day 1 and tap «До ночі» (on iPhone repeat separately from Home Screen).
 
-1. **Звіт.** Звірте виручку, витрати й касу; прокрутіть звіт пальцем.
-2. **Магазин.** Купіть «Дошка»: кнопка стає «Куплено», каса меншає на 250 ₴ один раз, також після швидкого подвійного тапу.
-3. **Запаси.** Прокрутіть список до кінця, додайте «+» і приберіть «−». «Назад» не має накривати жодної кнопки. Купіть мало: щоб принаймні одна страва скінчилася на Дні 2 (залишок із Дня 1 теж враховується). Reload: каса, запаси й «Куплено» збережені.
-4. **Меню.** Приберіть і поверніть страву.
-5. **День 2.** «Перейти до ранку», «Відкрити», обслужіть гостей обома героями, доки якась страва не скінчиться. Виберіть другого героя й торкніться входу: донька пише дошку, скінчені страви закреслені. Перевірте, що дошку видно й вона не ховає гостей за столиками та в черзі, також у «Огляді». Reload: дошка та сама.
-6. **Наступний гість** замовляє тільки з того, що лишилося. Коли не лишилося нічого й дошку переписано, гість іде з повідомленням «Гість прочитав дошку · доступних страв немає», а у звіті є рядок «Пішли після дошки меню».
+1. **Report.** Check revenue, expenses and cash; scroll the report with a finger.
+2. **Shop.** Buy «Дошка»: the button changes to «Куплено» and cash drops by 250 ₴ once, including after a quick double tap.
+3. **Stock.** Scroll to the end of the list, add with «+» and remove with «−». «Назад» must not cover any button. Buy little enough for at least one dish to run out on Day 2 (remaining stock from Day 1 also counts). Reload: cash, stock and «Куплено» are preserved.
+4. **Menu.** Remove and restore a dish.
+5. **Day 2.** Tap «Перейти до ранку», «Відкрити», and serve guests with both heroes until a dish runs out. Select the second hero and tap the entrance: the daughter writes the board, with unavailable dishes crossed out. Check that the board is visible and does not hide guests at tables or in the queue, including in «Огляд». Reload: the board is unchanged.
+6. **Next guest** orders only what remains. When nothing remains and the board has been rewritten, the guest leaves with «Гість прочитав дошку · доступних страв немає», and the report includes «Пішли після дошки меню».
 
-| Телефон / режим | Звіт | Покупки та reload | «Назад» і тапи | Дошка та reload | Гість і причина | PASS/FAIL |
+| Phone / mode | Report | Purchases and reload | Back and taps | Board and reload | Guest and reason | PASS/FAIL |
 |---|---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | | |
 | Pixel 10 Pro, Chrome | | | | | | |
 
-### Перші дві хвилини (T19, Q25)
+### First two minutes (T19, Q25)
 
-На кожному телефоні почніть «Нова гра» й робіть лише те, що каже картка підказки; засічіть час від «Відкрити» до оплати першого гостя (ціль — до 90 с).
+On each phone start «Нова гра» and do only what the hint card says; time from «Відкрити» to the first guest's payment (target: under 90 seconds).
 
-1. **Ранок.** Прогорніть комікс. Чи зрозуміло, хто за що відповідає і на що підуть 900 ₴? Після останнього кадру перевірте, чи видно «Відкрити».
-2. **Перший гість.** Картка веде по героях і станціях до оплати; обведену станцію легко знайти. На стійці та мийці спробуйте і тапи по панелі, і «Хай робить сам». Після оплати є друга коротка розмова.
-3. **Вечір і ніч.** Дочекайтеся кінця дня: Пропустіть вечірній комікс і перечитайте його на паузі. «До ночі»: картка веде у «Магазин», обведені вкладка, потім кнопка купівлі. Купіть запропоноване.
-4. **Reload.** Перезавантажте після оплати, у звіті та вночі: жоден переглянутий комікс чи побачена розмова не повторюється. Наступного ранку є нова коротка розмова.
+1. **Morning.** Read through the comic. Is it clear who does what and what the 900 ₴ will be used for? After the last panel, check whether «Відкрити» is visible.
+2. **First guest.** The card guides you through heroes and stations to payment; the outlined station is easy to find. At the counter and sink try both tapping the panel and «Хай робить сам». A second short conversation follows payment.
+3. **Evening and night.** Wait for the day to end: skip the evening comic and reread it on pause. Tap «До ночі»: the card leads to «Магазин», outlining the tab and then the purchase button. Buy the suggested item.
+4. **Reload.** Reload after payment, in the report and at night: no comic or conversation already seen repeats. There is a new short conversation the next morning.
 
-| Телефон / режим | Час до оплати | Без сторонньої допомоги | Репліки читабельні, не заважають | Нічна покупка | PASS/FAIL |
+| Phone / mode | Time to payment | Without outside help | Dialogue readable and unobtrusive | Night purchase | PASS/FAIL |
 |---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | |
 | Pixel 10 Pro, Chrome | | | | | |
 
-### Карта навичок і два дні з книгою (T20, Q17/Q28)
+### Skill map and two days with the book (T20, Q17/Q28)
 
-На кожному телефоні почніть нову гру; на iPhone повторіть із Home Screen. Обслужіть і розрахуйте гостя в День 1, перевірте звіт і купіть предмет або продукти вночі. Відкрийте «Книга»: вона пояснює, що потрібні «Цікаві спостереження». У «Навички» знайдіть «Не перша моя сковорідка», прочитайте причину блокування; перетягніть карту пальцем, збільште й зменште її, перевірте розмір вузлів і прокручування тексту. Вивчіть «Цікаві спостереження» та перевірте, що перехід до ранку доступний на всіх вкладках.
+On each phone start a new game; repeat on iPhone from Home Screen. Serve and take payment from a guest on Day 1, check the report and buy an item or food at night. Open «Книга»: it explains that «Цікаві спостереження» is required. In «Навички» find «Не перша моя сковорідка» and read why it is locked; drag the map with a finger, zoom in and out, and check node size and text scrolling. Learn «Цікаві спостереження» and check that the transition to morning is available on every tab.
 
-Почніть День 2, обслужіть гостя обома героями й простежте за коротким повідомленням про нове спостереження. Наступної ночі відкрийте «Книга»: перевірте репліку, кількість відвідувань, факт, день і кількість спостережень та невідомі факти. Перезавантажте й перевірте той самий запис. Зазначте, чи хочеться зіграти ще один день.
+Start Day 2, serve a guest with both heroes and watch for the short message about a new observation. The next night open «Книга»: check the line, visit count, fact, day, observation count and unknown facts. Reload and check the same entry. Note whether you want to play another day.
 
-| Телефон / режим | Карта, текст і кнопки | Два дні та факт | Reload | Враження | PASS/FAIL |
+| Phone / mode | Map, text and buttons | Two days and fact | Reload | Impression | PASS/FAIL |
 |---|---|---|---|---|---|
 | iPhone 14 Plus, Safari | | | | | |
 | iPhone 14 Plus, Home Screen | | | | | |
 | Pixel 10 Pro, Chrome | | | | | |
 
-### Безпечне оновлення (T21, Q23)
+### Safe update (T21, Q23)
 
-Потрібні HTTPS-хостинг і дві збірки: попередня та нова. На обох телефонах (на iPhone також з іконки на Home Screen):
+HTTPS hosting and two builds are required: an old one and a new one. On both phones (also from the Home Screen icon on iPhone):
 
-1. Відкрити попередню версію, дочекатися «Офлайн готово», почати день.
-2. Поки день триває, розмістити нову збірку на тому самому origin. Гра не має перезавантажитися чи щось запропонувати.
-3. Дограти до вечора: під заголовком звіту з’являється «Оновити гру» (нова версія спершу завантажується, тож це може тривати кілька секунд). Натиснути й перевірити: гра перезавантажилася, «Продовжити» веде в той самий вечір з тією самою касою, пропозиція зникла.
-4. Для наступних збірок повторити вночі (кнопка біля «Перейти до ранку», не заважає їй) і на титульному екрані після перезавантаження.
-5. Перед оновленням відкрити стару версію в другій вкладці; оновити першу; у другій натиснути «Продовжити» чи «Грати»: кухня має відкритися.
-6. Розмістити ще одну збірку, відкрити гру й увімкнути авіарежим посеред завантаження (або одразу після відкриття вечірнього звіту). Закрити гру, відкрити знову в авіарежимі: стара версія працює, збереження на місці. Увімкнути мережу: пропозиція з’являється на вечірньому чи титульному екрані.
-7. У авіарежимі перевірити оновлену версію: перезавантаження, «Продовжити», нова гра.
+1. Open the old version, wait for «Офлайн готово» and start a day.
+2. While the day is in progress, place the new build on the same origin. The game must not reload or offer anything.
+3. Play through to evening: «Оновити гру» appears beneath the report heading (the new version downloads first, so this may take a few seconds). Tap it and check that the game reloads, «Продовжити» leads to the same evening with the same cash, and the prompt disappears.
+4. For subsequent builds repeat at night (the button is near «Перейти до ранку» and does not obstruct it) and on the title screen after reloading.
+5. Before updating, open the old version in a second tab; update the first; in the second tap «Продовжити» or «Грати»: the kitchen should open.
+6. Place another build, open the game and turn on airplane mode during loading (or immediately after opening the evening report). Close and reopen the game in airplane mode: the old version works and the save remains. Turn the network on: the prompt appears on the evening or title screen.
+7. In airplane mode check the updated version: reload, «Продовжити», new game.
 
-Записати моделі, версії ОС і браузерів та результат. Фізичні перевірки ще не виконані.
+Record models, OS and browser versions, and results. Physical checks have not yet been performed.
 
-## 8. Шаблон evidence
+## 8. Evidence template
 
-Копія на кожен важливий прогін. JSON і фото зберігайте в `docs/evidence/`.
+Use a copy for each important run. Save JSON and photos in `docs/evidence/`.
 
 ```text
 Build/commit:             Device/OS/browser:
@@ -269,8 +269,8 @@ Lifecycle checks:         Evidence path (JSON/trace/photos):
 Result PASS/FAIL/BLOCKED:  Changes / retest required:
 ```
 
-## Рішення
+## Decision
 
-- Рендерер (WebGL / Canvas):
-- Ліміт і розмір за замовчуванням:
-- Дата й commit:
+- Renderer (WebGL / Canvas):
+- Default cap and size:
+- Date and commit:
