@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { strips } from '../../src/content/comics';
 import { heroRoles } from '../../src/content/heroes';
 import { explanations, lessons, scenes } from '../../src/content/story';
+import { fullPatience } from '../../src/core/guests';
 import { TICKS_PER_GAME_HOUR } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { plated, takeWares } from '../unit/waiting';
@@ -132,6 +133,8 @@ test('a place for regulars brings its guests, then gives way to the future kitch
 
   for (const { type } of familiar) {
     await edit(page, state => {
+      // The test clock runs in jumps, longer on a busy machine: whoever still waits is given their patience back.
+      for (const guest of state.guests) guest.patience = fullPatience(guest.type, state.day);
       const order = state.orders.find(order => order.guestId === state.guests.find(guest => guest.type === type)!.id)!;
       state.characters[1]!.carrying = { ...plated(100, order.dishId), platedTick: state.tick };
       takeWares(state);

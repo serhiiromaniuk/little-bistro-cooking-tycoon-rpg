@@ -181,6 +181,20 @@ for (const side of ['left', 'right'] as const) {
     await continueSeeded(page, busyKitchen(), side);
     const tickets = page.locator('.ticket');
     await expect(tickets).toHaveCount(2);
+    // The table, the whole dish and the next step can be read, at the longest of them too.
+    await expect(tickets.first()).toContainText(/Стіл \d · /);
+    expect(await tickets.evaluateAll(all => {
+      const cut = () => all.flatMap(row => [...row.querySelectorAll('.ticket-text, .ticket-text span, .ticket-text strong')]
+        .filter(el => { const a = el.getBoundingClientRect(), b = row.getBoundingClientRect(); return a.right > b.right || a.bottom > b.bottom || (el.clientWidth && el.scrollWidth > el.clientWidth); })
+        .map(el => el.textContent));
+      const [name, next] = [all[0]!.querySelector('.ticket-text span')!, all[0]!.querySelector('strong')!];
+      const before = [name.textContent, next.textContent];
+      name.textContent = 'Стіл 6 · Бабусина затишна мрія';
+      next.textContent = 'Поставити на плиту';
+      const found = cut();
+      [name.textContent, next.textContent] = before;
+      return found;
+    })).toEqual([]);
     await expect(page.locator('.hud-info')).toContainText('Видача 1/3');
     await expect(page.locator('.hud-info')).toContainText('Каса: 900 ₴');
 

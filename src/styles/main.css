@@ -76,14 +76,13 @@ button:disabled { opacity: .6; cursor: default; }
 .side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 4rem); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem); }
 /* About two and a quarter rows: the edge of a third shows that the list scrolls. */
 .tickets { flex: 0 1 auto; width: 100%; min-height: 3rem; max-height: 7.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
-.ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
+.ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
 .ticket:last-child { margin-bottom: 0; }
-.ticket-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ticket-text { min-width: 0; overflow-wrap: anywhere; }
 .ticket-text span { display: block; }
 .ticket-text strong { color: #ffe28b; }
-.ticket-text .ticket-swap { white-space: normal; color: #ffb4a8; }
-.ticket:has(.ticket-swap) { height: auto; min-height: 3rem; }
-.hud .ticket button { flex: none; min-width: 4.75rem; padding: .2rem .4rem; font-size: .75rem; }
+.ticket-text .ticket-swap { color: #ffb4a8; }
+.hud .ticket button { flex: none; min-width: 4rem; padding: .2rem; font-size: .7rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */
 .side-column:has(.ticket-warn) { width: 17.5rem; }
@@ -197,7 +196,7 @@ p.prep-count { justify-content: center; }
 .run-interrupted { font-weight: 700; color: #9c2a12; }
 .run-result textarea { width: 100%; font: .75rem ui-monospace, monospace; }
 
-.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .65rem; background: transparent; border: 0; padding: .15rem; }
+.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .7rem; line-height: 1.2; background: transparent; border: 0; padding: .15rem; }
 
 /* The evening and the night cover the room and its HUD, under the pause and «Назад». */
 .strategy-screen { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; background: #172126; color: #fffaf0; padding: calc(var(--safe-top) + .75rem) calc(var(--safe-right) + 1rem) calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem); }

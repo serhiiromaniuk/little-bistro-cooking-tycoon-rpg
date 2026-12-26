@@ -182,7 +182,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await hero(page, 2);
   await tap(page, 'table-1');
   await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
-  await expect(ticket(page)).toContainText('31 ₴');
+  await expect(ticket(page)).toHaveAttribute('aria-label', /31 ₴/);
   await page.screenshot({ path: test.info().outputPath('board.png') });
   await serveAndCharge(page, 'tea');
   await expect(page.locator('.hud-info')).toContainText('Каса: 697 ₴');

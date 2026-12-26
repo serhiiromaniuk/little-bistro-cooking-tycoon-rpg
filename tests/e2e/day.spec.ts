@@ -114,6 +114,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   await page.reload();
   await resumeSaved(page);
   await expect(page.getByRole('heading', { name: 'Ніч · День 1' })).toBeVisible();
+  // The second tap lands on «Відкрити», which comes up in the same place, and must not open the day.
   await doubleTap(page, 'Перейти до ранку');
   await expect(page.getByText(/День 2 · 08:30/)).toBeVisible();
   await expect(page.getByText('Рейтинг: 3,7 ★')).toBeVisible();

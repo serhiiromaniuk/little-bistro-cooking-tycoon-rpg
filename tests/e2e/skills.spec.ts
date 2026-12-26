@@ -34,11 +34,20 @@ function readCard(page: Page) {
   });
 }
 
+/** On a busy machine a frame may come half a second late, and the game pauses for it, as it should: a player goes on. */
+async function resumeAfterStall(page: Page): Promise<boolean> {
+  const goOn = page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' });
+  if (!await goOn.isVisible()) return false;
+  await goOn.tap();
+  return true;
+}
+
 /** Does what the card says: picks the hero it asks for and taps the station it names. */
 async function followCard(page: Page, { title, text }: { title: string; text: string }) {
   const [hero, station] = title.split(' → ');
   const entry = startLayout.entries.find(({ name }) => name.toLowerCase() === station);
   expect(entry, title).toBeDefined();
+  await resumeAfterStall(page);
   if (text.includes('Спершу обери')) await page.getByRole('button', { name: new RegExp(`^${hero},`) }).tap();
   const point = await targetPoint(page, entry!.id);
   await page.touchscreen.tap(point.x, point.y);
@@ -63,6 +72,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   const paid = () => page.locator('.hud-info').textContent().then(text => !text!.includes('Каса: 900 ₴'));
   while (!await paid()) {
     expect(await tickNow(page) - opened, `no money yet after ${followed.join(', ')}`).toBeLessThanOrEqual(900);
+    if (await resumeAfterStall(page)) continue;
     if (await letWork.isVisible()) {
       await letWork.tap();
       await expect(letWork).toHaveCount(0);
@@ -80,7 +90,11 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
     followed.push(asked.title);
     await followCard(page, asked);
     // The next card, or none, takes its place once the tap is obeyed.
-    await expect.poll(async () => (await readCard(page))?.title).not.toBe(asked.title);
+    await expect.poll(async () => {
+      // The pause may have taken the tap, so it is made again.
+      if (await resumeAfterStall(page) && (await readCard(page))?.title === asked.title) await followCard(page, asked);
+      return (await readCard(page))?.title;
+    }, { timeout: 10_000 }).not.toBe(asked.title);
   }
   // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
   expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);

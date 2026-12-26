@@ -10,7 +10,7 @@ const stateNames: Record<TicketState, string> = {
 /** An order can be refused until its dish is served. */
 const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'prepared', 'cooking', 'ready', 'pass']);
 
-/** One row per order, in cooking priority. «Відмовити» asks once more before the guest is sent away. */
+/** One row per order, in cooking priority: the table, the whole dish and the next step; the price is only read out. «Відмовити» asks once more before the guest is sent away. */
 export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: readonly Ticket[]; refuse: (orderId: string) => void; prioritize: (orderId: string) => void; warn: (orderId: string) => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const dishOf = useDishOf();
@@ -27,7 +27,7 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
       {canRefuse && confirming === id
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
         ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
-        : <><button type="button" className="ticket-text" onClick={() => prioritize(id)} aria-label={`${label}. ${next}. На початок черги`}>{dish} · {where}<span><strong>{next}</strong>{warned}</span>{swap && <span className="ticket-swap">{swap}</span>}</button>{
+        : <><button type="button" className="ticket-text" onClick={() => prioritize(id)} aria-label={`${label}. ${next}. На початок черги`}><span>{tableId ? `Стіл ${tableId.split('-')[1]} · ${dish}` : dish}</span><span><strong>{next}</strong>{warned}</span>{swap && <span className="ticket-swap">{swap}</span>}</button>{
           // Stays in its place, disabled, while Міра is on the way.
           (warning === 'offer' || warning === 'going') && <button type="button" className="ticket-warn" disabled={warning === 'going'} onClick={() => warn(id)}>{warning === 'going' ? 'Міра йде' : 'Попередити'}</button>}{canRefuse && <button type="button" onClick={() => setConfirming(id)}>Відмовити</button>}</>}
     </li>;

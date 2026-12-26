@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { agree } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
@@ -33,6 +33,17 @@ const strengthText = ({ left, resting }: CookState) => {
   return { short: `⏳ ${time}`, full: left ? `сил лишилося на ${time}` : 'відпрацював своє' };
 };
 
+/** The morning brings it up under the finger that tapped «Перейти до ранку», so a double tap must not open the day. */
+const OPEN_AFTER_MS = 500;
+function OpenButton({ open, paused }: { open: () => void; paused: boolean }) {
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setFresh(false), OPEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return <button className="open-bistro" type="button" onClick={open} disabled={paused || fresh}>Відкрити</button>;
+}
+
 export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
   const dishOf = useDishOf();
   const time = gameClock.minute ?? 0;
@@ -45,7 +56,7 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
   const repairOpen = repair !== null && repairDay === gameClock.day && !paused;
   const info = <>День {gameClock.day}{gameClock.minute !== null && ` · ${clock}`}{shift && ' ▾'}{kitchen.pass.length > 0 && ` · Видача ${kitchen.pass.length}/${PASS_PLACES}`}<br />Каса: {String(cash / 100).replace('.', ',')} ₴ · Рейтинг: {starsText(reputation)}</>;
   return <div className="hud" aria-label="Ігрова панель">
-    <div className="hud-top">{shift ? <button type="button" className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={() => { setRepairDay(null); setShiftDay(shiftOpen ? null : gameClock.day); }}>{info}</button> : <div className="hud-info">{info}</div>}<div>{repair && <button type="button" className="repair-button" aria-expanded={repairOpen} disabled={paused} onClick={() => { setShiftDay(null); setRepairDay(repairOpen ? null : gameClock.day); }}>⚠ Ремонт</button>}{gameClock.phase === 'morning' && <button className="open-bistro" type="button" onClick={openBistro} disabled={paused}>Відкрити</button>}<button type="button" onClick={pause}>Пауза</button></div></div>
+    <div className="hud-top">{shift ? <button type="button" className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={() => { setRepairDay(null); setShiftDay(shiftOpen ? null : gameClock.day); }}>{info}</button> : <div className="hud-info">{info}</div>}<div>{repair && <button type="button" className="repair-button" aria-expanded={repairOpen} disabled={paused} onClick={() => { setShiftDay(null); setRepairDay(repairOpen ? null : gameClock.day); }}>⚠ Ремонт</button>}{gameClock.phase === 'morning' && <OpenButton open={openBistro} paused={paused} />}<button type="button" onClick={pause}>Пауза</button></div></div>
     <div className="hud-bottom">{(['hero-1', 'hero-2'] as const).map((id, index) => {
       const hero = heroRoles[id];
       const ready = agree(hero, 'готова', 'готовий');
