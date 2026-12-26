@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
     test: {
       projects: [
         // Playwright owns tests/e2e.
-        { extends: true, test: { name: 'unit', exclude: [...configDefaults.exclude, 'tests/e2e/**', stress], maxWorkers: 4, sequence: { groupOrder: 0 } } },
+        { extends: true, test: { name: 'unit', exclude: [...configDefaults.exclude, '.claude/**', 'tests/e2e/**', stress], maxWorkers: 4, sequence: { groupOrder: 0 } } },
         // Its wall-clock check must not compete with other test workers, so it runs after them.
         { extends: true, test: { name: 'stress', include: [stress], maxWorkers: 1, sequence: { groupOrder: 1 } } },
       ],
