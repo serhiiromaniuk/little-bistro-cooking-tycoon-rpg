@@ -42,6 +42,21 @@ test('tells the money as the game counts it', () => {
   expect(words('first-helper')).toContain(money(findWorker('helper-1')!.wageMinor));
 });
 
+test('weighs a bigger team against a family recipe between the tally and tea', () => {
+  const week = findStrip('first-week')!.panels;
+  expect(week).toHaveLength(3);
+  expect(week[0]!.text).toMatch(/^Тиждень!/);
+  expect(week[2]!.text).toContain('чай');
+  const { text, picture } = week[1]!;
+  for (const words of ['команда', 'рецепт', '«Навичках»']) expect(text).toContain(words);
+  // The clue to each way: learn the skill, then the night tab it opens.
+  for (const words of ['Персонал', 'Лабораторія']) {
+    expect(text).toContain(`«${words}»`);
+    expect(picture).toContain(`>${words}</text>`);
+  }
+  expect(picture.match(/>Навички →</g)).toHaveLength(2);
+});
+
 test('opens on the first panel with a way on and a way out', () => {
   const [intro] = strips;
   const html = renderToStaticMarkup(createElement(Comic, { strip: intro!, close: () => {} }));
