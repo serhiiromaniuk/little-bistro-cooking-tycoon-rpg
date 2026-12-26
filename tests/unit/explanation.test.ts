@@ -53,7 +53,7 @@ it('explains each purchased machine once, after move hints and with hints enable
   }
 });
 
-it('offers the queued job when Міра is busy, the warning when offered, and the hired helper', () => {
+it('offers the queued job when Mira is busy, the warning when offered, and the hired helper', () => {
   const state = createGameState(1);
   const pause = createPauseController();
   state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating', 'passive-work'];

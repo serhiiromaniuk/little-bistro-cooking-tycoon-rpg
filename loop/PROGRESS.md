@@ -67,13 +67,13 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Translate docs/Little_Bistro_Roadmap.md.
   - [x] [worker] (free) Translate docs/Device_Testing.md.
   - [x] [worker] (free) Translate README.md and docs/Phone_Checks.md.
-  - [ ] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings. Done when `git grep -P '[\x{0400}-\x{04FF}]'` shows only game texts, test assertions on them and quoted game strings, and `npm run check` passes.
+  - [x] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings.
 
 ## Owner decisions
 
 Planners keep this section and apply it to every slice they write.
 
-- 2026-12-25: one hero must not be able to do everything; the split between Лев (kitchen) and Міра (hall) is the point of the game. GDD §2 LOCK. New content, skills, items and staff keep both heroes needed.
+- 2026-12-25: one hero must not be able to do everything; the split between Lev (kitchen) and Mira (hall) is the point of the game. GDD §2 LOCK. New content, skills, items and staff keep both heroes needed.
 - 2026-12-25: everything the player sees is in Ukrainian, with no English names or IDs.
 - 2026-12-25: the game is still very raw. Go for playable depth and content first; the owner will discuss the interface and looks later, so do not spend slices on polishing them before T28.
 - 2026-12-25: no support for old saves before 0.1 is released (TR §4.2). A change of the saved state only raises `SCHEMA_VERSION`.
@@ -95,6 +95,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T38: only the sweep slice is left (comments, test names, loop/, package and config text, references to translated headings).
-- README.md and Phone_Checks.md are English; Cyrillic there is only quoted game strings.
+- T38 slices are complete; the parent ticket awaits planner review.
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner; WebGL remains provisional.

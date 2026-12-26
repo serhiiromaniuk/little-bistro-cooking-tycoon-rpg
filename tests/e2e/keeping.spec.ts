@@ -1,5 +1,5 @@
 // The hidden skills on a small phone: F08 and D09 come onto the map when their events have happened,
-// and F08 puts a later date on what Лев cuts (TR §3.3 «T29 keeping»).
+// and F08 puts a later date on what Lev cuts (TR §3.3 «T29 keeping»).
 import type { Page } from '@playwright/test';
 import { expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { findSkill } from '../../src/content/skills';
@@ -63,7 +63,7 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
   await expect(node(page, 'J03')).toBeVisible();
   await expect(node(page, 'J04')).toBeVisible();
   await expect(node(page, 'J05')).toBeVisible();
-  // F07 → F08, Міра → D09 → D10, then two prerequisites for each of the three choices.
+  // F07 → F08, Mira → D09 → D10, then two prerequisites for each of the three choices.
   await expect(links).toHaveCount(before + 3 + 3 * 2);
   await node(page, 'D09').tap();
   await expect(page.locator('.skill-details')).toContainText('Доробки плит');

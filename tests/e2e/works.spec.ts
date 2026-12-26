@@ -127,7 +127,7 @@ test('the works are bought at night, finish after five days and a new table serv
   await tapTarget(page, 'table-3');
   await expect.poll(async () => (await saved(page)).guests.find(guest => guest.tableId === 'table-3')?.phase).toBe('waiting-food');
 
-  // The tea is made in the core; Міра carries it from the pass in the browser.
+  // The tea is made in the core; Mira carries it from the pass in the browser.
   state = await saved(page);
   const hero = () => state.characters[0]!;
   const arrived = () => !hero().walk && !hero().task;

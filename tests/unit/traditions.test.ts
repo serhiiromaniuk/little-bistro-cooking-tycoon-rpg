@@ -10,7 +10,7 @@ import { awaitEggs, plated, takeWares } from './waiting';
 const branch = ['F01', 'F03', 'F04', 'D01', 'D02', 'D06', 'D08'];
 const pause = createPauseController();
 
-describe('Сімейні традиції', () => {
+describe('Family traditions', () => {
   it('requires both deep branches, charges both heroes, survives a save and can be refunded', () => {
     expect(findSkill('J03')).toMatchObject({ owner: 'joint', prerequisites: ['F04', 'D08'], large: true });
     const state = createGameState(1);
@@ -36,7 +36,7 @@ describe('Сімейні традиції', () => {
     expect(dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId: 'J03' }).accepted).toBe(true);
   });
 
-  it('brings a tip for Лев’s dish from quality 90, and none for a weaker one or a cook’s', () => {
+  it('brings a tip for Lev’s dish from quality 90, and none for a weaker one or a cook’s', () => {
     const served = (skills: string[], mastery: number, staff = false) => {
       // A save holds the choice only from the day it opens.
       const state = awaitEggs({ ...createGameState(1), day: 8 });
@@ -57,7 +57,7 @@ describe('Сімейні традиції', () => {
     expect(readSnapshot(createSnapshot({ ...good.state, skills: [...branch] }, 1)).ok).toBe(false);
   });
 
-  it('adds quality to Лев’s food, including when Міра serves it, but never to staff food', () => {
+  it('adds quality to Lev’s food, including when Mira serves it, but never to staff food', () => {
     const served = (skill: boolean, staff: boolean) => {
       const state = awaitEggs(createGameState(1));
       state.skills = skill ? ['J03'] : [];

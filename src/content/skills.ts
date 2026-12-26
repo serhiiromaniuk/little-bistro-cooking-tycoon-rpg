@@ -25,7 +25,7 @@ export interface Skill {
 // What each joint choice adds to a bill, on top of any preparation tip (GDD §8 Keystone). TUNE.
 /** J04: a delivery this quick. */
 export const FUTURE_TIP = { ticks: 600, minor: 500 };
-/** J03: Лев's own dish at least this good. */
+/** J03: Lev's own dish at least this good. */
 export const TRADITION_TIP = { quality: 90, minor: 300 };
 /** J05: every visit of one of «свої», who come in place of some of the new guests. */
 export const REGULAR_PLACE = { tipMinor: 1500, demandScale: 0.85, guests: ['regular', 'oksana', 'taras'] as readonly string[] };

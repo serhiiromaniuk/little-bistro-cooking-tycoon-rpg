@@ -81,7 +81,7 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     rect(28, 33, 12, 10, '#f5efdf'); rect(30, 36, 8, 1, ink); rect(30, 39, 8, 1, ink); rect(38, 28, 2, 9, '#d9a441');
     oval(10, 39, 3, 4, skin); oval(39, 41, 3, 4, skin);
   }, 400);
-  // Пані Оксана: a braid wound round the head, a long blue skirt, a green cardigan and a basket with bread.
+  // Ms. Oksana: a braid wound round the head, a long blue skirt, a green cardigan and a basket with bread.
   frame('oksana', 1248, () => {
     oval(19, 52, 6, 2, ink); oval(29, 52, 6, 2, ink); shape([[15, 36], [33, 36], [37, 51], [11, 51]], '#46688c');
     shape([[14, 26], [34, 26], [36, 42], [12, 42]], '#5f8f62'); shape([[20, 26], [28, 26], [24, 34]], '#f5efdf');
@@ -90,7 +90,7 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     oval(10, 37, 3, 4, skin); oval(37, 38, 3, 4, skin);
     oval(39, 39, 6, 4, '#d99a4e'); rect(32, 40, 14, 9, '#8a5a2b'); rect(33, 43, 12, 1, '#d7a778'); rect(33, 46, 12, 1, '#d7a778');
   }, 400);
-  // Пан Тарас, a guest and not the helper of that name: grey, a long moustache, an embroidered shirt and a stick.
+  // Mr. Taras, a guest and not the helper of that name: grey, a long moustache, an embroidered shirt and a stick.
   frame('taras', 1296, () => {
     legs('#5a4636'); shape([[13, 26], [35, 26], [37, 44], [11, 44]], '#fbf8ee');
     rect(21, 27, 6, 14, '#b0392f'); for (const y of [29, 33, 37]) rect(23, y, 2, 2, '#fbf8ee');
@@ -100,7 +100,7 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     rect(40, 34, 2, 19, '#6b4a2f'); rect(36, 33, 6, 2, '#6b4a2f');
     oval(10, 39, 3, 4, skin); oval(40, 37, 3, 4, skin);
   }, 400);
-  // The hired cook: younger than Лев, in a dark jacket and a flat white cap.
+  // The hired cook: younger than Lev, in a dark jacket and a flat white cap.
   frame('cook', 1056, () => {
     legs('#3b3f46'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#2f3b44');
     rect(18, 30, 3, 3, '#fffaf0'); rect(27, 30, 3, 3, '#fffaf0'); rect(18, 36, 3, 3, '#fffaf0'); rect(27, 36, 3, 3, '#fffaf0');

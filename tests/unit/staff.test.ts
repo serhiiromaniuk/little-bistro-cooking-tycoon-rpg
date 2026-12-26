@@ -170,7 +170,7 @@ describe('his work', () => {
     reload(state);
   });
 
-  it('holds his table against Міра and her queue', () => {
+  it('holds his table against Mira and her queue', () => {
     const state = soil(hired(), 'table-1');
     step(state, pause);
     expect(helper(state).task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
@@ -256,7 +256,7 @@ function playHeroes(state: GameState): void {
       ? { type: 'ASSIGN_TASK', characterId: hint.characterId, operationId: hint.operationId, targetId: hint.targetId! }
       : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId! });
   }
-  // Dishes nobody waits for are not left to fill the pass or Міра's hands.
+  // Dishes nobody waits for are not left to fill the pass or Mira's hands.
   const server = hero(state, 'hero-2');
   const wanted = state.orders.some(order => order.dishId === server.carrying?.dishId);
   if (server.carrying && !wanted && !server.walk) send(state, { type: 'DISCARD_FOOD', characterId: server.id });

@@ -1,5 +1,5 @@
 // The family laboratory and book in play (Q30): a failed and a good trial, a named dish that survives a
-// reload, is cooked, served and paid for by real taps, and Міра's copy of the book.
+// reload, is cooked, served and paid for by real taps, and Mira's copy of the book.
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
@@ -31,7 +31,7 @@ async function load(page: Page, state: GameState) {
   await page.reload();
   await resume(page);
 }
-/** Lets a timed task run by itself and waits until the food in Лев's hands has had that many steps. */
+/** Lets a timed task run by itself and waits until the food in Lev's hands has had that many steps. */
 async function finishStep(page: Page, steps: number) {
   const letWork = button(page, 'Хай робить сам');
   await expect(letWork).toBeVisible();

@@ -54,7 +54,7 @@ const reload = (state: GameState) => {
   return read.snapshot.state;
 };
 
-/** Puts eggs on the stove by Лев's own walk and returns the tick they went on. */
+/** Puts eggs on the stove by Lev's own walk and returns the tick they went on. */
 function fry(game: Game, slot: 'stove' | 'stove2' = 'stove') {
   lev(game.state).carrying = newFood(EGGS, 0);
   expect(walk(game, slot)).toMatchObject({ accepted: true });
@@ -62,13 +62,13 @@ function fry(game: Game, slot: 'stove' | 'stove2' = 'stove') {
   return game.state.stations[slot]!.startTick;
 }
 
-/** Ticks from going on until Лев can take the dish off. */
+/** Ticks from going on until Lev can take the dish off. */
 function readyAfter(game: Game, startTick: number) {
   until(game, () => walk(game, 'stove').accepted);
   return game.state.tick - startTick;
 }
 
-describe('Лев at a broken stove', () => {
+describe('Lev at a broken stove', () => {
   it('waits longer for a weak stove', () => {
     const game = broken('stove', 'slow');
     const startTick = fry(game);

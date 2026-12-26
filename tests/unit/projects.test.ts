@@ -55,7 +55,7 @@ describe('the larger hall', () => {
     }
   });
 
-  it('lets Міра reach every table without leaving the hall', () => {
+  it('lets Mira reach every table without leaving the hall', () => {
     for (const id of Object.keys(grown.guestCells.seats)) {
       const route = paths.pathToEntry(heroStartCells['hero-2'], id, 'dining');
       expect(route, id).not.toBeNull();

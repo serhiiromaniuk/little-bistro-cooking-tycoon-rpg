@@ -45,11 +45,11 @@ For both: remove the case, disconnect the charger, charge to 40–80%, use a roo
 
 1. Open the `Network` address on the phone (Safari on iPhone, Chrome on Pixel). Enter the address only once; select options with the buttons.
 2. Turn the phone to landscape.
-3. On the start screen select **Рендерер**, **Розмір**, **Ліміт**, **Сцена** («Звичайна · 10» or «Стрес · 20») and **Запис**.
+3. On the start screen select «Рендерер», «Розмір», «Ліміт», «Сцена» («Звичайна · 10» or «Стрес · 20») and «Запис».
 4. Tap «Грати». Recording starts with the first frame. Time on the results screen counts only time while the page is visible. If the fullscreen card appears, tap «Зрозуміло».
 5. Do not tap «Назад» or reload the page: the recording will be lost. Occasionally tap stations and tables (this measures Input).
 6. When the run ends, the game shows «Результат запису» automatically.
-7. Tap **Export JSON** (iPhone: file in Files → Downloads; Pixel: Downloads; if Chrome warns about an insecure download, keep the file). Alternatively, tap **Копіювати JSON** and paste it into notes. If copying fails, select the text in the field below manually.
+7. Tap **Export JSON** (iPhone: file in Files → Downloads; Pixel: Downloads; if Chrome warns about an insecure download, keep the file). Alternatively, tap «Копіювати JSON» and paste it into notes. If copying fails, select the text in the field below manually.
 8. «Новий запис» returns to the start screen with the same selections.
 
 **First run «Проба · 12 с»** on each phone and confirm that the file is saved.

@@ -6,7 +6,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const saved = async (page: Page): Promise<GameState | undefined> => (await savedSlots(page)).primary?.state;
 const says = (page: Page) => page.evaluate(() => window.__bistro?.staff?.()[0]?.says ?? null);
 
-test('the cook is hired at night and brings his tea to the pass by himself, while Лев lines up a second job', async ({ page }) => {
+test('the cook is hired at night and brings his tea to the pass by himself, while Lev lines up a second job', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
   // The queue takes orders at the table, so nothing has to be tapped for the cook to get one.
@@ -37,7 +37,7 @@ test('the cook is hired at night and brings his tea to the pass by himself, whil
   await button(page, 'Перейти до ранку').tap();
   await dismiss();
 
-  // Лев washes in the morning and can line another kitchen job up behind it.
+  // Lev washes in the morning and can line another kitchen job up behind it.
   await expect.poll(() => page.evaluate(() => window.__bistro?.targetPoint?.('sink') ?? null)).not.toBeNull();
   const sink = (await page.evaluate(() => window.__bistro!.targetPoint!('sink')))!;
   await page.touchscreen.tap(sink.x, sink.y);

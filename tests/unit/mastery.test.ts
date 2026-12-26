@@ -18,7 +18,7 @@ function loaded(state: GameState): GameState {
   return save.snapshot.state;
 }
 
-/** Міра takes passively made eggs to the guest who waits for them; returns their quality. */
+/** Mira takes passively made eggs to the guest who waits for them; returns their quality. */
 function serveEggs(state: GameState): number {
   awaitEggs(state);
   state.phase = 'service';

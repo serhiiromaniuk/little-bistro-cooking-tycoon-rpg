@@ -15,7 +15,7 @@ import { Upkeep } from './works';
 
 const mastered = masteryStages.at(-1)!.from;
 
-/** What the cook knows and is learning, and what he can be taught tonight: one dish Лев has mastered. */
+/** What the cook knows and is learning, and what he can be taught tonight: one dish Lev has mastered. */
 function Lessons({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
   const dishOf = useDishOf();
   const known = cookDishes(data);

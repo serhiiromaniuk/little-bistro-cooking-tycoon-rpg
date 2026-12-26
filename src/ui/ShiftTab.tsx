@@ -13,7 +13,7 @@ import { clockAt, ClosedRooms, daysText, Upkeep } from './works';
 import { finishedProjects } from '../core/works';
 import { useDishOf } from './familyBook';
 
-/** What a shift this long means for Лев, for the cook who may be on it and for the washing up. */
+/** What a shift this long means for Lev, for the cook who may be on it and for the washing up. */
 function cookText(skills: string[], length: number, cook: string | null, washer: string | null): string {
   const budget = budgetTicks({ skills }), rest = breakReturnTicks({ skills });
   if (budget >= length) return 'Лев працює всю зміну.';
@@ -23,7 +23,7 @@ function cookText(skills: string[], length: number, cook: string | null, washer:
   return `Лев відпрацює о ${clockAt(budget)}, ${budget + rest >= length ? 'з перервою — всю зміну' : `з перервою — о ${clockAt(budget + rest)}`}.${budget + rest >= length ? '' : after}`;
 }
 
-/** The skill that opens a length out of reach: the first of Лев's chain that is enough with those before it. */
+/** The skill that opens a length out of reach: the first of Lev's chain that is enough with those before it. */
 function opener(skills: string[], hours: ShiftHours): string {
   const chain = [BREAK_ID, SHOES_ID, PACE_ID];
   return findSkill(chain.find((_, index) => shiftAllowed({ skills: [...skills, ...chain.slice(0, index + 1)], staff: [], menu: [], training: { taught: [], learning: null } }, hours))!)!.name;

@@ -117,14 +117,14 @@ describe('the regular', () => {
     expect(state.regular.favorite).toBe('tea');
   });
 
-  it('is not known to the electronic queue, which waits for Міра, nor to a waiter', () => {
+  it('is not known to the electronic queue, which waits for Mira, nor to a waiter', () => {
     const state = morning();
     state.regular = { loyalty: 3, favorite: 'toast', lastDay: 7 };
     state.items.push('e-queue');
     seatRegular(state);
     expect(takeSeatedOrders(state)).toEqual([]);
     expect(state.orders).toEqual([]);
-    // The usual is not to be had, which Міра would talk over; the waiter does not know there is one.
+    // The usual is not to be had, which Mira would talk over; the waiter does not know there is one.
     state.menu = ['tea'];
     const events = takeOrderAtTable(state, regularOf(state).tableId!);
     expect(events.map(({ type }) => type)).toContain('ORDER_TAKEN');

@@ -29,7 +29,7 @@ describe('district service planning', () => {
     state.built = ['larger-hall'];
     expect(dayForecast(state, ticks).total).toBe(forecast.total);
   });
-  it('draws more guests only while Софія or Оля is on the shift', () => {
+  it('draws more guests only while Sofia or Olia is on the shift', () => {
     const state = fixture(7, 8);
     // Six tables, so that the ceiling of guests a table takes stays out of the way.
     state.built = ['larger-hall'];

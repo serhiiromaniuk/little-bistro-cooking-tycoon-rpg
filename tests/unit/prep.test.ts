@@ -28,7 +28,7 @@ function ordered(state: GameState, dishId: string): GameState {
 const batch = (ingredientId: IngredientId, count: number, expiresDay: number | null, id = `test-${ingredientId}`): Batch =>
   ({ id, ingredientId, count, unitCostMinor: ingredients.find(item => item.id === ingredientId)!.unitCostMinor, expiresDay });
 
-/** The morning of Day 5 with every chop dish of Лев's own on the menu and plenty for each. */
+/** The morning of Day 5 with every chop dish of Lev's own on the menu and plenty for each. */
 function morning(containers = true, batches?: Batch[]): GameState {
   const state = createGameState(1);
   Object.assign(state, {
@@ -89,7 +89,7 @@ describe('cutting ahead', () => {
     expect(prep(state, 'salad', 1)).toMatchObject({ accepted: false, reason: 'hands-full' });
   });
 
-  it('takes only chop dishes on the menu, only from Лев, and only while the day runs', () => {
+  it('takes only chop dishes on the menu, only from Lev, and only while the day runs', () => {
     const state = morning();
     expect(prep(state, 'tea', 1)).toMatchObject({ reason: 'unknown-dish' });
     expect(prep(state, 'bruschetta', 1)).toMatchObject({ reason: 'unknown-dish' });
@@ -468,7 +468,7 @@ describe('the hint for a full pass', () => {
     }
   });
 
-  it('waits while there is room, somebody wants the food, or Міра can still clear the pass', () => {
+  it('waits while there is room, somebody wants the food, or Mira can still clear the pass', () => {
     const room = jammed('hero-1');
     room.pass.pop();
     expect(hintFor(room)).toBeNull();
@@ -507,7 +507,7 @@ describe('the chooser at the board', () => {
     return { session, offer };
   };
 
-  it('opens on a tap with nothing on order, and sends Лев with the picked dish and count', () => {
+  it('opens on a tap with nothing on order, and sends Lev with the picked dish and count', () => {
     const { session, offer } = board();
     expect(offer()).toMatchObject({ dishes: ['salad', 'pasta', 'soup', 'hot-sandwich'], dishId: 'salad', portions: 1, freePlaces: PREP_PLACES, more: true, refusal: null });
     expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
@@ -524,7 +524,7 @@ describe('the chooser at the board', () => {
     expect(session.heroes()[0]!.task).toMatchObject({ portions: 2 });
   });
 
-  it('closes when the player turns to something else, and is not for Міра', () => {
+  it('closes when the player turns to something else, and is not for Mira', () => {
     const { session, offer } = board();
     session.walkTo('stove');
     expect(offer()).toBeNull();

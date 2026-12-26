@@ -1,4 +1,4 @@
-// The joint choice in play (GDD §8, Q17): a place for regulars through its next shift and Міра's book,
+// The joint choice in play (GDD §8, Q17): a place for regulars through its next shift and Mira's book,
 // then the choice is given back for the future kitchen and its dearer upkeep.
 import type { Page } from '@playwright/test';
 import { strips } from '../../src/content/comics';
@@ -42,7 +42,7 @@ const until = (page: Page, done: () => Promise<unknown>) => expect.poll(async ()
 }, { timeout: 30_000 });
 
 const guestOf = async (page: Page, type: string) => (await saved(page)).guests.find(guest => guest.type === type);
-/** Turns the view to the hall; a reload goes back to Лев. */
+/** Turns the view to the hall; a reload goes back to Lev. */
 const toHall = (page: Page) => page.getByRole('button', { name: new RegExp(`^${heroRoles['hero-2'].name},`) }).tap();
 const clock = (ticks: number) => {
   const minutes = Math.floor(9 * 60 + ticks * 60 / TICKS_PER_GAME_HOUR);

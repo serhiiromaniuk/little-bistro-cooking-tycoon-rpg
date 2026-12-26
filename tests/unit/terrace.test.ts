@@ -103,7 +103,7 @@ describe('building the terrace', () => {
     expect(roomOf(state).layout).toEqual(roomOf({ built: [second, first] }).layout);
   });
 
-  it('lies outside the hall, where guests and Міра walk and Лев does not', () => {
+  it('lies outside the hall, where guests and Mira walk and Lev does not', () => {
     const { layout, paths } = roomOf({ built: ['terrace'] });
     for (const id of OUTSIDE) {
       const seat = layout.guestCells.seats[id]!;

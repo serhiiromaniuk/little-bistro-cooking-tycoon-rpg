@@ -28,7 +28,7 @@ export interface Dish {
   tags: readonly Tag[];
   /** The first day it can be on the menu; it is offered the night before. */
   fromDay: number;
-  /** The item in the shop that holds the recipe; without a book it is Лев's own and comes by `fromDay`. */
+  /** The item in the shop that holds the recipe; without a book it is Lev's own and comes by `fromDay`. */
   book?: 'breakfast-book' | 'italian-book';
   /** The known dish this family variation was made from (GDD §5); absent on the others. */
   base?: string;
@@ -59,7 +59,7 @@ export const dishes: readonly Dish[] = [
   { id: 'pizza', name: 'Піца Маргарита', gender: 'f', accusative: 'Піцу Маргарита', steps: ['mix', 'heat', 'plate'], priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
 ];
 
-/** How well Лев knows a dish (TR §3.3 «T25 mastery»): each stage from so many servings, and what it adds to `Q`. TUNE. */
+/** How well Lev knows a dish (TR §3.3 «T25 mastery»): each stage from so many servings, and what it adds to `Q`. TUNE. */
 export const masteryStages = [
   { from: 0, name: 'знайомство', bonus: 0 },
   { from: 3, name: 'освоєння', bonus: 3 },

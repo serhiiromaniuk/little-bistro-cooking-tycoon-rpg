@@ -510,7 +510,7 @@ describe('the first week', () => {
     expect(adviceOf(state)!.choices[0]).toEqual({ tab: expect.any(String), label, ...(note ? { note } : {}) });
   });
 
-  it('offers on Day 7 the helper, something for Лев and for the room, and always a way on', () => {
+  it('offers on Day 7 the helper, something for Lev and for the room, and always a way on', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 7, phase: 'evening' });
     expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['staff', 'shop', 'shop', 'stock']);

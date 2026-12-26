@@ -48,7 +48,7 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     const at = (share: number) => +stepMs[Math.floor((stepMs.length - 1) * share)]!.toFixed(3);
     const late = daily.slice(LATE_FROM_DAY - 1);
     const saveKB = (days: typeof daily) => Math.round(Math.max(...days.map(day => day.saveBytes)) / 1024);
-    /** Long days on which Остап took every order before Лев could. */
+    /** Long days on which Ostap took every order before Lev could. */
     const levIdleDays = longDays.filter(day => !day.levServed).length;
     const came = guestTypes.filter(({ id }) => state.book.totals[id]).map(({ id }) => id);
     console.log(JSON.stringify({
@@ -66,13 +66,13 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     // The history, the book and the ledger are all trimmed, so a late save is no larger than a middle one.
     expect(saveKB(late)).toBeLessThanOrEqual(saveKB(daily.slice(30, 60)) * 1.1);
     expect(at(0.95)).toBeLessThanOrEqual(STEP_BUDGET_MS);
-    // Пані Оксана and Пан Тарас come only to a place for regulars (J05), which keystones.test covers.
+    // Ms. Oksana and Mr. Taras come only to a place for regulars (J05), which keystones.test covers.
     expect(came).toEqual(guestTypes.map(({ id }) => id).filter(id => state.skills.includes('J05') || (id !== 'oksana' && id !== 'taras')));
     if (strategy.shiftHours) {
       expect(state.shiftHours).toBe(15);
       expect(longDays.length).toBeGreaterThanOrEqual(80);
       for (const day of longDays) expect(Math.min(day.cookServed, day.paidAfterStop)).toBeGreaterThan(0);
-      // Both heroes matter beside the cook (GDD §2): Лев cooks a good share, and on every long day.
+      // Both heroes matter beside the cook (GDD §2): Lev cooks a good share, and on every long day.
       expect(row.levServed / (row.levServed + row.cookServed)).toBeGreaterThanOrEqual(0.35);
       expect(levIdleDays).toBe(0);
     }

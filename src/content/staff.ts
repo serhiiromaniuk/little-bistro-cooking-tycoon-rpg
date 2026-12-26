@@ -31,7 +31,7 @@ export interface Worker {
   frame: string;
 }
 
-/** How long the cook leaves a new order to Лев while Лев is free to begin it: 6 s (TUNE). */
+/** How long the cook leaves a new order to Lev while Lev is free to begin it: 6 s (TUNE). */
 export const COOK_WAIT_TICKS = 60;
 
 /** What it costs to teach the cook one more dish (TUNE). */

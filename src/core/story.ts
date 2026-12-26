@@ -59,7 +59,7 @@ const work = (hero: CharacterState, targetId: string, operationId: string): Move
 
 /** A hero on the way somewhere or at work is left to finish. */
 const idle = (hero: CharacterState) => !hero.task && !hero.walk?.targetId;
-/** Лев at rest is asked nothing. */
+/** Lev at rest is asked nothing. */
 const cookOf = (state: GameState) => breakLeftTicks(state) ? null : heroOf(state, 'hero-1');
 
 /** A station somebody is heading to or working at is already seen to. */

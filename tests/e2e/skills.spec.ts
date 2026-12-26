@@ -252,7 +252,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
     budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, warned: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
     ware: null, tableId, cell: { ...(tableId ? seats[tableId] : queue[0]!) }, path: [], stepTicks: 0 });
   state.guests = [guest(1, 'office', 1400, 'table-1'), guest(2, 'couple', 2200, 'table-2'), guest(3, 'gourmet', 2000, null)];
-  // The tea is already in Міра's hands: the kitchen is played through by the test above.
+  // The tea is already in Mira's hands: the kitchen is played through by the test above.
   state.characters[1]!.carrying = plated(100, 'tea');
   takeWares(state);
   await page.goto('/?renderer=canvas');
@@ -288,7 +288,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await expect(section).toContainText('День 2: Чай');
 });
 
-test('Міра warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
+test('Mira warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = awaitEggs(createGameState(0));
   Object.assign(state, { phase: 'service', skills: ['D03', 'D04'] });
@@ -298,7 +298,7 @@ test('Міра warns a waiting guest once, and the warning stays spent after a r
   await reloadAndContinue(page);
   const ticket = page.locator('.ticket');
   const warn = button(page, 'Попередити');
-  // Лев is in front, and the hall is not his.
+  // Lev is in front, and the hall is not his.
   await warn.tap();
   await expect(page.locator('.switch-prompt')).toContainText('Це робота Міри');
   await button(page, 'Перемкнути').tap();

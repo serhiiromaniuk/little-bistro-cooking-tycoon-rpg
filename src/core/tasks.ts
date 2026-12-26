@@ -25,7 +25,7 @@ export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' |
 export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
-/** What can be lined up behind another task: Міра's by D11 and Лев's by F09. */
+/** What can be lined up behind another task: Mira's by D11 and Lev's by F09. */
 export const HALL_WORK: readonly string[] = ['clear', 'board'];
 // Literal IDs: the modules that name them import this one.
 export const KITCHEN_WORK: readonly string[] = ['chop', 'assemble', 'wash'];
@@ -117,7 +117,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
 }
 
 /**
- * Sends Лев to the board to cut this many portions ahead, replacing any other walk or task. Asking
+ * Sends Lev to the board to cut this many portions ahead, replacing any other walk or task. Asking
  * again for the prep he is on takes it back into his hands.
  */
 export function assignPrep(state: GameState, character: CharacterState, dishId: string, portions: number): TaskEvent[] | TaskRejection {

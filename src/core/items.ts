@@ -9,7 +9,7 @@ import { CONTAINERS_ID, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { GameState } from './state.ts';
 
 /**
- * The recipes Лев knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
+ * The recipes Lev knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
  * those of the books that are owned, and the family book's, which stay when the base book is sold.
  */
 export function knownDishes({ day, phase, items: owned, lab }: Pick<GameState, 'day' | 'phase' | 'items' | 'lab'>) {

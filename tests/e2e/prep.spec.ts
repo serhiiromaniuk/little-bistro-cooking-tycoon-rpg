@@ -38,7 +38,7 @@ async function until(page: Page, shown: Locator) {
   }).toPass({ timeout: 30_000 });
 }
 
-/** Лев plates a portion at the counter and passes it; Міра takes it to the table. */
+/** Lev plates a portion at the counter and passes it; Mira takes it to the table. */
 async function serveSalad(page: Page, tableId: string) {
   await hero(page, 1);
   await tap(page, 'counter');

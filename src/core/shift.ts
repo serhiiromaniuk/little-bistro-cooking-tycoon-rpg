@@ -1,4 +1,4 @@
-// The length of the day and Лев's budget of work in it (TR §3.3 «T26 shifts»). Only the chosen
+// The length of the day and Lev's budget of work in it (TR §3.3 «T26 shifts»). Only the chosen
 // hours, the break and the count of shifts with one are saved; the rest is derived.
 import { findProject } from '../content/projects.ts';
 import { findWorker } from '../content/staff.ts';
@@ -11,7 +11,7 @@ export const TICKS_PER_GAME_HOUR = 1200;
 /** Day 1 is the short shift of the story. */
 export const FIRST_DAY_HOURS = 5;
 const DEFAULT_HOURS = 6;
-/** The last hour of a shift may be left without Лев. */
+/** The last hour of a shift may be left without Lev. */
 const GRACE_HOURS = 1;
 /** F11: 15 game minutes of rest. */
 export const BREAK_TICKS = 300;
@@ -21,7 +21,7 @@ export const SHOES_ID = 'F12';
 export const PACE_ID = 'F13';
 
 type Skilled = Pick<GameState, 'skills'>;
-/** What the length of a day depends on besides the choice: Лев's skills and who else cooks. */
+/** What the length of a day depends on besides the choice: Lev's skills and who else cooks. */
 type Kitchen = Skilled & Pick<GameState, 'menu' | 'training'> & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
 export const cookOnShift = ({ staff }: Pick<Kitchen, 'staff'>): boolean =>
@@ -35,7 +35,7 @@ export function kitchenCoverage(state: Pick<Kitchen, 'staff' | 'menu' | 'trainin
   });
 }
 
-/** Service time Лев may work without a break. */
+/** Service time Lev may work without a break. */
 export function budgetTicks({ skills }: Skilled): number {
   return (DEFAULT_HOURS + Number(skills.includes(SHOES_ID)) + Number(skills.includes(PACE_ID))) * TICKS_PER_GAME_HOUR;
 }
@@ -79,7 +79,7 @@ export function cutByWorks(works: GameState['works'], ticks: number): number {
 type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'menu' | 'training' | 'shiftHours' | 'works' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
 
 /**
- * The tick of service at which Лев stops. A break adds its return to the budget, or, taken when
+ * The tick of service at which Lev stops. A break adds its return to the budget, or, taken when
  * that had already run out, is counted from the moment it began.
  */
 export function cookLimitTicks(state: Day): number {
@@ -95,7 +95,7 @@ export function budgetLeftTicks(state: Day): number {
 }
 
 /**
- * Past his budget Лев begins no new dish and washes nothing; what is begun he finishes and passes.
+ * Past his budget Lev begins no new dish and washes nothing; what is begun he finishes and passes.
  * Closing is free, and so is a shift no longer than the budget, to its last tick.
  */
 export function isSpent(state: Day): boolean {

@@ -1,4 +1,4 @@
-// The regular across two days: Міра recognises him, offers the usual, and a reload forgets nothing.
+// The regular across two days: Mira recognises him, offers the usual, and a reload forgets nothing.
 import type { Page } from '@playwright/test';
 import { findDish } from '../../src/content/dishes';
 import { strips } from '../../src/content/comics';
@@ -54,7 +54,7 @@ async function openForRegular(page: Page, company: readonly 'freelancer'[] = [])
   await until(page, async () => (await regularOf(page))?.phase).toBe('ordering');
 }
 
-/** Міра serves what was ordered, takes the money, and the day runs out. */
+/** Mira serves what was ordered, takes the money, and the day runs out. */
 async function serveAndClose(page: Page) {
   await edit(page, state => {
     const order = state.orders.find(order => order.guestId === state.guests.find(guest => guest.type === 'regular')!.id)!;

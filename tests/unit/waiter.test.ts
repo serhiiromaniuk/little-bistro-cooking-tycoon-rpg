@@ -38,7 +38,7 @@ describe('waiter taking orders', () => {
     closeBooks(state);
     expect(state.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'wages', amountMinor: 22000, entityId: 'waiter-1' }));
   });
-  it('rechecks on arrival when Міра orders first or the guest leaves', () => {
+  it('rechecks on arrival when Mira orders first or the guest leaves', () => {
     for (const outcome of ['hero', 'leave'] as const) {
       const state = setup();
       advanceStaff(state);
@@ -99,7 +99,7 @@ describe('waiter delivering food', () => {
     expect(state.ledger.entries.filter(e => e.kind === 'cogs')).toHaveLength(1);
     expect(waresInUse(state).plate).toBe(1);
   });
-  it('rechecks the pass when Міра picks up the food first', () => {
+  it('rechecks the pass when Mira picks up the food first', () => {
     const state = ready();
     advanceStaff(state);
     useTarget(state, state.characters[1]!, 'pass');
@@ -108,7 +108,7 @@ describe('waiter delivering food', () => {
     expect(state.characters[1]!.carrying).not.toBeNull();
     expect(state.guests[0]!.phase).toBe('waiting-food');
   });
-  it('keeps the dish when Міра serves first or the guest leaves, then returns it to the pass', () => {
+  it('keeps the dish when Mira serves first or the guest leaves, then returns it to the pass', () => {
     for (const outcome of ['hero', 'leave'] as const) {
       const state = ready();
       runUntil(state, () => !!state.staff[0]!.carrying);
@@ -126,7 +126,7 @@ describe('waiter delivering food', () => {
       expect(state.ledger.entries.filter(e => e.kind === 'cogs')).toHaveLength(outcome === 'hero' ? 1 : 0);
     }
   });
-  it('keeps every save valid while Міра warns the guest he is bringing food to', () => {
+  it('keeps every save valid while Mira warns the guest he is bringing food to', () => {
     const state = ready();
     state.skills = ['D03', 'D04', 'D11'];
     runUntil(state, () => state.staff[0]!.task?.operationId === 'deliver');

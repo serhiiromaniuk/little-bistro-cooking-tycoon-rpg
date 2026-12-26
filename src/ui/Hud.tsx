@@ -25,7 +25,7 @@ const job = ({ operationId, targetId }: QueuedTask) => {
   return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : kitchenJobs[operationId] ?? { short: table, full: `прибрати ${table}` };
 };
 
-/** What is left of Лев's budget, or of his break: short beside his name, in full for a screen reader. */
+/** What is left of Lev's budget, or of his break: short beside his name, in full for a screen reader. */
 const strengthText = ({ left, resting }: CookState) => {
   if (resting) return { short: `☕ ${resting} хв`, full: `перерва ще ${resting} хв` };
   if (left === null) return null;

@@ -1,4 +1,4 @@
-// The length of the day and Лев's budget in it (TR §3.3 «T26 shifts»).
+// The length of the day and Lev's budget in it (TR §3.3 «T26 shifts»).
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -123,7 +123,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   const opened = state.phaseStartTick;
   const late = toEvening(state);
   expect(state.tick - opened).toBeGreaterThanOrEqual(15 * HOUR);
-  // What Лев had in hand he may still finish; after that everything served is Остап's.
+  // What Lev had in hand he may still finish; after that everything served is Ostap's.
   const served = late.flatMap(event => event.type === 'FOOD_SERVED' ? [event] : []);
   expect(served.length).toBeGreaterThan(3);
   expect(served.slice(-3).every(event => event.byStaff)).toBe(true);
@@ -170,7 +170,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(back.some(event => event.type === 'FOOD_SERVED' && event.byStaff)).toBe(true);
 });
 
-it('keeps Остап on plates once every cup is dirty and nobody on the shift washes', () => {
+it('keeps Ostap on plates once every cup is dirty and nobody on the shift washes', () => {
   const state = createGameState(3);
   Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10'], wroteOff: true, cashMinor: 150_000 });
   state.ledger.openingMinor = state.cashMinor;
@@ -188,7 +188,7 @@ it('keeps Остап on plates once every cup is dirty and nobody on the shift w
   reload(state);
 });
 
-it('throws out a dish Остап can no longer plate, and only then', () => {
+it('throws out a dish Ostap can no longer plate, and only then', () => {
   const state = createGameState(1);
   Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D11'], wroteOff: true });
   send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
@@ -197,7 +197,7 @@ it('throws out a dish Остап can no longer plate, and only then', () => {
   state.wares.cup = { clean: 0, dirty: 2 };
   state.staff[0]!.carrying = { ...raw('tea'), stepsDone: 1, doneness: 100, byStaff: true };
   const held = state.staff[0]!.carrying;
-  // While Лев still washes, or a washer is on the shift, the tea waits for its cup.
+  // While Lev still washes, or a washer is on the shift, the tea waits for its cup.
   for (const waiting of [{ ...structuredClone(state), tick: HOUR }, structuredClone(state)]) {
     if (waiting.tick > HOUR) send({ ...waiting, phase: 'night' }, { type: 'HIRE_WORKER', workerId: 'helper-1' });
     step(waiting, pause);
@@ -210,7 +210,7 @@ it('throws out a dish Остап can no longer plate, and only then', () => {
   expect(state.pass[0]!.dishId).toBe('fried-eggs');
 });
 
-it('says on the shift screen who washes after Лев, or that nobody will', () => {
+it('says on the shift screen who washes after Lev, or that nobody will', () => {
   const state = createGameState(1);
   Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D11'], wroteOff: true, menu: ['tea', 'toast'] });
   send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
@@ -297,7 +297,7 @@ describe('the length of the day', () => {
     expect(offsets.slice(0, demandPlan(createGameState(1), 6 * HOUR).length)).toEqual(demandPlan(createGameState(1), 6 * HOUR));
   });
 
-  it('is chosen at night from what Лев can last, the break counted', () => {
+  it('is chosen at night from what Lev can last, the break counted', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 4, phase: 'night' });
     const choose = (hours: number) => order(state, { type: 'SET_SHIFT_HOURS', hours });
@@ -326,7 +326,7 @@ describe('the length of the day', () => {
   });
 });
 
-describe('Лев’s budget', () => {
+describe('Lev’s budget', () => {
   it('leaves a six-hour day as it was, to its last tick', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 2, phase: 'service', tick: 6 * HOUR - 1 });
@@ -396,7 +396,7 @@ describe('Лев’s budget', () => {
 });
 
 describe('the break (F11)', () => {
-  it('rests Лев once a shift, across a reload, while the pan goes on heating', () => {
+  it('rests Lev once a shift, across a reload, while the pan goes on heating', () => {
     const state = longDay(2 * HOUR);
     awaitEggs(state, 2);
     state.breaks = 0;

@@ -29,7 +29,7 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
         ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
         : <><button type="button" className="ticket-text" onClick={() => prioritize(id)} aria-label={`${label}. ${next}. На початок черги`}><span>{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span><strong>{next}</strong>{warned}</span>{swap && <span className="ticket-swap">{swap}</span>}</button>{
-          // Stays in its place, disabled, while Міра is on the way.
+          // Stays in its place, disabled, while Mira is on the way.
           (warning === 'offer' || warning === 'going') && <button type="button" className="ticket-warn" disabled={warning === 'going'} onClick={() => warn(id)}>{warning === 'going' ? 'Міра йде' : 'Попередити'}</button>}{canRefuse && <button type="button" onClick={() => setConfirming(id)}>Відмовити</button>}</>}
     </li>;
   })}</ul>;

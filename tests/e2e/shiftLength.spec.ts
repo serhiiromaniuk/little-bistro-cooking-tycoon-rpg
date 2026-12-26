@@ -16,7 +16,7 @@ async function reloadAndContinue(page: Page) {
   await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
 }
 
-test('an eight-hour shift is chosen at night, spends Лев’s budget and ends at 17:00', async ({ page }) => {
+test('an eight-hour shift is chosen at night, spends Lev’s budget and ends at 17:00', async ({ page }) => {
   // The browser refuses fullscreen here, as an iPhone does.
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);

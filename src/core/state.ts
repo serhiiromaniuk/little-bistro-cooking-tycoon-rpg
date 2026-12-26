@@ -122,7 +122,7 @@ export interface Food {
   costMinor: number;
   /** The ingredients a substitute stood in for (F06); each costs quality. Absent when none did. */
   swapped?: IngredientId[];
-  /** Made by a hired cook, so it adds nothing to Лев's mastery. Absent on a hero's. */
+  /** Made by a hired cook, so it adds nothing to Lev's mastery. Absent on a hero's. */
   byStaff?: true;
   /** This portion came out of the containers, even if its original guest left. */
   fromPrep?: true;
@@ -189,7 +189,7 @@ export interface GameState {
   earlyCloseTicks: number | null;
   /** The length of the days after the first, as chosen at night (T26). */
   shiftHours: ShiftHours;
-  /** Tick at which Лев began today's break (F11); null when he has had none. */
+  /** Tick at which Lev began today's break (F11); null when he has had none. */
   breakTick: number | null;
   /** Tick at which today's breakdown was repaired (T36); null while it has not been. */
   repairTick: number | null;

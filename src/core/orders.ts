@@ -34,7 +34,7 @@ export type UseRejection = HeatRejection | 'other-hero' | 'broken' | 'pass-full'
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
-  /** Міра knew the regular's usual and it was to be had, or it was not and `offeredId` was taken instead. */
+  /** Mira knew the regular's usual and it was to be had, or it was not and `offeredId` was taken instead. */
   | { type: 'USUAL_OFFERED'; guestId: string; dishId: string }
   | { type: 'USUAL_MISSING'; guestId: string; dishId: string; offeredId: string }
   /** `characterId` is null for an order the electronic queue took. */
@@ -215,7 +215,7 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   const events: (OrderEvent | GuestEvent)[] = [];
   // The scripted first guest draws like anyone, from a menu of one.
   const stopped = stopListOf(state);
-  // Only Міра remembers the regular; a waiter or the queue takes an ordinary order.
+  // Only Mira remembers the regular; a waiter or the queue takes an ordinary order.
   const usual = guest.type === 'regular' && characterId ? findDish(state.regular.favorite ?? '') : undefined;
   const choose = (canMake: (dish: Dish) => boolean) => guest.type === 'critic' ? bestKnownDish(state, guest, canMake) : chooseDish(state, guest, canMake);
   let dish = usual ? offerUsual(state, guest, usual)
@@ -242,14 +242,14 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }, ...recognised];
 }
 
-/** The critic asks for what is cooked here best: the most served by Лев's own hands, then the dearest. */
+/** The critic asks for what is cooked here best: the most served by Lev's own hands, then the dearest. */
 function bestKnownDish(state: GameState, guest: Guest, canMake: (dish: Dish) => boolean): Dish | undefined {
   return allDishes.filter(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= guest.budgetMinor && canMake(dish))
     .sort((a, b) => (state.mastery[b.id] ?? 0) - (state.mastery[a.id] ?? 0) || b.priceMinor - a.priceMinor)[0];
 }
 
 /**
- * The usual if it is on the menu, within budget and to be had. Otherwise Міра offers something like
+ * The usual if it is on the menu, within budget and to be had. Otherwise Mira offers something like
  * it, else anything there is, and the review counts it as a substitute.
  */
 function offerUsual(state: GameState, guest: Guest, usual: Dish): Dish | undefined {
@@ -267,7 +267,7 @@ export function takeOrderAtTable(state: GameState, tableId: string): (OrderEvent
   return guest ? takeOrder(state, guest, null) : [];
 }
 
-/** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). The regular waits for Міра. */
+/** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). The regular waits for Mira. */
 export function takeSeatedOrders(state: GameState): (OrderEvent | GuestEvent | GrowthEvent)[] {
   if (!state.items.includes('e-queue')) return [];
   return state.guests.filter(guest => guest.phase === 'ordering' && guest.tableId !== null && guest.type !== 'regular')
@@ -289,14 +289,14 @@ function useTable(state: GameState, hero: CharacterState, targetId: string): (Or
   return serveAtTable(state, hero, targetId);
 }
 
-/** Deliver only if the guest still wants this food; a worker may arrive after Міра. */
+/** Deliver only if the guest still wants this food; a worker may arrive after Mira. */
 export function serveAtTable(state: GameState, actor: CharacterState | WorkerState, targetId: string): (OrderEvent | GrowthEvent)[] {
   const guest = state.guests.find(g => g.tableId === targetId && g.phase === 'waiting-food');
   const order = guest && state.orders.find(o => o.guestId === guest.id && o.dishId === actor.carrying?.dishId);
   if (!guest || !order || !actor.carrying || !isPlated(actor.carrying)) return [];
   const characterId = 'id' in actor && (actor.id === 'hero-1' || actor.id === 'hero-2') ? actor.id : 'hero-2';
   if (actor.carrying.costMinor && !post(state, 'cogs', actor.carrying.costMinor, order.id)) return [];
-  // The bonus is what Лев knew before this serving. A cook's food has none and teaches Лев nothing.
+  // The bonus is what Lev knew before this serving. A cook's food has none and teaches Lev nothing.
   const byStaff = !!actor.carrying.byStaff;
   const servings = state.mastery[order.dishId] ?? 0;
   const quality = qualityOf(actor.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus + (state.skills.includes('J03') ? 8 : 0));
@@ -315,7 +315,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
   callOffWarning(state, guest.id);
-  // Лев earns it, though the daughter carried the dish; half of it as the mentor of a hired cook.
+  // Lev earns it, though the daughter carried the dish; half of it as the mentor of a hired cook.
   return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality, ...(byStaff && { byStaff }), ...(guest.warned && { warned: true }) },
     ...gainXp(state, 'hero-1', byStaff ? Math.floor(servedXp(quality) / 2) : servedXp(quality)),
     ...(guest.warned ? gainXp(state, 'hero-2', 5) : [])];

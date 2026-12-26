@@ -85,7 +85,7 @@ export interface ShiftOffer {
   /** Accepted orders still to be served. */
   orders: number;
 }
-/** Лев's budget on his portrait and his break (F11); null while neither has anything to say. */
+/** Lev's budget on his portrait and his break (F11); null while neither has anything to say. */
 export interface CookState {
   /** Game minutes of work left to him; null when the day cannot use them up. */
   left: number | null;
@@ -197,7 +197,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const stoveStages = () => STOVE_SLOTS.map(slot => stoveStage(slot));
   let previousStages = stoveStages();
   const stoveDish = (slot: StoveSlot = 'stove') => state.stations[slot]?.food.dishId ?? null;
-  /** The pans that are on and that Лев has to see to, as one string that changes with them. */
+  /** The pans that are on and that Lev has to see to, as one string that changes with them. */
   const stoveSnapshot = () => JSON.stringify(STOVE_SLOTS.flatMap(slot => {
     // A cook watches his own.
     const stage = state.stations[slot]?.food.byStaff ? null : stoveStage(slot);
@@ -207,7 +207,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const nameOf = (dishId: string) => dishNamed(dishId).name;
   /** The chooser on screen: what is picked in it, never saved. */
   let prep: { dishId: string; portions: number } | null = null;
-  /** Prep is Лев's alone. */
+  /** Prep is Lev's alone. */
   const cook = () => state.characters.find(({ id }) => id === 'hero-1')!;
   const prepSnapshot = () => {
     if (!prep) return 'null';
@@ -284,7 +284,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
   };
   let announcedRepair = repairSnapshot();
-  /** Whether Лев had already run out, so that it is said once. */
+  /** Whether Lev had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
   /** The hint to show and whether hints are on, as one string that changes with them. */
   const hint = () => JSON.stringify(hintOf(state) ?? (explanationOf(state) ? { lessonId: explanationOf(state), characterId: null, targetId: null, operationId: null } : null));
@@ -629,7 +629,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       // The board has work when a dish waits to be cut, or the hero is still at some.
       const nothingToCut = targetId === BOARD_ID && startRejection(state, 'chop') === 'nothing-to-cook'
         && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
-      // With nothing on order to cut, Лев is asked what to prepare ahead.
+      // With nothing on order to cut, Lev is asked what to prepare ahead.
       if (nothingToCut && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
         const offered = prepDishes(state);
         const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
@@ -707,7 +707,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
-    /** An order for the hero in front, like a tap on the table: Лев is offered the switch to Міра. */
+    /** An order for the hero in front, like a tap on the table: Lev is offered the switch to Mira. */
     warnGuest(orderId: string) {
       const tableId = state.guests.find(g => g.id === orderId)?.tableId;
       if (left || isPaused(pause) || !tableId) return;

@@ -233,7 +233,7 @@ describe('greeting', () => {
     expect(hellos(arrive(walking))).toHaveLength(2);
   });
 
-  it('is not given by the electronic queue, which leaves the food and the money to Міра', () => {
+  it('is not given by the electronic queue, which leaves the food and the money to Mira', () => {
     const state = service();
     state.items = ['e-queue'];
     const events: StepEvent[] = [];
@@ -309,7 +309,7 @@ it('records a guest priced out at the board separately from stockouts', () => {
 });
 
 describe('a warning of a delay (D04)', () => {
-  /** A student waiting for eggs at table 1, with Міра standing beside it. */
+  /** A student waiting for eggs at table 1, with Mira standing beside it. */
   function waiting(patience = 2000) {
     const state = createGameState(1);
     state.phase = 'service';
@@ -344,7 +344,7 @@ describe('a warning of a delay (D04)', () => {
     expect(warn(state)).toMatchObject({ accepted: false, reason: 'nothing-to-warn' });
   });
 
-  it('is Міра\'s, needs the skill and a guest who waits for food', () => {
+  it('is Mira\'s, needs the skill and a guest who waits for food', () => {
     const { state } = waiting();
     expect(warn(state, 'hero-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
     state.guests[0]!.phase = 'ordering';

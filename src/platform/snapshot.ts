@@ -254,7 +254,7 @@ function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boole
     [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
   const exclusive = targets.filter(target => !isTable(target));
   // Two may walk to a table, but only one of them clears it. A waiter's errand is only a walk:
-  // he looks again on arrival, so Міра may be warning the same guest.
+  // he looks again on arrival, so Mira may be warning the same guest.
   const tasked = holders.flatMap(({ task }) => task && task.operationId !== 'order' && task.operationId !== 'deliver' ? [task.targetId] : []);
   return new Set(exclusive).size === exclusive.length && new Set(tasked).size === tasked.length;
 }

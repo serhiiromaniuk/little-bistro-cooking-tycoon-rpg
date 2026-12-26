@@ -24,7 +24,7 @@ function setup() {
 }
 const pause = createPauseController();
 describe('family lab', () => {
-  it('waits until Лев has one dish at «стабільність»', () => {
+  it('waits until Lev has one dish at «стабільність»', () => {
     const s = setup();
     for (const mastery of [{}, { toast: STABLE_SERVINGS - 1, tea: STABLE_SERVINGS - 1 }] as Record<string, number>[]) {
       s.mastery = mastery;

@@ -2,7 +2,7 @@ import { expect, savedSlots, seedSave, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { explanations, lessons } from '../../src/content/story';
 
-test('Міра learns D08 and the estimates follow the shift', async ({ page }, testInfo) => {
+test('Mira learns D08 and the estimates follow the shift', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 667, height: 320 });
   const state = createGameState(1);
   Object.assign(state, { day: 8, phase: 'night', skills: ['D01', 'D02', 'D06'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });

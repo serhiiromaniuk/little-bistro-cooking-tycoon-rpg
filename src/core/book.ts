@@ -62,7 +62,7 @@ export function trimOrders(book: Book, day: number): void {
 export const isCheapVisit = (visit: BookVisit): boolean => visit.priceMinor * 2 <= visit.budgetMinor;
 export const isFastVisit = (visit: BookVisit): boolean => visit.servedTick !== null && visit.servedTick - visit.orderedTick <= 300;
 
-/** What Міра remembers of the regular (GDD §6), with or without the book: the usual dish, how loyal they are and the day they last came. */
+/** What Mira remembers of the regular (GDD §6), with or without the book: the usual dish, how loyal they are and the day they last came. */
 export interface Regular { loyalty: number; favorite: string | null; lastDay: number | null }
 export const MAX_LOYALTY = 5;
 export const startRegular = (): Regular => ({ loyalty: 3, favorite: null, lastDay: null });

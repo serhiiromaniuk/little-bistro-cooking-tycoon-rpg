@@ -87,7 +87,7 @@ export type Command =
   | { type: 'TEACH_DISH'; dishId: string }
   /** The length of the days that follow, chosen at night. */
   | { type: 'SET_SHIFT_HOURS'; hours: number }
-  /** F11: Лев's one break of the shift. */
+  /** F11: Lev's one break of the shift. */
   | { type: 'TAKE_BREAK' }
   | { type: 'OPEN_BISTRO' }
   /** D05: «Повна посадка» on or off. */
@@ -136,7 +136,7 @@ export type RejectionReason =
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
-/** Лев takes no work while he rests. */
+/** Lev takes no work while he rests. */
 const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
 
 /** Applies a command atomically to the game and session pause controller. */
