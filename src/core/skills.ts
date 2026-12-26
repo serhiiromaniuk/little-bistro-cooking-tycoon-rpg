@@ -1,10 +1,10 @@
-import { BREAKS_NEEDED, findSkill, type Skill } from '../content/skills.ts';
+import { BREAKS_NEEDED, findSkill, payersOf, type Skill } from '../content/skills.ts';
 import { DISTRICT_FROM_DAY } from './district.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
 export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' | 'skill-locked' | 'not-built-yet' | 'not-enough-sp' | 'not-enough-money';
-export type SkillEvent = { type: 'SKILL_ALLOCATED'; skillId: string };
+export type SkillEvent = { type: 'SKILL_ALLOCATED' | 'SKILL_REFUNDED'; skillId: string };
 /** What of the run a skill may wait for. */
 export type Unlocks = Pick<GameState, 'day' | 'wroteOff' | 'breaks'>;
 
@@ -26,10 +26,12 @@ export function allocateSkill(state: GameState, id: string): SkillEvent[] | Skil
   if (state.skills.includes(id)) return 'already-owned';
   if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite)) || !hasHappened(skill, state)) return 'skill-locked';
   if (skill.comingSoon) return 'not-built-yet';
-  if (state.growth[skill.owner].sp < skill.costSp) return 'not-enough-sp';
+  const payers = payersOf(skill);
+  // Judged for everyone before anything is taken: a joint node is paid by both or not at all.
+  if (payers.some(hero => state.growth[hero].sp < skill.costSp)) return 'not-enough-sp';
   // Whatever is bought with it is equipment in the books.
   if (skill.costMinor && !post(state, 'equipment', skill.costMinor, id)) return 'not-enough-money';
-  state.growth[skill.owner].sp -= skill.costSp;
+  for (const hero of payers) state.growth[hero].sp -= skill.costSp;
   state.skills.push(id);
   return [{ type: 'SKILL_ALLOCATED', skillId: id }];
 }

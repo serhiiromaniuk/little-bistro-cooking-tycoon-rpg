@@ -34,13 +34,13 @@ import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipe
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
-import { cookDishes, workerLevel } from '../core/staff.ts';
+import { cookDishes, FAMILY_SKILL, workerLevel } from '../core/staff.ts';
 import { dishwasherBatch, findModification, MODIFY_SKILL, stationOwned, type Fitted } from '../core/modifications.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 62;
+export const SCHEMA_VERSION = 63;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -564,7 +564,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -613,6 +613,7 @@ function readState(value: unknown): GameState | null {
     staff,
     training: { taught: [], learning: null },
     assistantPrep: null,
+    familyDish: null,
     stations,
     batches,
     deliveries,
@@ -675,6 +676,10 @@ function readState(value: unknown): GameState | null {
   const training = readTraining(value.training, owned);
   if (!training) return null;
   state.training = training;
+  // J02: a chosen dish stays chosen when the menu drops it.
+  const { familyDish } = value;
+  if (familyDish !== null && !(typeof familyDish === 'string' && findDish(familyDish) && owned.includes(FAMILY_SKILL))) return null;
+  state.familyDish = familyDish;
   // D05: the sign hangs only in service, and a day closed early is past its service.
   const { seatingStopped, earlyCloseTicks } = value;
   if (typeof seatingStopped !== 'boolean' || (seatingStopped && !(phase === 'service' && owned.includes('D05')))) return null;
@@ -685,12 +690,14 @@ function readState(value: unknown): GameState | null {
   // shift: either may be shorter than the day just closed.
   const played = phase === 'night' || phase === 'evening' ? maxPhaseTicks.service : serviceTicks(state);
   if (earlyCloseTicks !== null && !(isInteger(earlyCloseTicks, 0, played - 1)
-    && (phase === 'closing' || phase === 'evening' || phase === 'night') && owned.includes('D05'))) return null;
+    // D05 given back at night leaves the day it closed on record.
+    && (((phase === 'closing' || phase === 'evening') && owned.includes('D05')) || phase === 'night'))) return null;
   state.seatingStopped = seatingStopped;
   state.earlyCloseTicks = earlyCloseTicks;
   // F11: at most one break a shift, none before the day is open, and F12 only after three of them.
+  // The count outlives F11 being given back.
   const { breakTick, breaks } = value;
-  if (!isInteger(breaks, 0, day) || (breaks > 0 && !owned.includes('F11')) || (owned.includes('F12') && breaks < BREAKS_NEEDED)) return null;
+  if (!isInteger(breaks, 0, day) || (owned.includes('F12') && breaks < BREAKS_NEEDED)) return null;
   if (breakTick !== null && !(isInteger(breakTick, 0, tick) && breaks > 0 && phase !== 'morning')) return null;
   state.breaks = breaks;
   state.breakTick = breakTick;
@@ -715,11 +722,10 @@ function readState(value: unknown): GameState | null {
         state.book.orders.some(item => item.id === visit.id)) return null;
     state.book.orders.push(visit as unknown as typeof state.book.orders[number]);
   }
-  if (!state.skills.includes('D01') && state.book.orders.length) return null;
   const totals = readTotals(value.book.totals, state.book.orders);
-  if (!totals || (!state.skills.includes('D01') && Object.keys(totals).length)) return null;
+  // What the book holds is kept when D01 is given back, so none of it is rewarded twice.
+  if (!totals) return null;
   state.book.totals = totals;
-  if (!state.skills.includes('D01') && (Object.keys(state.book.facts).length || Object.keys(state.book.visits).length)) return null;
   if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
   if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
   state.items = [...value.items];

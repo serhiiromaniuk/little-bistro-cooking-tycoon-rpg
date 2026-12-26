@@ -22,6 +22,8 @@ export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' |
 
 export type LessonRejection = 'wrong-phase' | 'not-hired' | 'unknown-dish' | 'already-known' | 'already-learning' | 'not-mastered' | 'not-enough-money';
 
+export const FAMILY_SKILL = 'J02';
+
 export type StaffEvent =
   | { type: 'WORKER_HIRED' | 'WORKER_DISMISSED'; workerId: string }
   | { type: 'SHIFT_SET'; workerId: string; works: boolean }
@@ -29,6 +31,7 @@ export type StaffEvent =
   | { type: 'WORKER_DONE'; workerId: string; operationId: WorkerJob; count: number; dishId?: string }
   | { type: 'JOBS_SET'; workerId: string }
   | { type: 'ASSISTANT_PREP_SET' }
+  | { type: 'FAMILY_DISH_SET' }
   | { type: 'LESSON_STARTED'; dishId: string }
   | { type: 'DISHWASHER_STARTED' }
   | OrderEvent | GuestEvent | GrowthEvent;
@@ -87,6 +90,20 @@ export function setAssistantPrep(state: GameState, dishId: string | null, count:
   state.assistantPrep = dishId === null ? null : { dishId, count };
   return [{ type: 'ASSISTANT_PREP_SET' }];
 }
+
+/** J02, at night: null goes back to the usual order. */
+export function setFamilyDish(state: GameState, dishId: string | null): StaffEvent[] | StaffRejection | 'unknown-dish' {
+  if (state.phase !== 'night') return 'wrong-phase';
+  if (!state.skills.includes(FAMILY_SKILL)) return 'skill-locked';
+  if (dishId !== null && !state.menu.includes(dishId)) return 'unknown-dish';
+  if (state.familyDish === dishId) return [];
+  state.familyDish = dishId;
+  return [{ type: 'FAMILY_DISH_SET' }];
+}
+
+/** Sorts what is the family dish to the front and leaves the rest in their order. */
+const familyFirst = <T extends { dishId: string }>(list: readonly T[], { familyDish }: GameState): T[] =>
+  [...list].sort((a, b) => Number(b.dishId === familyDish) - Number(a.dishId === familyDish));
 
 const isCook = (workerId: string) => !!findWorker(workerId)?.jobs.includes('cook');
 
@@ -159,7 +176,7 @@ function cookMove(state: GameState, worker: WorkerState, at?: string): Move | nu
   if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId));
   const known = cookDishes(state, worker.id);
   const { free } = workInProgress(state);
-  for (const { dishId, prepared } of openOrders(state)) {
+  for (const { dishId, prepared } of familyFirst(openOrders(state), state)) {
     if (!known.includes(dishId)) continue;
     const { steps } = findDish(dishId)!;
     if (!prepared && !takePortion(state, new Map(free), dishId)) continue;
@@ -249,8 +266,8 @@ function waiterArrives(state: GameState, worker: WorkerState): StaffEvent[] {
   const { targetId, operationId } = worker.task!;
   worker.task = null;
   if (operationId === 'pickup') {
-    const index = state.pass.findIndex(food => state.orders.some(o => o.dishId === food.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
-    if (index >= 0) worker.carrying = state.pass.splice(index, 1)[0]!;
+    const wanted = familyFirst(state.pass, state).find(food => state.orders.some(o => o.dishId === food.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
+    if (wanted) worker.carrying = state.pass.splice(state.pass.indexOf(wanted), 1)[0]!;
     return [];
   }
   if (operationId === 'return') {

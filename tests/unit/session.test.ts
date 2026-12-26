@@ -1100,7 +1100,7 @@ test('the night shows the spending only with D06, and says why it cannot estimat
 
 test('the skill details say the effect, the price and what is missing', () => {
   const session = createSession(() => {}, { state: skillNight() });
-  const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, cash: session.cash(), hinted: false, learn: () => {}, close: () => {} }));
+  const panel = (id: string, data = night(session)) => renderToStaticMarkup(createElement(SkillDetails, { skill: findSkill(id)!, data, cash: session.cash(), hinted: false, learn: () => {}, refund: () => {}, close: () => {} }));
   expect(panel('D01')).toContain(findSkill('D01')!.text);
   expect(panel('D01')).toContain('є: 1');
   expect(panel('D01')).toMatch(/class="skill-learn">Вивчити/);
@@ -1110,7 +1110,8 @@ test('the skill details say the effect, the price and what is missing', () => {
   expect(panel('F01')).toMatch(/disabled="">Вивчити/);
   session.learnSkill('D01');
   expect(panel('D01')).toContain('✓ Вивчено');
-  expect(panel('D01')).not.toContain('skill-learn');
+  expect(panel('D01')).toContain('Віддати: 200 ₴ з каси, повернеться 1 очко Міри.');
+  expect(panel('D01')).toMatch(/class="skill-learn">Віддати/);
 });
 
 test('the book explains its lock and shows only observed facts, their counts and first day', () => {

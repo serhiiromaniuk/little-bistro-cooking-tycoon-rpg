@@ -24,6 +24,7 @@
 .skill-actions { display: flex; flex: none; gap: .4rem; }
 .night-content .skill-actions button { min-width: 44px; margin: 0; padding: .2rem .4rem; }
 .night-content .skill-actions .skill-learn { flex: 1; }
+.night-content .skill-confirm { flex: none; margin: 0; font-weight: 700; }
 
 
 /* A wooden board and inked symbols keep each state distinct at a glance. */

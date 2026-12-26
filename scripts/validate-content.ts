@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { skills, type Skill } from '../src/content/skills.ts';
+import { payersOf, skills, type Skill } from '../src/content/skills.ts';
 import { items, type Item } from '../src/content/items.ts';
 import { heroRoles } from '../src/content/heroes.ts';
 import { reviewTexts } from '../src/content/reviews.ts';
@@ -246,11 +246,21 @@ export function validateItems(list: readonly Item[]): string[] {
 
 export function validateSkills(list: readonly Skill[]): string[] {
   const errors: string[] = [];
-  const ids = new Set<string>();
+  const ids = new Set<string>(), places = new Set<string>();
+  const letters = { 'hero-1': 'F', 'hero-2': 'D', joint: 'J' };
   for (const skill of list) {
-    if (!/^[FD]\d{2}$/.test(skill.id) || ids.has(skill.id)) errors.push(`${skill.id}: invalid or duplicate ID`);
+    if (!/^[FDJ]\d{2}$/.test(skill.id) || ids.has(skill.id)) errors.push(`${skill.id}: invalid or duplicate ID`);
     ids.add(skill.id);
+    if (!skill.id.startsWith(letters[skill.owner])) errors.push(`${skill.id}: ID does not match its owner`);
     if (!Number.isInteger(skill.costSp) || skill.costSp < 1) errors.push(`${skill.id}: invalid cost`);
+    const place = `${skill.position.x},${skill.position.y}`;
+    if (places.has(place)) errors.push(`${skill.id}: stands on another node`);
+    places.add(place);
+    // A joint node grows out of both heroes' branches.
+    if (skill.owner === 'joint') {
+      const behind = new Set(skill.prerequisites.flatMap(id => list.filter(other => other.id === id).flatMap(payersOf)));
+      if (behind.size < 2) errors.push(`${skill.id}: a joint node needs both heroes' branches`);
+    }
   }
   const active = new Set<string>(), done = new Set<string>();
   const visit = (id: string) => {
@@ -265,7 +275,7 @@ export function validateSkills(list: readonly Skill[]): string[] {
 }
 
 /** What ships: these nodes and 13 items, and no recipe or ingredient left hanging. */
-export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12'];
+export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'J02'];
 export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {

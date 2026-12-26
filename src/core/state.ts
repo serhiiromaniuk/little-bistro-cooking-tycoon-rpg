@@ -161,6 +161,8 @@ export interface GameState {
   /** What a cook has been taught beyond what he knew, and the dish he is learning now. */
   training: { taught: string[]; learning: string | null };
   assistantPrep: { dishId: string; count: number } | null;
+  /** J02: the dish the cook and the waiter take first; null when none is chosen. */
+  familyDish: string | null;
   stations: Stations;
   wares: Wares;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
@@ -254,6 +256,7 @@ export function createGameState(seed: number): GameState {
     staff: [],
     training: { taught: [], learning: null },
     assistantPrep: null,
+    familyDish: null,
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
     deliveries: [],

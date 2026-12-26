@@ -1,12 +1,12 @@
 import { dishes, findDish, masteryStages } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
-import { findSkill } from '../content/skills';
+import { findSkill, payersOf } from '../content/skills';
 import { findWorker, jobNames, LESSON_MINOR, staff } from '../content/staff';
 import { money } from '../content/money';
 import { upkeepOf } from '../core/works';
 import { prepDishes } from '../core/recipes';
 import { CONTAINERS_ID, PREP_PLACES } from '../core/stock';
-import { cookDishes, workerSpeed } from '../core/staff';
+import { cookDishes, FAMILY_SKILL, workerSpeed } from '../core/staff';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
 import { Upkeep } from './works';
@@ -30,10 +30,27 @@ function Lessons({ data, cash, session }: { data: NightData; cash: number; sessi
   </div>;
 }
 
+/** J02: the dish the cook and the waiter take first. */
+function FamilyDish({ data, session }: { data: NightData; session: Session }) {
+  const chosen = data.familyDish;
+  const cook = data.staff.map(({ id }) => findWorker(id)!).find(({ jobs }) => jobs.includes('cook'));
+  return <section className="staff-card" aria-label={findSkill(FAMILY_SKILL)!.name}>
+    <p><strong>{findSkill(FAMILY_SKILL)!.name}</strong></p>
+    <p>Кухар та офіціантка беруться за цю страву першою, коли можуть.</p>
+    <label>Сімейна страва <select disabled={data.pending} value={chosen ?? ''} onChange={event => session.setFamilyDish(event.target.value || null)}>
+      <option value="">Не обрано</option>
+      {chosen && !data.menu.includes(chosen) && <option value={chosen}>{findDish(chosen)!.name} (поза меню)</option>}
+      {data.menu.map(id => <option key={id} value={id}>{findDish(id)!.name}</option>)}
+    </select></label>
+    {chosen && cook && !cookDishes(data, cook.id).includes(chosen) && <p className="staff-warning">{cook.name} цієї страви ще не знає.</p>}
+  </section>;
+}
+
 /** The night's staff: who can be hired or is, his wage, and whether he is on the next shift. */
 export function StaffTab({ data, cash, session, showSkill }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void }) {
   return <div className="night-panel"><h3>Персонал</h3>
     <Upkeep data={data} />
+    {data.skills.includes(FAMILY_SKILL) && <FamilyDish data={data} session={session} />}
     {staff.map(worker => {
       const hired = data.staff.find(({ id }) => id === worker.id);
       const skill = findSkill(worker.requires)!;
@@ -53,7 +70,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
         {hired && <p role="status"><strong>{hired.works ? 'На зміні: вийде працювати.' : 'Не на зміні: не працює й не отримує плати.'}</strong></p>}
         {cash < due && <p className="staff-warning">Каси може не вистачити: утримання й плата разом — {money(due)}, а зараз є {money(cash)}. Якщо виручка не покриє різниці, {worker.name} отримає менше й не вийде, доки не повернеш на зміну.</p>}
         {locked ? <>
-          <p>Щоб найняти, {heroRoles[skill.owner].dative} потрібна навичка «{skill.name}».{next !== skill && ` Спершу вивчи «${next.name}».`}</p>
+          <p>Щоб найняти, {payersOf(skill).map(hero => heroRoles[hero].dative).join(' і ')} потрібна навичка «{skill.name}».{next !== skill && ` Спершу вивчи «${next.name}».`}</p>
           {button('До навички', () => showSkill(next.id))}
         </> : <div className="staff-actions">
           {hired ? <>

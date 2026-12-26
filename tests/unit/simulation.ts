@@ -4,7 +4,7 @@ import { dishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
-import { findSkill } from '../../src/content/skills';
+import { findSkill, payersOf } from '../../src/content/skills';
 import { findProject } from '../../src/content/projects';
 import { findWorker } from '../../src/content/staff';
 import { BOOK_DAYS, factIds } from '../../src/core/book';
@@ -146,7 +146,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         boughtBooks.add(event.itemId);
       } else if (event.type === 'SKILL_ALLOCATED') {
         const skill = findSkill(event.skillId)!;
-        xp[skill.owner].spent += skill.costSp;
+        for (const hero of payersOf(skill)) xp[hero].spent += skill.costSp;
       } else if (event.type === 'STORY_REWARD') xp[event.characterId].gifts += 1;
       else if (event.type === 'LOAN_TAKEN') {
         check(!loan?.owedMinor, 'Second loan while one is owed');
@@ -284,7 +284,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     else if (suppliesOffered(state)) send({ type: 'TAKE_SUPPLIES' });
     for (const id of strategy.skills) {
       const skill = findSkill(id)!;
-      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && (!skill.unlock || state.wroteOff) && state.growth[skill.owner].sp >= skill.costSp) send({ type: 'ALLOCATE_SKILL', skillId: id });
+      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && (!skill.unlock || state.wroteOff) && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
     }
     if (strategy.hires && (!strategy.allStaff || state.items.includes('containers'))) {
       const ids = strategy.allStaff ? ['helper-1', 'waiter-1', 'cook-1', 'assistant-1'] : ['helper-1'];

@@ -521,7 +521,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL'
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL' || command.type === 'RESPEC_SKILL' || command.type === 'SET_FAMILY_DISH'
           || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT' || command.type === 'FIT_STATION') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
@@ -735,6 +735,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
+    refundSkill: (skillId: string) => send({ type: 'RESPEC_SKILL', skillId }),
+    setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
       shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
       day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
@@ -744,7 +746,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
-      staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep,
+      staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep, familyDish: committedState.familyDish, patchTicks: committedState.patchTicks,
     }),
     strategy,
     clock,

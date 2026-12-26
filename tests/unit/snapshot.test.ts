@@ -861,7 +861,7 @@ describe('saved skills and book', () => {
   it.each([
     (s: any) => { s.skills = ['F03']; },
     (s: any) => { s.skills = ['D01', 'D01']; },
-    (s: any) => { s.book.facts['student:returns'] = { count: 1, day: 1 }; },
+    (s: any) => { s.book.facts['student:returns'] = { count: 0, day: 1 }; },
     (s: any) => { s.skills = ['D01']; s.book.facts['bad'] = { count: 1, day: 1 }; },
   ])('rejects malformed skill and book state', damage => {
     const data = stored(); damage(data.state); expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });

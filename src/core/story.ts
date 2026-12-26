@@ -12,7 +12,7 @@ import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { items } from '../content/items.ts';
 import { projects } from '../content/projects.ts';
 import { staff } from '../content/staff.ts';
-import { findSkill } from '../content/skills.ts';
+import { findSkill, payersOf } from '../content/skills.ts';
 import { findExplanation, findScene, lessons, type ExplanationId, type LessonId, type SceneId } from '../content/story.ts';
 import type { Strip } from '../content/comics.ts';
 import { fullPatience } from './guests.ts';
@@ -95,7 +95,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   // The guest book is the daughter's recommended first perk (GDD §6).
   skill: state => {
     const book = findSkill('D01')!;
-    return state.phase === 'night' && !state.skills.includes(book.id) && state.growth[book.owner].sp >= book.costSp ? buy(book.id) : null;
+    return state.phase === 'night' && !state.skills.includes(book.id) && payersOf(book).every(hero => state.growth[hero].sp >= book.costSp) ? buy(book.id) : null;
   },
 
   order: state => {
@@ -301,7 +301,7 @@ function skillChoice(state: GameState, skillId: string): Choice {
   let skill = findSkill(skillId)!;
   for (let before; (before = skill.prerequisites.find(id => !state.skills.includes(id)));) skill = findSkill(before)!;
   const notes = [skill.id !== skillId && `крок до «${findSkill(skillId)!.name}»`,
-    state.growth[skill.owner].sp < skill.costSp && `в ${heroRoles[skill.owner].genitive} ще немає очка`].filter(Boolean);
+    ...payersOf(skill).map(hero => state.growth[hero].sp < skill.costSp && `в ${heroRoles[hero].genitive} ще немає очка`)].filter(Boolean);
   return { tab: 'skills', label: `Навичка «${skill.name}»`, ...(notes.length ? { note: notes.join(' · ') } : {}) };
 }
 

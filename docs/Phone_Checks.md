@@ -107,3 +107,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T29 D09 fittings: check the six station cards and their buttons on the building tab on both phones; inspected only in a desktop browser.
 
 - T29 D10 temporary repair: check the repair panel and countdown on both phones; desktop browser only.
+- T29 J02: on the full skill map buy and give back «Сімейна справа»; both confirmations and the reasons that block a refund are readable.

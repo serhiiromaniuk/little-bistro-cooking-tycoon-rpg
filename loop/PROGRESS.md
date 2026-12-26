@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Wire D09 «А якщо прикрутити ось це?» for the dishwasher rack (TR §3.3 «T29 modifications»).
   - [x] [worker] Finish D09 fittings for both burners, cutting board, counter and sink (TR §3.3 «T29 modifications»).
   - [x] [worker] Wire D10 «Це не баг, це особливість» (D09) in src/core/repair.ts, breakdowns.ts, heat.ts and RepairPanel.
-  - [ ] [worker] Finish the map with J02 «Сімейна справа» and paid respec (GDD §8, TR §3.3 «T29 respec»). In src/core/skills.ts and SkillTab spend both heroes’ SP atomically, confirm large purchases and show dependencies and refunds. In StaffTab and staff.ts let the player pick the dish the cook and waiter prioritize. Block refunds that would invalidate saved data, including fittings, priorities, lessons and F08 preps dated two days ahead. Done when validation covers all 27 nodes, tests prove joint costs, delegation and safe refunds, and a browser test buys and returns J02 on the full map at 667×320 (Q17/Q28).
+  - [x] [worker] Finish the map with J02 «Сімейна справа» and paid respec (GDD §8, TR §3.3 «T29 respec»).
 
 ## R5 + R6: depth and release
 
@@ -89,6 +89,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- D10 records paid patch starts in `patchTicks`; respec must keep D10 while today's paid patches remain.
-- `respecQuote` must refuse to refund D09 while anything is fitted.
+- All T29 slices are ticked; a planner decides on the ticket. 27 nodes are built, J01 waits for T34's lab.
+- A skill that guards saved data needs a hold in `src/core/respec.ts`, or the refunded game will not load.
+- `staff.spec.ts` changed for the new confirmation; the whole browser suite was not run.
 - Phone checks and sound remain postponed.

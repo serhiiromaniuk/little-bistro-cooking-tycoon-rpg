@@ -36,6 +36,8 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
   const card = page.getByRole('region', { name: 'Тарас' });
   await card.getByRole('button', { name: 'До навички' }).tap();
   await button(page, 'Вивчити').tap();
+  // Hiring help is a large node, so it asks once more.
+  await button(page, 'Так, вивчити').tap();
   await expect.poll(async () => (await saved(page))?.skills).toContain('D11');
   await button(page, 'Персонал').tap();
   await button(page, 'Найняти: Тарас').tap();

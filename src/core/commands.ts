@@ -4,6 +4,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { patch, repair, type RepairEvent, type RepairRejection } from './repair.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
+import { respecSkill, type RespecRejection } from './respec.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan, takeSupplies, type DayEvent, type ShiftEvent, type ShiftRejection, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
@@ -19,7 +20,7 @@ import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
 import { startProject, type ProjectEvent, type ProjectRejection } from './works.ts';
-import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
+import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, setFamilyDish, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
 import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
@@ -54,6 +55,10 @@ export type Command =
   /** The night's basket from one supplier, bought whole or not at all. */
   | { type: 'BUY_STOCK'; supplierId: SupplierId; lines: BasketLine[] }
   | { type: 'ALLOCATE_SKILL'; skillId: string }
+  /** Gives a learned node back for money. */
+  | { type: 'RESPEC_SKILL'; skillId: string }
+  /** J02 at night: the dish the cook and the waiter take first, or null. */
+  | { type: 'SET_FAMILY_DISH'; dishId: string | null }
   | { type: 'BUY_ITEM'; itemId: string }
   /** Gives equipment back for half its price. */
   | { type: 'SELL_ITEM'; itemId: string }
@@ -120,7 +125,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection;
+  | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection | RespecRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -208,6 +213,16 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'ALLOCATE_SKILL': {
       if (isPaused(pause)) return rejected('paused');
       const result = allocateSkill(state, command.skillId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'RESPEC_SKILL': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = respecSkill(state, command.skillId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
+    case 'SET_FAMILY_DISH': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = setFamilyDish(state, command.dishId);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
     case 'FIT_STATION': {
