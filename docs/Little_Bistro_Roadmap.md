@@ -1,243 +1,243 @@
 # Little Bistro — Development Roadmap
 
 **v1.1 · 25.12.2026 · Agent-first delivery plan**  
-Супутні: [GDD](Little_Bistro_GDD.md) — правила гри · [Technical Requirements & Tasks](Little_Bistro_Technical_Requirements_and_Tasks.md) — технічний контракт і backlog.
+Companion documents: [GDD](Little_Bistro_GDD.md) — the rules of the game · [Technical Requirements & Tasks](Little_Bistro_Technical_Requirements_and_Tasks.md) — the technical contract and backlog.
 
-Мета: швидко дійти до вертикального зрізу, який можна відкрити на iPhone 14 Plus і Pixel 10 Pro, грати, закрити вкладку та продовжити. Далі доставляти невеликі завершені можливості, а не будувати всю архітектуру наперед. Roadmap — залежності та результати, не календарний прогноз: фактична швидкість агентів, наявність пристроїв і результати тестів поки невідомі.
+Goal: quickly reach a vertical slice that can be opened on the iPhone 14 Plus and Pixel 10 Pro, played, closed with the tab and resumed. After that, deliver small finished features instead of building the whole architecture in advance. The roadmap is dependencies and results, not a calendar forecast: the real speed of the agents, the availability of devices and the test results are still unknown.
 
-## Зміст
+## Contents
 
-- [1. Стратегія доставки](#1-стратегія-доставки)
-- [2. Agent workflow та контроль інтеграції](#2-agent-workflow-та-контроль-інтеграції)
-- [3. R0 — Bootstrap та обрання рендерера (0.0.0)](#3-r0--bootstrap-та-обрання-рендерера-000)
+- [1. Delivery strategy](#1-delivery-strategy)
+- [2. Agent workflow and integration control](#2-agent-workflow-and-integration-control)
+- [3. R0 — Bootstrap and renderer choice (0.0.0)](#3-r0--bootstrap-and-renderer-choice-000)
 - [4. R1 — Technical Playground (0.0.1)](#4-r1--technical-playground-001)
 - [5. R2 — End-to-end Vertical Slice (0.0.2)](#5-r2--end-to-end-vertical-slice-002)
 - [6. R3 — Playable Family Bistro (0.1)](#6-r3--playable-family-bistro-01)
 - [7. R4 — Management Update (0.2)](#7-r4--management-update-02)
 - [8. R5 — Content & Depth (0.3–0.9)](#8-r5--content--depth-0309)
 - [9. R6 — Release Candidate / 1.0](#9-r6--release-candidate--10)
-- [10. R7 — 2.0 / окремий напрям](#10-r7--20--окремий-напрям)
-- [11. Приймання, пріоритети дефектів та playtest](#11-приймання-пріоритети-дефектів-та-playtest)
-- [12. Залежності та відкриті ризики](#12-залежності-та-відкриті-ризики)
-- [13. Перший запуск робіт](#13-перший-запуск-робіт)
+- [10. R7 — 2.0 / a separate direction](#10-r7--20--a-separate-direction)
+- [11. Acceptance, defect priorities and playtest](#11-acceptance-defect-priorities-and-playtest)
+- [12. Dependencies and open risks](#12-dependencies-and-open-risks)
+- [13. First start of work](#13-first-start-of-work)
 
-## 1. Стратегія доставки
+## 1. Delivery strategy
 
-**Пріоритети в порядку важливості:** (1) не втратити прогрес і не зламати керування; (2) плавність, стабільність і комфортний тепловий режим; (3) цікава активна зміна; (4) глибока прогресія; (5) обсяг контенту та декоративний polish. Якщо нова механіка порушує перші два критерії, її спрощуємо або відкладаємо.
+**Priorities in order of importance:** (1) do not lose progress and do not break the controls; (2) smoothness, stability and a comfortable thermal state; (3) an interesting active shift; (4) deep progression; (5) amount of content and decorative polish. If a new mechanic violates the first two criteria, we simplify or postpone it.
 
-| Release | Зміст | Доказ, що можна рухатися далі |
+| Release | Content | Proof that we can move on |
 |---|---|---|
-| 0.0.0 / R0 | Репозиторій і mobile renderer spike | Порівняння на фізичних телефонах, обраний рендерер і відтворюваний build |
-| 0.0.1 / R1 | Technical Playground | Два герої, реальний тап, рух, ручна/пасивна дія, пауза й відновлення |
-| 0.0.2 / R2 | Vertical Slice | Один повний день: замовлення → їжа → подача → оплата → звіт → новий день |
-| 0.1 / R3 | Playable Family Bistro | Сім днів контенту, економіка, гості, дошка, 13 вузлів дерева, перший помічник |
-| 0.2 / R4 | Management Update | Навчання, mise en place, складніші звіти, будівництво, події, прогресія |
-| 0.3–0.9 / R5 | Content & Depth | Експерименти, family bond, довгі зміни, велике дерево, поліпшення візуалу |
-| 1.0 / R6 | Release Candidate → 1.0 | Довгий playtest, усі P0/P1 закриті, сейви/офлайн/пристрої проходять gate |
-| 2.0 / R7 | Restaurant Network | Окремий новий scope після підтвердження 1.0 |
+| 0.0.0 / R0 | Repository and mobile renderer spike | Comparison on physical phones, a chosen renderer and a reproducible build |
+| 0.0.1 / R1 | Technical Playground | Two heroes, real tap, movement, manual/passive action, pause and restore |
+| 0.0.2 / R2 | Vertical Slice | One full day: order → food → serving → payment → report → new day |
+| 0.1 / R3 | Playable Family Bistro | Seven days of content, economy, guests, board, 13 tree nodes, first helper |
+| 0.2 / R4 | Management Update | Training, mise en place, more complex reports, building, events, progression |
+| 0.3–0.9 / R5 | Content & Depth | Experiments, family bond, long shifts, large tree, better visuals |
+| 1.0 / R6 | Release Candidate → 1.0 | Long playtest, all P0/P1 closed, saves/offline/devices pass the gate |
+| 2.0 / R7 | Restaurant Network | A separate new scope after 1.0 is confirmed |
 
-Відразу доступний статичний preview за стабільним HTTPS origin.
+A static preview behind a stable HTTPS origin is available from the start.
 
-- **Demo URL.** Внутрішні демо можуть бути окремими preview URL, але для тестування довготривалих сейвів потрібен стабільний origin та шлях.
-- **Інфраструктура.** Не створювати CI/CD-платформу для гри: простий репозиторій, build, локальний `npm run check`, static deploy; без CI.
-- **Поза scope.** Ніякої розробки бекенду, auth, API, контейнерної оркестрації, телеметрії або централізованого сховища сейвів.
+- **Demo URL.** Internal demos may have separate preview URLs, but testing long-lived saves needs a stable origin and path.
+- **Infrastructure.** Do not create a CI/CD platform for a game: a simple repository, build, local `npm run check`, static deploy; no CI.
+- **Out of scope.** No development of a backend, auth, API, container orchestration, telemetry or centralized save storage.
 
-## 2. Agent workflow та контроль інтеграції
+## 2. Agent workflow and integration control
 
-Одна основна гілка має залишатися придатною до запуску.
+One main branch must stay runnable.
 
-- **Інтегратор.** Один агент-інтегратор на етап відповідає за контракти даних, release gate та усунення конфліктів; інші можуть працювати паралельно лише в незалежних модулях.
-- **Ролі.** Не потрібно призначати окремих агентів на кожну роль, якщо один може виконати задачі послідовно.
-- Не створювати спеціальну агентну інфраструктуру.
+- **Integrator.** One integrator agent per stage is responsible for data contracts, the release gate and resolving conflicts; others may work in parallel only in independent modules.
+- **Roles.** There is no need to assign separate agents to every role if one can do the tasks in sequence.
+- Do not create special agent infrastructure.
 
-| Потік | Відповідальність | Коли може працювати незалежно |
+| Stream | Responsibility | When it can work independently |
 |---|---|---|
-| Core | Час, state, commands, інваріанти, сейви, економіка | Після фіксації мінімальних контрактів R0 |
-| Gameplay | Ізометрія, керування, камера, мініігри, станції | За mock fixtures core; реальна інтеграція в тому ж етапі |
-| UI / Content | HUD, звіти, книги, локалізація, рецепти, вузли | За погодженими ID і простими UI selectors |
-| QA / Performance | Тести, сценарії, device runs, регресії | З першого коміту; не чекати завершення механік |
+| Core | Time, state, commands, invariants, saves, economy | After the minimal R0 contracts are fixed |
+| Gameplay | Isometry, controls, camera, minigames, stations | Against mock core fixtures; real integration in the same stage |
+| UI / Content | HUD, reports, books, localization, recipes, nodes | Against agreed IDs and simple UI selectors |
+| QA / Performance | Tests, scenarios, device runs, regressions | From the first commit; do not wait for mechanics to be finished |
 
-**Для кожної задачі:** прочитати GDD + конкретний ticket → додати/оновити тест відтворення → реалізувати найменшу повну зміну → запустити відповідні тести й build → відкрити preview → зібрати докази (команди, результат, за потреби скриншот/trace) → передати інтегратору.
+**For each task:** read the GDD + the specific ticket → add/update a test that reproduces it → implement the smallest complete change → run the relevant tests and build → open the preview → collect evidence (commands, result, a screenshot/trace if needed) → hand over to the integrator.
 
-- **Тести.** Тест може бути написаний одночасно з кодом, але задача не закрита без нього.
-- Не вимагати TDD для кожного CSS-пікселя.
-- **Заборона.** Заборонено підміняти перевірку реального геймплею тестом, який напряму змінює фінальний стан.
+- **Tests.** A test may be written together with the code, but a task is not closed without it.
+- Do not require TDD for every CSS pixel.
+- **Forbidden.** Do not replace a check of real gameplay with a test that changes the final state directly.
 
-Один PR / changeset має стосуватися однієї задачі або малого пов'язаного набору.
+One PR / changeset should cover one task or a small related set.
 
-- **Опис PR.** У PR: ticket ID, що змінилось, які тести запущено, що НЕ тестовано, ризик для сейву/мобільних пристроїв.
-- **Формат стану.** До релізу 0.1 зміна формату лише піднімає `SCHEMA_VERSION`, старі сейви не підтримуються (TR §4.2). Після 0.1 — одна контрольована migration й fixture старого сейву.
-- **Після merge** — smoke на main.
-- **Одна реалізація.** Не залишати другу паралельну реалізацію тієї самої системи.
+- **PR description.** In the PR: ticket ID, what changed, which tests were run, what was NOT tested, risk to saves/mobile devices.
+- **State format.** Before release 0.1 a format change only raises `SCHEMA_VERSION`, old saves are not supported (TR §4.2). After 0.1 — one controlled migration and a fixture of the old save.
+- **After merge** — smoke test on main.
+- **One implementation.** Do not leave a second parallel implementation of the same system.
 
-Рішення агентів: уточнення чисел TUNE допустимі після evidence; зміна LOCK (камера, управління, платформа, сюжетний домен) вимагає погодження власника.
+Agent decisions: refining TUNE numbers is allowed after evidence; changing a LOCK (camera, controls, platform, story domain) needs the owner's approval.
 
-- **Суперечності.** Якщо документація суперечить коду, зупинити відповідний ticket, виправити контракт або оновити документ; не вигадувати правило мовчки.
-- **Чесність.** Не генерувати «успішні» звіти без запуску.
-- **Недоступні пристрої.** Якщо інструмент/телефон недоступний — статус BLOCKED, а не PASS. Решта задач при цьому рухається далі, а вибір рендерера лишається попереднім; перевірка чекає на власника у `loop/PROGRESS.md`.
+- **Contradictions.** If the documentation contradicts the code, stop the ticket concerned, fix the contract or update the document; do not invent a rule silently.
+- **Honesty.** Do not generate "successful" reports without running anything.
+- **Unavailable devices.** If a tool/phone is unavailable, the status is BLOCKED, not PASS. The other tasks keep moving, and the renderer choice stays provisional; the check waits for the owner in `loop/PROGRESS.md`.
 
-## 3. R0 — Bootstrap та обрання рендерера (0.0.0)
+## 3. R0 — Bootstrap and renderer choice (0.0.0)
 
-**Мета:** довести, що обрана технологія комфортно працює на цільових телефонах. Відкласти контент до цього результату. Задачі: T01–T04, мінімальні T08/T09, T30 (базовий QA), T31 (device harness).
+**Goal:** prove that the chosen technology runs comfortably on the target phones. Postpone content until this result. Tasks: T01–T04, minimal T08/T09, T30 (basic QA), T31 (device harness).
 
-Порядок:
+Order:
 
-1. Створити TypeScript + Vite, статичний shell, npm scripts, lockfile, Vitest, Playwright Chromium/WebKit. Невеликий fixtures-driven test scene; кнопка старту, landscape overlay, preview URL.
-2. Перевірити Phaser 4.3.0 (актуальний стан на 25.12.2026), WebGL і Canvas, однакову геометрію, спрайти, input, DOM HUD, анімації. Phaser 3.90.0 — резервний кандидат при відтворюваній несумісності v4, а не обов'язкова друга кодова база. Порівнювати з мінімальним Canvas 2D лише якщо Phaser не проходить, не писати власний рушій «про всяк випадок».
-3. Тестувати базову сцену 2 герої + 10 NPC та stress fixture 20 NPC + станції, короткі репліки, реальні transitions і touch. Порівнювати capped 60/30 FPS та 960×540 / 1280×720 внутрішні рендер-розміри; однакові assets і поведінка. Зберегти результати, вибрати найменший достатній варіант, pin версію та renderer default.
-4. Виконати реальні 10-хвилинні прогони кандидатів на обох девайсах; фінальний кандидат — 30 хв (див. TR §6). Відхилити режими з нестабільністю, суттєвим нагрівом або поганим input. Якщо 60 FPS не проходить, 30 FPS зі стабільним pacing та добрим UX прийнятніше за нестабільні 60; власник має бачити результат.
+1. Create TypeScript + Vite, a static shell, npm scripts, lockfile, Vitest, Playwright Chromium/WebKit. A small fixtures-driven test scene; a start button, landscape overlay, preview URL.
+2. Check Phaser 4.3.0 (current as of 25.12.2026), WebGL and Canvas, identical geometry, sprites, input, DOM HUD, animations. Phaser 3.90.0 is the fallback candidate if v4 has a reproducible incompatibility, not a mandatory second codebase. Compare with a minimal Canvas 2D only if Phaser does not pass; do not write our own engine "just in case".
+3. Test a base scene of 2 heroes + 10 NPCs and a stress fixture of 20 NPCs + stations, short lines of dialogue, real transitions and touch. Compare capped 60/30 FPS and 960×540 / 1280×720 internal render sizes; the same assets and behavior. Save the results, choose the smallest sufficient option, pin the version and the renderer default.
+4. Do real 10-minute runs of the candidates on both devices; the final candidate gets 30 min (see TR §6). Reject modes with instability, significant heating or poor input. If 60 FPS does not pass, 30 FPS with stable pacing and good UX is preferable to an unstable 60; the owner must see the result.
 
-**Deliverable:** preview build, таблиця вимірів (commit, OS/browser, профіль, frame pacing, батарея/температура, проблеми), коротке рішення вибору.
+**Deliverable:** preview build, a table of measurements (commit, OS/browser, profile, frame pacing, battery/temperature, problems), a short decision on the choice.
 
-- **Exit:** обидва телефони відкривають scene і приймають touch, resize/rotate не ламає координати; є вибраний режим, який пройшов performance gate.
-- **Без пристроїв.** Якщо пристроїв немає, R0 не закритий.
-- **Паралельна робота.** Допустимо паралельно розробляти pure core, але не фіксувати renderer або масштабувати art pipeline на неперевіреній основі.
+- **Exit:** both phones open the scene and accept touch, resize/rotate does not break coordinates; a mode that passed the performance gate is chosen.
+- **Without devices.** If there are no devices, R0 is not closed.
+- **Parallel work.** Developing the pure core in parallel is allowed, but do not fix the renderer or scale the art pipeline on an unverified basis.
 
 ## 4. R1 — Technical Playground (0.0.1)
 
-**Мета:** довести «відчуття» керування, взаємодію двох персонажів і повний pause/resume. Задачі T05–T12, T30–T32.
+**Goal:** prove the "feel" of the controls, the interaction of the two characters and full pause/resume. Tasks T05–T12, T30–T32.
 
-- Ізометричний graybox: кухня, зал, видача, двоє героїв, кілька станцій і столів; прості спрайти, не потрібні фінальні assets.
-- Tap-to-task, фіксовані interaction anchors, рух по графу, резервування станції. Один активний герой, перемикання, огляд без зміни активного, автоматичне завершення ручної операції passive з тим самим прогресом.
-- Мінігра нарізання зі свайпами й tap fallback, passive progress; простий процес нагрівання з завершенням. Звуковий сигнал, muted fallback.
-- Fixed tick, centralized pause; IndexedDB snapshot + резерв; новий / продовжити; manual pause, blur, hidden, rotate, lock, reload, no catch-up.
-- Мінімальний HUD і події іншої зони без візуального шуму; зупинити loop/audio в hidden, не тільки логіку.
+- Isometric graybox: kitchen, hall, pass, two heroes, several stations and tables; simple sprites, no final assets needed.
+- Tap-to-task, fixed interaction anchors, movement over a graph, station reservation. One active hero, switching, looking around without changing the active one, automatic completion of a manual operation as passive with the same progress.
+- A chopping minigame with swipes and a tap fallback, passive progress; a simple heating process with completion. Sound signal, muted fallback.
+- Fixed tick, centralized pause; IndexedDB snapshot + backup; new / continue; manual pause, blur, hidden, rotate, lock, reload, no catch-up.
+- A minimal HUD and events from the other zone without visual noise; stop the loop/audio when hidden, not only the logic.
 
-**Demo script:** почати нарізку, зробити половину, переключити героя, призначити обслуговування, повернутися і завершити; запустити нагрівання, заблокувати телефон, через хвилину відкрити, продовжити; перезавантажити посеред переміщення та мінігри. Показати, що час і ресурси не дублюються, state не губиться.
+**Demo script:** start chopping, do half, switch hero, assign service, come back and finish; start heating, lock the phone, open it after a minute, continue; reload in the middle of movement and of a minigame. Show that time and resources are not duplicated and state is not lost.
 
-**Exit:** T05–T12 AC пройдені; повний lifecycle smoke на обох реальних пристроях; 20 послідовних switch без stuck/duplicate; 10 reload fixtures без пошкодженого сейву; гравчиня може виконати базові дії без пояснення розробника.
+**Exit:** T05–T12 AC passed; a full lifecycle smoke test on both real devices; 20 consecutive switches with nothing stuck or duplicated; 10 reload fixtures without a corrupted save; the player can perform the basic actions without an explanation from the developer.
 
-- **Відгук.** За відгуком вибрати розмір камери/мікроінтерфейс.
-- **Якщо незручно.** Якщо геймплей незручний — змінити UX, не компенсувати навичками.
+- **Feedback.** Choose the camera size/micro-interface from the feedback.
+- **If uncomfortable.** If the gameplay is uncomfortable, change the UX instead of compensating with skills.
 
 ## 5. R2 — End-to-end Vertical Slice (0.0.2)
 
-**Мета:** один справжній робочий день, який вже можна грати повторно. Задачі T13–T19, T20 (база), T21 (мінімум); регресії T30–T32.
+**Goal:** one real working day that can already be played again and again. Tasks T13–T19, T20 (base), T21 (minimum); regressions T30–T32.
 
-- 2 столики; 3 рецепти з початкової книги (чай, тост, яєчня); 2 архетипи гостей. Прихід, посадка, замовлення, очікування, приготування, видача, подача, оплата, прибирання. Запас чистого посуду, резервування продукту, списання, коректна відмова від замовлення.
-- Ранок, скорочений День 1, закриття, звіт, ніч, наступний день. Гроші, базові витрати, інвентар, закупівля, дві покупки (дошка та предмет/обладнання). Дошка/стоп-лист, оцінка й причина відмови, базова репутація.
-- Базова onboarding-історія, перша оплата, XP за результат, перша навичка доньки та мінімальна книга гостей; 4 реально працюючі вузли: F01, F03, D01, D03. Не потрібні великий shop і повне дерево.
-- Мінімальний offline shell + caching потрібних assets, якщо стабільний; повний update flow обов'язковий у R3.
+- 2 tables; 3 recipes from the starting book (tea, toast, fried eggs); 2 guest archetypes. Arrival, seating, order, waiting, cooking, pass, serving, payment, cleaning. A stock of clean ware, product reservation, write-off, a correct refusal of an order.
+- Morning, a shortened Day 1, closing, report, night, next day. Money, basic expenses, inventory, purchasing, two purchases (the board and an item/equipment). Board/stop list, rating and reason for refusal, basic reputation.
+- Basic onboarding story, first payment, XP for the result, the daughter's first skill and a minimal guest book; 4 nodes that really work: F01, F03, D01, D03. A large shop and the full tree are not needed.
+- A minimal offline shell + caching of the required assets, if stable; the full update flow is mandatory in R3.
 
-**Demo:** на чистому сейві завершити реальний День 1 без dev commands, побачити гроші та результат, купити предмет/інгредієнти, розпочати День 2; replay з іншим результатом. Відсутність deadlock при порожньому запасі або брудному посуді. Не використовувати кнопки «прибуток +100» для основного сценарію.
+**Demo:** on a clean save, finish a real Day 1 without dev commands, see the money and the result, buy an item/ingredients, start Day 2; a replay with a different result. No deadlock with empty stock or dirty ware. Do not use "profit +100" buttons for the main scenario.
 
-**Exit:** реальна зміна 10 хв + підготовка/закриття; automation може прискорювати tick тільки у тестовій збірці; однаковий seed і команди дають однаковий фінал; звіт, каса, запаси й XP відновлюються після refresh.
+**Exit:** a real 10-minute shift + preparation/closing; automation may speed up the tick only in a test build; the same seed and commands give the same ending; report, till, stock and XP are restored after a refresh.
 
-- **Перевірки.** Playwright E2E Chromium і WebKit проходять, фізичні телефони — повний день, pause/reload.
-- **Playtest.** Спостереження playtest: чи з'являється відчуття «хочу ще один день»? Це якісне рішення власника, а не KPI з непідтвердженої вибірки.
+- **Checks.** Playwright E2E Chromium and WebKit pass; physical phones — a full day, pause/reload.
+- **Playtest.** Playtest observation: does the feeling of "I want one more day" appear? This is the owner's qualitative decision, not a KPI from an unconfirmed sample.
 
 ## 6. R3 — Playable Family Bistro (0.1)
 
-**Мета:** повноцінний MVP на сім і більше днів із реальними стратегічними рішеннями. Задачі T22–T24, T28, T33, T37; доповнення T18–T21 до scope 0.1; регресії T30–T32.
+**Goal:** a complete MVP for seven days and more with real strategic decisions. Tasks T22–T24, T28, T33, T37; additions to T18–T21 up to the 0.1 scope; regressions T30–T32.
 
 | Track | Scope 0.1 |
 |---|---|
-| Gameplay | 6–8 рецептів, 12–20 інгредієнтів, 4–5 архетипів, pressure waves, більше станцій; реальні manual/passive цикли |
-| Economy | Денний звіт, закупівлі, ціноутворення, оренда/витрати, запас, списання зіпсованих страв, нефатальне відновлення, 10–15 предметів |
-| Guests | Книга гостей, повідомлення, теги, ручна дошка/стоп-лист, коректні очікування, базова лояльність архетипів |
-| Progression | 13 робочих вузлів (GDD §8, реліз ≤0.1); окремі XP/SP, карта pan/zoom, історія перших семи днів |
-| Automation | Один працівник (прибиральник/мийник, D11), зарплата, роль, автономні задачі |
-| UX / art | Власний стиль, зрозумілі силуети, HUD, компактні панелі, аудіо/мугикання, налаштування 30/60 FPS |
-| Reliability | Стабільний HTTPS origin, offline reload після першого завантаження, safe update, export/import, migrations, release fixtures |
+| Gameplay | 6–8 recipes, 12–20 ingredients, 4–5 archetypes, pressure waves, more stations; real manual/passive cycles |
+| Economy | Daily report, purchasing, pricing, rent/expenses, stock, write-off of spoiled dishes, non-fatal recovery, 10–15 items |
+| Guests | Guest book, messages, tags, manual board/stop list, correct waiting, basic archetype loyalty |
+| Progression | 13 working nodes (GDD §8, release ≤0.1); separate XP/SP, pan/zoom map, the story of the first seven days |
+| Automation | One worker (cleaner/dishwasher, D11), wage, role, autonomous tasks |
+| UX / art | Own style, clear silhouettes, HUD, compact panels, audio/humming, 30/60 FPS setting |
+| Reliability | Stable HTTPS origin, offline reload after the first load, safe update, export/import, migrations, release fixtures |
 
-**Exit:** 7 днів можна пройти без тупика, а перший апгрейд/персонал відчутно змінює геймплей; усі перевірки TR §8, на які посилаються P0/P1 задачі етапу, проходять; тест на випадкове завершення вкладки, airplane mode, старий сейв, повний цикл з працівником; 30 хв perf на обох телефонах з фактичним art/HUD/audio (не тільки graybox).
+**Exit:** 7 days can be played without a dead end, and the first upgrade/staff member noticeably changes the gameplay; all TR §8 checks referred to by the P0/P1 tasks of the stage pass; a test for random tab termination, airplane mode, an old save, a full cycle with a worker; 30 min perf on both phones with the actual art/HUD/audio (not only graybox).
 
-- **Транзакції.** QA підтверджує відсутність повторних оплат, списань, XP та зарплат.
-- **Перевантаження.** Якщо графіка або UX перевантажені, прибрати другорядні елементи до релізу.
-- **Пріоритет.** Розширення кількості рецептів не є причиною відкласти стабільність.
+- **Transactions.** QA confirms there are no repeated payments, write-offs, XP or wages.
+- **Overload.** If the graphics or UX are overloaded, remove secondary elements before release.
+- **Priority.** Adding more recipes is no reason to postpone stability.
 
 ## 7. R4 — Management Update (0.2)
 
-**Мета:** перейти від простої гри до ресторанної стратегії. Задачі T25–T27, T29, T36; регресії T30–T33.
+**Goal:** move from a simple game to restaurant strategy. Tasks T25–T27, T29, T36; regressions T30–T33.
 
-- 27 робочих seed-вузлів (усі, крім J01) зі змістовними перками, навчання, пасивні черги, спільні передумови; підтримати respec без порушення залежностей.
-- Mise en place, контейнери, партії заготовок, строки придатності, прогнозування попиту; розширена статистика витрат, причин незадоволення, окупності.
-- Працівники: офіціант, кухонний помічник, кухар, зміни, навчання рецептів, пріоритети й XP. Графік із 6 до 10 годин, базовий work budget.
-- Події району, кілька постачальників, погода, контрольовані збої; раннє закриття; один будівельний проєкт на 5 днів зі скороченням часу на 25%; розширені слоти та layout validation.
-- Збалансувати сімейну ручну і staff-operated стратегії на сценаріях малий/середній/високий попит. Гравчиня має бачити витрати й результат без читання технічних документів.
+- 27 working seed nodes (all except J01) with meaningful perks, training, passive queues, shared prerequisites; support respec without breaking dependencies.
+- Mise en place, containers, prep batches, shelf life, demand forecasting; extended statistics of expenses, reasons for dissatisfaction, payback.
+- Workers: waiter, kitchen helper, cook, shifts, recipe training, priorities and XP. Schedule from 6 to 10 hours, a basic work budget.
+- District events, several suppliers, weather, controlled breakdowns; early closing; one 5-day building project with a 25% time reduction; extended slots and layout validation.
+- Balance the family manual and staff-operated strategies on low/medium/high demand scenarios. The player must see expenses and results without reading technical documents.
 
-**Exit:** завершений 5-денний ремонт на старому й новому сейві, зарплати/навчання й expiry не дублюються після відновлення; 30-денна симуляція seeded сценаріїв без негативних запасів/заблокованих станцій, два 7-денні інтерактивні playtests або чітко позначені недоступні перевірки (gate не закритий, якщо відсутні обов'язкові).
+**Exit:** a 5-day renovation completed on an old and a new save, wages/training and expiry are not duplicated after restore; a 30-day simulation of seeded scenarios with no negative stock or blocked stations, two 7-day interactive playtests or clearly marked unavailable checks (the gate is not closed if mandatory ones are missing).
 
-- **Баланс стилів.** Середній геймплей має хоча б два різних життєздатних способи управління, не вимагати максимального staff.
+- **Balance of styles.** Mid-game has at least two different viable ways to manage, and does not require maximum staff.
 
 ## 8. R5 — Content & Depth (0.3–0.9)
 
-**Мета:** глибина, власна ідентичність ресторану, довгі зміни. Задача T34 та нові content tickets лише за тією ж схемою; регресії T30–T33.
+**Goal:** depth, the restaurant's own identity, long shifts. Task T34 and new content tickets only under the same scheme; regressions T30–T33.
 
-- Сімейна кулінарна лабораторія (J01), варіації рецептів, книги, прогрес майстерності, авторські назви, sharing тільки локальним export (без мережі).
-- Велике взаємопов'язане дерево: 80–120 корисних вузлів як проміжна ціль; 150–250 — бажана ціль 1.0, але не обов'язковий gate, якщо контент буде повторюватись. Keystone, story perks, маршрут, пошук, зрозумілі деталі та prereqs.
-- Більше гостей, постійні клієнти, індивідуальна поведінка, районні новини, критики, події, діалоги. Поступова автоматизація, спеціалізації, повноцінна зміна 09:00–00:00, персонал із розкладом.
-- Кастомізація: назва ресторану, кольори/підлога, меблі, декор, кухонні слоти, тераса/склад. Не підвищувати кількість одночасних NPC без вимірювань; пропускну здатність можна збільшувати швидкістю обороту.
-- Підготувати фінальні оригінальні assets, стиснений звук, доступні tap-підказки. Підтримувати ті самі performance budgets. Не вводити crafting DSL, процедурний генератор світу, складний AI, повну фізику їжі або мультиплеєр.
+- Family culinary lab (J01), recipe variations, books, mastery progress, authored names, sharing only by local export (no network).
+- A large interconnected tree: 80–120 useful nodes as an intermediate target; 150–250 is the desired 1.0 target, but not a mandatory gate if the content would repeat. Keystones, story perks, route, search, clear details and prerequisites.
+- More guests, regulars, individual behavior, district news, critics, events, dialogues. Gradual automation, specializations, a full 09:00–00:00 shift, staff with a schedule.
+- Customization: restaurant name, colors/floor, furniture, decor, kitchen slots, terrace/storage. Do not raise the number of simultaneous NPCs without measurements; throughput can be raised by faster turnover.
+- Prepare final original assets, compressed sound, accessible tap hints. Keep the same performance budgets. Do not introduce a crafting DSL, a procedural world generator, complex AI, full food physics or multiplayer.
 
-**Exit:** сценарії «маленьке сімейне бістро», «популярне бістро з командою», «авторська кухня» не є фальшивими меню — реально змінюють геймплей; довга зміна проходить device/thermal gates; 100-денні headless симуляції по різних seeds не виявили інваріантних порушень.
+**Exit:** the "small family bistro", "popular bistro with a team" and "signature cuisine" scenarios are not fake menus — they really change the gameplay; a long shift passes the device/thermal gates; 100-day headless simulations over different seeds found no invariant violations.
 
-- **Контентна матриця.** Підготувати контентну матрицю (рецепти/вузли/предмети/гості) із перевіркою ID і відсутністю недосяжних обов'язкових вузлів.
+- **Content matrix.** Prepare a content matrix (recipes/nodes/items/guests) with an ID check and no unreachable mandatory nodes.
 
 ## 9. R6 — Release Candidate / 1.0
 
-**Мета:** не нові механіки, а стабільна гра. Задача T35, повтор T30–T33; заморозити feature scope до закриття P0/P1. За бажанням користувача приватний статичний реліз — без акаунта і сервера. Окремі environment для preview та stable; production origin не змінювати без інструкції export/import.
+**Goal:** not new mechanics but a stable game. Task T35, repeat T30–T33; freeze the feature scope until P0/P1 are closed. If the user wishes, a private static release — with no account and no server. Separate environments for preview and stable; do not change the production origin without export/import instructions.
 
-Релізний checklist:
+Release checklist:
 
-- Локально: `npm run check` і короткий browser smoke — усе зелене; flaky критичні тести не ігнорувати.
-- На iPhone 14 Plus: Safari tab і Home Screen (якщо використовується) — запуск, landscape, touch, дзвінок/lock/blur, audio resume, offline, повний день, аварійне відновлення. На Pixel 10 Pro: Chrome tab і fullscreen / PWA — ті самі сценарії. Записати точні OS/browser.
-- Thermal/performance протокол на обох девайсах: стандартний день, stress fixture, 30 хв; battery saver контроль; результати проти базового бюджету, без заяви про «нульове тепло» за будь-яких умов.
-- Save migration з останнього підтримуваного релізу та реальних fixtures; повторні reload і випадкові kill; ніяких подвійних транзакцій; offline і clean update без змішування asset версій.
-- Playtest перших 7 днів і пізнього сценарію: зрозумілий HUD, реакція на pressure, помітна автоматизація, прогрес після паузи. Зафіксувати проблеми та рішення. Немає непрацюючих обов'язкових вузлів і тупиків.
-- Підготувати короткий README: як запустити, як відновити сейв, iPhone fullscreen fallback, налаштування продуктивності, відомі обмеження, версія build, changelog.
+- Locally: `npm run check` and a short browser smoke test — all green; do not ignore flaky critical tests.
+- On the iPhone 14 Plus: Safari tab and Home Screen (if used) — launch, landscape, touch, call/lock/blur, audio resume, offline, a full day, crash recovery. On the Pixel 10 Pro: Chrome tab and fullscreen / PWA — the same scenarios. Record the exact OS/browser.
+- Thermal/performance protocol on both devices: standard day, stress fixture, 30 min; battery saver check; results against the base budget, with no claim of "zero heat" under all conditions.
+- Save migration from the last supported release and real fixtures; repeated reloads and random kills; no double transactions; offline and a clean update without mixing asset versions.
+- Playtest of the first 7 days and a late-game scenario: clear HUD, reaction to pressure, noticeable automation, progress after a pause. Record problems and decisions. No non-working mandatory nodes and no dead ends.
+- Prepare a short README: how to run, how to restore a save, the iPhone fullscreen fallback, performance settings, known limitations, build version, changelog.
 
-Після release candidate лише виправлення; кожна зміна повторює релевантні тести.
+After the release candidate, only fixes; every change repeats the relevant tests.
 
-- **Без пристроїв.** Якщо фізичні пристрої недоступні, позначити candidate, не заявляти 1.0 validated.
-- **Нагрів.** При проблемі з нагрівом — знизити resolution/FPS/ефекти, повторно пройти тест і зберегти новий baseline; не маскувати проблему шляхом видалення діагностики.
+- **Without devices.** If physical devices are unavailable, mark it as a candidate and do not declare 1.0 validated.
+- **Heating.** If there is a heating problem, lower the resolution/FPS/effects, pass the test again and save a new baseline; do not hide the problem by removing diagnostics.
 
-## 10. R7 — 2.0 / окремий напрям
+## 10. R7 — 2.0 / a separate direction
 
-Кілька ресторанів, окремі запаси/меню/команди, спільна каса, агрегована симуляція неактивного ресторану під час активних ігрових ticks.
+Several restaurants, separate stock/menus/teams, a shared till, aggregated simulation of an inactive restaurant during active game ticks.
 
-- **Передумова.** Потрібен окремий GDD і аналіз навантаження; жодної симуляції у фоні реального життя.
-- **У 1.0** лише простий `restaurant` state з ID і межами відповідальності, без generic multi-tenant/domain framework.
-- **Коли.** Додавання другого ресторану — після підтвердження, що один ресторан цікаво грати і він стабільний.
+- **Prerequisite.** A separate GDD and a load analysis are needed; no simulation in the background of real life.
+- **In 1.0** only a simple `restaurant` state with an ID and boundaries of responsibility, without a generic multi-tenant/domain framework.
+- **When.** Adding a second restaurant comes after it is confirmed that one restaurant is fun to play and stable.
 
-## 11. Приймання, пріоритети дефектів та playtest
+## 11. Acceptance, defect priorities and playtest
 
-P0–P3 тут — серйозність дефекту. P0–P2 у TR §9 — пріоритет задачі; це різні шкали.
+P0–P3 here are defect severity. P0–P2 in TR §9 are task priority; these are different scales.
 
-| Рівень | Приклад | Рішення |
+| Level | Example | Decision |
 |---|---|---|
-| P0 | Втрата сейву, невідновний стан, crash, подвійне списання, гра у фоні, системне перегрівання | Stop ship, негайна регресія |
-| P1 | Неможливе керування/завершення дня, стабільно погані FPS, блокування меню, некоректний Android/iOS layout | Gate fail, виправити до релізу |
-| P2 | Локальна косметична проблема, неточний некритичний текст/ефект | Можна перенести із записом |
-| P3 | Побажання, новий декор, нова механіка | Backlog, не заважає gate |
+| P0 | Lost save, unrecoverable state, crash, double write-off, game running in the background, system overheating | Stop ship, immediate regression |
+| P1 | Controls or finishing a day impossible, consistently bad FPS, blocked menu, incorrect Android/iOS layout | Gate fail, fix before release |
+| P2 | Local cosmetic problem, inaccurate non-critical text/effect | May be deferred with a record |
+| P3 | Wish, new decor, new mechanic | Backlog, does not hold up the gate |
 
-Відрізняти цільові метрики від доказів.
+Tell target metrics apart from evidence.
 
-- **Записи прогонів.** Усі тестові прогони зберігають commit, browser/OS, fixture, конкретний результат, проблеми, evidence link/path.
-- **Питання без підказки.** Для QA задавати питання без підказки: «Що клієнт зараз хоче?», «Чому він пішов?», «Що купиш завтра?», «Чи розумієш, що відбудеться при перемиканні?».
-- **Реакція.** Якщо гравчиня не розуміє UX, не робити висновок «потрібно більше навчального тексту» до спроби покращити affordance/feedback.
-- **Приватність.** Не збирати сторонні дані чи аналітику, достатньо коротких записів playtest вручну.
+- **Run records.** All test runs keep the commit, browser/OS, fixture, concrete result, problems, evidence link/path.
+- **Unprompted questions.** For QA, ask questions without hints: "What does the customer want now?", "Why did they leave?", "What will you buy tomorrow?", "Do you understand what will happen when you switch?".
+- **Reaction.** If the player does not understand the UX, do not conclude "more tutorial text is needed" before trying to improve affordance/feedback.
+- **Privacy.** Do not collect third-party data or analytics; short manual playtest notes are enough.
 
-## 12. Залежності та відкриті ризики
+## 12. Dependencies and open risks
 
-| Ризик | Запобігання | Рішення за невдалого тесту |
+| Risk | Prevention | Decision if the test fails |
 |---|---|---|
-| Safari fullscreen/rotate | Feature detection, standalone optional, safe-area viewport | Грати у доступній області, не блокувати запуск |
-| Гра гріє пристрій | R0 порівняння, 30 FPS saver, обмежений Canvas, без важких ефектів | Знижувати render cost, повторювати device runs |
-| Сейви на iOS видаляються або не дописуються | Snapshot кожні 2 с, транзакційні checkpoints, резерв, export | Відновити останній валідний запис; показати обмеження |
-| Важко керувати двома героями | R1 перевірка до економіки, один active, passive handoff | Змінити камеру/мікродії, не збільшувати HUD |
-| Дерево стає «прокачкою заради прокачки» | Кожен великий перк вирішує проблему | Зменшити кількість, покращити effect |
-| Автоматизація знищує fun | Manual швидше, нові bottlenecks, опціональна участь | Збалансувати passive, не забороняти ручну гру |
-| Агенти створюють різні контракти | Один інтегратор, ticket IDs, fixtures, dependency map | Відкотити непогоджену абстракцію |
-| Неможливо автоматично перевірити нагрів | Фізичний протокол із ручним виміром | BLOCKED gate, не вдавати PASS |
+| Safari fullscreen/rotate | Feature detection, standalone optional, safe-area viewport | Play in the available area, do not block the launch |
+| The game heats the device | R0 comparison, 30 FPS saver, limited Canvas, no heavy effects | Lower the render cost, repeat device runs |
+| Saves on iOS get deleted or are not fully written | Snapshot every 2 s, transactional checkpoints, backup, export | Restore the last valid record; show the limitation |
+| Controlling two heroes is hard | R1 check before the economy, one active, passive handoff | Change the camera/micro-actions, do not grow the HUD |
+| The tree turns into "leveling for the sake of leveling" | Every major perk solves a problem | Reduce the number, improve the effect |
+| Automation destroys the fun | Manual is faster, new bottlenecks, optional participation | Balance passive, do not forbid manual play |
+| Agents create different contracts | One integrator, ticket IDs, fixtures, dependency map | Roll back the unagreed abstraction |
+| Heating cannot be checked automatically | A physical protocol with manual measurement | BLOCKED gate, do not fake PASS |
 
-## 13. Перший запуск робіт
+## 13. First start of work
 
-Усі три документи лежать у `docs/`. Перша задача coding agent — етап R0: **T01–T04** з мінімальними T08/T09, T30 і T31, а не реалізація всієї гри за одним промптом.
+All three documents are in `docs/`. The first task for a coding agent is stage R0: **T01–T04** with minimal T08/T09, T30 and T31, not implementing the whole game from one prompt.
 
-- **Результат.** Зібрати preview, запустити автоматичні тести, надати інструкції на фізичні девайси та результати, які реально отримані.
-- **До hardware evidence.** Власник відклав перевірку телефонів і звук. Продовжуємо R1 за `loop/PROGRESS.md` з попереднім рендерером. Результати на пристроях потрібні для остаточного вибору.
-- **Далі.** Після R0 наступний агент працює над R1; жодних додаткових design decisions не потрібно, крім позначених BASELINE/TUNE.
-- **Деталі.** Усі задачі, acceptance criteria та деталі команд — у TR.
+- **Result.** Build the preview, run the automated tests, provide instructions for the physical devices and the results actually obtained.
+- **Until hardware evidence.** The owner postponed the phone checks and sound. We continue R1 per `loop/PROGRESS.md` with the previous renderer. Device results are needed for the final choice.
+- **Next.** After R0 the next agent works on R1; no further design decisions are needed apart from those marked BASELINE/TUNE.
+- **Details.** All tasks, acceptance criteria and command details are in the TR.
 
-**Джерела:** [Phaser 4.3.0 (10.12.2026)](https://phaser.io/download/release/v4.3.0), [Phaser 4 rendering concepts](https://phaser.io/tutorials/guides/rendering-concepts), [Playwright browsers](https://playwright.dev/docs/browsers), [Apple iOS inspection](https://developer.apple.com/documentation/safari-developer-tools/inspecting-ios), [Chrome remote debugging](https://developer.chrome.com/docs/devtools/remote-debugging), [Apple temperature guidance](https://support.apple.com/en-us/118431). Перевірено 25.12.2026; release gates та бюджети — наші проєктні цілі, не гарантії бібліотек.
+**Sources:** [Phaser 4.3.0 (10.12.2026)](https://phaser.io/download/release/v4.3.0), [Phaser 4 rendering concepts](https://phaser.io/tutorials/guides/rendering-concepts), [Playwright browsers](https://playwright.dev/docs/browsers), [Apple iOS inspection](https://developer.apple.com/documentation/safari-developer-tools/inspecting-ios), [Chrome remote debugging](https://developer.chrome.com/docs/devtools/remote-debugging), [Apple temperature guidance](https://support.apple.com/en-us/118431). Checked 25.12.2026; release gates and budgets are our project targets, not guarantees of the libraries.
