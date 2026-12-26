@@ -47,7 +47,54 @@ export function paintRooms(texture: Phaser.Textures.CanvasTexture, floor: Shades
     texture.add(name, 0, 0, offset, 960, 540);
   };
   drawRoom(startLayout.size.w, startLayout.size.h, 0, 'room');
-  drawRoom(wholeRoom.size.w, wholeRoom.size.h, 540, 'room-large');
+  drawRoom(startLayout.size.w, wholeRoom.zones.dining.h, 540, 'room-large');
+}
+
+/** Where the terrace's picture lies in the world, with room for its plants above and its edge below. */
+export function terraceBox() {
+  const { x, y, w, h } = wholeRoom.terrace!;
+  const left = project({ x, y: y + h }, view).x, top = project({ x, y }, view).y - 24;
+  return { left, top, w: project({ x: x + w, y }, view).x - left, h: project({ x: x + w, y: y + h }, view).y - top + 8 };
+}
+
+/** A wooden deck with a rail and planters outside the wall; when the weather closes it, wet and roped off. */
+function paintTerrace(texture: Phaser.Textures.CanvasTexture, frameX: number, frameY: number, closed: boolean, name: string) {
+  const ctx = texture.context;
+  const { x, y, w, h } = wholeRoom.terrace!;
+  const box = terraceBox();
+  const point = (wx: number, wy: number) => { const p = project({ x: wx, y: wy }, view); return { x: p.x - box.left + frameX, y: p.y - box.top + frameY }; };
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+    fillPolygon(ctx, [point(x + i, y + j), point(x + i + 1, y + j), point(x + i + 1, y + j + 1), point(x + i, y + j + 1)],
+      closed ? (j % 2 ? '#8b8782' : '#96928c') : (j % 2 ? '#cfa06a' : '#dbb07a'));
+  }
+  if (closed) {
+    ctx.fillStyle = 'rgba(105, 143, 172, 0.7)';
+    for (const [i, j] of [[0.7, 0.8], [2.2, 1.6], [1.1, 2.9], [2.3, 4.1], [0.6, 4.4]] as const) {
+      const p = point(x + i, y + j);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // The rail stands on the two outer edges; the side of the wall stays open.
+  const corners = [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)];
+  ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(corners[0]!.x, corners[0]!.y - 12);
+  for (const corner of corners.slice(1)) ctx.lineTo(corner.x, corner.y - 12);
+  ctx.stroke();
+  for (let side = 0; side < 3; side++) {
+    const from = corners[side]!, to = corners[side + 1]!, posts = side === 1 ? h : w;
+    for (let post = 0; post <= posts; post++) {
+      ctx.fillStyle = '#6b4a2f';
+      ctx.fillRect(from.x + (to.x - from.x) * post / posts - 2, from.y + (to.y - from.y) * post / posts - 14, 4, 14);
+    }
+  }
+  // Planters in the far corners.
+  for (const corner of [corners[1]!, corners[2]!]) {
+    ctx.fillStyle = '#b4583a'; ctx.fillRect(corner.x - 7, corner.y - 14, 14, 12);
+    ctx.fillStyle = closed ? '#4d6b4f' : '#3f8f3a';
+    ctx.beginPath(); ctx.ellipse(corner.x, corner.y - 18, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  texture.add(name, 0, frameX, frameY, box.w, box.h);
 }
 
 /** Build the same raster atlas once for either Phaser renderer. */
@@ -133,6 +180,8 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   drawCharacters(texture);
+  paintTerrace(texture, 960, 760, false, 'terrace');
+  paintTerrace(texture, 1260, 760, true, 'terrace-closed');
   const top = 100;
   const circle = (x: number, y: number, radius: number, color: string) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();

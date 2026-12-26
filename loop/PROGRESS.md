@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Add quick-service tips to «Кухня майбутнього».
   - [x] [worker] Make each joint choice worth taking (GDD §8 Keystone, §15).
   - [x] [worker] Validate combined construction floors for independently built projects.
-  - [ ] [worker] Build «Тераса», a second project (GDD §10; Roadmap §8). Two tables outside, open on dry days and closed in rain and frost; the bulletin and the forecast say so the night before, and nobody is seated there when closed. It can be built before or after «Більша зала», one at a time, and draws its own guests in good weather. Files: src/content/projects.ts, src/core/works.ts, forecast.ts, guest seating, validate-content, the room art in src/scene, BuildTab. Done when: unit tests cover both building orders, a closed day, and a reload on each; the 45-day run pays it back by about Day 40; one browser test builds it, seats a guest there and shows it closed in rain at 667×320, no frame cost beyond the 20-guest stress scene.
+  - [x] [worker] Build «Тераса», a second project (GDD §10; Roadmap §8).
   - [ ] [worker] (free) Tell the story after the first week, which now falls silent on Day 8. Add 6–8 two-line scenes to src/content/story.ts, each on the first time something real happens: the critic's praise or blame, new rooms opened, the first late shift, the first named dish sold, a joint choice learned, Марко's highest loyalty. Add one comic strip «Перший місяць» of three panels on the evening of Day 30 in src/content/comics.ts, about what this bistro became. Лев and Міра keep their voices and jobs; Ukrainian only. Moments go into src/core/story.ts, read from the state with no new saved field. Done when: unit tests show each scene once and never twice after a reload, and the strip fits in the existing comic browser test.
 
 - [ ] T35 Release candidate checks
@@ -91,5 +91,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Combined project validation now rejects overlapping floors and unbuilt corners in either catalog order. The terrace still needs its entire playable slice, including its own floor geometry.
+- «Тераса» is built (GDD §10, Built_Contracts «T34 terrace»). Its floor is `Layout.terrace`, not a bigger zone; `openProjects`/`closedTables` in works.ts hold the weather rule.
+- It pays back only for a quick bot (GDD §15 «тераса»); a 3 s bot gains next to nothing from it.
+- The bulletin now also has a «Тераса … зачинена» line: the fold slice should keep it noticeable in the folded row.
+- `npm run check` next to a browser run can time out the 30-day simulation (31 s alone, 60 s limit).
 - Phone checks and sound remain postponed; WebGL remains provisional.

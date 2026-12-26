@@ -22,6 +22,7 @@ import { ShiftTab } from './ShiftTab';
 import { BuildTab } from './BuildTab';
 import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
+import { finishedProjects } from '../core/works';
 
 export { money };
 export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
@@ -68,7 +69,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
-      <DistrictBulletin seed={data.seed} items={data.items} day={day + 1} />
+      <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>

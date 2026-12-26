@@ -9,7 +9,8 @@ import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
 import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, kitchenCoverage, PACE_ID, serviceTicks, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
-import { clockAt, daysText, Upkeep } from './works';
+import { clockAt, ClosedRooms, daysText, Upkeep } from './works';
+import { finishedProjects } from '../core/works';
 import { useDishOf } from './familyBook';
 
 /** What a shift this long means for Лев, for the cook who may be on it and for the washing up. */
@@ -46,6 +47,7 @@ function Radar({ data }: { data: NightData }) {
     <h3>Завтра чекаємо ≈{guestCount(total)} гостей</h3>
     <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
       : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
+    <ClosedRooms finished={finishedProjects(data)} seed={data.seed} day={tomorrow.day} when="завтра" />
     {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
     {familiarVisits(tomorrow, ticks).map(visit => <p key={visit.type}>Ще зазирне {guestTypes.find(guest => guest.id === visit.type)!.name}, близько {clockAt(visit.tick)}.</p>)}
     {critic && <p>Завітає критик, близько {clockAt(critic.tick)}.</p>}

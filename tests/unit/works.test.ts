@@ -119,7 +119,7 @@ describe('building works', () => {
     const poor = night(349_999);
     const before = structuredClone(poor);
     expect(order(poor, build)).toBe('not-enough-money');
-    expect(order(poor, { type: 'START_PROJECT', projectId: 'terrace' })).toBe('unknown-project');
+    expect(order(poor, { type: 'START_PROJECT', projectId: 'cellar' })).toBe('unknown-project');
     expect(poor).toEqual(before);
 
     const state = night();

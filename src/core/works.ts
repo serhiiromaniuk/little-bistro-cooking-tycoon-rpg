@@ -1,8 +1,10 @@
 // Building works (TR §3.3 «T27 works»): bought at night, counted once at every close, open the
 // morning after the last one.
-import { findProject } from '../content/projects.ts';
+import { findProject, type Project } from '../content/projects.ts';
 import { findSkill } from '../content/skills.ts';
+import { weatherOf } from './district.ts';
 import { post, UPKEEP_MINOR } from './ledger.ts';
+import { roomOf } from './room.ts';
 import type { GameState } from './state.ts';
 
 /** The project that was bought and is not open yet; with no days left it opens in the morning. */
@@ -27,6 +29,20 @@ export function finishedProjects({ built, works }: Pick<GameState, 'built' | 'wo
   return works && !works.daysLeft ? [...built, works.projectId] : built;
 }
 
+/** Whether the weather of `day` keeps this project shut. */
+export const closedBy = ({ closedIn }: Project, seed: number, day: number): boolean => !!closedIn?.includes(weatherOf(seed, day).id);
+
+/** The finished projects that take guests on `state.day`. */
+export function openProjects(state: Pick<GameState, 'built' | 'works' | 'seed' | 'day'>): string[] {
+  return finishedProjects(state).filter(id => !closedBy(findProject(id)!, state.seed, state.day));
+}
+
+/** The tables in the room where nobody is seated today. */
+export function closedTables({ built, seed, day }: Pick<GameState, 'built' | 'seed' | 'day'>): string[] {
+  return built.map(id => findProject(id)!).filter(project => closedBy(project, seed, day))
+    .flatMap(({ adds }) => Object.keys(adds.seats));
+}
+
 /** What one open day costs, the rooms of the finished projects and the learned skills included. */
 export function upkeepOf(state: Pick<GameState, 'built' | 'works' | 'skills'>): number {
   const rooms = finishedProjects(state).reduce((sum, id) => sum + findProject(id)!.upkeepMinor, UPKEEP_MINOR);
@@ -44,5 +60,6 @@ export function openRooms(state: GameState): void {
   if (!works || works.daysLeft) return;
   state.built.push(works.projectId);
   state.works = null;
-  for (const tableId of Object.keys(findProject(works.projectId)!.adds.seats)) state.tableWares[tableId] = null;
+  // In the room's order, whichever project came first: a save is read in that order too.
+  state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(tableId => [tableId, state.tableWares[tableId] ?? null]));
 }

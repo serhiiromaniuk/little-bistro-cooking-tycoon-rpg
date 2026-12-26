@@ -6,7 +6,7 @@ import { upkeepOf } from '../core/works';
 import { fittingBusy, stationOwned } from '../core/modifications';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
-import { clockAt, daysText } from './works';
+import { clockAt, ClosedRooms, daysText } from './works';
 
 /** What buying a project asks: the money now, the shorter days, then the upkeep. */
 function Terms({ project, data }: { project: Project; data: NightData }) {
@@ -17,7 +17,7 @@ function Terms({ project, data }: { project: Project; data: NightData }) {
     <li>Ціна: <strong>{money(project.priceMinor)}</strong>, одразу</li>
     <li>Роботи: {daysText(project.days)}; рахується кожен закритий день</li>
     <li>Поки тривають, зміни коротші на {project.shiftCutPercent}%: {hours} год — лише до {clockAt(short)}</li>
-    <li>Коли відкриється, гостей приходитиме на <strong>{project.demandPercent - 100}% більше</strong></li>
+    <li>Коли відкриється, гостей приходитиме на <strong>{project.demandPercent - 100}% більше</strong>{project.closedIn && ' у суху погоду; у дощ і мороз тут зачинено, а утримання платиться щодня'}</li>
     <li>Потім утримання {money(upkeep + project.upkeepMinor)} за день замість {money(upkeep)}</li>
   </ul>;
 }
@@ -81,7 +81,8 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
       const busy = !!data.works && !running;
       return <section className="staff-card" key={project.id} aria-label={project.name}>
         <p><strong>{project.name}</strong> · {project.about}</p>
-        {built ? <p role="status">Збудовано. Утримує {money(project.upkeepMinor)} на день.</p>
+        {built ? <div role="status"><p>Збудовано. Утримує {money(project.upkeepMinor)} на день.</p>
+          <ClosedRooms finished={[project.id]} seed={data.seed} day={data.day + 1} when="завтра" /></div>
           : running ? <Progress project={project} daysLeft={running.daysLeft} />
             : <>
               <Terms project={project} data={data} />

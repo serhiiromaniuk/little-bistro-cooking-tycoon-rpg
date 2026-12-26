@@ -8,8 +8,11 @@ export type Insets = { top: number; bottom: number; left: number; right: number 
 
 /** Fit projected zone corners, with room for the tallest station and its hit area. */
 export function frameCamera(frame: Framing, width: number, height: number, inset: Insets, layout: Layout = startLayout): CameraTransform {
-  const zone = frame === 'overview' ? { x: 0, y: 0, ...layout.size } : layout.zones[frame];
-  const points = [project({ x: zone.x, y: zone.y }, view), project({ x: zone.x + zone.w, y: zone.y }, view), project({ x: zone.x, y: zone.y + zone.h }, view), project({ x: zone.x + zone.w, y: zone.y + zone.h }, view)];
+  const { terrace, zones } = layout;
+  // The terrace is seen with the hall. With it the floor is no rectangle, so the overview fits the floors themselves.
+  const areas = frame === 'overview' ? (terrace ? [zones.kitchen, zones.dining, terrace] : [{ x: 0, y: 0, ...layout.size }])
+    : frame === 'dining' && terrace ? [zones.dining, terrace] : [zones[frame]];
+  const points = areas.flatMap(({ x, y, w, h }) => [project({ x, y }, view), project({ x: x + w, y }, view), project({ x, y: y + h }, view), project({ x: x + w, y: y + h }, view)]);
   const left = Math.min(...points.map(p => p.x)) - 48, right = Math.max(...points.map(p => p.x)) + 48;
   const top = Math.min(...points.map(p => p.y)) - 82, bottom = Math.max(...points.map(p => p.y)) + 12;
   const availableWidth = Math.max(1, width - inset.left - inset.right);

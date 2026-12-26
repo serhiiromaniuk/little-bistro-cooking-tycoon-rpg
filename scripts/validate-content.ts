@@ -10,7 +10,7 @@ import { factors, guestTypes } from '../src/content/guests.ts';
 import { allDishes, dishes, masteryStages, tagNames, type Dish } from '../src/content/dishes.ts';
 import { variants, type Variant } from '../src/content/variants.ts';
 import { staff, type Worker } from '../src/content/staff.ts';
-import { startLayout, type Cell, type Layout, type Size } from '../src/content/layout.ts';
+import { inArea, startLayout, type Cell, type Layout, type Size, type ZoneId } from '../src/content/layout.ts';
 import { operations, type Operation } from '../src/content/operations.ts';
 import { layoutWith, projects, type Project } from '../src/content/projects.ts';
 import { createPaths } from '../src/core/paths.ts';
@@ -30,17 +30,16 @@ export function validateLayout(layout: Layout): string[] {
   const grid = { x: 0, y: 0, ...layout.size };
   const ids = new Set<string>();
   const occupied = new Map<string, string>();
-  const onFloor = (cell: Cell) => isInside(cell, grid) && Object.values(layout.zones).some((zone) => isInside(cell, zone));
+  const onFloor = (cell: Cell) => isInside(cell, grid) && (Object.keys(layout.zones) as ZoneId[]).some((zone) => inArea(layout, zone, cell));
 
   for (const { id, zone, position, footprint, item } of layout.entries) {
     if (item && !items.some(known => known.id === item)) errors.push(`${id}: unknown item ${item}`);
     if (ids.has(id)) errors.push(`${id}: duplicate ID`);
     ids.add(id);
 
-    const area = layout.zones[zone];
     const last = { x: position.x + footprint.w - 1, y: position.y + footprint.h - 1 };
     const whole = [position.x, position.y, footprint.w, footprint.h].every(Number.isInteger);
-    if (!whole || footprint.w < 1 || footprint.h < 1 || ![position, last].every((cell) => isInside(cell, area) && isInside(cell, grid))) {
+    if (!whole || footprint.w < 1 || footprint.h < 1 || ![position, last].every((cell) => inArea(layout, zone, cell) && isInside(cell, grid))) {
       errors.push(`${id}: footprint is out of bounds of the ${zone} zone`);
       continue;
     }
@@ -85,6 +84,10 @@ export function validateLayout(layout: Layout): string[] {
   return errors;
 }
 
+function overlap(a: Cell & Size, b: Cell & Size): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
 /** Every combination of the projects, each in catalog order. */
 function combinations(list: readonly Project[]): Project[][] {
   return list.reduce<Project[][]>((sets, project) => [...sets, ...sets.map(set => [...set, project])], [[]]).slice(1);
@@ -98,10 +101,18 @@ export function validateProjects(list: readonly Project[]): string[] {
     const { id, priceMinor, days, shiftCutPercent, upkeepMinor, adds } = project;
     if (![priceMinor, days, shiftCutPercent, upkeepMinor].every(Number.isSafeInteger) || priceMinor < 1 || days < 1 || shiftCutPercent < 0 || shiftCutPercent >= 100 || upkeepMinor < 0) errors.push(`${id}: invalid price or time`);
     const { floor, entries, seats } = adds;
-    const old = startLayout.zones[floor.zone];
-    const grown = layoutWith([project]).zones[floor.zone];
-    const overlaps = Object.values(startLayout.zones).some(zone => floor.x < zone.x + zone.w && zone.x < floor.x + floor.w && floor.y < zone.y + zone.h && zone.y < floor.y + floor.h);
-    if (overlaps || floor.x < 0 || floor.y < 0 || grown.w * grown.h !== old.w * old.h + floor.w * floor.h) errors.push(`${id}: floor must extend the ${floor.zone} zone to a larger rectangle`);
+    const overlaps = Object.values(startLayout.zones).some(zone => overlap(floor, zone));
+    if (floor.zone === 'terrace') {
+      // A wall of the hall is where one leaves it for the terrace.
+      const hall = startLayout.zones.dining;
+      const beside = overlap({ ...floor, x: floor.x - 1 }, hall) || overlap({ ...floor, x: floor.x + 1 }, hall) || overlap({ ...floor, y: floor.y - 1 }, hall) || overlap({ ...floor, y: floor.y + 1 }, hall);
+      if (overlaps || floor.x < 0 || floor.y < 0 || !beside) errors.push(`${id}: the terrace must lie beside the hall, outside it`);
+    } else {
+      const old = startLayout.zones[floor.zone];
+      const grown = layoutWith([project]).zones[floor.zone];
+      if (overlaps || floor.x < 0 || floor.y < 0 || grown.w * grown.h !== old.w * old.h + floor.w * floor.h) errors.push(`${id}: floor must extend the ${floor.zone} zone to a larger rectangle`);
+    }
+    for (const weather of project.closedIn ?? []) if (!weathers.some(({ id }) => id === weather)) errors.push(`${id}: unknown weather ${weather}`);
     // A cell that was free stays free, so a saved walk still has somewhere to go.
     for (const { id: entryId, position, footprint } of entries) {
       const last = { x: position.x + footprint.w - 1, y: position.y + footprint.h - 1 };
@@ -114,6 +125,10 @@ export function validateProjects(list: readonly Project[]): string[] {
     const name = set.map(project => project.id).join('+');
     const layout = layoutWith(set);
     const found = validateLayout(layout);
+    const terraces = set.filter(project => project.adds.floor.zone === 'terrace');
+    // A layout holds one terrace, and no other floor may run into it.
+    if (terraces.length > 1) found.push('two terraces');
+    for (const { adds } of terraces) if (set.some(other => other.adds.floor.zone !== 'terrace' && overlap(adds.floor, other.adds.floor))) found.push('the terrace lies on new floor');
     // The bounding rectangle must describe exactly the floor that was actually built.
     // Individually valid extensions can overlap or leave an unbuilt corner together.
     for (const zoneId of Object.keys(startLayout.zones) as (keyof typeof startLayout.zones)[]) {

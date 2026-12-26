@@ -29,7 +29,7 @@ import { allDishes, findDish, labDishes, type Dish, type WareKind } from '../con
 import { STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findProject } from '../content/projects.ts';
 import { findEntry, isTable, roomOf } from '../core/room.ts';
-import type { Works } from '../core/works.ts';
+import { closedTables, type Works } from '../core/works.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
 import { TICKS_PER_CELL } from '../core/movement.ts';
@@ -799,6 +799,9 @@ function readState(value: unknown): GameState | null {
   const ids = [...arrivals, ...guests].map(item => item.id);
   const tables = guests.flatMap(guest => guest.tableId ? [guest.tableId] : []);
   if (new Set(ids).size !== ids.length || new Set(tables).size !== tables.length) return null;
+  // Nobody sits where the weather has closed.
+  const closed = closedTables(state);
+  if (tables.some(table => closed.includes(table))) return null;
   state.arrivals = arrivals;
   state.guests = guests;
   const reviews = readReviews(value.reviews, day);

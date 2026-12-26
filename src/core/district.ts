@@ -31,6 +31,17 @@ export function dayStream(seed: number, day: number, purpose: number): { rngStat
   return stream;
 }
 
+/** A day's weather alone. It depends on no other day, so it is cheap enough to ask every tick. */
+export function weatherOf(seed: number, day: number): Weather {
+  return day < DISTRICT_FROM_DAY ? quiet : drawWeather(dayStream(seed, day, STREAM));
+}
+
+/** The first draw of a day's stream. */
+function drawWeather(stream: { rngState: number }): Weather {
+  let roll = drawInt(stream, weatherTotal);
+  return weathers.find(({ weight }) => (roll -= weight) < 0)!;
+}
+
 /** Tomorrow's forecast is `districtOf(seed, day + 1)`. */
 export function districtOf(seed: number, day: number): District {
   return districtDays(seed, day)[day - 1] ?? { weather: quiet, event: null };
@@ -43,8 +54,7 @@ export function districtDays(seed: number, lastDay: number): District[] {
   // Every earlier day is replayed, because what may happen depends on what already has.
   for (let current = DISTRICT_FROM_DAY; current <= lastDay; current++) {
     const stream = dayStream(seed, current, STREAM);
-    let roll = drawInt(stream, weatherTotal);
-    const weather = weathers.find(({ weight }) => (roll -= weight) < 0)!;
+    const weather = drawWeather(stream);
     const news = drawInt(stream, 100);
     let event: DistrictEvent | null = null;
     if (news < MAJOR_CHANCE) {

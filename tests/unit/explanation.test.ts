@@ -150,7 +150,7 @@ it('explains building once, when the till first reaches its price or the works a
   const state = createGameState(3);
   state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
   state.phase = 'night';
-  const price = findProject('larger-hall')!.priceMinor;
+  const price = findProject('terrace')!.priceMinor;
   state.cashMinor = price - 1;
   expect(explanationOf(state)).toBeNull();
   state.cashMinor = price;

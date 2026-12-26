@@ -5,7 +5,7 @@ import type { WareKind } from '../content/dishes.ts';
 import { startLayout, type Cell } from '../content/layout.ts';
 import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
 import { roomOf } from './room.ts';
-import { finishedProjects } from './works.ts';
+import { closedTables, openProjects } from './works.ts';
 import { findProject } from '../content/projects.ts';
 import { findWorker } from '../content/staff.ts';
 import { demandOffsets } from './demand.ts';
@@ -64,10 +64,10 @@ const REGULAR_STREAM = 0x3a9d51e7;
 type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay' | 'skills'>
   & { staff: readonly Pick<GameState['staff'][number], 'id' | 'works'>[] };
 
-const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
-/** What finished projects and the workers on the shift draw on top, arrivals and tomorrow's forecast alike. */
+const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: openProjects(state) }).layout.guestCells.seats).length;
+/** What open projects and the workers on the shift draw on top, arrivals and tomorrow's forecast alike. */
 const attractionOf = (state: DemandState) => state.staff.reduce((all, { id, works }) => works ? all * (findWorker(id)!.demandPercent ?? 100) / 100 : all,
-  finishedProjects(state).reduce((all, id) => all * findProject(id)!.demandPercent / 100, 1));
+  openProjects(state).reduce((all, id) => all * findProject(id)!.demandPercent / 100, 1));
 
 /** The regular's visit on `state.day`, with the tick from opening, or null on the days without one. */
 export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>, duration: number) {
@@ -211,6 +211,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   const events: (GuestEvent | GrowthEvent)[] = [];
   const { paths, layout } = roomOf(state);
   const { door, queue, seats, desk } = layout.guestCells;
+  const closed = closedTables(state);
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
@@ -245,7 +246,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       const heading = guest.path.at(-1) ?? guest.cell;
       if (heading.x !== spot.x || heading.y !== spot.y) route(state, guest, spot);
       walk(guest);
-      const tableId = Object.keys(seats).sort().find(id => !state.tableWares[id] && !state.guests.some(g => g.tableId === id));
+      const tableId = Object.keys(seats).sort().find(id => !closed.includes(id) && !state.tableWares[id] && !state.guests.some(g => g.tableId === id));
       if (tableId && state.guests.find(g => g.phase === 'queue') === guest) {
         guest.tableId = tableId;
         guest.phase = 'to-table';

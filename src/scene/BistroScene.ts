@@ -13,7 +13,7 @@ import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, type Framing } from './camera';
 import { runMinutes } from '../platform/perfRun';
-import { atlasKey, createGrayboxAtlas, paintRooms, view } from './grayboxAtlas';
+import { atlasKey, createGrayboxAtlas, paintRooms, terraceBox, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
@@ -68,6 +68,9 @@ export class BistroScene extends Phaser.Scene {
   private framing!: Framing;
   private cameraSize = '';
   private roomImage!: Phaser.GameObjects.Image;
+  /** The deck outside, and the sign on it while the weather keeps it closed. */
+  private terraceImage!: Phaser.GameObjects.Image;
+  private terraceSign!: Phaser.GameObjects.Text;
   private worksSign!: Phaser.GameObjects.Text;
   /** Hangs on the station that broke today (T36). */
   private brokenSign!: Phaser.GameObjects.Text;
@@ -100,6 +103,11 @@ export class BistroScene extends Phaser.Scene {
     window.addEventListener('resize', resize);
     this.events.once('shutdown', () => window.removeEventListener('resize', resize));
     this.roomImage = this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
+    const deck = terraceBox();
+    // Above the room's picture and under everything that stands on a floor.
+    this.terraceImage = this.add.image(deck.left, deck.top, atlasKey, 'terrace').setOrigin(0).setDepth(0.1);
+    this.terraceSign = this.add.text(deck.left + deck.w / 2, deck.top + deck.h - 30, 'Тераса зачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
+      .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
     for (const entry of wholeRoom.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
@@ -199,6 +207,8 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
+      window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
+      window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text : null;
       window.__bistro.nameSign = () => this.nameSign.text;
       window.__bistro.hallDecor = () => {
         const [floor, wall] = this.paintKey.split(',') as [string, string];
@@ -214,19 +224,26 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
 
   private syncRoom() {
     const layout = this.session.room();
-    const key = layout.entries.map(entry => entry.id).join(',');
+    const closed = this.session.closedTables();
+    const key = `${layout.entries.map(entry => entry.id).join(',')};${closed.join(',')}`;
     if (key !== this.roomKey) {
       this.roomKey = key;
       this.roomImage.setFrame(layout.size.h > startLayout.size.h ? 'room-large' : 'room');
+      this.terraceImage.setVisible(!!layout.terrace).setFrame(closed.length ? 'terrace-closed' : 'terrace');
+      this.terraceSign.setVisible(!!layout.terrace && closed.length > 0);
       for (const target of this.targets) {
-        if (!target.moving) target.image.setVisible(layout.entries.some(entry => entry.id === target.id));
+        if (target.moving) continue;
+        target.image.setVisible(layout.entries.some(entry => entry.id === target.id));
+        // A closed table stands as it was, dulled.
+        if (closed.includes(target.id)) target.image.setTint(0x8f9ba6);
+        else target.image.clearTint();
       }
       this.cameraSize = '';
     }

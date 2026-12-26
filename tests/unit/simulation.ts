@@ -28,7 +28,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Both players decide once per interval and leave all work passive. They differ in what they buy. */
 export interface Strategy {
-  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall' | 'staffed' | 'author';
+  name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall' | 'terrace' | 'staffed' | 'author';
   /** Learned in this order, each as soon as its owner has the SP. */
   skills: readonly string[];
   /** Bought one at a time in this order, once the till keeps a reserve on top of the price. */
@@ -85,6 +85,7 @@ export const italianRun: Strategy = {
 };
 
 export const hallRun: Strategy = { ...familyRun, name: 'hall', project: 'larger-hall' };
+export const terraceRun: Strategy = { ...familyRun, name: 'terrace', project: 'terrace' };
 
 export const allStaffRun: Strategy = {
   ...hiringRun, name: 'all-staff', allStaff: true, pricePercent: 115,
@@ -237,6 +238,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         const { priceMinor, upkeepMinor, days } = findProject(event.projectId)!;
         till -= priceMinor;
         builtFrom = { day: state.day, upkeepMinor, days };
+        purchaseDays[event.projectId] = state.day;
       }
       else if (event.type === 'ITEM_BOUGHT') {
         till -= event.priceMinor;
@@ -646,7 +648,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
 export function paybackDay(baseline: { daily: readonly { resultMinor: number }[] }, run: { daily: readonly { resultMinor: number }[]; purchaseDays: Record<string, number> }, itemId: string): number | null {
   const bought = run.purchaseDays[itemId];
   if (bought === undefined) return null;
-  const price = items.find(item => item.id === itemId)!.priceMinor;
+  const price = (findProject(itemId) ?? items.find(item => item.id === itemId)!).priceMinor;
   let gain = 0;
   for (let index = bought; index < run.daily.length; index++) {
     gain += run.daily[index]!.resultMinor - baseline.daily[index]!.resultMinor;

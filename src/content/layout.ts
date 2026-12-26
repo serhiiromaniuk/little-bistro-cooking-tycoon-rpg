@@ -34,8 +34,16 @@ export interface LayoutEntry {
 export interface Layout {
   size: Size;
   zones: Record<ZoneId, Cell & Size>;
+  /** Open floor outside, beyond the hall's own rectangle. It belongs to the hall. */
+  terrace?: Cell & Size;
   entries: readonly LayoutEntry[];
   guestCells: { door: Cell; queue: readonly Cell[]; seats: Readonly<Record<string, Cell>>; desk: Cell };
+}
+
+/** Whether a cell is floor of this zone, built or not as the layout has it. */
+export function inArea({ zones, terrace }: Pick<Layout, 'zones' | 'terrace'>, zone: ZoneId, { x, y }: Cell): boolean {
+  const holds = (area: Cell & Size) => x >= area.x && y >= area.y && x < area.x + area.w && y < area.y + area.h;
+  return holds(zones[zone]) || (zone === 'dining' && terrace !== undefined && holds(terrace));
 }
 
 const one: Size = { w: 1, h: 1 };

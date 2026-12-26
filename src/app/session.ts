@@ -37,6 +37,7 @@ import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
 import type { GameState, HeroId, QueuedTask } from '../core/state';
 import { STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
+import { closedTables } from '../core/works';
 import { createCheckpoints } from './checkpoints';
 import { guestNotices } from '../ui/notices';
 
@@ -676,6 +677,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     room: () => roomOf(state).layout,
+    closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
     /** The staff on the shift, to draw. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (

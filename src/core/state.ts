@@ -14,7 +14,7 @@ import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
 import { allDishes, dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
-import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
+import { inArea, startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
 import { findEntry, roomOf, wholeRoom } from './room.ts';
 import type { Works } from './works.ts';
 
@@ -310,10 +310,7 @@ export function createGameState(seed: number): GameState {
   };
 }
 
-const within = ({ x, y }: Cell, zone: ZoneId) => {
-  const { x: left, y: top, w, h } = wholeRoom.zones[zone];
-  return x >= left && x < left + w && y >= top && y < top + h;
-};
+const within = (cell: Cell, zone: ZoneId) => inArea(wholeRoom, zone, cell);
 
 export const inZone = (zone: ZoneId, cell: Cell) => within(cell, zone);
 

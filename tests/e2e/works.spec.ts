@@ -65,7 +65,7 @@ test('the works are bought at night, finish after five days and a new table serv
   await resume(page);
 
   await page.getByRole('button', { name: 'Будівництво' }).tap();
-  await expect(page.getByRole('region', { name: 'Підказка' })).toContainText('Зал можна розширити');
+  await expect(page.getByRole('region', { name: 'Підказка' })).toContainText('Бістро можна розширити');
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   const hall = page.getByRole('region', { name: 'Більша зала' });
   // Eight tabs still make one row on the narrowest phone.
