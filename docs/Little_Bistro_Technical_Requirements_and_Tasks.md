@@ -8,7 +8,7 @@ Related: [GDD](Little_Bistro_GDD.md) · [Roadmap](Little_Bistro_Roadmap.md). The
 - [1. Scope, priorities and prohibited overengineering](#1-scope-priorities-and-prohibited-overengineering)
 - [2. Stack and renderer choice](#2-stack-and-renderer-choice)
 - [3. Architecture and minimal contracts](#3-architecture-and-minimal-contracts)
-- [4. Lifecycle, pause/resume і збереження (P0)](#4-lifecycle-pauseresume-і-збереження-p0)
+- [4. Lifecycle, pause/resume and saving (P0)](#4-lifecycle-pauseresume-and-saving-p0)
 - [5. Mobile shell, rendering, audio, offline](#5-mobile-shell-rendering-audio-offline)
 - [6. Performance, energy & thermal: вимірювані вимоги](#6-performance-energy--thermal-вимірювані-вимоги)
 - [7. Тестування: одразу з розробкою, без окремого QA-монстра](#7-тестування-одразу-з-розробкою-без-окремого-qa-монстра)
@@ -128,16 +128,16 @@ Actions are simple typed commands (`SELECT_CHARACTER`, `ASSIGN_TASK`, `GESTURE_P
 - **RNG.** Persist the seed; random choices happen only in the core. Renderer/audio may have a separate decorative RNG that does not affect the outcome.
 - **RNG contract.** Mulberry32 uses an unsigned 32-bit integer seed and state (0 through 4294967295 inclusive); zero is valid. Each raw draw adds `0x6D2B79F5` modulo 2³² and applies the Mulberry32 integer mixing operations. Bounded draws return an integer in `[0, bound)`, with integer bounds 1 through 2³² inclusive; rejection sampling avoids modulo bias. Invalid seeds or bounds throw, and an invalid bound does not advance state. Persist `rngState` for replay and restore.
 
-### 3.2 Tick та час
+### 3.2 Tick and time
 
-Один driver у foreground. `step` кожні 100 мс логічного активного часу (10 Hz); 1 tick = 3 ігрові секунди, 20 ticks = 1 ігрова хвилина.
+One driver in the foreground. A `step` covers 100 ms of logical active time (10 Hz); 1 tick = 3 game seconds, 20 ticks = 1 game minute.
 
-- **Рендер.** Візуальні 60 або 30 FPS незалежні, інтерполяція позиції за accumulator.
-- **Конверсія.** 6 ігрових годин = 7200 ticks, 10 годин = 12000, 15 годин = 18000; 5 годин = 6000. Ранок 30 ігрових хв = 600 ticks; закриття — не більше 600 ticks.
-- **Перевірка.** Перевірити integer conversion у тестах.
-- **Ніч і вечір.** Ніч/вечір не тікають.
-- **Джерело часу.** Одне джерело time, без `setInterval` у кожній системі, без таймерів браузера в core.
-- **Render cap.** Навіть якщо rAF викликається 120 Hz, render cap має бути реальним, а не просто `fps.target`.
+- **Rendering.** The visual 60 or 30 FPS is independent; positions are interpolated from the accumulator.
+- **Conversion.** 6 game hours = 7200 ticks, 10 hours = 12000, 15 hours = 18000; 5 hours = 6000. A morning of 30 game minutes = 600 ticks; closing takes at most 600 ticks.
+- **Check.** Verify the integer conversion in tests.
+- **Night and evening.** Night and evening do not tick.
+- **Time source.** A single source of time: no `setInterval` in each system, no browser timers in the core.
+- **Render cap.** Even if rAF fires at 120 Hz, the render cap must be real, not just `fps.target`.
 
 ```text
 on frame: if paused/hidden/not timed phase -> no step
@@ -150,141 +150,141 @@ on frame: if paused/hidden/not timed phase -> no step
   emit UI updates only when meaningful values changed
 ```
 
-Це baseline для перевірки, не другий цикл поверх Phaser.
+This is a baseline to verify against, not a second loop on top of Phaser.
 
-- **Один loop.** Використати його existing loop або один зовнішній driver, не обидва.
-- **Overload.** При overload — не намагатися відпрацювати весь втрачений час; UI може сповільнити симуляцію при стійкому frame drop, але не пропускати інваріанти.
-- **Resume.** Установити `accumulator=0` та свіжий monotonic baseline після resume.
-- **Заплановані події** виконуються за `dueTick` та стабільним порядком ID.
-- **Порядок тіка**: прийняти валідні input commands → завершити рух/дії → процеси станцій → гості/замовлення → auto staff → phase transitions → emit/save hooks.
-- **Граничний тік.** Для граничного тіка успішна подача, виконана до перевірки patience expiry, зараховується; за відсутності подачі — departure. Тест на race.
-- **Ідемпотентність.** Вечірня статистика і закриття дня ідемпотентні.
+- **One loop.** Use Phaser's existing loop or one external driver, not both.
+- **Overload.** Under overload, do not try to work through all the lost time; the UI may slow the simulation during a sustained frame drop, but never skips invariants.
+- **Resume.** After a resume, set `accumulator=0` and a fresh monotonic baseline.
+- **Scheduled events** run by `dueTick` and a stable ID order.
+- **Tick order**: accept valid input commands → finish movement and actions → station processes → guests and orders → auto staff → phase transitions → emit and save hooks.
+- **Boundary tick.** On the boundary tick, a successful serve performed before the patience expiry check counts; without a serve, the guest departs. Test this race.
+- **Idempotence.** Evening statistics and closing the day are idempotent.
 
-### 3.3 Ізометрія та керування
+### 3.3 Isometry and controls
 
-Логічні world coords — ортогональна сітка або прості точки; проєкція ізометрії `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, плюс camera offset і zoom.
+Logical world coordinates are an orthogonal grid or simple points; the isometric projection is `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, plus the camera offset and zoom.
 
-- **Depth sort** за `x+y`/foot position, stable tie ID.
-- **Статика.** Підлога/стіни precomposed; спрайт персонажа має foot anchor.
-- **Сортування.** Не сортувати все кожен кадр, тільки рухомі об'єкти/зміни.
-- **Шляхи.** Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка.
-- **Актори.** Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів.
-- **Рух** займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
+- **Depth sort** by `x+y`/foot position, with a stable tie ID.
+- **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor.
+- **Sorting.** Do not sort everything every frame, only moving objects and changes.
+- **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
+- **Actors.** There is no collision physics, and actors may visibly pass through each other; exclusive station ownership prevents resource conflicts.
+- **Movement** takes distance/speed ticks; path and progress are restored from the save, and the position is deterministic.
 
-Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
+Hit areas are larger than small sprites; priority: modal/HUD → active character/context → frontmost eligible station/table.
 
-- **Overview.** В overview не можна тихо призначити задачу іншому герою.
+- **Overview.** The overview must not silently assign a task to the other hero.
 - **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29 and T34 to T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
-- **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
-- **Resize.** На resize не робити recreate game instance.
-- **Перемикання** активного героя конвертує manual → passive без втрати нормованого progress, один gesture session; passive не генерує input.
-- **Мінігра.** Ручна мінігра доступна лише поточному actor на правильній станції.
-- **Pointer events** + capture при необхідності, `pointercancel` / `lostpointercapture` / blur припиняють жест без double action.
-- **Touch policy.** `touch-action: none` лише на ігровій зоні/жестовому контролі; стратегічні панелі підтримують scroll/pinch, не глобально забороняти zoom [S19].
-- **Fallback.** Tap fallback для swipe/drag.
-- **Overlays.** DOM overlays не пропускають taps у світ.
-- **Feedback.** Кожна команда має immediate feedback (обводка, іконка чи animation) незалежно від часу переміщення.
+- **Camera.** Camera zoom/tween is 180–250 ms, with no tween under reduced motion; hit testing uses the current transform, not the old one.
+- **Resize.** A resize does not recreate the game instance.
+- **Switching** the active hero turns manual into passive without losing normalized progress, with one gesture session; passive work generates no input.
+- **Minigame.** The manual minigame is available only to the current actor at the right station.
+- **Pointer events**, with capture where needed; `pointercancel` / `lostpointercapture` / blur end the gesture without a double action.
+- **Touch policy.** `touch-action: none` only on the play area and gesture control; strategy panels support scroll and pinch, and zoom is not blocked globally [S19].
+- **Fallback.** A tap fallback for swipe and drag.
+- **Overlays.** DOM overlays do not let taps through to the world.
+- **Feedback.** Every command gets immediate feedback (outline, icon or animation), however long the movement takes.
 
-### 3.4 Моделі контенту й симуляції
+### 3.4 Content and simulation models
 
-Typed data arrays / JSON, стабільні string IDs, ніякого власного DSL.
+Typed data arrays or JSON with stable string IDs, and no custom DSL.
 
-- **Рецепти** — ordered steps зі stationType, operationType, durationTicks, ingredient amounts, readiness window.
+- **Recipes** are ordered steps with stationType, operationType, durationTicks, ingredient amounts and a readiness window.
 - **Skills** — id, owner (father/daughter/joint), coordinates, prerequisiteIds, costs, level/event condition, typed effects (`unlock`, `modifier`, `grantAction`, `staffPermission`).
-- **Effects** розраховуються звичайними функціями на зміну skill/item/стану; не `eval`, не dynamic scripts.
-- **Balance config.** Одне місце для balance config: rates, starting funds, pressure, prices, caps, thresholds.
-- **Валідація** на build/test: unique IDs, існування refs, ациклічні prereqs, reachable mandatory nodes, positive durations, valid slots, no negative costs, кожен advertised unlock працює.
-- **Статус вузла.** Виконані/майбутні nodes не плутати.
+- **Effects** are computed by ordinary functions when a skill, item or state changes; no `eval`, no dynamic scripts.
+- **Balance config.** One place for balance settings: rates, starting funds, pressure, prices, caps, thresholds.
+- **Validation** at build and test time: unique IDs, existing references, acyclic prerequisites, reachable mandatory nodes, positive durations, valid slots, no negative costs, and every advertised unlock works.
+- **Node status.** Keep built nodes and future ones distinct.
 
-Клієнти — state machines, відвідувачі генеруються на основі seed та day plan.
+Customers are state machines; visitors are generated from the seed and the day plan.
 
-- **Час.** Не тікати у стратегічній фазі.
-- **Замовлення.** Order price snapshot при прийнятті; гість, якому відмовлено до входу, не дає негативний відгук; відмова після прийняття записується.
-- **Посуд** — окремий bounded resource (clean, in-use, dirty); сума постійна окрім покупки/списання.
-- **Атомарність.** Робочі ресурси атомарно переходять між станами.
-- **Відхід гостя.** При відході гостя: release table/reservations, якщо страва вже готова — повернення у допустимий запас або списання; ніколи не дублювати.
+- **Time.** They do not tick in a strategic phase.
+- **Orders.** The order price is a snapshot taken on acceptance; a guest refused entry leaves no negative review; a refusal after acceptance is recorded.
+- **Dishware** is a separate bounded resource (clean, in-use, dirty); the total is constant except for purchases and write-offs.
+- **Atomicity.** Work resources move between states atomically.
+- **Guest departure.** When a guest leaves, release the table and reservations; if the dish is already made, return it to permitted stock or write it off; never duplicate it.
 
-Економіка — integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`; один валідований mutation на операцію.
+The economy uses integer minor units, transaction records `id`, `day`, `kind`, `amount`, `entityId`, and one validated mutation per operation.
 
-- **Витрати.** COGS і waste тільки за спожитими ресурсами, закупівля cash flow; purchase обладнання не COGS.
-- **Ledger.** Зберегти ledger дня та агрегати попередніх днів; raw events не накопичувати безмежно.
-- **Закриття дня.** `closeDay` перевіряє `closedDayId`, нараховує витрати/XP/репутацію/зарплати один раз, transition атомарний.
-- **Нічні покупки** додаються до cash ledger дня.
-- **Новий день.** `startNextDay` один раз aging, construction/day counter.
-- **Інваріанти.** Тестові інваріанти: inventory >=0, reserved<=available, один payment на order, один day report, staff task capability, valid graph, reconciliation, skill costs не від'ємні.
+- **Costs.** COGS and waste count only consumed resources; buying is cash flow; an equipment purchase is not COGS.
+- **Ledger.** Keep the day's ledger and aggregates of earlier days; raw events do not accumulate without limit.
+- **Closing the day.** `closeDay` checks `closedDayId` and applies costs, XP, reputation and wages once; the transition is atomic.
+- **Night purchases** are added to the day's cash ledger.
+- **New day.** `startNextDay` advances aging and the construction and day counters once.
+- **Invariants.** Test invariants: inventory >=0, reserved<=available, one payment per order, one day report, staff task capability, a valid graph, reconciliation, skill costs are never negative.
 
-## 4. Lifecycle, pause/resume і збереження (P0)
+## 4. Lifecycle, pause/resume and saving (P0)
 
 ### 4.1 Pause controller
 
-Централізований набір причин `manual`, `hidden`, `blur`, `portrait`, `display-change`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (останні 2 за потреби).
+A central set of reasons: `manual`, `hidden`, `blur`, `portrait`, `display-change`, `unexpected-gap`, `restored`, `storage-error`, `update-pending` (the last 2 if needed).
 
-- **Вхід у паузу.** Зміна причини не знімає інші; `visibilitychange` hidden, window blur, `pagehide`, fullscreen/orientation changes → pause, freeze tick, cancel pointer session, stop world animations/rAF render та audio, request save.
-- **Вихід.** `pageshow` (включно BFCache), focus/visible/landscape → прибрати лише відповідну причину, але залишити explicit resume latch.
-- **Resume.** Продовжити дозволено тільки після user action і коли foreground/landscape.
+- **Entering pause.** A change of one reason does not clear the others; `visibilitychange` hidden, window blur, `pagehide` and fullscreen or orientation changes → pause, freeze the tick, cancel the pointer session, stop world animations, rAF rendering and audio, request a save.
+- **Leaving pause.** `pageshow` (including BFCache) and focus/visible/landscape → remove only the matching reason, but keep an explicit resume latch.
+- **Resume.** Resuming is allowed only after a user action, while in the foreground and in landscape.
 - **Reason types.** `hidden`, `blur`, `portrait`, `storage-error` and `story` are ongoing conditions: only their matching signal clears them (a successful save retry for `storage-error`, closing the strip for `story`), and resume is rejected while any is active. `manual`, `display-change`, `unexpected-gap` and `restored` are one-off reasons that an accepted user resume clears. The controller and latch are session data, never saved.
 - **Page visibility.** Keep `hidden` active while the document is hidden or a `pagehide` is awaiting `pageshow`. A visible document alone cannot clear the latter condition.
 - **Display changes.** `display-change` covers leaving or re-entering fullscreen and a flip between the two landscape sides. Turns to and from portrait are `portrait`.
 - **Startup.** The first fullscreen entry, requested by «Грати», is not an interruption. Neither is opening the game in portrait: it waits for landscape and starts without a resume, unless another reason arrived meanwhile.
 - **Loading.** The first draws compile shaders and upload textures and can take longer than the gap limit. Until one frame has arrived within the limit, a long gap adds no ticks and does not pause.
 - **Checkpoint hook.** The session reports every new reason, also while already paused, so T06 can save on each interruption.
-- **Ніч.** У нічній фазі не створювати окремий таймер.
-- **Реальні переривання.** Системні діалоги, блокування телефона, вхідний дзвінок, multitasking, reload мають пройти реальну перевірку.
-- **Blur.** `blur` може не означати hidden, але тут conservative pause — явна вимога.
-- **Захист.** Не обіцяти, що всі OS overlays дають однакові події; gap detection як додатковий захист.
-- **Catch-up.** Ніколи не додавати offline catch-up.
+- **Night.** Do not create a separate timer for the night phase.
+- **Real interruptions.** System dialogs, locking the phone, an incoming call, multitasking and reload must be checked for real.
+- **Blur.** `blur` may not mean hidden, but a conservative pause here is an explicit requirement.
+- **Safety net.** Do not promise that all OS overlays fire the same events; gap detection is an extra safeguard.
+- **Catch-up.** Never add offline catch-up.
 
-MDN прямо застерігає, що `pagehide` / `beforeunload` не гарантовані на мобільних [S05–S07]. Тому lifecycle save best effort, основа — часті checkpoints під час гри. Не покладатися на `beforeunload`, не блокувати закриття вкладки.
+MDN explicitly warns that `pagehide` / `beforeunload` are not guaranteed on mobile [S05–S07]. So the lifecycle save is best effort, and frequent checkpoints during play are the foundation. Do not rely on `beforeunload`, and do not block closing the tab.
 
 ### 4.2 Save contract
 
-IndexedDB з одним active slot і одним попереднім валідним snapshot, окремо settings лише якщо потрібно.
+IndexedDB with one active slot and one previous valid snapshot, and separate settings only if needed.
 
-- **Метадані.** `schemaVersion`, `contentVersion`, `saveRevision`, checksum optional для виявлення випадкового пошкодження; формальна валідність/інваріанти обов'язкові.
-- `savedAt` лише для UI, не для часу.
+- **Metadata.** `schemaVersion`, `contentVersion`, `saveRevision`, an optional checksum to detect accidental damage; formal validity and invariants are mandatory.
+- `savedAt` is only for the UI, not for time.
 - **Envelope.** `{ schemaVersion, contentVersion, saveRevision, savedAt, state }`, the current `schemaVersion` is `SCHEMA_VERSION` in `src/platform/snapshot.ts`. The versions and revision live only here, not in `GameState`. `saveRevision` starts at 1 (0 means an empty slot); `savedAt` is an ISO 8601 string. Reading rejects unknown or missing fields and reports another version separately from corrupt data. Elapsed phase ticks are at most 600 in morning and closing, 18000 in service and 0 in evening and night.
 - **Old saves** (owner decision, 2026-12-25). Until 0.1 is released to players, the game reads only the current `SCHEMA_VERSION`. Raise it by one when the shape or meaning of the saved state changes. An older save is then `unsupported-version`: the title says so in Ukrainian and offers a new game, and an imported file is refused. Nothing is overwritten without that tap. No migrations, no `schemaVersion <` branches, no fixtures of old saves. This wins over every other line about migrations. Validation, backup and conflict rules stay. Migrations start with the release of 0.1.
-- **Вміст snapshot.** Snapshot містить фазу, tick, RNG, активного героя, рух/поточні задачі, cooking readiness, гості/терпіння, order states, staff, inventory batches/reservations, cash ledger, skills/XP, книгу гостей, construction та pending day events.
-- **Не зберігати** поточні pointer coordinates або візуальні ефекти; при restore — stable gesture progress, neutral input.
-- **Камера.** Відновити камеру за activeCharacter/overview, не raw tween.
-- **Фази.** Збереження навіть у ранку/закритті.
+- **Snapshot contents.** The snapshot holds the phase, tick, RNG, active hero, movement and current tasks, cooking readiness, guests and patience, order states, staff, inventory batches and reservations, cash ledger, skills and XP, guest book, construction and pending day events.
+- **Do not save** current pointer coordinates or visual effects; on restore, gesture progress is stable and input is neutral.
+- **Camera.** Restore the camera from activeCharacter or the overview, not from a raw tween.
+- **Phases.** Saving also works in morning and closing.
 
-**Проста стратегія замість event sourcing:** один atomic transaction переносить попередній snapshot у backup та записує новий.
+**A simple strategy instead of event sourcing:** one atomic transaction moves the previous snapshot to the backup and writes the new one.
 
-- **Writer.** Один writer з чергою останнього запиту; при паралельних save requests не перезаписувати новішу revision старою.
-- **Snapshot.** Знімок immutable/structured clone на межі commit.
+- **Writer.** One writer with a latest-request queue; concurrent save requests never overwrite a newer revision with an older one.
+- **Snapshot.** An immutable or structured clone taken at the commit boundary.
 - **Writer queue.** The snapshot is copied when requested; its revision is assigned when written. A pending autosave is replaced by any newer request; critical commits are all written, in order. A request is acknowledged once its state or a newer one is committed. A failed write rejects the waiting requests and stops the queue, keeping it until an explicit retry.
-- **Autosave**: кожні 2 секунди активної гри при dirty state + одразу після важливих транзакцій (оплата, покупка, XP/skill, transition, build start, inventory commit) + pause/hidden.
-- **Критичні дії.** Дії пов'язані з коштами/ресурсами мають persisted commit перед показом як завершених або rollback/повтор із тим самим ID; не показувати успішний «saved» до transaction complete.
-- **Частота.** Для частих taps не робити disk write на кожний raw pointermove; serialize тільки milestones/через 2s.
-- Не зберігати snapshot кожні 100 ms.
-- **Без журналу.** Не створювати журнал подій поверх snapshots без відтвореної необхідності.
+- **Autosave**: every 2 seconds of active play while the state is dirty, plus immediately after important transactions (payment, purchase, XP/skill, transition, build start, inventory commit) and on pause/hidden.
+- **Critical actions.** Actions involving money or resources need a persisted commit before they are shown as done, or a rollback or retry with the same ID; do not report a successful save before the transaction completes.
+- **Frequency.** For frequent taps, do not write to disk on every raw pointermove; serialize only on milestones or every 2 s.
+- Do not save a snapshot every 100 ms.
+- **No journal.** Do not build an event log on top of snapshots without a demonstrated need.
 
-Restore: load primary → validate schema + invariants → fallback backup → якщо обидва невалідні, повідомити й запропонувати import/restart (не затерти автоматично).
+Restore: load primary → validate schema and invariants → fall back to the backup → if both are invalid, say so and offer import or restart (never overwrite automatically).
 
-- **Після restore** pause.
+- **After a restore**, pause.
 - **Title.** The slot is read before play is enabled: «Грати» when empty; otherwise «Продовжити», or «Нова гра» with a confirmation. Declining writes nothing. A restored game shows its HUD time and stays paused with reason `restored`. The title reads the slot as usual. Timed benchmark sessions start fresh and neither restore nor write the slot.
 - **Unreadable slots and conflicts.** If neither slot can be read, block normal play and require confirmation before replacing them with a fresh snapshot; recheck in the transaction so a concurrently repaired save is kept. A fresh random revision makes a collision with an old writer unlikely. Unsupported versions receive a distinct message. A stale revision or unreadable data during a write freezes the session and offers export or reload instead of retry.
 - **Unavailable on read.** If storage cannot be opened or read, block normal play and offer a retry of the read; do not treat the slot as empty. Isolated timed benchmark runs remain available.
-- **Помилка сховища.** `QuotaExceededError`/storage unavailable → зупинити гру після невдалої критичної транзакції, показати «Не вдалося зберегти», retry/export.
+- **Storage error.** `QuotaExceededError` or unavailable storage → stop the game after a failed critical transaction, show «Не вдалося зберегти» (could not save), and offer retry/export.
 - **Failed write.** Any failed checkpoint freezes the game with `storage-error`; the frozen state stays queued and «Продовжити» is not offered until a retry commits it. If the final write on leaving fails, the title shows the same retry/export instead of any way to play, including timed runs, and keeps that session until a retry succeeds.
-- **Rollback.** При unexpected kill можливий rollback до останньої committed revision; ціль R1/R6 — не більше 2–3 секунд звичайного gameplay за нормальних умов, не абсолютна гарантія ОС.
-- Критичні committed транзакції не дублюються.
-- **Persist.** Запит `navigator.storage.persist()` лише якщо підтримується, обробити false/exception; не вважати його гарантією [S08–S09].
-- **Контексти.** Сейв прив'язаний до origin/browser context; Safari tab та Home Screen app можуть мати різні storage contexts — перевірити; експорт/імпорт як міст.
-- **Sync.** Ніякого автоматичного sync між телефонами.
-- **Ризик втрати.** Private mode або очищення site data може знищити прогрес. UI пояснює це один раз і в Settings.
+- **Rollback.** An unexpected kill can roll back to the last committed revision; the R1/R6 target is no more than 2–3 seconds of ordinary gameplay under normal conditions, not an absolute OS guarantee.
+- Committed critical transactions are not duplicated.
+- **Persist.** Request `navigator.storage.persist()` only if supported, handle false and exceptions, and do not treat it as a guarantee [S08–S09].
+- **Contexts.** A save belongs to an origin and browser context; a Safari tab and a Home Screen app may have separate storage. Verify this; export/import is the bridge.
+- **Sync.** No automatic sync between phones.
+- **Risk of loss.** Private mode or clearing site data can destroy progress. The UI explains this once and in Settings.
 
-Export JSON: human-readable envelope з версією, дата UI, state; import перевіряє schema/refs/ranges і migrations, показує summary day/cash, потребує підтвердження заміни; backup поточного перед імпортом.
+Export JSON: a human-readable envelope with version, UI date and state; import checks schema, references, ranges and migrations, shows a day/cash summary, asks to confirm the replacement, and backs up the current save before importing.
 
 - **T24 copy and import.** «Зберегти копію» is on the title and the pause screen; an unreadable or older save can also be downloaded as it is before a new game or an opened copy replaces it; unreadable slots are not kept as a backup. «Відкрити копію» is only on the title. A chosen file goes through `readSnapshot`; a bad or older one is refused with the reason and changes nothing. A good one shows its day, cash and date, and replaces the save after a second tap in one transaction that moves the current save to the backup and rechecks the revision like any write. The title says once that clearing the browser's data deletes the game, and the game asks for `navigator.storage.persist()` at the first save.
 - **Mixed slots.** If one slot is readable and the other is from an unsupported version, block play until the player explicitly keeps the readable game, starts over, or opens a copy. Either slot can be downloaded; recheck both inside the transaction and retain the readable game as backup on replacement.
-- **Мережа.** Немає зовнішніх завантажень.
-- **Дві вкладки.** Два одночасні tabs не повинні беззвучно перезаписати прогрес: перевірка persisted revision та ідентичності прочитаного snapshot у транзакції та stop/save-conflict UI; якщо простіше, додати BroadcastChannel для попередження, без розподіленого lock service.
+- **Network.** No external downloads.
+- **Two tabs.** Two tabs open at once must not silently overwrite progress: check the persisted revision and the identity of the snapshot that was read inside the transaction, and stop with a save-conflict UI; if simpler, add BroadcastChannel for a warning, without a distributed lock service.
 - **Backup repair.** A damaged primary can cause a revision to be reused when the backup becomes current. Compare the validated, migrated observed snapshot with the current one inside the write transaction, even when revisions match; an empty observation only matches an empty slot. After a successful write the writer observes its own committed snapshot; a failed write retains the previous observation for retry.
-- **Конфлікт.** Залишити поточний сейв доступним через export, запропонувати перезавантаження свіжого.
-- **Регресії**: нормальний reload, kill, migration, backup fallback, import invalid, stale revision, tab visibility, offline.
+- **Conflict.** Keep the current save available through export and offer to reload the fresh one.
+- **Regressions**: normal reload, kill, migration, backup fallback, invalid import, stale revision, tab visibility, offline.
 
 ## 5. Mobile shell, rendering, audio, offline
 
