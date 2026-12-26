@@ -8,7 +8,7 @@ import { ticksToActiveMs } from '../core/clock';
 import { resalePrice, saleBlock } from '../core/items';
 import { atmosphereOf } from '../core/reviews';
 import { workOf } from '../core/tasks';
-import { workTicks, type Fitted } from '../core/modifications';
+import { stationChange, workTicks, type Fitted } from '../core/modifications';
 import { stoveSlots } from '../core/state';
 import { money, type NightData } from './NightScreen';
 
@@ -37,7 +37,7 @@ const describe = (item: Item) => item.category
   : about[item.id];
 
 /** The figure an item changes, without it and with it. */
-function change(item: Item, owned: string[], fitted: Fitted): string | null {
+function change(item: Item, owned: string[], fitted: Fitted, skills: readonly string[]): string | null {
   const without = owned.filter(id => id !== item.id), both = [without, [...without, item.id]];
   if (item.atmosphere) {
     const [base, result] = both.map(atmosphereOf);
@@ -50,7 +50,7 @@ function change(item: Item, owned: string[], fitted: Fitted): string | null {
   }
   if (!item.chopCutPercent) return null;
   const { passiveRate, boostRate } = findOperation('chop')!;
-  const seconds = (list: string[], rate: number, boosted: boolean) => `${(ticksToActiveMs(workTicks(fitted, 'cutting-board', workOf('chop', list), rate, boosted)) / 1000).toLocaleString('uk-UA')}\u00a0с`;
+  const seconds = (list: string[], rate: number, boosted: boolean) => `${(ticksToActiveMs(workTicks(fitted, 'cutting-board', workOf('chop', list), rate, boosted, stationChange(skills))) / 1000).toLocaleString('uk-UA')}\u00a0с`;
   return `Нарізання без нього → з ним: саме ${seconds(both[0]!, passiveRate, false)} → ${seconds(both[1]!, passiveRate, false)}, руками ${seconds(both[0]!, boostRate, true)} → ${seconds(both[1]!, boostRate, true)}`;
 }
 
@@ -58,7 +58,7 @@ interface Props { data: NightData; cash: number; session: Session; hinted: strin
 
 /** One thing to buy at night, or to sell once it is owned: the shop's equipment and the hall's decorations. */
 export function ItemRow({ item, data, cash, session, hinted }: Props & { item: Item }) {
-  const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items, data.fitted);
+  const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items, data.fitted, data.skills);
   const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
   return <div className="night-row">
     <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{describe(item)}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}

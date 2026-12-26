@@ -22,7 +22,7 @@ export function startDishwasher(state: GameState): boolean {
 export function loadDishwasher(state: GameState): boolean {
   // A batch already running finishes even if the machine then breaks.
   if (!state.items.includes('dishwasher') || isOut(state, 'dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
-  const { load, ticks } = dishwasherBatch(state.fitted);
+  const { load, ticks } = dishwasherBatch(state.fitted, state.skills);
   const plate = Math.min(load, state.wares.plate.dirty);
   const cup = Math.min(load - plate, state.wares.cup.dirty);
   state.wares.plate.dirty -= plate;

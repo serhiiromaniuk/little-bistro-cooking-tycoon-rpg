@@ -18,7 +18,7 @@ const seedFor = (id: string) => {
 describe('hand-work breakdowns', () => {
   it.each(['cutting-board', 'counter', 'sink'])('slows %s, without affecting another station', id => {
     const seed = seedFor(id);
-    const total = (target: string, rate: number) => Array.from({ length: 150 }, (_, tick) => handWorkRate({ seed, day: 8, items: [], repairTick: null, patchTicks: [], fitted: {}, tick }, target, rate)).reduce((a, b) => a + b, 0);
+    const total = (target: string, rate: number) => Array.from({ length: 150 }, (_, tick) => handWorkRate({ seed, day: 8, items: [], repairTick: null, patchTicks: [], fitted: {}, skills: [], tick }, target, rate)).reduce((a, b) => a + b, 0);
     expect(total(id, 3)).toBe(150 * 3 * 100 / SLOW_PERCENT);
     expect(total('entrance', 3)).toBe(150 * 3);
     expect(handWorkBreakdown(seed, 7)).toBeNull();

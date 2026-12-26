@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Bring the restaurant critic to a table (GDD §11).
   - [x] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9).
   - [x] [worker] Add «Сімейні традиції» as a deep joint node: Лев's quality rises, staff get none of it.
-  - [ ] [worker] Add «Кухня майбутнього» as a deep joint node: stations faster, upkeep higher, with gain and price before the second tap; unit-test its effects and reachability.
+  - [x] [worker] Add «Кухня майбутнього» as a deep joint node: stations faster, upkeep higher, with gain and price before the second tap; unit-test its effects and reachability.
   - [ ] [worker] Add «Місце для своїх» as a deep joint node: more regular guests and fewer new ones, with two named regulars beside Марко and gain and price before the second tap. Make all three keystones mutually exclusive until respec, validate each is reachable, and unit-test effects, exclusivity and respec; a browser test takes one and sees the others closed.
 
 - [ ] T35 Release candidate checks
@@ -90,7 +90,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34: «Сімейні традиції» is in; the other two keystones and mutual exclusion remain above.
-- Schema 72; no saved-state shape changed.
+- T34: «Кухня майбутнього» (J04) is in; «Місце для своїх» and the mutual exclusion of all three keystones remain above.
+- A node's `quickerPercent` / `upkeepMinor` in `content/skills.ts` drive its effect; no saved-state shape changed (schema 72).
+- `simulation-long.test.ts` takes 33 s alone against its 40 s timeout, before and after this turn; under a loaded full run it can time out.
 - Phone checks and sound remain postponed; renderer choice is provisional.
-- Browser spec traditions passes in Chromium and WebKit; physical phones untested.

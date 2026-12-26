@@ -2,6 +2,7 @@
 // modifications»).
 import { MAX_PERCENT, MIN_PERCENT, modifications, temporaryFix, type Modification, type ModStat, type ModStation } from '../content/modifications.ts';
 import type { Dish } from '../content/dishes.ts';
+import { skills as allSkills } from '../content/skills.ts';
 import type { Breakdown } from './breakdowns.ts';
 import { TICKS_PER_GAME_HOUR } from './shift.ts';
 import { DISHWASHER_LOAD, DISHWASHER_TICKS } from './wares.ts';
@@ -52,9 +53,17 @@ export function unfit(fitted: Fitted, station: ModStation): Fitted {
   return rest;
 }
 
+// Picked out once: stations are asked on every tick.
+const hasteners = allSkills.filter(skill => skill.quickerPercent);
+
+/** What learned skills add to the time of every station, in percent of the base: below zero is quicker. */
+export function stationChange(skills: readonly string[]): number {
+  return hasteners.reduce((sum, { id, quickerPercent }) => skills.includes(id) ? sum - quickerPercent! : sum, 0);
+}
+
 /**
  * The percentage of the base a station's value comes to: the modification's change added to the
- * `other` one (a breakdown slows by +50), within the GDD §9 limits.
+ * `other` one (a breakdown slows by +50, `stationChange` hastens), within the GDD §9 limits.
  */
 export function statPercent(fitted: Fitted, station: ModStation, stat: ModStat, other = 0): number {
   const id = fitted[station];
@@ -79,10 +88,10 @@ export function heatTimes(dish: Pick<Dish, 'heatingTicks' | 'readyTicks' | 'over
   };
 }
 
-export function dishwasherBatch(fitted: Fitted) {
+export function dishwasherBatch(fitted: Fitted, skills: readonly string[] = []) {
   return {
     load: Math.round((DISHWASHER_LOAD * statPercent(fitted, 'dishwasher', 'load')) / 100),
-    ticks: Math.round((DISHWASHER_TICKS * statPercent(fitted, 'dishwasher', 'cycle')) / 100),
+    ticks: Math.round((DISHWASHER_TICKS * statPercent(fitted, 'dishwasher', 'cycle', stationChange(skills))) / 100),
   };
 }
 

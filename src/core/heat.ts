@@ -2,7 +2,7 @@
 // is derived from ticks, so pauses and restores need nothing of their own. Heating reserves nothing.
 // Any recipe's `heat` step happens here (T14).
 import { isOut, SLOW_PERCENT, stoveSlowUntil } from './breakdowns.ts';
-import { heatTimes, type Fitted } from './modifications.ts';
+import { heatTimes, stationChange, type Fitted } from './modifications.ts';
 import { temporaryFix } from '../content/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from './shift.ts';
 import { post } from './ledger.ts';
@@ -40,22 +40,24 @@ export interface Burner {
   /** The tick until which it heats weakly, from `stoveSlowUntil`. */
   slowUntil: number;
   patches?: readonly number[];
+  /** What skills add to its heating time, from `stationChange`. */
+  change?: number;
 }
 
 const PLAIN: Burner = { slot: 'stove', fitted: {}, slowUntil: 0 };
 
-export function burnerOf(state: Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'fitted' | 'tick' | 'patchTicks'>, slot: StoveSlot): Burner {
-  return { slot, fitted: state.fitted, slowUntil: stoveSlowUntil(state, slot), patches: state.patchTicks };
+export function burnerOf(state: Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'fitted' | 'tick' | 'patchTicks' | 'skills'>, slot: StoveSlot): Burner {
+  return { slot, fitted: state.fitted, slowUntil: stoveSlowUntil(state, slot), patches: state.patchTicks, change: stationChange(state.skills) };
 }
 
 /**
  * Ticks from going on to ready. Until `slowUntil` a weak stove gives only part of the heat, so what
  * a pan had before its repair is kept.
  */
-export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUntil, patches = [] }: Burner = PLAIN): number {
+export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUntil, patches = [], change = 0 }: Burner = PLAIN): number {
   const dish = findDish(food.dishId)!;
-  const { heatingTicks } = heatTimes(dish, fitted, slot);
-  const allWeak = heatTimes(dish, fitted, slot, SLOW_PERCENT - 100).heatingTicks;
+  const { heatingTicks } = heatTimes(dish, fitted, slot, change);
+  const allWeak = heatTimes(dish, fitted, slot, change + SLOW_PERCENT - 100).heatingTicks;
   // Accumulate exact integer heat units across weak and paid intervals, stopping as soon as ready.
   let at = startTick, remaining = heatingTicks * allWeak;
   const segments = [...patches.flatMap(t => [t, t + temporaryFix.holdHours * TICKS_PER_GAME_HOUR]), slowUntil]

@@ -781,6 +781,7 @@ function readState(value: unknown): GameState | null {
   state.fitted = fitted;
   if (value.dishwasher !== null) {
     const batch = value.dishwasher;
+    // Without what skills hasten: a batch may have started before one was learned or given back.
     const { load, ticks } = dishwasherBatch(fitted);
     if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, load) || !isInteger(batch.cup, 0, WARE_SUPPLY.cup)
       || batch.plate + batch.cup < 1 || batch.plate + batch.cup > load || !isInteger(batch.remaining, 1, ticks)

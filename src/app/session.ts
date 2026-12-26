@@ -11,7 +11,7 @@ import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
 import { burnerOf, stoveSign, type StoveSign } from '../core/heat';
-import { workTicks } from '../core/modifications';
+import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks } from '../core/shift';
 import { swipePx } from '../content/skills';
@@ -213,9 +213,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const { dishId, portions } = prep;
     const { rejection: refused, costMinor, lastDay, swapped } = prepQuote(state, cook(), dishId, portions);
     const work = workOf(CHOP_ID, state.items, portions);
-    const slowing = isSlow(state, 'cutting-board') ? SLOW_PERCENT - 100 : 0;
+    const change = (isSlow(state, 'cutting-board') ? SLOW_PERCENT - 100 : 0) + stationChange(state.skills);
     const { passiveRate, boostRate } = findOperation(CHOP_ID)!;
-    const seconds = (rate: number, boosted: boolean) => ticksToActiveMs(workTicks(state.fitted, 'cutting-board', work, rate, boosted, slowing)) / 1000;
+    const seconds = (rate: number, boosted: boolean) => ticksToActiveMs(workTicks(state.fitted, 'cutting-board', work, rate, boosted, change)) / 1000;
     const freePlaces = state.items.includes(CONTAINERS_ID) ? PREP_PLACES - preparedPortions(state.preps) : null;
     return JSON.stringify({
       dishes: prepDishes(state), dishId, portions, freePlaces, costMinor, lastDay, swapped,

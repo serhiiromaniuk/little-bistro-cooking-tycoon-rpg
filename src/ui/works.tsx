@@ -1,5 +1,6 @@
 import { money } from '../content/money';
 import { findProject } from '../content/projects';
+import { findSkill } from '../content/skills';
 import { TICKS_PER_GAME_HOUR } from '../core/shift';
 import { finishedProjects, upkeepOf } from '../core/works';
 import type { NightData } from './NightScreen';
@@ -13,12 +14,13 @@ export function clockAt(ticks: number): string {
 const dayForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'день', few: 'дні' };
 export const daysText = (days: number) => `${days} ${dayForms[new Intl.PluralRules('uk-UA').select(days)] ?? 'днів'}`;
 
-/** What an open day costs now, and what the rooms add to it or will add once they open. */
-export function Upkeep({ data }: { data: Pick<NightData, 'built' | 'works'> }) {
+/** What an open day costs now, what skills and rooms add to it, and what rooms will add once they open. */
+export function Upkeep({ data }: { data: Pick<NightData, 'built' | 'works' | 'skills'> }) {
   const now = upkeepOf(data);
   const open = finishedProjects(data).map(id => findProject(id)!);
+  const dear = data.skills.map(id => findSkill(id)!).filter(skill => skill.upkeepMinor);
   const building = data.works?.daysLeft ? findProject(data.works.projectId)! : null;
   return <p>Утримання {money(now)} за день
-    {open.map(({ id, name, upkeepMinor }) => `, з них «${name}» — ${money(upkeepMinor)}`)}
+    {[...open, ...dear].map(({ id, name, upkeepMinor }) => `, з них «${name}» — ${money(upkeepMinor!)}`)}
     {building && `; коли відкриється «${building.name}» — ${money(now + building.upkeepMinor)}`}.</p>;
 }

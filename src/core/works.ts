@@ -1,6 +1,7 @@
 // Building works (TR §3.3 «T27 works»): bought at night, counted once at every close, open the
 // morning after the last one.
 import { findProject } from '../content/projects.ts';
+import { findSkill } from '../content/skills.ts';
 import { post, UPKEEP_MINOR } from './ledger.ts';
 import type { GameState } from './state.ts';
 
@@ -26,9 +27,10 @@ export function finishedProjects({ built, works }: Pick<GameState, 'built' | 'wo
   return works && !works.daysLeft ? [...built, works.projectId] : built;
 }
 
-/** What one open day costs, the rooms of the finished projects included. */
-export function upkeepOf(state: Pick<GameState, 'built' | 'works'>): number {
-  return finishedProjects(state).reduce((sum, id) => sum + findProject(id)!.upkeepMinor, UPKEEP_MINOR);
+/** What one open day costs, the rooms of the finished projects and the learned skills included. */
+export function upkeepOf(state: Pick<GameState, 'built' | 'works' | 'skills'>): number {
+  const rooms = finishedProjects(state).reduce((sum, id) => sum + findProject(id)!.upkeepMinor, UPKEEP_MINOR);
+  return state.skills.reduce((sum, id) => sum + (findSkill(id)?.upkeepMinor ?? 0), rooms);
 }
 
 /** A day has closed, an early close too. Call once a day, after its upkeep is paid. */
