@@ -55,6 +55,15 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T34 Content expansion, family lab, 15h shifts
 - [x] T35 Release candidate checks
 
+## Repo in English
+
+- [ ] T38 Everything in the repo in English except texts the player sees (TR §9)
+  - [ ] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English. Keep section numbers, IDs, tables and LOCK/TUNE marks; fix the table of contents and every link to a renamed heading.
+  - [ ] [worker] (free) Translate docs/Little_Bistro_Technical_Requirements_and_Tasks.md the same way, including anchors and section titles quoted by other files.
+  - [ ] [worker] (free) Translate docs/Little_Bistro_Roadmap.md, docs/Built_Contracts.md and docs/Device_Testing.md.
+  - [ ] [worker] (free) Translate README.md and docs/Phone_Checks.md.
+  - [ ] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings. Done when `git grep -P '[\x{0400}-\x{04FF}]'` shows only game texts, test assertions on them and quoted game strings, and `npm run check` passes.
+
 ## Owner decisions
 
 Planners keep this section and apply it to every slice they write.
@@ -65,6 +74,7 @@ Planners keep this section and apply it to every slice they write.
 - 2026-12-25: no support for old saves before 0.1 is released (TR §4.2). A change of the saved state only raises `SCHEMA_VERSION`.
 - 2026-12-25: the story is told with comic screens, which also explain the starting money, and new mechanics get light explanations (T37).
 - 2026-12-25: larger slices and shorter documents, to move faster.
+- 2026-12-26: everything in the repo is written in English: documents, comments, test names, loop files. The game's language stays Ukrainian, so texts the player sees and test assertions on them do not change. Documents quote game strings in Ukrainian; prose calls the heroes Lev and Mira.
 
 ## Needs owner
 
