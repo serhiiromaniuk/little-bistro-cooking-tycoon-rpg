@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { createSession } from '../../src/app/session';
 import { clockMinutes, step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { eveningReport, loanOffered } from '../../src/core/day';
 import { flow } from '../../src/core/demand';
 import { demandPlan, planDay } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
+import { dayScores, reputationAfter } from '../../src/core/reviews';
 import { budgetLeftTicks, isSpent, kitchenCoverage, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { explanationOf, hintOf } from '../../src/core/story';
@@ -53,6 +55,119 @@ function longDay(elapsed: number): GameState {
   Object.assign(state, { day: 5, phase: 'service', tick: elapsed, shiftHours: 8, breaks: 3, skills: ['F11', 'F12'] });
   return state;
 }
+
+type Played = StepEvent | DomainEvent;
+
+/** Plays by the game's own hints, both heroes' work left passive, until the condition holds. */
+function play(state: GameState, until: (state: GameState, events: Played[]) => boolean): Played[] {
+  const events: Played[] = [];
+  const send = (command: Command) => {
+    const result = dispatch(state, pause, command);
+    expect(result, `${command.type} at tick ${state.tick}`).toMatchObject({ accepted: true });
+    events.push(...result.events);
+  };
+  for (let i = 0; i < 20_000 && !until(state, events); i++) {
+    const hint = i % 5 ? null : hintOf({ ...state, story: { learned: [], hints: true } });
+    if (hint?.characterId) {
+      const { characterId, targetId, operationId, lessonId } = hint;
+      if (lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId });
+      else send(operationId ? { type: 'ASSIGN_TASK', characterId, targetId: targetId!, operationId } : { type: 'WALK', characterId, targetId: targetId! });
+    }
+    expect(step(state, pause, events as StepEvent[])).toBe(true);
+  }
+  expect(until(state, events)).toBe(true);
+  return events;
+}
+
+const toEvening = (state: GameState) => play(state, ({ phase }) => phase === 'evening');
+
+/** The evening report against what the day's events paid and said, and against the till. */
+function reconciled(state: GameState, events: readonly Played[]) {
+  const report = eveningReport(state);
+  const paid = events.flatMap(event => event.type === 'ORDER_PAID' ? [event.priceMinor + (event.tipMinor ?? 0)] : []);
+  expect(report.tally.paid).toBe(paid.length);
+  expect(report.revenueMinor).toBe(paid.reduce((sum, amount) => sum + amount, 0));
+  expect(report.closingMinor).toBe(state.cashMinor);
+  expect(report.closingMinor).toBe(report.openingMinor + report.revenueMinor + report.resaleMinor + report.loanMinor
+    - report.purchasesMinor - report.equipmentMinor - report.upkeepMinor - report.repairMinor - report.wagesMinor - report.repaymentMinor);
+  expect(report.resultMinor).toBe(report.revenueMinor - report.cogsMinor - report.wasteMinor - report.upkeepMinor - report.repairMinor - report.wagesMinor);
+  expect(report.groups.reduce((sum, group) => sum + group.count, 0)).toBe(state.reviews.length);
+  expect(report.reviewCount).toBe(state.reviews.length + Number(report.closedEarly));
+  expect(report.reputation).toBe(reputationAfter(report.reputationBefore, dayScores(state.reviews, report.closedEarly)));
+  return report;
+}
+
+function send(state: GameState, ...commands: Command[]) {
+  for (const command of commands) expect(order(state, command), command.type).toBeNull();
+}
+
+const basket = (counts: Record<string, number>): Command => ({ type: 'BUY_STOCK', supplierId: 'market',
+  lines: Object.entries(counts).map(([ingredientId, count]) => ({ ingredientId, count }) as never) });
+
+it('works a staffed 15-hour day, then comes back from an early close and a short wage', () => {
+  let state = createGameState(3);
+  Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D03', 'D04', 'D05', 'D11'], wroteOff: true, cashMinor: 150_000 });
+  state.ledger.openingMinor = state.cashMinor;
+  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' }, { type: 'HIRE_WORKER', workerId: 'helper-1' },
+    { type: 'SET_MENU', dishIds: ['tea', 'toast', 'fried-eggs'] }, { type: 'SET_SHIFT_HOURS', hours: 15 },
+    basket({ tea: 18, water: 18, eggs: 2, butter: 2 }),
+    { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
+  expect(serviceTicks(state)).toBe(15 * HOUR);
+  expect(state.arrivals.length).toBeGreaterThan(demandPlan(state, 6 * HOUR).length);
+
+  const early = play(state, isSpent);
+  expect(state.tick - state.phaseStartTick).toBe(6 * HOUR);
+  state = reload(state);
+  expect(budgetLeftTicks(state)).toBe(0);
+  const opened = state.phaseStartTick;
+  const late = toEvening(state);
+  expect(state.tick - opened).toBeGreaterThanOrEqual(15 * HOUR);
+  // What Лев had in hand he may still finish; after that everything served is Остап's.
+  const served = late.flatMap(event => event.type === 'FOOD_SERVED' ? [event] : []);
+  expect(served.length).toBeGreaterThan(3);
+  expect(served.slice(-3).every(event => event.byStaff)).toBe(true);
+  expect(late.filter(event => event.type === 'WORKER_DONE' && event.workerId === 'cook-1').length).toBeGreaterThan(3);
+  expect(late.filter(event => event.type === 'ORDER_PAID' && event.characterId === 'hero-2').length).toBeGreaterThan(3);
+  const long = reconciled(state, [...early, ...late]);
+  expect(long.wagesMinor).toBe(42_000);
+  expect(long.shifts).toEqual([{ workerId: 'cook-1', short: false }, { workerId: 'helper-1', short: false }]);
+
+  // The till goes on comforts and on pasta nobody has on the menu.
+  send(state, { type: 'GO_TO_NIGHT' }, ...['record-player', 'chalkboard', 'comfy-chairs', 'lamp', 'plant'].map(itemId => ({ type: 'BUY_ITEM' as const, itemId })));
+  send(state, basket({ pasta: Math.floor(state.cashMinor / 1800) }), { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
+  const morning = play(state, (_, events) => events.some(event => event.type === 'ORDER_PAID'));
+  send(state, { type: 'CLOSE_EARLY' });
+  const short = reconciled(state, [...morning, ...toEvening(state)]);
+  expect(short.closedEarly).toBe(true);
+  expect(short.reputation).toBeLessThan(short.reputationBefore);
+  expect(short.shifts).toEqual([{ workerId: 'cook-1', short: true }, { workerId: 'helper-1', short: true }]);
+  expect(short.wagesMinor).toBeLessThan(30_000);
+  expect(state.cashMinor).toBe(0);
+  expect(state.staff.map(worker => worker.works)).toEqual([false, false]);
+
+  send(state, { type: 'GO_TO_NIGHT' });
+  expect(shiftOf(state)).toBe(6);
+  expect(order(state, { type: 'SET_SHIFT_HOURS', hours: 15 })).toBe('shift-too-long');
+  expect(loanOffered(state)).toBe(true);
+  send(state, { type: 'TAKE_LOAN' }, basket({ tea: 8, water: 8, bread: 6, cheese: 6, eggs: 6, butter: 6 }), { type: 'START_NEXT_DAY' });
+  state = reload(state);
+  send(state, { type: 'OPEN_BISTRO' });
+  expect(serviceTicks(state)).toBe(6 * HOUR);
+  const alone = toEvening(state);
+  expect(alone.filter(event => event.type === 'ORDER_PAID').length).toBeGreaterThan(3);
+  expect(alone.some(event => event.type === 'WORKER_DONE')).toBe(false);
+  const resumed = reconciled(state, alone);
+  expect(resumed).toMatchObject({ wagesMinor: 0, shifts: [], debtMinor: 40_000 });
+  expect(resumed.resultMinor).toBeGreaterThan(0);
+
+  // The chosen 15 hours come back with the cook.
+  send(state, { type: 'GO_TO_NIGHT' }, { type: 'SET_SHIFT', workerId: 'cook-1', works: true }, { type: 'SET_SHIFT', workerId: 'helper-1', works: true });
+  expect(shiftOf(state)).toBe(15);
+  send(state, basket({ tea: 6, water: 6, bread: 3, cheese: 3, eggs: 3, butter: 3 }), { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
+  expect(serviceTicks(state)).toBe(15 * HOUR);
+  const back = play(state, (_, events) => events.some(event => event.type === 'ORDER_PAID'));
+  expect(back.some(event => event.type === 'FOOD_SERVED' && event.byStaff)).toBe(true);
+});
 
 describe('the length of the day', () => {
   it('requires one working cook to know the entire menu for late shifts, and falls back when coverage changes', () => {
