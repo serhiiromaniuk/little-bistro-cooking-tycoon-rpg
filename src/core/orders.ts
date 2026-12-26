@@ -5,6 +5,7 @@ import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut } from './breakdowns.ts';
 import { PREP_TIP } from '../content/items.ts';
+import { FUTURE_TIP } from '../content/skills.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
 import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
@@ -303,6 +304,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
   if (actor.carrying.fromPrep && state.tick - guest.sinceTick <= PREP_TIP.ticks) order.tipMinor = PREP_TIP.minor;
+  if (state.skills.includes('J04') && state.tick - guest.sinceTick <= FUTURE_TIP.ticks) order.tipMinor = (order.tipMinor ?? 0) + FUTURE_TIP.minor;
   actor.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   recordDelivery(state, order);

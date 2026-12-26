@@ -158,7 +158,7 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
     </div>
     {confirming && <p className="skill-confirm" role="alert">{owned
       ? `Віддати за ${money(RESPEC_MINOR)}? Повернеться ${points(skill)}.${shoes ? ' Гроші за взуття не повернуться.' : ''}`
-      : `Вивчити? Спишеться ${points(skill)}${skill.costMinor ? ` і ${money(skill.costMinor)}` : ''}.${skill.upkeepMinor ? ` Утримання подорожчає на ${money(skill.upkeepMinor)} за день.` : ''}`}</p>}
+      : `Вивчити? Спишеться ${points(skill)}${skill.costMinor ? ` і ${money(skill.costMinor)}` : ''}.${skill.id === 'J04' ? ' Швидка подача приносить 5 ₴ чайових.' : ''}${skill.upkeepMinor ? ` Утримання подорожчає на ${money(skill.upkeepMinor)} за день.` : ''}`}</p>}
     <div className="skill-text" aria-live="polite">
       <h3>{skill.name}</h3>
       {quote && <>

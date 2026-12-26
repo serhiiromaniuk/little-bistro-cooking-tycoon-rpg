@@ -5,7 +5,7 @@ import { breakdownOf } from '../core/breakdowns.ts';
 import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
 import { findStrip } from '../content/comics.ts';
-import { BREAKS_NEEDED, competingKeystone, findSkill } from '../content/skills.ts';
+import { BREAKS_NEEDED, competingKeystone, findSkill, FUTURE_TIP } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
 import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
@@ -44,7 +44,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 73;
+export const SCHEMA_VERSION = 74;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -820,9 +820,12 @@ function readState(value: unknown): GameState | null {
         typeof item.guestId !== 'string' || item.id !== item.guestId || typeof item.dishId !== 'string' || !findDish(item.dishId) ||
         !isInteger(item.priceMinor, 0) || !state.guests.some(g => g.id === item.guestId && hasOrder(g.phase)) ||
         state.orders.some(o => o.id === item.id || o.guestId === item.guestId)) return null;
-    if (tipped && ((item as Record<string, unknown>).tipMinor !== PREP_TIP.minor || !state.items.includes(CONTAINERS_ID)
-      || findDish(item.dishId)!.steps[0] !== CHOP_ID || state.guests.some(g => g.id === item.guestId && g.phase === 'waiting-food'))) return null;
-    state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor, ...(tipped && { tipMinor: PREP_TIP.minor }) });
+    const tip = tipped ? (item as Record<string, unknown>).tipMinor : 0;
+    const prepAllowed = state.items.includes(CONTAINERS_ID) && findDish(item.dishId)!.steps[0] === CHOP_ID;
+    const validTip = tip === 0 || (tip === PREP_TIP.minor && prepAllowed) || (tip === FUTURE_TIP.minor && state.skills.includes('J04')) ||
+      (tip === PREP_TIP.minor + FUTURE_TIP.minor && prepAllowed && state.skills.includes('J04'));
+    if (!validTip || (tipped && (tip === 0 || state.guests.some(g => g.id === item.guestId && g.phase === 'waiting-food')))) return null;
+    state.orders.push({ id: item.id, guestId: item.guestId, dishId: item.dishId, priceMinor: item.priceMinor, ...(tipped && { tipMinor: tip as number }) });
   }
   if (state.guests.some(g => hasOrder(g.phase) && !state.orders.some(o => o.guestId === g.id))) return null;
   // A warning is only on its way to the guest still waiting for food at that table.
@@ -990,7 +993,7 @@ function readStory(value: unknown): Story | null {
 
 function readTally(value: unknown): Tally | null {
   if (!isRecord(value, ['arrived', 'paid', 'tipsMinor', 'lost', 'served', 'servedByStaff', 'missing', 'wasted', 'helped']) || !isInteger(value.arrived, 0) || !isInteger(value.paid, 0)) return null;
-  if (!isInteger(value.tipsMinor, 0, value.paid * PREP_TIP.minor) || value.tipsMinor % PREP_TIP.minor !== 0) return null;
+  if (!isInteger(value.tipsMinor, 0, value.paid * (PREP_TIP.minor + FUTURE_TIP.minor)) || value.tipsMinor % FUTURE_TIP.minor !== 0) return null;
   const lost = readCounts(value.lost, name => lossReasons.some(reason => reason === name));
   const served = readCounts(value.served, name => findDish(name) !== undefined);
   const missing = readCounts(value.missing, name => findDish(name) !== undefined);

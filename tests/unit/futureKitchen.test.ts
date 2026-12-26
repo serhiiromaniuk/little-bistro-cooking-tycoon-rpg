@@ -1,7 +1,7 @@
 // J04 «Кухня майбутнього»: the keystone that hastens every station and costs more to keep.
 import { describe, expect, it } from 'vitest';
 import { validateReach } from '../../scripts/validate-content';
-import { findSkill } from '../../src/content/skills';
+import { FUTURE_TIP, findSkill } from '../../src/content/skills';
 import { handWorkRate } from '../../src/core/breakdowns';
 import { dispatch } from '../../src/core/commands';
 import { burnerOf, heatingTicksOf, heatOf } from '../../src/core/heat';
@@ -11,7 +11,8 @@ import { createGameState, type GameState, type Pan } from '../../src/core/state'
 import { startDishwasher } from '../../src/core/wares';
 import { upkeepOf } from '../../src/core/works';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { raw } from './waiting';
+import { awaitEggs, plated, raw } from './waiting';
+import { serveAtTable } from '../../src/core/orders';
 
 const branch = ['F05', 'F14', 'D09', 'D10'];
 const pause = createPauseController();
@@ -97,5 +98,15 @@ describe('Кухня майбутнього', () => {
     };
     expect(upkeepOf(night(['J04']))).toBe(UPKEEP_MINOR + 12_000);
     expect(paid(['J04'])).toBe(paid([]) + 12_000);
+  });
+  it('rewards a quick delivery, including staff food, but not a late one or a kitchen without the skill', () => {
+    for (const [skill, elapsed, staff, expected] of [[true, FUTURE_TIP.ticks, false, FUTURE_TIP.minor], [true, FUTURE_TIP.ticks, true, FUTURE_TIP.minor], [true, FUTURE_TIP.ticks + 1, false, 0], [false, 0, false, 0]] as const) {
+      const state = awaitEggs(createGameState(1));
+      state.skills = skill ? ['J04'] : [];
+      state.tick = elapsed;
+      state.characters[1]!.carrying = { ...plated(), ...(staff ? { byStaff: true as const } : {}) };
+      serveAtTable(state, state.characters[1]!, 'table-1');
+      expect(state.orders[0]!.tipMinor ?? 0).toBe(expected);
+    }
   });
 });

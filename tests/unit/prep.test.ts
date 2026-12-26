@@ -170,12 +170,13 @@ describe('cutting ahead', () => {
 });
 
 describe('tips for quick service from the containers', () => {
-  function served(containers: boolean, elapsed: number) {
+  function served(containers: boolean, elapsed: number, future = false) {
     const state = morning(containers);
+    if (future) state.day = 8;
     prepped(state, 'salad', 1);
     state.phase = 'service';
     state.menu = ['salad'];
-    state.guests.push({ id: 'g5-1', tick: 0, type: 'student', budgetMinor: 7500, returnsDishes: true, substituted: false, greeted: false, warned: false,
+    state.guests.push({ id: `g${state.day}-1`, tick: 0, type: 'student', budgetMinor: 7500, returnsDishes: true, substituted: false, greeted: false, warned: false,
       patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
     state.items.push('e-queue');
     takeSeatedOrders(state);
@@ -186,9 +187,19 @@ describe('tips for quick service from the containers', () => {
     const ready = reload(state);
     expect(ready.guests[0]!.sinceTick).toBe(start);
     ready.tick = start + elapsed;
+    if (future) ready.skills = ['F01', 'F05', 'F14', 'F07', 'D01', 'D02', 'D06', 'D08', 'D09', 'D10', 'J04'];
     serveAtTable(ready, hero(ready, 'hero-2'), 'table-1');
     return reload(ready);
   }
+
+  it('adds the future kitchen tip to the preparation tip and keeps it on reload', () => {
+    const state = served(true, 600, true);
+    expect(state.orders[0]!.tipMinor).toBe(2500);
+    const events: StepEvent[] = [];
+    lastCall(state, events);
+    countEvents(state.tally, events);
+    expect(reload(state).tally.tipsMinor).toBe(2500);
+  });
 
   it.each(['desk', 'closing'] as const)('adds 20 ₴ once at the %s, even after a reload', method => {
     const state = served(true, 600);

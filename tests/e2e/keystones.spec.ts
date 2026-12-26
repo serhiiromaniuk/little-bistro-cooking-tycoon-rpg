@@ -171,9 +171,11 @@ test('a place for regulars brings its guests, then gives way to the future kitch
 
   await button(page, 'Навички').tap();
   await page.getByRole('button', { name: /^Кухня майбутнього,/ }).tap();
+  await expect(details).toContainText('60 с від замовлення');
   const sp = (await saved(page)).growth;
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
+  await expect(details.getByRole('alert')).toContainText('Швидка подача приносить 5 ₴ чайових.');
   await expect(details.getByRole('alert')).toContainText('Утримання подорожчає на 120 ₴ за день.');
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await saved(page)).skills).toContain('J04');
@@ -182,8 +184,34 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await expect(page.getByText('Утримання 220 ₴ за день, з них «Кухня майбутнього» — 120 ₴.')).toBeVisible();
 
   await openDay(page);
+  await edit(page, state => { state.arrivals = state.arrivals.slice(0, 1); state.guests = []; state.orders = []; });
+  const arrival = (await saved(page)).arrivals[0]!;
+  await edit(page, state => { state.tick = Math.max(state.tick, arrival.tick - 5); });
+  await toHall(page);
+  await until(page, async () => (await saved(page)).guests[0]?.phase).toBe('ordering');
+  await tapTarget(page, (await saved(page)).guests[0]!.tableId!);
+  await until(page, async () => (await saved(page)).guests[0]?.phase).toBe('waiting-food');
+  await edit(page, state => {
+    const guest = state.guests[0]!;
+    guest.patience = fullPatience(guest.type, state.day);
+    guest.sinceTick = state.tick;
+    // Wash the cups used by the previous two guests before preparing this dish.
+    state.wares.cup.clean += state.wares.cup.dirty;
+    state.wares.cup.dirty = 0;
+    state.characters[1]!.carrying = { ...plated(100, state.orders[0]!.dishId), platedTick: state.tick };
+    takeWares(state);
+  });
+  expect((await saved(page)).characters[1]!.carrying).not.toBeNull();
+  await toHall(page);
+  await tapTarget(page, (await saved(page)).guests[0]!.tableId!);
+  await until(page, async () => (await saved(page)).guests[0]?.phase).toBe('paying');
+  await tapTarget(page, 'cash-desk');
+  await until(page, async () => (await saved(page)).guests.length).toBe(0);
   await closeDay(page);
   await expect(upkeepRow(page)).toHaveText('220 ₴');
+  await expect(page.locator('.report-grid dl > div').filter({ hasText: 'Чайові за швидкість' }).locator('dd')).toHaveText('5 ₴');
+  await page.getByText('Чайові за швидкість').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('future-report.png') });
   const { ledger, day } = await saved(page);
   expect(ledger.entries.filter(entry => entry.kind === 'upkeep' && entry.entityId === String(day)).map(entry => entry.amountMinor)).toEqual([22_000]);
 });
