@@ -1,8 +1,9 @@
-import { modifications } from '../content/modifications';
+import { modifications, MORE_IS_BETTER, type ModEffect, type ModStation } from '../content/modifications';
 import { money } from '../content/money';
 import { projects, type Project } from '../content/projects';
 import { cutByWorks, shiftOf, TICKS_PER_GAME_HOUR } from '../core/shift';
 import { upkeepOf } from '../core/works';
+import { fittingBusy, stationOwned } from '../core/modifications';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
 import { clockAt, daysText } from './works';
@@ -30,20 +31,49 @@ function Progress({ project, daysLeft }: { project: Project; daysLeft: number })
   </div>;
 }
 
+const stationNames: Record<ModStation, string> = {
+  stove: 'Плита', stove2: 'Друга конфорка', 'cutting-board': 'Обробна дошка', counter: 'Стійка', sink: 'Мийка', dishwasher: 'Посудомийка',
+};
+const statNames: Record<ModEffect['stat'], string> = {
+  hand: 'час роботи під дотиками', left: 'час роботи без дотиків', heating: 'час нагрівання', window: 'час, поки страва не зіпсується', cycle: 'час миття', load: 'посуду за раз',
+};
+const busyText: Partial<Record<ModStation, string>> = {
+  stove: 'На плиті стоїть страва: зніми її вранці.', stove2: 'На конфорці стоїть страва: зніми її вранці.', dishwasher: 'Посудомийка ще миє.',
+};
+
+function Effect({ effect }: { effect: ModEffect }) {
+  const gain = MORE_IS_BETTER.includes(effect.stat) === effect.percent > 100;
+  return <li><strong>{gain ? 'Плюс' : 'Мінус'}:</strong> {effect.text} ({statNames[effect.stat]}: {effect.percent}% звичного)</li>;
+}
+
+/** D09: what can be screwed onto each station that is there, with what it gives and takes. */
+function Fittings({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
+  return <>
+    <h3>Доробки станцій</h3>
+    <p>По одній на станцію. Заміна коштує як нова доробка; зняття безплатне, грошей не повертає.</p>
+    {(Object.keys(stationNames) as ModStation[]).filter(station => stationOwned(data.items, station)).map(station => {
+      const fitted = modifications.find(part => part.id === data.fitted[station]);
+      const busy = fittingBusy(data, station);
+      return <section className="staff-card" key={station} aria-label={stationNames[station]}>
+        <p><strong>{stationNames[station]}</strong> · {fitted ? `стоїть «${fitted.name}»` : 'без доробок'}</p>
+        {busy && <p role="status">{busyText[station]}</p>}
+        {modifications.filter(part => part.stations.includes(station)).map(part => <div key={part.id}>
+          <p><strong>{part.name}</strong> · {money(part.priceMinor)}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}</p>
+          <ul><Effect effect={part.gain} /><Effect effect={part.cost} /></ul>
+          <div className="staff-actions">
+            {part === fitted
+              ? <button type="button" disabled={data.pending || busy} onClick={event => { if (event.detail <= 1) session.fitStation(station, null); }}>Зняти: {part.name}</button>
+              : <button type="button" disabled={data.pending || busy || cash < part.priceMinor} onClick={event => { if (event.detail <= 1) session.fitStation(station, part.id); }}>{fitted ? 'Замінити на' : 'Встановити'}: {part.name}</button>}
+          </div>
+        </div>)}
+      </section>;
+    })}
+  </>;
+}
+
 /** The night's building works: what each project costs before it is bought, how far it is after. */
 export function BuildTab({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
   return <div className="night-panel"><h3>Будівництво</h3>
-    {data.skills.includes('D09') && data.items.includes('dishwasher') && (() => {
-      const rack = modifications.find(part => part.id === 'double-rack')!;
-      const fitted = data.fitted.dishwasher === rack.id;
-      return <section className="staff-card" aria-label="Посудомийка">
-        <p><strong>{rack.name}</strong> · {money(rack.priceMinor)}</p>
-        <p>{rack.gain.text} До 9 предметів замість 6. {rack.cost.text} 16,8 с замість 12 с.</p>
-        {data.dishwasher && <p>Дочекайтеся завершення миття.</p>}
-        {fitted ? <button disabled={data.pending || !!data.dishwasher} onClick={() => session.fitDishwasher(null)}>Зняти кошик</button>
-          : <button disabled={data.pending || !!data.dishwasher || cash < rack.priceMinor} onClick={() => session.fitDishwasher(rack.id)}>Встановити кошик</button>}
-      </section>;
-    })()}
     {projects.map(project => {
       const built = data.built.includes(project.id);
       const running = data.works?.projectId === project.id ? data.works : null;
@@ -62,5 +92,6 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
             </>}
       </section>;
     })}
+    {data.skills.includes('D09') && <Fittings data={data} cash={cash} session={session} />}
   </div>;
 }

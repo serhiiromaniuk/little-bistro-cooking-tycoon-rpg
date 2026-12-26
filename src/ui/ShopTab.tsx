@@ -8,6 +8,7 @@ import { ticksToActiveMs } from '../core/clock';
 import { resalePrice, saleBlock } from '../core/items';
 import { atmosphereOf } from '../core/reviews';
 import { workOf } from '../core/tasks';
+import { workTicks, type Fitted } from '../core/modifications';
 import { stoveSlots } from '../core/state';
 import { money, type NightData } from './NightScreen';
 
@@ -29,12 +30,13 @@ const about: Record<string, string> = {
 
 const blocks = {
   'item-busy': 'Спершу посуд має домитися',
+  fitted: 'Спершу зніми доробку на вкладці «Будівництво»',
   'containers-busy': 'Спершу контейнери мають спорожніти',
   'empty-menu': 'Спершу додай у меню страву не з цієї книги',
 };
 
 /** The figure an item changes, without it and with it. */
-function change(item: Item, owned: string[]): string | null {
+function change(item: Item, owned: string[], fitted: Fitted): string | null {
   const without = owned.filter(id => id !== item.id), both = [without, [...without, item.id]];
   if (item.atmosphere) {
     const [base, result] = both.map(atmosphereOf);
@@ -46,19 +48,19 @@ function change(item: Item, owned: string[]): string | null {
   }
   if (!item.chopCutPercent) return null;
   const { passiveRate, boostRate } = findOperation('chop')!;
-  const seconds = (list: string[], rate: number) => `${(ticksToActiveMs(Math.ceil(workOf('chop', list) / rate)) / 1000).toLocaleString('uk-UA')}\u00a0с`;
-  return `Нарізання без нього → з ним: саме ${seconds(both[0]!, passiveRate)} → ${seconds(both[1]!, passiveRate)}, руками ${seconds(both[0]!, boostRate)} → ${seconds(both[1]!, boostRate)}`;
+  const seconds = (list: string[], rate: number, boosted: boolean) => `${(ticksToActiveMs(workTicks(fitted, 'cutting-board', workOf('chop', list), rate, boosted)) / 1000).toLocaleString('uk-UA')}\u00a0с`;
+  return `Нарізання без нього → з ним: саме ${seconds(both[0]!, passiveRate, false)} → ${seconds(both[1]!, passiveRate, false)}, руками ${seconds(both[0]!, boostRate, true)} → ${seconds(both[1]!, boostRate, true)}`;
 }
 
 export function ShopTab({ data, cash, session, hinted }: { data: NightData; cash: number; session: Session; hinted: string | null }) {
   return <div className="night-panel"><h3>Магазин</h3>
     {data.resaleMinor > 0 && <p role="status">Продано обладнання сьогодні: +{money(data.resaleMinor)}</p>}
     {items.map(item => {
-    const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items);
+    const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items, data.fitted);
     const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
     return <div className="night-row" key={item.id}>
       <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{about[item.id]}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}
-        {owned && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
+        {owned && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
       <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>
     </div>;
   })}</div>;

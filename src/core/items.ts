@@ -15,7 +15,7 @@ export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' 
   return dishes.filter(({ book, fromDay }) => book ? owned.includes(book) : fromDay <= (phase === 'night' ? day + 1 : day));
 }
 
-export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'not-enough-money' | 'empty-menu' | 'emergency-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
+export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'fitted' | 'not-enough-money' | 'empty-menu' | 'emergency-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';
 export type ItemEvent = GrowthEvent | { type: 'ITEM_BOUGHT' | 'ITEM_SOLD'; itemId: string; priceMinor: number } | { type: 'MENU_SET'; dishIds: string[] } | { type: 'PRICE_SET'; dishId: string; priceMinor: number };
 
 /** A chop left half done keeps its share of the work when a knife makes it more or less. */
@@ -34,9 +34,11 @@ function changeEquipment(state: GameState, owned: string[]): void {
 export const resalePrice = ({ priceMinor }: Item) => Math.floor(priceMinor / 2);
 
 /** Why this equipment cannot go just now; null when it can. */
-export function saleBlock({ items: owned, menu, dishwasher, preps, fitted }: Pick<GameState, 'items' | 'menu' | 'dishwasher' | 'preps'> & Partial<Pick<GameState, 'fitted'>>, itemId: string): 'not-owned' | 'item-busy' | 'empty-menu' | null {
+export function saleBlock({ items: owned, menu, dishwasher, preps, fitted }: Pick<GameState, 'items' | 'menu' | 'dishwasher' | 'preps'> & Partial<Pick<GameState, 'fitted'>>, itemId: string): 'not-owned' | 'item-busy' | 'fitted' | 'empty-menu' | null {
   if (!owned.includes(itemId)) return 'not-owned';
-  if ((itemId === 'dishwasher' && (dishwasher || fitted?.dishwasher)) || (itemId === CONTAINERS_ID && preps.length)) return 'item-busy';
+  if ((itemId === 'dishwasher' && dishwasher) || (itemId === CONTAINERS_ID && preps.length)) return 'item-busy';
+  // What is screwed onto it has to come off first.
+  if ((itemId === 'dishwasher' && fitted?.dishwasher) || (itemId === 'second-burner' && fitted?.stove2)) return 'fitted';
   // A book takes its recipes with it, and the menu cannot be left empty.
   return menu.every(id => findDish(id)!.book === itemId) ? 'empty-menu' : null;
 }

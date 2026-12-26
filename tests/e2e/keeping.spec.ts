@@ -57,7 +57,7 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
   await expect(node(page, 'F08')).toBeVisible();
   await expect(links).toHaveCount(before + 2);
   await node(page, 'D09').tap();
-  await expect(page.locator('.skill-details')).toContainText('Другий кошик');
+  await expect(page.locator('.skill-details')).toContainText('Доробки плит');
   await node(page, 'F08').tap();
   await button(page, 'Вивчити').tap();
   await expect.poll(async () => (await savedSlots(page)).primary!.state.skills).toContain('F08');

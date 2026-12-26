@@ -1,5 +1,6 @@
-import { changeDishwasherFitting, type ModificationRejection } from './modifications.ts';
+import { changeFitting, type ModificationRejection } from './modifications.ts';
 import { startDishwasher } from './wares.ts';
+import type { ModStation } from '../content/modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { repair, type RepairEvent, type RepairRejection } from './repair.ts';
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
@@ -39,7 +40,8 @@ export type Command =
   /** One good stroke by the hero working by hand. */
   | { type: 'GESTURE_PROGRESS'; characterId: string }
   | { type: 'START_DISHWASHER' }
-  | { type: 'FIT_DISHWASHER'; id: string | null }
+  /** D09 at night: fits a modification to a station, or takes it off with null. */
+  | { type: 'FIT_STATION'; station: ModStation; id: string | null }
   /** Pays to end today's breakdown (T36). */
   | { type: 'REPAIR' }
   | { type: 'SET_PASSIVE'; characterId: string }
@@ -101,7 +103,7 @@ export type DomainEvent =
   | { type: 'ORDER_PRIORITIZED'; orderId: string }
   | { type: 'BISTRO_OPENED' }
   | { type: 'DISHWASHER_STARTED' }
-  | { type: 'DISHWASHER_FITTED' }
+  | { type: 'STATION_FITTED'; station: ModStation }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
@@ -207,10 +209,10 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const result = allocateSkill(state, command.skillId);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
-    case 'FIT_DISHWASHER': {
+    case 'FIT_STATION': {
       if (isPaused(pause)) return rejected('paused');
-      const reason = changeDishwasherFitting(state, command.id);
-      return reason ? rejected(reason) : accepted([{ type: 'DISHWASHER_FITTED' }]);
+      const reason = changeFitting(state, command.station, command.id);
+      return reason ? rejected(reason) : accepted([{ type: 'STATION_FITTED', station: command.station }]);
     }
     case 'BUY_ITEM': {
       if (isPaused(pause)) return rejected('paused');

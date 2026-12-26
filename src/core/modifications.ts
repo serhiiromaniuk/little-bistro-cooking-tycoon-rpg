@@ -25,14 +25,19 @@ export function findModification(id: string): Modification | undefined {
 /** The equipment a station is, if it has to be bought. */
 const NEEDS: Partial<Record<ModStation, string>> = { stove2: 'second-burner', dishwasher: 'dishwasher' };
 
+/** Whether the station is there to be tinkered with. */
+export function stationOwned(items: readonly string[], station: ModStation): boolean {
+  const needs = NEEDS[station];
+  return !needs || items.includes(needs);
+}
+
 export function modificationRejection(state: Pick<GameState, 'phase' | 'skills' | 'items' | 'cashMinor'>, fitted: Fitted, station: ModStation, id: string): ModificationRejection | null {
   if (state.phase !== 'night') return 'wrong-phase';
   if (!state.skills.includes(MODIFY_SKILL)) return 'skill-locked';
   const modification = findModification(id);
   if (!modification) return 'unknown-modification';
   if (!modification.stations.includes(station)) return 'wrong-station';
-  const needs = NEEDS[station];
-  if (needs && !state.items.includes(needs)) return 'not-owned';
+  if (!stationOwned(state.items, station)) return 'not-owned';
   if (fitted[station] === id) return 'already-fitted';
   return state.cashMinor < modification.priceMinor ? 'not-enough-money' : null;
 }
@@ -104,20 +109,26 @@ export function fixRejection(state: Pick<GameState, 'phase' | 'skills' | 'cashMi
   return state.cashMinor < temporaryFixOf(breakdown).costMinor ? 'not-enough-money' : null;
 }
 
-/** Fit or remove the dishwasher rack at night. */
-export function changeDishwasherFitting(state: GameState, id: string | null): ModificationRejection | 'item-busy' | 'not-fitted' | null {
+/** Whether something is in the machine or on the burner, so that its fitting cannot change. */
+export function fittingBusy({ dishwasher, stations }: Pick<GameState, 'dishwasher' | 'stations'>, station: ModStation): boolean {
+  if (station === 'dishwasher') return !!dishwasher;
+  return (station === 'stove' || station === 'stove2') && !!stations[station];
+}
+
+/** At night: pays for a modification and fits it in place of the old one, or takes it off for free. */
+export function changeFitting(state: GameState, station: ModStation, id: string | null): ModificationRejection | 'item-busy' | 'not-fitted' | null {
   if (state.phase !== 'night') return 'wrong-phase';
   if (!state.skills.includes(MODIFY_SKILL)) return 'skill-locked';
-  if (state.dishwasher) return 'item-busy';
   if (id === null) {
-    if (!state.fitted.dishwasher) return 'not-fitted';
-    state.fitted = unfit(state.fitted, 'dishwasher');
+    if (!state.fitted[station]) return 'not-fitted';
+    if (fittingBusy(state, station)) return 'item-busy';
+    state.fitted = unfit(state.fitted, station);
     return null;
   }
-  if (id !== 'double-rack') return 'wrong-station';
-  const reason = modificationRejection(state, state.fitted, 'dishwasher', id);
+  const reason = modificationRejection(state, state.fitted, station, id);
   if (reason) return reason;
-  post(state, 'equipment', findModification(id)!.priceMinor, id);
-  state.fitted = fit(state.fitted, 'dishwasher', id);
+  if (fittingBusy(state, station)) return 'item-busy';
+  if (!post(state, 'equipment', findModification(id)!.priceMinor, id)) return 'not-enough-money';
+  state.fitted = fit(state.fitted, station, id);
   return null;
 }

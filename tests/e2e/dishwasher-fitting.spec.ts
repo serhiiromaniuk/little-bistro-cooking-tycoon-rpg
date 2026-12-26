@@ -7,7 +7,7 @@ test('buys a dishwasher rack and keeps it after reload', async ({ page }, testIn
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
-  Object.assign(state, { day: 8, phase: 'night', skills: ['D09', 'F05', 'F14'], items: ['dishwasher'], cashMinor: 100_000, ledger: { openingMinor: 100_000, entries: [] }, story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day: 8, phase: 'night', skills: ['D09', 'F05', 'F14'], items: ['dishwasher', 'second-burner'], cashMinor: 100_000, ledger: { openingMinor: 100_000, entries: [] }, story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
   await seedSave(page, state);
   const resume = async () => {
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
@@ -22,10 +22,11 @@ test('buys a dishwasher rack and keeps it after reload', async ({ page }, testIn
   await expect(card).toContainText('Кожне миття триває довше');
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('rack.png') });
-  await card.getByRole('button', { name: 'Встановити кошик' }).tap();
+  await expect(page.getByRole('region', { name: 'Друга конфорка' })).toContainText('Турбопальник');
+  await card.getByRole('button', { name: 'Встановити: Другий поверх кошиків' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary!.state.fitted.dishwasher).toBe('double-rack');
   await page.reload(); await resume();
   await page.getByRole('button', { name: 'Будівництво' }).tap();
-  await expect(card.getByRole('button', { name: 'Зняти кошик' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Зняти: Другий поверх кошиків' })).toBeVisible();
   expect((await savedSlots(page)).primary!.state.cashMinor).toBe(60_000);
 });

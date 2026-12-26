@@ -16,8 +16,8 @@ import { findSkill } from '../content/skills.ts';
 import { findExplanation, findScene, lessons, type ExplanationId, type LessonId, type SceneId } from '../content/story.ts';
 import type { Strip } from '../content/comics.ts';
 import { fullPatience } from './guests.ts';
-import { stoveSlowUntil, workingStoves } from './breakdowns.ts';
-import { heatOf, stoveRejection } from './heat.ts';
+import { workingStoves } from './breakdowns.ts';
+import { burnerOf, heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
@@ -115,7 +115,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
       const next = nextStep(cook.carrying);
       if (next === 'assemble' || next === 'mix') return free(state, 'counter') ? work(cook, 'counter', 'assemble') : null;
       // A burnt pan is emptied first.
-      const slot = empty ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, stoveSlowUntil(state, slot)).stage === 'burnt');
+      const slot = empty ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
       return next === 'heat' && slot ? walk(cook, slot) : null;
     }
     if (empty && !stoveRejection(state, cook, empty)) return walk(cook, empty);
@@ -136,7 +136,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || workingStoves(state).some(slot => !state.stations[slot] && free(state, slot)))) return null;
     const at = (stage: 'ready' | 'overcooking') => stoveSlots(state.items).find(slot => {
       const pan = state.stations[slot];
-      return pan && free(state, slot) && heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot)).stage === stage;
+      return pan && free(state, slot) && heatOf(pan, state.tick, state.skills, burnerOf(state, slot)).stage === stage;
     });
     // The pan that is already losing comes first.
     const due = at('overcooking') ?? at('ready');

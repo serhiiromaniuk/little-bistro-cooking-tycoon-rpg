@@ -3,6 +3,8 @@
 import { faults, type Fault, type FaultId } from '../content/breakdowns.ts';
 import { dayStream, DISTRICT_FROM_DAY, districtDays, MAJOR_CLEAR_DAYS } from './district.ts';
 import { drawInt } from './rng.ts';
+import { statPercent } from './modifications.ts';
+import type { ModStation } from '../content/modifications.ts';
 import { stoveSlots, type GameState } from './state.ts';
 import type { StoveSlot } from '../content/layout.ts';
 
@@ -96,8 +98,14 @@ export function stoveSlowUntil(state: Today, slot: StoveSlot): number {
 /** What the player is told of a fault, with what still works. */
 export const faultText = ({ fault, stillWorks }: Breakdown): string => `${fault.headline}. ${stillWorks}`;
 
-/** Whole progress gained this tick, preserving fractional speed over time without saving it. */
-export function handWorkRate(state: Today & Pick<GameState, 'tick'>, targetId: string, rate: number): number {
-  const effective = rate * (isSlow(state, targetId) ? 100 / SLOW_PERCENT : 1);
-  return Math.floor((state.tick + 1) * effective) - Math.floor(state.tick * effective);
+/**
+ * Whole progress gained this tick, preserving fractional speed over time without saving it. The
+ * station's fitting (D09) depends on whether a stroke's boost lasts, and adds to a breakdown's slowing.
+ */
+export function handWorkRate(state: Today & Pick<GameState, 'tick' | 'fitted'>, targetId: string, rate: number, boosted = false): number {
+  // A target that takes no fitting, like a table, has none.
+  const percent = statPercent(state.fitted, targetId as ModStation, boosted ? 'hand' : 'left', isSlow(state, targetId) ? SLOW_PERCENT - 100 : 0);
+  const effective = rate * (100 / percent);
+  // The small margin keeps a whole total from falling short by the rounding of a fraction.
+  return Math.floor((state.tick + 1) * effective + 1e-6) - Math.floor(state.tick * effective + 1e-6);
 }

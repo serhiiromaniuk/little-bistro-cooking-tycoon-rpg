@@ -2,6 +2,7 @@
 // is derived from ticks, so pauses and restores need nothing of their own. Heating reserves nothing.
 // Any recipe's `heat` step happens here (T14).
 import { SLOW_PERCENT, stoveSlowUntil } from './breakdowns.ts';
+import { heatTimes, type Fitted } from './modifications.ts';
 import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
 import { beginFood, firstWanted, nextStep, startRejection, type StartRejection } from './recipes.ts';
@@ -30,36 +31,52 @@ export type HeatEvent =
 
 export type HeatRejection = StartRejection | 'not-ready' | 'hands-full';
 
+/** What a burner does to the pan on it: its fitting (D09) and a breakdown. */
+export interface Burner {
+  slot: StoveSlot;
+  fitted: Fitted;
+  /** The tick until which it heats weakly, from `stoveSlowUntil`. */
+  slowUntil: number;
+}
+
+const PLAIN: Burner = { slot: 'stove', fitted: {}, slowUntil: 0 };
+
+export function burnerOf(state: Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'fitted'>, slot: StoveSlot): Burner {
+  return { slot, fitted: state.fitted, slowUntil: stoveSlowUntil(state, slot) };
+}
+
 /**
  * Ticks from going on to ready. Until `slowUntil` a weak stove gives only part of the heat, so what
  * a pan had before its repair is kept.
  */
-export function heatingTicksOf({ food, startTick }: Pan, slowUntil = 0): number {
-  const { heatingTicks } = findDish(food.dishId)!;
+export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUntil }: Burner = PLAIN): number {
+  const dish = findDish(food.dishId)!;
+  const { heatingTicks } = heatTimes(dish, fitted, slot);
   const weak = slowUntil - startTick;
   if (weak <= 0) return heatingTicks;
-  const allWeak = Math.ceil(heatingTicks * SLOW_PERCENT / 100);
-  return weak >= allWeak ? allWeak : weak + heatingTicks - Math.floor(weak * 100 / SLOW_PERCENT);
+  const allWeak = heatTimes(dish, fitted, slot, SLOW_PERCENT - 100).heatingTicks;
+  return weak >= allWeak ? allWeak : weak + heatingTicks - Math.floor(weak * heatingTicks / allWeak);
 }
 
-/** The stage of a pan at a tick. `slowUntil` is its stove's, from `stoveSlowUntil`. */
-export function heatOf(pan: Pan, tick: number, skills: readonly string[] = [], slowUntil = 0): Heat {
-  const { readyTicks, overcookingTicks, burns } = findDish(pan.food.dishId)!;
-  const heatingTicks = heatingTicksOf(pan, slowUntil);
+/** The stage of a pan at a tick, on its burner from `burnerOf`. */
+export function heatOf(pan: Pan, tick: number, skills: readonly string[] = [], burner: Burner = PLAIN): Heat {
+  const dish = findDish(pan.food.dishId)!;
+  const { readyTicks, overcookingTicks } = heatTimes(dish, burner.fitted, burner.slot);
+  const heatingTicks = heatingTicksOf(pan, burner);
   const onStove = tick - pan.startTick;
   if (onStove < heatingTicks) return { stage: 'heating', doneness: null };
   // Each skill adds its share of the base window.
-  const extraTicks = (skills.includes('F03') ? Math.floor(readyTicks * 0.15) : 0) + (skills.includes('F04') ? Math.floor(readyTicks * 0.1) : 0);
+  const extraTicks = (skills.includes('F03') ? Math.floor(dish.readyTicks * 0.15) : 0) + (skills.includes('F04') ? Math.floor(dish.readyTicks * 0.1) : 0);
   const over = onStove - heatingTicks - readyTicks - extraTicks;
   if (over < 0) return { stage: 'ready', doneness: 100 };
   if (over < overcookingTicks) return { stage: 'overcooking', doneness: 100 - Math.floor((DONENESS_LOST * over) / overcookingTicks) };
-  return burns ? { stage: 'burnt', doneness: null } : { stage: 'overcooking', doneness: 100 - DONENESS_LOST };
+  return dish.burns ? { stage: 'burnt', doneness: null } : { stage: 'overcooking', doneness: 100 - DONENESS_LOST };
 }
 
 /** The warning changes nothing for the food: a `soon` pan is still heating. */
-export function stoveSign(pan: Pan, tick: number, skills: readonly string[] = [], slowUntil = 0): StoveSign {
-  const { stage } = heatOf(pan, tick, skills, slowUntil);
-  const left = pan.startTick + heatingTicksOf(pan, slowUntil) - tick;
+export function stoveSign(pan: Pan, tick: number, skills: readonly string[] = [], burner: Burner = PLAIN): StoveSign {
+  const { stage } = heatOf(pan, tick, skills, burner);
+  const left = pan.startTick + heatingTicksOf(pan, burner) - tick;
   return stage === 'heating' && skills.includes('F04') && left <= WARNING_TICKS ? 'soon' : stage;
 }
 
@@ -70,7 +87,7 @@ const holdsRaw = ({ carrying }: CharacterState) => carrying !== null && nextStep
 export function stoveRejection(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatRejection | null {
   const pan = state.stations[slot];
   if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
-  const { stage } = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot));
+  const { stage } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));
   if (stage === 'heating') return 'not-ready';
   // Food that goes on next changes places with the dish that comes off.
   return stage !== 'burnt' && cook.carrying && !holdsRaw(cook) ? 'hands-full' : null;
@@ -94,7 +111,7 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
     state.stations[slot] = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }
-  const { doneness } = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot));
+  const { doneness } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));
   state.stations[slot] = null;
   const { food } = pan;
   const { dishId } = food;

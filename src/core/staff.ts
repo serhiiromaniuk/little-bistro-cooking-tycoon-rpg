@@ -1,13 +1,13 @@
 // Hired staff (TR §3.3 «T23 helper», «T26 staff»): who is on the payroll and on the shift, and the
 // work each takes by himself. His walk and task are his reservations, like a hero's.
-import { handWorkRate, stoveSlowUntil, workingStoves } from './breakdowns.ts';
+import { handWorkRate, workingStoves } from './breakdowns.ts';
 import { assistantPrepCount } from './assistantPrep.ts';
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
 import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
-import { heatOf } from './heat.ts';
+import { burnerOf, heatOf } from './heat.ts';
 import { post } from './ledger.ts';
 import { ownerOf } from './movement.ts';
 import { roomOf } from './room.ts';
@@ -200,7 +200,7 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
   if (task.operationId === 'heat') {
     const slot = task.targetId as 'stove' | 'stove2';
     const pan = state.stations[slot]!;
-    const { doneness } = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot));
+    const { doneness } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));
     if (doneness === null) return [];
     state.stations[slot] = null;
     worker.carrying = { ...pan.food, stepsDone: pan.food.stepsDone + 1, doneness };

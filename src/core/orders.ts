@@ -3,7 +3,7 @@
 import { observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
-import { isOut, stoveSlowUntil } from './breakdowns.ts';
+import { isOut } from './breakdowns.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
@@ -14,7 +14,7 @@ import { firstGuest } from '../content/story.ts';
 import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
-import { heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
+import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { chooseDish, holdFor, isPlated, nextStep, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { isSpent } from './shift.ts';
@@ -74,7 +74,7 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
   const pans = STOVE_SLOTS.flatMap(slot => {
     const pan = state.stations[slot];
     if (!pan) return [];
-    const stage = heatOf(pan, state.tick, state.skills, stoveSlowUntil(state, slot)).stage;
+    const stage = heatOf(pan, state.tick, state.skills, burnerOf(state, slot)).stage;
     return stage === 'burnt' ? [] : [{ dishId: pan.food.dishId, swapped: pan.food.swapped, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
   });
   const held = [...state.characters, ...state.staff].flatMap(({ carrying }) => carrying ? [carrying] : []);

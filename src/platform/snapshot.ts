@@ -32,10 +32,12 @@ import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
 import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
 import { cookDishes, workerLevel } from '../core/staff.ts';
+import { dishwasherBatch, findModification, MODIFY_SKILL, stationOwned, type Fitted } from '../core/modifications.ts';
+import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 60;
+export const SCHEMA_VERSION = 61;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -728,15 +730,14 @@ function readState(value: unknown): GameState | null {
   const sold = value.soldItems;
   if (!Array.isArray(sold) || sold.some(id => !items.some(item => item.id === id)) || new Set(sold).size !== sold.length) return null;
   state.soldItems = [...sold];
-  if (typeof value.fitted !== 'object' || value.fitted === null || Array.isArray(value.fitted)) return null;
-  const fitting = value.fitted as Record<string, unknown>;
-  if (Object.keys(fitting).some(key => key !== 'dishwasher') || (fitting.dishwasher !== undefined &&
-    (fitting.dishwasher !== 'double-rack' || !state.skills.includes('D09') || !state.items.includes('dishwasher')))) return null;
-  state.fitted = fitting.dishwasher ? { dishwasher: 'double-rack' } : {};
+  const fitted = readFitted(value.fitted, state.skills, state.items);
+  if (!fitted) return null;
+  state.fitted = fitted;
   if (value.dishwasher !== null) {
     const batch = value.dishwasher;
-    if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, state.fitted.dishwasher ? 9 : 6) || !isInteger(batch.cup, 0, 2)
-      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > (state.fitted.dishwasher ? 9 : 6) || !isInteger(batch.remaining, 1, state.fitted.dishwasher ? 168 : 120)
+    const { load, ticks } = dishwasherBatch(fitted);
+    if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, load) || !isInteger(batch.cup, 0, WARE_SUPPLY.cup)
+      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > load || !isInteger(batch.remaining, 1, ticks)
       || !state.items.includes('dishwasher')) return null;
     state.dishwasher = { plate: batch.plate, cup: batch.cup, remaining: batch.remaining };
   }
@@ -806,6 +807,18 @@ function readState(value: unknown): GameState | null {
   // Free supplies are gone by the evening, and until then their two dishes stay on the menu.
   if (holdsSupplies(state.batches) && (phase === 'evening' || EMERGENCY_DISHES.some(id => !state.menu.includes(id)))) return null;
   return waresAddUp(state) && cooksAddUp(state) ? state : null;
+}
+
+/** D09: one known modification per station, each made for it, on equipment that is owned. */
+function readFitted(value: unknown, skills: readonly string[], owned: readonly string[]): Fitted | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const fitted: Partial<Record<ModStation, string>> = {};
+  for (const [station, id] of Object.entries(value) as [ModStation, unknown][]) {
+    const part = typeof id === 'string' ? findModification(id) : undefined;
+    if (!part || !part.stations.includes(station) || !skills.includes(MODIFY_SKILL) || !stationOwned(owned, station)) return null;
+    fitted[station] = part.id;
+  }
+  return fitted;
 }
 
 /** A project that is bought and not open yet, with as many days counted as have closed since. */
