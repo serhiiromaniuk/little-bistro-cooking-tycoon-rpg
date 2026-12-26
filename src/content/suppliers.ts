@@ -1,4 +1,4 @@
-// Who sells the food (TR §3.3 «T36 district rules»). Numbers are TUNE. Not in the game yet.
+// Who sells the food (TR §3.3 «T36 district rules»). Numbers are TUNE.
 // Node may run content files directly, so keep this one free of runtime imports.
 import type { IngredientId } from './ingredients.ts';
 

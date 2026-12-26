@@ -11,7 +11,7 @@ import { addSupplies, expiryOf } from '../../src/core/stock';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
 import { closeBooks } from '../../src/core/ledger';
 import { startLayout } from '../../src/content/layout';
-import { buyStock } from '../../src/core/stock';
+import { buyStock } from '../../src/core/suppliers';
 import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
 
 
@@ -646,7 +646,7 @@ it('round trips a night with closed books and bought stock, and rejects an upkee
   const state = createGameState(1);
   closeBooks(state);
   state.phase = 'night';
-  expect(buyStock(state, [{ ingredientId: 'tea', count: 3 }])).toEqual([{ type: 'STOCK_BOUGHT', totalMinor: 1500 }]);
+  expect(buyStock(state, 'market', [{ ingredientId: 'tea', count: 3 }])).toEqual([{ type: 'STOCK_BOUGHT', totalMinor: 1500 }]);
   expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
   // Filed like this it could be taken a second time.
   expectRejected(data => {

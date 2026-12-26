@@ -1,6 +1,6 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
 import { startBook, type Book } from './book.ts';
-import { startingBatches, type Batch, type Prep } from './stock.ts';
+import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
 import type { ShiftHours } from './shift.ts';
 import type { WorkerJob, WorkerOperation } from '../content/staff.ts';
@@ -163,6 +163,8 @@ export interface GameState {
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
   batches: Batch[];
+  /** Orders paid for that arrive after the next morning, the oldest first. */
+  deliveries: Delivery[];
   /** What the containers hold, the oldest first. */
   preps: Prep[];
   /** Whether anything bought was ever written off, which opens F07 for good. */
@@ -246,6 +248,7 @@ export function createGameState(seed: number): GameState {
     assistantPrep: null,
     stations: { stove: null, stove2: null },
     batches: startingBatches(),
+    deliveries: [],
     preps: [],
     wroteOff: false,
     dishwasher: null,

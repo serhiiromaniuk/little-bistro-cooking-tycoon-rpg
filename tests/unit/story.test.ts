@@ -278,7 +278,7 @@ describe('the night', () => {
     send(state, { type: 'SET_MENU', dishIds: ['tea'] });
     expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
     send(state, { type: 'SET_MENU', dishIds: ['tea', 'fried-eggs'] });
-    send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'eggs', count: 1 }] });
+    send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'eggs', count: 1 }] });
     expect(state.story.learned).toContain('stock');
     expect(hintOf(state)).toEqual(shopping('comfy-chairs'));
   });

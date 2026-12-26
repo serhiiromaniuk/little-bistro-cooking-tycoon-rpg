@@ -223,7 +223,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const before = state.batches.length;
     const costMinor = lines.reduce((sum, { ingredientId, count }) => sum + count * unitPrice(ingredientId, count, state.skills), 0);
     const tillBefore = till;
-    send({ type: 'BUY_STOCK', lines });
+    send({ type: 'BUY_STOCK', supplierId: 'market', lines });
     check(tillBefore - till === costMinor, 'Wrong price of a basket');
     for (const batch of state.batches.slice(before)) boughtOn.set(batch.id, state.day);
   };

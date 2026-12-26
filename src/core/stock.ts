@@ -1,4 +1,5 @@
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
+import type { SupplierId } from '../content/suppliers.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
@@ -70,6 +71,26 @@ export function goodOn(batches: readonly Batch[], day: number): Batch[] {
   return batches.filter(({ expiresDay }) => expiresDay === null || expiresDay >= day);
 }
 
+/** An order that is paid for and not here yet (TR §3.3 «T36 district rules»). */
+export interface Delivery {
+  supplierId: SupplierId;
+  /** The morning it arrives. */
+  day: number;
+  batches: Batch[];
+}
+
+/** What is in stock on the morning of `day`, what arrives by then included. */
+export function stockOn({ batches, deliveries }: Pick<GameState, 'batches' | 'deliveries'>, day: number): Batch[] {
+  return goodOn([...batches, ...deliveries.filter(delivery => delivery.day <= day).flatMap(delivery => delivery.batches)], day);
+}
+
+/** Takes in what is due on the day that begins, once: it leaves the list as it enters the stock. */
+export function receiveDeliveries(state: GameState): void {
+  const due = state.deliveries.filter(({ day }) => day <= state.day);
+  state.deliveries = state.deliveries.filter(({ day }) => day > state.day);
+  state.batches.push(...due.flatMap(({ batches }) => batches));
+}
+
 /**
  * Writes off what is past its date, batches and prepared portions alike, on the ledger of the day
  * that begins, and returns what it cost. They leave with it, so nothing is written off twice.
@@ -130,7 +151,6 @@ export function consumeIngredients(batches: Batch[], required: readonly Ingredie
 
 /** One ingredient of the night's basket. */
 export interface BasketLine { ingredientId: IngredientId; count: number }
-export type PurchaseRejection = 'wrong-phase' | 'empty-basket' | 'bad-basket' | 'not-enough-money';
 export interface PurchaseEvent { type: 'STOCK_BOUGHT'; totalMinor: number }
 
 export const MAX_LINE_COUNT = 99;
@@ -152,21 +172,4 @@ export function bulkPrice(listMinor: number, count: number, skills: readonly str
 export function isBasket(lines: readonly BasketLine[]): boolean {
   return new Set(lines.map(line => line.ingredientId)).size === lines.length &&
     lines.every(({ ingredientId, count }) => ingredients.some(({ id }) => id === ingredientId) && Number.isInteger(count) && count >= 1 && count <= MAX_LINE_COUNT);
-}
-
-/** Buys the whole basket or nothing: a new batch at the end of the FIFO and a ledger entry per line. */
-export function buyStock(state: GameState, lines: readonly BasketLine[]): PurchaseEvent[] | PurchaseRejection {
-  if (state.phase !== 'night') return 'wrong-phase';
-  if (!lines.length) return 'empty-basket';
-  if (!isBasket(lines)) return 'bad-basket';
-  const priced = lines.map(({ ingredientId, count }) => ({ ingredientId, count, unitCostMinor: unitPrice(ingredientId, count, state.skills) }));
-  const totalMinor = priced.reduce((sum, { count, unitCostMinor }) => sum + count * unitCostMinor, 0);
-  if (totalMinor > state.cashMinor) return 'not-enough-money';
-  for (const { ingredientId, count, unitCostMinor } of priced) {
-    // The ledger entry's number makes the ID unique: days never repeat.
-    const id = `buy-${state.day}-${state.ledger.entries.length + 1}`;
-    state.batches.push({ id, ingredientId, count, unitCostMinor, expiresDay: expiryOf(ingredientId, state.day) });
-    post(state, 'purchase', count * unitCostMinor, id);
-  }
-  return [{ type: 'STOCK_BOUGHT', totalMinor }];
 }

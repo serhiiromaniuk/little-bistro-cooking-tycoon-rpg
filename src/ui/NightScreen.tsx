@@ -5,6 +5,7 @@ import { CASH_FLOOR_MINOR, LOAN_MINOR, REPAYMENT_MINOR } from '../core/ledger';
 import type { GameState, HeroId } from '../core/state';
 import type { Hint, NightTab } from '../core/story';
 import type { SceneId } from '../content/story';
+import type { SupplierId } from '../content/suppliers';
 import { money } from '../content/money';
 import { StoryLines } from './StoryLines';
 import { HintCard } from './HintCard';
@@ -21,7 +22,7 @@ import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
+export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'dishwasher' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'built' | 'works'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[] };
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 

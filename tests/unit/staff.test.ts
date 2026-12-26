@@ -294,7 +294,7 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
       const count = 20 - state.batches.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0);
       return needed && count > 0 ? [{ ingredientId: id, count }] : [];
     });
-    if (lines.length) expect(send(state, { type: 'BUY_STOCK', lines }).accepted).toBe(true);
+    if (lines.length) expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines }).accepted).toBe(true);
     send(state, { type: 'START_NEXT_DAY' });
   }
   expect(state.history).toHaveLength(10);

@@ -95,3 +95,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T27 hall: check the larger room, table signs and touch targets on both phones; inspected at 667×320 on desktop only.
 - T27 «Будівництво»: on both phones check that the eight night tabs are comfortable to tap, the smaller labels read well and the tables stay clear of controls in the larger hall.
 - T36 district bulletin: check forecast, effects and morning headlines on both phones; inspected only at desktop phone-sized viewport.
+- T36 suppliers: on both phones check that the three supplier cards in «Запаси» read well and are comfortable to tap; desktop screenshot only.

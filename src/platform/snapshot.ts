@@ -6,8 +6,9 @@ import { heroRoles } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
-import { ingredients } from '../content/ingredients.ts';
-import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, PREP_PLACES, preparedPortions, type Batch, type Prep } from '../core/stock.ts';
+import { ingredients, type IngredientId } from '../content/ingredients.ts';
+import { suppliers } from '../content/suppliers.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
@@ -31,7 +32,7 @@ import { cookDishes } from '../core/staff.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 56;
+export const SCHEMA_VERSION = 57;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -466,11 +467,43 @@ function readBatches(value: unknown, day: number): Batch[] | null {
     if (!ingredient) return null;
     // Bought on some night from 0 to today; free supplies and what keeps forever have no date.
     const shelfDays = emergency ? null : ingredient.shelfDays;
-    if (shelfDays === null ? item.expiresDay !== null : !isInteger(item.expiresDay, shelfDays, day + shelfDays)) return null;
+    if (shelfDays === null ? item.expiresDay !== null : !isInteger(item.expiresDay, shelfDays, day + shelfDays + freshestDays(ingredient.id))) return null;
     // A free supply is one of the four, once each.
     if (emergency && (item.emergency !== true || item.unitCostMinor !== 0 || item.count > EMERGENCY_PORTIONS
       || !EMERGENCY_INGREDIENTS.some(id => id === item.ingredientId) || result.some(batch => batch.emergency && batch.ingredientId === item.ingredientId))) return null;
     result.push({ id: item.id, ingredientId: ingredient.id, count: item.count, unitCostMinor: item.unitCostMinor, expiresDay: item.expiresDay as number | null, ...(emergency && { emergency: true as const }) });
+  }
+  return result;
+}
+
+/** How much longer than the market's the freshest goods of this kind keep. */
+const freshestDays = (ingredientId: IngredientId) => Math.max(...suppliers.filter(({ goods }) => !goods || goods.includes(ingredientId)).map(({ freshDays }) => freshDays));
+
+/**
+ * Orders still on their way: from a supplier who takes more than a night, due after today, with what
+ * was quoted for that morning. Only one ordered tonight is as far off as its supplier takes.
+ */
+function readDeliveries(value: unknown, day: number, phase: Phase, stock: readonly Batch[]): Delivery[] | null {
+  if (!Array.isArray(value)) return null;
+  const ids = new Set(stock.map(({ id }) => id));
+  const result: Delivery[] = [];
+  for (const item of value) {
+    if (!isRecord(item, ['supplierId', 'day', 'batches'])) return null;
+    const supplier = suppliers.find(({ id }) => id === item.supplierId);
+    if (!supplier?.delayDays || !isInteger(item.day, day + 1, day + supplier.delayDays + (phase === 'night' ? 1 : 0))) return null;
+    if (!Array.isArray(item.batches) || !item.batches.length) return null;
+    const batches: Batch[] = [];
+    for (const batch of item.batches) {
+      if (!isRecord(batch, ['id', 'ingredientId', 'count', 'unitCostMinor', 'expiresDay']) || typeof batch.id !== 'string' || !batch.id || ids.has(batch.id)
+        || !isInteger(batch.count, 1, MAX_LINE_COUNT) || !isInteger(batch.unitCostMinor, 0)) return null;
+      const ingredient = ingredients.find(({ id }) => id === batch.ingredientId);
+      if (!ingredient || (supplier.goods && !supplier.goods.includes(ingredient.id))) return null;
+      const expiresDay = ingredient.shelfDays === null ? null : item.day - 1 + ingredient.shelfDays + supplier.freshDays;
+      if (batch.expiresDay !== expiresDay) return null;
+      ids.add(batch.id);
+      batches.push({ id: batch.id, ingredientId: ingredient.id, count: batch.count, unitCostMinor: batch.unitCostMinor, expiresDay });
+    }
+    result.push({ supplierId: supplier.id, day: item.day, batches });
   }
   return result;
 }
@@ -501,7 +534,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -530,6 +563,8 @@ function readState(value: unknown): GameState | null {
   const tableWares = readTableWares(value.tableWares, room);
   const batches = readBatches(value.batches, day);
   const preps = readPreps(value.preps, day);
+  const deliveries = batches && readDeliveries(value.deliveries, day, phase, batches);
+  if (!deliveries) return null;
   if (!wares || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
   // The assistant reserves nothing and looks again on every tick.
@@ -549,6 +584,7 @@ function readState(value: unknown): GameState | null {
     assistantPrep: null,
     stations,
     batches,
+    deliveries,
     preps,
     wroteOff: value.wroteOff,
     wares,

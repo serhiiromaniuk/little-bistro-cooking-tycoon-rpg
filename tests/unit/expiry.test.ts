@@ -37,7 +37,7 @@ describe('the last day of a batch', () => {
     expect(Object.fromEntries(state.batches.map(({ ingredientId, expiresDay }) => [ingredientId, expiresDay])))
       .toEqual({ tea: null, water: null, bread: 2, cheese: 7, eggs: 7, butter: 10 });
     Object.assign(state, { day: 4, phase: 'night' });
-    send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'bread', count: 1 }, { ingredientId: 'milk', count: 1 }, { ingredientId: 'flour', count: 1 }] });
+    send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 1 }, { ingredientId: 'milk', count: 1 }, { ingredientId: 'flour', count: 1 }] });
     expect(state.batches.slice(-3).map(({ expiresDay }) => expiresDay)).toEqual([6, 7, null]);
     expect(reload(state)).toEqual(state);
   });

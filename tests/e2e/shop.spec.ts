@@ -43,7 +43,7 @@ function findSeed(): number {
     const state = seededEvening(seed);
     const pause = createPauseController();
     for (const command of [{ type: 'GO_TO_NIGHT' }, { type: 'SET_PRICE', dishId: 'tea', priceMinor: 3100 }, { type: 'BUY_ITEM', itemId: 'chalkboard' },
-      { type: 'BUY_STOCK', lines: [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'butter', count: 1 }] },
+      { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'butter', count: 1 }] },
       { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
     const [first, second, third] = state.arrivals;
     if (first!.type !== 'office' || second!.type !== 'office' || second!.tick - first!.tick < 800 || third!.tick - second!.tick < 800) continue;

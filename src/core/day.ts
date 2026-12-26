@@ -4,7 +4,7 @@ import { day1Gift, gainXp, PROFIT_XP, type Growth, type GrowthEvent } from './gr
 import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
-import { addSupplies, coveredPortions, EMERGENCY_DISHES, goodOn, holdsSupplies, preparedPortions, removeExpired } from './stock.ts';
+import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies, preparedPortions, receiveDeliveries, removeExpired, stockOn } from './stock.ts';
 import { collectPayment, type OrderEvent } from './orders.ts';
 import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
@@ -208,15 +208,16 @@ export function spendingReport(state: GameState): SpendingReport {
 
 /**
  * How many portions of the current menu the stock and the containers hold for tomorrow, counted up
- * to the six a night needs. It is asked at night, so what is on its last day is not counted.
+ * to the six a night needs. It is asked at night, so what is on its last day is not counted, and what
+ * arrives in the morning is.
  */
-export function menuPortions({ batches, preps, menu, day }: Pick<GameState, 'batches' | 'preps' | 'menu' | 'day'>): number {
+export function menuPortions({ batches, deliveries, preps, menu, day }: Pick<GameState, 'batches' | 'deliveries' | 'preps' | 'menu' | 'day'>): number {
   const prepared = preparedPortions(preps.filter(prep => prep.lastDay > day && menu.includes(prep.dishId)));
-  return Math.min(NEEDED_PORTIONS, prepared + coveredPortions(goodOn(batches, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS));
+  return Math.min(NEEDED_PORTIONS, prepared + coveredPortions(stockOn({ batches, deliveries }, day + 1), menu.map(id => findDish(id)!.ingredients), NEEDED_PORTIONS));
 }
 
 /** Too little money and too little food to go on (GDD §7). */
-export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'preps' | 'menu' | 'day'>): boolean {
+export function runningShort(state: Pick<GameState, 'cashMinor' | 'batches' | 'deliveries' | 'preps' | 'menu' | 'day'>): boolean {
   return state.cashMinor < CASH_FLOOR_MINOR && menuPortions(state) < NEEDED_PORTIONS;
 }
 
@@ -363,6 +364,8 @@ export function startNextDay(state: GameState): boolean {
   state.breakTick = null;
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
+  // What arrives this morning is in the stock before the dates are looked at.
+  receiveDeliveries(state);
   const expiredMinor = removeExpired(state);
   if (expiredMinor) state.tally.wasted.expired = expiredMinor;
   for (const hero of state.characters) {

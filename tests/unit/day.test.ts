@@ -167,7 +167,7 @@ describe('three seeded days with a night of shopping between them', () => {
           return count > 0 ? [{ ingredientId: id, count }] : [];
         });
         const before = state.cashMinor;
-        expect(dispatch(state, pause, { type: 'BUY_STOCK', lines }).accepted, note).toBe(true);
+        expect(dispatch(state, pause, { type: 'BUY_STOCK', supplierId: 'market', lines }).accepted, note).toBe(true);
         const bought = before - state.cashMinor;
         expect(stockValue(state), note).toBe(stock - usedMinor + bought);
         expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted, note).toBe(true);
@@ -219,7 +219,7 @@ describe('the first seven shifts', () => {
           const count = 12 - state.batches.reduce((sum, b) => b.ingredientId === id ? sum + b.count : sum, 0);
           return count > 0 ? [{ ingredientId: id, count }] : [];
         });
-        expect(dispatch(state, pause, { type: 'BUY_STOCK', lines }).accepted, note).toBe(true);
+        expect(dispatch(state, pause, { type: 'BUY_STOCK', supplierId: 'market', lines }).accepted, note).toBe(true);
         expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted, note).toBe(true);
         state = reload(state);
       }
@@ -395,7 +395,7 @@ describe('evening, night and the next day', () => {
     const state = evening();
     const pause = createPauseController();
     dispatch(state, pause, { type: 'GO_TO_NIGHT' });
-    dispatch(state, pause, { type: 'BUY_STOCK', lines: [{ ingredientId: 'tea', count: 2 }] });
+    dispatch(state, pause, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'tea', count: 2 }] });
     const spent = state.cashMinor;
     const today = todayRecord(state);
     dispatch(state, pause, { type: 'START_NEXT_DAY' });
@@ -551,10 +551,10 @@ describe('the night loan', () => {
   it('comes with a purchase that empties the till and leaves too little food', () => {
     const state = night(25_000);
     expect(loanOffered(state)).toBe(false);
-    expect(send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'bread', count: 8 }] }).accepted).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 8 }] }).accepted).toBe(true);
     expect(state.cashMinor).toBe(19_400);
     expect(loanOffered(state)).toBe(true);
-    expect(send(state, { type: 'BUY_STOCK', lines: [{ ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
     expect(loanOffered(state)).toBe(false);
   });
 

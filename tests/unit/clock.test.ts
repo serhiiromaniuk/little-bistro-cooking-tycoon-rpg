@@ -34,6 +34,7 @@ describe('new game state', () => {
       assistantPrep: null,
       stations: { stove: null, stove2: null },
       batches: startingBatches(),
+      deliveries: [],
       preps: [],
       wroteOff: false,
       works: null,

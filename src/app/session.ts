@@ -18,6 +18,7 @@ import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story
 import { findStrip, type Strip } from '../content/comics';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
+import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
 import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
@@ -109,6 +110,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let nightPending = false;
   let clearBasketOnCommit = false;
   let basket: BasketLine[] = [];
+  /** Whom the basket is ordered from. */
+  let supplierId: SupplierId = 'market';
   let priorPhase = state.phase;
   const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase) && !phasePending, (events) => {
     checkpoints?.tick();
@@ -673,14 +676,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: WARN_ID, targetId: tableId });
     },
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
-    buyStock: (lines: BasketLine[]) => send({ type: 'BUY_STOCK', lines }),
+    buyStock: (lines: BasketLine[], from: SupplierId = 'market') => send({ type: 'BUY_STOCK', supplierId: from, lines }),
     changeBasket(id: IngredientId, delta: number) {
       if (nightPending || isPaused(pause) || state.phase !== 'night' || !ingredients.some(i => i.id === id)) return;
       const count = Math.max(0, Math.min(MAX_LINE_COUNT, (basket.find(line => line.ingredientId === id)?.count ?? 0) + delta));
       basket = [...basket.filter(line => line.ingredientId !== id), ...(count ? [{ ingredientId: id, count }] : [])];
       for (const listener of listeners) listener();
     },
-    purchaseBasket: () => send({ type: 'BUY_STOCK', lines: basket }),
+    chooseSupplier(id: SupplierId) {
+      if (nightPending || isPaused(pause) || state.phase !== 'night' || id === supplierId) return;
+      supplierId = id;
+      for (const listener of listeners) listener();
+    },
+    purchaseBasket: () => send({ type: 'BUY_STOCK', supplierId, lines: basket }),
     buyItem: (itemId: string) => send({ type: 'BUY_ITEM', itemId }),
     startProject: (projectId: string) => send({ type: 'START_PROJECT', projectId }),
     sellItem: (itemId: string) => send({ type: 'SELL_ITEM', itemId }),
@@ -700,7 +708,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     nightSnapshot: () => JSON.stringify({
       shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
-      day: committedState.day, seed: committedState.seed, batches: committedState.batches, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
+      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

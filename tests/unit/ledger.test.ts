@@ -31,7 +31,7 @@ it('posts waste without moving cash and rejects invalid or unaffordable entries'
 it('books a D07 purchase at the discounted amount', () => {
   const state = createGameState(1);
   Object.assign(state, { phase: 'night', skills: ['D06', 'D07'] });
-  dispatch(state, createPauseController(), { type: 'BUY_STOCK', lines: [{ ingredientId: 'water', count: 10 }] });
+  dispatch(state, createPauseController(), { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'water', count: 10 }] });
   expect(state.ledger.entries).toMatchObject([{ kind: 'purchase', amountMinor: 950 }]);
   expect(state.cashMinor).toBe(state.ledger.openingMinor - 950);
 });
@@ -91,7 +91,7 @@ it('ends the day of GDD §10, without its wages, with 1200 ₴ in the till', () 
   takeWares(state);
   closeBooks(state);
   state.phase = 'night';
-  expect(dispatch(state, createPauseController(), { type: 'BUY_STOCK', lines: [{ ingredientId: 'cheese', count: 10 }, { ingredientId: 'eggs', count: 5 }] }).accepted).toBe(true);
+  expect(dispatch(state, createPauseController(), { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'cheese', count: 10 }, { ingredientId: 'eggs', count: 5 }] }).accepted).toBe(true);
   // T17 buys items; the ledger already books them.
   post(state, 'equipment', 25_000, 'chalkboard');
   const sum = (kind: string) => state.ledger.entries.reduce((total, e) => e.kind === kind ? total + e.amountMinor : total, 0);

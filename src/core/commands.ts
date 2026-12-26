@@ -6,7 +6,9 @@ import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan,
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
 import { closeComic, learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
-import { buyStock, type BasketLine, type PurchaseEvent, type PurchaseRejection } from './stock.ts';
+import { type BasketLine } from './stock.ts';
+import { buyStock, type PurchaseEvent, type PurchaseRejection } from './suppliers.ts';
+import type { SupplierId } from '../content/suppliers.ts';
 import type { HeatEvent } from './heat.ts';
 import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
@@ -40,8 +42,8 @@ export type Command =
   | { type: 'PRIORITIZE_ORDER'; orderId: string }
   /** Throws away what the hero holds, wherever they are. */
   | { type: 'DISCARD_FOOD'; characterId: string }
-  /** The night's basket, bought whole or not at all. */
-  | { type: 'BUY_STOCK'; lines: BasketLine[] }
+  /** The night's basket from one supplier, bought whole or not at all. */
+  | { type: 'BUY_STOCK'; supplierId: SupplierId; lines: BasketLine[] }
   | { type: 'ALLOCATE_SKILL'; skillId: string }
   | { type: 'BUY_ITEM'; itemId: string }
   /** Gives equipment back for half its price. */
@@ -258,7 +260,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     }
     case 'BUY_STOCK': {
       if (isPaused(pause)) return rejected('paused');
-      const events = buyStock(state, command.lines);
+      const events = buyStock(state, command.supplierId, command.lines);
       return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CANCEL_WALK': {

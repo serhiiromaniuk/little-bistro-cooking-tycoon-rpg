@@ -192,7 +192,7 @@ describe('buying stock', () => {
     state.phase = 'night';
     return state;
   };
-  const buy = (state: GameState, lines: BasketLine[], controller = pause) => dispatch(state, controller, { type: 'BUY_STOCK', lines });
+  const buy = (state: GameState, lines: BasketLine[], controller = pause) => dispatch(state, controller, { type: 'BUY_STOCK', supplierId: 'market', lines });
   const basket: BasketLine[] = [{ ingredientId: 'eggs', count: 2 }, { ingredientId: 'butter', count: 99 }];
 
   it('adds a batch and a ledger entry for each line of the basket', () => {
