@@ -201,6 +201,34 @@ for (const size of sizes) {
   }
 }
 
+test('the night shop shows its first item under the folded bulletin at 667×320', async ({ page }) => {
+  // With this seed tomorrow brings a long headline and a breakdown.
+  const state = fullNight();
+  state.seed = 67;
+  await openNight(page, sizes[0]!, state);
+  const bulletin = page.getByRole('region', { name: 'Районний вісник' });
+  const row = bulletin.locator('summary');
+  const forecast = bulletin.getByText('Завтра конференція: в обід наринуть офісні гості.');
+  for (const noteOpen of [true, false]) {
+    if (!noteOpen) await closeNote(page);
+    // Each opening of the tab starts with the row folded and at its top.
+    await page.getByRole('button', { name: 'Запаси', exact: true }).tap();
+    await page.getByRole('button', { name: 'Магазин', exact: true }).tap();
+    const first = page.locator('.night-body .night-row').first();
+    await expect(first.locator('strong')).toBeInViewport({ ratio: 1 });
+    await expect(first.locator(':scope > button')).toBeInViewport({ ratio: 1 });
+    expect((await row.boundingBox())!.height, `note open: ${noteOpen}`).toBeCloseTo(44, 0);
+    await expect(row).toContainText('Поломка: Затупився ніж і хитається дошка');
+    await expect(row).toContainText('У бізнес-центрі велика конференція');
+    await expect(forecast).toBeHidden();
+    await page.screenshot({ path: test.info().outputPath(`shop-folded-${noteOpen}.png`) });
+  }
+  await row.tap();
+  await expect(forecast).toBeVisible();
+  await expect(bulletin).toContainText('Нарізати можна, тільки повільніше.');
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
   test(`late game evening report and pause fit at ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);

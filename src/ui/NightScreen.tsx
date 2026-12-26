@@ -57,6 +57,11 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   const card: string | undefined = hint?.lessonId;
   useEffect(() => { if (card === 'late-shift') body.current?.querySelector('.hint-card')?.scrollIntoView({ block: 'nearest' }); }, [card]);
   const tabButton = (id: typeof tab, label: string) => <button type="button" aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => { setWanted(null); setTab(id); }}>{label}</button>;
+  // The story and the day's spending lead their tabs, but in the shop they would push everything for sale off a low screen.
+  const asides = <>
+    {scene && <StoryLines sceneId={scene} />}
+    {data.spending && (tab === 'stock' || tab === 'shop' || tab === 'decor') && <Spending spending={data.spending} />}
+  </>;
   // The top stays put and only the tab below it scrolls, so the way to the morning is always in reach.
   return <section className="strategy-screen night-screen" aria-labelledby="night-title">
     <div className="strategy-content night-content night-head">
@@ -69,7 +74,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
-      <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} />
+      <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} folded />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeLoan(); }}>Позичити {money(LOAN_MINOR)}</button>
@@ -79,8 +84,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeSupplies(); }}>Прийняти продукти</button>
       </section>}
       {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} turnOff={() => session.setHints(false)} />}
-      {scene && <StoryLines sceneId={scene} />}
-      {data.spending && (tab === 'stock' || tab === 'shop' || tab === 'decor') && <Spending spending={data.spending} />}
+      {tab !== 'shop' && asides}
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
       {tab === 'decor' && <DecorTab data={data} cash={cash} session={session} hinted={null} />}
@@ -91,6 +95,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'shift' && <ShiftTab data={data} session={session} />}
       {tab === 'build' && <BuildTab data={data} cash={cash} session={session} />}
       {tab === 'skills' && <SkillTab data={data} cash={cash} session={session} hinted={hinted('skills')} open={wanted} />}
+      {tab === 'shop' && asides}
     </div>
   </section>;
 }

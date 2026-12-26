@@ -306,6 +306,14 @@ p.prep-count { justify-content: center; }
 /* Lists, fields and folds are targets too; 16 px keeps iOS from zooming the page into a field. */
 .night-content select, .night-content input { min-height: 44px; min-width: 44px; max-width: 100%; font: inherit; font-size: 16px; }
 .night-content summary { min-height: 44px; padding: .65rem 0; cursor: pointer; }
+/* The night's bulletin folds into one row of headlines; a breakdown colours it. */
+.night-content .district-bulletin summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .2rem .6rem; font-size: .8rem; line-height: 1.2; }
+.district-bulletin summary::after { content: "▾"; }
+.district-bulletin details[open] summary::after { content: "▴"; }
+.night-content .district-bulletin summary[data-broken] { border: 2px solid #ffdf71; background: #5a3a1c; }
+.district-bulletin summary strong { color: #ffdf71; }
+/* On a low screen every line above the first thing for sale counts. */
+.night-body[data-tab="shop"] h3 { margin: .2rem 0 0; }
 .book-tab section { border-bottom: 1px solid #586463; padding: .5rem 0; }
 .book-tab h3 { margin: 0; }
 .book-tab ul { margin: .4rem 0; padding-left: 1.4rem; }
