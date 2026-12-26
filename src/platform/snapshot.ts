@@ -1,5 +1,6 @@
 import { variants } from '../content/variants.ts';
-import { validLabName, type LabBookEntry } from '../core/lab.ts';
+import { validLabName, validName, type LabBookEntry } from '../core/lab.ts';
+import { knownColours, startBistro } from '../core/decor.ts';
 import { breakdownOf } from '../core/breakdowns.ts';
 import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
@@ -43,7 +44,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 71;
+export const SCHEMA_VERSION = 72;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -570,7 +571,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -650,6 +651,7 @@ function readState(value: unknown): GameState | null {
     tally: emptyTally(),
     history: [],
     items: [],
+    bistro: startBistro(),
     soldItems: [],
     menu: createGameState(0).menu,
     prices: createGameState(0).prices,
@@ -665,6 +667,9 @@ function readState(value: unknown): GameState | null {
     criticPraiseDay: null,
     mastery: {},
   };
+  const { bistro } = value;
+  if (!isRecord(bistro, ['name', 'floor', 'wall']) || typeof bistro.name !== 'string' || !validName(bistro.name) || !knownColours(bistro.floor, bistro.wall)) return null;
+  state.bistro = { name: bistro.name, floor: bistro.floor as string, wall: bistro.wall as string };
   const mastery = readCounts(value.mastery, name => findDish(name) !== undefined);
   if (!mastery) return null;
   state.mastery = mastery;

@@ -75,6 +75,7 @@ describe('new game state', () => {
       book: { visits: {}, facts: {}, orders: [], totals: {} },
       regular: { loyalty: 3, favorite: null, lastDay: null },
       criticPraiseDay: null,
+      bistro: { name: 'Маленьке бістро', floor: 'honey', wall: 'sage' },
       mastery: {},
     });
   });

@@ -529,7 +529,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
         if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL' || command.type === 'RESPEC_SKILL' || command.type === 'TRY_VARIANT' || command.type === 'NAME_VARIANT' || command.type === 'SET_FAMILY_DISH'
-          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT' || command.type === 'FIT_STATION') {
+          || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT' || command.type === 'FIT_STATION' || command.type === 'SET_BISTRO_NAME' || command.type === 'PAINT_HALL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
           const reveal = () => {
@@ -566,6 +566,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     activeHero: () => state.activeCharacterId,
     /** The equipment bought, to draw. */
     equipment: (): readonly string[] => state.items,
+    /** The name and colours of the place, to draw. */
+    bistro: (): Readonly<GameState['bistro']> => state.bistro,
+    nameBistro: (name: string) => send({ type: 'SET_BISTRO_NAME', name }),
+    paintHall: (floor: string, wall: string) => send({ type: 'PAINT_HALL', floor, wall }),
     walking,
     status,
     rejection: () => rejection,
@@ -753,7 +757,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     nameVariant: (sequence: number, name: string) => send({ type: 'NAME_VARIANT', sequence, name }),
     setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
-      shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
+      bistro: committedState.bistro, shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
       day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, criticPraiseDay: committedState.criticPraiseDay, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,

@@ -1,4 +1,5 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
+import { startBistro, type Bistro } from './decor.ts';
 import { startBook, startRegular, type Book, type Regular } from './book.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
@@ -210,6 +211,8 @@ export interface GameState {
   /** Finished days, oldest first; the last 30. */
   history: DayRecord[];
   items: string[];
+  /** The name and colours the player gave the place. */
+  bistro: Bistro;
   /** Equipment ever sold back, so that what it taught is not rewarded again. */
   soldItems: string[];
   menu: string[];
@@ -289,6 +292,7 @@ export function createGameState(seed: number): GameState {
     tally: emptyTally(),
     history: [],
     items: [],
+    bistro: startBistro(),
     soldItems: [],
     menu: dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id),
     prices: Object.fromEntries(allDishes.map(dish => [dish.id, dish.priceMinor])),

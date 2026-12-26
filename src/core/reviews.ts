@@ -1,5 +1,6 @@
 // What a guest makes of the visit, and what that does to the rating (GDD §7, TR §3.3 «T18 reputation»).
 import { findDish } from '../content/dishes.ts';
+import { decorCategories } from '../content/decor.ts';
 import { items } from '../content/items.ts';
 import { BASE_ATMOSPHERE, MAX_ATMOSPHERE } from '../content/reviews.ts';
 import type { Order } from './orders.ts';
@@ -9,10 +10,17 @@ import { fullPatience, type Guest, type LeaveReason } from './guests.ts';
 
 /** Hundredths of the GDD §7 rating of 0..100. */
 export const START_REPUTATION = 6500;
-/** The bare room and everything that decorates it, up to the cap. */
-export function atmosphereOf(owned: readonly string[]): number {
-  return Math.min(MAX_ATMOSPHERE, owned.reduce((sum, id) => sum + (items.find(item => item.id === id)?.atmosphere ?? 0), BASE_ATMOSPHERE));
+/** The bare room, what each category of decorations adds up to its ceiling, and the sum. */
+export function atmosphereParts(owned: readonly string[]) {
+  const categories = decorCategories.map(category => {
+    const pieces = items.filter(item => item.category === category.id && owned.includes(item.id));
+    return { ...category, pieces, counted: Math.min(category.cap, pieces.reduce((sum, item) => sum + item.atmosphere!, 0)) };
+  });
+  const total = categories.reduce((sum, { counted }) => sum + counted, BASE_ATMOSPHERE);
+  return { base: BASE_ATMOSPHERE, categories, total: Math.min(MAX_ATMOSPHERE, total) };
 }
+
+export const atmosphereOf = (owned: readonly string[]): number => atmosphereParts(owned).total;
 
 /** Only what the guest lived through has a key. */
 export type Scores = Partial<Record<Factor, number>>;

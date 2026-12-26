@@ -2,6 +2,7 @@
 //   student: quality 20, speed 15, hospitality 10, atmosphere 10, price 35, reliability 10
 //   grandma: quality 30, speed 5, hospitality 30, atmosphere 15, price 10, reliability 10
 // On Day 1 a student waits 2700 ticks and a grandma 3600.
+import { items } from '../../src/content/items';
 import { describe, expect, it } from 'vitest';
 import { beginClosing, lastCall } from '../../src/core/day';
 import { dispatch } from '../../src/core/commands';
@@ -54,7 +55,7 @@ describe('decorations', () => {
     pay(state);
     state.items = ['plant'];
     expect(state.reviews[0]!.scores.atmosphere).toBe(50);
-    expect(atmosphereOf(Array(5).fill('record-player'))).toBe(100);
+    expect(atmosphereOf(items.map(({ id }) => id))).toBe(100);
   });
 });
 

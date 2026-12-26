@@ -283,7 +283,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build' | 'lab';
+export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build' | 'lab' | 'decor';
 export interface Choice {
   tab: NightTab;
   label: string;
@@ -300,7 +300,7 @@ function itemChoice(state: GameState, itemId: string): Choice {
   const item = items.find(({ id }) => id === itemId)!;
   const short = item.priceMinor - state.cashMinor;
   const skill = item.requires && !state.skills.includes(item.requires) ? findSkill(item.requires)! : null;
-  return { tab: 'shop', label: `${item.name} · ${money(item.priceMinor)}`,
+  return { tab: item.category ? 'decor' : 'shop', label: `${item.name} · ${money(item.priceMinor)}`,
     ...(skill ? { note: `спершу навичка «${skill.name}»` } : short > 0 ? { note: `ще бракує ${money(short)}` } : {}) };
 }
 

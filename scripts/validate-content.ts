@@ -1,8 +1,9 @@
 /// <reference types="node" />
 import { payersOf, skills, type Skill } from '../src/content/skills.ts';
 import { items, type Item } from '../src/content/items.ts';
+import { decorCategories, decorSpots, floorColours, wallColours } from '../src/content/decor.ts';
 import { heroRoles } from '../src/content/heroes.ts';
-import { reviewTexts } from '../src/content/reviews.ts';
+import { BASE_ATMOSPHERE, MAX_ATMOSPHERE, reviewTexts } from '../src/content/reviews.ts';
 import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
 import { factors, guestTypes } from '../src/content/guests.ts';
@@ -242,7 +243,13 @@ export function validateItems(list: readonly Item[]): string[] {
   for (const item of list) {
     if (!item.id || !item.name || !Number.isSafeInteger(item.priceMinor) || item.priceMinor < 1) errors.push(`${item.id}: invalid item`);
     if (item.requires && !skills.some(skill => skill.id === item.requires)) errors.push(`${item.id}: unknown skill ${item.requires}`);
+    if (!item.category !== !item.atmosphere) errors.push(`${item.id}: a decoration needs both a category and atmosphere`);
+    if (!item.category) continue;
+    const category = decorCategories.find(({ id }) => id === item.category);
+    if (!category || item.atmosphere! > category.cap) errors.push(`${item.id}: over its category's ceiling`);
+    if (!decorSpots[item.id]) errors.push(`${item.id}: no place in the hall`);
   }
+  if (decorCategories.reduce((sum, { cap }) => sum + cap, BASE_ATMOSPHERE) > MAX_ATMOSPHERE) errors.push('decor ceilings pass the most atmosphere');
   return errors;
 }
 
@@ -276,9 +283,9 @@ export function validateSkills(list: readonly Skill[]): string[] {
   return errors;
 }
 
-/** What ships: these nodes and 13 items, and no recipe or ingredient left hanging. */
+/** What ships: these nodes and 18 items, and no recipe or ingredient left hanging. */
 export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'J01', 'J02'];
-export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
+export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'garland', 'family-photos', 'painting', 'record-player', 'sideboard', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {
   const errors: string[] = [];
@@ -405,6 +412,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...layout.entries.map(({ id, name }): [string, string] => [id, name]),
     ...projects.flatMap(({ id, name, about, adds }): [string, string][] => [[id, name], [id, about], ...adds.entries.map((entry): [string, string] => [entry.id, entry.name])]),
     ...Object.entries(heroes).flatMap(([id, { name, genitive, accusative }]): [string, string][] => [[id, name], [id, genitive], [id, accusative]]),
+    ...[...decorCategories, ...floorColours, ...wallColours].map(({ id, name }): [string, string] => [id, name]),
     ...[...items, ...ingredients, ...dishes, ...skills].map(({ id, name }): [string, string] => [id, name]),
     ...dishes.flatMap(({ id, accusative }): [string, string][] => accusative === undefined ? [] : [[id, accusative]]),
     ...operations.flatMap(({ id, name, verb, prompt }): [string, string][] => [[id, name], [id, verb], [id, prompt]]),

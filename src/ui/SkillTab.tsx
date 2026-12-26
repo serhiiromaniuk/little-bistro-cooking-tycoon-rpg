@@ -106,7 +106,7 @@ const holdLines: Record<RespecHold, string> = {
 export function inTheWay({ neededBy, holds, priceMinor }: RespecQuote, cash: number): string[] {
   return [
     neededBy.skills.length && `Спершу віддай: ${quoted(neededBy.skills)}.`,
-    neededBy.items.length && `Спершу продай у «Магазині»: ${named(neededBy.items.map(id => items.find(item => item.id === id)!.name))}.`,
+    neededBy.items.length && `Спершу продай ${neededBy.items.every(id => items.find(item => item.id === id)!.category) ? 'в «Декорі»' : 'у «Магазині» чи «Декорі»'}: ${named(neededBy.items.map(id => items.find(item => item.id === id)!.name))}.`,
     neededBy.workers.length && `Спершу звільни в «Персоналі»: ${named(neededBy.workers.map(id => findWorker(id)!.name))}.`,
     ...holds.map(hold => holdLines[hold]),
     cash < priceMinor && `Ще бракує ${money(priceMinor - cash)}.`,

@@ -67,12 +67,13 @@ function Column({ column }: { column: CriticColumn }) {
 /** What each worker's count stands for. */
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
-export function DayReport({ seed, items, report, days, week = null, advice = null, scene = null, next, save }: { seed: number; items: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+export function DayReport({ name, seed, items, report, days, week = null, advice = null, scene = null, next, save }: { name: string; seed: number; items: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
   const dishOf = useDishOf();
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
+      <p className="report-bistro">{name}</p>
       <h2 id="day-title">Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
       {report.critic && <Column column={report.critic} />}

@@ -119,3 +119,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 freelancer and regular: on both phones tell the two new figures from the others at a table and read Марко's message and book card; not yet tested.
 - T34 first-week comic: on both phones read the new second panel and its two small card labels; only a 667×320 desktop screenshot was inspected.
 - T34 critic: on both phones tell the critic's figure from the others and read the evening column; only desktop screenshots were inspected.
+- T34 decor: on both phones type a bistro name with the keyboard up, check the ten night tabs, and tell the eight pieces, the door sign and the four floor and wall colours apart in the hall; only desktop screenshots were inspected.

@@ -240,11 +240,25 @@ p.prep-count { justify-content: center; }
 /* Keep the morning transition clear of the opening button underneath it on a second tap. */
 .night-title > button { margin-right: 8rem; }
 /* The tabs sit below «Назад», so they may use the room kept free for it. */
-.night-tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin: .4rem -5rem 0 0; }
-/* Eight tabs keep to one row down to 667x320. */
-.strategy-content .night-tabs button { padding-inline: .3rem; font-size: .85rem; }
+.night-tabs { display: flex; gap: .15rem; flex-wrap: wrap; margin: .4rem -5rem 0 0; }
+/* Ten tabs keep to one row down to 667x320. */
+.strategy-content .night-tabs button { padding-inline: .15rem; font-size: .85rem; }
+@media (max-width: 760px) { .strategy-content .night-tabs button { font-size: .75rem; } }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
 .night-panel { margin-top: .5rem; }
+.report-bistro { margin: 0; font: italic 1rem Georgia, serif; color: #efc997; }
+.decor-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.decor-name input { min-height: 44px; min-width: 0; width: 16rem; font: inherit; padding: 0 .5rem; }
+.night-content .decor-name button, .night-content .decor-colours button { margin: 0; min-width: 44px; }
+.decor-colours { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0; }
+.decor-colours > span { width: 4.5rem; }
+.night-content .decor-colours button { display: flex; align-items: center; gap: .35rem; padding: .25rem .6rem; }
+.decor-colours button[aria-pressed="true"] { outline: 2px solid #ffdf71; }
+.decor-swatch { width: 1.1rem; height: 1.1rem; border: 1px solid #fffaf0; border-radius: 50%; }
+.decor-atmosphere { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.decor-atmosphere th, .decor-atmosphere td { padding: .15rem .3rem; border-bottom: 1px solid #ffffff26; text-align: left; vertical-align: top; }
+.decor-atmosphere td:last-child { text-align: right; white-space: nowrap; }
+.decor-atmosphere tfoot { font-weight: 700; }
 .shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
 .shift-option { display: flex; flex-direction: column; gap: .2rem; }
 .night-content .shift-option p { margin: 0; font-size: .85rem; line-height: 1.25; }

@@ -27,7 +27,7 @@ function readSettings(search: string): Settings {
   };
 }
 
-export function HarnessStart({ slot, play, retryRead, unsaved, restart, copies }: { slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions; restart: () => Promise<void>; copies: Copies }) {
+export function HarnessStart({ name, slot, play, retryRead, unsaved, restart, copies }: { name: string; slot: SlotStatus; play: (choice: StartChoice) => void; retryRead: () => void; unsaved?: SaveErrorActions; restart: () => Promise<void>; copies: Copies }) {
   const [settings, setSettings] = useState(() => readSettings(location.search));
   const [fpsOverride, setFpsOverride] = useState(() => ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? ''));
   function start(choice: StartChoice) {
@@ -41,7 +41,7 @@ export function HarnessStart({ slot, play, retryRead, unsaved, restart, copies }
     play(choice);
   }
   return <main className="harness-start">
-    <h1>Маленьке бістро · тест</h1>
+    <h1>{name} · тест</h1>
     {groups.map(({ key, label, options }) => <div key={key} className="harness-group" role="group" aria-label={label}>
       <span>{label}</span>
       {options.map(([value, text]) => <button key={value} type="button" aria-pressed={settings[key] === value} onClick={() => { if (key === 'fps') setFpsOverride(true); setSettings({ ...settings, [key]: value }); }}>{text}</button>)}

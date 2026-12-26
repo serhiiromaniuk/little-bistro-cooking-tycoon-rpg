@@ -67,10 +67,15 @@ export function tryVariant(state: GameState, variantId: string, sequence: number
   state.lab.latest = { sequence: state.lab.sequence, variantId, costMinor: cost };
   return [{ type: 'LAB_TRIED', costMinor: cost }];
 }
+/** A name the player types: Ukrainian, trimmed, at most 24 characters. */
+export function validName(name: string): boolean {
+  return name.trim() === name && [...name].length <= 24 && /^[А-ЩЬЮЯҐЄІЇа-щьюяґєіїʼ’' -]+$/u.test(name) && /[А-ЩЬЮЯҐЄІЇа-щьюяґєії]/u.test(name);
+}
+
+/** A dish name must also differ from every other dish's. */
 export function validLabName(name: string, book: readonly LabBookEntry[]): boolean {
-  const trimmed = name.trim();
-  const key = trimmed.toLocaleLowerCase('uk-UA');
-  return trimmed === name && [...name].length <= 24 && /^[А-ЩЬЮЯҐЄІЇа-щьюяґєіїʼ’' -]+$/u.test(name) && /[А-ЩЬЮЯҐЄІЇа-щьюяґєії]/u.test(name)
+  const key = name.toLocaleLowerCase('uk-UA');
+  return validName(name)
     && !dishes.some(d => d.name.toLocaleLowerCase('uk-UA') === key) && !book.some(e => e.name.toLocaleLowerCase('uk-UA') === key);
 }
 export function nameVariant(state: GameState, sequence: number, name: string): LabEvent[] | LabRejection {

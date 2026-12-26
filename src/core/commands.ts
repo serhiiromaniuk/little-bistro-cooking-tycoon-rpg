@@ -1,3 +1,4 @@
+import { nameBistro, paintHall, type DecorEvent, type DecorRejection } from './decor.ts';
 import { tryVariant, nameVariant, type LabEvent, type LabRejection } from './lab.ts';
 import { changeFitting, type ModificationRejection, type FixRejection } from './modifications.ts';
 import { startDishwasher } from './wares.ts';
@@ -55,6 +56,9 @@ export type Command =
   | { type: 'DISCARD_FOOD'; characterId: string }
   /** The night's basket from one supplier, bought whole or not at all. */
   | { type: 'BUY_STOCK'; supplierId: SupplierId; lines: BasketLine[] }
+  /** At night: the name over the door, and the hall's colours. */
+  | { type: 'SET_BISTRO_NAME'; name: string }
+  | { type: 'PAINT_HALL'; floor: string; wall: string }
   | { type: 'TRY_VARIANT'; variantId: string; sequence: number }
   | { type: 'NAME_VARIANT'; sequence: number; name: string }
   | { type: 'ALLOCATE_SKILL'; skillId: string }
@@ -115,7 +119,7 @@ export type DomainEvent =
   | { type: 'STATION_FITTED'; station: ModStation }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
-  | LabEvent | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
+  | DecorEvent | LabEvent | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
   | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
@@ -128,7 +132,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection | RespecRejection;
+  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection | RespecRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -145,6 +149,12 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
 
 function apply(state: GameState, pause: PauseController, command: Command): CommandResult {
   switch (command.type) {
+    case 'SET_BISTRO_NAME':
+    case 'PAINT_HALL': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = command.type === 'SET_BISTRO_NAME' ? nameBistro(state, command.name) : paintHall(state, command.floor, command.wall);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
     case 'TRY_VARIANT':
     case 'NAME_VARIANT': {
       if (isPaused(pause)) return rejected('paused');

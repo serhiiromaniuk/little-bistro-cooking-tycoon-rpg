@@ -90,7 +90,7 @@ describe('«Зачинити раніше»', () => {
     expect(evening.reputation).toBe(reputationAfter(before, [{ score: 0 }]));
     const report = eveningReport(evening);
     expect(report).toMatchObject({ closedEarly: true, reviewCount: 1, groups: [] });
-    expect(renderToStaticMarkup(createElement(DayReport, { seed: 1, items: [], report, next: () => {} }))).toContain('Один відгук лише про надійність: 0 зі 100.');
+    expect(renderToStaticMarkup(createElement(DayReport, { name: 'Бістро', seed: 1, items: [], report, next: () => {} }))).toContain('Один відгук лише про надійність: 0 зі 100.');
 
     // Tomorrow starts clean, and keeps the count of the day that was closed early.
     dispatch(evening, pause, { type: 'GO_TO_NIGHT' });

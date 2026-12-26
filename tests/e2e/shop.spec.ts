@@ -209,24 +209,27 @@ test('decorations show what they give, stay after a reload and are judged by the
   await page.reload();
   await resume(page);
 
-  await button(page, 'Магазин').tap();
   const row = (name: string) => page.locator('.night-row', { hasText: name });
-  await expect(row('Рослина')).toContainText('80 ₴');
-  await expect(row('Рослина')).toContainText('без неї 50, з нею 55 (стеля 100)');
-  await expect(row('Професійний ніж')).toContainText('потрібна навичка «Точна рука»');
-  await expect(row('Професійний ніж')).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
-  for (const name of ['Рослина', 'Лампа', 'Вініловий програвач', 'Професійний ніж']) {
+  const buy = async (name: string) => {
     await button(page, `Купити: ${name}`).tap();
     await expect(row(name).getByRole('button', { name: 'Куплено' })).toBeDisabled();
     // The next button scrolls to the same spot, where a tap this soon would count as a double tap.
     await page.waitForTimeout(600);
-  }
+  };
+  await button(page, 'Декор').tap();
+  await expect(row('Рослина')).toContainText('80 ₴');
+  await expect(row('Рослина')).toContainText('без прикраси 50, з нею 55');
+  for (const name of ['Рослина', 'Лампа', 'Вініловий програвач']) await buy(name);
+  await button(page, 'Магазин').tap();
+  await expect(row('Професійний ніж')).toContainText('потрібна навичка «Точна рука»');
+  await expect(row('Професійний ніж')).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
+  await buy('Професійний ніж');
   await expect.poll(async () => (await saved(page)).items).toEqual(['plant', 'lamp', 'record-player', 'pro-knife']);
   await page.screenshot({ path: test.info().outputPath('shop.png') });
   await page.reload();
   await resume(page);
-  await button(page, 'Магазин').tap();
-  await expect(row('Рослина')).toContainText('без неї 70, з нею 75');
+  await button(page, 'Декор').tap();
+  await expect(row('Рослина')).toContainText('без прикраси 70, з нею 75');
 
   // The next morning the room shows them, and a guest nobody serves still judges it.
   await button(page, 'Перейти до ранку').tap();
@@ -322,6 +325,7 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await button(page, 'Магазин').tap();
   await expect(button(page, 'Продати за 150 ₴: Книга «Домашні сніданки»')).toBeDisabled();
   await expect(page.getByText('Спершу додай у меню страву не з цієї книги')).toBeVisible();
+  await button(page, 'Декор').tap();
   await button(page, 'Продати за 40 ₴: Рослина').tap();
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   await expect(button(page, /^Продати .*Рослина$/)).toHaveCount(0);
@@ -331,7 +335,7 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await page.reload();
   await resume(page);
   await expect(page.getByText('Каса: 940 ₴')).toBeVisible();
-  await button(page, 'Магазин').tap();
+  await button(page, 'Декор').tap();
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   expect(await saved(page)).toMatchObject({ cashMinor: 94_000, items: ['breakfast-book'], soldItems: ['plant'] });
 });
@@ -369,7 +373,7 @@ test('after a loan is spent the emergency menu feeds the next day', async ({ pag
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(50_000);
   const offer = page.getByRole('region', { name: 'Аварійне меню' });
   await expect(offer).toHaveCount(0);
-  await button(page, 'Магазин').tap();
+  await button(page, 'Декор').tap();
   await button(page, 'Купити: Вініловий програвач').tap();
   await expect(offer).toContainText('запасів лише на 0 з 6 порцій');
   await page.screenshot({ path: test.info().outputPath('supplies-offer.png') });

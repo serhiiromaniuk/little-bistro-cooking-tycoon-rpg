@@ -12,7 +12,7 @@ const send = (state: ReturnType<typeof createGameState>, command: Command) => di
 
 describe('night equipment and menu', () => {
   it.each(items)('buys $id once and retains it after a reload', item => {
-    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F07', 'F01', 'F14', 'D03', 'D11', 'D12'); state.wroteOff = true; state.cashMinor = 300_000; state.ledger.openingMinor = 300_000;
+    const state = createGameState(1); state.phase = 'night'; state.skills.push('F05', 'F07', 'F01', 'F14', 'D01', 'D02', 'D03', 'D11', 'D12'); state.wroteOff = true; state.cashMinor = 300_000; state.ledger.openingMinor = 300_000;
     expect(send(state, { type: 'BUY_ITEM', itemId: item.id }).accepted).toBe(true);
     expect(state.cashMinor).toBe(300_000 - item.priceMinor);
     expect(state.ledger.entries).toMatchObject([{ kind: 'equipment', amountMinor: item.priceMinor, entityId: item.id }]);
@@ -120,7 +120,7 @@ describe('selling equipment back', () => {
   /** A night with every skill the shop asks for and money for anything. */
   function night() {
     const s = createGameState(1);
-    Object.assign(s, { phase: 'night', wroteOff: true, skills: ['D03', 'D11', 'D12', 'F05', 'F07', 'F01', 'F14'], cashMinor: 300_000 });
+    Object.assign(s, { phase: 'night', wroteOff: true, skills: ['D01', 'D02', 'D03', 'D11', 'D12', 'F05', 'F07', 'F01', 'F14'], cashMinor: 300_000 });
     s.ledger.openingMinor = 300_000;
     return s;
   }

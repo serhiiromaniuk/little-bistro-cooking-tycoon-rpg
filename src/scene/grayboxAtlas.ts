@@ -10,40 +10,52 @@ export const atlasKey = 'graybox';
 const SIGN_TEXT = 58;
 const ENTRIES_ACROSS = 11;
 
-/** Build the same raster atlas once for either Phaser renderer. */
-export function createGrayboxAtlas(scene: Phaser.Scene) {
-  const texture = scene.textures.createCanvas(atlasKey, 2048, 1200)!;
+type Shades = readonly [string, string];
+
+const fillPolygon = (ctx: CanvasRenderingContext2D, points: { x: number; y: number }[], color: string) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#596368';
+  ctx.stroke();
+};
+
+/** Draws both rooms, the hall's floor and the walls in the chosen colours; again when they change. */
+export function paintRooms(texture: Phaser.Textures.CanvasTexture, floor: Shades, wall: Shades) {
   const ctx = texture.context;
-  ctx.fillStyle = '#e8e3d3';
-  ctx.fillRect(0, 0, 960, 540);
   const point = (x: number, y: number) => project({ x, y }, view);
-  const polygon = (points: { x: number; y: number }[], color: string) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#596368';
-    ctx.stroke();
-  };
+  const polygon = (points: { x: number; y: number }[], color: string) => fillPolygon(ctx, points, color);
   const drawRoom = (w: number, h: number, offset: number, name: string) => {
     ctx.save();
+    ctx.lineWidth = 1;
     ctx.translate(0, offset);
     ctx.fillStyle = '#e8e3d3';
     ctx.fillRect(0, 0, 960, 540);
     const a = point(0, 0), b = point(w, 0), c = point(0, h);
-    polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], '#a9c1a7');
-    polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], '#c4d4b8');
+    polygon([{ x: a.x, y: a.y - 62 }, { x: b.x, y: b.y - 62 }, b, a], wall[0]);
+    polygon([{ x: a.x, y: a.y - 62 }, { x: c.x, y: c.y - 62 }, c, a], wall[1]);
     for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
       if (x < 6 && y >= startLayout.size.h) continue;
       polygon([point(x, y), point(x + 1, y), point(x + 1, y + 1), point(x, y + 1)],
-        x < 6 ? ((x + y) % 2 ? '#d4dfcc' : '#e4eadb') : ((x + y) % 2 ? '#cda980' : '#dfbd94'));
+        x < 6 ? ((x + y) % 2 ? '#d4dfcc' : '#e4eadb') : floor[(x + y) % 2 ? 0 : 1]);
     }
     ctx.restore();
+    // The frames beside the room start at 960: a filled last column would bleed into them as a thin line.
+    ctx.clearRect(959, offset, 1, 540);
     texture.add(name, 0, 0, offset, 960, 540);
   };
   drawRoom(startLayout.size.w, startLayout.size.h, 0, 'room');
   drawRoom(wholeRoom.size.w, wholeRoom.size.h, 540, 'room-large');
+}
+
+/** Build the same raster atlas once for either Phaser renderer. */
+export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Shades) {
+  const texture = scene.textures.createCanvas(atlasKey, 2048, 1200)!;
+  const ctx = texture.context;
+  const polygon = (points: { x: number; y: number }[], color: string) => fillPolygon(ctx, points, color);
+  paintRooms(texture, floor, wall);
   wholeRoom.entries.forEach((entry, i) => {
     // Beside the room picture; what does not fit across starts a row under the small frames.
     const x = 960 + (i % ENTRIES_ACROSS) * 96, y = Math.floor(i / ENTRIES_ACROSS) * 300;
@@ -333,5 +345,42 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   polygon([{ x: 1090, y: shelf + 9 }, { x: 1108, y: shelf + 3 }, { x: 1110, y: shelf + 10 }], '#f4f6f4');
   box(1108, shelf + 5, 12, 5, '#23272e');
   texture.add('pro-knife', 0, 1088, shelf, 34, 14);
+  // The other decorations, below the large room's row and beside it. A wall piece slants with the wall.
+  const stand = 600;
+  // A fig tree in a wide tub.
+  for (const [x, y, rx, ry] of [[20, 12, 13, 11], [10, 24, 9, 8], [30, 23, 9, 9], [19, 30, 11, 9]] as const) { oval(960 + x, stand + y, rx, ry, '#2c6b35'); oval(958 + x, stand + y - 2, rx / 2, ry / 2, '#57a04a'); }
+  box(978, stand + 34, 4, 12, '#6b4a2f');
+  polygon([{ x: 968, y: stand + 44 }, { x: 992, y: stand + 44 }, { x: 988, y: stand + 58 }, { x: 972, y: stand + 58 }], '#d99a4e');
+  texture.add('ficus', 0, 960, stand, 40, 60);
+  // A low cabinet with plates standing on it and two glazed doors.
+  box(1012, stand + 18, 36, 28, '#7a4f33'); box(1010, stand + 16, 40, 4, '#a9754c');
+  for (const x of [1019, 1030, 1041]) { oval(x, stand + 10, 5, 6, '#f4f6f4'); oval(x, stand + 10, 2, 3, '#6f8fb5'); }
+  for (const x of [1015, 1032]) { box(x, stand + 23, 13, 18, '#d8e6dc'); box(x + 2, stand + 29, 9, 2, '#7a4f33'); }
+  box(1013, stand + 46, 4, 3, '#23272e'); box(1043, stand + 46, 4, 3, '#23272e');
+  texture.add('sideboard', 0, 1008, stand, 44, 50);
+  // A string of little lamps along the top of the wall, sagging between its hooks.
+  const strand = (t: number) => ({ x: 1070 + t * 160, y: stand + 4 + t * 80 + Math.abs(Math.sin(t * Math.PI * 4)) * 7 });
+  ctx.strokeStyle = '#4a3c2c'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 64; i++) { const { x, y } = strand(i / 64); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+  ctx.stroke();
+  for (let i = 0; i < 16; i++) {
+    const { x, y } = strand((i + 0.5) / 16);
+    oval(x, y + 3, 5, 5, 'rgba(255, 223, 113, 0.45)'); oval(x, y + 3, 2.5, 3, ['#ffdf71', '#ff9c5b', '#fff6d0'][i % 3]!);
+  }
+  texture.add('garland', 0, 1066, stand, 168, 100);
+  // Frames on the wall, their top and bottom running down to the right as the wall does.
+  const framed = (left: number, top: number, w: number, h: number, rim: string, inside: string) => {
+    polygon([{ x: left, y: top }, { x: left + w, y: top + w / 2 }, { x: left + w, y: top + w / 2 + h }, { x: left, y: top + h }], rim);
+    polygon([{ x: left + 3, y: top + 4 }, { x: left + w - 3, y: top + w / 2 + 1 }, { x: left + w - 3, y: top + w / 2 + h - 4 }, { x: left + 3, y: top + h - 1 }], inside);
+  };
+  framed(1252, stand + 2, 30, 24, '#c9962f', '#4c6f8c');
+  for (const [x, y] of [[1261, 16], [1270, 19], [1266, 25]] as const) { circle(x, stand + y, 4.5, '#ffcf2e'); circle(x, stand + y, 1.8, '#6b3f16'); }
+  texture.add('painting', 0, 1250, stand, 34, 44);
+  for (const [x, y] of [[1296, 2], [1314, 15]] as const) {
+    framed(x, stand + y, 15, 19, '#5a3f2c', '#f0e4c8');
+    circle(x + 7, stand + y + 9, 3, '#8a6a52'); box(x + 4, stand + y + 12, 7, 5, '#8a6a52');
+  }
+  texture.add('family-photos', 0, 1294, stand, 40, 46);
   texture.refresh();
 }

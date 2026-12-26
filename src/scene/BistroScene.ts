@@ -5,6 +5,7 @@ import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS } from '../content/layout';
+import { decorSpots, floorColours, wallColours } from '../content/decor';
 import { wholeRoom } from '../core/room';
 import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project } from './iso';
@@ -12,7 +13,7 @@ import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, type Framing } from './camera';
 import { runMinutes } from '../platform/perfRun';
-import { atlasKey, createGrayboxAtlas, view } from './grayboxAtlas';
+import { atlasKey, createGrayboxAtlas, paintRooms, view } from './grayboxAtlas';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
@@ -20,8 +21,11 @@ type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser
 /** The picture of each operation being worked on; assembling shows its dish instead. */
 const workFrames: Record<string, string> = { wash: 'work-wash', clear: 'work-clear' };
 
-/** Where the decorations stand, along the back wall of the dining room, clear of its stations and routes. */
-const decorSpots = [{ id: 'plant', x: 6.2, y: 0.35 }, { id: 'lamp', x: 9, y: 0.35 }, { id: 'record-player', x: 11.2, y: 0.35 }];
+/** How far in front of the back wall a decoration on the floor stands. */
+const DECOR_ROW = 0.35;
+
+const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
+  [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;
 
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
@@ -68,13 +72,21 @@ export class BistroScene extends Phaser.Scene {
   /** Hangs on the station that broke today (T36). */
   private brokenSign!: Phaser.GameObjects.Text;
   private roomKey = '';
+  /** The colours the rooms were last painted in. */
+  private paintKey = '';
+  /** The bistro's name over the door. */
+  private nameSign!: Phaser.GameObjects.Text;
   private feet = new Map<string, { x: number; y: number }>();
 
   /** A paused session keeps the world still and rejects taps. */
   constructor(private readonly session: Session) { super('bistro'); }
 
   create() {
-    createGrayboxAtlas(this);
+    const colours = this.session.bistro();
+    createGrayboxAtlas(this, ...shadesOf(colours));
+    this.paintKey = `${colours.floor},${colours.wall}`;
+    // The new room image takes its frame in `syncRoom`, also when the scene restarts.
+    this.roomKey = '';
     this.framing = this.desiredFraming();
     this.cameraMotion = cameraTransition(this.cameraTarget());
     this.applyCamera();
@@ -119,6 +131,10 @@ export class BistroScene extends Phaser.Scene {
     this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.fullSign = this.add.text(bx - 3, by - 6, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
+    const door = this.targets.find(target => target.id === 'entrance')!.image;
+    // Reaches to the right, past the room's edge: to the left it would cover the first table.
+    this.nameSign = this.add.text(door.x, door.y - 80, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
+      .setOrigin(0.15, 1).setDepth(99996);
     this.patience = this.add.graphics().setDepth(99999);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
@@ -183,6 +199,11 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
+      window.__bistro.nameSign = () => this.nameSign.text;
+      window.__bistro.hallDecor = () => {
+        const [floor, wall] = this.paintKey.split(',') as [string, string];
+        return { floor, wall, pieces: Object.keys(decorSpots).filter(id => this.props.has(id)) };
+      };
       window.__bistro.brokenSign = () => this.brokenSign.visible ? this.brokenSign.text : null;
       window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
       // Screen points are right only once the current transform has been drawn.
@@ -193,7 +214,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -210,6 +231,18 @@ export class BistroScene extends Phaser.Scene {
       this.cameraSize = '';
     }
     this.worksSign.setVisible(this.session.building());
+  }
+  /** Repaints the rooms and renames the door after a night's choice. */
+  private syncStyle() {
+    const { name, ...colours } = this.session.bistro();
+    const paint = `${colours.floor},${colours.wall}`;
+    if (paint !== this.paintKey) {
+      this.paintKey = paint;
+      const texture = this.textures.get(atlasKey) as Phaser.Textures.CanvasTexture;
+      paintRooms(texture, ...shadesOf(colours));
+      texture.refresh();
+    }
+    if (this.nameSign.text !== name) this.nameSign.setText(name);
   }
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
@@ -412,11 +445,12 @@ export class BistroScene extends Phaser.Scene {
     }
     const owned = this.session.equipment();
     for (const { id, item } of startLayout.entries) if (item) this.station(id).setVisible(owned.includes(item));
-    for (const { id, x, y } of decorSpots) {
+    for (const [id, { x, lift }] of Object.entries(decorSpots)) {
       if (!owned.includes(id)) continue;
-      const foot = project({ x, y }, view);
-      // Above the floor and below everybody, so it never hides a hero or a guest.
-      wanted.set(id, { x: foot.x, y: foot.y - 24, frame: id, depth: 0.5 });
+      const foot = project({ x, y: lift ? 0 : DECOR_ROW }, view);
+      const height = this.textures.getFrame(atlasKey, id).height;
+      // Above the floor and below everybody, so it never hides a hero or a guest; the wall's behind the floor's.
+      wanted.set(id, { x: foot.x, y: lift ? foot.y - lift : foot.y - height / 2, frame: id, depth: lift ? 0.3 : 0.5 });
     }
     if (owned.includes('pro-knife')) {
       const board = this.station('cutting-board');
@@ -504,6 +538,7 @@ export class BistroScene extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     this.syncRoom();
+    this.syncStyle();
     this.updateCamera(delta);
     const board = this.session.board();
     const entrance = this.targets.find(target => target.id === 'entrance')!;

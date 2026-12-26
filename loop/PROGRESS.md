@@ -56,7 +56,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Make both heroes matter beside the cook (GDD §2 LOCK, §15 «перевірка R5»).
   - [x] [worker] (free) Prove a late game survives a kill at any moment (Q11, Q12, Q15).
   - [x] [worker] Bring the restaurant critic to a table (GDD §11).
-  - [ ] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9). A night tab «Декор»: the bistro's name (Ukrainian, up to 24 characters, reuse the `validLabName` rules), floor and wall colours from a few warm palettes, and decor on fixed slots in the hall, about eight pieces, half without a skill, bought and sold like items. Atmosphere keeps a ceiling per category, so pieces are a choice, and the tab shows base, sources and sum. The name shows on the title screen, over the door and in the day report. Done when: unit tests cover the ceiling, sale and save, and one browser test names, paints and furnishes the hall, reloads and sees it.
+  - [x] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9).
   - [ ] [worker] Add the three keystones of GDD §8 as joint nodes, of which a game may hold one: «Сімейні традиції» (Лев's quality higher, staff get none of it), «Кухня майбутнього» (stations faster, upkeep higher), «Місце для своїх» (more regular guests, fewer new ones). Each needs a deep branch, shows its gain and price before the second tap, closes the other two until respec, and changes real rules in src/core/, not only numbers on the map. Give «Місце для своїх» two more named regulars beside Марко. Done when: unit tests cover each effect, exclusivity and respec, `validate:content` reaches all three, and one browser test takes one and sees the others closed.
 - [ ] T35 Release candidate checks
   - [ ] [simple] (free) Bring README.md up to the release (Roadmap §9): what the game now holds, how to start, keep and restore a copy, iPhone without fullscreen, graphics and 30/60 settings, known limits (no sound, phones unchecked, WebGL provisional, hosting not chosen), the build's version, and a short changelog by release. Check every claim against src/ and docs/Phone_Checks.md. Done when: no line still speaks of R3 or eight dishes, and each listed command exists in package.json.
@@ -87,12 +87,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34 stays open: decor and keystones remain. Q25 is the owner's. The critic is done (`core/critic.ts`, GDD §11 «Критик»).
-- Schema 71. A state that owns J01 needs `mastery` with 8 servings of one dish, or its save does not load.
-- `late-restore.test.ts` kills the game through `simulate`'s `at` hook; a new kind of mid-play state belongs in its `kindsOf`.
+- T34 stays open: only the keystones remain. Q25 is the owner's.
+- Schema 72. Decor is in (`content/decor.ts`, `core/decor.ts`): a new decoration needs a category, atmosphere and a place in `decorSpots`.
+- Night tabs are full: ten fit one row at 667×320 only with the small-screen font in `main.css`.
 - Not run: the browser specs `lab` and `shiftLength`, whose fixture and wage were edited in an earlier turn.
-- `npm run test:sim` (≈6 min, out of `check`) splits into `-t "family|staffed"` and `-t "author"` in parallel; `validate:content` checks reachability.
-- The `first-dish` strip plays on the first name in the family book; a fixture that names a dish must mark it learned or close it.
-- The `late-shift` card names Остап in its text: change it if another cook is ever added. Only that card scrolls into view at night.
+- `late-restore.test.ts` kills the game through `simulate`'s `at` hook; a new kind of mid-play state belongs in its `kindsOf`.
+- `npm run test:sim` (≈6 min, out of `check`) splits into `-t "family|staffed"` and `-t "author"` in parallel.
+- The `first-dish` strip plays on the first name in the family book; the `late-shift` card names Остап and scrolls into view.
 - `tests/unit/simulation-long.test.ts` is near its 40 s limit and can time out on a loaded machine.
 - Browser suite (≈7 min): `npx playwright test --project=chromium --project=webkit --fully-parallel --workers=10`, then `*-timing` with `--no-deps --workers=1`; rerun failures with `--workers=4`.
