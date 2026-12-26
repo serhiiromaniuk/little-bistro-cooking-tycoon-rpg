@@ -105,3 +105,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T29 F06 substitutes: check the skill node, the swap line in a ticket and in the prep quote on both phones; inspected only at 667×320 in a desktop browser.
 
 - T29 D09 fittings: check the six station cards and their buttons on the building tab on both phones; inspected only in a desktop browser.
+
+- T29 D10 temporary repair: check the repair panel and countdown on both phones; desktop browser only.

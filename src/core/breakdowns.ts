@@ -3,7 +3,7 @@
 import { faults, type Fault, type FaultId } from '../content/breakdowns.ts';
 import { dayStream, DISTRICT_FROM_DAY, districtDays, MAJOR_CLEAR_DAYS } from './district.ts';
 import { drawInt } from './rng.ts';
-import { statPercent } from './modifications.ts';
+import { fixHolds, statPercent } from './modifications.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { stoveSlots, type GameState } from './state.ts';
 import type { StoveSlot } from '../content/layout.ts';
@@ -62,11 +62,15 @@ function faultOf({ seed, day, items }: Pick<GameState, 'seed' | 'day' | 'items'>
   return cached;
 }
 
-type Today = Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick'>;
+type Today = Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'tick' | 'patchTicks'>;
 
 /** What is broken now: the day's fault until it is repaired. */
 export function activeBreakdown(state: Today): Breakdown | null {
   return state.repairTick === null ? faultOf(state) : null;
+}
+
+export function patchActive(state: Today): boolean {
+  return fixHolds(state.patchTicks.at(-1) ?? null, state.tick);
 }
 
 /** The layout entry where a fault shows: the dishwasher stands at the sink. */
@@ -75,13 +79,13 @@ export const stationOf = (id: FaultId): string => id === 'dishwasher' ? 'sink' :
 /** Whether this thing cannot be used at all today. */
 export function isOut(state: Today, id: FaultId): boolean {
   const broken = activeBreakdown(state);
-  return broken?.mode === 'out' && broken.fault.id === id;
+  return !patchActive(state) && broken?.mode === 'out' && broken.fault.id === id;
 }
 
 /** Whether work at this station is slowed now. */
 export function isSlow(state: Today, targetId: string): boolean {
   const broken = activeBreakdown(state);
-  return broken?.mode === 'slow' && broken.fault.id === targetId;
+  return !patchActive(state) && broken?.mode === 'slow' && broken.fault.id === targetId;
 }
 
 /** The stoves that can be used. */
@@ -92,7 +96,7 @@ export function workingStoves(state: Today): StoveSlot[] {
 /** The tick until which this stove heats weakly: its repair, `Infinity` without one, 0 for a sound stove. */
 export function stoveSlowUntil(state: Today, slot: StoveSlot): number {
   const broken = faultOf(state);
-  return broken?.mode === 'slow' && broken.fault.id === slot ? state.repairTick ?? Infinity : 0;
+  return broken?.fault.id === slot ? state.repairTick ?? Infinity : 0;
 }
 
 /** What the player is told of a fault, with what still works. */

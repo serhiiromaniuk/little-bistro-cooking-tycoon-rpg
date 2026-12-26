@@ -1,3 +1,6 @@
+import { breakdownOf } from '../core/breakdowns.ts';
+import { temporaryFixOf } from '../core/modifications.ts';
+import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
 import { findStrip } from '../content/comics.ts';
 import { BREAKS_NEEDED, findSkill } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, factIds, startBook, type Book, type BookVisit } from '../core/book.ts';
@@ -37,7 +40,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 61;
+export const SCHEMA_VERSION = 62;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -561,7 +564,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, batches: Ba
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -627,6 +630,7 @@ function readState(value: unknown): GameState | null {
     shiftHours: 6,
     breakTick: null,
     repairTick: null,
+    patchTicks: [],
     breaks: 0,
     guests: [],
     orders: [],
@@ -789,7 +793,14 @@ function readState(value: unknown): GameState | null {
   // T36: a repair is today's, and its payment is in the ledger.
   const { repairTick } = value;
   if (repairTick !== null && !isInteger(repairTick, 0, state.tick)) return null;
-  if ((repairTick !== null) !== ledger.entries.some(({ kind }) => kind === 'repair')) return null;
+  const fullRepair = ledger.entries.filter(({ kind, entityId }) => kind === 'repair' && entityId === String(day));
+  if ((repairTick !== null) !== (fullRepair.length === 1)) return null;
+  if (!Array.isArray(value.patchTicks) || value.patchTicks.some((t, i, all) => !isInteger(t, 0, state.tick) || (i > 0 && t - all[i - 1] < 2 * TICKS_PER_GAME_HOUR) || (repairTick !== null && t > repairTick))) return null;
+  const patches = ledger.entries.filter(({ kind, entityId }) => kind === 'repair' && entityId.startsWith(`${day}:patch:`));
+  if (patches.length !== value.patchTicks.length || patches.some((entry, i) => entry.entityId !== `${day}:patch:${i + 1}`) || (patches.length && !state.skills.includes('D10'))) return null;
+  const fault = breakdownOf(state.seed, day, [...state.items, ...state.soldItems]);
+  if ((patches.length || fullRepair.length) && (!fault || patches.some(entry => entry.amountMinor !== temporaryFixOf(fault).costMinor) || fullRepair.some(entry => entry.amountMinor !== fault.repairMinor))) return null;
+  state.patchTicks = [...value.patchTicks];
   state.repairTick = repairTick;
   if (value.loan !== null) {
     const loan = readLoan(value.loan, day);
@@ -857,7 +868,8 @@ function readLedger(value: unknown, day: number, cashMinor: number, unpaid: stri
     const kind = item.kind as LedgerKind;
     if (isOnce(kind) && entries.some(e => e.kind === kind && e.entityId === item.entityId)) return null;
     // The upkeep and a repair are filed under their day, which is what keeps them from being taken twice.
-    if ((kind === 'upkeep' || kind === 'repair') && item.entityId !== String(day)) return null;
+    if (kind === 'upkeep' && item.entityId !== String(day)) return null;
+    if (kind === 'repair' && item.entityId !== String(day) && !new RegExp(`^${day}:patch:[1-9][0-9]*$`).test(item.entityId)) return null;
     // A wage is filed under its worker, who may have been dismissed since.
     if (kind === 'wages' && !(item.amountMinor <= (findWorker(item.entityId)?.wageMinor ?? -1))) return null;
     if (kind === 'sale' && unpaid.includes(item.entityId)) return null;

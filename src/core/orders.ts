@@ -180,7 +180,7 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   // Nothing to say about what is not in the room: the walk there is refused as unknown.
   if (!isInstalled(state, targetId)) return null;
   // A cook's stove is his, whether he is on the way to it or watching his pan.
-  if (isStove(targetId) && isOut(state, targetId)) return 'broken';
+  if (isStove(targetId) && isOut(state, targetId) && !state.stations[targetId]) return 'broken';
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';

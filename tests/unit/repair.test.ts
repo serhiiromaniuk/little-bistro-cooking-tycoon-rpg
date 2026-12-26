@@ -5,6 +5,7 @@ import { createSession } from '../../src/app/session';
 import { faults, type FaultId } from '../../src/content/breakdowns';
 import { breakdownOf, SLOW_PERCENT, workingStoves, type Breakdown } from '../../src/core/breakdowns';
 import { step } from '../../src/core/clock';
+import { burnerOf, heatingTicksOf } from '../../src/core/heat';
 import { dispatch } from '../../src/core/commands';
 import { eveningReport } from '../../src/core/day';
 import { createPauseController } from '../../src/core/pause';
@@ -287,5 +288,82 @@ describe('the session at a breakdown', () => {
   it('marks a broken dishwasher at the sink', () => {
     const { state } = broken('dishwasher', 'out', ['dishwasher']);
     expect(createSession(() => {}, { state }).broken()).toEqual({ targetId: 'sink', out: true });
+  });
+});
+
+describe('D10 temporary repair', () => {
+  it('expires, can be paid again, survives reload, and reconciles with a full repair', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    game.state.skills = ['D09', 'D10'];
+    const initial = game.state.cashMinor;
+    const price = Math.round(game.fault.repairMinor / 4 / 1000) * 1000;
+    expect(send(game, { type: 'PATCH' })).toMatchObject({ accepted: true, events: [{ type: 'PATCHED', costMinor: price }] });
+    expect(workingStoves(game.state)).toContain('stove');
+    expect(send(game, { type: 'PATCH' })).toMatchObject({ accepted: false, reason: 'already-fixed' });
+    game.state.tick = 2399;
+    expect(workingStoves(reload(game.state))).toContain('stove');
+    game.state.tick = 2400;
+    expect(workingStoves(game.state)).not.toContain('stove');
+    expect(send(game, { type: 'PATCH' }).accepted).toBe(true);
+    expect(reload(game.state).patchTicks).toEqual([0, 2400]);
+    expect(send(game, { type: 'REPAIR' }).accepted).toBe(true);
+    expect(reload(game.state).repairTick).toBe(2400);
+    expect(game.state.cashMinor).toBe(initial - 2 * price - game.fault.repairMinor);
+    expect(eveningReport(game.state).repairMinor).toBe(2 * price + game.fault.repairMinor);
+    const forged = structuredClone(game.state);
+    forged.patchTicks.pop();
+    expect(readSnapshot(createSnapshot(forged, 1)).ok).toBe(false);
+  });
+
+  it('preserves heat across an expired patch, another payment, and a full repair', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    game.state.skills = ['D09', 'D10'];
+    expect(send(game, { type: 'PATCH' }).accepted).toBe(true);
+    game.state.tick = 2350;
+    const pan = { food: newFood(EGGS, 0), startTick: game.state.tick };
+    game.state.tick = 2450;
+    expect(heatingTicksOf(pan, burnerOf(game.state, 'stove'))).toBe(155);
+    expect(send(game, { type: 'PATCH' }).accepted).toBe(true);
+    expect(heatingTicksOf(pan, burnerOf(reload(game.state), 'stove'))).toBe(137);
+    expect(send(game, { type: 'REPAIR' }).accepted).toBe(true);
+    expect(heatingTicksOf(pan, burnerOf(reload(game.state), 'stove'))).toBe(137);
+  });
+
+  it('lets a pan finish slowly after a burner goes out, without accepting a replacement', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    game.state.skills = ['D09', 'D10'];
+    send(game, { type: 'PATCH' });
+    game.state.tick = 2380;
+    const start = fry(game);
+    run(game, 30);
+    expect(walk(game, 'stove')).toMatchObject({ accepted: false, reason: 'not-ready' });
+    const reloaded = { ...game, state: reload(game.state) };
+    for (const current of [game, reloaded]) {
+      const weakTicks = 2400 - start;
+      const expected = weakTicks + Math.ceil((HEATING - weakTicks) * SLOW_PERCENT / 100);
+      expect(readyAfter(current, start)).toBe(expected);
+      until(current, () => !current.state.stations.stove);
+      lev(current.state).carrying = newFood(EGGS, 0);
+      expect(walk(current, 'stove')).toMatchObject({ accepted: false, reason: 'broken' });
+    }
+  });
+
+  it('keeps a staff pan cooking through expiry and restores its heat after reload', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    const cook = withWorker(game, 'cook-1');
+    game.state.skills.push('F07', 'F09', 'D09', 'D10');
+    game.state.wroteOff = true;
+    send(game, { type: 'PATCH' });
+    game.state.tick = 2370;
+    cook.carrying = { ...newFood(EGGS, 0), byStaff: true };
+    until(game, () => !!game.state.stations.stove);
+    const start = game.state.stations.stove!.startTick;
+    run(game, 40);
+    const reloaded = { ...game, state: reload(game.state) };
+    for (const current of [game, reloaded]) {
+      until(current, () => !current.state.stations.stove);
+      expect(current.state.tick - start).toBe((2400 - start) + Math.ceil((HEATING - (2400 - start)) * 1.5));
+      expect(current.state.staff[0]!.carrying?.byStaff).toBe(true);
+    }
   });
 });

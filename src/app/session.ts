@@ -19,7 +19,8 @@ import { orderTickets } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
-import { activeBreakdown, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
+import { temporaryFixOf } from '../core/modifications';
+import { activeBreakdown, patchActive, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
 import { TICKS_PER_CELL } from '../core/movement';
 import type { SupplierId } from '../content/suppliers';
@@ -94,7 +95,7 @@ export interface CookState {
   busy: boolean;
 }
 /** Today's breakdown while it can be repaired. */
-export interface RepairOffer { headline: string; stillWorks: string; costMinor: number; affordable: boolean }
+export interface RepairOffer { headline: string; stillWorks: string; costMinor: number; affordable: boolean; patch?: { costMinor: number; affordable: boolean; left: number } }
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -275,7 +276,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedCook = cookSnapshot();
   const repairSnapshot = () => {
     const broken = isTimedPhase(state.phase) ? activeBreakdown(state) : null;
-    return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor } satisfies RepairOffer : null);
+    const fix = broken && state.skills.includes('D10') ? temporaryFixOf(broken) : null;
+    const left = fix ? Math.max(0, Math.ceil(((state.patchTicks.at(-1) ?? -fix.holdTicks) + fix.holdTicks - state.tick) / TICKS_PER_GAME_MINUTE)) : 0;
+    return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
   };
   let announcedRepair = repairSnapshot();
   /** Whether Лев had already run out, so that it is said once. */
@@ -308,7 +311,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
   };
   const news: Record<string, string> = {
-    BREAK_STARTED: 'Лев п’є чай: плита гріє далі', REPAIRED: 'Полагоджено', ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
+    BREAK_STARTED: 'Лев п’є чай: плита гріє далі', PATCHED: 'Тимчасово полагоджено', REPAIRED: 'Полагоджено', ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
   };
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
@@ -362,14 +365,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET' || event.type === 'BREAK_STARTED'
-    || event.type === 'REPAIRED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
+    || event.type === 'REPAIRED' || event.type === 'PATCHED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.
     if (cashMinor > shownCash) setMessage([`Оплачено · +${(cashMinor - shownCash) / 100} ₴`, news].filter(Boolean).join(' · '));
     shownCash = cashMinor;
   };
-  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED', 'REPAIRED']);
+  const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED', 'REPAIRED', 'PATCHED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
   const commitMoney = (events: readonly (DomainEvent | StepEvent)[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
@@ -723,10 +726,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     cookSnapshot,
     repairSnapshot,
     repair: () => send({ type: 'REPAIR' }),
+    patch: () => send({ type: 'PATCH' }),
     /** Where today's fault stands, to mark in the scene; null when nothing is broken. */
     broken: () => {
       const broken = activeBreakdown(state);
-      return broken && { targetId: stationOf(broken.fault.id), out: broken.mode === 'out' };
+      return broken && !patchActive(state) ? { targetId: stationOf(broken.fault.id), out: broken.mode === 'out' } : null;
     },
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),

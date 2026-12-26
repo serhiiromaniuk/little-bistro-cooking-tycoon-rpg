@@ -99,7 +99,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const cookState = JSON.parse(useSyncExternalStore(session.subscribe, session.cookSnapshot)) as CookState | null;
   const reputation = useSyncExternalStore(session.subscribe, session.reputation);
   const repairOffer = JSON.parse(useSyncExternalStore(session.subscribe, session.repairSnapshot)) as RepairOffer | null;
-  const repair = repairOffer && { offer: repairOffer, pay: session.repair };
+  const repair = repairOffer && { offer: repairOffer, pay: session.repair, patch: session.patch };
   const offer = JSON.parse(useSyncExternalStore(session.subscribe, session.prepSnapshot)) as PrepOffer | null;
   const prep = offer && { offer, choose: session.choosePrep, change: session.changePrep, confirm: session.confirmPrep, close: session.closePrep };
   const night = JSON.parse(useSyncExternalStore(session.subscribe, session.nightSnapshot)) as NightData;

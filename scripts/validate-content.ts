@@ -265,7 +265,7 @@ export function validateSkills(list: readonly Skill[]): string[] {
 }
 
 /** What ships: these nodes and 13 items, and no recipe or ingredient left hanging. */
-export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D11', 'D12'];
+export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12'];
 export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'lamp', 'record-player', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {

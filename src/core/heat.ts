@@ -1,8 +1,10 @@
 // The stove (TR §3.3, T12). A pan is plain saved data: what is in it and when it went on. Its stage
 // is derived from ticks, so pauses and restores need nothing of their own. Heating reserves nothing.
 // Any recipe's `heat` step happens here (T14).
-import { SLOW_PERCENT, stoveSlowUntil } from './breakdowns.ts';
+import { isOut, SLOW_PERCENT, stoveSlowUntil } from './breakdowns.ts';
 import { heatTimes, type Fitted } from './modifications.ts';
+import { temporaryFix } from '../content/modifications.ts';
+import { TICKS_PER_GAME_HOUR } from './shift.ts';
 import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
 import { beginFood, firstWanted, nextStep, startRejection, type StartRejection } from './recipes.ts';
@@ -37,25 +39,38 @@ export interface Burner {
   fitted: Fitted;
   /** The tick until which it heats weakly, from `stoveSlowUntil`. */
   slowUntil: number;
+  patches?: readonly number[];
 }
 
 const PLAIN: Burner = { slot: 'stove', fitted: {}, slowUntil: 0 };
 
-export function burnerOf(state: Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'fitted'>, slot: StoveSlot): Burner {
-  return { slot, fitted: state.fitted, slowUntil: stoveSlowUntil(state, slot) };
+export function burnerOf(state: Pick<GameState, 'seed' | 'day' | 'items' | 'repairTick' | 'fitted' | 'tick' | 'patchTicks'>, slot: StoveSlot): Burner {
+  return { slot, fitted: state.fitted, slowUntil: stoveSlowUntil(state, slot), patches: state.patchTicks };
 }
 
 /**
  * Ticks from going on to ready. Until `slowUntil` a weak stove gives only part of the heat, so what
  * a pan had before its repair is kept.
  */
-export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUntil }: Burner = PLAIN): number {
+export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUntil, patches = [] }: Burner = PLAIN): number {
   const dish = findDish(food.dishId)!;
   const { heatingTicks } = heatTimes(dish, fitted, slot);
-  const weak = slowUntil - startTick;
-  if (weak <= 0) return heatingTicks;
   const allWeak = heatTimes(dish, fitted, slot, SLOW_PERCENT - 100).heatingTicks;
-  return weak >= allWeak ? allWeak : weak + heatingTicks - Math.floor(weak * heatingTicks / allWeak);
+  // Accumulate exact integer heat units across weak and paid intervals, stopping as soon as ready.
+  let at = startTick, remaining = heatingTicks * allWeak;
+  const segments = [...patches.flatMap(t => [t, t + temporaryFix.holdHours * TICKS_PER_GAME_HOUR]), slowUntil]
+    .filter(t => t > startTick && t < slowUntil).sort((a, b) => a - b);
+  if (slowUntil > startTick && Number.isFinite(slowUntil)) segments.push(slowUntil);
+  segments.push(Infinity);
+  for (const end of segments) {
+    const patched = patches.some(t => at >= t && at < t + temporaryFix.holdHours * TICKS_PER_GAME_HOUR);
+    const rate = at >= slowUntil || patched ? allWeak : heatingTicks;
+    const duration = Math.ceil(remaining / rate);
+    if (duration <= end - at) return at - startTick + duration;
+    remaining -= (end - at) * rate;
+    at = end;
+  }
+  throw new Error('Unreachable heat interval');
 }
 
 /** The stage of a pan at a tick, on its burner from `burnerOf`. */
@@ -90,7 +105,7 @@ export function stoveRejection(state: GameState, cook: CharacterState, slot: Sto
   const { stage } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));
   if (stage === 'heating') return 'not-ready';
   // Food that goes on next changes places with the dish that comes off.
-  return stage !== 'burnt' && cook.carrying && !holdsRaw(cook) ? 'hands-full' : null;
+  return stage !== 'burnt' && cook.carrying && (!holdsRaw(cook) || isOut(state, slot)) ? 'hands-full' : null;
 }
 
 /**
@@ -122,7 +137,7 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
   const raw = cook.carrying;
   cook.carrying = { ...food, stepsDone: food.stepsDone + 1, doneness };
   const taken: HeatEvent = { type: 'DISH_TAKEN', characterId, dishId, doneness };
-  if (!raw) return [taken];
+  if (!raw || isOut(state, slot)) return [taken];
   state.stations[slot] = { food: raw, startTick: state.tick };
   return [taken, { type: 'DISH_LOADED', characterId, dishId: raw.dishId }];
 }

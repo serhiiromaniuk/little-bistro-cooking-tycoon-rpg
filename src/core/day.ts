@@ -365,6 +365,7 @@ export function startNextDay(state: GameState): boolean {
   state.earlyCloseTicks = null;
   state.breakTick = null;
   state.repairTick = null;
+  state.patchTicks = [];
   for (const hero of Object.values(state.growth)) hero.today = 0;
   state.batches = state.batches.filter(batch => batch.count > 0);
   // What arrives this morning is in the stock before the dates are looked at.
