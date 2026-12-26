@@ -50,6 +50,7 @@ export const skills: readonly Skill[] = [
   { id: 'D12', owner: 'hero-2', name: 'Передай далі', text: 'Уночі в «Персоналі» можна змінювати порядок справ кожного працівника.', effect: 'staff-priority', prerequisites: ['D11'], costSp: 1, position: { x: 2, y: 6 } },
   { id: 'J01', owner: 'joint', name: 'Сімейна кулінарна книга', text: 'Лев пробує заміни у відомих стравах, а Міра дає назви вдалим знахідкам у нічній лабораторії.', effect: 'family-lab', prerequisites: ['F06', 'D02'], costSp: 1, position: { x: 4, y: 3 }, unlock: 'stable-dish', large: true },
   { id: 'J02', owner: 'joint', name: 'Сімейна справа', text: 'Уночі в «Персоналі» можна обрати сімейну страву: кухар та офіціантка беруться за неї першою, коли можуть.', effect: 'family-dish', prerequisites: ['F10', 'D12'], costSp: 1, position: { x: 4, y: 4 }, large: true },
+  { id: 'J03', owner: 'joint', name: 'Сімейні традиції', text: 'Страви Лева отримують +8 до якості; кухарі не отримують цього бонусу.', effect: 'family-traditions', prerequisites: ['F04', 'D08'], costSp: 1, position: { x: 5, y: 2 }, large: true },
   { id: 'D11', owner: 'hero-2', name: 'Я не можу розірватися', text: 'Поки Міра зайнята, їй можна поставити в чергу ще одну справу в залі — прибрати стіл або оновити дошку. Вона візьметься за неї, щойно скінчить поточну. А вночі в «Персоналі» можна найняти прибиральника й мийника.', effect: 'queue', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 5 }, large: true },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);

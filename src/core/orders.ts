@@ -298,7 +298,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   // The bonus is what Лев knew before this serving. A cook's food has none and teaches Лев nothing.
   const byStaff = !!actor.carrying.byStaff;
   const servings = state.mastery[order.dishId] ?? 0;
-  const quality = qualityOf(actor.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus);
+  const quality = qualityOf(actor.carrying, state.tick, byStaff ? 0 : masteryOf(servings).bonus + (state.skills.includes('J03') ? 8 : 0));
   if (!byStaff) state.mastery[order.dishId] = servings + 1;
   guest.quality = quality;
   guest.ware = wareOf(order.dishId);
