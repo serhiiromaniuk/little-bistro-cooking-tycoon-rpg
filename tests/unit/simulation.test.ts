@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allStaffRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate } from './simulation';
+import { allStaffRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate, staffedRun } from './simulation';
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -86,6 +86,32 @@ describe('long-running player simulations', () => {
     expect(row.assistantPrepped).toBeGreaterThan(0);
     expect(state.history).toHaveLength(30);
   }, 30_000);
+
+  it.each([1, 2])('pays for a fifteen-hour day with a trained cook and a larger hall, seed %i', (seed) => {
+    const { row, state, log, longDays } = simulate(seed, 30, staffedRun);
+    console.table([row]);
+    expect(state.training.taught).toEqual(['salad']);
+    expect(state.built).toEqual(['larger-hall']);
+    expect(log.some(event => event.type === 'GUEST_SEATED' && Number(event.tableId.slice('table-'.length)) > 2)).toBe(true);
+    expect(state.shiftHours).toBe(15);
+    expect(state.staff).toMatchObject([{ id: 'helper-1', works: true }, { id: 'cook-1', works: true }]);
+    expect(longDays.length).toBeGreaterThanOrEqual(10);
+    // Both kitchens and the hall go on: Лев cooks until he stops, and the orders after that are paid.
+    for (const day of longDays) {
+      expect(day.levServed).toBeGreaterThan(0);
+      expect(day.cookServed).toBeGreaterThan(0);
+      expect(day.paidAfterStop).toBeGreaterThan(0);
+    }
+    expect(row.cleared).toBeGreaterThan(0);
+    expect(row.washed).toBeGreaterThan(0);
+    expect(row.wages).toBeGreaterThan(0);
+    // Results are after wages and upkeep.
+    expect(longDays.reduce((sum, day) => sum + day.resultMinor, 0)).toBeGreaterThan(0);
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
+    expect(state.book.orders.length).toBeGreaterThan(0);
+    expect(state.history).toHaveLength(30);
+  }, 60_000);
 
   it('recovers from a short till with the loan and pays it back', () => {
     const { row, state } = simulate(3, 30, familyRun, { splurgeNights: [1, 2] });
