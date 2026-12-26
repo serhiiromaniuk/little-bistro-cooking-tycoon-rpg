@@ -17,7 +17,7 @@ import { knownDishes } from '../../src/core/items';
 import { labQuote } from '../../src/core/lab';
 import { hasHappened } from '../../src/core/skills';
 import { createPauseController } from '../../src/core/pause';
-import { isSpent, serviceTicks, shiftAllowed, TICKS_PER_GAME_HOUR, type ShiftHours } from '../../src/core/shift';
+import { BREAK_ID, budgetLeftTicks, isSpent, serviceTicks, shiftAllowed, TICKS_PER_GAME_HOUR, type ShiftHours } from '../../src/core/shift';
 import { cookDishes, lessonRejection } from '../../src/core/staff';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { EMERGENCY_PORTIONS, PREP_PLACES, preparedPortions, unitPrice, type Batch } from '../../src/core/stock';
@@ -41,6 +41,10 @@ export interface Strategy {
   allStaff?: boolean;
   /** Dishes the cook is taught as Лев masters them. Once he covers them all, the menu is what he knows. */
   teach?: readonly string[];
+  /** Лев takes his break (F11) when his budget has under an hour left and his hands are free. */
+  breaks?: boolean;
+  /** The laboratory waits for this day, and then takes two swaps a night. */
+  labFromDay?: number;
   /** Chosen at night as soon as the shift is allowed. */
   shiftHours?: ShiftHours;
   /** Builds it as soon as the till keeps the reserve on top of the price, before more equipment. */
@@ -122,8 +126,14 @@ interface Expected { earned: number; spent: number; gifts: number }
  * `restoreDay`: on that day, while a family dish is on order, the game goes on from its own save,
  * as after a reload.
  */
-export function simulate(seed: number, days: number, strategy: Strategy, options: { interval?: number; splurgeNights?: readonly number[]; restoreDay?: number } = {}) {
-  const { interval = 5, splurgeNights = [], restoreDay } = options;
+export function simulate(seed: number, days: number, strategy: Strategy, options: {
+  interval?: number;
+  splurgeNights?: readonly number[];
+  restoreDay?: number;
+  /** Called after every tick and command, where the game may be killed: a returned state goes on in its stead. */
+  at?: (state: GameState) => GameState | void;
+} = {}) {
+  const { interval = 5, splurgeNights = [], restoreDay, at } = options;
   let state = createGameState(seed);
   const pause = createPauseController();
   const log: DomainEvent[] = [];
@@ -285,6 +295,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const outcome = dispatch(state, pause, command);
     record(outcome.events);
     if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
+    state = at?.(state) ?? state;
   };
 
   const prepValue = (prep: GameState['preps'][number]) => prep.costsMinor.reduce((sum, cost) => sum + cost, 0);
@@ -334,6 +345,12 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   /** One decision: the prep, or else the most urgent move the hints know of. */
   const decide = () => {
     if (prep()) return;
+    const lev = state.characters[0]!;
+    if (strategy.breaks && state.phase === 'service' && state.skills.includes(BREAK_ID) && state.breakTick === null
+      && budgetLeftTicks(state) < TICKS_PER_GAME_HOUR && !lev.task && !lev.walk?.targetId) {
+      send({ type: 'TAKE_BREAK' });
+      return;
+    }
     // «Відкрити» would not wait for a prep on the board.
     if (state.phase === 'morning' && state.characters[0]!.task?.portions) return;
     // Forget the lessons in a read-only view, so the story stays as the game left it.
@@ -364,7 +381,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
    */
   const tryFamilyDishes = () => {
     const names = strategy.familyNames;
-    if (!names || !state.skills.includes('J01')) return;
+    if (!names || !state.skills.includes('J01') || state.day < (strategy.labFromDay ?? 1)) return;
+    let left = strategy.labFromDay ? 2 : Infinity;
     const ordersOf = (dishId: string) => Object.values(state.book.totals).reduce((sum, type) => sum + (type.dishes[dishId] ?? 0), 0);
     const known = knownDishes(state);
     const untried = variants.filter(variant => !tried.has(variant.id) && known.some(dish => dish.id === variant.base))
@@ -373,6 +391,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       const recipe = findDish(variant.base)!.ingredients.map(id => id === variant.removes ? variant.adds : id);
       const missing = ingredients.filter(({ id }) => recipe.includes(id) && !unitsOf(id));
       if (missing.reduce((sum, { unitCostMinor }) => sum + unitCostMinor, 0) > state.cashMinor) continue;
+      if (!left--) return;
       if (missing.length) buy(missing.map(({ id }) => ({ ingredientId: id, count: 1 })));
       const before = { units: ingredients.map(({ id }) => unitsOf(id)), worthMinor: stockValue(), quote: labQuote(state, variant.id) };
       send({ type: 'TRY_VARIANT', variantId: variant.id, sequence: state.lab.sequence });
@@ -492,6 +511,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (prepIds) totals.assistantPrepped += state.preps.filter(prep => !prepIds.has(prep.id)).length;
       // The evening's own entries are reckoned below, after what was paid on its last tick.
       record(events);
+      state = at?.(state) ?? state;
       if (day === restoreDay && !restoredAt && state.orders.some(order => findDish(order.dishId)!.base)) {
         const saved = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))));
         if (!saved.ok) fail(`The save does not load (${saved.reason})`);

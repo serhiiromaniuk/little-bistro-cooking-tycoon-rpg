@@ -54,7 +54,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [ ] T34 Content expansion, family lab, 15h shifts
   - [x] [worker] Make both heroes matter beside the cook (GDD §2 LOCK, §15 «перевірка R5»).
-  - [ ] [worker] (free) Prove a late game survives a kill at any moment (Q11, Q12, Q15). In a new tests/unit/late-restore.test.ts take a staffed 15-hour run and an author's run with tests/unit/simulation.ts, and on several late days save and restore at seeded ticks: mid-walk, on the stove, with a payment due, on a break, during closing, in the lab. Play the restored copy and the untouched one with the same commands. Done when: both end the day with equal state, money and XP; fix any difference found in src/. Keep the file under 30 s.
+  - [x] [worker] (free) Prove a late game survives a kill at any moment (Q11, Q12, Q15).
   - [ ] [worker] Bring the restaurant critic to a table (GDD §11). The `critic` news now only adds gourmets: on that day one named critic also comes, drawn from a day stream like `regularVisit`, high budget, orders from the menu's best mastered dish, judges mostly quality. The review weighs like several ordinary ones, and the evening shows it as a short printed column with what pleased and what did not; a good one brings more gourmets for three days, a bad one costs no more than an ordinary bad day. An explanation card says so once. Done when: unit tests cover arrival, weight, the three days and a restored save, and one browser test reads the column in the evening.
   - [ ] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9). A night tab «Декор»: the bistro's name (Ukrainian, up to 24 characters, reuse the `validLabName` rules), floor and wall colours from a few warm palettes, and decor on fixed slots in the hall, about eight pieces, half without a skill, bought and sold like items. Atmosphere keeps a ceiling per category, so pieces are a choice, and the tab shows base, sources and sum. The name shows on the title screen, over the door and in the day report. Done when: unit tests cover the ceiling, sale and save, and one browser test names, paints and furnishes the hall, reloads and sees it.
   - [ ] [worker] Add the three keystones of GDD §8 as joint nodes, of which a game may hold one: «Сімейні традиції» (Лев's quality higher, staff get none of it), «Кухня майбутнього» (stations faster, upkeep higher), «Місце для своїх» (more regular guests, fewer new ones). Each needs a deep branch, shows its gain and price before the second tap, closes the other two until respec, and changes real rules in src/core/, not only numbers on the map. Give «Місце для своїх» two more named regulars beside Марко. Done when: unit tests cover each effect, exclusivity and respec, `validate:content` reaches all three, and one browser test takes one and sees the others closed.
@@ -87,10 +87,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34 stays open: the late-restore proof, the critic, decor and keystones remain. Q25 is the owner's.
-- Остап yields only to a free Лев, or to the order Лев walks to an empty stove for; other walks claim nothing.
+- T34 stays open: the critic, decor and keystones remain. Q25 is the owner's. The late restore found no difference, so `src/` is unchanged.
+- `late-restore.test.ts` kills the game through `simulate`'s `at` hook; a new kind of mid-play state belongs in its `kindsOf`.
 - Schema 70. A state that owns J01 needs `mastery` with 8 servings of one dish, or its save does not load.
-- Not run: the browser specs `lab` and `shiftLength`, whose fixture and wage were edited here.
+- Not run: the browser specs `lab` and `shiftLength`, whose fixture and wage were edited in an earlier turn.
 - `npm run test:sim` (≈6 min, out of `check`) splits into `-t "family|staffed"` and `-t "author"` in parallel; `validate:content` checks reachability.
 - The `first-dish` strip plays on the first name in the family book; a fixture that names a dish must mark it learned or close it.
 - The `late-shift` card names Остап in its text: change it if another cook is ever added. Only that card scrolls into view at night.
