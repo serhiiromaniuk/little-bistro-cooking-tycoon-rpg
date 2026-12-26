@@ -43,62 +43,6 @@ for (const fps of [30, 60]) {
   });
 }
 
-test('a reload restores the saved tick and holds it until «Продовжити» is tapped', async ({ page }) => {
-  await page.goto('/?renderer=canvas');
-  await playMorning(page);
-  await expect.poll(() => tick(page)).toBeGreaterThan(25);
-  await expect.poll(async () => (await savedSlot(page))?.state.tick).toBeGreaterThanOrEqual(20);
-  await page.reload();
-
-  // Declining a new game leaves the save as it was, also across another reload.
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  const saved = (await savedSlot(page))!;
-  await button(page, 'Нова гра').tap();
-  await test.info().attach('confirm-new-game', { body: await page.screenshot(), contentType: 'image/png' });
-  await button(page, 'Скасувати').tap();
-  expect(await savedSlot(page)).toEqual(saved);
-  await page.reload();
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  expect(await savedSlot(page)).toEqual(saved);
-  await test.info().attach('saved-title', { body: await page.screenshot(), contentType: 'image/png' });
-
-  await button(page, 'Продовжити').tap();
-  await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
-  await expect(page.getByText(clock(saved.state.tick))).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
-  await page.waitForTimeout(700);
-  expect(await page.evaluate(() => window.__bistro!.session!())).toEqual({ tick: saved.state.tick, phase: 'morning', paused: true, reasons: ['restored'] });
-  expect(await savedSlot(page)).toEqual(saved);
-  await test.info().attach('restored', { body: await page.screenshot(), contentType: 'image/png' });
-
-  await button(page, 'Продовжити').tap();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect.poll(() => tick(page)).toBeGreaterThan(saved.state.tick);
-  expect(await tick(page)).toBeLessThan(saved.state.tick + 20);
-  expect(await page.evaluate(() => window.__bistro!.session!().reasons)).toEqual([]);
-});
-
-test('a timed benchmark run starts fresh and leaves the save alone', async ({ page }) => {
-  await page.goto('/?renderer=canvas');
-  await playMorning(page);
-  await expect.poll(() => tick(page)).toBeGreaterThan(3);
-  await button(page, 'Назад').tap();
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  const saved = await savedSlot(page);
-
-  await button(page, '10 хв').tap();
-  await expect(button(page, 'Нова гра')).toHaveCount(0);
-  await playMorning(page);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect.poll(() => tick(page)).toBeGreaterThan(25);
-  await button(page, 'Пауза').tap();
-  await button(page, 'Назад').tap();
-  // Back to a normal game: the earlier one is still offered, unchanged.
-  await button(page, 'Без запису').tap();
-  await expect(button(page, 'Продовжити')).toBeVisible();
-  expect(await savedSlot(page)).toEqual(saved);
-});
-
 test('opening early starts the service clock at nine', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await playMorning(page);

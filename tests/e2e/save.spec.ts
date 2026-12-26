@@ -54,7 +54,7 @@ test('the paused first frame places heroes by ID even when the save lists hero-2
   expect(positions).toEqual([{ x: 592, y: 297 }, { x: 368, y: 185 }]);
 });
 
-test('a reload between autosaves restores the last autosave without catch-up', async ({ page }) => {
+test('a reload between autosaves and a cancelled new game restore the last autosave without catch-up', async ({ page }) => {
   await newGame(page);
   const stopped = await betweenAutosaves(page, 'block-writes');
   const committed = stopped - (stopped % 20);
@@ -63,7 +63,31 @@ test('a reload between autosaves restores the last autosave without catch-up', a
   expect((await savedSlots(page)).primary!.state.tick).toBe(committed);
   // Time away from the game is not game time.
   await page.waitForTimeout(2500);
-  await continueFrom(page, committed);
+  // Declining a new game leaves the save as it was, also across another reload.
+  const saved = ((await savedSlots(page)).primary)!;
+  await button(page, 'Нова гра').tap();
+  await test.info().attach('confirm-new-game', { body: await page.screenshot(), contentType: 'image/png' });
+  await button(page, 'Скасувати').tap();
+  expect((await savedSlots(page)).primary).toEqual(saved);
+  await page.reload();
+  await expect(button(page, 'Продовжити')).toBeVisible();
+  expect((await savedSlots(page)).primary).toEqual(saved);
+  await test.info().attach('saved-title', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await button(page, 'Продовжити').tap();
+  await expect(pauseDialog(page)).toBeVisible();
+  await expect(page.getByText(new RegExp(`День 1 · 08:${30 + Math.floor(committed / 20)}`))).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.__bistro!.session!())).toEqual({ tick: saved.state.tick, phase: 'morning', paused: true, reasons: ['restored'] });
+  expect((await savedSlots(page)).primary).toEqual(saved);
+  await test.info().attach('restored', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await button(page, 'Продовжити').tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => tick(page)).toBeGreaterThan(saved.state.tick);
+  expect(await tick(page)).toBeLessThan(saved.state.tick + 20);
+  expect(await page.evaluate(() => window.__bistro!.session!().reasons)).toEqual([]);
 });
 
 test('a pause between autosaves is committed and a reload restores that tick', async ({ page }) => {

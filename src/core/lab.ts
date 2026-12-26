@@ -11,7 +11,7 @@ export interface LabResult { sequence: number; variantId: string; costMinor: num
 export interface LabBookEntry { variantId: string; name: string }
 export interface LabState { sequence: number; latest: LabResult | null; book: LabBookEntry[] }
 export type LabRejection = 'wrong-phase' | 'skill-locked' | 'unknown-variant' | 'no-stock' | 'stale-trial' | 'invalid-name' | 'already-saved';
-export type LabEvent = { type: 'LAB_TRIED' | 'LAB_NAMED' };
+export type LabEvent = { type: 'LAB_TRIED'; costMinor: number } | { type: 'LAB_NAMED' };
 
 /** A dish under the name this game's family book gives it; base dishes keep their own. */
 export function dishOf(book: readonly LabBookEntry[], id: string): Dish | undefined {
@@ -65,7 +65,7 @@ export function tryVariant(state: GameState, variantId: string, sequence: number
   post(state, 'waste', cost, `lab-${state.lab.sequence + 1}`);
   state.lab.sequence += 1;
   state.lab.latest = { sequence: state.lab.sequence, variantId, costMinor: cost };
-  return [{ type: 'LAB_TRIED' }];
+  return [{ type: 'LAB_TRIED', costMinor: cost }];
 }
 export function validLabName(name: string, book: readonly LabBookEntry[]): boolean {
   const trimmed = name.trim();

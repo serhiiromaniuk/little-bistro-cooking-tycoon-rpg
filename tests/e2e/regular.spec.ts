@@ -75,7 +75,8 @@ test('a regular is remembered from one day to the next and through a reload', as
   // The browser refuses fullscreen here, as an iPhone does.
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(4);
-  Object.assign(state, { day: 7, phase: 'night', skills: ['D01'] });
+  // Only tea and water from the opening stock still keep on Day 8. A substitution would lower his review.
+  Object.assign(state, { day: 7, phase: 'night', skills: ['D01'], menu: ['tea'] });
   state.story = { learned: [...strips, ...scenes, ...lessons].map(({ id }) => id), hints: false };
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
@@ -85,6 +86,8 @@ test('a regular is remembered from one day to the next and through a reload', as
   await tapTarget(page, (await regularOf(page))!.tableId!);
   await expect.poll(async () => (await saved(page)).orders.length).toBe(1);
   const usual = (await saved(page)).orders[0]!.dishId;
+  expect(usual).toBe('tea');
+  expect((await regularOf(page))!.substituted).toBe(false);
   await serveAndClose(page);
   await button(page, 'Книга').tap();
   const card = page.getByRole('region', { name: 'Сусід Марко' });

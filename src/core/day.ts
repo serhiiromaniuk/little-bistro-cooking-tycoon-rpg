@@ -14,6 +14,7 @@ import { trimOrders } from './book.ts';
 import { findWorker, type WorkerJob } from '../content/staff.ts';
 import { countWorkDay, openRooms } from './works.ts';
 import type { StaffEvent } from './staff.ts';
+import type { LabEvent } from './lab.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -44,8 +45,7 @@ export interface Tally {
   helped: Partial<Record<WorkerJob, number>>;
 }
 
-/** Burnt on the stove, thrown out of a hero's hands, unsold at closing, or past its date in the stock. */
-export const wasteCauses = ['burnt', 'thrown', 'unsold', 'expired'] as const;
+export const wasteCauses = ['burnt', 'thrown', 'unsold', 'expired', 'trial'] as const;
 export type WasteCause = typeof wasteCauses[number];
 
 /** What is kept of a day: its sums and tally, not the ledger entries. */
@@ -96,7 +96,7 @@ export function emptyTally(): Tally {
 
 export function countEvents(tally: Tally, events: readonly { type: string }[]): void {
   const waste = (cause: WasteCause, minor: number) => { if (minor) tally.wasted[cause] = (tally.wasted[cause] ?? 0) + minor; };
-  for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent | StaffEvent)[]) {
+  for (const event of events as readonly (GuestEvent | OrderEvent | HeatEvent | BooksEvent | StaffEvent | LabEvent)[]) {
     if (event.type === 'GUEST_ARRIVED') tally.arrived += 1;
     else if (event.type === 'ORDER_PAID') {
       tally.paid += 1;
@@ -111,6 +111,7 @@ export function countEvents(tally: Tally, events: readonly { type: string }[]): 
     else if (event.type === 'DISH_DISCARDED') waste('burnt', event.costMinor);
     else if (event.type === 'FOOD_DISCARDED') waste('thrown', event.costMinor);
     else if (event.type === 'BOOKS_CLOSED') waste('unsold', event.wasteMinor);
+    else if (event.type === 'LAB_TRIED') waste('trial', event.costMinor);
     else if (event.type === 'WORKER_DONE') tally.helped[event.operationId] = (tally.helped[event.operationId] ?? 0) + event.count;
   }
 }

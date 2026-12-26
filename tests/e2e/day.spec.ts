@@ -37,10 +37,26 @@ async function resumeSaved(page: Page) {
 // Drive the real frame driver, yielding at each critical phase commit. This avoids waiting for
 // ten real days while preserving the actual scene and its display list across every transition.
 async function finishDay(page: Page, day: number) {
-  for (const phase of ['service', 'closing', 'evening'] as const) {
+  const saved = async () => (await savedSlots(page)).primary!.state;
+  const advance = async () => {
     await page.evaluate(() => window.__bistro!.advanceFrames!(8000));
-    await expect.poll(async () => (await savedSlots(page)).primary?.state.phase, { timeout: 15000 }).toBe(phase);
+  };
+  await advance();
+  await expect.poll(async () => (await saved()).phase).toBe('service');
+  const opening = (await saved()).phaseStartTick;
+  await advance();
+  // An empty room goes straight to evening on the last service tick.
+  await expect.poll(async () => (await saved()).phase).toMatch(/^(closing|evening)$/);
+  const closed = await saved();
+  expect(closed.tick).toBe(opening + 7200);
+  if (closed.phase === 'closing') {
+    expect(closed.guests.length).toBeGreaterThan(0);
+    await advance();
   }
+  await expect.poll(async () => (await saved()).phase).toBe('evening');
+  const evening = await saved();
+  expect(evening.guests).toEqual([]);
+  expect(evening.ledger.entries.filter(entry => entry.kind === 'upkeep')).toHaveLength(1);
   await expect(page.getByRole('heading', { name: /Вечір/ })).toBeVisible();
   if (day === 7) await skipComic(page);
 }

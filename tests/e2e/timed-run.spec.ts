@@ -52,13 +52,25 @@ test('a short run started by taps ends with a report to export and copy', async 
   await expect(page.getByRole('button', { name: 'Стрес · 20' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('an interrupted run leaves the gap out and both save slots intact', async ({ page }) => {
+test('abandoned and interrupted runs leave both save slots intact and exclude the hidden gap', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await playMorning(page);
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(40);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick, { timeout: 15_000 }).toBeGreaterThanOrEqual(40);
   await page.getByRole('button', { name: 'Назад' }).tap();
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   const saved = await savedSlots(page);
+
+  await page.getByRole('button', { name: '10 хв', exact: true }).tap();
+  await expect(page.getByRole('button', { name: 'Нова гра', exact: true })).toHaveCount(0);
+  await playMorning(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(25);
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+  // Back to a normal game: the earlier one is still offered, unchanged.
+  await page.getByRole('button', { name: 'Без запису', exact: true }).tap();
+  await expect(page.getByRole('button', { name: 'Продовжити', exact: true })).toBeVisible();
+  expect(await savedSlots(page)).toEqual(saved);
 
   await page.goto('/?renderer=canvas&run=0.1');
   await playMorning(page);

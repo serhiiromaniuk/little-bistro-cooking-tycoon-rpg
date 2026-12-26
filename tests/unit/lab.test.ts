@@ -45,6 +45,11 @@ describe('family lab', () => {
     expect(dispatch(s, pause, { type: 'RESPEC_SKILL', skillId: 'J01' })).toMatchObject({ accepted: false, reason: 'respec-blocked' });
     const loaded = readSnapshot(createSnapshot(s, 1));
     expect(loaded.ok && loaded.snapshot.state.lab).toEqual(s.lab);
+    if (!loaded.ok) throw Error(loaded.reason);
+    const restored = loaded.snapshot.state;
+    expect(dispatch(restored, pause, { type: 'START_NEXT_DAY' }).accepted).toBe(true);
+    expect(restored.history.at(-1)).toMatchObject({ wasteMinor: 200, tally: { wasted: { trial: 200 } } });
+    expect(restored.tally.wasted.trial).toBeUndefined();
     const corrupted = createSnapshot(s, 1);
     corrupted.state.lab.book[0]!.name = 'Invalid';
     expect(readSnapshot(corrupted)).toMatchObject({ ok: false, reason: 'corrupt' });

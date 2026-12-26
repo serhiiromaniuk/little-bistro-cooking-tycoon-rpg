@@ -10,7 +10,7 @@ export const reasons: Record<LossReason, string> = {
   full: 'Немає місць', queue: 'Не дочекалися в черзі', service: 'Не дочекалися замовлення',
   food: 'Не дочекалися страви', refused: 'Замовлення відхилено', stockout: 'Немає продуктів', 'priced-out': 'Не вистачило на страву', informed: 'Пішли, прочитавши дошку чи табличку', closed: 'Бістро зачинилося',
 };
-const causes: Record<WasteCause, string> = { burnt: 'з них пригоріло', thrown: 'з них викинуто', unsold: 'з них не продано до закриття', expired: 'з них прострочено' };
+const causes: Record<WasteCause, string> = { burnt: 'з них пригоріло', thrown: 'з них викинуто', unsold: 'з них не продано до закриття', expired: 'з них прострочено', trial: 'з них на проби в лабораторії' };
 
 export function Wasted({ wasted }: { wasted: Partial<Record<WasteCause, number>> }) {
   return <>{wasteCauses.filter(cause => wasted[cause]).map(cause => <div key={cause} className="report-detail"><dt>{causes[cause]}</dt><dd>{money(wasted[cause]!)}</dd></div>)}</>;
