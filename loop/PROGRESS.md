@@ -63,7 +63,11 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [ ] T35 Release candidate checks
   - [x] [worker] (free) Show the night tab before the district news.
-  - [ ] [worker] (free) Take real waiting out of the slowest browser tests. In tests/e2e: skills.spec.ts:47 (1.7 min), shop.spec.ts:106, prep.spec.ts:55, service.spec.ts:15, recipes.spec.ts:50 (about a minute each) sit through walks and work at real speed, which is slow and fails on a busy machine. Move the clock with `advanceFrames` between real taps, as keystones.spec.ts does, and share one helper in fixtures.ts. Keep every tap and assertion, and the 90-second limit in game ticks. Done when: each takes under 25 s and all pass with `--repeat-each=3` in both engines.
+  - [x] [worker] (free) Take real waiting out of the prepared-portions browser test.
+  - [ ] [worker] (free) Take real waiting out of skills.spec.ts:56: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion and the 90-second game-tick limit, and pass three repetitions in each engine under 25 seconds each.
+  - [ ] [worker] (free) Take real waiting out of shop.spec.ts:106: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
+  - [ ] [worker] (free) Take real waiting out of service.spec.ts:15: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
+  - [ ] [worker] (free) Take real waiting out of recipes.spec.ts:50: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
   - [ ] [worker] Close the release candidate once the slices above are done. Run the whole `npm run test:sim` and fix what breaks. Bring README (status, what is in the game, limitations, versions), the GDD §15 numbers and the evidence column of TR §8 up to the finished game. Compare the core step and the size of `dist` with TR §6.1. Done when: `npm run check` and `test:sim` pass and nothing in README calls finished work unfinished. Phone rows stay open.
 
 ## Owner decisions
@@ -91,7 +95,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The night bulletin is a folded row (`folded` on `DistrictBulletin`); evening and morning cards are unchanged.
-- On «Магазин» only, the night story lines and spending summary now follow the items, so the first one shows at 667×320.
-- Next under T35: take real waiting out of the slowest browser tests.
+- `advanceUntil` in `tests/e2e/fixtures.ts` advances the game clock while polling an observed value.
+- Four slow browser scenarios remain under T35; preserve their taps and assertions.
 - Phone checks and sound remain postponed; WebGL remains provisional.

@@ -231,3 +231,12 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
+
+/** Advance the real game clock in small steps while waiting for an observed value. */
+export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
+  return expect.poll(async () => {
+    const value = await read();
+    await page.evaluate(() => window.__bistro!.advanceFrames!(10));
+    return value;
+  }, { timeout: 30_000, intervals: [10] });
+}

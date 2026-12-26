@@ -2,7 +2,7 @@
 // chooser, served twice from the container with a reload in between, and the rest written off in the
 // report. Only the waiting is hurried by the test clock.
 import type { Locator, Page } from '@playwright/test';
-import { cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
 import { money } from '../../src/content/money';
@@ -42,14 +42,14 @@ async function until(page: Page, shown: Locator) {
 async function serveSalad(page: Page, tableId: string) {
   await hero(page, 1);
   await tap(page, 'counter');
-  await expect.poll(async () => (await carried(page, 0))?.stepsDone, { timeout: 20_000 }).toBe(2);
+  await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(2);
   await tap(page, 'pass');
-  await expect.poll(() => carried(page, 0), { timeout: 15_000 }).toBeNull();
+  await advanceUntil(page, () => carried(page, 0)).toBeNull();
   await hero(page, 2);
   await tap(page, 'pass');
-  await expect.poll(async () => (await carried(page, 1))?.dishId, { timeout: 15_000 }).toBe('salad');
+  await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe('salad');
   await tap(page, tableId);
-  await expect.poll(() => carried(page, 1), { timeout: 15_000 }).toBeNull();
+  await advanceUntil(page, () => carried(page, 1)).toBeNull();
 }
 
 test('portions cut in the morning serve two orders and the rest expires in the report', async ({ page }) => {
@@ -84,7 +84,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await confirm.tap();
   await expect(chooser).toHaveCount(0);
   const listed = (portions: number) => ['Контейнери', `${findDish('salad')!.name} ×${portions} · ⚠ сьогодні`];
-  await expect.poll(() => containers(page), { timeout: 30_000 }).toEqual(listed(3));
+  await advanceUntil(page, () => containers(page)).toEqual(listed(3));
 
   // Two guests at the tables who ordered it.
   await button(page, 'Пауза').tap();
