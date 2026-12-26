@@ -6,6 +6,8 @@ import { isPlated } from './recipes.ts';
 import type { Food, GameState } from './state.ts';
 
 export const DISHWASHER_TICKS = 120;
+/** Wares of one batch. */
+export const DISHWASHER_LOAD = 6;
 
 /** Load up to six wares while Лев is working at the sink. */
 export function startDishwasher(state: GameState): boolean {
@@ -19,8 +21,8 @@ export function startDishwasher(state: GameState): boolean {
 export function loadDishwasher(state: GameState): boolean {
   // A batch already running finishes even if the machine then breaks.
   if (!state.items.includes('dishwasher') || isOut(state, 'dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
-  const plate = Math.min(6, state.wares.plate.dirty);
-  const cup = Math.min(6 - plate, state.wares.cup.dirty);
+  const plate = Math.min(DISHWASHER_LOAD, state.wares.plate.dirty);
+  const cup = Math.min(DISHWASHER_LOAD - plate, state.wares.cup.dirty);
   state.wares.plate.dirty -= plate;
   state.wares.cup.dirty -= cup;
   state.dishwasher = { plate, cup, remaining: DISHWASHER_TICKS };

@@ -16,6 +16,7 @@ import { demandPercent } from '../src/core/district.ts';
 import { suppliers } from '../src/content/suppliers.ts';
 import { faults } from '../src/content/breakdowns.ts';
 import { substitutes, type Substitute } from '../src/content/substitutes.ts';
+import { MAX_PERCENT, MIN_PERCENT, modifications, MORE_IS_BETTER, stationStats, temporaryFix, type Modification, type ModStation } from '../src/content/modifications.ts';
 
 function isInside(cell: Cell, area: Cell & Size): boolean {
   return cell.x >= area.x && cell.y >= area.y && cell.x < area.x + area.w && cell.y < area.y + area.h;
@@ -294,6 +295,33 @@ export function validateSubstitutes(list: readonly Substitute[]): string[] {
   return errors;
 }
 
+/** D09: known stations, a price, and a gain and a cost of values the station has, within GDD §9. */
+export function validateModifications(list: readonly Modification[], fix: { costPercent: number; holdHours: number } = temporaryFix): string[] {
+  const errors: string[] = [];
+  if (list.length < 4 || list.length > 6) errors.push('modifications: expected 4 to 6');
+  const ids = new Set<string>();
+  for (const { id, stations, priceMinor, gain, cost } of list) {
+    if (!/^[a-z]+(-[a-z]+)*$/.test(id) || ids.has(id)) errors.push(`${id}: invalid or duplicate ID`);
+    ids.add(id);
+    if (!Number.isSafeInteger(priceMinor) || priceMinor < 1) errors.push(`${id}: priceMinor must be a positive integer`);
+    if (!stations.length) errors.push(`${id}: no station`);
+    for (const station of stations) {
+      const known = Object.hasOwn(stationStats, station) && (station === 'dishwasher' ? items.some(item => item.id === station) : startLayout.entries.some(entry => entry.id === station));
+      if (!known) errors.push(`${id}: unknown station ${station}`);
+      else for (const { stat } of [gain, cost]) if (!stationStats[station as ModStation].includes(stat)) errors.push(`${id}: ${station} has no ${stat}`);
+    }
+    if (gain.stat === cost.stat) errors.push(`${id}: gain and cost change the same value`);
+    for (const { stat, percent } of [gain, cost]) {
+      if (!Number.isInteger(percent) || percent < MIN_PERCENT || percent > MAX_PERCENT) errors.push(`${id}: ${stat} is out of limits`);
+    }
+    const better = ({ stat, percent }: Modification['gain']) => (MORE_IS_BETTER.includes(stat) ? percent - 100 : 100 - percent);
+    if (!(better(gain) > 0)) errors.push(`${id}: the gain is no gain`);
+    if (!(better(cost) < 0)) errors.push(`${id}: the cost is no cost`);
+  }
+  if (!Number.isInteger(fix.costPercent) || fix.costPercent < 1 || fix.costPercent >= 100 || !Number.isInteger(fix.holdHours) || fix.holdHours < 1) errors.push('temporary fix: invalid cost or time');
+  return errors;
+}
+
 /** Every text of the content that the player reads, by what it belongs to. */
 export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Record<string, { name: string; genitive: string; accusative: string }>> = heroRoles): [owner: string, text: string | undefined][] {
   return [
@@ -312,6 +340,7 @@ export function contentTexts(layout: Layout = startLayout, heroes: Readonly<Reco
     ...faults.flatMap(({ id, headline, forecast, standIn, slowText }): [string, string][] =>
       [headline, forecast, standIn?.text, slowText].flatMap((text): [string, string][] => text === undefined ? [] : [[id, text]])),
     ...substitutes.map(({ ingredient, note }): [string, string] => [ingredient, note]),
+    ...modifications.flatMap(({ id, name, gain, cost }): [string, string][] => [name, gain.text, cost.text].map(value => [id, value])),
     ...masteryStages.map(({ name }): [string, string] => ['mastery', name]),
     ...Object.entries(reviewTexts).flatMap(([id, { name, good, bad }]): [string, string][] => [[id, name], [id, good], [id, bad]]),
   ];
@@ -326,11 +355,11 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes)];
+  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(dishes), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes), ...validateModifications(modifications)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}, weathers: ${weathers.length}, district events: ${districtEvents.length}.`);
+    console.log(`Content is valid: ${startLayout.entries.length} layout entries, operations: ${operations.length}, dishes: ${dishes.length}, projects: ${projects.length}, weathers: ${weathers.length}, district events: ${districtEvents.length}, modifications: ${modifications.length}.`);
   }
 }
