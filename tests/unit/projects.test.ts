@@ -100,4 +100,18 @@ describe('project validator', () => {
     expect(errors).toContain('larger-hall+second-hall: table-3: duplicate ID');
     expect(errors.some(error => error.startsWith('larger-hall:') || error.startsWith('second-hall:'))).toBe(false);
   });
+
+  it('rejects overlapping floor even when both extensions pass alone', () => {
+    const second: Project = { ...hall, id: 'second-hall', adds: { ...hall.adds, entries: [], seats: {}, queue: [] } };
+    expect(validateProjects([second])).toEqual([]);
+    expect(validateProjects([hall, second])).toContain('larger-hall+second-hall: dining: floor 6,8 is overlapping');
+    expect(validateProjects([second, hall])).toContain('second-hall+larger-hall: dining: floor 6,8 is overlapping');
+  });
+
+  it('rejects an unbuilt corner in either project order', () => {
+    const side: Project = { ...hall, id: 'side', adds: { floor: { zone: 'dining', x: 12, y: 0, w: 3, h: 8 }, entries: [], seats: {}, queue: [] } };
+    expect(validateProjects([side])).toEqual([]);
+    expect(validateProjects([hall, side])).toContain('larger-hall+side: dining: floor 12,8 is missing');
+    expect(validateProjects([side, hall])).toContain('side+larger-hall: dining: floor 12,8 is missing');
+  });
 });

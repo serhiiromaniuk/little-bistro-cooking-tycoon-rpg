@@ -114,6 +114,18 @@ export function validateProjects(list: readonly Project[]): string[] {
     const name = set.map(project => project.id).join('+');
     const layout = layoutWith(set);
     const found = validateLayout(layout);
+    // The bounding rectangle must describe exactly the floor that was actually built.
+    // Individually valid extensions can overlap or leave an unbuilt corner together.
+    for (const zoneId of Object.keys(startLayout.zones) as (keyof typeof startLayout.zones)[]) {
+      const pieces = [startLayout.zones[zoneId], ...set.map(project => project.adds.floor).filter(floor => floor.zone === zoneId)];
+      const zone = layout.zones[zoneId];
+      for (let y = zone.y; y < zone.y + zone.h; y++) {
+        for (let x = zone.x; x < zone.x + zone.w; x++) {
+          const count = pieces.filter(piece => isInside({ x, y }, piece)).length;
+          if (count !== 1) found.push(`${zoneId}: floor ${x},${y} is ${count ? 'overlapping' : 'missing'}`);
+        }
+      }
+    }
     const { door, queue, seats, desk } = layout.guestCells;
     const guests = [door, ...queue, ...Object.values(seats), desk];
     if (new Set(guests.map(({ x, y }) => `${x},${y}`)).size !== guests.length) found.push('two guest cells in one place');
