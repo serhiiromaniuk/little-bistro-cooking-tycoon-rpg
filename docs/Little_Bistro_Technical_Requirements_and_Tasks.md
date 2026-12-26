@@ -170,17 +170,11 @@ on frame: if paused/hidden/not timed phase -> no step
 - **Шляхи.** Fixed slots, adjacency graph, BFS для рівних вартостей або Dijkstra якщо відстані різні; кеш шляхів після зміни layout, не щотіка.
 - **Актори.** Немає collision physics, актори можуть проходити візуально повз одне одного; exclusive station ownership не допускає конфлікту ресурсів.
 - **Рух** займає відстань/швидкість ticks; path і progress відновлюються з сейву, позиція детермінована.
-- **Walks (T07).** Heroes start on free cells (hero-1 in the kitchen, hero-2 in the dining room) and take 3 ticks per cell (TUNE). A walk saves the remaining cells, the ticks spent on the current step and the reserved target; the walk itself is the reservation, so arrival and cancel release it. `WALK` rejects a target another hero is walking to and a repeated tap on the same target. Redirect and cancel apply at once to the reservation, but a begun step is always finished so the hero never jumps. `WALK` is accepted only unpaused in a ticking phase. Each hero walks only inside their own zone (T19 roles).
 
 Hit areas більші за дрібні спрайти, priority: modal/HUD → активний персонаж/контекст → frontmost eligible station/table.
 
 - **Overview.** В overview не можна тихо призначити задачу іншому герою.
-- **Finished tickets.** The contracts of T10 to T23, T25 to T27, T29, T36 and T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
-- **T19 roles** (owner decision, GDD §2 LOCK). Hero 1, Лев, works only in the kitchen and hero 2, Міра, only in the dining room. This wins over any older line here that lets either hero do something.
-  - **Rule.** `src/content/heroes.ts` gives each hero a home zone. The core, not the UI, refuses a `WALK`, task or use at an entry of the other zone with one reason, `other-hero`, and changes nothing. The pass is the only shared entry, each hero on their own side: hero 1 puts food there, hero 2 takes it (and may put it back). Routes stay inside the home zone. Hired staff (T23) follow their own capabilities.
-  - **Tap.** A refused tap moves nobody and does not switch by itself: a notice names whose work it is, such as «Це робота Міри», with a button that switches. It lasts 4 s of game time, and works the same in focus and overview.
-  - **Saves.** A save holds no hero outside their zone, no walk or task across it and no unplated food with hero 2.
-  - **No dead end.** Whatever a hero can pick up or start, that hero or the other one can finish or discard.
+- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T36 and T37 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Камера.** Camera zoom/tween 180–250ms, reduced-motion без tween; hit testing після актуального transform, не старого.
 - **Resize.** На resize не робити recreate game instance.

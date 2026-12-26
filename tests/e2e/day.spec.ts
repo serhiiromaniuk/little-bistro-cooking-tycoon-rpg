@@ -36,8 +36,8 @@ async function resumeSaved(page: Page) {
 }
 
 // Drive the real frame driver, yielding at each critical phase commit. This avoids waiting for
-// ten real days while preserving the actual scene and its display list across every transition.
-async function finishDay(page: Page, day: number) {
+// twenty real days while preserving the actual scene and its display list across every transition.
+async function finishDay(page: Page) {
   const saved = async () => (await savedSlots(page)).primary!.state;
   const advance = async () => {
     await page.evaluate(() => window.__bistro!.advanceFrames!(8000));
@@ -60,11 +60,10 @@ async function finishDay(page: Page, day: number) {
   expect(evening.guests).toEqual([]);
   expect(evening.ledger.entries.filter(entry => entry.kind === 'upkeep')).toHaveLength(1);
   await expect(page.getByRole('heading', { name: /Вечір/ })).toBeVisible();
-  if (day === 7) await skipComic(page);
 }
 
-test('closing, durable report and night, and repeated strategy transitions', async ({ page }) => {
-  test.setTimeout(180_000);
+test('closing, durable report and night, and the first new morning', async ({ page }) => {
+  test.setTimeout(90_000);
   const state = awaitEggs(createGameState(0));
   Object.assign(state, { tick: 6590, phase: 'service', phaseStartTick: 600 });
   Object.assign(state.guests[0]!, { phase: 'eating', sinceTick: 6590, quality: 80, ware: 'plate' });
@@ -123,23 +122,9 @@ test('closing, durable report and night, and repeated strategy transitions', asy
   expect(saved.history).toHaveLength(1);
   expect(saved.history[0]).toMatchObject({ day: 1, revenueMinor: 7000, upkeepMinor: 10000, closingMinor: 87000 });
 
-  const initial = await counts(page);
-  const objects: number[] = [initial.liveObjects];
-  // Ten returns to the game and ten entries into strategy, all on the same scene.
-  for (let day = 2; day <= 11; day++) {
-    await finishDay(page, day);
-    const evening = await held(page);
-    objects.push(evening.liveObjects);
-    expect(evening.textures).toBe(initial.textures);
-    await button(page, 'До ночі').tap();
-    await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
-    await held(page);
-    await button(page, 'Перейти до ранку').tap();
-    await expect(page.getByText(new RegExp(`День ${day + 1} · 08:30`))).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(evening.draws);
-    objects.push((await counts(page)).liveObjects);
-  }
-  expect(Math.max(...objects) - Math.min(...objects)).toBeLessThanOrEqual(8);
+  await finishDay(page);
+  await held(page);
+  await expect(page.getByRole('heading', { name: 'Вечір · День 2' })).toBeVisible();
 });
 
 test('20 late-game days keep scene resources bounded across day and night', async ({ page }) => {
@@ -156,19 +141,22 @@ test('20 late-game days keep scene resources bounded across day and night', asyn
   const objects: number[] = [baseline.liveObjects];
   expect(baseline.liveObjects).toBeGreaterThan(0);
   expect(baseline.textures).toBeGreaterThan(0);
+  let nightDraws = baseline.draws;
   for (let day = 41; day <= 60; day++) {
     await button(page, 'Перейти до ранку').tap();
     await expect(page.getByText(new RegExp(`День ${day} · 08:30`))).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(nightDraws);
     const morning = await counts(page);
     objects.push(morning.liveObjects);
     expect(morning.textures).toBe(baseline.textures);
-    await finishDay(page, day);
+    await finishDay(page);
     const evening = await held(page);
     objects.push(evening.liveObjects);
     expect(evening.textures).toBe(baseline.textures);
     await button(page, 'До ночі').tap();
     await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
     const night = await held(page);
+    nightDraws = night.draws;
     objects.push(night.liveObjects);
     expect(night.textures).toBe(baseline.textures);
     expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);

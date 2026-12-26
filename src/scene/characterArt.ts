@@ -73,7 +73,7 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     oval(9, 39, 3, 4, skin); oval(38, 41, 3, 4, skin);
   }, 400);
   // The critic: a long dark coat, round glasses and an open notebook with a pen.
-  frame('critic', 1056, () => {
+  frame('critic', 1200, () => {
     legs('#2b2730'); shape([[14, 26], [34, 26], [39, 48], [9, 48]], '#4b3a5c');
     shape([[20, 27], [28, 27], [24, 38]], '#f5efdf'); shape([[22, 27], [26, 27], [24, 31]], '#b0392f');
     face(24, 17, 9); oval(24, 8, 10, 4, '#b9b4ad'); oval(21, 17, 3, 3, ink); oval(27, 17, 3, 3, ink); oval(21, 17, 2, 2, skin); oval(27, 17, 2, 2, skin);
