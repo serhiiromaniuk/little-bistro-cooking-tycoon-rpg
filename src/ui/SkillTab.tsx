@@ -1,7 +1,7 @@
 import './SkillTab.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { heroRoles } from '../content/heroes';
-import { BREAKS_NEEDED, findSkill, payersOf, skills, type Skill } from '../content/skills';
+import { BREAKS_NEEDED, competingKeystone, findSkill, payersOf, skills, type Skill } from '../content/skills';
 import { items } from '../content/items';
 import { findWorker } from '../content/staff';
 import { money } from '../content/money';
@@ -25,7 +25,7 @@ const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 1.5) * CELL.wi
 
 export type SkillState = 'owned' | 'available' | 'locked';
 export const skillState = (skill: Skill, owned: readonly string[], unlocks: Unlocks): SkillState => owned.includes(skill.id) ? 'owned'
-  : skill.prerequisites.every(id => owned.includes(id)) && hasHappened(skill, unlocks) && !skill.comingSoon ? 'available' : 'locked';
+  : !competingKeystone(skill.id, owned) && skill.prerequisites.every(id => owned.includes(id)) && hasHappened(skill, unlocks) && !skill.comingSoon ? 'available' : 'locked';
 /** What the map says on the node itself of a skill that asks for more than SP. */
 export function toll(skill: Skill, owned: readonly string[], breaks: number): string {
   if (owned.includes(skill.id)) return '';
@@ -44,6 +44,8 @@ const states: Record<SkillState, string> = { owned: 'вивчено', available:
 export function missing(skill: Skill, owned: readonly string[], sp: Record<HeroId, number>, { wroteOff, breaks, mastery }: Omit<Unlocks, 'day'>, cash: number): string[] {
   if (owned.includes(skill.id)) return [];
   const lines = skill.prerequisites.filter(id => !owned.includes(id)).map(id => `Спершу вивчи «${findSkill(id)!.name}».`);
+  const rival = competingKeystone(skill.id, owned);
+  if (rival) lines.push(`Спершу віддай «${findSkill(rival)!.name}» через перерозподіл.`);
   const best = Math.max(0, ...Object.values(mastery));
   if (skill.unlock === 'stable-dish' && best < STABLE_SERVINGS) lines.push(`Лев має довести одну страву до «стабільності»: ${STABLE_SERVINGS} власних подач, зараз найбільше ${best}.`);
   if (skill.unlock === 'write-off' && !wroteOff) lines.push('Відкриється після першого списання продуктів або страви.');

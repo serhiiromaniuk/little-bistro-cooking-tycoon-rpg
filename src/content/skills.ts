@@ -26,6 +26,10 @@ export const payersOf = ({ owner }: Pick<Skill, 'owner'>): readonly HeroId[] => 
 /** Shifts with a break that F12 waits for. */
 export const BREAKS_NEEDED = 3;
 
+export const KEYSTONES = ['J03', 'J04', 'J05'] as const;
+export const competingKeystone = (id: string, owned: readonly string[]) =>
+  KEYSTONES.includes(id as typeof KEYSTONES[number]) ? owned.find(other => other !== id && KEYSTONES.includes(other as typeof KEYSTONES[number])) : undefined;
+
 export const skills: readonly Skill[] = [
   { id: 'F01', owner: 'hero-1', name: 'Точна рука', text: 'Кожен вдалий рух за дошкою та стільницею прискорює роботу на 0,1 с довше.', effect: 'stroke', prerequisites: [], costSp: 1, position: { x: 0, y: 0 } },
   { id: 'F02', owner: 'hero-1', name: 'На око', text: 'Під час перемішування та збирання за стійкою вистачає на п’яту частину коротшого руху пальцем.', effect: 'swipe', prerequisites: ['F01'], costSp: 1, position: { x: 1, y: 1 } },
@@ -56,6 +60,7 @@ export const skills: readonly Skill[] = [
   { id: 'J02', owner: 'joint', name: 'Сімейна справа', text: 'Уночі в «Персоналі» можна обрати сімейну страву: кухар та офіціантка беруться за неї першою, коли можуть.', effect: 'family-dish', prerequisites: ['F10', 'D12'], costSp: 1, position: { x: 4, y: 4 }, large: true },
   { id: 'J03', owner: 'joint', name: 'Сімейні традиції', text: 'Страви Лева отримують +8 до якості; кухарі не отримують цього бонусу.', effect: 'family-traditions', prerequisites: ['F04', 'D08'], costSp: 1, position: { x: 5, y: 2 }, large: true },
   { id: 'J04', owner: 'joint', name: 'Кухня майбутнього', text: 'Плити, дошка, стійка, мийка й посудомийка працюють на чверть швидше — у героїв і в кухарів. За це утримання бістро дорожчає на 120 ₴ кожного дня.', effect: 'future-kitchen', prerequisites: ['F14', 'D10'], costSp: 1, position: { x: 5, y: 0 }, unlock: 'bulletin', hidden: true, large: true, quickerPercent: 25, upkeepMinor: 12_000 },
+  { id: 'J05', owner: 'joint', name: 'Місце для своїх', text: 'Щодня приходять постійні гості Оксана й Тарас поруч із Марком. Нових гостей на 20% менше. Лише один такий великий вибір до перерозподілу.', effect: 'regular-place', prerequisites: ['F10', 'D08'], costSp: 1, position: { x: 5, y: 4 }, unlock: 'bulletin', hidden: true, large: true },
   { id: 'D11', owner: 'hero-2', name: 'Я не можу розірватися', text: 'Поки Міра зайнята, їй можна поставити в чергу ще одну справу в залі — прибрати стіл або оновити дошку. Вона візьметься за неї, щойно скінчить поточну. А вночі в «Персоналі» можна найняти прибиральника й мийника.', effect: 'queue', prerequisites: ['D03'], costSp: 1, position: { x: 1, y: 5 }, large: true },
 ];
 export const findSkill = (id: string) => skills.find(skill => skill.id === id);

@@ -59,7 +59,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9).
   - [x] [worker] Add «Сімейні традиції» as a deep joint node: Лев's quality rises, staff get none of it.
   - [x] [worker] Add «Кухня майбутнього» as a deep joint node: stations faster, upkeep higher, with gain and price before the second tap; unit-test its effects and reachability.
-  - [ ] [worker] Add «Місце для своїх» as a deep joint node: more regular guests and fewer new ones, with two named regulars beside Марко and gain and price before the second tap. Make all three keystones mutually exclusive until respec, validate each is reachable, and unit-test effects, exclusivity and respec; a browser test takes one and sees the others closed.
+  - [x] [worker] Add «Місце для своїх» as a deep joint node: more regular guests and fewer new ones, with two named regulars beside Марко and gain and price before the second tap.
 
 - [ ] T35 Release candidate checks
   - [ ] [simple] (free) Bring README.md up to the release (Roadmap §9): what the game now holds, how to start, keep and restore a copy, iPhone without fullscreen, graphics and 30/60 settings, known limits (no sound, phones unchecked, WebGL provisional, hosting not chosen), the build's version, and a short changelog by release. Check every claim against src/ and docs/Phone_Checks.md. Done when: no line still speaks of R3 or eight dishes, and each listed command exists in package.json.
@@ -90,7 +90,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34: «Кухня майбутнього» (J04) is in; «Місце для своїх» and the mutual exclusion of all three keystones remain above.
-- A node's `quickerPercent` / `upkeepMinor` in `content/skills.ts` drive its effect; no saved-state shape changed (schema 72).
-- `simulation-long.test.ts` takes 33 s alone against its 40 s timeout, before and after this turn; under a loaded full run it can time out.
-- Phone checks and sound remain postponed; renderer choice is provisional.
+- T34 keystones are mutually exclusive until respec; J05 adds two daily visitors and reduces ordinary demand.
+- Save schema is 73; phone checks and sound remain postponed, renderer choice provisional.

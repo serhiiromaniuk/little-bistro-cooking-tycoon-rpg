@@ -24,6 +24,10 @@ export const guestTypes = [
     weights: { quality: 15, speed: 10, hospitality: 15, atmosphere: 35, price: 15, reliability: 10 } },
   { id: 'regular', name: 'Сусід Марко', line: 'Мені як завжди', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 30, patienceSeconds: 110, budgetMin: 9000, budgetMax: 13000, returnChance: 80, likes: [],
     weights: { quality: 25, speed: 15, hospitality: 30, atmosphere: 10, price: 5, reliability: 15 } },
+  { id: 'oksana', name: 'Пані Оксана', line: 'Приємно знову завітати!', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', homely: 'Обирає домашні страви' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 30, patienceSeconds: 110, budgetMin: 9000, budgetMax: 13000, returnChance: 70, likes: ['homely'],
+    weights: { quality: 25, speed: 10, hospitality: 30, atmosphere: 20, price: 5, reliability: 10 } },
+  { id: 'taras', name: 'Пан Тарас', line: 'Радий бачити знайомі обличчя!', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі', traditional: 'Обирає традиційні страви' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 30, patienceSeconds: 110, budgetMin: 9000, budgetMax: 13000, returnChance: 80, likes: ['traditional'],
+    weights: { quality: 30, speed: 15, hospitality: 25, atmosphere: 15, price: 5, reliability: 10 } },
   // Also one person, who comes only on the day of the district's news of them (core/critic.ts).
   { id: 'critic', name: 'Критик Вербицький', line: 'Що тут подають найкраще?', factLines: { returns: 'Повертає посуд до каси', leaves: 'Залишає посуд на столі' }, openingWeight: 0, weight: 0, lateWeight: 0, eatingSeconds: 40, patienceSeconds: 110, budgetMin: 25000, budgetMax: 35000, returnChance: 50, likes: [],
     weights: { quality: 60, speed: 5, hospitality: 10, atmosphere: 10, price: 5, reliability: 10 } },

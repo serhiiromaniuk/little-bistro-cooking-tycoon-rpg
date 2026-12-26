@@ -19,7 +19,7 @@ export type Share = 'weight' | 'lateWeight';
  * Expected guests from 09:00, without the regular and the critic. Reputation uses the same 0–100 scale as flow.
  * `praise` is how many more gourmets the critic's praise brings, in percent.
  */
-export function forecastFor(reputation: number, menuSize: number, tables: number, serviceTicks: number, district: District, share: Share = 'weight', praise = 0): Forecast {
+export function forecastFor(reputation: number, menuSize: number, tables: number, serviceTicks: number, district: District, share: Share = 'weight', praise = 0, demandScale = 1): Forecast {
   const byType = emptyCounts();
   const byHour: ForecastHour[] = [];
   let total = 0;
@@ -29,7 +29,7 @@ export function forecastFor(reputation: number, menuSize: number, tables: number
     const base = flow(reputation, menuSize, tables, hour * 60);
     const raw = guestTypes.map(guest => base * guest[share] / 100 * demandPercent(district, hour * 60, guest.id) / 100 * (guest.id === 'gourmet' ? 1 + praise / 100 : 1));
     const rawTotal = raw.reduce((sum, value) => sum + value, 0);
-    const scale = rawTotal > 0 ? Math.min(1, 1.8 * tables / rawTotal) * ticks / TICKS_PER_GAME_HOUR : 0;
+    const scale = rawTotal > 0 ? Math.min(1, 1.8 * tables / rawTotal) * ticks / TICKS_PER_GAME_HOUR * demandScale : 0;
     const hourlyTypes = emptyCounts();
     guestTypes.forEach((guest, i) => { hourlyTypes[guest.id] = raw[i]! * scale; byType[guest.id] += hourlyTypes[guest.id]; });
     const hourlyTotal = rawTotal * scale;

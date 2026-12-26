@@ -58,7 +58,7 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 
 const ARRIVALS_STREAM = 0x4272c0de;
 const REGULAR_STREAM = 0x3a9d51e7;
-type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay'>;
+type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay' | 'skills'>;
 
 const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
 
@@ -72,10 +72,20 @@ export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>,
     returnsDishes: drawInt(stream, 100) < returnChance };
 }
 
+/** Two familiar faces visit daily while the bistro is a place for regulars. */
+export function familiarVisits(state: Pick<GameState, 'skills' | 'seed' | 'day'>, duration: number) {
+  if (!state.skills.includes('J05') || state.day < DISTRICT_FROM_DAY) return [];
+  return (['oksana', 'taras'] as const).map((type, index) => {
+    const guest = guestTypes.find(guest => guest.id === type)!;
+    const stream = dayStream(state.seed, state.day, REGULAR_STREAM + index + 1);
+    return { type, tick: 1 + drawInt(stream, Math.floor(duration * 2 / 3)), budgetMinor: guest.budgetMin + drawInt(stream, guest.budgetMax - guest.budgetMin + 1), returnsDishes: drawInt(stream, 100) < guest.returnChance };
+  });
+}
+
 /** The guests expected on `state.day`, without the regular and the critic. The day is planned from it, and D08 shows it the night before. */
 export const dayForecast = (state: DemandState, duration: number): Forecast =>
   forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day),
-    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0);
+    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0, state.skills.includes('J05') ? 0.8 : 1);
 
 function districtArrivals(state: DemandState, duration: number) {
   return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
@@ -85,7 +95,7 @@ function districtArrivals(state: DemandState, duration: number) {
 export function demandPlan(state: DemandState, duration: number): number[] {
   if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration);
   const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
-  const visits = [regularVisit(state, duration), criticVisit(state.seed, state.day, duration)];
+  const visits = [regularVisit(state, duration), criticVisit(state.seed, state.day, duration), ...familiarVisits(state, duration)];
   return [...offsets, ...visits.flatMap(visit => visit ? [visit.tick] : [])].sort((a, b) => a - b);
 }
 
@@ -103,11 +113,12 @@ export function planDay(state: GameState): void {
     return arrival.id === firstGuest.id ? scripted(arrival) : arrival;
   });
   addVisitor(state, 'regular', regularVisit(state, serviceTicks(state)));
+  for (const visit of familiarVisits(state, serviceTicks(state))) addVisitor(state, visit.type, visit);
   addVisitor(state, 'critic', criticVisit(state.seed, state.day, serviceTicks(state)));
 }
 
 /** The regular and the critic are each one guest more, on a tick nobody else has. */
-function addVisitor(state: GameState, type: 'regular' | 'critic', visit: ReturnType<typeof regularVisit>): void {
+function addVisitor(state: GameState, type: 'regular' | 'critic' | 'oksana' | 'taras', visit: ReturnType<typeof regularVisit>): void {
   if (!visit) return;
   let tick = state.phaseStartTick + visit.tick;
   while (state.arrivals.some(arrival => arrival.tick === tick)) tick++;

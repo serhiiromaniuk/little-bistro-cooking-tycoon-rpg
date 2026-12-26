@@ -122,3 +122,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 decor: on both phones type a bistro name with the keyboard up, check the ten night tabs, and tell the eight pieces, the door sign and the four floor and wall colours apart in the hall; only desktop screenshots were inspected.
 - T34 traditions: check the skill details and confirmation on both phones; only a desktop screenshot was inspected.
 - T34 future kitchen: on both phones read the node's gain and upkeep in the confirmation and feel whether the quicker stations are noticeable; only a desktop screenshot was inspected.
+- T34 «Місце для своїх» і закриті взаємовиключні навички: перевірка на телефоні відкладена.

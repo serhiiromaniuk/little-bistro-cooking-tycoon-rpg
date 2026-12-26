@@ -5,7 +5,7 @@ import { breakdownOf } from '../core/breakdowns.ts';
 import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
 import { findStrip } from '../content/comics.ts';
-import { BREAKS_NEEDED, findSkill } from '../content/skills.ts';
+import { BREAKS_NEEDED, competingKeystone, findSkill } from '../content/skills.ts';
 import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
 import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
@@ -44,7 +44,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 72;
+export const SCHEMA_VERSION = 73;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -680,6 +680,7 @@ function readState(value: unknown): GameState | null {
   }
   if (!Array.isArray(value.skills) || value.skills.some(id => typeof id !== 'string' || !findSkill(id)) || new Set(value.skills).size !== value.skills.length) return null;
   const owned: string[] = value.skills;
+  if (owned.some(id => competingKeystone(id, owned))) return null;
   if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
   state.skills = [...owned];
   if (!isRecord(value.lab, ['sequence', 'latest', 'book']) || !isInteger(value.lab.sequence, 0) || !Array.isArray(value.lab.book)) return null;

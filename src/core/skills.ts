@@ -1,5 +1,5 @@
 import { masteryStages } from '../content/dishes.ts';
-import { BREAKS_NEEDED, findSkill, payersOf, type Skill } from '../content/skills.ts';
+import { BREAKS_NEEDED, competingKeystone, findSkill, payersOf, type Skill } from '../content/skills.ts';
 import { DISTRICT_FROM_DAY } from './district.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
@@ -28,6 +28,7 @@ export function allocateSkill(state: GameState, id: string): SkillEvent[] | Skil
   const skill = findSkill(id);
   if (!skill) return 'unknown-skill';
   if (state.skills.includes(id)) return 'already-owned';
+  if (competingKeystone(id, state.skills)) return 'skill-locked';
   if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite)) || !hasHappened(skill, state)) return 'skill-locked';
   if (skill.comingSoon) return 'not-built-yet';
   const payers = payersOf(skill);

@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { payersOf, skills, type Skill } from '../src/content/skills.ts';
+import { KEYSTONES, payersOf, skills, type Skill } from '../src/content/skills.ts';
 import { items, type Item } from '../src/content/items.ts';
 import { decorCategories, decorSpots, floorColours, wallColours } from '../src/content/decor.ts';
 import { heroRoles } from '../src/content/heroes.ts';
@@ -284,7 +284,7 @@ export function validateSkills(list: readonly Skill[]): string[] {
 }
 
 /** What ships: these nodes and 18 items, and no recipe or ingredient left hanging. */
-export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'J01', 'J02', 'J03', 'J04'];
+export const RELEASE_SKILLS = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'J01', 'J02', 'J03', 'J04', 'J05'];
 export const RELEASE_ITEMS = ['breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'garland', 'family-photos', 'painting', 'record-player', 'sideboard', 'pro-knife', 'dishwasher', 'second-burner', 'e-queue'];
 
 export function validateRelease(skillList: readonly { id: string }[], itemList: readonly { id: string }[], dishList: readonly Dish[]): string[] {
@@ -331,6 +331,23 @@ export function validateReach(content: Content = releaseContent): string[] {
     }
   }
   for (const { id } of content.skills) if (!learnable.has(id)) errors.push(`${id}: cannot be learned`);
+  // Each keystone must be reachable without first taking another one.
+  for (const id of KEYSTONES) {
+    const target = content.skills.find(skill => skill.id === id);
+    if (!target) continue;
+    const reachable = new Set<string>();
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const skill of content.skills) {
+        if ((KEYSTONES as readonly string[]).includes(skill.id) && skill.id !== id) continue;
+        const happens = skill.unlock !== 'breaks' || content.skills.some(other => other.effect === 'break' && reachable.has(other.id));
+        if (!reachable.has(skill.id) && !skill.comingSoon && happens && skill.prerequisites.every(pre => reachable.has(pre))) {
+          reachable.add(skill.id); changed = true;
+        }
+      }
+    }
+    if (!reachable.has(id)) errors.push(`${id}: cannot be learned without another keystone`);
+  }
 
   const buyable = new Set(content.items.filter(item => !item.requires || learnable.has(item.requires)).map(item => item.id));
   for (const { id } of content.items) if (!buyable.has(id)) errors.push(`${id}: cannot be bought`);
@@ -352,7 +369,7 @@ export function validateReach(content: Content = releaseContent): string[] {
 
   // The regular and the critic have no share: each is one person, who comes by their memory or with the news.
   for (const { id, openingWeight, weight, lateWeight } of content.guestTypes) {
-    const invited = id === 'regular' || (id === 'critic' && districtEvents.some(event => event.id === id));
+    const invited = ((id === 'oksana' || id === 'taras') && learnable.has('J05')) || id === 'regular' || (id === 'critic' && districtEvents.some(event => event.id === id));
     if (!invited && !(openingWeight || weight || lateWeight)) errors.push(`${id}: never comes`);
   }
   const workers = new Set<string>();

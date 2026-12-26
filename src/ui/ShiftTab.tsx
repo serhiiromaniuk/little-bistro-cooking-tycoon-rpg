@@ -4,7 +4,7 @@ import { findProject } from '../content/projects';
 import { money } from '../content/money';
 import { guestTypes } from '../content/guests';
 import { criticVisit, praiseHolds } from '../core/critic';
-import { dayForecast, demandPlan, regularVisit } from '../core/guests';
+import { dayForecast, demandPlan, familiarVisits, regularVisit } from '../core/guests';
 import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
 import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, kitchenCoverage, PACE_ID, serviceTicks, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
 import type { Session } from '../app/session';
@@ -47,6 +47,7 @@ function Radar({ data }: { data: NightData }) {
     <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
       : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
     {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
+    {familiarVisits(tomorrow, ticks).map(visit => <p key={visit.type}>Ще зазирне {guestTypes.find(guest => guest.id === visit.type)!.name}, близько {clockAt(visit.tick)}.</p>)}
     {critic && <p>Завітає критик, близько {clockAt(critic.tick)}.</p>}
     <table>
       <thead><tr><th scope="col">Година</th>{types.map(({ id, name }) => <th scope="col" key={id}>{name}</th>)}<th scope="col">Разом</th></tr></thead>
