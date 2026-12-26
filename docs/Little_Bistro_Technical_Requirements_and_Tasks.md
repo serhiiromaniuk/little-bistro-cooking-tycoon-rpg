@@ -473,38 +473,40 @@ Playwright emulation задає viewport, UA, touch; WebKit build не є спр
 
 ## 8. Обов'язкова матриця приймання (QA IDs)
 
-| QA ID | Сценарій | Очікування | Layer |
-|---|---|---|---|
-| Q01 | 6000/7200/12000/18000 ticks | 5/6/10/15 ігрових год; 10/12/20/30 real min | Unit |
-| Q02 | Manual pause / hidden / blur / portrait / restored | Tick freeze; explicit resume, ніякого catch-up | Unit + E2E + device |
-| Q03 | 20 rapid character switches під час руху/жесту | Один active, correct camera, не губиться progress, no duplicate tasks | E2E + device |
-| Q04 | Pointercancel, system edge, multitouch, resize | Gesture safely ends, не виконує зайві дії, input restores | E2E + device |
-| Q05 | Manual vs passive progress switch | Залишок часу коректний, ресурси один раз, tap fallback працює | Unit + E2E |
-| Q06 | Два актори/worker на одну станцію | Reservation один власник, інший чекає/відхилено; release on cancel | Unit |
-| Q07 | Повний guest/order flow | Seat, order, cook, serve, pay, dirty/returned dish; каса один раз | Integration + E2E |
-| Q08 | Гість іде у waiting; stockout, sold-out board | Release resources; правильна причина, репутація, no phantom payment | Integration |
-| Q09 | Подача на останньому тіку patience | Детермінований порядок; одна outcome | Unit |
-| Q10 | Брудний посуд, нема тарілок, cancel tasks | Немає deadlock; clean+dirty+in-use reconciles | Integration + E2E |
-| Q11 | Reload mid-walk, mid-gesture, heating, pending payment | Restore last committed state, no duplicate cash/XP/items | E2E + device |
-| Q12 | Kill app immediately after save / between autosaves | Primary/backup valid; committed transactions retained, small rollback documented | Device + fault injection |
-| Q13 | Quota failure, invalid primary, import old/corrupt | Clear error, retry/backup, old version refused (§4.2), no silent reset | Integration + E2E |
-| Q14 | Two tabs stale revision | No silent overwrite; prompt reload/export | E2E |
-| Q15 | End day twice / reload transition | One report, one salary/XP/reputation event, cash reconciles | Unit + E2E |
-| Q16 | Start next day twice / 5-day construction | Day count/expiry/remaining days once, 25% duration, completion one time | Unit + E2E |
-| Q17 | Skill locked/insufficient SP/joint/unlock | Correct eligibility, costs, effects, no dead nodes; no XP farm | Unit + E2E |
-| Q18 | Staff task priority, training, shift salary | Passive only, valid capability, no conflicts, correct wages | Integration |
-| Q19 | Buy item, sell, stock expiry, COGS vs cash | Integer money, no negative resources, report arithmetic exact | Unit + integration |
-| Q20 | Browser fullscreen rejected/rotate both directions | No stuck overlay, safe-area HUD visible, game usable without fullscreen | E2E + device |
-| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Device |
-| Q22 | Offline reload after cache / offline during day | Continue/new game works after cached, no remote calls; clear first-load message | E2E + device |
-| Q23 | SW update mid-day, offline update interrupted | No forced reload, safe version switch after save, old save refused clearly (§4.2) | E2E |
-| Q24 | 30-min normal + stress on both devices | §6 budgets, stable pacing, no thermal warning; actual evidence | Device |
-| Q25 | 7-day first playtest | Clear controls/guest intent, buy upgrade, progression; notes, no blockers | Playtest |
-| Q26 | 30/100-day seeded simulation | Inventory/finance/order/task invariants, two viable strategies, no unbounded history | Core simulation |
-| Q27 | 20 scene/strategy transitions; hidden 5 min | No active render/audio/ticks, object counts bounded, no leak | E2E + device |
-| Q28 | Full skill map / long text / small landscape viewport | Pan/zoom, readable panel, tap size, no overlap; no global scrolling during gesture | E2E + device |
-| Q29 | Late game 15h shift / earlier close / emergency recovery | Correct staff coverage, no irreversible dead-end, report and rep accurate | Integration + playtest |
-| Q30 | Recipe experimentation and invalid variant | Resources spent once, valid recipe saved, invalid not listed, no rep penalty | Unit + E2E |
+| QA ID | Сценарій | Очікування | Layer | Доказ |
+|---|---|---|---|---|
+| Q01 | 6000/7200/12000/18000 ticks | 5/6/10/15 ігрових год; 10/12/20/30 real min | Unit | unit/clock, unit/shiftLength |
+| Q02 | Manual pause / hidden / blur / portrait / restored | Tick freeze; explicit resume, ніякого catch-up | Unit + E2E + device | unit/pause, unit/session, e2e/pause; телефон |
+| Q03 | 20 rapid character switches під час руху/жесту | Один active, correct camera, не губиться progress, no duplicate tasks | E2E + device | e2e/camera, unit/tasks; телефон |
+| Q04 | Pointercancel, system edge, multitouch, resize | Gesture safely ends, не виконує зайві дії, input restores | E2E + device | unit/stroke, e2e/tasks; телефон |
+| Q05 | Manual vs passive progress switch | Залишок часу коректний, ресурси один раз, tap fallback працює | Unit + E2E | unit/tasks, e2e/demo, e2e/service |
+| Q06 | Два актори/worker на одну станцію | Reservation один власник, інший чекає/відхилено; release on cancel | Unit | unit/movement, unit/staff |
+| Q07 | Повний guest/order flow | Seat, order, cook, serve, pay, dirty/returned dish; каса один раз | Integration + E2E | unit/orders, e2e/skills |
+| Q08 | Гість іде у waiting; stockout, sold-out board | Release resources; правильна причина, репутація, no phantom payment | Integration | unit/orders, unit/stock, unit/board, unit/reviews |
+| Q09 | Подача на останньому тіку patience | Детермінований порядок; одна outcome | Unit | unit/orders |
+| Q10 | Брудний посуд, нема тарілок, cancel tasks | Немає deadlock; clean+dirty+in-use reconciles | Integration + E2E | unit/wares, unit/stress, e2e/service |
+| Q11 | Reload mid-walk, mid-gesture, heating, pending payment | Restore last committed state, no duplicate cash/XP/items | E2E + device | unit/movement, unit/snapshot, unit/late-restore, e2e/demo, e2e/cooking; телефон |
+| Q12 | Kill app immediately after save / between autosaves | Primary/backup valid; committed transactions retained, small rollback documented | Device + fault injection | unit/save, unit/writer, unit/critical, e2e/save; телефон |
+| Q13 | Quota failure, invalid primary, import old/corrupt | Clear error, retry/backup, old version refused (§4.2), no silent reset | Integration + E2E | unit/save, e2e/save-errors, e2e/copy |
+| Q14 | Two tabs stale revision | No silent overwrite; prompt reload/export | E2E | unit/save, e2e/save-errors |
+| Q15 | End day twice / reload transition | One report, one salary/XP/reputation event, cash reconciles | Unit + E2E | unit/day, unit/critical, e2e/day |
+| Q16 | Start next day twice / 5-day construction | Day count/expiry/remaining days once, 25% duration, completion one time | Unit + E2E | unit/works, unit/expiry, e2e/works |
+| Q17 | Skill locked/insufficient SP/joint/unlock | Correct eligibility, costs, effects, no dead nodes; no XP farm | Unit + E2E | unit/skills, unit/family, unit/respec, unit/reach, e2e/family |
+| Q18 | Staff task priority, training, shift salary | Passive only, valid capability, no conflicts, correct wages | Integration | unit/staff, unit/cook, unit/waiter, unit/assistant, e2e/worker-priorities |
+| Q19 | Buy item, sell, stock expiry, COGS vs cash | Integer money, no negative resources, report arithmetic exact | Unit + integration | unit/stock, unit/items, unit/ledger, unit/expiry, unit/dayReport |
+| Q20 | Browser fullscreen rejected/rotate both directions | No stuck overlay, safe-area HUD visible, game usable without fullscreen | E2E + device | unit/fullscreen, e2e/fullscreen, e2e/viewport; телефон |
+| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Device | власник (звук відкладено) |
+| Q22 | Offline reload after cache / offline during day | Continue/new game works after cached, no remote calls; clear first-load message | E2E + device | e2e/offline, e2e/fixtures; телефон |
+| Q23 | SW update mid-day, offline update interrupted | No forced reload, safe version switch after save, old save refused clearly (§4.2) | E2E | unit/offline, e2e/offline |
+| Q24 | 30-min normal + stress on both devices | §6 budgets, stable pacing, no thermal warning; actual evidence | Device | телефон |
+| Q25 | 7-day first playtest | Clear controls/guest intent, buy upgrade, progression; notes, no blockers | Playtest | власник |
+| Q26 | 30/100-day seeded simulation | Inventory/finance/order/task invariants, two viable strategies, no unbounded history | Core simulation | unit/simulation, unit/simulation-long, unit/simulation-r5 |
+| Q27 | 20 scene/strategy transitions; hidden 5 min | No active render/audio/ticks, object counts bounded, no leak | E2E + device | unit/driver, e2e/lifecycle, e2e/day, e2e/pause; телефон |
+| Q28 | Full skill map / long text / small landscape viewport | Pan/zoom, readable panel, tap size, no overlap; no global scrolling during gesture | E2E + device | e2e/skills, e2e/late-game, e2e/viewport; телефон |
+| Q29 | Late game 15h shift / earlier close / emergency recovery | Correct staff coverage, no irreversible dead-end, report and rep accurate | Integration + playtest | unit/shiftLength, unit/day, e2e/shiftLength; власник (playtest) |
+| Q30 | Recipe experimentation and invalid variant | Resources spent once, valid recipe saved, invalid not listed, no rep penalty | Unit + E2E | unit/lab, unit/familyBook, e2e/lab |
+
+**Доказ:** `unit/x` — `tests/unit/x.test.ts`, `e2e/x` — `tests/e2e/x.spec.ts` (`e2e/fixtures` — `fixtures.ts`: кожен браузерний тест падає на запит до чужого origin). «телефон» — частину видно лише на пристрої, її не перевірено ([Phone_Checks.md](Phone_Checks.md)); «власник» — потрібне рішення чи playtest власника. `unit/simulation-r5` запускає лише `npm run test:sim`.
 
 Hardware checks Q02/Q03/Q04/Q11/Q12/Q20/Q21/Q22/Q24/Q27 repeat at R1/R3/R6 as applicable; Q24 initially graybox R0 and real content R3/R6. At least one actual run on each specified model, not generic iPhone/Pixel substitute without disclosure. Record differences.
 

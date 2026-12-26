@@ -65,7 +65,8 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     // The history, the book and the ledger are all trimmed, so a late save is no larger than a middle one.
     expect(saveKB(late)).toBeLessThanOrEqual(saveKB(daily.slice(30, 60)) * 1.1);
     expect(at(0.95)).toBeLessThanOrEqual(STEP_BUDGET_MS);
-    expect(came).toHaveLength(guestTypes.length);
+    // Пані Оксана and Пан Тарас come only to a place for regulars (J05), which keystones.test covers.
+    expect(came).toEqual(guestTypes.map(({ id }) => id).filter(id => state.skills.includes('J05') || (id !== 'oksana' && id !== 'taras')));
     if (strategy.shiftHours) {
       expect(state.shiftHours).toBe(15);
       expect(longDays.length).toBeGreaterThanOrEqual(80);

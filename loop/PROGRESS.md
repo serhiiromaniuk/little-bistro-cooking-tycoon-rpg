@@ -67,7 +67,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Extend the late-game browser pass to the evening report and pause at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28).
   - [x] [worker] Extend the late-game browser pass to all night-tab content at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28).
   - [x] [worker] Exercise 20 late-game day/night transitions without growing objects, an offline reload and an update that keeps the save (Q22, Q23, Q27).
-  - [ ] [worker] Close the Q matrix (TR §8) once the slices above are done. For each of Q01–Q30 find the test that really proves it, write the missing ones, and add a «Доказ» column naming the test file or «телефон» or «власник». Repeat `npm run test:sim`, compare step time and bundle size with GDD §15 and TR §6.1, and list open limits in README.md. Done when: every row has an entry, and `npm run check` and `npm run test:sim` pass.
+  - [x] [worker] Close the Q matrix (TR §8) once the slices above are done.
 
 ## Owner decisions
 
@@ -93,7 +93,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Day-40 resource, offline and update coverage is in day.spec.ts and offline.spec.ts; shared late-game fixture is late-game-fixture.ts.
-- At 667×320 the district bulletin fills the first view of every night tab; content starts below the fold.
-- The next slice closes the Q matrix and repeats the long simulation; update README known limits.
+- TR §8 now has the «Доказ» column; README lists the open limits, GDD §15 the latest step time and size.
+- Every slice under T35 is ticked; T34 and T35 await planner review and a full `npm run test:e2e` (not run this turn).
+- `test:sim` had been failing since J05 added two guests only it brings; fixed in the test. Run it when content changes.
 - Phone checks and sound remain postponed; renderer choice remains provisional.

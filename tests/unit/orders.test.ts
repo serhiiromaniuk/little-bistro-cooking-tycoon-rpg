@@ -55,6 +55,22 @@ describe('orders', () => {
     expect(advance(next, 1)).toContainEqual({ type: 'ORDER_DROPPED', orderId: 'g1-1', guestId: 'g1-1' });
     expect(next.orders).toEqual([]);
   });
+  it('lets a guest who waited too long for the food go unpaid, freeing the order, the table and the reason (Q08)', () => {
+    const state = setup(); walk(state, 'hero-2'); advance(state, 30);
+    expect(state.guests[0]).toMatchObject({ phase: 'waiting-food', tableId: 'table-1' });
+    const { cashMinor, reputation } = state;
+    state.guests[0]!.patience = 2;
+    const events = advance(state, 1);
+    expect(events).toContainEqual({ type: 'ORDER_DROPPED', orderId: 'g1-1', guestId: 'g1-1' });
+    expect(events).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'food' });
+    expect(state.orders).toEqual([]);
+    expect(state.guests[0]).toMatchObject({ phase: 'leaving', tableId: null });
+    expect([state.cashMinor, state.reputation]).toEqual([cashMinor, reputation]);
+    expect(state.ledger.entries.filter(({ kind }) => kind === 'sale' || kind === 'cogs')).toEqual([]);
+    expect(state.tally).toMatchObject({ paid: 0, lost: { food: 1 } });
+    expect(state.reviews).toMatchObject([{ guestId: 'g1-1', scores: { speed: 0, reliability: 0 } }]);
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+  });
   it('never leaves an order without its guest over 100 seeded days', () => {
     for (let seed = 0; seed < 100; seed++) {
       const state = createGameState(seed); state.phase = 'service'; planDay(state);
