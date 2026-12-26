@@ -61,6 +61,8 @@ const REGULAR_STREAM = 0x3a9d51e7;
 type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular' | 'criticPraiseDay' | 'skills'>;
 
 const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
+/** A completed larger hall attracts more visitors, including in tomorrow's forecast. */
+const attractionOf = (state: DemandState) => finishedProjects(state).includes('larger-hall') ? 1.5 : 1;
 
 /** The regular's visit on `state.day`, with the tick from opening, or null on the days without one. */
 export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>, duration: number) {
@@ -85,7 +87,7 @@ export function familiarVisits(state: Pick<GameState, 'skills' | 'seed' | 'day'>
 /** The guests expected on `state.day`, without the regular and the critic. The day is planned from it, and D08 shows it the night before. */
 export const dayForecast = (state: DemandState, duration: number): Forecast =>
   forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day),
-    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0, state.skills.includes('J05') ? 0.8 : 1);
+    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight', praiseHolds(state.criticPraiseDay, state.day) ? PRAISE_GOURMET_PERCENT : 0, state.skills.includes('J05') ? 0.8 : 1, attractionOf(state));
 
 function districtArrivals(state: DemandState, duration: number) {
   return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
@@ -93,7 +95,7 @@ function districtArrivals(state: DemandState, duration: number) {
 
 /** Expected arrival times for the given day and shift length. */
 export function demandPlan(state: DemandState, duration: number): number[] {
-  if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration);
+  if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration, attractionOf(state));
   const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
   const visits = [regularVisit(state, duration), criticVisit(state.seed, state.day, duration), ...familiarVisits(state, duration)];
   return [...offsets, ...visits.flatMap(visit => visit ? [visit.tick] : [])].sort((a, b) => a - b);

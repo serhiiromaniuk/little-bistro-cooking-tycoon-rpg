@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayStream, districtOf } from '../../src/core/district';
 import { drawArrivals, forecastFor } from '../../src/core/forecast';
-import { demandPlan, planDay } from '../../src/core/guests';
+import { dayForecast, demandPlan, planDay } from '../../src/core/guests';
 import { createGameState } from '../../src/core/state';
 import { serviceTicks } from '../../src/core/shift';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -14,6 +14,21 @@ const fixture = (seed: number, day: number) => {
 };
 
 describe('district service planning', () => {
+  it('forecasts and draws extra demand only once the larger hall is finished', () => {
+    const state = fixture(7, 8);
+    const ticks = serviceTicks(state);
+    const before = dayForecast(state, ticks).total;
+    state.works = { projectId: 'larger-hall', daysLeft: 1 };
+    expect(dayForecast(state, ticks).total).toBe(before);
+    state.works.daysLeft = 0;
+    const forecast = dayForecast(state, ticks);
+    expect(forecast.total).toBeGreaterThan(before * 1.4);
+    planDay(state);
+    expect(Math.abs(state.arrivals.filter(a => a.type !== 'regular' && a.type !== 'critic').length - forecast.total)).toBeLessThan(1.01);
+    state.works = null;
+    state.built = ['larger-hall'];
+    expect(dayForecast(state, ticks).total).toBe(forecast.total);
+  });
   it.each(['rain', 'fair'])('draws the type and hourly rates of a %s day', kind => {
     const seed = Array.from({ length: 1000 }, (_, i) => i + 1).find(i => {
       const d = districtOf(i, 8);
