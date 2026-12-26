@@ -118,6 +118,38 @@ export const scenes = [
     { hero: 'hero-1', text: 'Шкода. Це вже не врятувати.' },
     { hero: 'hero-2', text: 'Зате знатимемо чому: глянь у звіт.' },
   ] },
+  { id: 'critic-praise', lines: [
+    { hero: 'hero-2', text: 'Критик нас похвалив. Збережу вирізку.' },
+    { hero: 'hero-1', text: 'А я збережу рецепт. Про всяк випадок.' },
+  ] },
+  { id: 'critic-blame', lines: [
+    { hero: 'hero-2', text: 'Критик залишив зауваження. Прочитаймо.' },
+    { hero: 'hero-1', text: 'Прочитаємо. А потім спробую краще.' },
+  ] },
+  { id: 'larger-hall', lines: [
+    { hero: 'hero-2', text: 'Нова зала відкрита. Столів побільшало!' },
+    { hero: 'hero-1', text: 'Тоді й каструлю дістану більшу.' },
+  ] },
+  { id: 'terrace-open', lines: [
+    { hero: 'hero-2', text: 'Тераса готова. Гостей зустріну надворі.' },
+    { hero: 'hero-1', text: 'А я подбаю, щоб чай дійшов гарячим.' },
+  ] },
+  { id: 'first-late-shift', lines: [
+    { hero: 'hero-2', text: 'Сьогодні працюємо допізна. Стежу за залом.' },
+    { hero: 'hero-1', text: 'А я за плитою. І за годинником теж.' },
+  ] },
+  { id: 'first-named-sale', lines: [
+    { hero: 'hero-2', text: 'Нашу сімейну страву замовили й оплатили!' },
+    { hero: 'hero-1', text: 'Отже, я недарма куштував тричі.' },
+  ] },
+  { id: 'first-joint-skill', lines: [
+    { hero: 'hero-2', text: 'Домовилися: цю справу робимо разом.' },
+    { hero: 'hero-1', text: 'Ти знаєш зал, я знаю кухню. Чудова угода.' },
+  ] },
+  { id: 'marko-loyal', lines: [
+    { hero: 'hero-2', text: 'Марко знову прийшов. Ми йому справді рідні.' },
+    { hero: 'hero-1', text: 'Його улюблене вже на плиті. Майже.' },
+  ] },
 ] as const satisfies readonly Scene[];
 
 export type SceneId = typeof scenes[number]['id'];

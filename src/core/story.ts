@@ -7,6 +7,9 @@ import { heroRoles } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
+import { criticColumn } from './reviews.ts';
+import { MAX_LOYALTY } from './book.ts';
+import { shiftOf } from './shift.ts';
 import { districtOf } from './district.ts';
 import { CONTAINERS_ID, goodOn } from './stock.ts';
 import { BREAK_ID, breakLeftTicks, isSpent, shiftAllowed } from './shift.ts';
@@ -410,6 +413,17 @@ const moments: Record<SceneId, (state: GameState) => boolean> = {
   // Day 1 teaches the first order and is left in peace.
   'first-shortage': state => state.day > 1 && state.phase !== 'morning' && shortages(state.tally) > 0,
   'first-dirty': state => state.day > 1 && state.phase !== 'morning' && Object.values(state.wares).some(({ clean, dirty }) => !clean && dirty > 0),
+  'critic-praise': state => (state.phase === 'evening' || state.phase === 'night') && criticColumn(state.reviews)?.praised === true,
+  'critic-blame': state => (state.phase === 'evening' || state.phase === 'night') && criticColumn(state.reviews)?.praised === false,
+  'larger-hall': state => state.built.includes('larger-hall'),
+  'terrace-open': state => state.built.includes('terrace'),
+  'first-late-shift': state => (state.phase === 'service' || state.phase === 'closing' || state.phase === 'evening') && shiftOf(state) > 10,
+  // J01 requires the guest book; match its delivered order to the actual payment, including staff service.
+  'first-named-sale': state => state.book.orders.some(order => order.servedTick !== null && state.lab.book.some(({ variantId }) => variantId === order.dishId)
+    && state.ledger.entries.some(entry => entry.kind === 'sale' && entry.entityId === order.id)),
+  'first-joint-skill': state => state.skills.some(id => findSkill(id)?.owner === 'joint'),
+  'marko-loyal': state => state.regular.loyalty === MAX_LOYALTY,
+
 };
 
 /** The scene to play now: its moment has come and it has not been seen. */
@@ -440,6 +454,7 @@ export function comicOf(state: GameState): Strip['id'] | null {
     ['first-helper', state.staff.some(({ id }) => id === 'helper-1')],
     ['first-dish', state.lab.book.length > 0],
     ['first-week', state.day === WEEK_DAYS && state.phase === 'evening'],
+    ['first-month', state.day === 30 && state.phase === 'evening'],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }

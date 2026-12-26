@@ -10,7 +10,7 @@ export interface Panel {
 
 export interface Strip {
   /** Saved in `story.learned` once closed, so never renamed. */
-  id: 'intro' | 'first-evening' | 'first-helper' | 'first-dish' | 'first-week';
+  id: 'intro' | 'first-evening' | 'first-helper' | 'first-dish' | 'first-week' | 'first-month';
   /** What the pause screen calls it. */
   title: string;
   panels: readonly Panel[];
@@ -226,6 +226,14 @@ export const strips: readonly Strip[] = [
         circle(292, 26, 11, '#f4f0d8', false), circle(298, 22, 10, '#3b4a6b', false), [[20, 30], [40, 90], [300, 80], [280, 130], [24, 140]].map(([x, y]) => circle(x!, y!, 1.5, CREAM, false)).join(''),
         front(true), sign(160, 68, 176, 'Маленьке бістро', 16),
         lev(96, 214, 0.9, [[-30, -36], [36, -52]]), cup(133, 164), mira(228, 214, 0.9, [[-36, -52], [30, -92]])) },
+  ] },
+  { id: 'first-month', title: 'Перший місяць', panels: [
+    { text: 'Місяць тому тут було тихо. Тепер двері бістро знають гостей за кроками, а Лев — за апетитом.',
+      picture: sheet(room('#dce8d2', '#c9a47c'), front(true), lev(56, 210, 0.9), mira(264, 210, 0.9), sign(160, 62, 110, 'БІСТРО')) },
+    { text: 'Міра зводить рахунки й вітає гостей. Лев готує: за плитою завжди є місце для ще однієї доброї ідеї.',
+      picture: sheet(room('#e9d5b0', '#c9a47c'), stove(24, 142), pot(53, 142), lev(100, 208, 1), table(175, 168, 80), paper(195, 132, 35, 30), mira(265, 208, 1)) },
+    { text: 'Увечері вони нарешті сідають за чай. Бістро стало місцем, куди хочеться повернутися — і завтра теж.',
+      picture: sheet(room('#c6c8a8', '#b08b68'), windowAt(124, 28, '#3b4a6b', true), lev(92, 204, 1), mira(250, 204, 1), table(128, 166, 74), cup(146, 153), teapot(184, 160)) },
   ] },
 ];
 

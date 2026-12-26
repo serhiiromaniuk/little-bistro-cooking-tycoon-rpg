@@ -353,6 +353,52 @@ describe('the scenes', () => {
   });
 });
 
+describe('the later milestones', () => {
+  const cases: [string, (state: GameState) => void][] = [
+    ['critic-praise', state => { state.phase = 'evening'; state.reviews = [{ guestId: 'critic', type: 'critic', score: 85, scores: { quality: 85 } }]; }],
+    ['critic-blame', state => { state.phase = 'evening'; state.reviews = [{ guestId: 'critic', type: 'critic', score: 84, scores: { quality: 84 } }]; }],
+    ['larger-hall', state => { state.built = ['larger-hall']; }],
+    ['terrace-open', state => { state.built = ['terrace']; }],
+    ['first-late-shift', state => { state.phase = 'service'; state.shiftHours = 13; state.skills = ['F10', 'D12']; state.staff = [{ id: 'cook-1', works: true }, { id: 'waiter-1', works: true }] as GameState['staff']; }],
+    ['first-named-sale', state => {
+      state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Мрія' }];
+      state.book.orders = [{ id: 'order', type: 'grandma', day: 8, dishId: 'toast-cheese-mozzarella', priceMinor: 100, budgetMinor: 1000, orderedTick: 0, servedTick: 1 }];
+      state.ledger.entries = [{ id: '8-1', day: 8, kind: 'sale', amountMinor: 100, entityId: 'order' }];
+    }],
+    ['first-joint-skill', state => { state.skills = ['J01']; }],
+    ['marko-loyal', state => { state.regular.loyalty = 5; }],
+  ];
+  it.each(cases)('%s appears once and its seen flag survives a reload', (id, trigger) => {
+    let state = createGameState(1);
+    state.day = 8;
+    state.story.hints = false;
+    expect(sceneOf(state)).not.toBe(id);
+    trigger(state);
+    expect(see(state)).toBe(id);
+    expect(see(state)).not.toBe(id);
+    const saved = createGameState(1);
+    saved.story = state.story;
+    state.story = reload(saved).story;
+    expect(sceneOf(state)).not.toBe(id);
+    expect(state.story.learned.filter(item => item === id)).toHaveLength(1);
+  });
+
+  it('waits for a real payment of the named dish', () => {
+    const state = createGameState(1);
+    state.day = 8;
+    cases.find(([id]) => id === 'first-named-sale')![1](state);
+    state.ledger.entries = [];
+    expect(sceneOf(state)).not.toBe('first-named-sale');
+    state.ledger.entries.push({ id: '8-1', day: 8, kind: 'sale', amountMinor: 100, entityId: 'other' });
+    expect(sceneOf(state)).not.toBe('first-named-sale');
+    state.ledger.entries[0]!.entityId = 'order';
+    state.book.orders[0]!.servedTick = null;
+    expect(sceneOf(state)).not.toBe('first-named-sale');
+    state.book.orders[0]!.servedTick = 1;
+    expect(sceneOf(state)).toBe('first-named-sale');
+  });
+});
+
 /**
  * A week of mornings, evenings and nights with a save between each, seeing whatever scene is due.
  * `trouble` is what happens during the service of a day; a quiet week has nobody in at all.

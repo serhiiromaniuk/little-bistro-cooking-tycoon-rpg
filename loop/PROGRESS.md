@@ -59,7 +59,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Make each joint choice worth taking (GDD §8 Keystone, §15).
   - [x] [worker] Validate combined construction floors for independently built projects.
   - [x] [worker] Build «Тераса», a second project (GDD §10; Roadmap §8).
-  - [ ] [worker] (free) Tell the story after the first week, which now falls silent on Day 8. Add 6–8 two-line scenes to src/content/story.ts, each on the first time something real happens: the critic's praise or blame, new rooms opened, the first late shift, the first named dish sold, a joint choice learned, Марко's highest loyalty. Add one comic strip «Перший місяць» of three panels on the evening of Day 30 in src/content/comics.ts, about what this bistro became. Лев and Міра keep their voices and jobs; Ukrainian only. Moments go into src/core/story.ts, read from the state with no new saved field. Done when: unit tests show each scene once and never twice after a reload, and the strip fits in the existing comic browser test.
+  - [x] [worker] (free) Tell the story after the first week, which now falls silent on Day 8.
 
 - [ ] T35 Release candidate checks
   - [ ] [worker] (free) Show the night tab before the district news. At 667×320 the bulletin fills the first screen of every tab, so «Магазин» opens with nothing to buy in view. Fold src/ui/DistrictBulletin.tsx at night into one row with the headlines (weather, event, breakdown) that opens on a tap to the full text; a breakdown must be noticeable while folded. Leave the morning card as it is. Update the README limitation. Done when: tests/e2e/late-game.spec.ts checks at 667×320 that the first shop item is in view on opening the tab, that the row is 44 px and opens, and the existing layout checks pass.
@@ -91,8 +91,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- «Тераса» is built (GDD §10, Built_Contracts «T34 terrace»). Its floor is `Layout.terrace`, not a bigger zone; `openProjects`/`closedTables` in works.ts hold the weather rule.
-- It pays back only for a quick bot (GDD §15 «тераса»); a 3 s bot gains next to nothing from it.
-- The bulletin now also has a «Тераса … зачинена» line: the fold slice should keep it noticeable in the folded row.
-- `npm run check` next to a browser run can time out the 30-day simulation (31 s alone, 60 s limit).
+- The story now follows eight later milestones and the Day 30 comic; all use existing saved state.
+- The night bulletin fold and browser test speed slices are next under T35.
 - Phone checks and sound remain postponed; WebGL remains provisional.

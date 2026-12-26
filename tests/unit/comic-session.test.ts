@@ -62,7 +62,7 @@ test('starting upright lets the intro lead straight into the morning after rotat
   expect(session.snapshot().phase).toBe('morning');
 });
 
-test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening']] as const)('%s opens and holds its report', (id, day, phase) => {
+test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening'], ['first-month', 30, 'evening']] as const)('%s opens and holds its report', (id, day, phase) => {
   const state = createGameState(1);
   state.day = day; state.phase = phase;
   state.story.learned = ['intro'];
@@ -128,4 +128,26 @@ test('hiring opens the helper strip immediately', () => {
   expect(session.comic()).toBe('first-helper');
   session.closeComic();
   expect(session.exportSave().state.story.learned).toContain('first-helper');
+});
+
+
+test('the first month opens only on its evening and stays closed after reload', () => {
+  const state = createGameState(1);
+  state.story.learned = ['intro', 'first-evening', 'first-week'];
+  state.day = 29; state.phase = 'evening';
+  expect(comicOf(state)).toBeNull();
+  state.day = 30; state.phase = 'service';
+  expect(comicOf(state)).toBeNull();
+  state.phase = 'evening';
+  const session = createSession(() => {}, { state });
+  expect(session.comic()).toBe('first-month');
+  session.closeComic();
+  const saved = session.exportSave().state;
+  expect(comicOf(saved)).toBeNull();
+  // Validate the persisted learned IDs independently of the synthetic day and phase.
+  const valid = createGameState(1); valid.story = saved.story;
+  const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(valid, 1))));
+  if (!result.ok) throw new Error(result.reason);
+  state.story = result.snapshot.state.story;
+  expect(comicOf(state)).toBeNull();
 });
