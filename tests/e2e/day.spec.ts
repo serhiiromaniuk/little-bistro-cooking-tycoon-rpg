@@ -48,7 +48,8 @@ async function finishDay(page: Page, day: number) {
   // An empty room goes straight to evening on the last service tick.
   await expect.poll(async () => (await saved()).phase).toMatch(/^(closing|evening)$/);
   const closed = await saved();
-  expect(closed.tick).toBe(opening + 7200);
+  // The page is live, so a tick more may be saved by now; the phase keeps the tick it began on.
+  expect(closed.phaseStartTick).toBe(opening + 7200);
   if (closed.phase === 'closing') {
     expect(closed.guests.length).toBeGreaterThan(0);
     await advance();

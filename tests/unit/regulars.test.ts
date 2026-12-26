@@ -3,7 +3,7 @@ import { findDish } from '../../src/content/dishes';
 import { nextVisitDay, startRegular } from '../../src/core/book';
 import { dispatch, type Command } from '../../src/core/commands';
 import { advanceGuests, dayForecast, demandPlan, mealTicks, planDay, regularVisit } from '../../src/core/guests';
-import { refuseOrder, takeSeatedOrders, useTarget } from '../../src/core/orders';
+import { refuseOrder, takeOrderAtTable, takeSeatedOrders, useTarget } from '../../src/core/orders';
 import { createPauseController } from '../../src/core/pause';
 import { chooseDish } from '../../src/core/recipes';
 import { serviceTicks } from '../../src/core/shift';
@@ -124,6 +124,12 @@ describe('the regular', () => {
     seatRegular(state);
     expect(takeSeatedOrders(state)).toEqual([]);
     expect(state.orders).toEqual([]);
+    // The usual is not to be had, which Міра would talk over; the waiter does not know there is one.
+    state.menu = ['tea'];
+    const events = takeOrderAtTable(state, regularOf(state).tableId!);
+    expect(events.map(({ type }) => type)).toContain('ORDER_TAKEN');
+    expect(events.some(({ type }) => type.startsWith('USUAL'))).toBe(false);
+    expect(regularOf(state).substituted).toBeFalsy();
   });
 
   it('comes less often after being sent away, and the usual is never a guess', () => {

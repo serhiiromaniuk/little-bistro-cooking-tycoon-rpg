@@ -58,11 +58,14 @@ describe('orders', () => {
   it('never leaves an order without its guest over 100 seeded days', () => {
     for (let seed = 0; seed < 100; seed++) {
       const state = createGameState(seed); state.phase = 'service'; planDay(state);
+      const orphaned: number[] = [];
       for (let tick = 0; tick < 6000; tick++) {
         for (const guest of state.guests) if (guest.phase === 'ordering') walk(state, 'hero-2');
         step(state, pause);
-        expect(state.orders.every(o => state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))).toBe(true);
+        // One `expect` a seed: 600 000 of them are slower than the days themselves.
+        if (!state.orders.every(o => state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) orphaned.push(tick);
       }
+      expect(orphaned, `seed ${seed}`).toEqual([]);
     }
   });
 });
