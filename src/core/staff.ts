@@ -283,7 +283,7 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(CHOP_ID)!.passiveRate));
     if (task.progress < total) return [];
     worker.task = null;
-    const { costsMinor, lastDay } = cutPortions(state.batches, prep.dishId, 1, state.day);
+    const { costsMinor, lastDay } = cutPortions(state.batches, prep.dishId, 1, state.day, state.skills);
     state.preps.push({ id: `prep-${state.tick}`, dishId: prep.dishId, costsMinor, lastDay, boosted: 0, worked: total });
     return [{ type: 'WORKER_DONE', workerId: worker.id, operationId: 'chop', count: 1 }];
   }

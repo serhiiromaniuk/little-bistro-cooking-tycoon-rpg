@@ -353,8 +353,10 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
     const map = page.getByRole('group', { name: 'Карта навичок' });
     await button(page, 'Зменшити').tap();
     const nodes = map.locator('.skill-node');
-    await expect(nodes).toHaveCount(skills.length);
-    for (let i = 0; i < skills.length; i++) {
+    // Day 2 with nothing written off: the hidden skills are not there.
+    const shown = skills.filter(skill => !skill.hidden).length;
+    await expect(nodes).toHaveCount(shown);
+    for (let i = 0; i < shown; i++) {
       const node = nodes.nth(i);
       await node.scrollIntoViewIfNeeded();
       const metrics = await node.evaluate(el => {
@@ -368,7 +370,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
       expect(metrics.labelWidth).toBeLessThanOrEqual(metrics.labelClient + 1);
       expect(metrics.labelHeight).toBeLessThanOrEqual(metrics.nodeHeight);
     }
-    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(skills.length);
+    await expect(nodes.filter({ has: page.locator('[class="skill-mark"]') })).toHaveCount(shown);
     await expect(map.locator('[data-state="owned"]')).toHaveCount(1);
     await expect(map.locator('[data-state="available"]').first()).toBeAttached();
     await expect(map.locator('[data-state="locked"]').first()).toBeAttached();

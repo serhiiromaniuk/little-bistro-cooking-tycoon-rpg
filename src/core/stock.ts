@@ -36,6 +36,9 @@ export const CONTAINERS_ID = 'containers';
 /** How many portions the containers hold in all. TUNE. */
 export const PREP_PLACES = 6;
 
+/** How many days after the day they were cut portions keep, if what went into them does: F08 adds one. */
+export const prepDays = (skills: readonly string[]) => (skills.includes('F08') ? 2 : 1);
+
 export function preparedPortions(preps: readonly Prep[]): number {
   return preps.reduce((sum, { costsMinor }) => sum + costsMinor.length, 0);
 }

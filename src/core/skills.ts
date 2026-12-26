@@ -1,15 +1,31 @@
-import { BREAKS_NEEDED, findSkill } from '../content/skills.ts';
+import { BREAKS_NEEDED, findSkill, type Skill } from '../content/skills.ts';
+import { DISTRICT_FROM_DAY } from './district.ts';
 import { post } from './ledger.ts';
 import type { GameState } from './state.ts';
 
-export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' | 'skill-locked' | 'not-enough-sp' | 'not-enough-money';
+export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' | 'skill-locked' | 'not-built-yet' | 'not-enough-sp' | 'not-enough-money';
 export type SkillEvent = { type: 'SKILL_ALLOCATED'; skillId: string };
+/** What of the run a skill may wait for. */
+export type Unlocks = Pick<GameState, 'day' | 'wroteOff' | 'breaks'>;
+
+/** Whether what the skill waits for has happened; its prerequisites are another matter. */
+export function hasHappened({ unlock }: Skill, { day, wroteOff, breaks }: Unlocks): boolean {
+  if (unlock === 'write-off') return wroteOff;
+  if (unlock === 'breaks') return breaks >= BREAKS_NEEDED;
+  // The first district bulletin is read on the morning of that day.
+  return unlock !== 'bulletin' || day >= DISTRICT_FROM_DAY;
+}
+
+/** A hidden skill is not on the map until then. */
+export const isShown = (skill: Skill, unlocks: Unlocks) => !skill.hidden || hasHappened(skill, unlocks);
+
 export function allocateSkill(state: GameState, id: string): SkillEvent[] | SkillRejection {
   if (state.phase !== 'night') return 'wrong-phase';
   const skill = findSkill(id);
   if (!skill) return 'unknown-skill';
   if (state.skills.includes(id)) return 'already-owned';
-  if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite)) || (skill.unlock === 'write-off' && !state.wroteOff) || (skill.unlock === 'breaks' && state.breaks < BREAKS_NEEDED)) return 'skill-locked';
+  if (skill.prerequisites.some(prerequisite => !state.skills.includes(prerequisite)) || !hasHappened(skill, state)) return 'skill-locked';
+  if (skill.comingSoon) return 'not-built-yet';
   if (state.growth[skill.owner].sp < skill.costSp) return 'not-enough-sp';
   // Whatever is bought with it is equipment in the books.
   if (skill.costMinor && !post(state, 'equipment', skill.costMinor, id)) return 'not-enough-money';

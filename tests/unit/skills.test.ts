@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { skills } from '../../src/content/skills';
+import { findSkill, skills } from '../../src/content/skills';
+import { isShown } from '../../src/core/skills';
 import { validateSkills } from '../../scripts/validate-content';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
@@ -130,4 +131,43 @@ it('takes D11 only after D03 and keeps it across a reload', () => {
   expect(learn('D11').accepted).toBe(true);
   const saved = readSnapshot(createSnapshot(state, 1));
   expect(saved.ok && saved.snapshot.state.skills).toEqual(['D03', 'D11']);
+});
+
+describe('hidden skills', () => {
+  const atNight = (day: number) => {
+    const state = createGameState(1);
+    Object.assign(state, { day, phase: 'night' });
+    for (const growth of Object.values(state.growth)) Object.assign(growth, { level: 2, sp: 1 });
+    return state;
+  };
+  const learn = (state: ReturnType<typeof atNight>, skillId: string) => dispatch(state, pause, { type: 'ALLOCATE_SKILL', skillId });
+  const loads = (state: ReturnType<typeof atNight>) => readSnapshot(createSnapshot(state, 1)).ok;
+
+  it('keeps F08 off the map and locked until the first write-off', () => {
+    const state = atNight(2);
+    state.skills = ['F07'];
+    state.wroteOff = false;
+    expect(isShown(findSkill('F08')!, state)).toBe(false);
+    expect(learn(state, 'F08')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    state.wroteOff = true;
+    expect(isShown(findSkill('F08')!, state)).toBe(true);
+    expect(learn(state, 'F08')).toMatchObject({ accepted: true });
+    expect(loads(state)).toBe(true);
+    state.wroteOff = false;
+    expect(loads(state)).toBe(false);
+  });
+
+  it('shows D09 from Day 8, and nobody can have it before its modifications exist', () => {
+    const state = atNight(7);
+    expect(isShown(findSkill('D09')!, state)).toBe(false);
+    expect(learn(state, 'D09')).toMatchObject({ accepted: false, reason: 'skill-locked' });
+    state.day = 8;
+    expect(isShown(findSkill('D09')!, state)).toBe(true);
+    const before = structuredClone(state);
+    expect(learn(state, 'D09')).toMatchObject({ accepted: false, reason: 'not-built-yet' });
+    expect(state).toEqual(before);
+    expect(loads(state)).toBe(true);
+    state.skills = ['D09'];
+    expect(loads(state)).toBe(false);
+  });
 });

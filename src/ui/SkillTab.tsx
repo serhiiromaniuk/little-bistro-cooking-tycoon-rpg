@@ -4,6 +4,7 @@ import { heroRoles } from '../content/heroes';
 import { BREAKS_NEEDED, findSkill, skills, type Skill } from '../content/skills';
 import { money } from '../content/money';
 import type { Session } from '../app/session';
+import { hasHappened, isShown, type Unlocks } from '../core/skills';
 import type { HeroId } from '../core/state';
 import type { NightData } from './NightScreen';
 
@@ -20,12 +21,8 @@ const rows = Math.max(...skills.map(skill => skill.position.y)) + 1;
 const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 1.5) * CELL.width, y: (y + 0.5) * CELL.height });
 
 export type SkillState = 'owned' | 'available' | 'locked';
-/** What of the run a skill may wait for: a write-off for F07, shifts with a break for F12. */
-export type Unlocks = Pick<NightData, 'wroteOff' | 'breaks'>;
-const unlocked = ({ unlock }: Skill, { wroteOff, breaks }: Unlocks) =>
-  unlock === 'write-off' ? wroteOff : unlock === 'breaks' ? breaks >= BREAKS_NEEDED : true;
 export const skillState = (skill: Skill, owned: readonly string[], unlocks: Unlocks): SkillState => owned.includes(skill.id) ? 'owned'
-  : skill.prerequisites.every(id => owned.includes(id)) && unlocked(skill, unlocks) ? 'available' : 'locked';
+  : skill.prerequisites.every(id => owned.includes(id)) && hasHappened(skill, unlocks) && !skill.comingSoon ? 'available' : 'locked';
 /** What the map says on the node itself of a skill that asks for more than SP. */
 export function toll(skill: Skill, owned: readonly string[], breaks: number): string {
   if (owned.includes(skill.id)) return '';
@@ -41,11 +38,12 @@ function StateMark({ state }: { state: SkillState }) {
 const states: Record<SkillState, string> = { owned: 'вивчено', available: 'доступно', locked: 'замкнено' };
 
 /** Why the skill cannot be taken yet, one line for each reason. */
-export function missing(skill: Skill, owned: readonly string[], sp: number, { wroteOff, breaks }: Unlocks, cash: number): string[] {
+export function missing(skill: Skill, owned: readonly string[], sp: number, { wroteOff, breaks }: Omit<Unlocks, 'day'>, cash: number): string[] {
   if (owned.includes(skill.id)) return [];
   const lines = skill.prerequisites.filter(id => !owned.includes(id)).map(id => `Спершу вивчи «${findSkill(id)!.name}».`);
   if (skill.unlock === 'write-off' && !wroteOff) lines.push('Відкриється після першого списання продуктів або страви.');
   if (skill.unlock === 'breaks' && breaks < BREAKS_NEEDED) lines.push(`Потрібні ${BREAKS_NEEDED} зміни з перервою, було: ${breaks}.`);
+  if (skill.comingSoon) lines.push('Ще готується: вивчити можна буде пізніше.');
   if (skill.costMinor && cash < skill.costMinor) lines.push(`Ще бракує ${money(skill.costMinor - cash)}.`);
   if (sp < skill.costSp) lines.push(`Бракує очок навичок: ${skill.costSp - sp}. Нове очко дає новий рівень.`);
   return lines;
@@ -79,7 +77,8 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
   const map = useRef<HTMLDivElement>(null);
   const shown = useRef(zoom);
   const scale = ZOOMS[zoom]!;
-  const skill = selected ? findSkill(selected) : undefined;
+  const shownSkills = skills.filter(node => isShown(node, data));
+  const skill = shownSkills.find(node => node.id === selected);
   // Zooming keeps the middle of the view where it was.
   useLayoutEffect(() => {
     const view = map.current, ratio = scale / ZOOMS[shown.current]!;
@@ -93,14 +92,14 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
   return <div className="skill-tab">
     <div className="skill-map" ref={map} role="group" aria-label="Карта навичок">
       <div className="skill-canvas" style={{ width: columns * CELL.width * scale, height: rows * CELL.height * scale }}>
-        <svg width="100%" height="100%" aria-hidden="true">{skills.flatMap(node => (node.prerequisites.length ? node.prerequisites.map(id => findSkill(id)!.position) : [starts[node.owner]]).map((from, index) => {
+        <svg width="100%" height="100%" aria-hidden="true">{shownSkills.flatMap(node => (node.prerequisites.length ? node.prerequisites.flatMap(id => shownSkills.find(other => other.id === id)?.position ?? []) : [starts[node.owner]]).map((from, index) => {
           const a = at(from), b = at(node.position);
           return <line key={`${node.id}-${index}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} data-owned={data.skills.includes(node.id) || undefined} />;
         }))}</svg>
         {(Object.keys(starts) as HeroId[]).map(id => { const { x, y } = at(starts[id]); const size = NODE.height * scale * 1.2; return <div className="skill-start" key={id} style={{ left: x, top: y, width: size, height: size, ...font }}>
           {heroRoles[id].name}<small>очок: {data.sp[id]}</small>
         </div>; })}
-        {skills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); return <button type="button" className="skill-node" key={node.id}
+        {shownSkills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
           aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}`} aria-pressed={selected === node.id} onClick={() => setSelected(selected === node.id ? null : node.id)}>
           <StateMark state={state} /><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>

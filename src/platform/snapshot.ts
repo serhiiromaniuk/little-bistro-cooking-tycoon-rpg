@@ -8,7 +8,8 @@ import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, ty
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
 import { ingredients, type IngredientId } from '../content/ingredients.ts';
 import { suppliers } from '../content/suppliers.ts';
-import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
+import { CONTAINERS_ID, EMERGENCY_DISHES, EMERGENCY_INGREDIENTS, EMERGENCY_PORTIONS, hasIngredients, holdsSupplies, MAX_LINE_COUNT, PREP_PLACES, prepDays, preparedPortions, type Batch, type Delivery, type Prep } from '../core/stock.ts';
+import { hasHappened } from '../core/skills.ts';
 import { factors, guestTypes } from '../content/guests.ts';
 import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
@@ -508,7 +509,7 @@ function readDeliveries(value: unknown, day: number, phase: Phase, stock: readon
   return result;
 }
 
-/** What was cut today or the day before and is still good, no more than the containers hold. */
+/** What was cut lately and is still good, no more than the containers hold. */
 function readPreps(value: unknown, day: number): Prep[] | null {
   if (!Array.isArray(value)) return null;
   const preps: Prep[] = [];
@@ -518,7 +519,7 @@ function readPreps(value: unknown, day: number): Prep[] | null {
     if (typeof id !== 'string' || !id || preps.some(prep => prep.id === id)
       || typeof dishId !== 'string' || findDish(dishId)?.steps[0] !== 'chop'
       || !Array.isArray(costsMinor) || !costsMinor.length || costsMinor.length > PREP_PLACES || !Array.from(costsMinor).every(cost => isInteger(cost, 0))
-      || !isInteger(worked, 1) || !isInteger(boosted, 0, worked) || !isInteger(lastDay, day, day + 1)) return null;
+      || !isInteger(worked, 1) || !isInteger(boosted, 0, worked) || !isInteger(lastDay, day, day + prepDays(['F08']))) return null;
     preps.push({ id, dishId, costsMinor: [...costsMinor] as number[], boosted, worked, lastDay });
   }
   return preparedPortions(preps) <= PREP_PLACES ? preps : null;
@@ -632,7 +633,11 @@ function readState(value: unknown): GameState | null {
   const owned: string[] = value.skills;
   if (owned.some(id => findSkill(id)!.prerequisites.some(required => !owned.includes(required)))) return null;
   state.skills = [...owned];
-  if (!state.wroteOff && owned.some(id => findSkill(id)!.unlock === 'write-off')) return null;
+  // F12's breaks are judged below, once they are read.
+  if (owned.map(id => findSkill(id)!).some(skill => skill.comingSoon
+    || (skill.unlock !== 'breaks' && !hasHappened(skill, { day, wroteOff: state.wroteOff, breaks: 0 })))) return null;
+  // Only F08 keeps a portion two days past the one it was cut on.
+  if (preps.some(prep => prep.lastDay > day + prepDays(owned))) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;
   if (!owned.includes('D12') && state.staff.some(({ id, jobs }) => jobs.some((job, i) => job !== findWorker(id)!.jobs[i]))) return null;
   const training = readTraining(value.training, owned);

@@ -3,7 +3,7 @@
 import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { openOrders, uncoveredOrders } from './orders.ts';
-import { consumeIngredients, CONTAINERS_ID, hasIngredients, PREP_PLACES, preparedPortions, type Batch } from './stock.ts';
+import { consumeIngredients, CONTAINERS_ID, hasIngredients, PREP_PLACES, prepDays, preparedPortions, type Batch } from './stock.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { isSpent } from './shift.ts';
@@ -147,14 +147,14 @@ export function prepDishes({ menu }: Pick<GameState, 'menu'>): string[] {
 
 /**
  * Takes the portions' ingredients out of these batches: what each cost, and the last day they keep,
- * the next one and no longer than what went into them.
+ * `prepDays` after this one and no longer than what went into them.
  */
-export function cutPortions(batches: Batch[], dishId: string, portions: number, day: number): { costsMinor: number[]; lastDay: number } {
+export function cutPortions(batches: Batch[], dishId: string, portions: number, day: number, skills: readonly string[]): { costsMinor: number[]; lastDay: number } {
   const { ingredients } = findDish(dishId)!;
   const before = batches.map(({ count }) => count);
   const costsMinor = Array.from({ length: portions }, () => consumeIngredients(batches, ingredients)!);
   const used = batches.filter(({ count }, index) => count < before[index]!);
-  return { costsMinor, lastDay: Math.min(day + 1, ...used.flatMap(({ expiresDay }) => expiresDay ?? [])) };
+  return { costsMinor, lastDay: Math.min(day + prepDays(skills), ...used.flatMap(({ expiresDay }) => expiresDay ?? [])) };
 }
 
 /**
@@ -166,7 +166,7 @@ export function prepQuote(state: GameState, hero: CharacterState, dishId: string
   const rejection = prepRejection({ ...state, characters: state.characters.map(other => other === hero ? judged : other) }, judged, dishId, portions);
   const needed = Array.from({ length: portions }, () => findDish(dishId)!.ingredients).flat();
   if (!hasIngredients(state.batches, needed)) return { rejection, costMinor: null, lastDay: null };
-  const { costsMinor, lastDay } = cutPortions(structuredClone(state.batches), dishId, portions, state.day);
+  const { costsMinor, lastDay } = cutPortions(structuredClone(state.batches), dishId, portions, state.day, state.skills);
   return { rejection, costMinor: costsMinor.reduce((sum, cost) => sum + cost, 0), lastDay: state.items.includes(CONTAINERS_ID) ? lastDay : null };
 }
 
@@ -248,11 +248,12 @@ export function qualityOf({ boosted, worked, doneness, platedTick }: Food, tick:
 /**
  * The finished work of a prep, with `work` and the task's boost counted for one portion: the portions
  * go into the containers, or without them the one into his hands. The ingredients leave the stock
- * here and only here. They keep through the next day, and no longer than what went into them.
+ * here and only here. They keep through the next day, with F08 one more, and no longer than what went
+ * into them.
  */
 export function finishPrep(state: GameState, hero: CharacterState, task: TaskState, work: number): RecipeEvent {
   if (!state.items.includes(CONTAINERS_ID)) return finishStep(state, hero, task, work);
-  const { costsMinor, lastDay } = cutPortions(state.batches, task.dishId!, task.portions!, state.day);
+  const { costsMinor, lastDay } = cutPortions(state.batches, task.dishId!, task.portions!, state.day, state.skills);
   state.preps.push({ id: `prep-${state.tick}`, dishId: task.dishId!, costsMinor, boosted: task.boosted, worked: work, lastDay });
   return { type: 'DISH_PREPPED', characterId: hero.id, dishId: task.dishId!, portions: task.portions! };
 }

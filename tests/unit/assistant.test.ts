@@ -68,6 +68,13 @@ describe('assistant prep assignment', () => {
     expect(state.preps.flatMap(prep => prep.costsMinor)).toHaveLength(2);
     expect(state.preps.every(prep => prep.boosted === 0)).toBe(true);
   });
+  it('dates Оля’s portions a day later with F08', () => {
+    const { state, pause } = setup();
+    state.skills.push('F08');
+    for (let i = 0; i < 1500; i++) step(state, pause);
+    expect(state.preps.map(({ lastDay }) => lastDay)).toEqual([7, 7]);
+    expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
+  });
   it('rechecks an order that arrives during the walk and leaves its ingredients untouched', () => {
     const { state, pause } = setup();
     for (const batch of state.batches) batch.count = 1;

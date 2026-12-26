@@ -387,6 +387,53 @@ describe('F07 and the containers', () => {
   });
 });
 
+describe('F08 «Акуратні заготовки»', () => {
+  const kept = (batches?: Batch[]) => {
+    const state = morning(true, batches);
+    state.skills.push('F08');
+    return state;
+  };
+
+  it('keeps a portion one day longer, and no longer than what went into it', () => {
+    const state = kept();
+    expect(prepQuote(state, hero(state), 'salad', 2)).toMatchObject({ lastDay: 7 });
+    prepped(state, 'salad', 2);
+    // The bread of the sandwich is good through Day 6 only.
+    expect(prepQuote(state, hero(state), 'hot-sandwich', 1)).toMatchObject({ lastDay: 6 });
+    prepped(state, 'hot-sandwich', 1);
+    expect(state.preps.map(({ lastDay }) => lastDay)).toEqual([7, 6]);
+    reload(state);
+  });
+
+  it('writes the portions off the morning after their new last day', () => {
+    let state = kept();
+    prepped(state, 'salad', 2);
+    for (const day of [6, 7]) {
+      state.phase = 'night';
+      send(state, { type: 'START_NEXT_DAY' });
+      expect([state.day, state.preps.length]).toEqual([day, 1]);
+      state = reload(state);
+    }
+    state.phase = 'night';
+    send(state, { type: 'START_NEXT_DAY' });
+    expect([state.preps, state.tally.wasted.expired! > 0]).toEqual([[], true]);
+    reload(state);
+  });
+
+  it('is the only way a save holds a portion two days ahead', () => {
+    const loads = (state: GameState, lastDay: number) => {
+      state.preps[0]!.lastDay = lastDay;
+      return readSnapshot(createSnapshot(state, 1)).ok;
+    };
+    const plain = morning();
+    prepped(plain, 'salad', 1);
+    expect([loads(plain, 6), loads(plain, 7)]).toEqual([true, false]);
+    const state = kept();
+    prepped(state, 'salad', 1);
+    expect([loads(state, 7), loads(state, 8)]).toEqual([true, false]);
+  });
+});
+
 describe('the hint for a full pass', () => {
   const only: LessonId[] = lessons.map(({ id }) => id).filter(id => id !== 'discard');
   const hintFor = (state: GameState) => hintOf({ ...state, story: { learned: only, hints: true } });

@@ -66,7 +66,7 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
     {data.preps.length > 0 && <section className="night-preps" aria-label="Заготовки в контейнерах">
       <h3>Заготовки в контейнерах</h3>
       <ul>{data.preps.map(({ id, dishId, costsMinor, lastDay }) => <li key={id}>
-        <strong>{findDish(dishId)!.name}</strong> · порцій: {costsMinor.length} · {lastDay > data.day ? `завтра (День ${lastDay}) останній день` : <mark>⚠ викинуть до ранку</mark>}
+        <strong>{findDish(dishId)!.name}</strong> · порцій: {costsMinor.length} · {lastDay > data.day + 1 ? `зберігаються до Дня ${lastDay}` : lastDay > data.day ? `завтра (День ${lastDay}) останній день` : <mark>⚠ викинуть до ранку</mark>}
       </li>)}</ul>
     </section>}
     {data.deliveries.length > 0 && <section className="night-preps" aria-label="Замовлення в дорозі">
