@@ -1,9 +1,8 @@
-import { fullNight } from './late-game-fixture';
+import { busyEvening, fullNight } from './late-game-fixture';
 import type { Page } from '@playwright/test';
 import { expect, seedSave, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
 import { LOAN_MINOR } from '../../src/core/ledger';
-import { beginEvening } from '../../src/core/day';
 import { findSkill } from '../../src/content/skills';
 import { strips } from '../../src/content/comics';
 import { explanations, lessons } from '../../src/content/story';
@@ -29,10 +28,10 @@ function shortNight(help: 'loan' | 'supplies'): GameState {
  * Everything on the night screen that is under 44 px, cut, lying over something else or scrolling
  * sideways. The skill map pans, so what it has out of view is not cut.
  */
-function layoutProblems(page: Page) {
-  return page.evaluate(() => {
+function layoutProblems(page: Page, selector = '.night-screen') {
+  return page.evaluate((selector) => {
     const problems: string[] = [];
-    const screen = document.querySelector('.night-screen')!;
+    const screen = document.querySelector(selector)!;
     type Box = { left: number; top: number; right: number; bottom: number };
     type Piece = { el: Element; name: string; rect: Box; seen: Box | null; scroller: Element | null; control: Element | null };
     const overflows = (el: Element) => { const { overflowX, overflowY } = getComputedStyle(el); return overflowX !== 'visible' || overflowY !== 'visible'; };
@@ -106,7 +105,7 @@ function layoutProblems(page: Page) {
     const root = document.documentElement;
     if (scrollX || scrollY || root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) problems.push('the page scrolls');
     return [...new Set(problems)];
-  });
+  }, selector);
 }
 
 async function openNight(page: Page, size: { width: number; height: number }, state: GameState) {
@@ -206,18 +205,14 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
   test(`late game evening report and pause fit at ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    const state = createGameState(1);
-    Object.assign(state, { day: 40, cashMinor: 1_000_000, arrivals: [],
-      story: { learned: [...strips.map(x => x.id), ...lessons.map(x => x.id), ...explanations.map(x => x.id)], hints: false } });
-    state.ledger.openingMinor = state.cashMinor;
-    beginEvening(state, []);
+    const state = busyEvening();
     await page.goto('/?renderer=canvas');
     await seedSave(page, state);
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
     const pause = page.getByRole('dialog', { name: 'Пауза' });
     await expect(pause).toBeVisible();
-    await page.addStyleTag({ content: '.dev-panel { display: none; }' });
+    await page.addStyleTag({ content: '.dev-panel { display: none; } .game-screen { --safe-top: 8px; --safe-right: 24px; --safe-bottom: 8px; --safe-left: 24px; }' });
 
     // Every control is reachable by scrolling the dialog, including the graphics settings.
     await pause.getByRole('button', { name: 'Графіка' }).tap();
@@ -237,27 +232,31 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
     await pause.getByRole('button', { name: 'Перший тиждень' }).evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: test.info().outputPath('late-pause.png') });
     await pause.getByRole('button', { name: 'Продовжити' }).tap();
-    const note = page.getByRole('note').getByRole('button', { name: 'Зрозуміло' });
-    if (await note.isVisible()) await note.tap();
     const report = page.locator('.strategy-screen');
     await expect(report.getByRole('heading', { name: 'Вечір · День 40' })).toBeVisible();
+    await expect(page.locator('.fullscreen-note')).toBeVisible();
+    await expect(report.locator('.report-critic')).toContainText('Бабусина затишна мрія');
+    await expect(report.locator('.report-helper').filter({ hasText: 'приготував страв: 8' })).toBeVisible();
+    await expect(report.getByText('Зарплата', { exact: true }).first()).toBeVisible();
+    await expect(report.getByText('Бракувало: Бабусина затишна мрія')).toBeVisible();
     await report.getByRole('button', { name: 'Останні дні' }).tap();
-    for (const button of await report.locator('button').all()) {
-      await button.evaluate(el => el.scrollIntoView({ block: 'center' }));
-      await expect(button).toBeInViewport({ ratio: 1 });
-      const box = await button.boundingBox();
-      expect(box && [box.width >= 44, box.height >= 44]).toEqual([true, true]);
+    const history = report.getByRole('region', { name: 'Останні дні' });
+    await expect(history.getByText('Днів у підсумку: 7')).toBeVisible();
+    await expect(history.getByText('Бабусина затишна мрія').first()).toBeVisible();
+    for (const noteOpen of [true, false]) {
+      if (!noteOpen) await closeNote(page);
+      // Check the full scrollable layout and the visible fixed controls at both ends.
+      for (const position of ['top', 'bottom'] as const) {
+        await report.evaluate((el, position) => el.scrollTo(0, position === 'top' ? 0 : el.scrollHeight), position);
+        expect(await layoutProblems(page, '.strategy-screen'), `${position}, note open: ${noteOpen}`).toEqual([]);
+      }
+      for (const button of await report.locator('button').all()) {
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      await report.getByRole('heading', { name: 'Підсумок дня' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`late-evening-${noteOpen}.png`) });
     }
-    const layoutProblems = await report.locator('button, dt, dd').evaluateAll(elements => elements.flatMap(el => {
-      const r = el.getBoundingClientRect();
-      const sibling = el.tagName === 'DT' ? el.nextElementSibling?.getBoundingClientRect() : null;
-      return el.scrollWidth > el.clientWidth + 1 || (sibling && r.right > sibling.left) ? [el.textContent?.trim()] : [];
-    }));
-    expect(layoutProblems).toEqual([]);
-    expect(await report.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
-    expect(await page.evaluate(() => [scrollX, scrollY, document.documentElement.scrollWidth - innerWidth])).toEqual([0, 0, 0]);
-    await report.getByRole('heading', { name: 'Підсумок дня' }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath('late-evening.png') });
     await report.getByRole('button', { name: 'До ночі' }).tap();
     await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
   });

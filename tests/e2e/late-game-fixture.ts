@@ -3,7 +3,8 @@ import { createGameState, type GameState } from '../../src/core/state';
 import { dishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { suppliers } from '../../src/content/suppliers';
-import { LOAN_MINOR } from '../../src/core/ledger';
+import { LOAN_MINOR, post } from '../../src/core/ledger';
+import { beginEvening, todayRecord } from '../../src/core/day';
 import { supplierExpiry } from '../../src/core/suppliers';
 import { openRooms } from '../../src/core/works';
 import { hireWorker } from '../../src/core/staff';
@@ -48,3 +49,28 @@ export function fullNight(): GameState {
   return state;
 }
 
+
+/** A closed, busy day with real ledger entries and earlier days in the report. */
+export function busyEvening(): GameState {
+  const state = fullNight();
+  const dish = 'toast-cheese-mozzarella';
+  state.lab.book[0]!.name = 'Бабусина затишна мрія';
+  state.phase = 'service';
+  state.arrivals = [];
+  state.batches = [];
+  state.deliveries = [];
+  state.ledger = { openingMinor: state.cashMinor, entries: [] };
+  post(state, 'sale', 240_000, 'orders');
+  post(state, 'cogs', 75_000, 'orders');
+  post(state, 'waste', 4_000, 'burnt');
+  Object.assign(state.tally, { arrived: 25, paid: 20, tipsMinor: 4000,
+    served: { [dish]: 12, soup: 8 }, missing: { [dish]: 4, soup: 2 },
+    lost: { stockout: 3, queue: 2 }, wasted: { burnt: 4000 }, helped: { clear: 12, wash: 18, cook: 8 } });
+  state.reviews = [
+    { guestId: 'g40-1', type: 'critic', dishId: dish, score: 80, scores: { quality: 95, speed: 45, hospitality: 85 } },
+    { guestId: 'g40-2', type: 'student', score: 45, scores: { speed: 45 } },
+  ];
+  state.history = Array.from({ length: 7 }, (_, i) => ({ ...structuredClone(todayRecord(state)), day: 33 + i }));
+  beginEvening(state, []);
+  return state;
+}

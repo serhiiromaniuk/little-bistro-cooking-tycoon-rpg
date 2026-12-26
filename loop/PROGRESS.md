@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Complete the joint choice in play (GDD §8, Q17).
 
 - [ ] T35 Release candidate checks
-  - [ ] [worker] Check a busy evening at both landscape sizes with safe insets (Q28). Files: tests/e2e/late-game.spec.ts, late-game-fixture.ts, affected report UI and CSS. Replace the empty Day 40 report fixture with a closed day including the critic, staff, a long named family dish, shortages, wages and history. Verify these sections actually render, then check text and controls for clipping and overlap with the fullscreen note open and dismissed. Keep the existing pause and night checks.
+  - [x] [worker] Check a busy evening at both landscape sizes with safe insets (Q28).
 
 ## Owner decisions
 
@@ -85,7 +85,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34's listed slices are done and wait for the planner; T35 still needs the populated evening check.
-- `tests/e2e/keystones.spec.ts` plays J05 through a shift and Міра's book, then J04's upkeep; it passes in Chromium and WebKit and found no game fault.
-- Seen in that run at 667×320, not fixed: order tickets cut «Поставити на плиту» short (for the T35 clipping check).
-- Phone checks and sound are postponed. WebGL remains provisional.
+- T34 slices and the T35 busy evening check are done and await planner review.
+- Phone checks and sound are postponed; WebGL remains provisional.
+- At 667×320, order tickets were previously seen cutting «Поставити на плиту» short.
