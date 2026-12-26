@@ -1,23 +1,29 @@
 import { tagNames } from '../content/dishes';
 import { useDishOf } from './familyBook';
 import { guestTypes } from '../content/guests';
-import { BOOK_DAYS, isCheapVisit, isFastVisit, typical } from '../core/book';
+import { BOOK_DAYS, isCheapVisit, isFastVisit, MAX_LOYALTY, nextVisitDay, typical } from '../core/book';
+import { DISTRICT_FROM_DAY } from '../core/district';
 import type { NightData } from './NightScreen';
 
 export function BookTab({ data }: { data: NightData }) {
   const dishOf = useDishOf();
   if (!data.skills.includes('D01')) return <div className="night-panel"><p>Книгу гостей відкриває навичка Міри «Цікаві спостереження».</p></div>;
   return <div className="night-panel book-tab">
-    {guestTypes.map(guest => {
+    {guestTypes.filter(guest => guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {
       const facts = Object.entries(guest.factLines);
       const known = facts.filter(([kind]) => data.book.facts[`${guest.id}:${kind}`]);
-      return <section key={guest.id}>
+      return <section key={guest.id} aria-label={guest.name}>
         <h3>{guest.name}</h3>
         <p>«{guest.line}»</p>
+        {guest.id === 'regular' && <>
+          <p>Лояльність: {data.regular.loyalty} з {MAX_LOYALTY} · добрий візит додає, поганий забирає</p>
+          <p>{data.regular.favorite ? `Як завжди: ${dishOf(data.regular.favorite)!.name}` : 'Ще не знаємо, що тут «як завжди».'}</p>
+          <p>Зазирне: день {nextVisitDay(data.regular, data.day + 1)}</p>
+        </>}
         <p>Обслужено: {data.book.visits[guest.id] ?? 0} · Невідомих фактів: {facts.length - known.length}</p>
         {data.skills.includes('D02') && <details>
           <summary>Замовлення та вподобання</summary>
-          <p>Улюблені смаки: {guest.likes.map(tag => tagNames[tag]).join(', ')}</p>
+          {guest.likes.length > 0 && <p>Улюблені смаки: {guest.likes.map(tag => tagNames[tag]).join(', ')}</p>}
           {(() => {
             const totals = data.book.totals[guest.id];
             const dishes = Object.entries(totals?.dishes ?? {});

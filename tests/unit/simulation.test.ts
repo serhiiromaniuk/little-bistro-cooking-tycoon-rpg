@@ -51,7 +51,8 @@ describe('long-running player simulations', () => {
       expect(row.cleared).toBeGreaterThan(0);
       expect(row.washed).toBeGreaterThan(0);
     }
-  }, 30_000);
+    // About 27 s on its own, more beside the other files.
+  }, 60_000);
 
   it('counts payback only from the morning after the purchase', () => {
     const daily = (results: number[]) => results.map(resultMinor => ({ resultMinor, wasteMinor: 0, lost: 0 }));

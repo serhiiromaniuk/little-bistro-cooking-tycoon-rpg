@@ -15,8 +15,9 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
   const face = (x: number, y: number, r: number) => {
     oval(x, y, r, r, skin); oval(x - 3, y, 1, 1.2, ink); oval(x + 3, y, 1, 1.2, ink);
   };
-  const frame = (name: string, x: number, draw: () => void) => {
-    c.save(); c.translate(x, 100); draw(); c.restore(); texture.add(name, 0, x, 100, 48, 54);
+  // Row 100 is shared with the dish icons from x 1650; what will not fit before them stands in row 400.
+  const frame = (name: string, x: number, draw: () => void, y = 100) => {
+    c.save(); c.translate(x, y); draw(); c.restore(); texture.add(name, 0, x, y, 48, 54);
   };
   frame('lev', 960, () => {
     legs('#4a545c'); oval(24, 36, 17, 15, '#fffaf0');
@@ -56,23 +57,38 @@ export function drawCharacters(texture: Phaser.Textures.CanvasTexture) {
     legs('#3e4941'); oval(24, 37, 17, 13, '#718e65'); rect(23, 28, 2, 17, '#e6c976');
     face(24, 21, 8); oval(24, 24, 6, 1.5, '#6b4936'); rect(16, 1, 16, 12, '#393b37'); rect(12, 11, 24, 3, '#393b37'); rect(16, 8, 16, 3, '#bd6554');
   });
+  // A laptop under the arm, headphones round a mustard hoodie.
+  frame('freelancer', 960, () => {
+    legs('#4b4f5c'); shape([[13, 26], [35, 26], [38, 45], [10, 45]], '#c99a3b');
+    face(24, 17, 9); oval(24, 9, 10, 5, '#2f2a28'); rect(13, 10, 3, 11, '#2f7d8a'); rect(32, 10, 3, 11, '#2f7d8a'); rect(14, 7, 20, 2, '#2f7d8a');
+    rect(11, 32, 26, 13, '#8f9aa3'); rect(13, 34, 22, 9, '#b9c3cb'); oval(24, 38, 2, 2, '#f5efdf');
+    oval(11, 40, 3, 4, skin); oval(37, 40, 3, 4, skin);
+  }, 400);
+  // The neighbour who is a regular: a flat cap, a red scarf and a rolled newspaper.
+  frame('regular', 1008, () => {
+    legs('#574a3f'); shape([[13, 26], [35, 26], [38, 46], [10, 46]], '#3f6b5a');
+    face(24, 18, 9); oval(24, 23, 6, 2, '#c9c6bf'); oval(24, 10, 11, 4, '#8a6a4a'); rect(25, 10, 13, 3, '#6f5339');
+    shape([[15, 26], [33, 26], [30, 31], [18, 31]], '#c2453a'); rect(27, 30, 5, 12, '#c2453a');
+    rect(36, 33, 6, 13, '#f1ead8'); rect(37, 36, 4, 1, ink); rect(37, 39, 4, 1, ink);
+    oval(9, 39, 3, 4, skin); oval(38, 41, 3, 4, skin);
+  }, 400);
   // The hired cook: younger than Лев, in a dark jacket and a flat white cap.
-  frame('cook', 1748, () => {
+  frame('cook', 1056, () => {
     legs('#3b3f46'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#2f3b44');
     rect(18, 30, 3, 3, '#fffaf0'); rect(27, 30, 3, 3, '#fffaf0'); rect(18, 36, 3, 3, '#fffaf0'); rect(27, 36, 3, 3, '#fffaf0');
     face(24, 18, 9); oval(24, 22, 6, 2, '#5a3b28'); oval(24, 10, 11, 4, '#fffaf0'); rect(16, 9, 16, 4, '#fffaf0');
     oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
-  });
-  frame('waiter', 1796, () => {
+  }, 400);
+  frame('waiter', 1104, () => {
     legs('#423b50'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#865b72');
     rect(17, 30, 14, 18, '#f6ecdc'); oval(24, 15, 11, 11, '#50372f'); face(24, 18, 8);
     oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
-  });
-  frame('assistant', 1844, () => {
+  }, 400);
+  frame('assistant', 1152, () => {
     legs('#454a54'); shape([[13, 27], [35, 27], [38, 44], [10, 44]], '#d3905d');
     rect(17, 30, 14, 18, '#f5edda'); oval(24, 14, 11, 11, '#593d30'); face(24, 18, 8);
     oval(24, 9, 11, 3, '#e9ded0'); oval(9, 39, 3, 4, skin); oval(39, 39, 3, 4, skin);
-  });
+  }, 400);
   frame('helper', 1700, () => {
     legs('#27384f'); shape([[13, 27], [35, 27], [39, 44], [9, 44]], '#4f6d8f');
     rect(16, 30, 16, 19, '#e8e4d6'); rect(18, 26, 3, 5, '#e8e4d6'); rect(27, 26, 3, 5, '#e8e4d6');

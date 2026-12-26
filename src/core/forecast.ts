@@ -12,8 +12,11 @@ export interface ForecastArrival { tick: number; type: GuestTypeId }
 
 const emptyCounts = (): TypeCounts => Object.fromEntries(guestTypes.map(({ id }) => [id, 0])) as TypeCounts;
 
-/** Expected guests from 09:00. Reputation uses the same 0–100 scale as flow. */
-export function forecastFor(reputation: number, menuSize: number, tables: number, serviceTicks: number, district: District): Forecast {
+/** Which share of the guest types holds: `lateWeight` from Day 8. */
+export type Share = 'weight' | 'lateWeight';
+
+/** Expected guests from 09:00, without the regular. Reputation uses the same 0–100 scale as flow. */
+export function forecastFor(reputation: number, menuSize: number, tables: number, serviceTicks: number, district: District, share: Share = 'weight'): Forecast {
   const byType = emptyCounts();
   const byHour: ForecastHour[] = [];
   let total = 0;
@@ -21,7 +24,7 @@ export function forecastFor(reputation: number, menuSize: number, tables: number
     const ticks = Math.min(TICKS_PER_GAME_HOUR, serviceTicks - startTick);
     const hour = 9 + startTick / TICKS_PER_GAME_HOUR;
     const base = flow(reputation, menuSize, tables, hour * 60);
-    const raw = guestTypes.map(guest => base * guest.weight / 100 * demandPercent(district, hour * 60, guest.id) / 100);
+    const raw = guestTypes.map(guest => base * guest[share] / 100 * demandPercent(district, hour * 60, guest.id) / 100);
     const rawTotal = raw.reduce((sum, value) => sum + value, 0);
     const scale = rawTotal > 0 ? Math.min(1, 1.8 * tables / rawTotal) * ticks / TICKS_PER_GAME_HOUR : 0;
     const hourlyTypes = emptyCounts();

@@ -222,6 +222,8 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
+    ['regular', state.guests.some(guest => guest.type === 'regular' && (guest.phase === 'to-table' || guest.phase === 'ordering'))],
+    ['freelancer', state.guests.some(guest => guest.type === 'freelancer' && guest.phase === 'eating')],
     ['expired', (state.tally.wasted.expired ?? 0) > 0],
     ['write-off', state.wroteOff && !state.skills.includes('F07')],
     ['prep-skill', state.skills.includes('F07') && !state.items.includes(CONTAINERS_ID)],

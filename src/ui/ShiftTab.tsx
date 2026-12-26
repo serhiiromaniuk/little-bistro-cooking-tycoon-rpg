@@ -3,7 +3,7 @@ import { findWorker } from '../content/staff';
 import { findProject } from '../content/projects';
 import { money } from '../content/money';
 import { guestTypes } from '../content/guests';
-import { dayForecast, demandPlan } from '../core/guests';
+import { dayForecast, demandPlan, regularVisit } from '../core/guests';
 import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
 import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, kitchenCoverage, PACE_ID, serviceTicks, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
 import type { Session } from '../app/session';
@@ -34,17 +34,23 @@ function Radar({ data }: { data: NightData }) {
   const ticks = serviceTicks(tomorrow);
   const { total, byType, byHour } = dayForecast(tomorrow, ticks);
   const { weather, event } = districtOf(data.seed, tomorrow.day);
+  const share = tomorrow.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight';
+  const types = guestTypes.filter(guest => guest[share] > 0);
+  const regular = regularVisit(tomorrow, ticks);
+  const usual = data.regular.favorite;
+  const dishOf = useDishOf();
   return <section className="radar" aria-label="Районний радар">
     <h3>Завтра чекаємо ≈{guestCount(total)} гостей</h3>
     <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
       : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
+    {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
     <table>
-      <thead><tr><th scope="col">Година</th>{guestTypes.map(({ id, name }) => <th scope="col" key={id}>{name}</th>)}<th scope="col">Разом</th></tr></thead>
+      <thead><tr><th scope="col">Година</th>{types.map(({ id, name }) => <th scope="col" key={id}>{name}</th>)}<th scope="col">Разом</th></tr></thead>
       <tbody>{byHour.map(hour => <tr key={hour.hour}>
         <th scope="row">{clockAt(hour.startTick)}–{clockAt(hour.startTick + hour.ticks)}</th>
-        {guestTypes.map(({ id }) => <td key={id}>{guestCount(hour.byType[id])}</td>)}<td>{guestCount(hour.total)}</td>
+        {types.map(({ id }) => <td key={id}>{guestCount(hour.byType[id])}</td>)}<td>{guestCount(hour.total)}</td>
       </tr>)}</tbody>
-      <tfoot><tr><th scope="row">За день</th>{guestTypes.map(({ id }) => <td key={id}>{guestCount(byType[id])}</td>)}<td>{guestCount(total)}</td></tr></tfoot>
+      <tfoot><tr><th scope="row">За день</th>{types.map(({ id }) => <td key={id}>{guestCount(byType[id])}</td>)}<td>{guestCount(total)}</td></tr></tfoot>
     </table>
   </section>;
 }

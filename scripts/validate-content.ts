@@ -211,14 +211,14 @@ export function validateDishes(list: readonly Dish[]): string[] {
   return errors;
 }
 
-export function validateGuestTypes(list: readonly { id: string; openingWeight: number; weight: number; patienceSeconds: number; eatingSeconds: number; budgetMin: number; budgetMax: number; returnChance: number; likes: readonly string[]; factLines: object; weights: Readonly<Record<string, number>> }[]): string[] {
+export function validateGuestTypes(list: readonly { id: string; openingWeight: number; weight: number; lateWeight: number; patienceSeconds: number; eatingSeconds: number; budgetMin: number; budgetMax: number; returnChance: number; likes: readonly string[]; factLines: object; weights: Readonly<Record<string, number>> }[]): string[] {
   const errors: string[] = [];
-  for (const share of ['openingWeight', 'weight'] as const) {
+  for (const share of ['openingWeight', 'weight', 'lateWeight'] as const) {
     if (list.reduce((sum, type) => sum + type[share], 0) !== 100) errors.push(`guest ${share}s must total 100`);
   }
   if (new Set(list.map(type => type.id)).size !== list.length) errors.push('duplicate guest type');
   for (const type of list) {
-    if (!type.id || ![type.openingWeight, type.weight, type.patienceSeconds, type.eatingSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.openingWeight < 0 || type.weight < 1 || type.patienceSeconds < 1 || type.eatingSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
+    if (!type.id || ![type.openingWeight, type.weight, type.lateWeight, type.patienceSeconds, type.eatingSeconds, type.budgetMin, type.budgetMax, type.returnChance].every(Number.isInteger) || type.openingWeight < 0 || type.weight < 0 || type.lateWeight < 0 || type.patienceSeconds < 1 || type.eatingSeconds < 1 || type.budgetMin < 0 || type.budgetMax < type.budgetMin || type.returnChance < 0 || type.returnChance > 100) errors.push(`${type.id}: invalid guest type`);
     const weights = Object.values(type.weights);
     if (Object.keys(type.weights).sort().join() !== [...factors].sort().join() || !weights.every(weight => Number.isInteger(weight) && weight >= 0)
       || weights.reduce((sum, weight) => sum + weight, 0) !== 100) errors.push(`${type.id}: review weights must cover every factor and total 100`);

@@ -1,6 +1,6 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
-import { observe, recordOrder, recordDelivery } from './book.ts';
+import { keepUsual, observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut } from './breakdowns.ts';
@@ -33,6 +33,9 @@ export type UseRejection = HeatRejection | 'other-hero' | 'broken' | 'pass-full'
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
+  /** Міра knew the regular's usual and it was to be had, or it was not and `offeredId` was taken instead. */
+  | { type: 'USUAL_OFFERED'; guestId: string; dishId: string }
+  | { type: 'USUAL_MISSING'; guestId: string; dishId: string; offeredId: string }
   /** `characterId` is null for an order the electronic queue took. */
   | { type: 'ORDER_TAKEN'; orderId: string; guestId: string; characterId: HeroId | null }
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true; warned?: true }
@@ -210,8 +213,11 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   const events: (OrderEvent | GuestEvent)[] = [];
   // The scripted first guest draws like anyone, from a menu of one.
   const stopped = stopListOf(state);
-  let dish = chooseDish(state, guest, found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
-  if (dish && !canOrder(state, dish)) {
+  // Only Міра remembers the regular; a waiter or the queue takes an ordinary order.
+  const usual = guest.type === 'regular' && characterId ? findDish(state.regular.favorite ?? '') : undefined;
+  let dish = usual ? offerUsual(state, guest, usual)
+    : chooseDish(state, guest, found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
+  if (!usual && dish && !canOrder(state, dish)) {
     events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
     if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
     guest.substituted = true;
@@ -228,7 +234,21 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
   guest.phase = 'waiting-food';
   guest.sinceTick = state.tick;
   const likes = guestTypes.find(type => type.id === guest.type)!.likes;
-  return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }];
+  const recognised: OrderEvent[] = !usual ? [] : dish.id === usual.id ? [{ type: 'USUAL_OFFERED', guestId: guest.id, dishId: usual.id }]
+    : [{ type: 'USUAL_MISSING', guestId: guest.id, dishId: usual.id, offeredId: dish.id }];
+  return [...events, ...likes.flatMap(tag => dish.tags.includes(tag) ? observe(state, `${guest.type}:${tag}`) : []), { type: 'ORDER_TAKEN', orderId: order.id, guestId: guest.id, characterId }, ...recognised];
+}
+
+/**
+ * The usual if it is on the menu, within budget and to be had. Otherwise Міра offers something like
+ * it, else anything there is, and the review counts it as a substitute.
+ */
+function offerUsual(state: GameState, guest: Guest, usual: Dish): Dish | undefined {
+  const stopped = stopListOf(state);
+  const toBeHad = (dish: Dish) => !stopped.includes(dish.id) && canOrder(state, dish);
+  if (state.menu.includes(usual.id) && state.prices[usual.id]! <= guest.budgetMinor && toBeHad(usual)) return usual;
+  guest.substituted = true;
+  return chooseDish(state, guest, dish => toBeHad(dish) && dish.tags.some(tag => usual.tags.includes(tag))) ?? chooseDish(state, guest, toBeHad);
 }
 
 /** Take a seated guest's order without greeting. Recheck the table on arrival: another
@@ -238,10 +258,10 @@ export function takeOrderAtTable(state: GameState, tableId: string): (OrderEvent
   return guest ? takeOrder(state, guest, null) : [];
 }
 
-/** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). */
+/** With the electronic queue a guest orders on sitting down, without a greeting (TR §3.3 «D11»). The regular waits for Міра. */
 export function takeSeatedOrders(state: GameState): (OrderEvent | GuestEvent | GrowthEvent)[] {
   if (!state.items.includes('e-queue')) return [];
-  return state.guests.filter(guest => guest.phase === 'ordering' && guest.tableId !== null)
+  return state.guests.filter(guest => guest.phase === 'ordering' && guest.tableId !== null && guest.type !== 'regular')
     .flatMap(guest => takeOrderAtTable(state, guest.tableId!));
 }
 
@@ -278,6 +298,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   actor.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   recordDelivery(state, order);
+  if (guest.type === 'regular') keepUsual(state, order.dishId);
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
   callOffWarning(state, guest.id);

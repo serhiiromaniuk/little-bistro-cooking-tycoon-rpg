@@ -51,11 +51,12 @@ describe('guest service', () => {
     { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3600 },
     ]);
   });
-  it('draws all five types from Day 2 in their shares, each with its own budget, patience and habit of returning', () => {
+  it('draws the first five types from Day 2 in their shares, each with its own budget, patience and habit of returning', () => {
     const later = createGameState(42);
     Object.assign(later, { day: 2, phase: 'service' });
     const seen = Array.from({ length: 500 }, () => { planDay(later); return later.arrivals; }).flat();
-    for (const type of guestTypes) {
+    expect(seen.every(arrival => arrival.type !== 'freelancer' && arrival.type !== 'regular')).toBe(true);
+    for (const type of guestTypes.filter(type => type.weight > 0)) {
       const guests = seen.filter(arrival => arrival.type === type.id);
       expect(Math.abs(100 * guests.length / seen.length - type.weight), type.id).toBeLessThan(3);
       expect(Math.abs(100 * guests.filter(arrival => arrival.returnsDishes).length / guests.length - type.returnChance), type.id).toBeLessThan(6);
@@ -264,10 +265,12 @@ it.each([['student', 200], ['grandma', 300], ['office', 150], ['couple', 400], [
 
 it.each(guestTypes.map(type => [type.id, type] as const))('lets the %s guest arrive, order once, eat, pay, review and leave a fact', (id, type) => {
   const state = createGameState(5);
-  Object.assign(state, { day: 2, phase: 'service', skills: ['D01'] });
+  // The later types come from Day 8.
+  const day = type.weight ? 2 : 8;
+  Object.assign(state, { day, phase: 'service', skills: ['D01'] });
   state.menu.push('salad');
   state.batches.push(...['tomato', 'cucumber', 'oil'].map(item => ({ id: item, ingredientId: item as 'oil', count: 6, unitCostMinor: 500, expiresDay: expiryOf(item as 'oil', 0) })));
-  state.arrivals = [{ id: 'g2-1', tick: 0, type: id, budgetMinor: type.budgetMax, returnsDishes: false, patience: type.patienceSeconds * 20 }];
+  state.arrivals = [{ id: `g${day}-1`, tick: 0, type: id, budgetMinor: type.budgetMax, returnsDishes: false, patience: type.patienceSeconds * 20 }];
   const until = (phase: Guest['phase']) => { while (state.guests[0]?.phase !== phase) { advanceGuests(state); state.tick++; } };
   until('ordering');
   const tableId = state.guests[0]!.tableId!;
@@ -290,7 +293,7 @@ it.each(guestTypes.map(type => [type.id, type] as const))('lets the %s guest arr
   expect(state.reviews).toMatchObject([{ type: id, scores: { quality: 79, speed: 100, reliability: 100 } }]);
   expect(state.book.visits[id]).toBe(1);
   expect(state.tableWares[tableId]).toBe(findDish(dishId)!.ware);
-  expect(state.book.facts[`${id}:leaves`]).toEqual({ count: 1, day: 2 });
+  expect(state.book.facts[`${id}:leaves`]).toEqual({ count: 1, day });
   for (const tag of type.likes) {
     expect(state.book.facts[`${id}:${tag}`] !== undefined).toBe((findDish(dishId)!.tags as readonly string[]).includes(tag));
   }

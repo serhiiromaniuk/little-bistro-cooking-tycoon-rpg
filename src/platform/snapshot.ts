@@ -5,7 +5,8 @@ import { temporaryFixOf } from '../core/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from '../core/shift.ts';
 import { findStrip } from '../content/comics.ts';
 import { BREAKS_NEEDED, findSkill } from '../content/skills.ts';
-import { BOOK_DAYS, countOrder, factIds, startBook, type Book, type BookVisit } from '../core/book.ts';
+import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
+import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
 import { heroRoles } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
@@ -42,7 +43,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 66;
+export const SCHEMA_VERSION = 67;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -569,7 +570,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -660,6 +661,7 @@ function readState(value: unknown): GameState | null {
     skills: [],
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
+    regular: startRegular(),
     mastery: {},
   };
   const mastery = readCounts(value.mastery, name => findDish(name) !== undefined);
@@ -753,6 +755,9 @@ function readState(value: unknown): GameState | null {
   // What the book holds is kept when D01 is given back, so none of it is rewarded twice.
   if (!totals) return null;
   state.book.totals = totals;
+  const regular = readRegular(value.regular, day);
+  if (!regular) return null;
+  state.regular = regular;
   if (value.assistantPrep !== null) {
     if (!isRecord(value.assistantPrep, ['dishId', 'count']) || typeof value.assistantPrep.dishId !== 'string' || findDish(value.assistantPrep.dishId)?.steps[0] !== 'chop' || !isInteger(value.assistantPrep.count, 1, PREP_PLACES)) return null;
     state.assistantPrep = { dishId: value.assistantPrep.dishId, count: value.assistantPrep.count };
@@ -981,6 +986,15 @@ function readTally(value: unknown): Tally | null {
   const servedByStaff = readCounts(value.servedByStaff, name => findDish(name) !== undefined);
   if (!servedByStaff || !served || Object.entries(servedByStaff).some(([id, count]) => count > (served[id] ?? 0))) return null;
   return lost && missing && wasted && helped ? { arrived: value.arrived, paid: value.paid, tipsMinor: value.tipsMinor, lost, served, servedByStaff, missing, wasted, helped } : null;
+}
+
+/** A usual is known only of somebody who has come. */
+function readRegular(value: unknown, today: number): Regular | null {
+  if (!isRecord(value, ['loyalty', 'favorite', 'lastDay'])) return null;
+  const { loyalty, favorite, lastDay } = value;
+  if (!isInteger(loyalty, 0, MAX_LOYALTY) || !(lastDay === null || isInteger(lastDay, DISTRICT_FROM_DAY, today))) return null;
+  if (!(favorite === null || (lastDay !== null && typeof favorite === 'string' && findDish(favorite)))) return null;
+  return { loyalty, favorite, lastDay };
 }
 
 /** Lifetime totals by guest type, which hold at least the orders still kept one by one. */

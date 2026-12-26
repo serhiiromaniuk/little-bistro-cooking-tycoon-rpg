@@ -4,9 +4,9 @@ import { variants } from './variants.ts';
 
 /** `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
 export type Step = 'chop' | 'mix' | 'assemble' | 'heat' | 'plate';
-export type Tag = 'light' | 'traditional' | 'hearty' | 'homely';
+export type Tag = 'light' | 'traditional' | 'hearty' | 'homely' | 'drink';
 /** Shown in the menu, so that the player can tell what a guest may like (GDD §6). */
-export const tagNames: Record<Tag, string> = { light: 'легке', traditional: 'традиційне', hearty: 'ситне', homely: 'домашнє' };
+export const tagNames: Record<Tag, string> = { light: 'легке', traditional: 'традиційне', hearty: 'ситне', homely: 'домашнє', drink: 'напій' };
 export type WareKind = 'plate' | 'cup';
 
 import type { IngredientId } from './ingredients.ts';
@@ -44,7 +44,7 @@ export interface Dish {
 }
 
 export const dishes: readonly Dish[] = [
-  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
+  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional', 'drink'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
   { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'fried-eggs', name: 'Яєчня', gender: 'f', accusative: 'Яєчню', steps: ['heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },

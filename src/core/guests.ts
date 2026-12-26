@@ -11,7 +11,7 @@ import { dayStream, districtOf, DISTRICT_FROM_DAY } from './district.ts';
 import { drawArrivals, forecastFor, type Forecast } from './forecast.ts';
 import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
-import { observe } from './book.ts';
+import { loyaltyAfter, nextVisitDay, observe } from './book.ts';
 import type { GrowthEvent } from './growth.ts';
 import { firstGuest } from '../content/story.ts';
 import { drawInt } from './rng.ts';
@@ -56,13 +56,25 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 }
 
 const ARRIVALS_STREAM = 0x4272c0de;
-type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day'>;
+const REGULAR_STREAM = 0x3a9d51e7;
+type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day' | 'regular'>;
 
 const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
 
-/** The guests expected on `state.day`. The day is planned from it, and D08 shows it the night before. */
+/** The regular's visit on `state.day`, with the tick from opening, or null on the days without one. */
+export function regularVisit(state: Pick<GameState, 'seed' | 'day' | 'regular'>, duration: number) {
+  if (nextVisitDay(state.regular, state.day) !== state.day) return null;
+  const { budgetMin, budgetMax, returnChance } = guestTypes.find(type => type.id === 'regular')!;
+  // A stream of its own, so the other guests are drawn as they would be without it.
+  const stream = dayStream(state.seed, state.day, REGULAR_STREAM);
+  return { tick: 1 + drawInt(stream, Math.floor(duration * 2 / 3)), budgetMinor: budgetMin + drawInt(stream, budgetMax - budgetMin + 1),
+    returnsDishes: drawInt(stream, 100) < returnChance };
+}
+
+/** The guests expected on `state.day`, without the regular. The day is planned from it, and D08 shows it the night before. */
 export const dayForecast = (state: DemandState, duration: number): Forecast =>
-  forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day));
+  forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day),
+    state.day >= DISTRICT_FROM_DAY ? 'lateWeight' : 'weight');
 
 function districtArrivals(state: DemandState, duration: number) {
   return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
@@ -70,9 +82,10 @@ function districtArrivals(state: DemandState, duration: number) {
 
 /** Expected arrival times for the given day and shift length. */
 export function demandPlan(state: DemandState, duration: number): number[] {
-  return state.day < DISTRICT_FROM_DAY
-    ? demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration)
-    : districtArrivals(state, duration).map(arrival => arrival.tick);
+  if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration);
+  const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
+  const visit = regularVisit(state, duration);
+  return visit ? [...offsets, visit.tick].sort((a, b) => a - b) : offsets;
 }
 
 export function planDay(state: GameState): void {
@@ -88,6 +101,17 @@ export function planDay(state: GameState): void {
     const arrival: Arrival = { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor, returnsDishes, patience: fullPatience(type.id, state.day) };
     return arrival.id === firstGuest.id ? scripted(arrival) : arrival;
   });
+  addRegular(state);
+}
+
+/** The regular is one guest more, on a tick nobody else has. */
+function addRegular(state: GameState): void {
+  const visit = regularVisit(state, serviceTicks(state));
+  if (!visit) return;
+  let tick = state.phaseStartTick + visit.tick;
+  while (state.arrivals.some(arrival => arrival.tick === tick)) tick++;
+  state.arrivals.push({ ...visit, id: `g${state.day}-${state.arrivals.length + 1}`, tick, type: 'regular', patience: fullPatience('regular', state.day) });
+  state.arrivals.sort((a, b) => a.tick - b.tick);
 }
 
 /** One draw by the shares of the day (GDD §6). */
@@ -124,6 +148,7 @@ export function leave(state: GameState, guest: Guest, reason: LeaveReason, event
   callOffWarning(state, guest.id);
   const review = reviewOf(guest, reason, state.day, state.items, order);
   if (review) state.reviews.push(review);
+  if (review && guest.type === 'regular') state.regular.loyalty = loyaltyAfter(state.regular.loyalty, review.score);
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;
@@ -170,6 +195,8 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
+    // Whether or not there is room, this was the visit.
+    if (arrival.type === 'regular') state.regular.lastDay = state.day;
     // «Повна посадка» is read at the door, so whoever goes away has nothing to judge.
     if (state.seatingStopped) {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });

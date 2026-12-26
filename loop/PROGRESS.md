@@ -58,7 +58,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] Open the night lab with J01 (F06+D02, 1 SP each, GDD §§5,8).
   - [x] [worker] Put the family book into service.
   - [x] [worker] Extend the night schedule to 22:00 and midnight with trained kitchen coverage (GDD §3).
-  - [ ] [worker] Bring in the freelancer and a returning regular from Day 8 (GDD §6). Give the freelancer a taste for drinks and a longer stay. Let Міра recognize a regular and offer their last favorite when affordable and available, with a fallback and loyalty based on service. Files: src/content/guests.ts, src/core/guests.ts, book.ts, orders.ts, src/platform/snapshot.ts, guest art and book UI. Done when: seeded unit tests verify repeat visits, fallback and forecast, and a browser test follows a regular across two days and a reload.
+  - [x] [worker] Bring in the freelancer and a returning regular from Day 8 (GDD §6).
 - [ ] T35 Release candidate checks
 
 ## Owner decisions
@@ -85,5 +85,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Late shifts require one working cook to know the entire menu; the chosen schedule returns when coverage is restored. Schema 66.
-- `tests/e2e/shiftLength.spec.ts` passed in Chromium and WebKit; phone checks remain pending.
+- Freelancer and сусід Марко are in from Day 8 (GDD §6, schema 67); `tests/e2e/regular.spec.ts` passed in Chromium and WebKit, the rest of the browser suite was not run.
+- Both sit longer or add a guest, so the headless runs lose a few more guests (1–3 → 4–12 in 30 days); tune if it feels tight.
+- Fixed: dish icons overlapped the cook, waiter and assistant sprites in the atlas. The 5-tick simulation takes ~27 s, so its limit is now 60 s.

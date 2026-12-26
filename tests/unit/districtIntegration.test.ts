@@ -20,14 +20,16 @@ describe('district service planning', () => {
       return kind === 'rain' ? d.weather.id === 'rain' : d.event?.id === 'fair';
     })!;
     const state = fixture(seed, 8);
-    const forecast = forecastFor(state.reputation / 100, state.menu.length, 2, serviceTicks(state), districtOf(seed, 8));
+    const forecast = forecastFor(state.reputation / 100, state.menu.length, 2, serviceTicks(state), districtOf(seed, 8), 'lateWeight');
     const draw = drawArrivals(forecast, dayStream(seed, 8, 0x4272c0de).rngState);
     planDay(state);
-    expect(state.arrivals.map(({ tick, type }) => ({ tick, type }))).toEqual(draw);
+    // The regular is one more, outside the district's draw.
+    const drawn = state.arrivals.filter(arrival => arrival.type !== 'regular');
+    expect(drawn.map(({ tick, type }) => ({ tick, type }))).toEqual(draw);
     expect(state.arrivals.map(a => a.tick)).toEqual(demandPlan(state, serviceTicks(state)));
-    expect(Math.abs(state.arrivals.length - forecast.total)).toBeLessThan(1);
+    expect(Math.abs(drawn.length - forecast.total)).toBeLessThan(1);
     for (const hour of forecast.byHour) {
-      const actual = state.arrivals.filter(a => a.tick > hour.startTick && a.tick <= hour.startTick + hour.ticks);
+      const actual = drawn.filter(a => a.tick > hour.startTick && a.tick <= hour.startTick + hour.ticks);
       expect(Math.abs(actual.length - hour.total)).toBeLessThan(1.01);
     }
   });

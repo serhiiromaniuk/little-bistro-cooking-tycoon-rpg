@@ -73,6 +73,7 @@ describe('new game state', () => {
       skills: [],
       lab: { sequence: 0, latest: null, book: [] },
       book: { visits: {}, facts: {}, orders: [], totals: {} },
+      regular: { loyalty: 3, favorite: null, lastDay: null },
       mastery: {},
     });
   });

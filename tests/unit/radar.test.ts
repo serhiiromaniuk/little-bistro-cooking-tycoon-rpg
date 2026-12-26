@@ -17,7 +17,8 @@ function nightThenDay(seed: number, day: number, daysLeft: number) {
   const forecast = dayForecast(tomorrow, serviceTicks(tomorrow));
   run(state, { type: 'START_NEXT_DAY' });
   run(state, { type: 'OPEN_BISTRO' });
-  return { state, forecast, arrivals: state.arrivals.map(arrival => ({ tick: arrival.tick - state.phaseStartTick, type: arrival.type })) };
+  return { state, forecast, // The regular is one more, outside the district's draw.
+    arrivals: state.arrivals.filter(arrival => arrival.type !== 'regular').map(arrival => ({ tick: arrival.tick - state.phaseStartTick, type: arrival.type })) };
 }
 
 describe('D08 forecast', () => {

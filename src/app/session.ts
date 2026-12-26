@@ -352,6 +352,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
     }
+    // Said after the loop, so that nothing else of the order speaks over it.
+    for (const event of events) {
+      if (event.type === 'USUAL_OFFERED') setMessage(`Міра впізнала Марка: «як завжди» · ${nameOf(event.dishId)}`);
+      else if (event.type === 'USUAL_MISSING') setMessage(`Марко: «як завжди» (${nameOf(event.dishId)}) не вийде · Міра радить: ${nameOf(event.offeredId)}`);
+    }
     // An order can teach a fact and earn a level before ORDER_TAKEN arrives.
     const level = levelNews(events);
     if (level) setMessage(level);
@@ -749,7 +754,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
       shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
-      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
+      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
       loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,

@@ -2,6 +2,7 @@ import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { Order } from './orders.ts';
 import type { Guest } from './guests.ts';
 import type { GameState } from './state.ts';
+import { DISTRICT_FROM_DAY } from './district.ts';
 import { gainXp, type GrowthEvent } from './growth.ts';
 
 export interface BookVisit { id: string; type: GuestTypeId; day: number; dishId: string; priceMinor: number; budgetMinor: number; orderedTick: number; servedTick: number | null }
@@ -60,3 +61,21 @@ export function trimOrders(book: Book, day: number): void {
 
 export const isCheapVisit = (visit: BookVisit): boolean => visit.priceMinor * 2 <= visit.budgetMinor;
 export const isFastVisit = (visit: BookVisit): boolean => visit.servedTick !== null && visit.servedTick - visit.orderedTick <= 300;
+
+/** What Міра remembers of the regular (GDD §6), with or without the book: the usual dish, how loyal they are and the day they last came. */
+export interface Regular { loyalty: number; favorite: string | null; lastDay: number | null }
+export const MAX_LOYALTY = 5;
+export const startRegular = (): Regular => ({ loyalty: 3, favorite: null, lastDay: null });
+/** Days from one visit to the next. TUNE. */
+const visitGap = (loyalty: number) => loyalty >= 3 ? 1 : loyalty >= 1 ? 2 : 4;
+/** The first day, `from` or later, the regular comes. */
+export const nextVisitDay = ({ loyalty, lastDay }: Regular, from: number): number =>
+  Math.max(from, DISTRICT_FROM_DAY, lastDay === null ? from : lastDay + visitGap(loyalty));
+/** A visit is judged by its review score. TUNE. */
+export const loyaltyAfter = (loyalty: number, score: number): number =>
+  Math.max(0, Math.min(MAX_LOYALTY, loyalty + (score >= 75 ? 1 : score < 55 ? -1 : 0)));
+/** The usual is the first dish served, and gives way only once it has left the menu. */
+export function keepUsual(state: GameState, dishId: string): void {
+  const { favorite } = state.regular;
+  if (favorite === null || !state.menu.includes(favorite)) state.regular.favorite = dishId;
+}

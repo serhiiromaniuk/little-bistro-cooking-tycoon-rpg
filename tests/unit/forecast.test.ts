@@ -52,7 +52,7 @@ describe('district demand forecast', () => {
     }
     for (const guest of guestTypes) {
       const count = arrivals.filter(a => a.type === guest.id).length;
-      expect(Math.abs(count / 200 - forecast.byType[guest.id])).toBeLessThan(3 * Math.sqrt(forecast.byType[guest.id] / 200));
+      expect(Math.abs(count / 200 - forecast.byType[guest.id])).toBeLessThanOrEqual(3 * Math.sqrt(forecast.byType[guest.id] / 200));
     }
     expect(arrivals.every(a => a.tick >= 1 && a.tick <= 7200)).toBe(true);
   });

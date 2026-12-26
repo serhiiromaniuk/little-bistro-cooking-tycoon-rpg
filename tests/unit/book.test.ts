@@ -5,7 +5,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 it('records only with the book, awards XP once, and needs three sightings and a majority', () => {
   const state = createGameState(4);
-  expect(factIds).toHaveLength(17);
+  expect(factIds).toHaveLength(22);
   observe(state, 'student:returns'); expect(state.book.facts).toEqual({}); expect(state.growth['hero-2'].xp).toBe(0);
   state.skills.push('D01');
   observe(state, 'student:returns'); expect(state.growth['hero-2'].xp).toBe(10);

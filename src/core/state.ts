@@ -1,5 +1,5 @@
 // Plain JSON data only (TR §3.1): no class instances, functions, timers or wall-clock values.
-import { startBook, type Book } from './book.ts';
+import { startBook, startRegular, type Book, type Regular } from './book.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
@@ -226,6 +226,7 @@ export interface GameState {
   skills: string[];
   lab: import('./lab.ts').LabState;
   book: Book;
+  regular: Regular;
   /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
   mastery: Record<string, number>;
 }
@@ -297,6 +298,7 @@ export function createGameState(seed: number): GameState {
     skills: [],
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
+    regular: startRegular(),
     mastery: {},
   };
 }
