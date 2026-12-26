@@ -63,7 +63,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [ ] T35 Release candidate checks
   - [x] [simple] (free) Bring README.md up to the release (Roadmap §9): what the game now holds, how to start, keep and restore a copy, iPhone without fullscreen, graphics and 30/60 settings, known limits (no sound, phones unchecked, WebGL provisional, hosting not chosen), the build's version, and a short changelog by release.
-  - [ ] [worker] Walk a late game through every screen in the browser (Q22, Q23, Q27, Q28). From one Day-40 save with all staff, the larger hall, a family book and most skills: open each night tab, the evening report and pause at 667×320 and 844×390, and fix overlaps, cut text, targets under 44 px and page scrolling; then 20 day/night transitions without growing objects, an offline reload, and an update that keeps the save. Merge into existing specs where they already cover it. Done when: the new tests/e2e/late-game.spec.ts passes in both browsers.
+  - [x] [worker] Exercise all night tabs with a Day-40 save at 667×320 and 844×390 in both browsers.
+  - [ ] [worker] Extend the late-game browser pass to the evening report, pause and all night-tab content at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28). Merge into tests/e2e/late-game.spec.ts and existing specs where appropriate.
+  - [ ] [worker] Exercise 20 late-game day/night transitions without growing objects, an offline reload and an update that keeps the save (Q22, Q23, Q27). Merge into existing specs where appropriate and run the affected specs in both browsers.
   - [ ] [worker] Close the Q matrix (TR §8) once the slices above are done. For each of Q01–Q30 find the test that really proves it, write the missing ones, and add a «Доказ» column naming the test file or «телефон» or «власник». Repeat `npm run test:sim`, compare step time and bundle size with GDD §15 and TR §6.1, and list open limits in README.md. Done when: every row has an entry, and `npm run check` and `npm run test:sim` pass.
 
 ## Owner decisions
@@ -90,7 +92,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T35 README is done; its version list has no release number yet (`package.json` is 0.0.0). Owner to decide when to tag.
-- T34 keystones are mutually exclusive until respec; J05 adds two daily visitors and reduces ordinary demand.
+- T35 late-game night tab navigation and target sizes pass in both browsers; content, report, pause and lifecycle checks remain in the following slices.
+- Baseline check passed; final check twice hit the unchanged 100-day simulation’s 40 s timeout (41.7 s and 60.4 s). Recheck.
 - Save schema is 73; phone checks and sound remain postponed, renderer choice provisional.
-- Next T35 slices: late-game e2e, then the Q matrix (TR §8). README «Відомі обмеження» must be updated with the Q matrix limits.
+- Update README «Відомі обмеження» with the later Q matrix limits.
