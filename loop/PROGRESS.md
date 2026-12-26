@@ -54,7 +54,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 - [ ] T34 Content expansion, family lab, 15h shifts
   - [x] [worker] (free) Play a staffed 15-hour shift with real arrivals through the core, then close early and recover from a short wage (Q29, GDD §§3,7).
-  - [ ] [worker] Stop a missing cup from freezing Остап once Лев is spent (GDD §3). With no washer on the shift he holds the unplated tea until closing and takes no other order, plates included (15h, seed 3, tea/toast/eggs: 11 of 28 guests lost). Files: src/core/{shift,staff}.ts, src/ui/ShiftTab.tsx, tests/unit/shiftLength.test.ts. Done when: a dish waiting for a ware does not block the cook's other orders, and a shift past Лев's budget either has someone who washes or says plainly that nobody will.
+  - [x] [worker] Stop a missing cup from freezing Остап once Лев is spent (GDD §3).
   - [x] [worker] (free) Give the first week’s comic a third original panel in src/content/comics.ts (GDD §§2,11). Between the tally and tea, show Лев and Міра weighing a bigger team against a family recipe, with a visual clue about how to pursue each. Keep it true even if both are already underway. Done when: tests/unit/comics.test.ts and the existing small-screen replay in tests/e2e/comic.spec.ts cover the new panel and all three fit.
   - [ ] [worker] Draw a short original comic for naming the first family dish. Лев tests the swap, Міра writes the name and suggests putting it on the menu. Add a light explanation when the first late shift is chosen. Files: src/content/{comics,story}.ts, src/core/story.ts, src/platform/snapshot.ts, tests/unit/comic-session.test.ts, tests/e2e/{lab,shiftLength}.spec.ts. Done when: skip, reload and replay preserve the dish and stock, and the explanation tells who cooks after Лев stops and what happens if coverage changes. Test in the existing journeys.
   - [ ] [worker] Make the staffed build pay for its longer day (Roadmap §8). Files: tests/unit/simulation.ts, simulation.test.ts, and tuning only where a measured bottleneck warrants it. Grow from a fresh game to a trained cook, a larger hall and a late shift. Choose a menu the cook covers, stock it for the longer day and keep both heroes working. Derive the deadlock limit from the shift and update book bounds. Done when: 30 days on two district seeds show paid orders after Лев stops, staff work and positive results after wages and upkeep. Keep the existing accounting checks.
@@ -86,6 +86,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The staffed 15-hour journey is in `tests/unit/shiftLength.test.ts` (long day, early close, short wage, loan, cook back); no game code changed for it.
-- Found: a cook-only late shift freezes on a dirty cup (slice above). With Остап and Тарас on, all 28 dishes were Остап's and Лев did nothing: keep that in mind for «Make the staffed build pay».
-- The previous turn's leftovers are committed: lab tastings count as waste (schema 68) and merged browser tests; `clock day regular save timed-run` passed in Chromium and WebKit.
+- Остап now starts a dish only when a clean ware is left for it (`wareSpare` in `core/staff.ts`), and throws out a held one only when nobody can wash; the shift tab says who washes after Лев, or that nobody will.
+- On the reported day (seed 3, 15h, Остап alone) lost guests fell from 11 to 8: two cups and six plates still run out without a washer.
+- With Остап and Тарас on, all 28 dishes were Остап's and Лев did nothing: keep that in mind for «Make the staffed build pay».
+- `tests/unit/simulation-long.test.ts` is near its 40 s limit and can time out on a loaded machine.

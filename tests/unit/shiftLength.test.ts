@@ -10,6 +10,7 @@ import { flow } from '../../src/core/demand';
 import { demandPlan, planDay } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { dayScores, reputationAfter } from '../../src/core/reviews';
+import { nextStep } from '../../src/core/recipes';
 import { budgetLeftTicks, isSpent, kitchenCoverage, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { explanationOf, hintOf } from '../../src/core/story';
@@ -18,7 +19,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { ShiftTab } from '../../src/ui/ShiftTab';
 import { toll } from '../../src/ui/SkillTab';
 import { findSkill } from '../../src/content/skills';
-import { awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
+import { awaitEggs, awaitToast, pan, plated, raw, takeWares } from './waiting';
 
 const pause = createPauseController();
 const HOUR = 1200;
@@ -167,6 +168,57 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(serviceTicks(state)).toBe(15 * HOUR);
   const back = play(state, (_, events) => events.some(event => event.type === 'ORDER_PAID'));
   expect(back.some(event => event.type === 'FOOD_SERVED' && event.byStaff)).toBe(true);
+});
+
+it('keeps Остап on plates once every cup is dirty and nobody on the shift washes', () => {
+  const state = createGameState(3);
+  Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10'], wroteOff: true, cashMinor: 150_000 });
+  state.ledger.openingMinor = state.cashMinor;
+  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' }, { type: 'SET_MENU', dishIds: ['tea', 'toast', 'fried-eggs'] },
+    { type: 'SET_SHIFT_HOURS', hours: 15 }, basket({ tea: 18, water: 18, bread: 20, cheese: 20, eggs: 20, butter: 20 }),
+    { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
+  play(state, isSpent);
+  const late = play(state, ({ phase }) => phase !== 'service');
+  expect(state.wares.cup.clean).toBe(0);
+  const stuck = state.staff[0]!.carrying;
+  expect(stuck && nextStep(stuck)).toBeFalsy();
+  const served = late.flatMap(event => event.type === 'FOOD_SERVED' ? [event] : []);
+  // He served four of these before, holding a tea for the rest of the day.
+  expect(served.filter(event => event.byStaff).length).toBeGreaterThan(6);
+  reload(state);
+});
+
+it('throws out a dish Остап can no longer plate, and only then', () => {
+  const state = createGameState(1);
+  Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D11'], wroteOff: true });
+  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
+  Object.assign(state, { phase: 'service', tick: 7 * HOUR, shiftHours: 15 });
+  awaitEggs(state);
+  state.wares.cup = { clean: 0, dirty: 2 };
+  state.staff[0]!.carrying = { ...raw('tea'), stepsDone: 1, doneness: 100, byStaff: true };
+  const held = state.staff[0]!.carrying;
+  // While Лев still washes, or a washer is on the shift, the tea waits for its cup.
+  for (const waiting of [{ ...structuredClone(state), tick: HOUR }, structuredClone(state)]) {
+    if (waiting.tick > HOUR) send({ ...waiting, phase: 'night' }, { type: 'HIRE_WORKER', workerId: 'helper-1' });
+    step(waiting, pause);
+    expect(waiting.staff[0]!.carrying).toEqual(held);
+  }
+  step(state, pause);
+  expect(state.staff[0]!.carrying).toBeNull();
+  expect(state.ledger.entries.at(-1)).toMatchObject({ kind: 'waste', amountMinor: held.costMinor });
+  run(state, ({ pass }) => pass.length > 0);
+  expect(state.pass[0]!.dishId).toBe('fried-eggs');
+});
+
+it('says on the shift screen who washes after Лев, or that nobody will', () => {
+  const state = createGameState(1);
+  Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D11'], wroteOff: true, menu: ['tea', 'toast'] });
+  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
+  const screen = () => renderToStaticMarkup(createElement(ShiftTab, { data: { ...state, pending: false } as never, session: {} as never }));
+  expect(screen()).toContain('Далі сам готує Остап. Мити посуд тоді нікому');
+  send(state, { type: 'HIRE_WORKER', workerId: 'helper-1' });
+  expect(screen()).toContain('Далі сам готує Остап. Посуд миє Тарас.');
+  expect(screen()).not.toContain('нікому');
 });
 
 describe('the length of the day', () => {

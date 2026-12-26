@@ -11,11 +11,12 @@ import type { NightData } from './NightScreen';
 import { clockAt, daysText, Upkeep } from './works';
 import { useDishOf } from './familyBook';
 
-/** What a shift this long means for Лев, and for the cook who may be on it. */
-function cookText(skills: string[], length: number, cook: string | null): string {
+/** What a shift this long means for Лев, for the cook who may be on it and for the washing up. */
+function cookText(skills: string[], length: number, cook: string | null, washer: string | null): string {
   const budget = budgetTicks({ skills }), rest = breakReturnTicks({ skills });
   if (budget >= length) return 'Лев працює всю зміну.';
-  const after = cook ? ` Далі сам готує ${cook}.` : '';
+  const washing = washer ? `Посуд миє ${washer}.` : 'Мити посуд тоді нікому.';
+  const after = `${cook ? ` Далі сам готує ${cook}.` : ''} ${washing}`;
   if (!rest) return `Лев відпрацює о ${clockAt(budget)}.${after}`;
   return `Лев відпрацює о ${clockAt(budget)}, ${budget + rest >= length ? 'з перервою — всю зміну' : `з перервою — о ${clockAt(budget + rest)}`}.${budget + rest >= length ? '' : after}`;
 }
@@ -64,6 +65,8 @@ export function ShiftTab({ data, session }: { data: NightData; session: Session 
   const lateReason = coverage.length ? `Кухар ще не знає страви з меню: ${missing}.` : 'Потрібен кухар на зміні, який знає все меню.';
   const chef = data.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
   const cook = chef ? findWorker(chef.id)!.name : null;
+  const dishwasher = data.staff.find(({ works, jobs }) => works && jobs.includes('wash'));
+  const washer = dishwasher ? findWorker(dishwasher.id)!.name : null;
   const works = data.works?.daysLeft ? data.works : null;
   return <div className="night-panel"><h3>Довжина зміни</h3>
     <p>З 09:00, з наступного дня. Утримання й зарплата не залежать від довжини; більше гостей — більше продуктів.</p>
@@ -77,7 +80,7 @@ export function ShiftTab({ data, session }: { data: NightData; session: Session 
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
         <p><strong>{hours} год</strong> · до {clockAt(ticks)}</p>
         <p>≈{demandPlan({ ...data, day: data.day + 1 }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
-        <p>{allowed ? cookText(data.skills, ticks, cook) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
+        <p>{allowed ? cookText(data.skills, ticks, cook, washer) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
         <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
       </section>;

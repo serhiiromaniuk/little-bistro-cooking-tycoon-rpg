@@ -8,12 +8,13 @@ import { findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
 import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import { burnerOf, heatOf } from './heat.ts';
-import { post } from './ledger.ts';
+import { post, writeOff } from './ledger.ts';
 import { ownerOf } from './movement.ts';
 import { roomOf } from './room.ts';
 import { freeUnits, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, beginFood, CHOP_ID, cutPortions, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
+import { advanceFood, beginFood, CHOP_ID, cutPortions, isPlated, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
+import { isSpent } from './shift.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
 import { PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
@@ -165,9 +166,28 @@ function placeFor(state: GameState, worker: WorkerState, step: Step | null, dish
   return free('counter') ? { operationId: step === 'mix' ? 'mix' : 'assemble', targetId: 'counter' } : null;
 }
 
+/** Whether a clean ware is left for this dish once all food already on its way to one has its own. */
+function wareSpare(state: GameState, dishId: string): boolean {
+  const kind = wareOf(dishId);
+  const coming = [
+    ...[...state.characters, ...state.staff].flatMap(({ carrying, task }) => carrying ? (isPlated(carrying) ? [] : [carrying.dishId])
+      : task?.dishId && task.operationId !== CHOP_ID ? [task.dishId] : []),
+    ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
+  ];
+  return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
+}
+
+/**
+ * Whether the dish in his hands can get no ware while Лев is spent: none is clean or in the
+ * dishwasher, and nobody on the shift washes.
+ */
+const neverPlated = (state: GameState, food: NonNullable<WorkerState['carrying']>) =>
+  nextStep(food) === 'plate' && !state.wares[wareOf(food.dishId)].clean && !state.dishwasher?.[wareOf(food.dishId)]
+  && isSpent(state) && !state.staff.some(({ works, jobs }) => works && jobs.includes('wash'));
+
 /**
  * What the cook does next, at `at` only when he has just arrived there: take the food in his hands
- * on, or begin the first order he knows for which there is no food. Call with no task of his own,
+ * on, or begin the first order he knows for which there is no food and will be a ware. Call with no task of his own,
  * or it would count against itself.
  */
 function cookMove(state: GameState, worker: WorkerState, at?: string): Move | null {
@@ -177,7 +197,7 @@ function cookMove(state: GameState, worker: WorkerState, at?: string): Move | nu
   const known = cookDishes(state, worker.id);
   const { free } = workInProgress(state);
   for (const { dishId, prepared } of familyFirst(openOrders(state), state)) {
-    if (!known.includes(dishId)) continue;
+    if (!known.includes(dishId) || !wareSpare(state, dishId)) continue;
     const { steps } = findDish(dishId)!;
     if (!prepared && !takePortion(state, new Map(free), dishId)) continue;
     const move = here(placeFor(state, worker, steps[prepared ? 1 : 0]!, dishId));
@@ -238,6 +258,11 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   const jobs = worker.carrying && worker.jobs.includes('deliver') ? ['deliver' as const] : worker.jobs;
   for (const job of jobs) {
     if (job === 'cook') {
+      // Лев may have plated into the last ware first: the dish is thrown out, so as not to hold up the rest.
+      if (worker.carrying && neverPlated(state, worker.carrying)) {
+        writeOff(state, worker.carrying);
+        worker.carrying = null;
+      }
       const move = cookMove(state, worker);
       if (move && setOff(state, worker, move)) return !worker.walk ? cookArrives(state, worker) : [];
     } else if (job === 'deliver') {
