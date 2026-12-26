@@ -329,7 +329,7 @@ button:hover { background: #6f402e; }
 .pause-actions button { min-width: 0; padding: .4rem .7rem; }
 .comic-list, .graphics-settings, .hint-list { width: min(42rem, 100%); max-width: 100%; max-height: none; margin: .6rem auto 0; }
 .hint-list { overflow: visible; text-align: left; }
-.graphics-settings { overflow: visible; }
+.graphics-settings, .comic-list { overflow: visible; }
 .graphics-settings label:has(input) { min-height: 44px; }
 .fullscreen-note { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.5rem); overflow-y: auto; overflow-wrap: anywhere; touch-action: pan-y; }
 .night-head { min-width: 0; }

@@ -125,3 +125,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 future kitchen: on both phones read the node's gain and upkeep in the confirmation and feel whether the quicker stations are noticeable; only a desktop screenshot was inspected.
 - T34 «Місце для своїх» і закриті взаємовиключні навички: перевірка на телефоні відкладена.
 - T35 late game: перевірити нічні вкладки на обох телефонах; перевірено лише у браузерах на комп’ютері.
+- T35: перевірити вечірній звіт і паузу на обох телефонах; перевірено лише у браузерах на комп’ютері.
