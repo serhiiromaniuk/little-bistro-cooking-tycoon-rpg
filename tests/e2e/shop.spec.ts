@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
 import { mealTicks } from '../../src/core/guests';
@@ -76,18 +76,24 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   const { name, heatingTicks } = findDish(dishId)!;
   await hero(page, 1);
   await tap(page, 'stove');
+  await advanceUntil(page, async () => (await saved(page)).stations.stove?.food.dishId).toBe(dishId);
   await expect.poll(async () => (await saved(page)).stations.stove?.food.dishId).toBe(dishId);
   await skipTo(page, (await saved(page)).stations.stove!.startTick + heatingTicks);
   await tap(page, 'stove');
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
   await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
   await tap(page, 'counter');
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
   await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 15_000 }).toBe(2);
   await tap(page, 'pass');
+  await advanceUntil(page, () => ticket(page).and(page.getByLabel(new RegExp(`${name}.*На видачі`))).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', new RegExp(`${name}.*На видачі`), { timeout: 10_000 });
   await hero(page, 2);
   await tap(page, 'pass');
+  await advanceUntil(page, async () => (await heroes(page))[1]!.carrying?.dishId).toBe(dishId);
   await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe(dishId);
   await tap(page, 'table-1');
+  await advanceUntil(page, () => ticket(page).and(page.getByLabel(/Їсть/)).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
   const eating = (await saved(page)).guests.find(guest => guest.phase === 'eating')!;
   await skipTo(page, eating.sinceTick + mealTicks(eating.type) + 1);
@@ -95,11 +101,13 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   // The ticket says so while the guest is still on the way, by the hatch, to the desk.
   await skipTo(page, await tickNow(page) + 60);
   await tap(page, 'cash-desk');
+  await advanceUntil(page, () => ticket(page).count()).toBe(0);
   await expect(ticket(page)).toHaveCount(0, { timeout: 10_000 });
 }
 
 async function writeBoard(page: Page, crossed: string[]) {
   await tap(page, 'entrance');
+  await advanceUntil(page, async () => (await saved(page)).stopList).toEqual(crossed);
   await expect.poll(async () => (await saved(page)).stopList, { timeout: 20_000 }).toEqual(crossed);
 }
 
@@ -167,6 +175,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await skipTo(page, first!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
+  await advanceUntil(page, () => ticket(page).filter({ hasText: 'Яєчня' }).count()).toBe(1);
   await expect(ticket(page)).toContainText('Яєчня', { timeout: 10_000 });
   await serveAndCharge(page, 'fried-eggs');
   await expect(page.locator('.hud-info')).toContainText('Каса: 666 ₴');
@@ -181,6 +190,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await skipTo(page, second!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
+  await advanceUntil(page, () => ticket(page).filter({ hasText: 'Чай' }).count()).toBe(1);
   await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
   await expect(ticket(page)).toHaveAttribute('aria-label', /31 ₴/);
   await page.screenshot({ path: test.info().outputPath('board.png') });

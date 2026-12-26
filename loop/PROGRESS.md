@@ -65,7 +65,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Show the night tab before the district news.
   - [x] [worker] (free) Take real waiting out of the prepared-portions browser test.
   - [x] [worker] (free) Take real waiting out of skills.spec.ts:56.
-  - [ ] [worker] (free) Take real waiting out of shop.spec.ts:106: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
+  - [x] [worker] (free) Take real waiting out of shop.spec.ts:106: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
   - [ ] [worker] (free) Take real waiting out of service.spec.ts:15: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
   - [ ] [worker] (free) Take real waiting out of recipes.spec.ts:50: move the clock between real taps with the helper in fixtures.ts, retain every tap and assertion, and pass three repetitions in each engine under 25 seconds each.
   - [ ] [worker] Close the release candidate once the slices above are done. Run the whole `npm run test:sim` and fix what breaks. Bring README (status, what is in the game, limitations, versions), the GDD §15 numbers and the evidence column of TR §8 up to the finished game. Compare the core step and the size of `dist` with TR §6.1. Done when: `npm run check` and `test:sim` pass and nothing in README calls finished work unfinished. Phone rows stay open.
@@ -96,5 +96,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 ## Handoff
 
 - `advanceUntil` in `tests/e2e/fixtures.ts` advances the game clock while polling an observed value; read with `count()` or `evaluate`, which do not block the poll.
-- skills.spec.ts:56 now takes 14–17 s in both engines. Three slow browser scenarios remain under T35; preserve their taps and assertions.
+- shop.spec.ts demo passes three repetitions in each engine in under 10 s. Two slow browser scenarios remain under T35; preserve their taps and assertions.
 - Phone checks and sound remain postponed; WebGL remains provisional.
