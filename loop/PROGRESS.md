@@ -61,7 +61,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English.
   - [x] [worker] (free) Translate TR §§1–3.1 into plain English, including headings and anchors.
   - [x] [worker] (free) Translate TR §§3.2–4 into plain English, including headings and references.
-  - [ ] [worker] (free) Translate TR §§5–8 into plain English, including headings, anchors and references in other files.
+  - [x] [worker] (free) Translate TR §§5–8 into plain English, including headings, anchors and references in other files.
   - [ ] [worker] (free) Translate TR §§9–12 and the remaining table of contents into plain English, including headings and references.
   - [ ] [worker] (free) Translate docs/Little_Bistro_Roadmap.md, docs/Built_Contracts.md and docs/Device_Testing.md.
   - [ ] [worker] (free) Translate README.md and docs/Phone_Checks.md.
@@ -93,6 +93,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T38: TR §§1–4 are in English; §§5–12 and their table of contents entries remain. Preserve Ukrainian game strings in «», with English glosses as needed.
-- Update translated headings and anchors wherever referenced; §6 is linked from `docs/Device_Testing.md`.
+- T38: TR §§1–8 are in English; §§9–12 still need translation. Preserve Ukrainian game strings in «», with English glosses as needed.
 - The candidate still awaits the owner’s phone checks, Q25/Q29 playtests and hosting choice. WebGL remains provisional.

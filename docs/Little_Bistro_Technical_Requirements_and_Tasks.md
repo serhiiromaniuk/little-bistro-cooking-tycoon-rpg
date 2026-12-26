@@ -10,9 +10,9 @@ Related: [GDD](Little_Bistro_GDD.md) · [Roadmap](Little_Bistro_Roadmap.md). The
 - [3. Architecture and minimal contracts](#3-architecture-and-minimal-contracts)
 - [4. Lifecycle, pause/resume and saving (P0)](#4-lifecycle-pauseresume-and-saving-p0)
 - [5. Mobile shell, rendering, audio, offline](#5-mobile-shell-rendering-audio-offline)
-- [6. Performance, energy & thermal: вимірювані вимоги](#6-performance-energy--thermal-вимірювані-вимоги)
-- [7. Тестування: одразу з розробкою, без окремого QA-монстра](#7-тестування-одразу-з-розробкою-без-окремого-qa-монстра)
-- [8. Обов'язкова матриця приймання (QA IDs)](#8-обовязкова-матриця-приймання-qa-ids)
+- [6. Performance, energy and thermal requirements](#6-performance-energy-and-thermal-requirements)
+- [7. Testing alongside development](#7-testing-alongside-development)
+- [8. Required acceptance matrix (QA IDs)](#8-required-acceptance-matrix-qa-ids)
 - [9. Implementation backlog (ordered, executable tickets)](#9-implementation-backlog-ordered-executable-tickets)
 - [10. Sample task brief for agents (copy into issue/PR)](#10-sample-task-brief-for-agents-copy-into-issuepr)
 - [11. Sources / verification notes](#11-sources--verification-notes)
@@ -288,126 +288,126 @@ Export JSON: a human-readable envelope with version, UI date and state; import c
 
 ## 5. Mobile shell, rendering, audio, offline
 
-### 5.1 Viewport та fullscreen
+### 5.1 Viewport and fullscreen
 
-`viewport-fit=cover`, CSS safe areas (`env(safe-area-inset-*)`), `100dvh` із fallback, layout based on actual visual viewport/resize, HUD у safe bounds.
+Use `viewport-fit=cover`, CSS safe areas (`env(safe-area-inset-*)`), `100dvh` with a fallback, layout based on the actual visual viewport and resize events, and keep the HUD inside safe bounds.
 
-- **Орієнтація.** Landscape в обох напрямках; portrait = pause + rotate hint.
-- **Start** button викликає `requestFullscreen` лише при support і user gesture; orientation lock після fullscreen, обидва promise handled.
-- **Відмова API.** Якщо API не підтримує або відмовляє — не блокувати гру, показати доступну область й optional Home Screen PWA.
-- **Підказка.** Якщо fullscreen або orientation lock відсутні чи відхилені — одна коротка немодальна картка з кнопкою закриття, збоку від кімнати (не перекриває станції від 667×320). Увечері й уночі, доки картку не закрито, екран стоїть ліворуч від неї. Без обіцянки встановлення. У вже запущеному з головного екрана (standalone) режимі картку не показувати.
-- **iPhone.** На iPhone не припускати generic element fullscreen, підтримка обмежена [S10–S12].
-- **Toolbar.** Browser toolbar, dynamic viewport, system edge gestures не повинні обрізати кнопки.
-- **PWA** manifest `display: standalone`, `orientation: landscape` як hint, stable scope/start URL; не обіцяти примусовий lock.
-- **Тестові viewport.** Landscape viewport tests 667×320, 844×390, 926×428, 915×412 CSS px (synthetic, не твердження про конкретні фізичні viewport). Врахувати меншу фактичну область.
-- **Текст.** У DOM текст/контроли crisp незалежно від canvas resolution.
+- **Orientation.** Landscape in both directions; portrait pauses the game and shows a rotate hint.
+- **Start.** Request fullscreen only if supported and in response to a user gesture; request orientation lock after fullscreen and handle both promises.
+- **API refusal.** If an API is unsupported or rejects the request, do not block the game; show the available area and optionally suggest the Home Screen PWA.
+- **Hint.** If fullscreen or orientation lock is unavailable or rejected, show one short dismissible, non-modal card beside the room, without covering stations from 667×320. In the evening and at night, keep the screen to its left until dismissed. Do not promise installation. Do not show the card in standalone mode.
+- **iPhone.** Do not assume generic element fullscreen works on iPhone; support is limited [S10–S12].
+- **Toolbar.** Browser toolbars, dynamic viewports and system edge gestures must not cut off buttons.
+- **PWA.** Use `display: standalone`, `orientation: landscape` as a hint, and a stable scope and start URL; do not promise a forced lock.
+- **Test viewports.** Test landscape viewports at 667×320, 844×390, 926×428 and 915×412 CSS px. These are synthetic, not claims about particular physical viewports. Account for a smaller actual area.
+- **Text.** DOM text and controls remain crisp regardless of canvas resolution.
 
-### 5.2 Renderer та UX budget
+### 5.2 Renderer and UX budget
 
-Єдина scene, camera views, offscreen culling, no offscreen rendering of NPC; логіка продовжується лише поки foreground.
+Use one scene and camera views, with offscreen culling and no offscreen NPC rendering. Logic continues only in the foreground.
 
-- **Assets.** Atlas textures; статичні підлоги/стіни pre-rendered; sprite animation only when visible, не створювати DOM element per sprite.
-- **Ефекти.** Статичні тіні, мінімум particles, без dynamic light/shader/blur/refraction, без full-screen transparent layers, без 3D.
-- **Заборонено в loop.** Не робити `getImageData`/canvas screenshots в game loop; не завантажувати текстури кожну зміну.
-- **Atlas.** Початковий atlas 1024/2048 px, підбирати після профілювання.
-- **Роздільність.** Не використовувати нативний DPR 3×/4× без обмежень: Canvas 960×540 baseline, 1280×720 quality candidate, logical viewport scales; maintain aspect and safe layout.
-- **Sizing.** `FIT`/еквівалент або controlled sizing із cap, не створювати GPU buffer на всю physical resolution [S04].
-- **Якість** спрайтів має бути достатньою, тексти HUD DOM.
-- **FPS modes.** 60/30 FPS modes: explicit cap, не перерисовувати world у нічній фазі, при pause зупинити loop після static frame; DOM transitions лише за потреби.
-- **Скло.** Liquid Glass-inspired CSS: opacity, borders, gradients, transform; не постійний `backdrop-filter` над активною сценою [S20].
-- **Режими.** Reduce motion / opaque mode.
-- **Панелі.** Стратегічні панелі використовують звичайний DOM; skill map може SVG або Canvas після вимірів, не імпортувати графову бібліотеку без потреби.
+- **Assets.** Use texture atlases and pre-rendered static floors and walls; animate sprites only when visible and do not create a DOM element per sprite.
+- **Effects.** Use static shadows and minimal particles; no dynamic lighting, shaders, blur, refraction, full-screen transparent layers or 3D.
+- **Forbidden in the loop.** Do not call `getImageData` or take canvas screenshots in the game loop, or reload textures every shift.
+- **Atlas.** Start at 1024/2048 px and choose after profiling.
+- **Resolution.** Do not use native 3×/4× DPR without a cap: use a 960×540 canvas baseline and 1280×720 quality candidate, scale the logical viewport and maintain aspect ratio and safe layout.
+- **Sizing.** Use `FIT` or equivalent, or controlled sizing with a cap; do not allocate a GPU buffer at full physical resolution [S04].
+- **Quality.** Sprites must be sufficiently clear; HUD text belongs in the DOM.
+- **FPS modes.** Explicitly cap 60/30 FPS modes; do not redraw the world at night, and stop the loop after a static frame on pause. Use DOM transitions only when needed.
+- **Glass.** Liquid Glass-inspired CSS may use opacity, borders, gradients and transforms, not a continuous `backdrop-filter` over the active scene [S20].
+- **Modes.** Support reduced motion and an opaque mode.
+- **Panels.** Strategic panels use ordinary DOM; the skill map may use SVG or Canvas after measurement. Do not import a graph library without need.
 
-UI update budget: clock раз на 0.5–1с або зміну показаної хвилини, гроші/репутація/статуси за подією, progress у canvas, React selectors не ререндерять весь app 10/60 разів на секунду.
+UI update budget: update the clock every 0.5–1 seconds or when the displayed minute changes; update money, reputation and status on events; draw progress in canvas. React selectors must not rerender the entire app 10 or 60 times per second.
 
-- **Ліміти HUD.** Макс 5 груп HUD, 2 видимі репліки, 1 critical signal, 1 contextual panel, 1 manual gesture.
-- **Дотик.** Interactive target 44 CSS px мінімум де можливо; якщо у загальному огляді неможливо — збільшити камеру/відкрити зону, а не робити 16 px кнопки.
-- **Завантаження.** Art/audio resources lazy load лише після core-ready, без runtime external dependencies.
+- **HUD limits.** At most 5 HUD groups, 2 visible lines of dialogue, 1 critical signal, 1 contextual panel and 1 manual gesture.
+- **Touch.** Interactive targets are at least 44 CSS px where possible; if that is impossible in the overview, zoom the camera or open the area instead of making 16 px buttons.
+- **Loading.** Lazy-load art and audio only after core-ready, with no external runtime dependencies.
 
 ### 5.3 Audio
 
-User gesture на Start/Resume unlock/suspend/resume одного audio context; обробляти відмову autoplay, гра завжди функціонує без звуку.
+A Start/Resume gesture unlocks, suspends or resumes one audio context; handle autoplay rejection and keep the game usable without sound.
 
-- **SFX** короткі, locally bundled, compressed; максимум 6–8 одночасно, не створювати тисячі audio nodes/instances.
-- **Пріоритет.** Ambient loop і voice barks не повинні перекривати критичні сигнали.
-- **Pause/hidden** → suspend/mute і cancel активні loops, resume не програє backlog звуків; context interruption iOS — відновити після жесту.
-- **Налаштування.** Незалежні гучності, mute persist; reduced sound не забирає візуальну інформацію.
-- **Перевірка.** У тестах перевірити, що фоновий звук реально припинився, не тільки `isPaused=true`.
+- **SFX.** Bundle short, compressed effects locally; allow at most 6–8 at once and do not create thousands of audio nodes or instances.
+- **Priority.** Ambient loops and voice barks must not drown out critical signals.
+- **Pause/hidden.** Suspend or mute and cancel active loops; resume must not play a backlog. Recover an interrupted iOS context after a gesture.
+- **Settings.** Persist independent volume and mute settings; reduced sound must not remove visual information.
+- **Test.** Verify that background sound actually stops, not just that `isPaused=true`.
 
 ### 5.4 Offline / static hosting
 
-Manifest + service worker precache core shell, fonts, initial sprites/audio, versioned assets; HTTPS або localhost для dev.
+A manifest and service worker precache the core shell, fonts, initial sprites and audio, and versioned assets; use HTTPS or localhost for development.
 
-- **Перше завантаження.** First load requires network, status «Офлайн готово» тільки після перевіреного cache completion.
-- **Offline reload** і новий/наявний save працюють без зовнішніх requests.
-- **Оновлення.** Service worker не оновлює активну зміну насильно: new version pending, пропозиція після safe save у вечір/ніч, activate/reload, migrations, без змішаних build assets.
-- **Cache.** Не чистити потрібний cache старої активної версії до безпечного переходу.
-- **Помилки.** Виявити failure/partial download, показати зрозуміле повідомлення; відновлення після повернення мережі.
-- **Поза scope.** Немає фонового синхронізування, background service logic, push notifications.
-- **Хостинг.** Static host SPA path і asset base перевірити на фактичному origin.
-- **Nightly.** У nightly offline cache tests і old-save update fixtures.
+- **First load.** The first load requires a network; show «Офлайн готово» (“Offline ready”) only after verified cache completion.
+- **Offline reload.** Reloading and starting or continuing a save work without external requests.
+- **Updates.** The service worker must not forcibly update an active shift: a new version waits and is offered after a safe save in the evening or night, followed by activation, reload and migrations, without mixed build assets.
+- **Cache.** Keep the old active version's required cache until a safe transition.
+- **Errors.** Detect failed or partial downloads, show a clear message and recover when the network returns.
+- **Out of scope.** No background sync, background service logic or push notifications.
+- **Hosting.** Check the static host's SPA path and asset base on the actual origin.
+- **Nightly.** Run offline cache tests and old-save update fixtures nightly.
 - **T21 build.** A small Vite plugin in the repo writes `sw.js` with the list of built files and a version from their content; no new dependency. Installing caches the whole list or fails and leaves the old version in charge. Navigation gets the cached `index.html`, listed files come from the cache first, and nothing else is touched. One previous version is kept in the cache, because another tab may still need its lazy chunk. Manifest and icons are our own and relative to the base; its name and short name are Ukrainian («Маленьке бістро», GDD §2). The list names `index.html` as `./`, because some hosts redirect the file name. An activated worker claims the open page, so a chunk asked for later comes from the cache. «Офлайн готово» is shown only when the worker in charge answers that every listed file is cached, fetching a missing one first; a failed download is retried on the next title visit, on `online` and by a button.
 - **T21 update.** A new worker waits. The game offers it only on the title, in the evening and at night: the tap commits the save, activates the worker and reloads. No other moment reloads anything. A failed commit cancels the update. The browser looks for a new version on each page load; the evening and the night ask again. The title offers nothing while the game just left is still unwritten. A worker that takes over marks its cache and keeps only the last marked one before it, so a download never activated does not push out the version a tab still runs.
 - **T21 tests.** Playwright blocks service workers by default, so other specs always test the fresh build; the offline spec turns them on. It serves the production build over loopback HTTPS in WebKit for offline play and updates, with a temporary certificate from OpenSSL. Chromium rejects the self-signed worker script, so it uses the secure localhost context. Check the actual HTTPS origin once the owner picks a host.
 
-## 6. Performance, energy & thermal: вимірювані вимоги
+## 6. Performance, energy and thermal requirements
 
-### 6.1 Бюджети (початкові targets, підлягають R0 калібруванню)
+### 6.1 Budgets (initial targets, subject to R0 calibration)
 
-| Метрика | Target / acceptance |
+| Metric | Target / acceptance |
 |---|---|
-| Normal render | 60 FPS cap, p50 frame interval ≤18 ms, p95 ≤25 ms у стандартному сценарії |
+| Normal render | 60 FPS cap, p50 frame interval ≤18 ms, p95 ≤25 ms in the standard scenario |
 | Saver render | 30 FPS cap, p50 ≤35 ms, p95 ≤42 ms |
-| Sustained FPS | 60 mode ≥55 rendered FPS середнє; saver ≥28; не використовувати лише середнє, перевіряти p95 |
-| Jank | Поза loading/explicit transition: <1% frame intervals >50 ms; жодних регулярних >100 ms freezes |
-| Input | p95 до першого видимого feedback ≤100 ms (не до завершення задачі) |
-| Simulation | 10 Hz; p95 core step ≤3 ms на stress fixture; не пропускати accounting events |
-| Startup | Cold load до Start-ready ≤5 s на контрольованому Wi-Fi; cached/offline ≤2.5 s, виміряти на обох телефонах |
-| Initial payload | ≤5 MB transfer core + initial art; загальний offline cache MVP ≤15 MB; gzip/Brotli фактична transfer size |
-| Canvas | 960×540 / 1280×720 candidate, cap; не native 3× DPR |
-| Scene | 2 герої + ≤20 одночасних NPC у stress fixture; не додавати без нових тестів |
-| Memory | Немає монотонного росту через 3 повторні 10-хв цикли; після 20 switch/pan/scene transitions кількість живих game instances/listeners/textures повертається до baseline |
-| Save | Dirty snapshots ≤2 s інтервал; save write p95 ≤100 ms target (async); без довгих main-thread stalls при serialization |
-| Hidden | 0 gameplay ticks, 0 active render frames після паузи, 0 game audio; не постійний polling, worker або offline catch-up |
-| Thermal | Не більше помірного тепла; quantitative protocol §6.3, без OS warnings/throttling/dimming attributable to game |
+| Sustained FPS | 60 mode averages ≥55 rendered FPS; saver ≥28; check p95 as well as the average |
+| Jank | Outside loading and explicit transitions: <1% of frame intervals >50 ms; no regular freezes >100 ms |
+| Input | p95 to first visible feedback ≤100 ms, not to task completion |
+| Simulation | 10 Hz; p95 core step ≤3 ms on the stress fixture; do not skip accounting events |
+| Startup | Cold load to Start-ready ≤5 s on controlled Wi-Fi; cached/offline ≤2.5 s, measured on both phones |
+| Initial payload | ≤5 MB transfer for core and initial art; total MVP offline cache ≤15 MB; actual gzip/Brotli transfer size |
+| Canvas | 960×540 / 1280×720 candidate, capped; not native 3× DPR |
+| Scene | 2 heroes + ≤20 simultaneous NPCs in the stress fixture; do not increase without new tests |
+| Memory | No monotonic growth over three repeated 10-minute cycles; after 20 switch/pan/scene transitions, live game instances, listeners and textures return to baseline |
+| Save | Dirty snapshots at intervals ≤2 s; async save write p95 target ≤100 ms; no long main-thread serialization stalls |
+| Hidden | 0 gameplay ticks, active render frames or game audio after pause; no continuous polling, worker or offline catch-up |
+| Thermal | At most moderate warmth; quantitative protocol in §6.3, no OS warnings, throttling or dimming attributable to the game |
 
-16.7 ms — весь 60 FPS frame budget, не лише JavaScript [S13]. Це внутрішні targets, не універсальні стандарти.
+16.7 ms is the entire 60 FPS frame budget, not just JavaScript [S13]. These are internal targets, not universal standards.
 
-- **Немає API.** Якщо пристрій не підтримує measurement API, позначити N/A та надати альтернативний evidence; не імітувати metrics.
-- **Default mode** обрати за фізичними результатами. 60 FPS є бажаною ціллю, не абсолютною умовою якщо 30 FPS objectively smoother/colder й погоджений власником.
-- **FPS і час.** Зменшення FPS не повинно змінювати ігровий час або робити ручні задачі повільнішими.
-- **Pixel 120 Hz.** На Pixel 120 Hz cap 60/30; не припускати, що `fps.target` фактично обмежує render, перевірити лічильник.
-- **Лічильник Phaser.** У 4.3.0 `fps.limit` справді пропускає step і render, але `game.loop.actualFps` рахує rAF callbacks. Фактичні кадри рахувати за подією `POST_RENDER`.
-- **60 Hz і cap 60.** За симуляцією Phaser 4.3.0 із похибкою кадрів ±0.5–1 ms близько 1% запусків тримають ≈55.7 замість 60 кадрів/с, бо ліміт дорівнює частоті екрана. Запас до ліміту не додано: він робить інтервали нерівними в усіх запусках. Перевірити лічильником на iPhone.
+- **Missing API.** Mark unsupported measurements N/A and provide alternative evidence; do not invent metrics.
+- **Default mode.** Choose from physical results. 60 FPS is preferred, not absolute if 30 FPS is objectively smoother or cooler and the owner agrees.
+- **FPS and time.** Lower FPS must not change game time or slow manual tasks.
+- **Pixel 120 Hz.** Cap at 60/30 on a 120 Hz Pixel; do not assume `fps.target` actually caps rendering, check the counter.
+- **Phaser counter.** In 4.3.0 `fps.limit` skips steps and renders, but `game.loop.actualFps` counts rAF callbacks. Count actual frames with `POST_RENDER`.
+- **60 Hz and a 60 cap.** In a Phaser 4.3.0 simulation with ±0.5–1 ms frame jitter, about 1% of runs hold ≈55.7 instead of 60 FPS because the cap equals the display frequency. No headroom was added: it makes intervals uneven in all runs. Check with a counter on iPhone.
 
-### 6.2 Діагностика (dev-only / optional local debug)
+### 6.2 Diagnostics (dev-only / optional local debug)
 
-Мінімальна dev панель: current mode/resolution, rendered frames vs rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, input latency estimate, save latency, live objects/textures/active tasks, audio active count, phase/tick.
+The minimal dev panel shows current mode and resolution, rendered frames versus rAF callbacks, p50/p95 frame interval, slow frames, simulation tick duration, estimated input latency, save latency, live objects, textures, active tasks, active audio count, phase and tick.
 
-- **Вибірка.** Bounded sample window (напр. 600–1800 samples), не записувати весь день у memory.
-- **Export.** Один export JSON із summary, commit/build, fixture, platform (без зовнішньої телеметрії).
-- **Frame interval.** Вимір rendered frame interval, а не просто `requestAnimationFrame` count.
-- **Input** metric від pointer до наступного видимого feedback; browser instrumentation лише proxy, фізичне відчуття/відео додатково.
-- **Timed run.** У harness стартовий екран або `?run=<хвилини>` (≤60) записує підсумок за весь прогін і за кожну хвилину без raw frames; час із прихованою сторінкою не є кадром і не входить у тривалість, прогін позначається `interrupted`. Ручні сценарії — [Device_Testing.md](Device_Testing.md).
-- **Normal build.** Dev overlay disabled у normal build; профілювання окремо від thermal run.
-- **Memory** API різняться — під Chrome DevTools heap snapshots, у Safari Web Inspector доступні відповідні timelines [S14–S15]; object counters і repeated-cycle test незалежно від heap API.
+- **Samples.** Use a bounded window (e.g. 600–1800 samples), not a full day in memory.
+- **Export.** Export one JSON with summary, commit/build, fixture and platform; no external telemetry.
+- **Frame interval.** Measure rendered frame intervals, not just `requestAnimationFrame` count.
+- **Input.** Measure from pointer input to the next visible feedback; browser instrumentation is only a proxy, supplemented by physical feel or video.
+- **Timed run.** The harness start screen or `?run=<minutes>` (≤60) records whole-run and per-minute summaries without raw frames. Hidden time is not a frame and is excluded from duration; mark the run `interrupted`. Manual scenarios: [Device_Testing.md](Device_Testing.md).
+- **Normal build.** Disable the dev overlay in normal builds; profile separately from thermal runs.
+- **Memory.** APIs differ: use Chrome DevTools heap snapshots and corresponding Safari Web Inspector timelines [S14–S15]; use object counters and repeated-cycle tests regardless of heap API.
 
-**Авто-тюнінг тільки якщо потрібен:** спочатку ручний режим 60/30 + resolution profiles.
+**Auto-tuning only if needed:** start with manual 60/30 modes and resolution profiles.
 
-- **Saver.** Якщо 60 стабільно падає нижче target >10 s, можлива пропозиція перейти в Saver або auto downgrade з hysteresis; не міняти безперервно якість, не використовувати вигадану температуру з JS.
-- **Bottleneck.** Спочатку виміряти bottleneck: GPU fill rate → знизити resolution/overdraw; CPU → profiling, зменшити allocations/update rate; input → hit test / UI; save → smaller snapshot.
-- **Не починати з** workers, custom renderer, OffscreenCanvas або складного adaptive algorithm.
+- **Saver.** If 60 stays below target for >10 s, offer Saver or automatically downgrade with hysteresis; do not continually change quality or invent a temperature from JS.
+- **Bottleneck.** Measure first: GPU fill rate → lower resolution/overdraw; CPU → profile and reduce allocations/update rate; input → hit test/UI; save → smaller snapshot.
+- **Do not start with** workers, a custom renderer, OffscreenCanvas or a complex adaptive algorithm.
 
-### 6.3 Реальні пристрої: thermal / battery protocol (обов'язковий)
+### 6.3 Real devices: thermal / battery protocol (required)
 
-Веббраузер не дає надійного кросплатформного доступу до температури корпусу, CPU/GPU thermal state або точного app-specific energy usage. **Не використовувати synthetic температуру, FPS як заміну температурі чи оцінку desktop browser як доказ мобільної енергоефективності.** Apple підтверджує, що графічно інтенсивні ігри можуть нагрівати iPhone [S16]. Потрібен ручний пристрій або підключений реальний hardware, який власник може надати агенту; інакше статус BLOCKED.
+Browsers do not provide reliable cross-platform access to case temperature, CPU/GPU thermal state or precise app-specific energy use. **Do not use synthetic temperatures, FPS as a temperature substitute, or desktop browser results as evidence of mobile energy efficiency.** Apple confirms that graphically intensive games can heat an iPhone [S16]. A manual device or connected real hardware supplied by the owner is required; otherwise the status is BLOCKED.
 
-1. Середовище: 20–24°C ambient, без сонця, телефон без чохла, не заряджається, приблизно 50% brightness, auto-brightness off за можливості, battery saver OS off для baseline, однакові мережа/звук, рівень заряду 40–80%. Зафіксувати реальні умови, battery health (якщо доступно), OS/browser, mode, commit. Перед кожним тестом дати охолонути до близького baseline. Не тестувати в холодильнику, під зарядкою або штучно форсувати перегрів.
-2. Control: 30 хв статичного екрана тієї ж гри/порожньої сторінки при тій самій яскравості, записати battery delta, температуру/відчуття. За відсутності точного вимірювача — позначити qualitative only; відтворювати умови. Контроль не є точним відніманням енергії, лише порівняння.
-3. Candidate runs: R0 10 хв кожного профілю на обох phones, потім 30 хв обраного; R3/R6 30 хв стандартний gameplay (2 герої, зміни, жести, HUD, звук) і stress fixture (20 NPC або верхня реально підтримана кількість, та ж логіка). Без USB charging/DevTools screencasting під час thermal measurement; performance traces зібрати окремо. Не ганяти stress simulation у 10× speed як доказ нагрівання.
-4. Запис на 0/5/10/20/30 хв: батарея %, температура поверхні в одному й тому самому місці задньої панелі (IR thermometer/contact sensor якщо є, з однаковим методом), ambient, суб'єктивно cool/slightly warm/warm/hot, screen dimming, stutter, OS warning. Android `adb` diagnostics можуть давати battery/thermal readings, якщо доступні; це не температура корпусу і USB може спотворювати результат. iPhone external measurement/manual assessment; не вигадувати внутрішню температуру.
-5. Initial acceptance targets для стандартизованого 30-хв run: без OS thermal warning, раптового dimming або стійкого FPS degradation; комфортно тримати, не «hot»; з вимірювачем **Δ surface ≤6°C та surface ≤38°C** при ambient 20–24°C як консервативна проєктна ціль, не медична/офіційна норма; battery drop ≤5 percentage points/30 min як орієнтир, різниця до static control ≤3 pp. Батарея % груба, повторити спірний результат двічі. Якщо даних приладу немає — qualitative gate може пройти лише з явно позначеною відсутністю quantitative evidence і погодженням власника; не стверджувати «пристрій не гріється». Якщо перевищення — профілювати, зменшити render cap/resolution/effects, повторити. За OS warning або discomfort негайно зупинити тест.
-6. Hidden test: 5 хв після згортання під час active day; повернутись, tick і логічний state незмінні, game audio відсутнє, frame count не збільшився (після завершення pause overlay), progress не наздоганяє wall time. Додатково 20 lock/foreground cycles без memory leak, unexpected audio чи stuck input.
+1. Environment: 20–24°C ambient, no sun, phone without a case or charger, about 50% brightness, auto-brightness off if possible, OS battery saver off for baseline, identical network and sound, 40–80% charge. Record actual conditions, battery health if available, OS/browser, mode and commit. Let the phone cool near baseline before each test. Do not test in a refrigerator, while charging, or artificially force overheating.
+2. Control: 30 minutes on a static screen of the same game or a blank page at the same brightness; record battery delta and temperature or perceived warmth. Without an accurate meter, mark qualitative only; reproduce conditions. The control is a comparison, not an exact energy subtraction.
+3. Candidate runs: R0, 10 minutes per profile on both phones, then 30 minutes for the chosen profile; R3/R6, 30 minutes of standard gameplay (2 heroes, shifts, gestures, HUD, sound) and the stress fixture (20 NPCs or the highest actually supported count, same logic). No USB charging or DevTools screencasting during thermal measurement; collect performance traces separately. Do not use a 10× stress simulation as heat evidence.
+4. Record at 0/5/10/20/30 minutes: battery %, surface temperature at the same spot on the back (IR thermometer or contact sensor if available, with a consistent method), ambient, subjective cool/slightly warm/warm/hot, dimming, stutter and OS warnings. Android `adb` may provide battery/thermal readings when available; these are not case temperature and USB may skew results. On iPhone use external measurement or manual assessment; do not invent internal temperature.
+5. Initial acceptance targets for a standardized 30-minute run: no OS thermal warning, sudden dimming or sustained FPS degradation; comfortable to hold, not “hot”. With a meter, **surface Δ ≤6°C and surface ≤38°C** at 20–24°C ambient are conservative design targets, not medical or official standards; battery drop ≤5 percentage points/30 min is a guide, with ≤3 pp difference from static control. Battery % is coarse: repeat disputed results twice. Without instrument data, a qualitative gate may pass only with the missing quantitative evidence explicitly stated and owner agreement; do not claim “the device does not heat up”. If limits are exceeded, profile, lower render cap/resolution/effects and repeat. Stop immediately for an OS warning or discomfort.
+6. Hidden test: after 5 minutes hidden during an active day, return and verify unchanged tick and logical state, no game audio, no increase in frame count after the pause overlay finishes, and no catch-up to wall time. Also run 20 lock/foreground cycles without leaks, unexpected audio or stuck input.
 
 Evidence template:
 
@@ -424,63 +424,63 @@ Lifecycle checks:         Evidence path (JSON/trace/photos):
 Result PASS/FAIL/BLOCKED:  Changes / retest required:
 ```
 
-## 7. Тестування: одразу з розробкою, без окремого QA-монстра
+## 7. Testing alongside development
 
 ### 7.1 Test layers
 
-| Layer | Tool | Коли / навіщо |
+| Layer | Tool | When / why |
 |---|---|---|
-| Pure core | Vitest | Кожна зміна правил: ticks, inventory, economy, skills, state transitions, RNG |
-| Integration | Vitest + IndexedDB test adapter/fake if needed | Save/restore, full-day, transactions, migrations; реальний браузерний IndexedDB додатково |
-| E2E | Playwright Chromium + WebKit | Реальні pointer/tap flows, canvas coordinate hit, DOM, reload, offline, viewport, update |
-| Device | Safari Web Inspector / Chrome DevTools, ручні сценарії | Hardware input, Safari toolbar/fullscreen, audio, lifecycle, actual FPS/thermal |
-| Balance | Headless runner on core | Fixed seeds, 30/100 days, family vs staff, invariants; без renderer |
+| Pure core | Vitest | Each rule change: ticks, inventory, economy, skills, state transitions, RNG |
+| Integration | Vitest + IndexedDB test adapter/fake if needed | Save/restore, full day, transactions, migrations; also test real browser IndexedDB |
+| E2E | Playwright Chromium + WebKit | Real pointer/tap flows, canvas coordinate hits, DOM, reload, offline, viewport, update |
+| Device | Safari Web Inspector / Chrome DevTools, manual scenarios | Hardware input, Safari toolbar/fullscreen, audio, lifecycle, actual FPS/thermal |
+| Balance | Headless runner on core | Fixed seeds, 30/100 days, family vs staff, invariants; no renderer |
 
-Playwright emulation задає viewport, UA, touch; WebKit build не є справжнім iOS Safari [S17–S18]. Не називати browser test «iPhone пройшов».
+Playwright emulates viewport, UA and touch; its WebKit build is not real iOS Safari [S17–S18]. Do not call a browser test an iPhone pass.
 
-- **Реальні пристрої.** Реальний iPhone інспектувати з Mac через Web Inspector, Pixel через Chrome remote debugging [S14–S15].
-- **Без доступу.** Якщо нема Mac/phone access, браузерні тести все одно виконувати, hardware gate лишається відкритий.
-- **Device farm.** Не ставити Appium/device farm як обов'язкову залежність: ручний hardware run з evidence достатній, автоматизація якщо доступна й окупається.
-- **Coverage.** Не робити відсоток coverage головним KPI; всі P0 paths мають tests, які справді перевіряють результат.
+- **Real devices.** Inspect a real iPhone from a Mac with Web Inspector, and Pixel with Chrome remote debugging [S14–S15].
+- **No access.** Run browser tests even without Mac/phone access; the hardware gate remains open.
+- **Device farm.** Do not require Appium or a device farm: a manual hardware run with evidence is sufficient; automate if available and worthwhile.
+- **Coverage.** Do not make a coverage percentage the main KPI; all P0 paths need tests that actually check the outcome.
 
 ### 7.2 Commands / fixtures
 
-Перший агент реалізує npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). `test:sim` після R2: довгі прогони ботів із `tests/unit/simulation-{r5,team,traditions,future,regulars}.test.ts`, 10–20 хвилин, поза `check`.
+The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). After R2, `test:sim` runs long bot simulations from `tests/unit/simulation-{r5,team,traditions,future,regulars}.test.ts`, 10–20 minutes, outside `check`.
 
-- **README.** Exact commands можуть змінюватись, README обов'язково оновити.
-- **Без CI.** Під час роботи — лише тести зміненого коду; `npm run check` один раз наприкінці ходу. `npm run test:e2e` — один раз за хід планувальника, не для кожної задачі.
-- **Production build.** Vite preview production build для E2E, не тільки dev/HMR.
-- **Fixtures.** Test fixtures: empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day2/5, stress 20 NPC, late-game skill graph. Stable seeds і deterministic clock.
-- **Harness build.** Окрема збірка `build:harness` (production-режим Vite плюс compile-time прапорець) містить test hooks, вибір профілю та dev панель; її використовують E2E і прогони на телефонах. Звичайна збірка цього коду не містить, її перевіряє smoke test.
-- **Test-only controls** можуть завантажити fixture або step time; не використовувати їх для підміни користувацьких дій. У production не доступні debug mutations.
-- **Artifacts.** Playwright traces/screenshots лише при failure або конкретній перевірці, bounded artifacts.
-- **Canvas E2E.** Для canvas E2E tap за реальним transform на відому fixture point; не лише викликати `dispatch()` напряму.
-- **Smoke.** Один smoke test має повністю провести guest cycle через UI.
+- **README.** Exact commands may change; update the README.
+- **No CI.** During work run only tests for changed code; run `npm run check` once at the end of the turn. Run `npm run test:e2e` once per planner turn, not for every task.
+- **Production build.** Use Vite preview of a production build for E2E, not only dev/HMR.
+- **Fixtures.** Include empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day 2/5, stress 20 NPC and late-game skill graph. Use stable seeds and a deterministic clock.
+- **Harness build.** A separate `build:harness` build (Vite production mode plus a compile-time flag) includes test hooks, profile selection and the dev panel; use it for E2E and phone runs. The normal build excludes this code, as verified by a smoke test.
+- **Test-only controls** may load fixtures or step time; do not use them to replace user actions. Debug mutations are unavailable in production.
+- **Artifacts.** Playwright traces and screenshots only on failure or for a specific check; keep artifacts bounded.
+- **Canvas E2E.** Tap a known fixture point using the actual transform, not just a direct `dispatch()` call.
+- **Smoke.** One smoke test must complete a guest cycle through the UI.
 
-### 7.3 Definition of Done (для кожного ticket)
+### 7.3 Definition of Done (for each ticket)
 
-- Реалізовано конкретні AC, немає stub/placeholder behavior замість функції (арт-placeholder дозволений лише де scope каже graybox).
-- Новий тест відтворює проблему/перевіряє правило; відповідні тести фактично запущені, typecheck/build pass, немає нових console errors.
-- Продакшн-like preview відкривається, input та інваріанти збережені. Для UI/gameplay — хоча б cross-browser smoke; для lifecycle/render/audio — physical test на milestone або раніше, якщо доступний.
-- Зміна save schema піднімає `SCHEMA_VERSION` (§4.2, без migrations до релізу 0.1); зміни контенту проходять validation. Performance regressions оцінені, нові залежності пояснені.
-- У PR/summary: ticket ID, commands, PASS/FAIL/BLOCKED, evidence, відомі обмеження. Не заявляти тестування, яке не виконано. Якщо AC потребує hardware і його немає, task може мати code-complete, але gate не PASS.
+- Implement the specific acceptance criteria; no stub or placeholder behavior in place of a feature (placeholder art is allowed only where scope says graybox).
+- A new test reproduces the problem or checks the rule; relevant tests have actually run, typecheck and build pass, and there are no new console errors.
+- Production-like preview opens and input and invariants are preserved. For UI/gameplay, run at least a cross-browser smoke test; for lifecycle/render/audio, run a physical test at the milestone or earlier if available.
+- Save schema changes raise `SCHEMA_VERSION` (§4.2, no migrations before 0.1 release); content changes pass validation. Assess performance regressions and explain new dependencies.
+- In the PR/summary: ticket ID, commands, PASS/FAIL/BLOCKED, evidence and known limitations. Do not claim tests that were not run. If acceptance needs unavailable hardware, a task may be code-complete but the gate is not PASS.
 
-## 8. Обов'язкова матриця приймання (QA IDs)
+## 8. Required acceptance matrix (QA IDs)
 
-| QA ID | Сценарій | Очікування | Layer | Доказ |
+| QA ID | Scenario | Expectation | Layer | Evidence |
 |---|---|---|---|---|
-| Q01 | 6000/7200/12000/18000 ticks | 5/6/10/15 ігрових год; 10/12/20/30 real min | Unit | unit/clock, unit/shiftLength |
-| Q02 | Manual pause / hidden / blur / portrait / restored | Tick freeze; explicit resume, ніякого catch-up | Unit + E2E + device | unit/pause, unit/session, e2e/pause; телефон |
-| Q03 | 20 rapid character switches під час руху/жесту | Один active, correct camera, не губиться progress, no duplicate tasks | E2E + device | e2e/camera, unit/tasks; телефон |
-| Q04 | Pointercancel, system edge, multitouch, resize | Gesture safely ends, не виконує зайві дії, input restores | E2E + device | unit/stroke, e2e/tasks; телефон |
-| Q05 | Manual vs passive progress switch | Залишок часу коректний, ресурси один раз, tap fallback працює | Unit + E2E | unit/tasks, e2e/demo, e2e/service |
-| Q06 | Два актори/worker на одну станцію | Reservation один власник, інший чекає/відхилено; release on cancel | Unit | unit/movement, unit/staff |
-| Q07 | Повний guest/order flow | Seat, order, cook, serve, pay, dirty/returned dish; каса один раз | Integration + E2E | unit/orders, e2e/skills |
-| Q08 | Гість іде у waiting; stockout, sold-out board | Release resources; правильна причина, репутація, no phantom payment | Integration | unit/orders, unit/stock, unit/board, unit/reviews, unit/guests, e2e/auto-stop-list |
-| Q09 | Подача на останньому тіку patience | Детермінований порядок; одна outcome | Unit | unit/orders |
-| Q10 | Брудний посуд, нема тарілок, cancel tasks | Немає deadlock; clean+dirty+in-use reconciles | Integration + E2E | unit/wares, unit/stress, e2e/service |
-| Q11 | Reload mid-walk, mid-gesture, heating, pending payment | Restore last committed state, no duplicate cash/XP/items | E2E + device | unit/movement, unit/snapshot, unit/late-restore, e2e/demo, e2e/cooking, e2e/temporary-repair; телефон |
-| Q12 | Kill app immediately after save / between autosaves | Primary/backup valid; committed transactions retained, small rollback documented | Device + fault injection | unit/save, unit/writer, unit/critical, e2e/save; телефон |
+| Q01 | 6000/7200/12000/18000 ticks | 5/6/10/15 game hours; 10/12/20/30 real min | Unit | unit/clock, unit/shiftLength |
+| Q02 | Manual pause / hidden / blur / portrait / restored | Tick freeze; explicit resume, no catch-up | Unit + E2E + device | unit/pause, unit/session, e2e/pause; phone |
+| Q03 | 20 rapid character switches during movement/gesture | One active character, correct camera, progress preserved, no duplicate tasks | E2E + device | e2e/camera, unit/tasks; phone |
+| Q04 | Pointercancel, system edge, multitouch, resize | Gesture safely ends, no unintended actions, input restores | E2E + device | unit/stroke, e2e/tasks; phone |
+| Q05 | Manual vs passive progress switch | Correct remaining time, resources used once, tap fallback works | Unit + E2E | unit/tasks, e2e/demo, e2e/service |
+| Q06 | Two actors/workers at one station | One reservation owner, the other waits or is rejected; release on cancel | Unit | unit/movement, unit/staff |
+| Q07 | Full guest/order flow | Seat, order, cook, serve, pay, dirty/returned dish; payment recorded once | Integration + E2E | unit/orders, e2e/skills |
+| Q08 | Guest enters waiting; stockout, sold-out board | Release resources; correct reason and reputation, no phantom payment | Integration | unit/orders, unit/stock, unit/board, unit/reviews, unit/guests, e2e/auto-stop-list |
+| Q09 | Serving on the last patience tick | Deterministic order; one outcome | Unit | unit/orders |
+| Q10 | Dirty dishes, no plates, cancel tasks | No deadlock; clean+dirty+in-use reconciles | Integration + E2E | unit/wares, unit/stress, e2e/service |
+| Q11 | Reload mid-walk, mid-gesture, heating, pending payment | Restore last committed state, no duplicate cash/XP/items | E2E + device | unit/movement, unit/snapshot, unit/late-restore, e2e/demo, e2e/cooking, e2e/temporary-repair; phone |
+| Q12 | Kill app immediately after save / between autosaves | Primary/backup valid; committed transactions retained, small rollback documented | Device + fault injection | unit/save, unit/writer, unit/critical, e2e/save; phone |
 | Q13 | Quota failure, invalid primary, import old/corrupt | Clear error, retry/backup, old version refused (§4.2), no silent reset | Integration + E2E | unit/save, e2e/save-errors, e2e/copy |
 | Q14 | Two tabs stale revision | No silent overwrite; prompt reload/export | E2E | unit/save, e2e/save-errors |
 | Q15 | End day twice / reload transition | One report, one salary/XP/reputation event, cash reconciles | Unit + E2E | unit/day, unit/critical, e2e/day |
@@ -488,19 +488,19 @@ Playwright emulation задає viewport, UA, touch; WebKit build не є спр
 | Q17 | Skill locked/insufficient SP/joint/unlock | Correct eligibility, costs, effects, no dead nodes; no XP farm | Unit + E2E | unit/skills, unit/family, unit/respec, unit/reach, e2e/family, unit/keystones, unit/traditions, unit/futureKitchen, e2e/keystones, e2e/traditions |
 | Q18 | Staff task priority, training, shift salary | Passive only, valid capability, no conflicts, correct wages | Integration | unit/staff, unit/cook, unit/waiter, unit/assistant, e2e/worker-priorities, e2e/staff, e2e/cook |
 | Q19 | Buy item, sell, stock expiry, COGS vs cash | Integer money, no negative resources, report arithmetic exact | Unit + integration | unit/stock, unit/items, unit/ledger, unit/expiry, unit/dayReport, unit/suppliers, unit/breakdowns, e2e/suppliers |
-| Q20 | Browser fullscreen rejected/rotate both directions | No stuck overlay, safe-area HUD visible, game usable without fullscreen | E2E + device | unit/fullscreen, e2e/fullscreen, e2e/viewport; телефон |
-| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Device | власник (звук відкладено) |
-| Q22 | Offline reload after cache / offline during day | Continue/new game works after cached, no remote calls; clear first-load message | E2E + device | e2e/offline, e2e/fixtures; телефон |
+| Q20 | Browser fullscreen rejected/rotate both directions | No stuck overlay, safe-area HUD visible, game usable without fullscreen | E2E + device | unit/fullscreen, e2e/fullscreen, e2e/viewport; phone |
+| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Device | owner (sound postponed) |
+| Q22 | Offline reload after cache / offline during day | Continue/new game works after cached, no remote calls; clear first-load message | E2E + device | e2e/offline, e2e/fixtures; phone |
 | Q23 | SW update mid-day, offline update interrupted | No forced reload, safe version switch after save, old save refused clearly (§4.2) | E2E | unit/offline, e2e/offline |
-| Q24 | 30-min normal + stress on both devices | §6 budgets, stable pacing, no thermal warning; actual evidence | Device | телефон |
-| Q25 | 7-day first playtest | Clear controls/guest intent, buy upgrade, progression; notes, no blockers | Playtest | власник |
+| Q24 | 30-min normal + stress on both devices | §6 budgets, stable pacing, no thermal warning; actual evidence | Device | phone |
+| Q25 | 7-day first playtest | Clear controls/guest intent, buy upgrade, progression; notes, no blockers | Playtest | owner |
 | Q26 | 30/100-day seeded simulation | Inventory/finance/order/task invariants, two viable strategies, no unbounded history | Core simulation | unit/simulation, unit/simulation-long, unit/simulation-r5, unit/simulation-team, unit/simulation-traditions, unit/simulation-future, unit/simulation-regulars |
-| Q27 | 20 scene/strategy transitions; hidden 5 min | No active render/audio/ticks, object counts bounded, no leak | E2E + device | unit/driver, e2e/lifecycle, e2e/day, e2e/pause; телефон |
-| Q28 | Full skill map / long text / small landscape viewport | Pan/zoom, readable panel, tap size, no overlap; no global scrolling during gesture | E2E + device | e2e/skills, e2e/late-game, e2e/viewport; телефон |
-| Q29 | Late game 15h shift / earlier close / emergency recovery | Correct staff coverage, no irreversible dead-end, report and rep accurate | Integration + playtest | unit/shiftLength, unit/day, e2e/shiftLength; власник (playtest) |
+| Q27 | 20 scene/strategy transitions; hidden 5 min | No active render/audio/ticks, object counts bounded, no leak | E2E + device | unit/driver, e2e/lifecycle, e2e/day, e2e/pause; phone |
+| Q28 | Full skill map / long text / small landscape viewport | Pan/zoom, readable panel, tap size, no overlap; no global scrolling during gesture | E2E + device | e2e/skills, e2e/late-game, e2e/viewport; phone |
+| Q29 | Late game 15h shift / earlier close / emergency recovery | Correct staff coverage, no irreversible dead-end, report and rep accurate | Integration + playtest | unit/shiftLength, unit/day, e2e/shiftLength; owner (playtest) |
 | Q30 | Recipe experimentation and invalid variant | Resources spent once, valid recipe saved, invalid not listed, no rep penalty | Unit + E2E | unit/lab, unit/familyBook, e2e/lab |
 
-**Доказ:** `unit/x` — `tests/unit/x.test.ts`, `e2e/x` — `tests/e2e/x.spec.ts` (`e2e/fixtures` — `fixtures.ts`: кожен браузерний тест падає на запит до чужого origin). «телефон» — частину видно лише на пристрої, її не перевірено ([Phone_Checks.md](Phone_Checks.md)); «власник» — потрібне рішення чи playtest власника. `unit/simulation-r5`, `-team`, `-traditions`, `-future` і `-regulars` запускає лише `npm run test:sim`.
+**Evidence:** `unit/x` means `tests/unit/x.test.ts`; `e2e/x` means `tests/e2e/x.spec.ts` (`e2e/fixtures` is `fixtures.ts`: every browser test fails on requests to another origin). “phone” means part is visible only on a device and has not been checked ([Phone_Checks.md](Phone_Checks.md)); “owner” means an owner decision or playtest is required. `unit/simulation-r5`, `-team`, `-traditions`, `-future` and `-regulars` run only with `npm run test:sim`.
 
 Hardware checks Q02/Q03/Q04/Q11/Q12/Q20/Q21/Q22/Q24/Q27 repeat at R1/R3/R6 as applicable; Q24 initially graybox R0 and real content R3/R6. At least one actual run on each specified model, not generic iPhone/Pixel substitute without disclosure. Record differences.
 

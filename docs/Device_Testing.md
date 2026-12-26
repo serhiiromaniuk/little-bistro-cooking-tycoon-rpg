@@ -1,6 +1,6 @@
 # Перевірка на телефонах
 
-Покрокова інструкція для власника: iPhone 14 Plus (Safari) і Pixel 10 Pro (Chrome). Вимоги й targets — [TR §6](Little_Bistro_Technical_Requirements_and_Tasks.md#6-performance-energy--thermal-вимірювані-вимоги). **Жодну перевірку ще не проведено: усі поля результатів порожні.**
+Покрокова інструкція для власника: iPhone 14 Plus (Safari) і Pixel 10 Pro (Chrome). Вимоги й targets — [TR §6](Little_Bistro_Technical_Requirements_and_Tasks.md#6-performance-energy-and-thermal-requirements). **Жодну перевірку ще не проведено: усі поля результатів порожні.**
 
 Зараз гра — graybox із ходьбою, ручною/пасивною роботою на кухні, приготуванням, збереженням і паузою. Нові ігрові дії можна перевірити в §7. Звук відкладено.
 
