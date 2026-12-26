@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { agree, findDish } from '../content/dishes';
+import { agree } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
@@ -12,6 +12,7 @@ import { TaskPanel, type ManualTask } from './TaskPanel';
 import { PrepPanel, type PrepChooser } from './PrepPanel';
 import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
+import { useDishOf } from './familyBook';
 
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
 const emptyQueue: Queue = { queued: null, options: [] };
@@ -33,6 +34,7 @@ const strengthText = ({ left, resting }: CookState) => {
 };
 
 export function Hud({ paused = false, clock: gameClock, openBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
+  const dishOf = useDishOf();
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
   const alert = aggregateNotices(notices);
@@ -50,7 +52,7 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
       const moving = walking.split(',').includes(id);
       // The status of a hero at work names the operation.
       const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
-      const held = kitchen.hands[index] ? findDish(kitchen.hands[index])!.name : null;
+      const held = kitchen.hands[index] ? dishOf(kitchen.hands[index])!.name : null;
       const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? ready;
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       return <div className="hero" key={id}>

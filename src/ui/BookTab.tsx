@@ -1,9 +1,11 @@
-import { findDish, tagNames } from '../content/dishes';
+import { tagNames } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { guestTypes } from '../content/guests';
 import { BOOK_DAYS, isCheapVisit, isFastVisit, typical } from '../core/book';
 import type { NightData } from './NightScreen';
 
 export function BookTab({ data }: { data: NightData }) {
+  const dishOf = useDishOf();
   if (!data.skills.includes('D01')) return <div className="night-panel"><p>Книгу гостей відкриває навичка Міри «Цікаві спостереження».</p></div>;
   return <div className="night-panel book-tab">
     {guestTypes.map(guest => {
@@ -22,9 +24,9 @@ export function BookTab({ data }: { data: NightData }) {
             const orders = data.book.orders.filter(order => order.type === guest.id);
             return <>
               <p>Замовлень: {dishes.reduce((sum, [, count]) => sum + count, 0)} · Недорогих: {totals?.cheap ?? 0} · Швидко подано: {totals?.fast ?? 0}</p>
-              {dishes.map(([id, count]) => <p key={id}>{findDish(id)?.name}: {count}</p>)}
+              {dishes.map(([id, count]) => <p key={id}>{dishOf(id)?.name}: {count}</p>)}
               {orders.length > 0 && <p>Окремі замовлення за останні {BOOK_DAYS} днів:</p>}
-              {orders.length > 0 && <ul>{orders.map(order => <li key={order.id}>День {order.day}: {findDish(order.dishId)?.name} · {order.priceMinor / 100} ₴ з бюджету {order.budgetMinor / 100} ₴{isCheapVisit(order) ? ' · недорого' : ''}{order.servedTick !== null ? ` · подано за ${(order.servedTick - order.orderedTick) / 10} с` : ' · не подано'}{isFastVisit(order) ? ' · швидко' : ''}</li>)}</ul>}
+              {orders.length > 0 && <ul>{orders.map(order => <li key={order.id}>День {order.day}: {dishOf(order.dishId)?.name} · {order.priceMinor / 100} ₴ з бюджету {order.budgetMinor / 100} ₴{isCheapVisit(order) ? ' · недорого' : ''}{order.servedTick !== null ? ` · подано за ${(order.servedTick - order.orderedTick) / 10} с` : ' · не подано'}{isFastVisit(order) ? ' · швидко' : ''}</li>)}</ul>}
             </>;
           })()}
         </details>}

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { graphics } from '../platform/settings';
-import { dishes, findDish } from '../content/dishes';
+import { allDishes } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { errands, findWorker } from '../content/staff';
@@ -116,7 +116,7 @@ export class BistroScene extends Phaser.Scene {
     const entrance = this.targets.find(target => target.id === 'entrance')!;
     const { x: bx, y: by } = boardCorner(entrance.image);
     this.boardInk = this.add.graphics().setDepth(99998);
-    this.boardLabels = Array.from({ length: dishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
+    this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
     this.fullSign = this.add.text(bx - 3, by - 6, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
     this.patience = this.add.graphics().setDepth(99999);
@@ -313,7 +313,7 @@ export class BistroScene extends Phaser.Scene {
       }
       const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
       const dishId = task?.dishId ?? carrying?.dishId;
-      const says = [findWorker(id)!.name, job, dishId && findDish(dishId)!.name.toLowerCase()].filter(Boolean).join(' · ');
+      const says = [findWorker(id)!.name, job, dishId && this.session.dishName(dishId).toLowerCase()].filter(Boolean).join(' · ');
       if (sprite.label.text !== says) sprite.label.setText(says);
     }
     return moved;
@@ -361,7 +361,7 @@ export class BistroScene extends Phaser.Scene {
       row.label.setVisible(!!prep);
       if (prep) {
         row.image.setFrame(`food-${prep.dishId}`);
-        row.label.setText(`${findDish(prep.dishId)!.name} ×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
+        row.label.setText(`${this.session.dishName(prep.dishId)} ×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
       }
       return prep ? { ...row, last: prep.last } : null;
     }).filter(line => line !== null);
@@ -511,7 +511,7 @@ export class BistroScene extends Phaser.Scene {
     this.boardInk.clear();
     this.boardLabels.forEach((label, i) => {
       const id = board.menu[i];
-      label.setText(board.owned && id ? `${findDish(id)!.name} · ${board.prices[id]! / 100} ₴` : '').setVisible(board.owned && !!id);
+      label.setText(board.owned && id ? `${this.session.dishName(id)} · ${board.prices[id]! / 100} ₴` : '').setVisible(board.owned && !!id);
     });
     if (board.owned) {
       // A line for each dish on the menu, as wide as the longest name.

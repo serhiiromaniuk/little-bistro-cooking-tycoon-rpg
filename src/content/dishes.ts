@@ -1,5 +1,6 @@
 // The dishes and their recipes (TR §3.3, T14; windows and prices from GDD §5). All numbers are TUNE.
-// Node runs this file directly for validate:content, so keep it free of runtime imports.
+// Node runs this file directly for validate:content, so a runtime import needs its `.ts` path.
+import { variants } from './variants.ts';
 
 /** `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
 export type Step = 'chop' | 'mix' | 'assemble' | 'heat' | 'plate';
@@ -29,6 +30,8 @@ export interface Dish {
   fromDay: number;
   /** The item in the shop that holds the recipe; without a book it is Лев's own and comes by `fromDay`. */
   book?: 'breakfast-book' | 'italian-book';
+  /** The known dish this family variation was made from (GDD §5); absent on the others. */
+  base?: string;
   /** Ticks on the stove before it is ready. */
   heatingTicks: number;
   /** Ticks it then stays at full doneness. */
@@ -71,8 +74,32 @@ export function masteryOf(servings = 0) {
   return { ...masteryStages[index]!, next: next ? { name: next.name, servings: next.from - servings } : null };
 }
 
+/**
+ * What the family book can hold: each good variation as a dish of its own, under the variant's ID, with
+ * the steps, ware and times of its base and no book to go with. The name here is a stand-in: each game
+ * has its own, so what the player reads comes from `dishOf` (core/lab.ts).
+ */
+export const labDishes: readonly Dish[] = variants.filter(({ quality }) => quality === 'good').map((variant): Dish => {
+  const { book: _, accusative: __, ...base } = dishes.find(({ id }) => id === variant.base)!;
+  return {
+    ...base, id: variant.id, base: base.id, gender: 'f', fromDay: 1, priceMinor: variant.priceMinor!, tags: variant.tags,
+    ingredients: base.ingredients.map(id => (id === variant.removes ? variant.adds : id)),
+  };
+});
+/** Every dish there can be on a menu. */
+export const allDishes: readonly Dish[] = [...dishes, ...labDishes];
+
 export function findDish(id: string): Dish | undefined {
-  return dishes.find((dish) => dish.id === id);
+  return allDishes.find((dish) => dish.id === id);
+}
+
+/**
+ * A dish as the subject of a sentence, or with `object` as what is done to. A family name can be of any
+ * gender and does not decline, so «Страва» carries the grammar for it.
+ */
+export function dishPhrase({ name, base, accusative }: Pick<Dish, 'name' | 'base' | 'accusative'>, object = false): string {
+  if (base) return `${object ? 'Страву' : 'Страва'} «${name}»`;
+  return object ? accusative ?? name : name;
 }
 
 /** The word that agrees with the gender of a dish or a hero. */

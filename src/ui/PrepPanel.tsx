@@ -1,4 +1,4 @@
-import { findDish } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { money } from '../content/money';
 import type { PrepOffer } from '../app/session';
 import { portionSwapTexts } from './swaps';
@@ -11,11 +11,12 @@ const seconds = (value: number) => `${value.toLocaleString('uk-UA')}\u00a0с`;
 
 /** The board's chooser (TR §3.3 «T25 prep»): which dish to prepare ahead, how many and at what price. */
 export function PrepPanel({ offer, choose, change, confirm, close }: PrepChooser) {
+  const dishOf = useDishOf();
   const { dishes, dishId, portions, freePlaces, more, costMinor, handSeconds, lastDay, refusal, swapped } = offer;
   return <section className="prep-panel" role="dialog" aria-label="Заготовка">
     <div className="prep-dishes">
       <h2>Нарізати наперед</h2>
-      {dishes.map(id => <button type="button" key={id} aria-pressed={id === dishId} onClick={() => choose(id)}>{findDish(id)!.name}</button>)}
+      {dishes.map(id => <button type="button" key={id} aria-pressed={id === dishId} onClick={() => choose(id)}>{dishOf(id)!.name}</button>)}
     </div>
     <div className="prep-quote">
       {freePlaces === null ? <p className="prep-count">1 порція — в руки Лева</p> : <div className="prep-count">

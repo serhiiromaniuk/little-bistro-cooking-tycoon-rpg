@@ -4,7 +4,7 @@ import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { keptDays } from '../core/history';
 import { daySums } from '../core/ledger';
-import { agree, findDish } from '../content/dishes';
+import { agree, dishPhrase } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
@@ -26,6 +26,7 @@ import { TICKS_PER_CELL } from '../core/movement';
 import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
 import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
+import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
@@ -201,7 +202,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const stage = state.stations[slot]?.food.byStaff ? null : stoveStage(slot);
     return stage ? [{ slot, stage, dishId: stoveDish(slot)! } satisfies Stove] : [];
   }));
-  const nameOf = (dishId: string) => findDish(dishId)!.name;
+  const dishNamed = (dishId: string) => dishOf(state.lab.book, dishId)!;
+  const nameOf = (dishId: string) => dishNamed(dishId).name;
   /** The chooser on screen: what is picked in it, never saved. */
   let prep: { dishId: string; portions: number } | null = null;
   /** Prep is Лев's alone. */
@@ -224,8 +226,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     } satisfies PrepOffer);
   };
   let announcedPrep = 'null';
-  const readyText = (dishId: string) => `${nameOf(dishId)} ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
-  const soonText = (dishId: string) => `${nameOf(dishId)} ось-ось буде ${agree(findDish(dishId)!, 'готова', 'готовий')}`;
+  const readyText = (dishId: string) => `${dishPhrase(dishNamed(dishId))} ${agree(dishNamed(dishId), 'готова', 'готовий')}`;
+  const soonText = (dishId: string) => `${dishPhrase(dishNamed(dishId))} ось-ось буде ${agree(dishNamed(dishId), 'готова', 'готовий')}`;
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
   let announcedStoves = stoveSnapshot();
@@ -341,7 +343,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'DISH_PREPPED') setMessage(`${nameOf(event.dishId)} · у контейнерах +${event.portions}`);
       else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
-        const { name, accusative: object = name } = findDish(event.dishId)!;
+        const object = dishPhrase(dishNamed(event.dishId), true);
         setMessage(`${object} викинуто · −${String(event.costMinor / 100).replace('.', ',')} ₴`);
       }
       // Yesterday's news is not this morning's.
@@ -675,6 +677,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       : null,
     /** The dishes on the pass, oldest first, to draw. */
     passFood: () => state.pass.map(({ dishId }) => dishId),
+    /** What the scene calls a dish. */
+    dishName: nameOf,
+    /** This game's family book, which names its dishes on every screen. */
+    labBookSnapshot: () => JSON.stringify(state.lab.book),
+    /** The family book as a text file holds it. */
+    familyBookText: () => familyBookText(committedState),
     /** The clean and dirty wares not in use, to draw. */
     wares: () => structuredClone(state.wares),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */

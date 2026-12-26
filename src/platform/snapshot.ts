@@ -23,7 +23,7 @@ import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findExplanation, findLesson, findScene } from '../content/story.ts';
 import type { Story } from '../core/story.ts';
 import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest } from '../core/guests.ts';
-import { dishes, findDish, type Dish, type WareKind } from '../content/dishes.ts';
+import { allDishes, findDish, labDishes, type Dish, type WareKind } from '../content/dishes.ts';
 import { STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findProject } from '../content/projects.ts';
 import { findEntry, isTable, roomOf } from '../core/room.ts';
@@ -42,7 +42,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 64;
+export const SCHEMA_VERSION = 65;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -665,8 +665,8 @@ function readState(value: unknown): GameState | null {
   const mastery = readCounts(value.mastery, name => findDish(name) !== undefined);
   if (!mastery) return null;
   state.mastery = mastery;
-  if (!isRecord(value.prices, dishes.map(dish => dish.id))) return null;
-  for (const dish of dishes) {
+  if (!isRecord(value.prices, allDishes.map(dish => dish.id))) return null;
+  for (const dish of allDishes) {
     if (!validPrice(dish.priceMinor, value.prices[dish.id])) return null;
     state.prices[dish.id] = value.prices[dish.id] as number;
   }
@@ -749,7 +749,7 @@ function readState(value: unknown): GameState | null {
   if (!totals) return null;
   state.book.totals = totals;
   if (!Array.isArray(value.items) || value.items.some(id => typeof id !== 'string' || !items.some(item => item.id === id)) || new Set(value.items).size !== value.items.length) return null;
-  if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[] }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
+  if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[], lab: state.lab }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
   state.items = [...value.items];
   state.menu = [...value.menu];
   if (value.assistantPrep !== null) {
@@ -845,7 +845,16 @@ function readState(value: unknown): GameState | null {
   state.history = history;
   // Free supplies are gone by the evening, and until then their two dishes stay on the menu.
   if (holdsSupplies(state.batches) && (phase === 'evening' || EMERGENCY_DISHES.some(id => !state.menu.includes(id)))) return null;
-  return waresAddUp(state) && cooksAddUp(state) ? state : null;
+  return waresAddUp(state) && cooksAddUp(state) && onlySavedDishes(state) ? state : null;
+}
+
+/**
+ * A variation the family book does not hold is no dish of this game: nothing may name it, apart from
+ * its price and the trial that made it. An ID stands in the data as a whole string.
+ */
+function onlySavedDishes({ lab, prices: _, ...rest }: GameState): boolean {
+  const saved = JSON.stringify(rest);
+  return labDishes.every(({ id }) => lab.book.some(entry => entry.variantId === id) || !saved.includes(`"${id}"`));
 }
 
 /** D09: one known modification per station, each made for it, on equipment that is owned. */

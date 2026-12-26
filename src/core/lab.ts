@@ -1,4 +1,6 @@
-import { dishes, findDish } from '../content/dishes.ts';
+import { dishes, findDish, masteryOf, tagNames, type Dish, type Step } from '../content/dishes.ts';
+import { ingredients } from '../content/ingredients.ts';
+import { money } from '../content/money.ts';
 import { variants } from '../content/variants.ts';
 import { knownDishes } from './items.ts';
 import { post } from './ledger.ts';
@@ -10,6 +12,37 @@ export interface LabBookEntry { variantId: string; name: string }
 export interface LabState { sequence: number; latest: LabResult | null; book: LabBookEntry[] }
 export type LabRejection = 'wrong-phase' | 'skill-locked' | 'unknown-variant' | 'no-stock' | 'stale-trial' | 'invalid-name' | 'already-saved';
 export type LabEvent = { type: 'LAB_TRIED' | 'LAB_NAMED' };
+
+/** A dish under the name this game's family book gives it; base dishes keep their own. */
+export function dishOf(book: readonly LabBookEntry[], id: string): Dish | undefined {
+  const dish = findDish(id);
+  const entry = dish?.base && book.find(({ variantId }) => variantId === id);
+  return entry ? { ...dish, name: entry.name } : dish;
+}
+
+const stepNames: Record<Step, string> = { chop: 'нарізати', mix: 'замісити', assemble: 'зібрати', heat: 'приготувати на плиті', plate: 'викласти' };
+const ingredientName = (id: string) => ingredients.find(i => i.id === id)!.name.toLowerCase();
+
+/** The family book as the text Міра saves to a file: everything needed to cook from it, and no IDs. */
+export function familyBookText(state: Pick<GameState, 'lab' | 'prices' | 'mastery'>): string {
+  const recipes = state.lab.book.map(({ variantId }, index) => {
+    const variant = variants.find(v => v.id === variantId)!;
+    const dish = dishOf(state.lab.book, variantId)!;
+    const servings = state.mastery[variantId] ?? 0;
+    return [
+      `${index + 1}. ${dish.name}`,
+      `Основа: ${findDish(variant.base)!.name}`,
+      `Заміна: ${ingredientName(variant.removes)} → ${ingredientName(variant.adds)}`,
+      `Продукти: ${dish.ingredients.map(ingredientName).join(', ')}`,
+      `Приготування: ${dish.steps.map(step => stepNames[step]).join(' → ')}`,
+      `Посуд: ${dish.ware === 'cup' ? 'чашка' : 'тарілка'}`,
+      `Смак: ${dish.tags.map(tag => tagNames[tag]).join(', ')}. ${variant.note}`,
+      `Ціна: ${money(state.prices[variantId]!)}`,
+      `Майстерність: ${masteryOf(servings).name}, подач: ${servings}`,
+    ].join('\n');
+  });
+  return ['Сімейна книга рецептів', ...recipes].join('\n\n') + '\n';
+}
 
 /** Quote the exact FIFO cost without touching stock. */
 export function labQuote(state: Pick<GameState, 'day' | 'batches'>, variantId: string): number | null {

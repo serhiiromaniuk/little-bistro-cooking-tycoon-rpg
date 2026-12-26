@@ -1,4 +1,5 @@
 import { dishes, findDish } from '../content/dishes';
+import { variants } from '../content/variants';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { suppliers, type Supplier } from '../content/suppliers';
 import { knownDishes } from '../core/items';
@@ -6,6 +7,7 @@ import { BULK_COUNT, goodOn, holdsSupplies, MAX_LINE_COUNT, stockOn } from '../c
 import { listPrice, quoteFor, supplierExpiry, supplierPrice, type Quote } from '../core/suppliers';
 import type { Session } from '../app/session';
 import { money, type NightData } from './NightScreen';
+import { useDishOf } from './familyBook';
 
 /** The paid units of one ingredient by the last day they are good, soonest first. */
 function dates(batches: NightData['batches']): [day: number, count: number][] {
@@ -40,6 +42,10 @@ function Suppliers({ quotes, chosen, filled, pending, choose }: { quotes: Quote[
 
 export function StockTab({ data, cash, session, hinted }: { data: NightData; cash: number; session: Session; hinted: string | null }) {
   const bulk = data.skills.includes('D07');
+  const dishOf = useDishOf();
+  const known = knownDishes({ ...data, phase: 'night' });
+  // With the laboratory open, what a trial swaps in can be bought before any book cooks with it.
+  const trials = data.skills.includes('J01') ? variants.filter(({ base }) => known.some(({ id }) => id === base)) : [];
   const supplier = suppliers.find(({ id }) => id === data.supplierId)!;
   const ordering = { day: data.day, skills: data.skills, cashMinor: cash };
   const quotes = suppliers.map(({ id }) => quoteFor(id, data.basket, ordering));
@@ -56,17 +62,19 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
     return units ? [{ id, amount: `${name} — ${units} шт.`, costMinor: lost.reduce((sum, b) => sum + b.count * b.unitCostMinor, 0) }] : [];
   });
   const expiring = [...spoiling, ...data.preps.filter(prep => prep.lastDay <= data.day).map(({ id, dishId, costsMinor }) =>
-    ({ id, amount: `${findDish(dishId)!.name} (заготовка) — порцій: ${costsMinor.length}.`, costMinor: costsMinor.reduce((sum, cost) => sum + cost, 0) }))];
+    ({ id, amount: `${dishOf(dishId)!.name} (заготовка) — порцій: ${costsMinor.length}.`, costMinor: costsMinor.reduce((sum, cost) => sum + cost, 0) }))];
   // What only an unbought book cooks with is not offered, unless some of it is still here.
   const listed = ingredients.filter(({ id }) => data.batches.some(b => b.ingredientId === id && b.count)
-    || dishes.some(dish => (!dish.book || data.items.includes(dish.book)) && dish.ingredients.includes(id)));
+    || dishes.some(dish => (!dish.book || data.items.includes(dish.book)) && dish.ingredients.includes(id))
+    || data.lab.book.some(({ variantId }) => findDish(variantId)!.ingredients.includes(id))
+    || trials.some(({ adds }) => adds === id));
   return <div className="night-panel"><h3>Запаси та кошик</h3>
     {expiring.length > 0 && <p className="stock-warning" role="status">⚠ До ранку викинуть: {expiring.map(({ amount }) => amount).join(', ')} Списання: {money(expiring.reduce((sum, line) => sum + line.costMinor, 0))}.</p>}
     {holdsSupplies(data.batches) && <p role="status">Аварійні продукти безкоштовні: витрачаються першими, а залишок зникне після закриття.</p>}
     {data.preps.length > 0 && <section className="night-preps" aria-label="Заготовки в контейнерах">
       <h3>Заготовки в контейнерах</h3>
       <ul>{data.preps.map(({ id, dishId, costsMinor, lastDay }) => <li key={id}>
-        <strong>{findDish(dishId)!.name}</strong> · порцій: {costsMinor.length} · {lastDay > data.day + 1 ? `зберігаються до Дня ${lastDay}` : lastDay > data.day ? `завтра (День ${lastDay}) останній день` : <mark>⚠ викинуть до ранку</mark>}
+        <strong>{dishOf(dishId)!.name}</strong> · порцій: {costsMinor.length} · {lastDay > data.day + 1 ? `зберігаються до Дня ${lastDay}` : lastDay > data.day ? `завтра (День ${lastDay}) останній день` : <mark>⚠ викинуть до ранку</mark>}
       </li>)}</ul>
     </section>}
     {data.deliveries.length > 0 && <section className="night-preps" aria-label="Замовлення в дорозі">
@@ -91,7 +99,7 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
         </>}<small className="stock-dates">{dates(own).map(([day, units]) => day > data.day ? <span key={day}>{units} шт. до Дня {day} · </span> : <strong key={day}>⚠ {units} шт. викинуть до ранку · </strong>)}{until === null ? 'Не псується' : sold && <>нове — до Дня {until}</>}</small></span>
         <div className="basket-controls"><button aria-label={`Менше: ${i.name}`} disabled={data.pending || !count} onClick={() => session.changeBasket(i.id, -1)}>−</button><span>{count}</span><button aria-label={`Більше: ${i.name}`} data-hinted={(hinted === i.id && !count) || undefined} disabled={data.pending || !sold || count >= MAX_LINE_COUNT} onClick={() => session.changeBasket(i.id, 1)}>+</button></div></div>;
     })}
-    <h3>Порції з наявних запасів</h3>{expiring.length > 0 && <p>Без того, що викинуть до ранку.</p>}{arriving && <p>Разом із тим, що привезуть уранці.</p>}{knownDishes({ day: data.day, phase: 'night', items: data.items }).map(d => <p key={d.id}>{d.name}: {Math.min(...d.ingredients.map(id => Math.floor(tomorrow.filter(b => b.ingredientId === id).reduce((sum, b) => sum + b.count, 0) / d.ingredients.filter(other => other === id).length)))} порц.</p>)}
+    <h3>Порції з наявних запасів</h3>{expiring.length > 0 && <p>Без того, що викинуть до ранку.</p>}{arriving && <p>Разом із тим, що привезуть уранці.</p>}{known.map(d => <p key={d.id}>{d.name}: {Math.min(...d.ingredients.map(id => Math.floor(tomorrow.filter(b => b.ingredientId === id).reduce((sum, b) => sum + b.count, 0) / d.ingredients.filter(other => other === id).length)))} порц.</p>)}
     {supplier.minOrderMinor > 0 && <p role="status">Мінімальне замовлення: {money(supplier.minOrderMinor)}{quote.shortMinor > 0 ? <strong> · бракує ще {money(quote.shortMinor)}</strong> : ' · набрано'}{bulk && ' (рахується без знижки)'}</p>}
     {quote.notSold.length > 0 && <p className="stock-warning" role="status">{supplier.name} не продає: {quote.notSold.map(nameOf).join(', ')}. Прибери це з кошика або обери іншого постачальника.</p>}
     <p>Кошик: {money(total)}{saved > 0 && <strong> · Знижка: {money(saved)}</strong>} · {total > cash ? <strong>Не вистачає {money(total - cash)}</strong> : <>Залишиться: {money(cash - total)}</>}</p><button data-hinted={(hinted !== null && total > 0) || undefined} disabled={data.pending || quote.rejection !== null} onClick={event => { if (event.detail <= 1) session.purchaseBasket(); }}>Купити запаси</button>

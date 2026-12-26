@@ -1,5 +1,6 @@
 import { items, type Item } from '../content/items.ts';
-import { dishes, findDish } from '../content/dishes.ts';
+import { allDishes, dishes, findDish } from '../content/dishes.ts';
+import { dishOf } from './lab.ts';
 import { gainXp, type GrowthEvent } from './growth.ts';
 import { CHOP_ID } from './recipes.ts';
 import { workOf } from './tasks.ts';
@@ -9,10 +10,12 @@ import type { GameState } from './state.ts';
 
 /**
  * The recipes Лев knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
- * those of the books that are owned.
+ * those of the books that are owned, and the family book's, which stay when the base book is sold.
  */
-export function knownDishes({ day, phase, items: owned }: Pick<GameState, 'day' | 'phase' | 'items'>) {
-  return dishes.filter(({ book, fromDay }) => book ? owned.includes(book) : fromDay <= (phase === 'night' ? day + 1 : day));
+export function knownDishes({ day, phase, items: owned, lab }: Pick<GameState, 'day' | 'phase' | 'items' | 'lab'>) {
+  return allDishes.filter(({ id, base, book, fromDay }) => base ? lab.book.some(entry => entry.variantId === id)
+    : book ? owned.includes(book) : fromDay <= (phase === 'night' ? day + 1 : day))
+    .map(dish => dishOf(lab.book, dish.id)!);
 }
 
 export type ItemRejection = 'wrong-phase' | 'skill-locked' | 'unknown-item' | 'already-owned' | 'not-owned' | 'item-busy' | 'fitted' | 'not-enough-money' | 'empty-menu' | 'emergency-menu' | 'unknown-dish' | 'duplicate-dish' | 'invalid-price';

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { agree, findDish } from '../content/dishes';
+import { agree } from '../content/dishes';
 import type { Ticket, TicketState } from '../core/orders';
+import { useDishOf } from './familyBook';
 import { swapText } from './swaps';
 
 const stateNames: Record<TicketState, string> = {
@@ -12,8 +13,9 @@ const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'pr
 /** One row per order, in cooking priority. «Відмовити» asks once more before the guest is sent away. */
 export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: readonly Ticket[]; refuse: (orderId: string) => void; prioritize: (orderId: string) => void; warn: (orderId: string) => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
+  const dishOf = useDishOf();
   return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state, next, warning, swapped }) => {
-    const found = findDish(dishId)!;
+    const found = dishOf(dishId)!;
     const dish = found.name;
     const stateName = state === 'ready' ? agree(found, 'Готова', 'Готовий') : stateNames[state];
     const where = tableId ? `стіл ${tableId.split('-')[1]} · ${priceMinor / 100} ₴` : `${priceMinor / 100} ₴`;

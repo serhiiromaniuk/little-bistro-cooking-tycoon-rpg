@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { findDish } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { findOperation } from '../content/operations';
 import { createStroke } from './stroke';
 
@@ -8,6 +8,7 @@ export type ManualTask = { operationId: string; dishId: string | null; progress:
 
 export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letWork, cancel, dishwasher, paused }: ManualTask & { paused: boolean }) {
   const gesture = useRef(createStroke());
+  const dishOf = useDishOf();
   useEffect(() => {
     const cancelGesture = () => gesture.current.cancel();
     window.addEventListener('blur', cancelGesture);
@@ -21,7 +22,7 @@ export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letW
   useEffect(() => { if (paused) gesture.current.cancel(); }, [paused]);
   const percent = Math.floor(progress * 100);
   const { name, prompt } = findOperation(operationId)!;
-  const dish = dishId ? findDish(dishId)!.name : null;
+  const dish = dishId ? dishOf(dishId)!.name : null;
   return <section className="task-panel" aria-label={name}>
     <div className="task-progress" role="progressbar" aria-label={dish ?? 'Порція'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
     <button type="button" className="task-pad"

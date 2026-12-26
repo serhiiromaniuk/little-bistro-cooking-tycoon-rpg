@@ -1,6 +1,6 @@
 // «Останні дні» on the evening report: revenue and result by day, and the period added up.
 import { useEffect, useRef, useState } from 'react';
-import { findDish } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { money } from '../content/money';
 import { wasteCauses, type DayRecord, type DayReport, type LossReason, type WasteCause } from '../core/day';
 import { PERIODS, periodSummary, ranked, type Period } from '../core/history';
@@ -15,8 +15,6 @@ const causes: Record<WasteCause, string> = { burnt: 'з них пригоріл�
 export function Wasted({ wasted }: { wasted: Partial<Record<WasteCause, number>> }) {
   return <>{wasteCauses.filter(cause => wasted[cause]).map(cause => <div key={cause} className="report-detail"><dt>{causes[cause]}</dt><dd>{money(wasted[cause]!)}</dd></div>)}</>;
 }
-
-const dishName = (id: string) => findDish(id)?.name ?? id;
 
 const WIDTH = 520, HEIGHT = 150, LEFT = 68, RIGHT = 8, TOP = 10, BOTTOM = 22;
 /** Two amounts closer than this on the axis would print over each other. */
@@ -55,6 +53,8 @@ function Chart({ days, picked, pick }: { days: DayReport[]; picked: number; pick
 
 function Summary({ days: records, period }: { days: DayRecord[]; period: Period }) {
   const [tapped, setTapped] = useState<number | null>(null);
+  const dishOf = useDishOf();
+  const dishName = (id: string) => dishOf(id)?.name ?? id;
   const summary = periodSummary(records, period), { days, tally } = summary;
   // The latest day until another is tapped, and again when the shorter period leaves that one out.
   const day = days.find(({ day }) => day === tapped) ?? days.at(-1)!;

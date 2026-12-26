@@ -1,6 +1,6 @@
 // Recipes (TR §3.3 «T14 recipes»): where a food stands on its way, the counter's work, what a guest
 // picks and how good the served dish is.
-import { dishes, findDish, type Dish, type Step } from '../content/dishes.ts';
+import { allDishes, findDish, type Dish, type Step } from '../content/dishes.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { openOrders, uncoveredOrders } from './orders.ts';
 import { consumeIngredients, CONTAINERS_ID, PREP_PLACES, prepDays, preparedPortions, type Batch } from './stock.ts';
@@ -303,7 +303,7 @@ export function advanceFood(state: GameState, food: Food, work: number, boosted 
 /** One dish the guest can afford and the kitchen can make, a liked one more likely; none if there is none. */
 export function chooseDish(state: GameState, guest: { type: GuestTypeId; budgetMinor: number }, canMake: (dish: Dish) => boolean = () => true): Dish | undefined {
   const likes: readonly string[] = guestTypes.find(({ id }) => id === guest.type)!.likes;
-  const menu = dishes.filter(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= guest.budgetMinor && canMake(dish))
+  const menu = allDishes.filter(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= guest.budgetMinor && canMake(dish))
     .map(dish => ({ dish, weight: dish.tags.some(tag => likes.includes(tag)) ? LIKED_WEIGHT : 1 }));
   if (!menu.length) return undefined;
   let roll = drawInt(state, menu.reduce((sum, { weight }) => sum + weight, 0));

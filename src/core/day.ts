@@ -9,7 +9,7 @@ import { SUBSTITUTES_SKILL } from './substitutes.ts';
 import { collectPayment, type OrderEvent } from './orders.ts';
 import { dayScores, reputationAfter, reviewGroups, START_REPUTATION, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
-import { dishes, findDish, masteryOf } from '../content/dishes.ts';
+import { allDishes, dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
 import { findWorker, type WorkerJob } from '../content/staff.ts';
 import { countWorkDay, openRooms } from './works.ts';
@@ -141,7 +141,7 @@ export function eveningReport(state: GameState): EveningReport {
 
 /** A dish moved up if the servings before today's were at a lower stage. */
 function movedUp({ mastery, tally }: Pick<GameState, 'mastery' | 'tally'>): EveningReport['mastered'] {
-  return dishes.flatMap(({ id }) => {
+  return allDishes.flatMap(({ id }) => {
     const now = masteryOf(mastery[id]);
     return now.bonus > masteryOf((mastery[id] ?? 0) - (tally.served[id] ?? 0) + (tally.servedByStaff[id] ?? 0)).bonus ? [{ dishId: id, stage: now.name, bonus: now.bonus }] : [];
   });

@@ -1,4 +1,5 @@
-import { dishes, findDish, masteryStages } from '../content/dishes';
+import { allDishes, masteryStages } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { heroRoles } from '../content/heroes';
 import { findSkill, payersOf } from '../content/skills';
 import { findWorker, jobNames, LESSON_MINOR, staff } from '../content/staff';
@@ -15,12 +16,13 @@ const mastered = masteryStages.at(-1)!.from;
 
 /** What the cook knows and is learning, and what he can be taught tonight: one dish Лев has mastered. */
 function Lessons({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
+  const dishOf = useDishOf();
   const known = cookDishes(data);
   const { learning } = data.training;
-  const ready = dishes.filter(({ id }) => !known.includes(id) && (data.mastery[id] ?? 0) >= mastered);
+  const ready = allDishes.filter(({ id }) => !known.includes(id) && (data.mastery[id] ?? 0) >= mastered).map(({ id }) => dishOf(id)!);
   return <div className="staff-lessons">
-    <p>Знає: {known.map(id => findDish(id)!.name).join(', ')}.</p>
-    {learning ? <p role="status"><strong>Вчить: {findDish(learning)!.name}. Знатиме після одного відпрацьованого дня.</strong></p>
+    <p>Знає: {known.map(id => dishOf(id)!.name).join(', ')}.</p>
+    {learning ? <p role="status"><strong>Вчить: {dishOf(learning)!.name}. Знатиме після одного відпрацьованого дня.</strong></p>
       : !ready.length ? <p>Навчити можна лише страву, яку Лев знає досконало ({mastered} подач). Поки таких нових немає.</p>
         : <>
           <p>Урок коштує {money(LESSON_MINOR)}; по одній страві за раз.{cash < LESSON_MINOR && ' Зараз каси не вистачає.'}</p>
@@ -32,6 +34,7 @@ function Lessons({ data, cash, session }: { data: NightData; cash: number; sessi
 
 /** J02: the dish the cook and the waiter take first. */
 function FamilyDish({ data, session }: { data: NightData; session: Session }) {
+  const dishOf = useDishOf();
   const chosen = data.familyDish;
   const cook = data.staff.map(({ id }) => findWorker(id)!).find(({ jobs }) => jobs.includes('cook'));
   return <section className="staff-card" aria-label={findSkill(FAMILY_SKILL)!.name}>
@@ -39,8 +42,8 @@ function FamilyDish({ data, session }: { data: NightData; session: Session }) {
     <p>Кухар та офіціантка беруться за цю страву першою, коли можуть.</p>
     <label>Сімейна страва <select disabled={data.pending} value={chosen ?? ''} onChange={event => session.setFamilyDish(event.target.value || null)}>
       <option value="">Не обрано</option>
-      {chosen && !data.menu.includes(chosen) && <option value={chosen}>{findDish(chosen)!.name} (поза меню)</option>}
-      {data.menu.map(id => <option key={id} value={id}>{findDish(id)!.name}</option>)}
+      {chosen && !data.menu.includes(chosen) && <option value={chosen}>{dishOf(chosen)!.name} (поза меню)</option>}
+      {data.menu.map(id => <option key={id} value={id}>{dishOf(id)!.name}</option>)}
     </select></label>
     {chosen && cook && !cookDishes(data, cook.id).includes(chosen) && <p className="staff-warning">{cook.name} цієї страви ще не знає.</p>}
   </section>;
@@ -48,6 +51,7 @@ function FamilyDish({ data, session }: { data: NightData; session: Session }) {
 
 /** The night's staff: who can be hired or is, his wage, and whether he is on the next shift. */
 export function StaffTab({ data, cash, session, showSkill }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void }) {
+  const dishOf = useDishOf();
   return <div className="night-panel"><h3>Персонал</h3>
     <Upkeep data={data} />
     {data.skills.includes(FAMILY_SKILL) && <FamilyDish data={data} session={session} />}
@@ -81,7 +85,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
         {hired && worker.id === 'assistant-1' && <div>
           <p>Оля підтримує запас нарізаного в контейнерах, а коли це неможливо — миє посуд.{!data.items.includes(CONTAINERS_ID) && ' Для заготовок потрібні контейнери.'}</p>
           <label>Страва <select disabled={data.pending} value={data.assistantPrep?.dishId ?? ''} onChange={event => session.setAssistantPrep(event.target.value || null, data.assistantPrep?.count ?? 1)}>
-            <option value="">Не заготовляти</option>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <option value={data.assistantPrep.dishId}>{findDish(data.assistantPrep.dishId)!.name} (поза меню)</option>}{prepDishes(data).map(id => <option key={id} value={id}>{findDish(id)!.name}</option>)}
+            <option value="">Не заготовляти</option>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <option value={data.assistantPrep.dishId}>{dishOf(data.assistantPrep.dishId)!.name} (поза меню)</option>}{prepDishes(data).map(id => <option key={id} value={id}>{dishOf(id)!.name}</option>)}
           </select></label>
           {data.assistantPrep && <label> Порцій <select disabled={data.pending} value={data.assistantPrep.count} onChange={event => session.setAssistantPrep(data.assistantPrep!.dishId, Number(event.target.value))}>{Array.from({ length: PREP_PLACES }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>}
         </div>}

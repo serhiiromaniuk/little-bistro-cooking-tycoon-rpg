@@ -1,7 +1,8 @@
 // Teaching the first service and telling the story (TR §3.3 «T19 story»). A hint is read off the
 // state and never waited for: an event teaches its lesson however it came about, and a hint only ever
 // names a move the core takes. A scene is read off the state too, and stops nothing.
-import { dishes, findDish } from '../content/dishes.ts';
+import { allDishes } from '../content/dishes.ts';
+import { dishOf } from './lab.ts';
 import { heroRoles } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
@@ -69,7 +70,7 @@ const LOW_PORTIONS = 4;
 
 /** The first ingredient the menu is running out of by tomorrow and the till can pay for, or undefined. */
 function lowIngredient(state: GameState): IngredientId | undefined {
-  const needed = dishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients);
+  const needed = allDishes.filter(dish => state.menu.includes(dish.id)).flatMap(dish => dish.ingredients);
   const kept = goodOn(state.batches, state.day + 1);
   return ingredients.find(({ id, unitCostMinor }) => needed.includes(id) && unitCostMinor <= state.cashMinor
     && kept.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0) < LOW_PORTIONS)?.id;
@@ -338,7 +339,7 @@ const topics: Record<number, (state: GameState) => Advice> = {
       choices: [roomChoice(state) ?? menuChoice, !state.skills.includes('D03') ? skillChoice(state, 'D03') : state.skills.includes('F01') ? stockChoice : skillChoice(state, 'F01')] };
   },
   3: (state) => {
-    const missing = Object.entries(state.tally.missing).map(([id, count]) => `${findDish(id)!.name} ×${count}`).join(', ');
+    const missing = Object.entries(state.tally.missing).map(([id, count]) => `${dishOf(state.lab.book, id)!.name} ×${count}`).join(', ');
     const gone = state.tally.lost.stockout ?? 0;
     return { title: 'Чи вистачає продуктів',
       text: shortages(state.tally) ? `Бракувало продуктів${missing ? `: ${missing}` : ''}. Пішли без страви: ${gone}. Докупи запас на завтра.` : 'Продуктів вистачило на всіх. Перед ранком усе ж перевір, чого лишилося мало.',
@@ -355,7 +356,7 @@ const topics: Record<number, (state: GameState) => Advice> = {
     const { burnt = 0, thrown = 0, unsold = 0, expired = 0 } = state.tally.wasted;
     const causes = [burnt && `пригоріло на ${money(burnt)}`, thrown && `викинуто на ${money(thrown)}`, unsold && `не продано на ${money(unsold)}`, expired && `прострочено на ${money(expired)}`].filter(Boolean).join(', ');
     // Expired stock is filed under its batch, which is no dish.
-    const names = [...new Set(state.ledger.entries.filter(entry => entry.kind === 'waste').flatMap(entry => findDish(entry.entityId)?.name ?? []))].join(', ');
+    const names = [...new Set(state.ledger.entries.filter(entry => entry.kind === 'waste').flatMap(entry => dishOf(state.lab.book, entry.entityId)?.name ?? []))].join(', ');
     const fix = burnt || thrown || unsold ? 'Готуй під замовлення й стеж за плитою.' : 'Купуй стільки, скільки продаси до кінця строку.';
     const served = Object.values(state.tally.served).reduce((sum, count) => sum + count, 0);
     return { title: 'Списання',

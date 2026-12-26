@@ -11,7 +11,7 @@ import type { Arrival, Guest } from './guests.ts';
 import { START_REPUTATION, type Review } from './reviews.ts';
 import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
-import { dishes, type WareKind } from '../content/dishes.ts';
+import { allDishes, dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
 import { findEntry, roomOf, wholeRoom } from './room.ts';
@@ -288,7 +288,7 @@ export function createGameState(seed: number): GameState {
     items: [],
     soldItems: [],
     menu: dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id),
-    prices: Object.fromEntries(dishes.map(dish => [dish.id, dish.priceMinor])),
+    prices: Object.fromEntries(allDishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],

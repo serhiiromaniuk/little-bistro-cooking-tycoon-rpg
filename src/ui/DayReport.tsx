@@ -1,5 +1,5 @@
 import { DistrictBulletin } from './DistrictBulletin';
-import { findDish } from '../content/dishes';
+import { useDishOf } from './familyBook';
 import { heroRoles } from '../content/heroes';
 import type { SceneId } from '../content/story';
 import { reviewTexts, starsText } from '../content/reviews';
@@ -51,6 +51,7 @@ function Week({ week }: { week: WeekReport }) {
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
 export function DayReport({ seed, items, report, days, week = null, advice = null, scene = null, next, save }: { seed: number; items: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+  const dishOf = useDishOf();
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
@@ -86,7 +87,7 @@ export function DayReport({ seed, items, report, days, week = null, advice = nul
       </div>
       {report.mastered.length > 0 && <div className="report-mastery">
         <h3>Майстерність</h3>
-        <ul>{report.mastered.map(({ dishId, stage, bonus }) => <li key={dishId}><strong>{findDish(dishId)!.name}</strong> — тепер {stage}: +{bonus} до якості.</li>)}</ul>
+        <ul>{report.mastered.map(({ dishId, stage, bonus }) => <li key={dishId}><strong>{dishOf(dishId)!.name}</strong> — тепер {stage}: +{bonus} до якості.</li>)}</ul>
       </div>}
       {report.shifts.map(({ workerId, short }) => { const { name, jobs } = findWorker(workerId)!; const done = jobs.flatMap(job => report.tally.helped[job] ? [`${jobTexts[job]}: ${report.tally.helped[job]}`] : []); return <div className="report-helper" key={workerId}>
         <h3>{name} сьогодні</h3>
@@ -111,8 +112,8 @@ export function DayReport({ seed, items, report, days, week = null, advice = nul
           <div><dt>Обслуговано</dt><dd>{report.tally.paid}</dd></div>
           <div><dt>Втрачено</dt><dd>{losses.reduce((sum, [, count]) => sum + count, 0)}</dd></div>
           {losses.map(([reason, count]) => <div key={reason}><dt>{reasons[reason]}</dt><dd>{count}</dd></div>)}
-          {Object.entries(report.tally.missing).map(([id, times]) => <div key={id}><dt>Бракувало: {findDish(id)!.name}</dt><dd>×{times}</dd></div>)}
-          <div><dt>Найкраща страва</dt><dd>{best.length ? `${findDish(best[0]![0])?.name ?? best[0]![0]} · ${best[0]![1]}` : 'Ще немає'}</dd></div>
+          {Object.entries(report.tally.missing).map(([id, times]) => <div key={id}><dt>Бракувало: {dishOf(id)!.name}</dt><dd>×{times}</dd></div>)}
+          <div><dt>Найкраща страва</dt><dd>{best.length ? `${dishOf(best[0]![0])?.name ?? best[0]![0]} · ${best[0]![1]}` : 'Ще немає'}</dd></div>
           <div><dt>Каса на початку</dt><dd>{money(report.openingMinor)}</dd></div>
           {(report.debtMinor > 0 || report.repaymentMinor > 0) && <>
             <div><dt>Повернення позики</dt><dd>{money(report.repaymentMinor)}</dd></div>

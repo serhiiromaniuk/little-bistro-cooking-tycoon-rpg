@@ -1,6 +1,7 @@
-import { agree, findDish, type Dish } from '../content/dishes';
+import { agree, dishPhrase, type Dish } from '../content/dishes';
 import { startLayout, type StoveSlot } from '../content/layout';
 import type { StoveSign } from '../core/heat';
+import { dishOf, type LabBookEntry } from '../core/lab';
 
 export type Notice = { id: string; urgency: 'critical' | 'warning' | 'info'; reason: string };
 
@@ -14,18 +15,18 @@ export function aggregateNotices(notices: readonly Notice[]) {
 
 /** Heating needs nobody yet, so it has no notice until F04 warns of its end. */
 const stove: Partial<Record<StoveSign, { urgency: Notice['urgency']; reason: (dish: Dish) => string }>> = {
-  soon: { urgency: 'info', reason: (dish) => `${dish.name} ось-ось буде ${agree(dish, 'готова', 'готовий')}` },
-  ready: { urgency: 'warning', reason: (dish) => `${dish.name} ${agree(dish, 'готова', 'готовий')}: зніми з плити` },
-  overcooking: { urgency: 'critical', reason: (dish) => `${dish.name} перестоює: зніми зараз` },
-  burnt: { urgency: 'info', reason: (dish) => `${dish.name} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
+  soon: { urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ось-ось буде ${agree(dish, 'готова', 'готовий')}` },
+  ready: { urgency: 'warning', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'готова', 'готовий')}: зніми з плити` },
+  overcooking: { urgency: 'critical', reason: (dish) => `${dishPhrase(dish)} перестоює: зніми зараз` },
+  burnt: { urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
 };
 
 /** The stove is offscreen only while the dining room is framed: the kitchen and the overview show it. */
-export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview', slot: StoveSlot = 'stove'): Notice[] {
+export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview', slot: StoveSlot = 'stove', book: readonly LabBookEntry[] = []): Notice[] {
   const notice = framing === 'dining' && stage ? stove[stage] : undefined;
   // The second pan is named, or two of the same dish would read alike.
   const where = slot === 'stove' ? '' : ` (${startLayout.entries.find(({ id }) => id === slot)!.name})`;
-  return notice && dishId ? [{ id: slot, urgency: notice.urgency, reason: notice.reason(findDish(dishId)!) + where }] : [];
+  return notice && dishId ? [{ id: slot, urgency: notice.urgency, reason: notice.reason(dishOf(book, dishId)!) + where }] : [];
 }
 
 /** Guests need attention only when the dining room is outside the current frame. */

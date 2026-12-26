@@ -239,6 +239,38 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   for (const [x, y] of [[9, 7], [15, 8], [11, 11]] as const) circle(pizza + x, top + y, 2, '#fffdf4');
   for (const [x, y] of [[13, 6], [8, 10], [15, 11]] as const) circle(pizza + x, top + y, 1.2, '#3f8f3a');
   texture.add('food-pizza', 0, pizza, top, 24, 18);
+  // The family book's variations (GDD §5): the base dish with its new product showing, and a heart.
+  const family = (id: string, x: number, bowl: string, draw: () => void) => {
+    oval(x + 12, top + 10, 11, 7, '#29343a');
+    oval(x + 12, top + 10, 10, 6, bowl);
+    draw();
+    circle(x + 18, top + 3, 2.2, '#c2185b'); circle(x + 21.4, top + 3, 2.2, '#c2185b');
+    // Not `polygon`, whose outline would swallow a shape this small.
+    ctx.beginPath(); ctx.moveTo(x + 16, top + 3.6); ctx.lineTo(x + 23.4, top + 3.6); ctx.lineTo(x + 19.7, top + 8); ctx.fill();
+    texture.add(`food-${id}`, 0, x, top, 24, 18);
+  };
+  // Tomato under big basil leaves.
+  family('salad-cucumber-basil', 1900, '#f4f6f4', () => {
+    for (const [x, y] of [[7, 10], [13, 12], [16, 9]] as const) circle(1900 + x, top + y, 3, '#d8433b');
+    for (const [x, y] of [[10, 7], [10, 13], [18, 12]] as const) oval(1900 + x, top + y, 3.5, 2, '#1f7a34');
+  });
+  // A deep bowl of pale milk soup.
+  family('soup-water-milk', 1930, '#4c6f8c', () => {
+    oval(1942, top + 9, 8, 4.5, '#f6dfb0');
+    for (const [x, y, color] of [[9, 8, '#e8862e'], [14, 10, '#3f8f3a'], [13, 7, '#e8862e']] as const) circle(1930 + x, top + y, 1.5, color);
+  });
+  // Toast under melted white mozzarella that runs over the crust.
+  family('toast-cheese-mozzarella', 1960, '#f4f6f4', () => {
+    box(1965, top + 4, 14, 10, '#8a5a2b');
+    oval(1972, top + 8, 6, 3.5, '#fffdf4');
+    box(1967, top + 9, 2, 6, '#fffdf4'); box(1975, top + 9, 2, 4, '#fffdf4');
+    circle(1971, top + 7, 1.2, '#e8c766'); circle(1975, top + 9, 1, '#e8c766');
+  });
+  // A stack of pancakes with a swirl of cream.
+  family('pancakes-milk-cream', 1990, '#f4f6f4', () => {
+    for (const [y, color] of [[11, '#b97a2e'], [9, '#d99a4e'], [7, '#eab967']] as const) oval(2002, top + y, 8, 3.5, color);
+    circle(2002, top + 6, 3.2, '#ffffff'); circle(2002, top + 3.5, 1.8, '#ffffff');
+  });
   // Plates and cups for the ware counts and the tables. A dirty one has brown smears.
   const plate = (x: number, y: number, dirty: boolean) => {
     oval(x + 10, y + 8, 10, 7, '#29343a');

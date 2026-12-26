@@ -1,4 +1,4 @@
-import { dishes } from '../content/dishes.ts';
+import { allDishes } from '../content/dishes.ts';
 import { hasBoard, stopListOf } from './board.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
@@ -175,8 +175,8 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
       continue;
     }
-    if (hasBoard(state) && !dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor && !stopListOf(state).includes(dish.id))) {
-      const affordable = dishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor);
+    if (hasBoard(state) && !allDishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor && !stopListOf(state).includes(dish.id))) {
+      const affordable = allDishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor);
       events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: affordable ? 'informed' : 'priced-out' });
       continue;
     }

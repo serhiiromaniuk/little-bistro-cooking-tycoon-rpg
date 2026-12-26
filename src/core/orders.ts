@@ -7,7 +7,7 @@ import { isOut } from './breakdowns.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post, writeOff } from './ledger.ts';
-import { dishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
+import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { isTable } from './room.ts';
 import { firstGuest } from '../content/story.ts';
@@ -218,7 +218,7 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
     dish = chooseDish(state, guest, found => !stopped.includes(found.id) && canOrder(state, found));
   }
   if (!dish) {
-    const affordable = dishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
+    const affordable = allDishes.some(d => state.menu.includes(d.id) && state.prices[d.id]! <= guest.budgetMinor);
     leave(state, guest, affordable ? (state.items.includes(AUTO_STOP_LIST) ? 'informed' : 'stockout') : 'priced-out', events);
     return events;
   }

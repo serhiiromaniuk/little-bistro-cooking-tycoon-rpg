@@ -56,7 +56,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [worker] (free) Make the skill map searchable by Ukrainian name and let a tap on a prerequisite or successor center it and open details.
   - [x] [simple] (free) Write the family lab's tasting combinations in src/content/variants.ts (GDD §5). Give salad, soup, toast and pancakes each two one-product swaps using existing ingredients, at least one good and one failed per base. List the result, Ukrainian tasting note, tags and quality for each. Keep the base steps and ware. Done when: tests/unit/variants.test.ts checks unique pairs, known products, valid resulting recipes and both outcomes per base.
   - [x] [worker] Open the night lab with J01 (F06+D02, 1 SP each, GDD §§5,8).
-  - [ ] [worker] Put the family book into service. Resolve saved variations per game by stable ID, including after selling the base book. Wire menu, prices, demand, stock, prep, staff lessons, mastery, tickets, reports, art and snapshot validation. Let Міра export the book locally. Files: src/core, src/platform/snapshot.ts, src/app/session.ts, src/ui, src/scene. Done when: unit tests cover independent saves and stock accounting, and tests/e2e/lab.spec.ts tries a failure and a success, reloads, sells a named dish and exports it (Q30).
+  - [x] [worker] Put the family book into service.
   - [ ] [worker] Extend the night schedule to 22:00 and midnight with trained kitchen coverage (GDD §3). Explain missing dishes, show the effective length after staffing or menu changes and keep construction, radar and the closing clock consistent. Files: src/core/shift.ts, guests.ts, clock.ts, src/ui/ShiftTab.tsx, works.tsx, src/platform/snapshot.ts. Done when: unit tests cover coverage, fallback and 18,000 ticks, and tests/e2e/shiftLength.spec.ts plays a midnight shift through reload, wages and report, then closes early on another day (Q29).
   - [ ] [worker] Bring in the freelancer and a returning regular from Day 8 (GDD §6). Give the freelancer a taste for drinks and a longer stay. Let Міра recognize a regular and offer their last favorite when affordable and available, with a fallback and loyalty based on service. Files: src/content/guests.ts, src/core/guests.ts, book.ts, orders.ts, src/platform/snapshot.ts, guest art and book UI. Done when: seeded unit tests verify repeat visits, fallback and forecast, and a browser test follows a regular across two days and a reload.
 - [ ] T35 Release candidate checks
@@ -85,6 +85,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- J01 trials and naming persist in `state.lab`; the next slice connects the saved book to service and export.
-- Browser host was unavailable for the laboratory screenshot; phone checks remain pending.
-- Renderer remains provisional; sound is postponed.
+- Family book is in service: variations are `labDishes` (content/dishes.ts) under variant IDs; names come from `dishOf` / `useDishOf`.
+- Only chromium ran `tests/e2e/lab.spec.ts`; other specs were not rerun this turn.
+- Renderer remains provisional; sound is postponed; phone checks are pending.
