@@ -316,7 +316,7 @@ export function validateReach(content: Content = releaseContent): string[] {
   for (let added = true; added;) {
     added = false;
     for (const skill of content.skills) {
-      // A write-off and a district bulletin come to every run; breaks need the skill that gives them.
+      // A write-off, a district bulletin and a stable dish come to every run; breaks need the skill that gives them.
       const happens = skill.unlock !== 'breaks' || content.skills.some(other => other.effect === 'break' && learnable.has(other.id));
       if (learnable.has(skill.id) || skill.comingSoon || !happens || !skill.prerequisites.every(id => learnable.has(id))) continue;
       learnable.add(skill.id);

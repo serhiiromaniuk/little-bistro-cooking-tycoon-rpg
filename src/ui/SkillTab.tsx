@@ -7,7 +7,7 @@ import { findWorker } from '../content/staff';
 import { money } from '../content/money';
 import type { Session } from '../app/session';
 import { RESPEC_MINOR, respecQuote, type RespecHold, type RespecQuote } from '../core/respec';
-import { hasHappened, isShown, type Unlocks } from '../core/skills';
+import { hasHappened, isShown, STABLE_SERVINGS, type Unlocks } from '../core/skills';
 import type { HeroId } from '../core/state';
 import type { NightData } from './NightScreen';
 
@@ -41,9 +41,11 @@ function StateMark({ state }: { state: SkillState }) {
 const states: Record<SkillState, string> = { owned: 'вивчено', available: 'доступно', locked: 'замкнено' };
 
 /** Why the skill cannot be taken yet, one line for each reason. */
-export function missing(skill: Skill, owned: readonly string[], sp: Record<HeroId, number>, { wroteOff, breaks }: Omit<Unlocks, 'day'>, cash: number): string[] {
+export function missing(skill: Skill, owned: readonly string[], sp: Record<HeroId, number>, { wroteOff, breaks, mastery }: Omit<Unlocks, 'day'>, cash: number): string[] {
   if (owned.includes(skill.id)) return [];
   const lines = skill.prerequisites.filter(id => !owned.includes(id)).map(id => `Спершу вивчи «${findSkill(id)!.name}».`);
+  const best = Math.max(0, ...Object.values(mastery));
+  if (skill.unlock === 'stable-dish' && best < STABLE_SERVINGS) lines.push(`Лев має довести одну страву до «стабільності»: ${STABLE_SERVINGS} власних подач, зараз найбільше ${best}.`);
   if (skill.unlock === 'write-off' && !wroteOff) lines.push('Відкриється після першого списання продуктів або страви.');
   if (skill.unlock === 'breaks' && breaks < BREAKS_NEEDED) lines.push(`Потрібні ${BREAKS_NEEDED} зміни з перервою, було: ${breaks}.`);
   if (skill.comingSoon) lines.push('Ще готується: вивчити можна буде пізніше.');

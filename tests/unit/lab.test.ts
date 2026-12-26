@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { findSkill } from '../../src/content/skills';
+import { missing } from '../../src/ui/SkillTab';
 import { dispatch } from '../../src/core/commands';
 import { labQuote } from '../../src/core/lab';
+import { STABLE_SERVINGS } from '../../src/core/skills';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -8,6 +11,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 function setup() {
   const s = createGameState(1); s.phase = 'night';
   s.skills = ['F05', 'F06', 'D01', 'D02'];
+  s.mastery = { toast: STABLE_SERVINGS };
   s.growth['hero-1'].level = 2; s.growth['hero-1'].sp = 1; s.growth['hero-2'].sp = 1;
   s.batches = [
     { id: 'bread-old', ingredientId: 'bread', count: 1, unitCostMinor: 80, expiresDay: 2 },
@@ -20,6 +24,18 @@ function setup() {
 }
 const pause = createPauseController();
 describe('family lab', () => {
+  it('waits until Лев has one dish at «стабільність»', () => {
+    const s = setup();
+    for (const mastery of [{}, { toast: STABLE_SERVINGS - 1, tea: STABLE_SERVINGS - 1 }] as Record<string, number>[]) {
+      s.mastery = mastery;
+      expect(dispatch(s, pause, { type: 'ALLOCATE_SKILL', skillId: 'J01' })).toMatchObject({ accepted: false, reason: 'skill-locked' });
+      expect(missing(findSkill('J01')!, s.skills, { 'hero-1': 1, 'hero-2': 1 }, s, 0)).toEqual([expect.stringContaining('стабільності')]);
+    }
+    expect(readSnapshot(createSnapshot({ ...s, skills: [...s.skills, 'J01'] }, 1))).toMatchObject({ ok: false });
+    s.mastery = { tea: STABLE_SERVINGS };
+    expect(dispatch(s, pause, { type: 'ALLOCATE_SKILL', skillId: 'J01' }).accepted).toBe(true);
+    expect(readSnapshot(createSnapshot(s, 1))).toMatchObject({ ok: true });
+  });
   it('charges both heroes atomically and refunds them before work', () => {
     const s = setup(); s.growth['hero-2'].sp = 0;
     expect(dispatch(s, pause, { type: 'ALLOCATE_SKILL', skillId: 'J01' })).toMatchObject({ accepted: false, reason: 'not-enough-sp' });

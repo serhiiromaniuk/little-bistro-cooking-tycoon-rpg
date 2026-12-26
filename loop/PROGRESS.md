@@ -53,7 +53,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 ## R5 + R6: depth and release
 
 - [ ] T34 Content expansion, family lab, 15h shifts
-  - [ ] [worker] Make both heroes matter beside the cook (GDD §2 LOCK, §15 «перевірка R5»). While Лев has work time left and is not on a break, Остап begins only the orders Лев cannot get to: he is busy, or the order has waited a few seconds (TUNE); later he takes all. Then tune wages or late demand so the 15-hour team earns 15–30% more than the family over 100 days, and make J01 wait until Лев has one dish at «стабільність» (a new `unlock`). Files: src/core/staff.ts, src/core/skills.ts, src/content/. Done when: unit tests cover both rules, `npm run test:sim` asserts Лев serves at least 35% and has no idle long day, and the GDD §15 table holds the new numbers.
+  - [x] [worker] Make both heroes matter beside the cook (GDD §2 LOCK, §15 «перевірка R5»).
   - [ ] [worker] (free) Prove a late game survives a kill at any moment (Q11, Q12, Q15). In a new tests/unit/late-restore.test.ts take a staffed 15-hour run and an author's run with tests/unit/simulation.ts, and on several late days save and restore at seeded ticks: mid-walk, on the stove, with a payment due, on a break, during closing, in the lab. Play the restored copy and the untouched one with the same commands. Done when: both end the day with equal state, money and XP; fix any difference found in src/. Keep the file under 30 s.
   - [ ] [worker] Bring the restaurant critic to a table (GDD §11). The `critic` news now only adds gourmets: on that day one named critic also comes, drawn from a day stream like `regularVisit`, high budget, orders from the menu's best mastered dish, judges mostly quality. The review weighs like several ordinary ones, and the evening shows it as a short printed column with what pleased and what did not; a good one brings more gourmets for three days, a bad one costs no more than an ordinary bad day. An explanation card says so once. Done when: unit tests cover arrival, weight, the three days and a restored save, and one browser test reads the column in the evening.
   - [ ] [worker] Let the player make the bistro their own (Roadmap §8, GDD §9). A night tab «Декор»: the bistro's name (Ukrainian, up to 24 characters, reuse the `validLabName` rules), floor and wall colours from a few warm palettes, and decor on fixed slots in the hall, about eight pieces, half without a skill, bought and sold like items. Atmosphere keeps a ceiling per category, so pieces are a choice, and the tab shows base, sources and sum. The name shows on the title screen, over the door and in the day report. Done when: unit tests cover the ceiling, sale and save, and one browser test names, paints and furnishes the hall, reloads and sees it.
@@ -87,10 +87,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T34 stays open for depth: its listed acceptance (Q28–Q30, three builds, step time) is met, but long days leave Лев idle, against GDD §2, and customisation, the critic and keystones are missing. Q25 is the owner's.
-- `npm run test:sim` repeats the 100-day runs (≈6 min) and stays out of `check`; `validate:content` checks reachability.
+- T34 stays open: the late-restore proof, the critic, decor and keystones remain. Q25 is the owner's.
+- Остап yields only to a free Лев, or to the order Лев walks to an empty stove for; other walks claim nothing.
+- Schema 70. A state that owns J01 needs `mastery` with 8 servings of one dish, or its save does not load.
+- Not run: the browser specs `lab` and `shiftLength`, whose fixture and wage were edited here.
+- `npm run test:sim` (≈6 min, out of `check`) splits into `-t "family|staffed"` and `-t "author"` in parallel; `validate:content` checks reachability.
 - The `first-dish` strip plays on the first name in the family book; a fixture that names a dish must mark it learned or close it.
-- The `late-shift` card names Остап in its text: change it if another cook is ever added.
-- On the night screen only `late-shift` scrolls its card into view; other cards can sit above the fold after scrolling.
+- The `late-shift` card names Остап in its text: change it if another cook is ever added. Only that card scrolls into view at night.
 - `tests/unit/simulation-long.test.ts` is near its 40 s limit and can time out on a loaded machine.
-- The browser suite takes about 7 min as `npx playwright test --project=chromium --project=webkit --fully-parallel --workers=10`, then the two `*-timing` projects with `--no-deps --workers=1`. At 10 workers three tests failed under load and passed when run apart: rerun failures with `--workers=4` before looking for a bug.
+- Browser suite (≈7 min): `npx playwright test --project=chromium --project=webkit --fully-parallel --workers=10`, then `*-timing` with `--no-deps --workers=1`; rerun failures with `--workers=4`.

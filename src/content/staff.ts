@@ -29,6 +29,9 @@ export interface Worker {
   frame: string;
 }
 
+/** How long the cook leaves a new order to Лев while Лев is free to begin it: 6 s (TUNE). */
+export const COOK_WAIT_TICKS = 60;
+
 /** What it costs to teach the cook one more dish (TUNE). */
 export const LESSON_MINOR = 15_000;
 
@@ -40,8 +43,8 @@ export const staff: readonly Worker[] = [
     about: 'Сама приймає замовлення і подає готові страви. Привітання та оплата залишаються за Мірою.',
     wageMinor: 22_000, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
   { id: 'cook-1', name: 'Остап', role: 'кухар',
-    about: 'Сам бере замовлення на страви, які знає, і доводить їх від першого кроку до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
-    wageMinor: 30_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
+    about: 'Бере замовлення на страви, які знає, коли Лев зайнятий, відпочиває чи відпрацював або замовлення чекає кілька секунд, і доводить їх до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
+    wageMinor: 20_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
     about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',
     wageMinor: 18_000, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },

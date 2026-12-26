@@ -1,7 +1,7 @@
 // The hired cook and Лев's second job (TR §3.3 «T26 staff», F09, F10).
 import { describe, expect, it } from 'vitest';
 import { findDish } from '../../src/content/dishes';
-import { findWorker, LESSON_MINOR } from '../../src/content/staff';
+import { COOK_WAIT_TICKS, findWorker, LESSON_MINOR } from '../../src/content/staff';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { eveningReport } from '../../src/core/day';
@@ -295,12 +295,12 @@ describe('teaching him', () => {
 });
 
 /** The heroes do the next thing a hint would name. */
-function playHeroes(state: GameState): void {
+function playHeroes(state: GameState, kitchen = true): void {
   const { learned } = state.story;
-  state.story.learned = [];
+  state.story.learned = kitchen ? [] : ['load', 'chop', 'take', 'plate'];
   const hint = hintOf(state);
   state.story.learned = learned;
-  if (hint?.characterId) {
+  if (hint?.characterId && (kitchen || hint.characterId !== 'hero-1')) {
     send(state, hint.operationId
       ? { type: 'ASSIGN_TASK', characterId: hint.characterId, operationId: hint.operationId, targetId: hint.targetId! }
       : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId! });
@@ -326,7 +326,8 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
     while (state.phase !== 'evening') {
       // Nobody gives up, so every dish begun has somebody to take it.
       for (const guest of state.guests) if (guest.phase !== 'leaving') guest.patience = fullPatience(guest.type, state.day);
-      playHeroes(state);
+      // Лев looks at the kitchen only now and then, so both cooks get orders.
+      playHeroes(state, state.tick % 150 < 20);
       const events: StepEvent[] = [];
       expect(step(state, pause, events)).toBe(true);
       made.cook += events.filter(event => event.type === 'WORKER_DONE').length;
@@ -350,6 +351,67 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
     expect(state.ledger.entries.filter(({ kind }) => kind === 'wages')).toEqual([expect.objectContaining({ amountMinor: wageMinor, entityId: ID })]);
     reload(state);
   }, 60_000);
+
+describe('who takes a new order', () => {
+  /** A fresh order of tea; whether the cook has set off for it after that many ticks. */
+  const fresh = () => awaiting(hired(), 'tea');
+  const begun = (state: GameState, ticks = 1) => {
+    for (let i = 0; i < ticks; i += 1) expect(step(state, pause, [])).toBe(true);
+    return cook(state).task !== null;
+  };
+  const busy = (state: GameState) => {
+    state.characters[0]!.walk = { targetId: 'sink', path: [{ ...state.characters[0]!.cell }], stepTicks: 0 };
+    return state;
+  };
+
+  it('is Лев while Лев is free, until the order has waited', () => {
+    const state = fresh();
+    expect(begun(state, COOK_WAIT_TICKS - 1)).toBe(false);
+    expect(begun(state)).toBe(true);
+  });
+
+  it('is the cook at once when Лев is busy, and he keeps to it when Лев is free again', () => {
+    const state = busy(fresh());
+    expect(begun(state)).toBe(true);
+    expect(cook(state).task!.stage).toBe('walking');
+    state.characters[0]!.walk = null;
+    until(state, () => state.pass.length === 1);
+    expect(state.tick).toBeLessThan(COOK_WAIT_TICKS + 300);
+    expect(state.pass[0]).toMatchObject({ dishId: 'tea', byStaff: true });
+  });
+
+  it('leaves Лев the order he is walking to the stove for, and takes the next', () => {
+    const state = awaiting(hired(), 'fried-eggs', 2);
+    state.tick = COOK_WAIT_TICKS;
+    state.characters[0]!.walk = { targetId: 'stove', path: [{ ...state.characters[0]!.cell }], stepTicks: 0 };
+    // The only burner is held by his walk, so the next one begins at the counter.
+    state.orders[1]!.dishId = 'toast';
+    state.menu.push('toast');
+    expect(begun(state)).toBe(true);
+    expect(cook(state).task!.dishId).toBe('toast');
+    const alone = awaiting(hired(), 'fried-eggs');
+    alone.tick = COOK_WAIT_TICKS;
+    alone.characters[0]!.walk = { targetId: 'stove', path: [{ ...alone.characters[0]!.cell }], stepTicks: 0 };
+    expect(begun(alone)).toBe(false);
+  });
+
+  it('is the cook at once while Лев is on a break', () => {
+    const state = fresh();
+    state.skills.push('F11');
+    state.breakTick = state.tick;
+    expect(begun(state)).toBe(true);
+  });
+
+  it('is the cook at once when Лев has no work time left', () => {
+    const state = fresh();
+    // Day 1 is always a short shift.
+    state.day = 2;
+    state.shiftHours = 8;
+    state.tick = serviceTicks(state) - 1200;
+    state.guests[0]!.sinceTick = state.tick;
+    expect(begun(state)).toBe(true);
+  });
+});
 
 describe('Лев’s second job (F09)', () => {
   const lev = (state: GameState) => state.characters[0]!;

@@ -35,6 +35,9 @@ const builds = [
   { name: 'author, whole book', strategy: wholeBook, seed: SEEDS[0]! },
 ];
 
+/** What each build earned over the hundred days, by name and seed. */
+const results = new Map<string, number>();
+
 describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
   it.each(builds)('$name, seed $seed', ({ strategy, seed }) => {
     stepMs.length = 0;
@@ -54,6 +57,7 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
       levIdleDays, skills: state.skills.length, items: state.items.length, guestTypes: came.length, familyDishes: state.lab.book.length,
     }));
 
+    results.set(`${strategy.name} ${seed}`, row.result);
     expect(row.result).toBeGreaterThan(0);
     expect(row.till).toBeGreaterThan(0);
     expect([row.loans, row.supplies]).toEqual([0, 0]);
@@ -66,8 +70,9 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
       expect(state.shiftHours).toBe(15);
       expect(longDays.length).toBeGreaterThanOrEqual(80);
       for (const day of longDays) expect(Math.min(day.cookServed, day.paidAfterStop)).toBeGreaterThan(0);
-      // A quiet day may leave Лев nothing to cook; many of them would be a kitchen that stopped him.
-      expect(levIdleDays).toBeLessThanOrEqual(longDays.length / 10);
+      // Both heroes matter beside the cook (GDD §2): Лев cooks a good share, and on every long day.
+      expect(row.levServed / (row.levServed + row.cookServed)).toBeGreaterThanOrEqual(0.35);
+      expect(levIdleDays).toBe(0);
     }
     if (author) {
       expect(restoredAt).toBeGreaterThan(0);
@@ -77,4 +82,12 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
     }
     if (strategy === wholeBook) expect(state.lab.book).toHaveLength(variants.filter(({ quality }) => quality === 'good').length);
   }, 600_000);
+
+  it('pays the staffed team 15–30% more than the family', () => {
+    for (const seed of SEEDS) {
+      const ratio = results.get(`${staffedRun.name} ${seed}`)! / results.get(`${familyRun.name} ${seed}`)!;
+      expect(ratio, `seed ${seed}`).toBeGreaterThanOrEqual(1.15);
+      expect(ratio, `seed ${seed}`).toBeLessThanOrEqual(1.3);
+    }
+  });
 });

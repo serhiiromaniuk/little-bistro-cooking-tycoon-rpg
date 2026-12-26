@@ -1,4 +1,5 @@
 // The family book in service (GDD §5, Q30): each game's own names, and real stock under every portion.
+import { STABLE_SERVINGS } from '../../src/core/skills';
 import { describe, expect, it } from 'vitest';
 import { allDishes, dishPhrase } from '../../src/content/dishes';
 import { ingredients } from '../../src/content/ingredients';
@@ -32,6 +33,7 @@ function night(saved: readonly [variantId: string, name: string][], books: strin
   const state = createGameState(1);
   state.phase = 'night';
   state.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
+  state.mastery = { toast: STABLE_SERVINGS };
   state.items = [...books];
   state.batches = ingredients.map(({ id, unitCostMinor, shelfDays }) => ({ id, ingredientId: id, count: 20, unitCostMinor, expiresDay: shelfDays === null ? null : 1 + shelfDays }));
   for (const [variantId, name] of saved) {
@@ -70,10 +72,10 @@ describe('family book', () => {
     first.mastery[TOAST] = 4;
     expect(dishOf(loaded(first).lab.book, TOAST)!.name).toBe('Тепла мрія');
     expect(dishOf(loaded(second).lab.book, TOAST)!.name).toBe('Хмаринка');
-    expect(loaded(first)).toMatchObject({ prices: { [TOAST]: 9000 }, mastery: { [TOAST]: 4 } });
+    expect(loaded(first)).toMatchObject({ prices: { [TOAST]: 9000 }, mastery: { toast: STABLE_SERVINGS, [TOAST]: 4 } });
     expect(loaded(second).prices[TOAST]).toBe(7500);
     expect(loaded(second).menu).not.toContain(TOAST);
-    expect(loaded(second).mastery).toEqual({});
+    expect(loaded(second).mastery).toEqual({ toast: STABLE_SERVINGS });
     // The base dish is its own: the variation changes neither its price nor its mastery.
     expect(first.prices.toast).toBe(5500);
     expect(dishPhrase(dishOf(first.lab.book, TOAST)!, true)).toBe('Страву «Тепла мрія»');
@@ -136,7 +138,7 @@ describe('family book', () => {
     accept(state, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
     const pause = createPauseController();
     for (let i = 0; i < 100 && state.characters[1]!.carrying; i++) step(state, pause);
-    expect(state.mastery).toEqual({ [TOAST]: 1 });
+    expect(state.mastery).toEqual({ toast: STABLE_SERVINGS, [TOAST]: 1 });
     expect(state.guests[0]).toMatchObject({ phase: 'eating', ware: 'plate' });
     expect(state.orders[0]).toMatchObject({ dishId: TOAST, priceMinor: 7500 });
     loaded(state);

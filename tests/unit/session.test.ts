@@ -1186,6 +1186,7 @@ test('a hero refused a station the helper holds is told who is there', () => {
 test('lab trials and names are committed before the night screen shows them', async () => {
   const state = createGameState(1); state.phase = 'night';
   state.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
+  state.mastery = { toast: 8 };
   state.batches.push({ id: 'lab-mozzarella', ingredientId: 'mozzarella', count: 1, unitCostMinor: 2000, expiresDay: 7 });
   const durable: SaveEnvelope[] = [];
   const writer = createSaveWriter({ write: async snapshot => { durable.push(snapshot); } }, null);

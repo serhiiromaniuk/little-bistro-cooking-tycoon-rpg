@@ -77,6 +77,7 @@ test.each([['first-evening', 1, 'evening'], ['first-week', 7, 'evening']] as con
 test('naming the first family dish opens its strip, and skip, reload and replay keep the dish and stock', () => {
   const state = createGameState(1);
   state.phase = 'night'; state.skills = ['F05', 'F06', 'D01', 'D02', 'J01']; state.story.learned = ['intro', 'first-evening'];
+  state.mastery = { toast: 8 };
   state.batches = [
     { id: 'bread', ingredientId: 'bread', count: 2, unitCostMinor: 700, expiresDay: 3 },
     { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 2000, expiresDay: 8 },

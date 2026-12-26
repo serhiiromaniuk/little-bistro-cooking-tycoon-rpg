@@ -15,6 +15,7 @@ import { CLOSING_TICKS, dayReport, loanOffered, suppliesOffered, todayRecord, HI
 import { heldIngredients, prepRejection } from '../../src/core/recipes';
 import { knownDishes } from '../../src/core/items';
 import { labQuote } from '../../src/core/lab';
+import { hasHappened } from '../../src/core/skills';
 import { createPauseController } from '../../src/core/pause';
 import { isSpent, serviceTicks, shiftAllowed, TICKS_PER_GAME_HOUR, type ShiftHours } from '../../src/core/shift';
 import { cookDishes, lessonRejection } from '../../src/core/staff';
@@ -406,7 +407,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     else if (suppliesOffered(state)) send({ type: 'TAKE_SUPPLIES' });
     for (const id of strategy.skills) {
       const skill = findSkill(id)!;
-      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && (!skill.unlock || state.wroteOff) && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
+      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && hasHappened(skill, state) && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
     }
     if (strategy.crew && (!strategy.allStaff || state.items.includes('containers'))) {
       for (const id of strategy.crew) {

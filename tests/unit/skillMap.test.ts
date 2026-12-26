@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { findSkill } from '../../src/content/skills';
 import { findByName, missingRoute } from '../../src/ui/SkillTab';
 
-const fresh = { day: 2, wroteOff: false, breaks: 0 };
+const fresh = { day: 2, wroteOff: false, breaks: 0, mastery: {} };
 const ids = (nodes: readonly { id: string }[]) => nodes.map(node => node.id);
 
 test('the route lists what is still missing, each step after what it stands on', () => {

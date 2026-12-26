@@ -1,4 +1,5 @@
 // J02 «Сімейна справа»: one node paid by both heroes, and the dish the staff take first.
+import { COOK_WAIT_TICKS } from '../../src/content/staff';
 import { describe, expect, it } from 'vitest';
 import { findSkill } from '../../src/content/skills';
 import { dispatch, type Command } from '../../src/core/commands';
@@ -72,6 +73,8 @@ describe('delegating the family dish', () => {
     state.phase = 'service';
     state.familyDish = familyDish;
     awaitEggs(state, 2);
+    // Both have waited long enough for the cook to take them from a free Лев.
+    state.tick = COOK_WAIT_TICKS;
     Object.assign(state.orders[1]!, { dishId: 'toast', priceMinor: 5500 });
     return state;
   }

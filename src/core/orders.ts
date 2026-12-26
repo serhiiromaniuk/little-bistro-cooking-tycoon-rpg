@@ -109,8 +109,9 @@ export function uncoveredOrders(state: GameState): Order[] {
 }
 
 /** The orders, in priority order, that a station can begin work for: with no food, or with a prepared portion. */
-export function openOrders(state: GameState): { dishId: string; prepared: boolean }[] {
-  return [...coverage(state).covers].flatMap(([{ dishId }, cover]) => !cover || cover.at === 'prepared' ? [{ dishId, prepared: cover !== null }] : []);
+export function openOrders(state: GameState): { dishId: string; prepared: boolean; waitedTicks: number }[] {
+  return [...coverage(state).covers].flatMap(([{ dishId, guestId }, cover]) => !cover || cover.at === 'prepared'
+    ? [{ dishId, prepared: cover !== null, waitedTicks: state.tick - state.guests.find(g => g.id === guestId)!.sinceTick }] : []);
 }
 
 /**

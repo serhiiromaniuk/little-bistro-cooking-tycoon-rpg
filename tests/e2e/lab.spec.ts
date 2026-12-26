@@ -46,6 +46,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   // Every comic is read but the one that naming a dish brings.
   night.story = { learned: strips.map(({ id }) => id).filter(id => id !== 'first-dish'), hints: false };
   night.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
+  night.mastery = { toast: 8 };
   night.batches = [
     { id: 'bread', ingredientId: 'bread', count: 4, unitCostMinor: 700, expiresDay: 3 },
     { id: 'mozzarella', ingredientId: 'mozzarella', count: 3, unitCostMinor: 2000, expiresDay: 8 },

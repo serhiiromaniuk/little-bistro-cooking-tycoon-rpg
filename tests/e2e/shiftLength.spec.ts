@@ -100,7 +100,7 @@ test('a trained cook covers midnight through reload, wages and report, then clos
   }, { timeout: 60_000 }).toBe('evening');
   const evening = (await saved(page))!;
   expect(evening.day).toBe(6);
-  expect(evening.ledger.entries.filter(entry => entry.kind === 'wages').map(entry => entry.amountMinor)).toEqual([30_000]);
+  expect(evening.ledger.entries.filter(entry => entry.kind === 'wages').map(entry => entry.amountMinor)).toEqual([20_000]);
   await expect(page.locator('.report-grid')).toContainText('Зарплата');
   await expect(page.locator('.report-helper')).toContainText('Остап');
   await button(page, 'До ночі').tap();

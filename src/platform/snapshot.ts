@@ -43,7 +43,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 69;
+export const SCHEMA_VERSION = 70;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -692,7 +692,7 @@ function readState(value: unknown): GameState | null {
 
   // F12's breaks are judged below, once they are read.
   if (owned.map(id => findSkill(id)!).some(skill => skill.comingSoon
-    || (skill.unlock !== 'breaks' && !hasHappened(skill, { day, wroteOff: state.wroteOff, breaks: 0 })))) return null;
+    || (skill.unlock !== 'breaks' && !hasHappened(skill, { day, wroteOff: state.wroteOff, breaks: 0, mastery })))) return null;
   // Only F08 keeps a portion two days past the one it was cut on.
   if (preps.some(prep => prep.lastDay > day + prepDays(owned))) return null;
   if (state.staff.some(({ id }) => !owned.includes(findWorker(id)!.requires))) return null;

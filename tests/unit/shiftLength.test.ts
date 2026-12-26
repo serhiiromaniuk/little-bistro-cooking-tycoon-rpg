@@ -130,7 +130,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(late.filter(event => event.type === 'WORKER_DONE' && event.workerId === 'cook-1').length).toBeGreaterThan(3);
   expect(late.filter(event => event.type === 'ORDER_PAID' && event.characterId === 'hero-2').length).toBeGreaterThan(3);
   const long = reconciled(state, [...early, ...late]);
-  expect(long.wagesMinor).toBe(42_000);
+  expect(long.wagesMinor).toBe(32_000);
   expect(long.shifts).toEqual([{ workerId: 'cook-1', short: false }, { workerId: 'helper-1', short: false }]);
 
   // The till goes on comforts and on pasta nobody has on the menu.
@@ -166,7 +166,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(shiftOf(state)).toBe(15);
   send(state, basket({ tea: 6, water: 6, bread: 3, cheese: 3, eggs: 3, butter: 3 }), { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
   expect(serviceTicks(state)).toBe(15 * HOUR);
-  const back = play(state, (_, events) => events.some(event => event.type === 'ORDER_PAID'));
+  const back = play(state, (_, events) => events.some(event => event.type === 'FOOD_SERVED' && !!event.byStaff));
   expect(back.some(event => event.type === 'FOOD_SERVED' && event.byStaff)).toBe(true);
 });
 

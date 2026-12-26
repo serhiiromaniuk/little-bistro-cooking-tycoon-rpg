@@ -1,3 +1,4 @@
+import { masteryStages } from '../content/dishes.ts';
 import { BREAKS_NEEDED, findSkill, payersOf, type Skill } from '../content/skills.ts';
 import { DISTRICT_FROM_DAY } from './district.ts';
 import { post } from './ledger.ts';
@@ -6,10 +7,13 @@ import type { GameState } from './state.ts';
 export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' | 'skill-locked' | 'not-built-yet' | 'not-enough-sp' | 'not-enough-money';
 export type SkillEvent = { type: 'SKILL_ALLOCATED' | 'SKILL_REFUNDED'; skillId: string };
 /** What of the run a skill may wait for. */
-export type Unlocks = Pick<GameState, 'day' | 'wroteOff' | 'breaks'>;
+export type Unlocks = Pick<GameState, 'day' | 'wroteOff' | 'breaks' | 'mastery'>;
+/** Лев's servings of one dish that make it «стабільність». */
+export const STABLE_SERVINGS = masteryStages.find(({ name }) => name === 'стабільність')!.from;
 
 /** Whether what the skill waits for has happened; its prerequisites are another matter. */
-export function hasHappened({ unlock }: Skill, { day, wroteOff, breaks }: Unlocks): boolean {
+export function hasHappened({ unlock }: Skill, { day, wroteOff, breaks, mastery }: Unlocks): boolean {
+  if (unlock === 'stable-dish') return Object.values(mastery).some(servings => servings >= STABLE_SERVINGS);
   if (unlock === 'write-off') return wroteOff;
   if (unlock === 'breaks') return breaks >= BREAKS_NEEDED;
   // The first district bulletin is read on the morning of that day.

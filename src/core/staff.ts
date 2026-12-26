@@ -3,8 +3,9 @@
 import { handWorkRate, workingStoves } from './breakdowns.ts';
 import { assistantPrepCount } from './assistantPrep.ts';
 import { findDish, masteryStages, type Step } from '../content/dishes.ts';
+import { STOVE_SLOTS } from '../content/layout.ts';
 import { findOperation } from '../content/operations.ts';
-import { findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
+import { COOK_WAIT_TICKS, findWorker, LESSON_MINOR, type WorkerJob } from '../content/staff.ts';
 import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import { burnerOf, heatOf } from './heat.ts';
@@ -12,9 +13,9 @@ import { post, writeOff } from './ledger.ts';
 import { ownerOf } from './movement.ts';
 import { roomOf } from './room.ts';
 import { freeUnits, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, beginFood, CHOP_ID, cutPortions, isPlated, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
+import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
-import { isSpent } from './shift.ts';
+import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
 import { PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
@@ -185,19 +186,42 @@ const neverPlated = (state: GameState, food: NonNullable<WorkerState['carrying']
   nextStep(food) === 'plate' && !state.wares[wareOf(food.dishId)].clean && !state.dishwasher?.[wareOf(food.dishId)]
   && isSpent(state) && !state.staff.some(({ works, jobs }) => works && jobs.includes('wash'));
 
+/** Whether Лев can begin an order now: he has work time left, is not on a break and nothing is on his hands. */
+function headCookFree(state: GameState): boolean {
+  const head = state.characters.find(({ id }) => id === 'hero-1')!;
+  return !isSpent(state) && !breakLeftTicks(state) && !head.task && !head.walk?.targetId && !head.carrying;
+}
+
+/**
+ * The dish Лев is on his way to put on an empty burner. A task holds its order, but this walk
+ * does not, so the cook has to leave it to him.
+ */
+function headCookComingFor(state: GameState): string | undefined {
+  const { walk, carrying } = state.characters.find(({ id }) => id === 'hero-1')!;
+  const slot = STOVE_SLOTS.find(slot => slot === walk?.targetId);
+  return slot && !carrying && !state.stations[slot] ? firstWanted(state, 'heat') : undefined;
+}
+
 /**
  * What the cook does next, at `at` only when he has just arrived there: take the food in his hands
- * on, or begin the first order he knows for which there is no food and will be a ware. Call with no task of his own,
- * or it would count against itself.
+ * on, or begin the first order he knows for which there is no food and will be a ware. A new order
+ * is Лев's for `COOK_WAIT_TICKS` while Лев is free, unless the cook has already set off for that
+ * dish (`claimed`). Call with no task of his own, or it would count against itself.
  */
-function cookMove(state: GameState, worker: WorkerState, at?: string): Move | null {
+function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: string): Move | null {
   const here = (move: Move | null) => move && (!at || move.targetId === at) ? move : null;
   const { carrying } = worker;
   if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId));
   const known = cookDishes(state, worker.id);
   const { free } = workInProgress(state);
-  for (const { dishId, prepared } of familyFirst(openOrders(state), state)) {
-    if (!known.includes(dishId) || !wareSpare(state, dishId)) continue;
+  const yields = headCookFree(state);
+  const open = openOrders(state);
+  const headDish = headCookComingFor(state);
+  const headOrder = open.find(order => order.dishId === headDish);
+  for (const order of familyFirst(open, state)) {
+    const { dishId, prepared, waitedTicks } = order;
+    if (order === headOrder || !known.includes(dishId) || !wareSpare(state, dishId)) continue;
+    if (yields && dishId !== claimed && waitedTicks < COOK_WAIT_TICKS) continue;
     const { steps } = findDish(dishId)!;
     if (!prepared && !takePortion(state, new Map(free), dishId)) continue;
     const move = here(placeFor(state, worker, steps[prepared ? 1 : 0]!, dishId));
@@ -208,9 +232,9 @@ function cookMove(state: GameState, worker: WorkerState, at?: string): Move | nu
 
 /** Judged on arrival, like a hero's: what he came for may have been done or called off meanwhile. */
 function cookArrives(state: GameState, worker: WorkerState): StaffEvent[] {
-  const { targetId } = worker.task!;
+  const { targetId, dishId: claimed } = worker.task!;
   worker.task = null;
-  const move = cookMove(state, worker, targetId);
+  const move = cookMove(state, worker, targetId, claimed);
   if (!move) return [];
   if (move.operationId === 'pass') {
     const { dishId } = worker.carrying!;
