@@ -299,6 +299,14 @@ p.prep-count { justify-content: center; }
 .night-content .hint-actions button { min-width: 0; margin: 0; padding: .3rem .6rem; }
 .night-content [data-hinted] { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 
+/* Until it is closed, the fullscreen note keeps the right edge: the evening and the night stand beside it. */
+.game-screen:has(.fullscreen-note) .strategy-screen { padding-right: calc(var(--safe-right) + 9.5rem); }
+.game-screen:has(.fullscreen-note) .strategy-content { padding-right: 0; }
+.game-screen:has(.fullscreen-note) .night-tabs { margin-right: 0; }
+.game-screen:has(.fullscreen-note) .night-title > button { margin-right: 2rem; }
+/* Lists, fields and folds are targets too; 16 px keeps iOS from zooming the page into a field. */
+.night-content select, .night-content input { min-height: 44px; min-width: 44px; max-width: 100%; font: inherit; font-size: 16px; }
+.night-content summary { min-height: 44px; padding: .65rem 0; cursor: pointer; }
 .book-tab section { border-bottom: 1px solid #586463; padding: .5rem 0; }
 .book-tab h3 { margin: 0; }
 .book-tab ul { margin: .4rem 0; padding-left: 1.4rem; }

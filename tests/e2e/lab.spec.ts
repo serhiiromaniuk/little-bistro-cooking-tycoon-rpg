@@ -135,7 +135,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await expect.poll(async () => { await advance(page, 20); return (await saved(page)).tally.paid; }).toBe(1);
   const sold = await saved(page);
   expect(sold.tally.served).toEqual({ [DISH]: 1 });
-  expect(sold.mastery).toEqual({ [DISH]: 1 });
+  expect(sold.mastery).toEqual({ toast: 8, [DISH]: 1 });
   expect(sold.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'cogs', amountMinor: 2700 }));
   expect(sold.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'sale', amountMinor: 7500 }));
 

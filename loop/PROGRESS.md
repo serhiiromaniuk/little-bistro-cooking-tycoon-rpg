@@ -65,7 +65,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
   - [x] [simple] (free) Bring README.md up to the release (Roadmap §9): what the game now holds, how to start, keep and restore a copy, iPhone without fullscreen, graphics and 30/60 settings, known limits (no sound, phones unchecked, WebGL provisional, hosting not chosen), the build's version, and a short changelog by release.
   - [x] [worker] Exercise all night tabs with a Day-40 save at 667×320 and 844×390 in both browsers.
   - [x] [worker] Extend the late-game browser pass to the evening report and pause at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28).
-  - [ ] [worker] Extend the late-game browser pass to all night-tab content at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28). Merge into tests/e2e/late-game.spec.ts and existing specs where appropriate.
+  - [x] [worker] Extend the late-game browser pass to all night-tab content at 667×320 and 844×390; fix overlaps, cut text, targets under 44 px and page scrolling (Q28).
   - [ ] [worker] Exercise 20 late-game day/night transitions without growing objects, an offline reload and an update that keeps the save (Q22, Q23, Q27). Merge into existing specs where appropriate and run the affected specs in both browsers.
   - [ ] [worker] Close the Q matrix (TR §8) once the slices above are done. For each of Q01–Q30 find the test that really proves it, write the missing ones, and add a «Доказ» column naming the test file or «телефон» or «власник». Repeat `npm run test:sim`, compare step time and bundle size with GDD §15 and TR §6.1, and list open limits in README.md. Done when: every row has an entry, and `npm run check` and `npm run test:sim` pass.
 
@@ -93,7 +93,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T35 report and pause browser coverage passes; audit all night-tab content next.
+- Night tabs are audited in late-game.spec.ts (`layoutProblems`): all content, both sizes, both browsers, with and without the fullscreen note. Next: 20 transitions, offline reload and update.
+- For the planner: at 667×320 the district bulletin fills the first view of every night tab, the skill map included, so tab content starts below the fold. Not changed.
+- Run e2e files that hold many long tests with `--fully-parallel`; skills.spec's first test alone takes 1.5 min.
 - The 100-day simulation timeout is 120 seconds to accommodate observed runtimes; assertions are unchanged.
 - Phone checks and sound remain postponed; renderer choice remains provisional.
 - Update README «Відомі обмеження» with the later Q matrix limits.
