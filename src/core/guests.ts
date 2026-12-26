@@ -7,7 +7,7 @@ import { roomOf } from './room.ts';
 import { finishedProjects } from './works.ts';
 import { demandOffsets } from './demand.ts';
 import { dayStream, districtOf, DISTRICT_FROM_DAY } from './district.ts';
-import { drawArrivals, forecastFor } from './forecast.ts';
+import { drawArrivals, forecastFor, type Forecast } from './forecast.ts';
 import { serviceTicks } from './shift.ts';
 import { reviewOf } from './reviews.ts';
 import { observe } from './book.ts';
@@ -57,17 +57,20 @@ export function fullPatience(type: GuestTypeId, day: number): number {
 const ARRIVALS_STREAM = 0x4272c0de;
 type DemandState = Pick<GameState, 'reputation' | 'menu' | 'built' | 'works' | 'seed' | 'day'>;
 
+const tablesOf = (state: DemandState) => Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
+
+/** The guests expected on `state.day`. The day is planned from it, and D08 shows it the night before. */
+export const dayForecast = (state: DemandState, duration: number): Forecast =>
+  forecastFor(state.reputation / 100, state.menu.length, tablesOf(state), duration, districtOf(state.seed, state.day));
+
 function districtArrivals(state: DemandState, duration: number) {
-  const tables = Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
-  const forecast = forecastFor(state.reputation / 100, state.menu.length, tables, duration, districtOf(state.seed, state.day));
-  return drawArrivals(forecast, dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
+  return drawArrivals(dayForecast(state, duration), dayStream(state.seed, state.day, ARRIVALS_STREAM).rngState);
 }
 
 /** Expected arrival times for the given day and shift length. */
 export function demandPlan(state: DemandState, duration: number): number[] {
-  const tables = Object.keys(roomOf({ built: finishedProjects(state) }).layout.guestCells.seats).length;
   return state.day < DISTRICT_FROM_DAY
-    ? demandOffsets(state.reputation / 100, state.menu.length, tables, duration)
+    ? demandOffsets(state.reputation / 100, state.menu.length, tablesOf(state), duration)
     : districtArrivals(state, duration).map(arrival => arrival.tick);
 }
 

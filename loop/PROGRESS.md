@@ -49,7 +49,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T27 Fixed-slot renovation and construction
 - [x] T36 District events, weather, suppliers, breakdowns
 - [ ] T29 Full seed graph except J01 (TR §3.3, GDD §8)
-  - [ ] [worker] (free) Give Міра D08 «Районний радар» (D02+D06). In src/ui/ShiftTab.tsx show tomorrow’s expected guests by hour and type for the actual shift, including works, new tables and district effects. Use forecastFor and the same inputs as planDay, with a clear estimate for the quiet first week. Add the node in src/content/skills.ts and update scripts/validate-content.ts. Done when a unit test compares the forecast to the core on a shortened day and a browser test learns D08 and sees the estimates change with the shift.
+  - [x] [worker] (free) Give Міра D08 «Районний радар» (D02+D06).
   - [ ] [worker] (free) Check R4 balance across low, medium and high demand (Roadmap §7). Use tests/unit/simulation.ts in a separate headless test or temporary script, comparing 30 days each of familyRun and hiringRun on matched seeds chosen by forecast demand. Include the larger hall and allStaffRun as a high-demand comparison. Done when the real core audits pass and a short note at the end of GDD gives seeds, paid guests, losses, result and till for each, identifying where a strategy fails. Leave tuning to the planner.
   - [ ] [worker] Complete Міра’s guest tools (GDD §§7–9). Add the D12 auto-stop-list for 1800 ₴ to src/content/items.ts and ShopTab. It replaces the chalkboard’s manual updates while owned. In src/core/board.ts, guests.ts and orders.ts use live canOrder before entry and ordering, including spare food and reservations. Give Міра 5 XP when a warned guest receives food, once per visit. Done when tests cover stockout, restocking via a freed reservation, resale, no repeat XP on reload, and the browser shows the list and informed departures. Update release validation and simulation XP accounting.
   - [ ] [worker] Give Лев F08 «Акуратні заготовки» (F07). In src/core/recipes.ts and staff.ts extend container life by one day up to the earliest ingredient date, for Лев and Оля. Match PrepPanel quotes, StockTab warnings and snapshot validation. Hide F08 until the first write-off and D09 until the first district bulletin (Day 8); in SkillTab hide links too and enforce both gates in core/skills.ts and saves. Done when tests cover dates, expiry and locked commands, and the browser shows the reveals and new date. Update release validation.
@@ -87,9 +87,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T26, T27 and T36 contracts moved to Built_Contracts.md. The larger hall opens the morning after the fifth close.
+- D08 is in; its browser spec is tests/e2e/radar.spec.ts. `dayForecast` in core/guests.ts is the one demand forecast.
+- T29 has 22 of 27 nodes. Add each node with its effect and update validate:content. J01 waits for R5.
 - Day 8 starts district effects. Use workingStoves and stoveSlowUntil, and stockOn for tomorrow’s deliveries.
-- T29 starts with 21 nodes. Add each node with its effect and update validate:content. J01 waits for R5.
 - F08 gains a day of storage because prep has no separate trimming losses. Keep the ingredient cap.
 - D09/D10, F06 and respec already have pure helpers. Wire them through commands, session, saves and the screens.
 - Phone checks and sound remain postponed.

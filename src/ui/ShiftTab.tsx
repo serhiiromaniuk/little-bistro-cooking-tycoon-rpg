@@ -2,8 +2,10 @@ import { findSkill } from '../content/skills';
 import { findWorker } from '../content/staff';
 import { findProject } from '../content/projects';
 import { money } from '../content/money';
-import { demandPlan } from '../core/guests';
-import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, PACE_ID, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
+import { guestTypes } from '../content/guests';
+import { dayForecast, demandPlan } from '../core/guests';
+import { districtOf, DISTRICT_FROM_DAY } from '../core/district';
+import { BREAK_ID, breakReturnTicks, budgetTicks, cutByWorks, PACE_ID, serviceTicks, SHIFT_HOURS, shiftAllowed, shiftOf, SHOES_ID, TICKS_PER_GAME_HOUR, type ShiftHours } from '../core/shift';
 import type { Session } from '../app/session';
 import type { NightData } from './NightScreen';
 import { clockAt, daysText, Upkeep } from './works';
@@ -21,6 +23,29 @@ function cookText(skills: string[], length: number, cook: string | null): string
 function opener(skills: string[], hours: ShiftHours): string {
   const chain = [BREAK_ID, SHOES_ID, PACE_ID];
   return findSkill(chain.find((_, index) => shiftAllowed({ skills: [...skills, ...chain.slice(0, index + 1)], staff: [] }, hours))!)!.name;
+}
+
+const guestCount = (value: number) => value.toLocaleString('uk-UA', { maximumFractionDigits: 1 });
+
+/** D08: tomorrow's expected guests by hour and type, for the shift that will really run. */
+function Radar({ data }: { data: NightData }) {
+  const tomorrow = { ...data, day: data.day + 1 };
+  const ticks = serviceTicks(tomorrow);
+  const { total, byType, byHour } = dayForecast(tomorrow, ticks);
+  const { weather, event } = districtOf(data.seed, tomorrow.day);
+  return <section className="radar" aria-label="Районний радар">
+    <h3>Завтра чекаємо ≈{guestCount(total)} гостей</h3>
+    <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
+      : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
+    <table>
+      <thead><tr><th scope="col">Година</th>{guestTypes.map(({ id, name }) => <th scope="col" key={id}>{name}</th>)}<th scope="col">Разом</th></tr></thead>
+      <tbody>{byHour.map(hour => <tr key={hour.hour}>
+        <th scope="row">{clockAt(hour.startTick)}–{clockAt(hour.startTick + hour.ticks)}</th>
+        {guestTypes.map(({ id }) => <td key={id}>{guestCount(hour.byType[id])}</td>)}<td>{guestCount(hour.total)}</td>
+      </tr>)}</tbody>
+      <tfoot><tr><th scope="row">За день</th>{guestTypes.map(({ id }) => <td key={id}>{guestCount(byType[id])}</td>)}<td>{guestCount(total)}</td></tr></tfoot>
+    </table>
+  </section>;
 }
 
 /** How long the days to come are: what each length brings and what it asks. */
@@ -45,5 +70,6 @@ export function ShiftTab({ data, session }: { data: NightData; session: Session 
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
       </section>;
     })}</div>
+    {data.skills.includes('D08') && <Radar data={data} />}
   </div>;
 }
