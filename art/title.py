@@ -193,8 +193,8 @@ def icon():
     """Fills its frame: canvas above, a dark green wall behind, the table below."""
     box((0, 1.2, 0), (9, 0.1, 9), '#7FA57A', bevel=0)
     timber((0, -0.4, -0.1), (9, 2.7, 0.2), WOOD(), 0.03)
-    awning(1.1, 1.5, 4.5, 0.75, 0.3, 15, 0.3)
-    return family_pot(0, -0.05, 0) | steam(0, 0.1, 0.6, 0.38)
+    awning(1.1, 1.38, 4.5, 0.75, 0.3, 15, 0.3)
+    return family_pot(0, -0.05, 0) | steam(0, 0.1, 0.6, 0.34)
 
 
 # name: set, turn towards the camera, units across, pixels, point in the middle of the frame, view

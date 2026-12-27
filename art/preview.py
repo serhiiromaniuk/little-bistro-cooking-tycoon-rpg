@@ -1,8 +1,10 @@
 """Review the full cast in Blender, or look at the packed sprites at the size a phone shows them:
--- phone for the cast, -- food for the dishes, -- sheets for every frame of every sheet (art/out/contact/)."""
+-- phone for the cast, -- food for the dishes, -- sheets for every frame of every sheet (art/out/contact/),
+-- page for the title, the app icons and the comics (art/out/contact/page-*.png)."""
 import json
 import math
 import os
+import subprocess
 import sys
 from collections import Counter
 
@@ -132,6 +134,133 @@ def served():
     ImageOps.grayscale(sheet).save(OUT / 'served-grey.png')
 
 
+# CSS px on the smallest phone: the title has 5 of the card's 11 shares beside a 1rem gap, inside the screen's
+# padding (.title-card); a comic panel takes what the 13rem column of words leaves (.comic).
+TITLE_BOX = ((SCREEN[0] - 24 - 16) * 5 / 11, SCREEN[1] - 24)
+COMIC_WIDTH = SCREEN[0] - 16 - 12 - 13 * 16
+# file: CSS px of its side on a home screen (60 pt on iOS, 48 dp on Android), and the launcher's cut.
+LAUNCHERS = {'apple-touch-icon.png': (60, 'rounded'), 'icon-192.png': (48, 'as is'), 'icon-512.png': (96, 'as is'),
+             'icon-maskable-512.png': (48, 'circle')}
+
+
+def both(image, name):
+    """A page of the screen's size or taller, saved in colour and in grey."""
+    from PIL import ImageOps
+
+    dest = OUT / 'contact'
+    dest.mkdir(parents=True, exist_ok=True)
+    image.save(dest / f'{name}.png')
+    ImageOps.grayscale(image).save(dest / f'{name}-grey.png')
+
+
+def title_page():
+    from PIL import Image
+    from pack import TITLE
+
+    with Image.open(TITLE) as art:
+        art = art.convert('RGBA')
+    art.thumbnail(TITLE_BOX, Image.Resampling.LANCZOS)
+    page = Image.new('RGB', SCREEN, '#F4EAD8')
+    page.paste(art, ((SCREEN[0] - art.width) // 2, (SCREEN[1] - art.height) // 2), art)
+    both(page, 'page-title')
+
+
+def icon_page():
+    """Each icon as a launcher cuts it, on a light and on a dark home screen."""
+    from PIL import Image, ImageDraw, ImageFont
+    from pack import PUBLIC
+
+    font = ImageFont.load_default(size=9)
+    page = Image.new('RGB', SCREEN, '#E8E4DC')
+    draw = ImageDraw.Draw(page)
+    draw.rectangle((0, SCREEN[1] // 2, *SCREEN), fill='#1F2A33')
+    for index, (file, (side, cut)) in enumerate(LAUNCHERS.items()):
+        with Image.open(PUBLIC / file) as icon:
+            icon = icon.convert('RGBA').resize((side, side), Image.Resampling.LANCZOS)
+        if cut != 'as is':
+            mask = Image.new('L', (side * 4, side * 4))
+            # A maskable icon is cut to the middle 80%, then fills the same place.
+            if cut == 'circle':
+                edge = round(side / 10)
+                icon = icon.crop((edge, edge, side - edge, side - edge)).resize((side, side), Image.Resampling.LANCZOS)
+                ImageDraw.Draw(mask).ellipse((0, 0, side * 4 - 1, side * 4 - 1), fill=255)
+            else:
+                ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), side * 0.9, fill=255)
+            icon.putalpha(mask.resize((side, side), Image.Resampling.LANCZOS))
+        x = round((index + 0.5) * SCREEN[0] / len(LAUNCHERS))
+        for half, ink in enumerate(('#1F1712', '#F4EAD8')):
+            y = half * SCREEN[1] // 2 + 72
+            page.paste(icon, (x - side // 2, y - side // 2), icon)
+            draw.text((x, y + 54), f'{file} {side}px, {cut}', font=font, fill=ink, anchor='ma')
+    both(page, 'page-icons')
+
+
+def strips():
+    """The comic strips as the game reads them, so the preview letters what the page letters."""
+    script = "import('./src/content/comics.ts').then(m => console.log(JSON.stringify(m.strips)))"
+    run = subprocess.run(['node', '-e', script], cwd=OUT.parents[1], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def serif(size, words):
+    """The bold serif an Android phone shows for the page's Georgia, which it lacks; it is the wider one."""
+    from PIL import ImageFont
+
+    # Noto Serif has no arrow; a phone takes it from another font.
+    return ImageFont.truetype('DejaVuSerif-Bold.ttf' if '→' in words else 'NotoSerif-Bold.ttf', size)
+
+
+def comic_panel(panel):
+    """One panel at its size on the smallest phone, with the live lettering over it (Comic.css)."""
+    from PIL import Image, ImageDraw
+    from pack import PAGE
+
+    zoom = 3
+    with Image.open(PAGE / panel['picture']) as art:
+        picture = art.convert('RGB').resize((COMIC_WIDTH * zoom, COMIC_WIDTH * zoom * 7 // 10), Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(picture)
+    for words in panel.get('lettering', ()):
+        caption = words.get('caption', False)
+        font = serif(round(picture.width * (0.04 if caption else 0.046)), words['words'])
+        at = (words['x'] / 320 * picture.width, words['y'] / 224 * picture.height)
+        left, top, right, bottom = draw.textbbox(at, words['words'], font=font, anchor='mm')
+        if left < 0 or top < 0 or right > picture.width or bottom > picture.height:
+            raise ValueError(f"Words off the panel: {panel['picture']} {words['words']}")
+        if caption:
+            draw.text((at[0], at[1] + 2), words['words'], font=font, fill='#3E3028', anchor='mm')
+        draw.text(at, words['words'], font=font, fill='#FFFAF0' if caption else '#3E3028', anchor='mm')
+    return picture.resize((COMIC_WIDTH, COMIC_WIDTH * 7 // 10), Image.Resampling.LANCZOS)
+
+
+def comic_pages():
+    """A page for each panel: it fills most of the smallest screen."""
+    from PIL import Image, ImageDraw, ImageFont
+    from pack import COMICS
+
+    told = {strip['id']: strip['panels'] for strip in strips()}
+    if {name: len(panels) for name, panels in told.items()} != COMICS:
+        raise ValueError('The strips of comics.ts and pack.py differ')
+    font = ImageFont.load_default(size=9)
+    for strip, panels in told.items():
+        for number, panel in enumerate(panels, 1):
+            if panel['picture'] != f'{strip}-{number}.webp':
+                raise ValueError(f"Unexpected picture: {panel['picture']}")
+            art = comic_panel(panel)
+            page = Image.new('RGB', SCREEN, '#172126')
+            page.paste(art, (8, (SCREEN[1] - art.height) // 2))
+            ImageDraw.Draw(page).text((art.width + 20, 8), f'{strip}-{number}', font=font, fill='#FFFAF0')
+            both(page, f'page-{strip}-{number}')
+
+
+def page_pictures():
+    """The pictures of the page at the size the smallest phone shows them."""
+    for old in (OUT / 'contact').glob('page-*.png'):
+        old.unlink()
+    title_page()
+    icon_page()
+    comic_pages()
+
+
 def paginate(cells, font):
     """Sets (picture, left, top, label) in rows with their feet on one line, and yields pages of the
     screen's size. A picture is never shrunk: a row too tall for the screen makes its page taller."""
@@ -168,7 +297,8 @@ def contact_sheets():
     dest = OUT / 'contact'
     dest.mkdir(parents=True, exist_ok=True)
     for old in dest.glob('*.png'):
-        old.unlink()
+        if not old.name.startswith('page-'):
+            old.unlink()
     font = ImageFont.load_default(size=9)
     wanted, drawn = Counter(), {'colour': Counter(), 'grey': Counter()}
     pages = 0
@@ -213,7 +343,7 @@ def contact_sheets():
 
 
 if __name__ == '__main__':
-    views = {'phone': phone, 'food': food, 'served': served, 'sheets': contact_sheets}
+    views = {'phone': phone, 'food': food, 'served': served, 'sheets': contact_sheets, 'page': page_pictures}
     asked = [view for name, view in views.items() if name in sys.argv]
     if asked:
         OUT.mkdir(exist_ok=True)

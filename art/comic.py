@@ -467,7 +467,7 @@ def first_dish_1():
 def first_dish_2():
     room()
     bricks(0.95, 1.9, 0.24, 1.9)
-    face = board(0.0, 1.42, 1.46, 0.34)
+    face = board(0.0, 1.42, 1.68, 0.34)
     put(family_photos, -1.28, BACK, 0.2, 0.75)
     table(0.12)
     open_book(0.12, -0.42, 0.65, 0.66, 0.62)
@@ -523,8 +523,8 @@ def first_week_2():
     room()
     words = []
     for x, name in ((-0.84, 'КОМАНДА'), (0.84, 'РЕЦЕПТ')):
-        face = board(x, 1.34, 1.5, 1.24)
-        words += [(name, x, face, 1.83), ('Герої →', x, face, 1.045), (None, x, face, 0.86)]
+        face = board(x, 1.31, 1.5, 1.18)
+        words += [(name, x, face, 1.785), ('Герої →', x, face, 1.045), (None, x, face, 0.86)]
     words[2], words[5] = ('Персонал', *words[2][1:]), ('Лабораторія', *words[5][1:])
     # Two more pairs of hands on one side, the family's book on the other.
     for x, name, turn, arms in ((-1.1, 'helper', 14, (REST, (2.4, 0.6))), (-0.6, 'waiter', -14, ((0.75, 1.3), REST))):
@@ -571,7 +571,7 @@ def hung_sign(x, y, z, w, h):
 
 def first_week_3():
     street(True)
-    face = hung_sign(0, 0.28, 1.57, 1.64, 0.36)
+    face = hung_sign(0, 0.28, 1.57, 1.9, 0.36)
     tub(-1.48, 0.4, '#E2533B')
     tub(1.48, 0.4, '#F3C04B')
     hand = person_at('lev', -0.68, -0.22, 24, (REST, (0.8, 1.35)), tilt=-0.14, look=10)[1]

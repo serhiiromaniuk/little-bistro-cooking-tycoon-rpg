@@ -72,7 +72,7 @@ SHEETS = {
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.
 PADDING = {'pass': (0, 4, 0, 0),
-           'terrace': (4, 0, 4, 0), 'terrace-closed': (4, 0, 4, 0)}
+           'terrace': (4, 4, 4, 0), 'terrace-closed': (4, 4, 4, 0)}
 
 
 def couple(apart=0.24):

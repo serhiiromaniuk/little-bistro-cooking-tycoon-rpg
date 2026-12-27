@@ -86,7 +86,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials.
   - [x] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice.
   - [x] [worker] Check packed frame bounds, trim and foot points against the actual sheets, including clip IDs and the shared table.
-  - [ ] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
+  - [x] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
   - [ ] [worker] Inspect seeded rooms at the four RL sizes, fix clipped pictures or unreadable states, run art/budget.py and record what can be told apart at 667×320.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
@@ -126,8 +126,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All 17 comic panels are WebPs from `art/comic.py`; pass changed panel names to avoid rendering all 17.
-- `art/preview.py` still omits title, launcher icons and comics; the next slice covers them.
+- `python3 art/preview.py -- page sheets` puts every page in `art/out/contact/` (`page-*` for title, icons, comics). All were looked at in colour and grey.
+- Comic words come from `comics.ts` (read through node); `art/comic.py` prints where they go when a sign moves.
+- Left as is: the soft floor shadows of people and food stop at the frame's bottom edge (alpha up to 47/255); not seen on the contact pages.
 - Earlier browser review at 667×320 found a cut «Плита 2» sign, overlapping guest tags and a story bubble hiding the dirty count; the seeded-room review remains open.
 - The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
 - Schema 80 stays. A missing «Продовжити» can mean an illegal seeded save; a fitting needs D09 and Day 8.
