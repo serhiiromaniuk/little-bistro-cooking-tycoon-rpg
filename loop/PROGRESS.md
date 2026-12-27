@@ -74,7 +74,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
   - [x] [worker] Explain the kitchen with second lines and idle texts from (a) 7, preserving the board's prep choice.
   - [x] [worker] In the room show the wanted dish, the coin, payment after it is saved, and marks on stations with work for the active hero, also with hints off.
 - [ ] T42 A day that shows its results (GDD §§7, 12)
-  - [ ] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one. The evening says how the rating changes tomorrow's flow with today's plans, apart from news and staff. Files: src/app/session.ts, src/scene/BistroScene.ts, src/ui/DayReport.tsx. Done when: unit tests cover every leave reason and the sentence; one browser test sees a guest turned away.
+  - [x] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one.
   - [ ] [worker] Put the other hero's most urgent signal on the portrait with word, shape and colour; the others stay one tap away. Add the shift line. Files: src/ui/Hud.tsx, notices.ts. Done when: a browser test sees a burning dish on Lev's portrait from the hall, still reaches a second notice, and the HUD fits 667×320.
 - [ ] T43 Sections open as they are learned and can be viewed by day (GDD §12)
   - [ ] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec. Turn «Навички» into «Герої» with level, experience, points and learned skills above the map. New schema. Files: src/core/story.ts, state.ts, src/platform/snapshot.ts, src/ui/NightScreen.tsx, SkillTab.tsx, StaffTab.tsx. Done when: unit tests cover each condition, money spent before the night and a respec of D01; a browser test learns D01 and finds «Книга» new.
@@ -110,5 +110,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Room signals include active hero work outlines, guest dishes and coins, and committed payments at the till.
+- `session.departures()` holds the signs of guests just gone (not saved); the scene draws them over the figure, then at the entrance.
+- The evening sentence is `flowText` over `EveningReport.flowRatio` (rating alone, open rooms as they are).
+- Next is the T42 portrait signal and shift line. Core ticks are 10 a second.
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner.

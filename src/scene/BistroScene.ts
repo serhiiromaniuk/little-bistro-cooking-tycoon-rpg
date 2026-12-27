@@ -36,6 +36,16 @@ const containerSpot = { x: 2.3, y: 5.9 };
 const CONTAINER_ROW = 21;
 
 /**
+ * The boxes of the tags. A paid guest's is a green pill and a lost one's a red square-cornered box, so
+ * they differ by shape and by the mark in the text as well as by colour.
+ */
+const tagStyles = {
+  plain: { fill: 0x29343a, line: 0xfbf8ee, lineWidth: 1, radius: 5, color: '#ffdf71' },
+  paid: { fill: 0x24633a, line: 0x8edb83, lineWidth: 2, radius: 10, color: '#fbf8ee' },
+  lost: { fill: 0x9c2a12, line: 0xfbf8ee, lineWidth: 2, radius: 0, color: '#fff9df' },
+} as const;
+
+/**
  * Where the tag of what Lev would do hangs, from the foot of its station: clear of the signs, the
  * progress bar and the work. A stove's takes the place of its stage sign.
  */
@@ -561,19 +571,21 @@ export class BistroScene extends Phaser.Scene {
     const wares = this.session.wares();
     for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }
-  /** A tag in a dark box: its text, then the dish. */
-  private tag(key: string, x: number, y: number, value: string, dishId: string | null) {
+  /** A tag in a box: its text, then the dish. */
+  private tag(key: string, x: number, y: number, value: string, dishId: string | null, kind: keyof typeof tagStyles = 'plain') {
     let tag = this.tags.get(key);
     if (!tag) this.tags.set(key, tag = {
       image: this.add.image(0, 0, atlasKey, 'food-tea').setOrigin(0, 0.5).setDepth(99996),
-      text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#ffdf71', resolution: 2 }).setOrigin(0, 0.5).setDepth(99996),
+      text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5).setDepth(99996),
     });
     const { image, text } = tag;
+    const style = tagStyles[kind];
+    if (text.style.color !== style.color) text.setColor(style.color);
     if (text.text !== value) text.setText(value);
     const words = value ? text.width : 0, picture = dishId ? 24 : 0;
     const width = words + picture + (words && picture ? 2 : 0) + 8;
     const left = x - width / 2;
-    this.markBoxes.fillStyle(0x29343a, 0.96).fillRoundedRect(left, y - 10, width, 20, 5).lineStyle(1, 0xfbf8ee).strokeRoundedRect(left, y - 10, width, 20, 5);
+    this.markBoxes.fillStyle(style.fill, 0.96).fillRoundedRect(left, y - 10, width, 20, style.radius).lineStyle(style.lineWidth, style.line).strokeRoundedRect(left, y - 10, width, 20, style.radius);
     text.setPosition(left + 4, y).setVisible(true);
     image.setVisible(!!dishId);
     if (dishId) image.setFrame(`food-${dishId}`).setPosition(left + width - 28, y);
@@ -586,11 +598,18 @@ export class BistroScene extends Phaser.Scene {
       image.setVisible(false);
       text.setVisible(false);
     }
+    const { over, door } = this.session.departures();
     for (const guest of this.session.guests()) {
       const p = project(guest.foot, view);
+      const gone = over.find(({ guestId }) => guestId === guest.id);
+      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - 86, gone.text, null, gone.paid ? 'paid' : 'lost');
       if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - 86, '', guest.dishId);
       if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - 86, '● ₴', null);
     }
+    const entrance = this.station('entrance');
+    door.forEach(({ paid, text, count }, place) => {
+      this.tag(`door-${place}`, entrance.x, entrance.y - entrance.height - 40 - place * 24, count > 1 ? `${text} ×${count}` : text, null, paid ? 'paid' : 'lost');
+    });
     const payment = this.session.payment();
     if (payment !== null) {
       const desk = this.station('cash-desk');

@@ -9,7 +9,8 @@ import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
-import { fullPatience } from '../core/guests';
+import { fullPatience, type LeaveReason } from '../core/guests';
+import { starsText } from '../content/reviews';
 import { burnerOf, heatingLeftTicks, stoveSign, type StoveSign } from '../core/heat';
 import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
@@ -51,6 +52,18 @@ export const SMILE_TICKS = 20;
 export const SWITCH_PROMPT_TICKS = 80;
 /** How long a scene of the story stays on the screen of a running day. */
 export const SCENE_TICKS = 120;
+/** How long at least it is said why a guest went: a way out of the line is over in a moment. */
+export const DEPARTURE_TICKS = 30;
+
+/** Why a guest went without paying, in the few words a sign has room for. */
+const lossSigns: Record<Exclude<LeaveReason, 'paid'>, string> = {
+  full: 'Черга повна', queue: 'Довга черга', service: 'Ніхто не підійшов', food: 'Страва запізнилась', refused: 'Відмова',
+  stockout: 'Немає продуктів', 'priced-out': 'Задорого', informed: 'Прочитано дошку', closed: 'Зачинено',
+};
+/** A sign of a guest going: stars of a paid visit, or the reason of a lost one. */
+export interface DepartureSign { paid: boolean; text: string }
+/** Who is going over their own head, and at the entrance those with no figure to hang it on. */
+export interface Departures { over: (DepartureSign & { guestId: string })[]; door: (DepartureSign & { count: number })[] }
 
 /** A pan on a stove, as the player is shown it. */
 export interface Stove { slot: StoveSlot; stage: StoveSign; dishId: string }
@@ -401,6 +414,29 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
+  /** The guests who have just gone. Only for show, never saved. */
+  let departed: (DepartureSign & { guestId: string; until: number })[] = [];
+  const stillShown = ({ guestId, until }: { guestId: string; until: number }) => state.tick < until || state.guests.some(({ id }) => id === guestId);
+  /** Called as the guest leaves, while their review and the sign on the door are still as they were. */
+  const depart = (guestId: string, reason: LeaveReason) => {
+    const paid = reason === 'paid';
+    const review = state.reviews.find(item => item.guestId === guestId);
+    // Whoever never came in under «Повна посадка» read that and no board.
+    const turnedBack = reason === 'informed' && state.seatingStopped && !state.guests.some(({ id }) => id === guestId);
+    const text = paid ? `✓ ${review ? starsText(review.score * 100) : 'Оплачено'}` : `✕ ${turnedBack ? 'Повна посадка' : lossSigns[reason]}`;
+    departed = [...departed.filter(stillShown), { guestId, paid, text, until: state.tick + DEPARTURE_TICKS }];
+  };
+  const departures = (): Departures => {
+    const here = new Set(state.guests.map(({ id }) => id));
+    const result: Departures = { over: [], door: [] };
+    for (const { guestId, paid, text } of departed.filter(stillShown)) {
+      if (here.has(guestId)) { result.over.push({ guestId, paid, text }); continue; }
+      const same = result.door.find(sign => sign.text === text);
+      if (same) same.count += 1;
+      else result.door.push({ paid, text, count: 1 });
+    }
+    return result;
+  };
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
   /** The levels reached among these events, or an empty string. */
   const levelNews = (events: readonly { type: string }[]) => (events as readonly DomainEvent[])
@@ -409,6 +445,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
+      if (event.type === 'GUEST_LEFT') depart(event.guestId, event.reason);
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason, event.targetId)!);
       else if (event.type === 'STEP_DROPPED') { if (dropped[event.operationId]) setMessage(`${dropped[event.operationId]}, почни спочатку`); }
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
@@ -423,7 +460,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         setMessage(`${object} викинуто · −${String(event.costMinor / 100).replace('.', ',')} ₴`);
       }
       // Yesterday's news is not this morning's.
-      else if (event.type === 'DAY_STARTED') { message = null; rejection = null; }
+      else if (event.type === 'DAY_STARTED') { message = null; rejection = null; departed = []; }
       else if (event.type === 'WORKER_DONE') { if (event.dishId) setMessage(`${findWorker(event.workerId)!.name}: ${nameOf(event.dishId)} на видачі`); }
       else if (news[event.type]) setMessage(news[event.type]!);
       else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
@@ -669,6 +706,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The order of work as the room shows it, to draw. */
     roomMarks: () => marks ??= marksNow(),
     payment: () => payment && state.tick < payment.until ? payment.amount : null,
+    /** Why guests have just gone, to draw. */
+    departures,
     workTargets: () => {
       const hero = state.characters.find(c => c.id === state.activeCharacterId)!;
       if (hero.id === 'hero-1') {

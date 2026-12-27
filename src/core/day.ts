@@ -1,7 +1,7 @@
 // The end of a day and the start of the next one (TR §3.3 «T16 day»): closing, the deadline, the
 // evening that closes the books, the night, and what is kept of a finished day.
 import { day1Gift, gainXp, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
-import { leave, type GuestEvent, type LeaveReason } from './guests.ts';
+import { leave, ratingFlowRatio, type GuestEvent, type LeaveReason } from './guests.ts';
 import type { HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies, preparedPortions, receiveDeliveries, removeExpired, stockOn } from './stock.ts';
@@ -70,6 +70,8 @@ export interface DayReport extends DayRecord {
 export interface EveningReport extends DayReport {
   /** The rating the day began with, in hundredths. */
   reputationBefore: number;
+  /** What the day's change of rating does to the flow with today's plans; 1 is none (`ratingFlowRatio`). */
+  flowRatio: number;
   groups: ReviewGroup[];
   /** Whether the day was closed early, which is a review of its own beside the groups. */
   closedEarly: boolean;
@@ -136,7 +138,8 @@ export function dayReport(record: DayRecord): DayReport {
 export function eveningReport(state: GameState): EveningReport {
   const before = state.history.at(-1);
   const { purchasesMinor = 0, equipmentMinor = 0, resaleMinor = 0, loanMinor = 0 } = before ?? {};
-  return { ...dayReport(todayRecord(state)), reputationBefore: before?.reputation ?? START_REPUTATION, groups: reviewGroups(state.reviews), closedEarly: state.earlyCloseTicks !== null, critic: criticColumn(state.reviews),
+  const reputationBefore = before?.reputation ?? START_REPUTATION;
+  return { ...dayReport(todayRecord(state)), reputationBefore, flowRatio: ratingFlowRatio(state, reputationBefore), groups: reviewGroups(state.reviews), closedEarly: state.earlyCloseTicks !== null, critic: criticColumn(state.reviews),
     growth: structuredClone(state.growth), lastNight: { purchasesMinor, equipmentMinor, resaleMinor, loanMinor }, debtMinor: state.loan?.owedMinor ?? 0,
     shifts: state.ledger.entries.filter(({ kind }) => kind === 'wages').map(({ entityId, amountMinor }) => ({ workerId: entityId, short: amountMinor < findWorker(entityId)!.wageMinor })),
     mastered: movedUp(state) };

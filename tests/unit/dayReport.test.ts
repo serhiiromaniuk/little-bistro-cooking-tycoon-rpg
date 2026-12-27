@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { DayReport } from '../../src/ui/DayReport';
-import { countEvents, eveningReport, startNextDay } from '../../src/core/day';
+import { countEvents, eveningReport, startNextDay, todayRecord } from '../../src/core/day';
+import { projects } from '../../src/content/projects';
 import { reputationAfter, reviewOf } from '../../src/core/reviews';
 import type { Guest } from '../../src/core/guests';
 import { reviewTexts } from '../../src/content/reviews';
@@ -114,4 +115,29 @@ test('the evening report prints tomorrow’s district forecast', () => {
   expect(html).toContain('Дощ на весь день');
   expect(html).toContain('На площі вирує ярмарок');
   expect(html).toContain('10:00–16:00');
+});
+
+test('says how the change of rating moves tomorrow\'s flow, in words and without numbers', () => {
+  const state = createGameState(1);
+  const line = () => render(state).match(/<p>([^<]*Новини й персонал[^<]*)<\/p>/)![1];
+  const apart = ' Новини й персонал рахуються окремо.';
+  const cases: [number, string][] = [
+    [6500, 'Зміна рейтингу майже не позначиться на гостях: за нинішніх планів завтра їх буде стільки ж.'],
+    [6700, 'Через зміну рейтингу завтра за нинішніх планів гостей буде трохи більше.'],
+    [7500, 'Через зміну рейтингу завтра за нинішніх планів гостей буде помітно більше.'],
+    [6300, 'Через зміну рейтингу завтра за нинішніх планів гостей буде трохи менше.'],
+    [5000, 'Через зміну рейтингу завтра за нинішніх планів гостей буде помітно менше.'],
+  ];
+  for (const [reputation, text] of cases) {
+    state.reputation = reputation;
+    expect(line()).toBe(text + apart);
+  }
+  // The staff are apart from it; the rooms are part of today's plans and count as the rating lets them.
+  state.reputation = 6500;
+  const plain = eveningReport(state).flowRatio;
+  state.history.push({ ...todayRecord(state), reputation: 5000 });
+  const bare = eveningReport(state).flowRatio;
+  state.built.push(projects.find(({ demandPercent }) => demandPercent > 100)!.id);
+  expect(plain).toBe(1);
+  expect(eveningReport(state).flowRatio).toBeGreaterThan(bare);
 });

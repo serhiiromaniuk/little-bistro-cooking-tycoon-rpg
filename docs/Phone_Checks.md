@@ -154,3 +154,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T41 kitchen signs: check on both phones that the second lines, the fanned-out back-row signs with their lines, and the words on an idle tap are readable; only 667×320 and 844×390 browser screenshots were inspected.
 
 - T41 room signals: real-phone visibility and patience-bar clearance remain unchecked; renderer choice remains provisional.
+
+- T42 departure signs: check on both phones that the stars and reasons over leaving guests and at the entrance are readable and tell paid from lost in 3 s; only an 844×390 browser screenshot was inspected.
