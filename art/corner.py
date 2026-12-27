@@ -493,7 +493,7 @@ def pastel():
         link(contact.outputs[2], base)
 
 
-def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560)):
+def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560), aim=(3, 3, 1.45), shift=(0, 0), samples=48):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
     camera.type, camera.sensor_fit, camera.ortho_scale = 'ORTHO', 'HORIZONTAL', span
@@ -501,7 +501,9 @@ def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560)):
     scene.collection.objects.link(eye)
     eye.rotation_euler = (math.radians(60), 0, math.radians(45))
     back = Vector((math.cos(math.radians(30)) / math.sqrt(2), -math.cos(math.radians(30)) / math.sqrt(2), 0.5))
-    eye.location = Vector((3, 3, 1.45)) + back * 20
+    eye.location = Vector(aim) + back * 40
+    camera.shift_x, camera.shift_y = shift
+    camera.clip_end = 200
     scene.camera = eye
     sun = bpy.data.lights.new('sun', 'SUN')
     sun.energy, sun.color, sun.angle = 2.6, (1, 0.95, 0.86), math.radians(24)
@@ -518,7 +520,7 @@ def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560)):
     scene.view_settings.look = 'None'
     scene.view_settings.exposure = 0.55
     scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 48
+    scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     cycles = bpy.context.preferences.addons['cycles'].preferences
     try:

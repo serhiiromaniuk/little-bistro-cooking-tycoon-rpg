@@ -264,7 +264,7 @@ export class BistroScene extends Phaser.Scene {
     if (paint !== this.paintKey) {
       this.paintKey = paint;
       const texture = this.textures.get(atlasKey) as Phaser.Textures.CanvasTexture;
-      paintRooms(texture, ...shadesOf(colours));
+      paintRooms(this, texture, ...shadesOf(colours));
       texture.refresh();
     }
     if (this.nameSign.text !== name) this.nameSign.setText(name);
@@ -327,7 +327,8 @@ export class BistroScene extends Phaser.Scene {
       const p = project(guest.foot, view);
       let sprite = this.guests.get(guest.id);
       if (!sprite) {
-        sprite = { id: guest.id, image: this.add.image(p.x, p.y, atlasKey, guest.type).setOrigin(0.5, 1), bubble: this.add.image(p.x, p.y - 66, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
+        const { key, scale } = look(this, guest.type);
+        sprite = { id: guest.id, image: this.add.image(p.x, p.y, key, guest.type).setOrigin(0.5, 1).setScale(scale), bubble: this.add.image(p.x, p.y - 66, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
         this.guests.set(guest.id, sprite);
       }
       const previous = this.feet.get(guest.id);
@@ -359,7 +360,8 @@ export class BistroScene extends Phaser.Scene {
       if (!sprite) {
         const label = this.add.text(p.x, p.y - 56, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
           .setOrigin(0.5, 1).setDepth(99996);
-        sprite = { id, image: this.add.image(p.x, p.y, atlasKey, findWorker(id)!.frame).setOrigin(0.5, 1), label };
+        const { frame } = findWorker(id)!, { key, scale } = look(this, frame);
+        sprite = { id, image: this.add.image(p.x, p.y, key, frame).setOrigin(0.5, 1).setScale(scale), label };
         this.staff.set(id, sprite);
       }
       const previous = this.feet.get(id);

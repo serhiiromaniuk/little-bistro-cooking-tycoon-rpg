@@ -1,24 +1,31 @@
-// The trial sprites of docs/art/Style_Guide.md, rendered by `art/render.py`. Everything else is still graybox.
+// The art of docs/art/Style_Guide.md, rendered by `art/game.py`. What has no file here stays graybox.
 import type Phaser from 'phaser';
-import lev1 from './art/lev@1x.png';
-import lev2 from './art/lev@2x.png';
-import stove1 from './art/stove@1x.png';
-import stove2 from './art/stove@2x.png';
-import table1 from './art/table-1@1x.png';
-import table2 from './art/table-1@2x.png';
 
-const files: Record<string, readonly [string, string]> = { lev: [lev1, lev2], stove: [stove1, stove2], 'table-1': [table1, table2] };
+const urls = import.meta.glob<string>('./art/*.{png,webp}', { eager: true, query: '?url', import: 'default' });
+const files = new Map<string, Partial<Record<1 | 2, string>>>();
+for (const [path, url] of Object.entries(urls)) {
+  const [, id, scale] = /([^/]+)@([12])x\.\w+$/.exec(path)!;
+  files.set(id!, { ...files.get(id!), [Number(scale)]: url });
+}
 
-export const artKey = (id: string) => `art-${id}`;
+/** Every table is the same piece of furniture. */
+const artId = (id: string) => id.startsWith('table-') ? 'table-1' : id;
+
+export const artIds = () => [...files.keys()];
+export const artKey = (id: string) => `art-${artId(id)}`;
 
 /** A canvas of 1920 and wider is the 2x trial (`?art=2x`). */
 export const artScale = (scene: Phaser.Scene): 1 | 2 => scene.scale.width >= 1920 ? 2 : 1;
 
 export function loadArt(scene: Phaser.Scene) {
   const scale = artScale(scene);
-  for (const [id, urls] of Object.entries(files)) scene.load.image(artKey(id), urls[scale - 1]!);
+  // The rooms have no 2x file.
+  for (const [id, url] of files) scene.load.image(artKey(id), url[scale] ?? url[1]!);
 }
 
 /** The loaded picture of a frame; none when it has no art or the file failed to load. */
 export const artImage = (scene: Phaser.Scene, id: string) =>
-  id in files && scene.textures.exists(artKey(id)) ? scene.textures.get(artKey(id)).getSourceImage() as HTMLImageElement : null;
+  files.has(artId(id)) && scene.textures.exists(artKey(id)) ? scene.textures.get(artKey(id)).getSourceImage() as HTMLImageElement : null;
+
+/** Whether the trial has a picture of its own, twice the size, for this frame. */
+export const hasLargeArt = (scene: Phaser.Scene, id: string) => artScale(scene) === 2 && !!files.get(artId(id))?.[2] && !!artImage(scene, id);

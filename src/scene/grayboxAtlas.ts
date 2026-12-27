@@ -3,7 +3,7 @@ import { startLayout } from '../content/layout';
 import { wholeRoom } from '../core/room';
 import { project } from './iso';
 import { drawCharacters } from './characterArt';
-import { artImage, artKey, artScale } from './art';
+import { artIds, artImage, artKey, hasLargeArt } from './art';
 
 export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
 export const atlasKey = 'graybox';
@@ -32,15 +32,14 @@ function paintSign(ctx: CanvasRenderingContext2D, name: string, x: number, y: nu
  * twice the size, drawn at half.
  */
 export function look(scene: Phaser.Scene, id: string) {
-  return artScale(scene) === 2 && artImage(scene, id) ? { key: `${artKey(id)}-2x`, scale: 0.5 } : { key: atlasKey, scale: 1 };
+  return hasLargeArt(scene, id) ? { key: `art-${id}-2x`, scale: 0.5 } : { key: atlasKey, scale: 1 };
 }
 
 /** Builds those textures; a station gets its sign again. */
 function paintLargeArt(scene: Phaser.Scene) {
-  if (artScale(scene) !== 2) return;
-  for (const id of ['lev', ...wholeRoom.entries.map(entry => entry.id)]) {
+  for (const id of new Set([...artIds(), ...wholeRoom.entries.map(entry => entry.id)])) {
     const image = artImage(scene, id);
-    if (!image || scene.textures.exists(look(scene, id).key)) continue;
+    if (!image || !hasLargeArt(scene, id) || scene.textures.exists(look(scene, id).key)) continue;
     const texture = scene.textures.createCanvas(look(scene, id).key, image.width, image.height)!;
     texture.context.drawImage(image, 0, 0);
     const entry = wholeRoom.entries.find(item => item.id === id);
@@ -64,7 +63,7 @@ const fillPolygon = (ctx: CanvasRenderingContext2D, points: { x: number; y: numb
 };
 
 /** Draws both rooms, the hall's floor and the walls in the chosen colours; again when they change. */
-export function paintRooms(texture: Phaser.Textures.CanvasTexture, floor: Shades, wall: Shades) {
+export function paintRooms(scene: Phaser.Scene, texture: Phaser.Textures.CanvasTexture, floor: Shades, wall: Shades) {
   const ctx = texture.context;
   const point = (x: number, y: number) => project({ x, y }, view);
   const polygon = (points: { x: number; y: number }[], color: string) => fillPolygon(ctx, points, color);
@@ -72,6 +71,27 @@ export function paintRooms(texture: Phaser.Textures.CanvasTexture, floor: Shades
     ctx.save();
     ctx.lineWidth = 1;
     ctx.translate(0, offset);
+    const art = artImage(scene, name);
+    if (art) {
+      ctx.clearRect(0, 0, 960, 540);
+      ctx.drawImage(art, 0, 0, 960, 540);
+      // The render leaves the walls and the hall's floor pale: the chosen colours are multiplied in.
+      ctx.globalCompositeOperation = 'multiply';
+      const tint = (points: { x: number; y: number }[], color: string) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.fill();
+      };
+      const a = point(0, 0), b = point(w, 0), c = point(0, startLayout.size.h);
+      tint([{ x: a.x, y: a.y - 61 }, { x: b.x, y: b.y - 61 }, b, a], wall[0]);
+      tint([{ x: a.x, y: a.y - 61 }, { x: c.x, y: c.y - 61 }, c, a], wall[1]);
+      tint([point(6, 0), point(w, 0), point(w, h), point(6, h)], floor[1]);
+      ctx.restore();
+      ctx.clearRect(959, offset, 1, 540);
+      texture.add(name, 0, 0, offset, 960, 540);
+      return;
+    }
     ctx.fillStyle = '#e8e3d3';
     ctx.fillRect(0, 0, 960, 540);
     const a = point(0, 0), b = point(w, 0), c = point(0, h);
@@ -143,7 +163,7 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
   const texture = scene.textures.createCanvas(atlasKey, 2048, 1200)!;
   const ctx = texture.context;
   const polygon = (points: { x: number; y: number }[], color: string) => fillPolygon(ctx, points, color);
-  paintRooms(texture, floor, wall);
+  paintRooms(scene, texture, floor, wall);
   wholeRoom.entries.forEach((entry, i) => {
     // Beside the room picture; what does not fit across starts a row under the small frames.
     const x = 960 + (i % ENTRIES_ACROSS) * 96, y = Math.floor(i / ENTRIES_ACROSS) * 300;
@@ -215,12 +235,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   drawCharacters(texture);
-  const lev = artImage(scene, 'lev'), levFrame = texture.get('lev');
-  if (lev) {
-    ctx.clearRect(levFrame.cutX, levFrame.cutY, levFrame.width, levFrame.height);
-    ctx.drawImage(lev, levFrame.cutX, levFrame.cutY, levFrame.width, levFrame.height);
-  }
-  paintLargeArt(scene);
   paintTerrace(texture, 960, 760, false, 'terrace');
   paintTerrace(texture, 1260, 760, true, 'terrace-closed');
   const top = 100;
@@ -472,5 +486,14 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
     circle(x + 7, stand + y + 9, 3, '#8a6a52'); box(x + 4, stand + y + 12, 7, 5, '#8a6a52');
   }
   texture.add('family-photos', 0, 1294, stand, 40, 46);
+  const stations = new Set(wholeRoom.entries.map(entry => entry.id));
+  for (const id of artIds()) {
+    if (stations.has(id) || id.startsWith('room') || !texture.has(id)) continue;
+    const image = artImage(scene, id), frame = texture.get(id);
+    if (!image) continue;
+    ctx.clearRect(frame.cutX, frame.cutY, frame.width, frame.height);
+    ctx.drawImage(image, frame.cutX, frame.cutY, frame.width, frame.height);
+  }
+  paintLargeArt(scene);
   texture.refresh();
 }
