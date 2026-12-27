@@ -53,6 +53,11 @@ describe('rendered art', () => {
     }
   });
 
+  it('has rendered art for the purchased knife', () => {
+    expect(artPlace('pro-knife')?.sheet).toBe('decor');
+    expect(Object.keys(sheets.get('decor')!.frames)).toEqual(['pro-knife']);
+  });
+
   it('keeps every sheet but the rooms within 2048 px', () => {
     for (const [sheet, { frames }] of sheets) for (const { frame: { x, y, w, h } } of Object.values(frames)) {
       expect(y + h, sheet).toBeLessThanOrEqual(2048);

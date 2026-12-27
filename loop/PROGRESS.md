@@ -79,7 +79,9 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 12 turns including food and two for comics
   - [x] [hard] Draw ware and make counts visible on the furniture.
-  - [ ] [worker] Replace all bought decor and equipment drawings in grayboxAtlas.ts and BistroScene.ts with a decor sheet in art/game.py. Use decorSpots, keep the knife clear of food, and give the dishwasher, fittings and purchases visible homes wherever they appear. Keep the wall repaint and the window, lamps and people readable with everything owned. Done when art.test.ts checks the content IDs and decor.spec.ts shows the furnished hall after reload and sale, with no floating pieces.
+  - [x] [worker] Render the purchased knife in a decor sheet and place it clear of food.
+  - [ ] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots. Keep the wall repaint, window, lamps and people readable with everything owned; art.test.ts must check content IDs and decor.spec.ts must show the furnished hall after reload and sale, with no floating pieces.
+  - [ ] [worker] Give the dishwasher, fittings and remaining purchases rendered art and visible homes wherever they appear.
   - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
   - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
   - [ ] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size. Preserve the phone and food views. Read packed JSON and WebPs directly, restore trim offsets and feet, and paginate without shrinking. Done when a run on the committed sheets accounts for every frame once per colour mode, including the mirrored carry poses, and the 667×320 food view shows served and partial dishes on the two floor colours. Keep output in art/out/.
@@ -124,11 +126,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T46 ware is done: art/ware.py has a stack for each count, and stackFrame and setWare in art.ts place it. wareSpots in BistroScene.ts holds the spots and the count signs, which hang on the counter and the sink inside their tap areas.
-- Never model a plate or cup into furniture: every one the player sees is counted. The counter's clean ware is at the near end, the work on the cloth at x + 24.
-- Mira starts at (8, 4), which is also table 2's anchor, so a tap on table 2 at the start makes no walk. Tests that need a walk send her to table 1.
-- The dish set aside is still only a tag, now below the clean count. The containers slice draws it.
-- grayboxAtlas.ts keeps the bubbles, the decor and the knife. window.__bistro.ware() gives the ware on the screen and the counts.
-- Use art/pack.py --check and art/budget.py after the build. The projection already includes ware, and has 2.53 MB of texture headroom. Keep DOM art out of loadArt.
+- The decor sheet currently contains the purchased knife; the rest of the purchased decor and equipment remain in the next slices.
+- Knife is on the near front of the cutting-board cabinet, separate from working food. The sheet uses the same foot placement as ware.
+- Never model plates or cups into furniture: every visible piece of ware is counted.
 - The hall repaint uses a half-size mask and TINTED in art/rooms.py. Keep tall pieces clear of walking cells.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

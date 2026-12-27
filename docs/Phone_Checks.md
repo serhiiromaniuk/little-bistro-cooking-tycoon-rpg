@@ -172,3 +172,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 ware: read the plate and cup counts and tell clean from dirty stacks on the small phone. Browser checks only.
 - T46 food: tell the 16 dishes apart on the pass, in hands and on a table on the small phone. Browser checks only.
 - T45 motion: check Lev’s steps and the dish in either hand, the seated student and the 2.5× room on both phones. Browser checks only.
+
+- Purchased knife art: real-phone visual check pending; renderer choice remains provisional.

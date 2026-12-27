@@ -78,6 +78,12 @@ export function setWare(image: Phaser.GameObjects.Image, frame: string) {
   return image.setTexture(sheetKey('ware'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
 }
 
+/** A purchased object placed at the origin stored in its decor frame. */
+export function setDecor(image: Phaser.GameObjects.Image, frame: string) {
+  const { foot, sourceSize } = artPlace(frame)!.frame;
+  return image.setTexture(sheetKey('decor'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
+}
+
 /** A picture whose foot stands at this point of the world. */
 export function addArt(scene: Phaser.Scene, x: number, y: number, id: string) {
   const { sheet, frame: { foot, sourceSize } } = artPlace(id)!;

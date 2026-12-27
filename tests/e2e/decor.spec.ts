@@ -19,6 +19,7 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
     phase: 'night', cashMinor: 500_000, skills: ['F05', 'D01', 'D02', 'D03'],
     story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false },
   });
+  state.items.push('pro-knife');
   state.ledger.openingMinor = state.cashMinor;
   await seedSave(page, state);
   await page.reload();
@@ -69,6 +70,7 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
     floor: 'walnut', wall: 'rose',
     pieces: ['plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos'],
   });
+  await expect.poll(() => page.evaluate(() => window.__bistro?.decorProp?.('pro-knife')?.sheet)).toBe('decor');
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('decor-hall.png') });
 });

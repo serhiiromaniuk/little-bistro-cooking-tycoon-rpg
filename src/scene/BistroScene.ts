@@ -16,7 +16,7 @@ import { cameraTransition, frameCamera, hitBox, viewClear, type CameraTransform,
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas } from './grayboxAtlas';
-import { addArt, artLoaded, artPlace, foodFrame, setFood, setWare, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
+import { addArt, artLoaded, artPlace, foodFrame, setFood, setWare, setDecor, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -336,6 +336,10 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
       window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text : null;
       window.__bistro.nameSign = () => this.nameSign.text;
+      window.__bistro.decorProp = id => {
+        const prop = this.props.get(id);
+        return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', x: prop.x, y: prop.y } : null;
+      };
       window.__bistro.hallDecor = () => {
         const [, floor, wall] = this.paintKey.split(',') as [string, string, string];
         return { floor, wall, pieces: Object.keys(decorSpots).filter(id => this.props.has(id)) };
@@ -350,7 +354,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.game.events.emit(SCENE_READY);
@@ -712,7 +716,7 @@ export class BistroScene extends Phaser.Scene {
     }
     if (owned.includes('pro-knife')) {
       const board = this.station('cutting-board');
-      wanted.set('pro-knife', { x: board.x - 10, y: board.y - 38, frame: 'pro-knife', depth: board.depth + 0.6 });
+      wanted.set('pro-knife', { x: board.x - 10, y: board.y - 27, frame: 'pro-knife', depth: board.depth + 0.6 });
     }
     for (const [key, prop] of this.props) {
       if (wanted.has(key)) continue;
@@ -724,6 +728,7 @@ export class BistroScene extends Phaser.Scene {
       if (!prop) this.props.set(key, prop = this.add.image(x, y, atlasKey));
       if (size) setFood(prop, frame, size);
       else if (artPlace(frame)?.sheet === 'ware') setWare(prop, frame);
+      else if (artPlace(frame)?.sheet === 'decor') setDecor(prop, frame);
       else prop.setTexture(atlasKey, frame).setScale(1);
       prop.setPosition(x, y).setDepth(depth);
     }

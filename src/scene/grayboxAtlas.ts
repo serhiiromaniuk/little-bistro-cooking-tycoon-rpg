@@ -61,9 +61,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   ctx.strokeStyle = '#d5dcda'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(1074, shelf + 18); ctx.lineTo(1063, shelf + 25); ctx.stroke();
   add('record-player', 1040, shelf, 40, 48);
-  polygon([{ x: 1090, y: shelf + 9 }, { x: 1108, y: shelf + 3 }, { x: 1110, y: shelf + 10 }], '#f4f6f4');
-  box(1108, shelf + 5, 12, 5, '#23272e');
-  add('pro-knife', 1088, shelf, 34, 14);
   // The other decorations. A wall piece slants with the wall.
   const stand = 180;
   // A fig tree in a wide tub.
