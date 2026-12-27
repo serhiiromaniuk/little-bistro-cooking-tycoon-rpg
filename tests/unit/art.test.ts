@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
@@ -13,7 +14,8 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, foodFrame, loadArt, PeopleArt, SIGN_EDGE, sheets, stackFrame, standing } from '../../src/scene/art';
+import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 
@@ -40,6 +42,87 @@ describe('guest looks', () => {
       expect(lookOf(type, 'g12-9')).toBe(type);
       expect(firstLook(type)).toBe(type);
     }
+  });
+});
+
+describe('pictures by need', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('needs only the heroes, objects, standing figures and current room for the first frame', () => {
+    const keys = new Set<string>();
+    const add = (key: string) => keys.add(key);
+    const scene = { load: { atlas: add, image: add }, textures: { exists: (key: string) => keys.has(key) } } as unknown as Phaser.Scene;
+    loadArt(scene, startLayout);
+    expect([...keys]).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask'].map(name => 'art-' + name));
+    expect(artLoaded(scene, startLayout)).toBe(true);
+    keys.delete('art-standing');
+    expect(artLoaded(scene, startLayout)).toBe(false);
+  });
+
+  it('has both directions for each guest type and worker, shared between looks', () => {
+    const frames = [...guestTypes.map(g => g.id), ...staff.map(w => w.frame)]
+      .flatMap(type => [standing(type), standing(type, true)]);
+    expect(Object.keys(sheets.get('standing')!.frames).sort()).toEqual(frames.sort());
+    for (const look of guests) {
+      expect(standing(look)).toBe(standing(look.replace(/-[1-4]$/, '')));
+      expect(artPlace(standing(look, true))!.frame.foot).toEqual(artPlace(look)!.frame.foot);
+    }
+  });
+
+  function loader() {
+    const requests: Image[] = [];
+    class Image {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) { this.url = url; requests.push(this); }
+      url = '';
+      removeAttribute() {}
+    }
+    vi.stubGlobal('Image', Image);
+    const held = new Set<string>();
+    const textures = { addAtlas: (key: string) => held.add(key), remove: (key: string) => held.delete(key) };
+    const art = new PeopleArt(textures as unknown as Phaser.Textures.TextureManager);
+    const order = () => requests.map(image => image.url.split('/').pop()!.split('.')[0]);
+    return { art, held, requests, order };
+  }
+
+  it('starts staff, then present and expected guests, two at a time, without retrying a failed sheet', () => {
+    const { art, requests, order } = loader();
+    const sync = () => art.sync(['cook', 'waiter'], ['student-3', 'student-3'], ['grandma-1', 'student-3', 'office-2']);
+    sync();
+    sync();
+    expect(order()).toEqual(['cook', 'waiter']);
+    expect(art.picture('cook')).toBe('standing-cook-front');
+    requests[1]!.onload!();
+    expect(order()).toEqual(['cook', 'waiter', 'student-3']);
+    requests[0]!.onload!();
+    requests[2]!.onerror!();
+    sync();
+    expect(order()).toEqual(['cook', 'waiter', 'student-3', 'grandma-1', 'office-2']);
+    expect(art.picture('student-3')).toBe('standing-student-front');
+    expect(art.picture('cook')).toBe('cook');
+    art.destroy();
+    expect(requests[3]!.onload).toBeNull();
+  });
+
+  it('reserves eight places, protects shared looks and replaces only a departed look', () => {
+    const { art, held, requests, order } = loader();
+    const here = [...looks.slice(0, 8), looks[0]!];
+    art.sync(['helper'], here, looks.slice(8));
+    for (const image of requests) image.onload!();
+    expect(order()).toEqual(['helper', ...looks.slice(0, 8)]);
+    expect(art.picture('office-1')).toBe('standing-office-front');
+    art.sync(['helper'], here.slice(1), ['office-1']);
+    expect(requests).toHaveLength(9);
+    art.sync(['helper'], here.slice(2), ['office-1']);
+    expect(held.has('art-student-1')).toBe(true);
+    expect(held.has('art-student-2')).toBe(false);
+    expect(held.size).toBe(8);
+    requests[9]!.onload!();
+    expect(held.size).toBe(9);
+    expect(art.picture('office-1')).toBe('office-1');
+    art.destroy();
+    expect(held.size).toBe(0);
   });
 });
 

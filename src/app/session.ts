@@ -914,6 +914,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');
       return { id, dirty, eating: state.orders.find((order) => order.guestId === guest?.id)?.dishId ?? null };
     }),
+    /** The pictures to prepare for the rest of the shift, in arrival order. */
+    arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
       { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, patience: Math.min(1, patience / fullPatience(type, state.day)),

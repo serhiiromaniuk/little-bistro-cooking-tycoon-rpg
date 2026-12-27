@@ -102,7 +102,7 @@ def atlas(source, sheet, specs):
     # The full logical frame still defines the origin, including on trimmed animation frames.
     images = {}
     frames = {}
-    animated = sheet in PEOPLE and len(specs) > 1
+    animated = (sheet in PEOPLE or sheet == 'standing') and len(specs) > 1
     for name in SHEETS[sheet]:
         spec = specs[name]
         image = sprite(source, name, spec, animated)
@@ -117,7 +117,7 @@ def atlas(source, sheet, specs):
                                     sourceSize=dict(w=width, h=height),
                                     spriteSourceSize=rect(left, top, right - left, bottom - top),
                                     foot=spec['foot'])
-        if sheet in PEOPLE:
+        if sheet in PEOPLE or sheet == 'standing':
             frame.update(chin=spec['chin'], crown=spec['crown'])
             if 'hand' in spec:
                 frame['hand'] = spec['hand']
@@ -309,7 +309,7 @@ def check_sheets():
             assert 0 <= fx <= source['w'] and 0 <= fy, name
             # Wall pictures hang above their floor anchor, outside the rendered frame.
             assert fy <= source['h'] or name in ('painting', 'family-photos'), name
-            if sheet in PEOPLE:
+            if sheet in PEOPLE or sheet == 'standing':
                 assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= frame['sourceSize']['h'], name
                 if any(f'-{clip}-' in name for clip in HANDED):
                     hx, hy = frame['hand']

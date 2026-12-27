@@ -13,6 +13,7 @@ STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
 # The four looks of every ordinary guest type, then the named people, who have one each.
 LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
 PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
+STANDING = {name.removesuffix('-1'): name for name in PEOPLE if name not in ('lev', 'mira') and (name not in LOOKS or name.endswith('-1'))}
 # Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
 ONE_SIDED = ('sit', 'chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
 # Food can lie in the hands of these, so each frame stores the point.
@@ -69,6 +70,7 @@ SHEETS = {
                 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dish-return'),
+    'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back')),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
     # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.
     'portraits': tuple(f'portrait-{name}' for name in PEOPLE),
@@ -118,6 +120,16 @@ def figure(name, frame=None):
         pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip])
     pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3
+    return pivot
+
+
+def standing(frame):
+    _, kind, direction = frame.split('-')
+    pivot = figure(STANDING[kind])
+    # The pair shares a pivot. Turn both people in place to keep them side by side.
+    if direction == 'back':
+        for person in pivot.children if kind == 'couple' else (pivot,):
+            person.rotation_euler.z = math.radians(174)
     return pivot
 
 
@@ -329,8 +341,9 @@ def main():
                 frames[name] = render_portrait(name)
             elif sheet == 'icons':
                 frames[name] = render_icon(name)
-            elif sheet in PEOPLE:
-                frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
+            elif sheet in PEOPLE or sheet == 'standing':
+                model = (lambda: standing(name)) if sheet == 'standing' else (lambda: figure(sheet, name))
+                frames[name] = render(name, model, (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:
                 frames[name] = render(name, *ROOMS[name])
     manifest.write_text(json.dumps(run))

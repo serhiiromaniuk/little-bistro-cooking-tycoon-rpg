@@ -1,6 +1,6 @@
 // RL (b): a guest's look follows from the type and ID, so a reload changes nobody.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, test } from './fixtures';
+import { cameraSettled, expect, playMorning, savedSlots, seedSave, test } from './fixtures';
 import { guestTypes, type GuestTypeId } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
 import { strips } from '../../src/content/comics';
@@ -11,11 +11,14 @@ import { fullPatience, type Arrival } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState } from '../../src/core/state';
 import { openRooms } from '../../src/core/works';
+import { hireWorker } from '../../src/core/staff';
 import { awaitEggs } from '../unit/waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const TYPES: readonly GuestTypeId[] = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer',
   'student', 'student', 'grandma', 'office', 'regular'];
+
+const seenStory = () => ({ learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false });
 
 const arrival = (state: GameState, number: number, type: GuestTypeId, tick: number): Arrival =>
   ({ id: `g${state.day}-${number}`, tick, type, budgetMinor: guestTypes.find(guest => guest.id === type)!.budgetMax, returnsDishes: true, patience: fullPatience(type, state.day) });
@@ -24,7 +27,7 @@ const arrival = (state: GameState, number: number, type: GuestTypeId, tick: numb
 function fullHall(): GameState {
   const pause = createPauseController();
   const state = createGameState(1);
-  Object.assign(state, { day: 8, story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
+  Object.assign(state, { day: 8, story: seenStory() });
   state.works = { projectId: 'larger-hall', daysLeft: 0 };
   openRooms(state);
   state.batches = state.batches.map(batch => ({ ...batch, expiresDay: batch.expiresDay === null ? null : state.day + 2 }));
@@ -49,11 +52,112 @@ async function resume(page: Page) {
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
-test('a full larger hall keeps every look through a reload, also after a guest left without a review', async ({ page }, info) => {
+test('a first visit asks only for the starting room, heroes, objects and standing figures', async ({ page }) => {
+  const sheets: string[] = [];
+  page.on('request', request => {
+    const name = new URL(request.url()).pathname.match(/\/([^/]+)-[\w-]{8}\.webp$/)?.[1];
+    if (name) sheets.push(name);
+  });
+  await page.goto('/?renderer=canvas');
+  await playMorning(page);
+  await cameraSettled(page);
+  const sceneSheets = sheets.filter(name => !['title', 'portraits', 'icons', 'intro-1'].includes(name));
+  expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask'].sort());
+});
+
+async function restoreGuest(page: Page, patience = 2700) {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', activeCharacterId: 'hero-2', story: seenStory() });
+  state.guests[0]!.patience = patience;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+  return () => page.evaluate(() => window.__bistro!.spriteClip!('g1-1'));
+}
+
+test('a shift prepares its worker and planned looks while the restored room stands still', async ({ page }) => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night', skills: ['D03', 'D11'], view: 'overview', story: seenStory() });
+  hireWorker(state, 'helper-1');
+  state.phase = 'morning';
+  expect(dispatch(state, createPauseController(), { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: true });
+  const planned = [...new Set(state.arrivals.map(({ type, id }) => lookOf(type, id)))];
+  const requests: string[] = [];
+  page.on('request', request => {
+    const person = new URL(request.url()).pathname.match(/\/(helper|student-[1-4]|grandma-[1-4])-[\w-]{8}\.webp$/)?.[1];
+    if (person) requests.push(person);
+  });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+  const worker = () => page.evaluate(() => window.__bistro!.spriteClip!('helper-1'));
+  expect(await worker()).toBe('standing-helper-front');
+  await expect.poll(() => requests).toEqual(['helper', ...planned]);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(worker).toMatch(/^helper(-idle-front-02)?$/);
+});
+
+test('a failed look leaves a playable room and a standing guest', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/student-1-*.webp', route => {
+    attempts++;
+    return route.fulfill({ status: 200, contentType: 'image/webp', body: 'broken' });
+  });
+  const clip = await restoreGuest(page);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(2);
+  expect(await clip()).toBe('standing-student-front');
+  expect(attempts).toBe(1);
+});
+
+for (const leaves of [false, true]) {
+  test(leaves ? 'a late picture cannot bring a departed guest back' : 'a paused restore draws before the look arrives and uses it on resume', async ({ page }, info) => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/student-1-*.webp', async route => {
+      await gate;
+      await route.continue();
+    });
+    const requested = page.waitForRequest('**/student-1-*.webp');
+    const clip = await restoreGuest(page, leaves ? 1 : 2700);
+    await requested;
+    expect(await clip()).toBe('standing-student-front');
+    const textures = () => page.evaluate(() => window.__bistro!.perf!().textures);
+    const before = await textures();
+    if (!leaves) {
+      await page.screenshot({ path: info.outputPath('paused-standing.png') });
+      release();
+      await expect.poll(textures).toBe(before + 1);
+      expect(await page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBe(1);
+    }
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    if (leaves) {
+      await expect.poll(clip).toBeNull();
+      const loaded = page.waitForResponse('**/student-1-*.webp');
+      release();
+      await loaded;
+      const tick = await page.evaluate(() => window.__bistro!.session!().tick);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(tick + 2);
+      expect(await textures()).toBe(before);
+      expect(await clip()).toBeNull();
+    } else {
+      await expect.poll(clip).toMatch(/^student-1-sit-front-0[12]$/);
+    }
+  });
+}
+
+test('a full larger hall keeps its eight looks and standing figures through a reload, also after a guest left without a review', async ({ page }, info) => {
   const state = fullHall();
   expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
   const ids = state.guests.map(guest => guest.id);
-  const expected = Object.fromEntries(state.guests.map(guest => [guest.id, lookOf(guest.type, guest.id)]));
+  const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
+  const first = new Set(chosen.slice(0, 8));
+  expect(first.size).toBe(8);
+  const expected = Object.fromEntries(ids.map((id, i) => [id, first.has(chosen[i]!) ? chosen[i] : `standing-${state.guests[i]!.type}-front`]));
   const saved = async () => (await savedSlots(page)).primary!.state;
 
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -61,8 +165,7 @@ test('a full larger hall keeps every look through a reload, also after a guest l
   await seedSave(page, state);
   await page.reload();
   await resume(page);
-  const before = await looks(page, ids);
-  expect(before).toEqual(expected);
+  await expect.poll(() => looks(page, ids)).toEqual(expected);
 
   // The door is full, so the next guest turns back with nothing to judge.
   await page.evaluate(tick => window.__bistro!.advanceFrames!(tick - window.__bistro!.session!().tick), state.arrivals[0]!.tick);
@@ -76,7 +179,7 @@ test('a full larger hall keeps every look through a reload, also after a guest l
 
   await page.reload();
   await resume(page);
-  expect(await looks(page, ids)).toEqual(before);
+  await expect.poll(() => looks(page, ids)).toEqual(expected);
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();
   await cameraSettled(page);

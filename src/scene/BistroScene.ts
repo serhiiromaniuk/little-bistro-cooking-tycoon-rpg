@@ -4,7 +4,7 @@ import { allDishes } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { heroRoles } from '../content/heroes';
-import { firstLook, lookOf } from '../content/looks';
+import { lookOf } from '../content/looks';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { decorSpots, floorColours, wallColours } from '../content/decor';
@@ -19,7 +19,7 @@ import type { WareKind } from '../content/dishes';
 import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -199,6 +199,7 @@ export class BistroScene extends Phaser.Scene {
   private containerBoxes!: Phaser.GameObjects.Graphics;
   private containerTitle!: Phaser.GameObjects.Text;
   private containerRows: { box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
+  private people!: PeopleArt;
   private guests = new Map<string, GuestSprite>();
   /** Hired staff on the shift, each with their name and job over the head. They are no tap targets. */
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
@@ -237,11 +238,11 @@ export class BistroScene extends Phaser.Scene {
   constructor(private readonly session: Session) { super('bistro'); }
 
   preload() {
-    loadArt(this, roomFor(this.session.room()));
+    loadArt(this, this.session.room());
   }
 
   create() {
-    if (!artLoaded(this, roomFor(this.session.room()))) {
+    if (!artLoaded(this, this.session.room())) {
       // Stopped before its first update; the page says what is wrong.
       this.scene.stop();
       this.game.events.emit(SCENE_FAILED);
@@ -271,6 +272,8 @@ export class BistroScene extends Phaser.Scene {
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
     this.staff.clear();
+    this.people = new PeopleArt(this.textures);
+    this.events.once('shutdown', () => this.people.destroy());
     this.atWork.clear();
     this.props.clear();
     this.tags = [];
@@ -289,7 +292,7 @@ export class BistroScene extends Phaser.Scene {
     this.syncRoomPicture();
     const deck = terraceBox();
     // Above the room's picture and under everything that stands on a floor.
-    this.terraceImage = addArt(this, deck.left, deck.top, 'terrace').setDepth(0.1);
+    this.terraceImage = this.add.image(deck.left, deck.top, BLANK).setDepth(0.1);
     this.terraceSign = this.add.text(deck.left + deck.w / 2, deck.top + deck.h - 30, 'Тераса зачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
@@ -314,7 +317,7 @@ export class BistroScene extends Phaser.Scene {
       const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const frame = hero ? heroRoles[hero.id].frame : firstLook((['student', 'grandma', 'office', 'couple', 'gourmet'] as const)[i % 5]!);
+      const frame = hero ? heroRoles[hero.id].frame : standing(['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!);
       const image = addArt(this, p.x, p.y, frame);
       const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
@@ -322,8 +325,7 @@ export class BistroScene extends Phaser.Scene {
     }
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
-    this.syncGuests();
-    this.syncStaff();
+    this.syncPeople();
     this.sortDepth();
     this.addWareSigns();
     this.syncKitchen();
@@ -386,7 +388,8 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spriteClip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.spriteFrame = (id) => {
         const clip = window.__bistro?.spriteClip?.(id);
-        return clip ? artPlace(clip)!.sheet.replace(/-[1-4]$/, '') : null;
+        if (!clip) return null;
+        return clip.startsWith('standing-') ? clip.split('-')[1]! : artPlace(clip)!.sheet.replace(/-[1-4]$/, '');
       };
       window.__bistro.figureSize = (id) => {
         const image = this.actors.find(actor => actor.id === id)?.image;
@@ -465,11 +468,13 @@ export class BistroScene extends Phaser.Scene {
   private syncRoom() {
     const layout = this.session.room();
     const closed = this.session.closedTables();
-    const key = `${layout.entries.map(entry => entry.id).join(',')};${closed.join(',')}`;
+    const terrace = !!layout.terrace && roomLoaded(this, layout);
+    const key = `${layout.entries.map(entry => entry.id).join(',')};${closed.join(',')};${terrace}`;
     if (key !== this.roomKey) {
       this.roomKey = key;
-      this.terraceImage.setVisible(!!layout.terrace).setFrame(closed.length ? 'terrace-closed' : 'terrace');
-      this.terraceSign.setVisible(!!layout.terrace && closed.length > 0);
+      this.terraceImage.setVisible(terrace);
+      if (terrace) setArt(this.terraceImage, closed.length ? 'terrace-closed' : 'terrace');
+      this.terraceSign.setVisible(terrace && closed.length > 0);
       for (const target of this.targets) {
         if (target.moving) continue;
         target.image.setVisible(layout.entries.some(entry => entry.id === target.id));
@@ -484,18 +489,18 @@ export class BistroScene extends Phaser.Scene {
   /** Repaints the room after a night's choice of colours, or shows the other one after the works. */
   private syncRoomPicture() {
     const colours = this.session.bistro();
-    const room = roomFor(this.session.room());
+    const layout = this.session.room(), room = roomFor(layout);
     const paint = `${room},${colours.floor},${colours.wall}`;
-    if (paint === this.paintKey || !this.fetchRoom(room)) return;
+    if (!this.fetchRoom(layout) || paint === this.paintKey) return;
     this.paintKey = paint;
     showRoom(this, this.roomImage, room, ...shadesOf(colours));
   }
   /** Whether the room's picture is here. If not, downloads it; the room before it stays on the screen meanwhile. */
-  private fetchRoom(room: RoomId) {
-    if (roomLoaded(this, room)) return true;
+  private fetchRoom(layout: ReturnType<Session['room']>) {
+    if (roomLoaded(this, layout)) return true;
     if (!this.load.isLoading() && performance.now() >= this.retryRoomAt) {
       this.retryRoomAt = performance.now() + ROOM_RETRY;
-      loadRoom(this, room);
+      loadRoom(this, layout);
       this.load.start();
     }
     return false;
@@ -678,6 +683,14 @@ export class BistroScene extends Phaser.Scene {
     /** Work that ended at once, played from its first frame in place of the task's. */
     cue?: Cue | null;
   }) {
+    if (person.startsWith('standing-')) {
+      const back = step ? step.dx + step.dy < 0 : image.frame.name.endsWith('-back');
+      const frame = back ? person.replace('-front', '-back') : person;
+      if (image.frame.name !== frame) image.setFrame(frame);
+      if (step) image.setFlipX(step.dx < step.dy);
+      return;
+    }
+    if (image.frame.name.startsWith('standing-')) setArt(image, person);
     const { x, y, zoom } = this.cameraMotion.current();
     const halfWidth = this.scale.width / (2 * zoom), halfHeight = this.scale.height / (2 * zoom);
     if (Math.abs(image.x - x) > halfWidth + FIGURE.w / 2 ||
@@ -692,9 +705,17 @@ export class BistroScene extends Phaser.Scene {
     if (frame !== previous.frame) image.setFrame(frame);
     image.setFlipX(flip);
   }
+  /** Release departed sprites before their pictures become eligible for eviction. */
+  private syncPeople() {
+    const guests = this.session.guests(), workers = this.session.workers();
+    const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
+    const moved = this.syncGuests(guests);
+    const staffMoved = this.syncStaff(workers);
+    this.people.sync(workers.map(({ id }) => findWorker(id)!.frame), guests.map(look), this.session.arrivals().map(look));
+    return moved || staffMoved;
+  }
   /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
-  private syncGuests() {
-    const guests = this.session.guests();
+  private syncGuests(guests: ReturnType<Session['guests']>) {
     let moved = false;
     for (const [id, sprite] of this.guests) {
       if (guests.some(guest => guest.id === id)) continue;
@@ -705,7 +726,7 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const guest of guests) {
       const p = project(guest.foot, view);
-      const look = lookOf(guest.type, guest.id);
+      const look = this.people.picture(lookOf(guest.type, guest.id));
       let sprite = this.guests.get(guest.id);
       if (!sprite) {
         sprite = { id: guest.id, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y - BUBBLE, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
@@ -725,8 +746,7 @@ export class BistroScene extends Phaser.Scene {
     return moved;
   }
   /** Makes, moves and destroys the sprites of the staff. Returns whether depths may have changed. */
-  private syncStaff() {
-    const workers = this.session.workers();
+  private syncStaff(workers: ReturnType<Session['workers']>) {
     let moved = false;
     for (const [id, sprite] of this.staff) {
       if (workers.some(worker => worker.id === id)) continue;
@@ -739,11 +759,12 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const { id, task, carrying, foot, step, cell, cue } of workers) {
       const p = project(foot, view);
+      const person = this.people.picture(findWorker(id)!.frame);
       let sprite = this.staff.get(id);
       if (!sprite) {
         const label = this.add.text(p.x, p.y - STAFF_LABEL, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
           .setOrigin(0.5, 1).setDepth(99996);
-        sprite = { id, image: addArt(this, p.x, p.y, findWorker(id)!.frame), label };
+        sprite = { id, image: addArt(this, p.x, p.y, person), label };
         this.staff.set(id, sprite);
       }
       const previous = this.feet.get(id);
@@ -753,9 +774,9 @@ export class BistroScene extends Phaser.Scene {
         sprite.label.setPosition(p.x, p.y - STAFF_LABEL);
         moved = true;
       }
-      this.pose(sprite.image, findWorker(id)!.frame, { step, cell, task, cue, carrying: !!carrying });
+      this.pose(sprite.image, person, { step, cell, task, cue, carrying: !!carrying });
       const doing = cue ?? (task?.stage === 'working' ? task : null);
-      const at = doing && workClip(findWorker(id)!.frame, doing.operationId) ? doing.targetId : undefined;
+      const at = doing && workClip(person, doing.operationId) ? doing.targetId : undefined;
       if (at !== this.atWork.get(id)) {
         if (at) this.atWork.set(id, at);
         else this.atWork.delete(id);
@@ -1202,8 +1223,7 @@ export class BistroScene extends Phaser.Scene {
     this.drawHintMark();
     this.syncMarks();
     if (this.session.paused()) return;
-    let moved = this.syncGuests();
-    moved = this.syncStaff() || moved;
+    let moved = this.syncPeople();
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
       const { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };

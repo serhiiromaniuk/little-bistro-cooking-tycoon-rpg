@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { findDish, type WareKind } from '../content/dishes';
 import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
+import { staff } from '../content/staff';
 import { wholeRoom } from '../core/room';
 import { project, view, type Point } from './iso';
 import { worldSize } from './profile';
@@ -25,7 +26,7 @@ export const sheets = byName(import.meta.glob<Sheet>('./art/*.json', { eager: tr
 // Files of their own whatever their size: Vite would put the small ones into the script.
 const urls = byName(import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }));
 
-const isRoom = (sheet: string): sheet is RoomId => sheet.startsWith('room');
+const essentials = ['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing'];
 const sheetKey = (sheet: string) => `art-${sheet}`;
 /** Opaque where the player's colours go, at half the size of the room. */
 const maskOf = (room: RoomId) => `${room}-mask`;
@@ -39,23 +40,105 @@ export const artPlace = (id: string) => places.get(artFrame(id));
 
 export const roomFor = (layout: Layout): RoomId => layout.size.h > startLayout.size.h ? 'room-large' : 'room';
 
-/** Queues every sheet, but only one room and its painted copy. */
-export function loadArt(scene: Phaser.Scene, room: RoomId) {
-  for (const [sheet, url] of urls) {
-    if (isRoom(sheet)) continue;
-    scene.load.atlas(sheetKey(sheet), url, sheets.get(sheet)!);
-  }
-  loadRoom(scene, room);
+function loadSheet(scene: Phaser.Scene, sheet: string) {
+  if (!scene.textures.exists(sheetKey(sheet))) scene.load.atlas(sheetKey(sheet), urls.get(sheet)!, sheets.get(sheet)!);
 }
-export function loadRoom(scene: Phaser.Scene, room: RoomId) {
+
+/** Only what must be ready before the first draw, including the standing figures. */
+export function loadArt(scene: Phaser.Scene, layout: Layout) {
+  scene.load.maxParallelDownloads = 2;
+  for (const sheet of essentials) loadSheet(scene, sheet);
+  loadRoom(scene, layout);
+}
+export function loadRoom(scene: Phaser.Scene, layout: Layout) {
+  const room = roomFor(layout);
   for (const file of [room, maskOf(room)]) if (!scene.textures.exists(sheetKey(file))) scene.load.image(sheetKey(file), urls.get(file)!);
+  if (layout.terrace) loadSheet(scene, 'terrace');
 }
-export const roomLoaded = (scene: Phaser.Scene, room: RoomId) => [room, maskOf(room)].every(file => scene.textures.exists(sheetKey(file)));
+export const roomLoaded = (scene: Phaser.Scene, layout: Layout) => {
+  const room = roomFor(layout);
+  return scene.textures.exists(sheetKey(room)) && scene.textures.exists(sheetKey(maskOf(room)))
+    && (!layout.terrace || scene.textures.exists(sheetKey('terrace')));
+};
 /** The painted rooms in memory. */
 export const roomsHeld = (scene: Phaser.Scene) => (['room', 'room-large'] as const).filter(room => scene.textures.exists(paintedKey(room)));
-/** Whether every queued sheet arrived. */
-export const artLoaded = (scene: Phaser.Scene, room: RoomId) =>
-  roomLoaded(scene, room) && [...urls.keys()].every(sheet => isRoom(sheet) || scene.textures.exists(sheetKey(sheet)));
+export const artLoaded = (scene: Phaser.Scene, layout: Layout) =>
+  roomLoaded(scene, layout) && essentials.every(sheet => scene.textures.exists(sheetKey(sheet)));
+
+/** A standing figure faces the same way as the walk it replaces. */
+export function standing(person: string, back = false) {
+  return `standing-${person.replace(/-[1-4]$/, '')}-${back ? 'back' : 'front'}`;
+}
+
+const staffSheets = new Set(staff.map(({ frame }) => frame));
+const isLook = (person: string) => !staffSheets.has(person);
+
+/** Optional sheets start independently of Phaser's loop, which may sleep after the first draw. */
+export class PeopleArt {
+  private readonly held = new Set<string>();
+  private readonly pending = new Map<string, HTMLImageElement>();
+  private readonly failed = new Set<string>();
+  private wanted = new Set<string>();
+  private guests = new Set<string>();
+
+  constructor(private readonly textures: Phaser.Textures.TextureManager) {}
+
+  /** In room order, then arrival order. A shared look costs one place, even while loading. */
+  sync(workers: string[], guests: string[], arrivals: string[]) {
+    this.guests = new Set(guests);
+    const looks = [...new Set([...guests, ...arrivals])].filter(name => !this.failed.has(name));
+    this.wanted = new Set([...workers, ...looks.slice(0, 8)]);
+    this.fill();
+  }
+
+  picture(person: string) {
+    return this.held.has(person) ? person : standing(person);
+  }
+
+  private fill() {
+    for (const person of this.wanted) {
+      if (this.pending.size === 2) break;
+      if (this.held.has(person) || this.pending.has(person) || this.failed.has(person)) continue;
+      if (isLook(person) && !this.makeRoom()) continue;
+      const image = new Image();
+      this.pending.set(person, image);
+      image.onload = () => this.finish(person, image);
+      image.onerror = () => this.finish(person);
+      image.src = urls.get(person)!;
+    }
+  }
+
+  /** Reserve a place before starting the request. Never drop a sheet under a sprite. */
+  private makeRoom() {
+    const looks = [...this.held, ...this.pending.keys()].filter(isLook);
+    if (looks.length < 8) return true;
+    const spare = [...this.held].find(name => isLook(name) && !this.guests.has(name) && !this.wanted.has(name));
+    if (!spare) return false;
+    this.held.delete(spare);
+    this.textures.remove(sheetKey(spare));
+    return true;
+  }
+
+  private finish(person: string, image?: HTMLImageElement) {
+    this.pending.delete(person);
+    if (!image) this.failed.add(person);
+    else if (this.wanted.has(person)) {
+      this.textures.addAtlas(sheetKey(person), image, sheets.get(person)!);
+      this.held.add(person);
+    }
+    this.fill();
+  }
+
+  destroy() {
+    for (const image of this.pending.values()) {
+      image.onload = image.onerror = null;
+      image.removeAttribute('src');
+    }
+    this.pending.clear();
+    for (const person of this.held) this.textures.remove(sheetKey(person));
+    this.held.clear();
+  }
+}
 
 /** The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). */
 export function foodFrame(dishId: string, stepsDone?: number) {

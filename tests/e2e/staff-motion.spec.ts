@@ -35,13 +35,16 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await seedSave(page, state);
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-    // The first frame stands still behind the pause menu, so the waiter is still on the way.
+    // The paused first frame has the standing figures. The first working poses appear on resume.
     await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
-    for (const [id, clip] of [['helper-1', 'helper-clear'], ['cook-1', 'cook-stir'], ['assistant-1', 'assistant-wash']] as const) {
-      expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toContain(clip);
+    for (const person of staff) {
+      expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), person.id)).toMatch(new RegExp(`^standing-${person.frame}-(front|back)$`));
     }
-    expect(await page.evaluate(() => window.__bistro!.spriteClip!('waiter-1'))).toMatch(/^waiter-walk-(front|back)-01$/);
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    for (const [id, clip] of [['helper-1', 'helper-clear'], ['cook-1', 'cook-stir'], ['assistant-1', 'assistant-wash']] as const) {
+      await expect.poll(() => page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toContain(clip);
+    }
+    await expect.poll(() => page.evaluate(() => window.__bistro!.spriteClip!('waiter-1'))).toMatch(/^waiter-walk-(front|back)-01$/);
     await cameraSettled(page);
     await page.screenshot({ path: info.outputPath('staff-at-work.png') });
   });
