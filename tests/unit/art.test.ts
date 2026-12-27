@@ -3,12 +3,14 @@ import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { heroRoles } from '../../src/content/heroes';
+import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
 import { modifications } from '../../src/content/modifications';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { WARE_SUPPLY } from '../../src/core/state';
 import { artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
+import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 
 const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
@@ -30,6 +32,21 @@ describe('rendered art', () => {
     }
     expect(sheets.has('portraits')).toBe(false);
     expect(people.filter(id => artPlace(`portrait-${id}`))).toEqual([]);
+  });
+
+  it('has its own icon of every ingredient, item and dish, the family variants too', () => {
+    const wanted = [...ingredients.map(({ id }) => `ingredient-${id}`), ...items.map(({ id }) => `item-${id}`), ...allDishes.map(({ id }) => `dish-${id}`)];
+    expect(allDishes.filter(dish => dish.base)).not.toEqual([]);
+    expect(Object.keys(icons.frames).sort()).toEqual(wanted.sort());
+    const places = Object.values(icons.frames).map(({ frame, sourceSize }) => {
+      expect(sourceSize).toEqual({ w: 48 * 3, h: 48 * 3 });
+      expect({ w: frame.w, h: frame.h }).toEqual(sourceSize);
+      expect(frame.x + frame.w).toBeLessThanOrEqual(icons.meta.size.w);
+      expect(frame.y + frame.h).toBeLessThanOrEqual(icons.meta.size.h);
+      return `${frame.x},${frame.y}`;
+    });
+    expect(new Set(places).size).toBe(wanted.length);
+    expect(sheets.has('icons')).toBe(false);
   });
 
   it('has a picture of every dish, served and after each earlier step of its recipe', () => {

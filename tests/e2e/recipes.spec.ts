@@ -2,8 +2,11 @@
 // a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
 import { advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { paintedIcons } from './icons';
+import { ingredients } from '../../src/content/ingredients';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
+import { findSkill } from '../../src/content/skills';
 import { knownDishes } from '../../src/core/items';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
@@ -50,6 +53,54 @@ async function serve(page: Page, dishId: string, tableId: string) {
   await advanceUntil(page, () => page.locator('.ticket', { hasText: findDish(dishId)!.name }).evaluate((el) => el.className)).toMatch(/ticket-(eating|paying)/);
   await expect(page.locator('.ticket', { hasText: findDish(dishId)!.name })).toHaveClass(/ticket-(eating|paying)/, { timeout: 15_000 });
 }
+
+test('menu, stock and order rows show the pictures of their dishes and products at 667×320', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  // Both books and a family variation: every product is sold and the variation is a dish of its own.
+  const night = createGameState(0);
+  // The family book opens with J01, which a stable dish unlocks.
+  Object.assign(night, { day: 6, phase: 'night', items: ['breakfast-book', 'italian-book'], mastery: { tea: 8 }, story: { learned: ['first-dish'], opened: [], hints: false } });
+  const learn = (id: string) => { findSkill(id)!.prerequisites.forEach(learn); if (!night.skills.includes(id)) night.skills.push(id); };
+  ['F05', 'J01'].forEach(learn);
+  night.lab.book.push({ variantId: 'pancakes-milk-cream', name: 'Святкові' });
+  const dishIcons = knownDishes(night).map(({ id }) => `dish-${id}`);
+  expect(dishIcons).toContain('dish-pancakes-milk-cream');
+  await seedSave(page, night);
+  await page.reload();
+  await resume(page);
+  const panel = page.locator('.night-panel');
+
+  await button(page, 'Меню').tap();
+  await expect(panel.locator('.icon')).toHaveCount(dishIcons.length);
+  expect(await paintedIcons(panel)).toEqual(dishIcons);
+  await panel.locator('.night-row').first().evaluate(element => element.scrollIntoView());
+  await page.screenshot({ path: test.info().outputPath('icons-menu.png') });
+
+  await button(page, 'Запаси').tap();
+  await expect(panel.locator('.icon')).toHaveCount(ingredients.length + dishIcons.length);
+  expect(await paintedIcons(panel)).toEqual([...ingredients.map(({ id }) => `ingredient-${id}`), ...dishIcons]);
+  await panel.locator('.night-row').first().evaluate(element => element.scrollIntoView());
+  await page.screenshot({ path: test.info().outputPath('icons-stock.png') });
+
+  const service = awaitEggs(createGameState(0), 2);
+  Object.assign(service, { phase: 'service', phaseStartTick: service.tick, items: night.items, skills: night.skills, mastery: night.mastery, lab: night.lab, story: night.story });
+  const ordered = ['mushroom-pasta', 'pancakes-milk-cream'];
+  for (const [i, dishId] of ordered.entries()) Object.assign(service.orders[i]!, { dishId, priceMinor: findDish(dishId)!.priceMinor });
+  await page.goto('about:blank');
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, service);
+  await page.reload();
+  await resume(page);
+  await expect(page.locator('.ticket')).toHaveCount(2);
+  expect(await paintedIcons(page.locator('.tickets'))).toEqual(ordered.map(id => `dish-${id}`));
+  // Nothing of an order's words is cut off beside its picture.
+  expect(await page.locator('.ticket').evaluateAll(all => all.flatMap(row => [...row.querySelectorAll('.ticket-text span, .ticket-text strong')]
+    .filter(el => el.getBoundingClientRect().right > row.getBoundingClientRect().right || (el.clientWidth && el.scrollWidth > el.clientWidth))
+    .map(el => el.textContent)))).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('icons-orders.png') });
+});
 
 test('a new recipe is stocked and added at night, then salad and pasta are served by taps', async ({ page }) => {
   test.setTimeout(150_000);

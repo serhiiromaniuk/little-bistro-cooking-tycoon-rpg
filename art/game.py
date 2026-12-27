@@ -32,6 +32,13 @@ def frames_of(person):
 STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup': 2, 'pancakes': 2,
           'hot-sandwich': 3, 'caprese': 1, 'bruschetta': 3, 'mushroom-pasta': 2, 'pizza': 2,
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
+INGREDIENTS = ('tea', 'water', 'bread', 'cheese', 'eggs', 'butter', 'tomato', 'cucumber', 'oil', 'pasta', 'carrot',
+               'potato', 'broth', 'flour', 'milk', 'mozzarella', 'basil', 'mushrooms', 'cream')
+ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus',
+         'lamp', 'garland', 'family-photos', 'painting', 'record-player', 'sideboard', 'pro-knife', 'dishwasher',
+         'second-burner', 'e-queue')
+# CSS px are 48 to a side; the page never shows one larger.
+ICON_SIDE = 48
 SHEETS = {
     'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
@@ -50,6 +57,9 @@ SHEETS = {
     **{name: tuple(frames_of(name)) for name in PEOPLE},
     # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.
     'portraits': tuple(f'portrait-{name}' for name in PEOPLE),
+    # What can be bought, stocked and cooked, also for the interface only (art/icons.py).
+    'icons': (*(f'ingredient-{name}' for name in INGREDIENTS), *(f'item-{name}' for name in ITEMS),
+              *(f'dish-{dish}' for dish in STAGES)),
     'room': ('room',),
     'room-large': ('room-large',),
     'terrace': ('terrace', 'terrace-closed'),
@@ -145,6 +155,50 @@ def render_portrait(frame):
     return dict(size=(side, side), foot=(side // 2, side), shadow=None)
 
 
+def framing():
+    """The square that holds everything built so far, as the camera sees it: its side in units and its middle."""
+    import bpy
+    from mathutils import Vector
+
+    # The camera of corner.shoot: right and up on the screen.
+    right = Vector((1, 1, 0)).normalized()
+    up = Vector((-0.5, 0.5, 0)).normalized() * 0.5 + Vector((0, 0, math.cos(math.radians(30))))
+    seen = bpy.context.evaluated_depsgraph_get()
+    across, high = [], []
+    for obj in (obj for obj in bpy.data.objects if obj.type == 'MESH'):
+        solid = obj.evaluated_get(seen)
+        shape = solid.to_mesh()
+        for vertex in shape.vertices:
+            point = solid.matrix_world @ vertex.co
+            across.append(point.dot(right))
+            high.append(point.dot(up))
+        solid.to_mesh_clear()
+    span = max(max(across) - min(across), max(high) - min(high)) * 1.08
+    return span, right * (max(across) + min(across)) / 2 + up * (max(high) + min(high)) / 2
+
+
+def render_icon(frame):
+    import bpy
+    from corner import matte, pastel, shoot
+    from icons import ICONS, ROOM_LIT
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    random.seed(3)
+    ICONS[frame]()
+    bpy.context.view_layer.update()
+    span, aim = framing()
+    matte()
+    pastel()
+    side = ICON_SIDE * SCALE
+    path = OUT / f'{frame}@{SCALE}x.png'
+    path.unlink(missing_ok=True)
+    light = {} if frame in ROOM_LIT else dict(view='Standard', exposure=-0.2)
+    shoot(100, path.name, span, (side, side), aim, samples=48, **light)
+    if not path.is_file():
+        raise RuntimeError(f'Missing render: {path.name}')
+    return dict(size=(side, side), foot=(side // 2, side // 2), shadow=None)
+
+
 def shoot_mask(name):
     """The same view at half the size, opaque only where the game paints the player's colours."""
     import bpy
@@ -220,6 +274,7 @@ def main():
 
     from decor import DECOR, VIVID
     from food import FOOD
+    from icons import ICONS
     from people import CAST
     from rooms import ROOMS
     from signals import SIGNALS
@@ -229,7 +284,7 @@ def main():
     rooms = set(SHEETS['terrace']) | {'room', 'room-large'}
     if (set(PEOPLE) != CAST.keys() | {'couple'} or set(SHEETS['stations']) != STATIONS.keys()
             or set(SHEETS['decor']) != DECOR.keys() or set(SHEETS['food']) != FOOD.keys() or set(SHEETS['ware']) != WARE.keys()
-            or set(SHEETS['signals']) != SIGNALS.keys()
+            or set(SHEETS['signals']) != SIGNALS.keys() or set(SHEETS['icons']) != ICONS.keys()
             or rooms != ROOMS.keys()):
         sys.exit('Sheet catalogue does not match the models')
     OUT.mkdir(exist_ok=True)
@@ -255,6 +310,8 @@ def main():
                 frames[name] = render(name, *SIGNALS[name], at_origin=True, view='Standard', exposure=-0.2)
             elif sheet == 'portraits':
                 frames[name] = render_portrait(name)
+            elif sheet == 'icons':
+                frames[name] = render_icon(name)
             elif sheet in PEOPLE:
                 frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:

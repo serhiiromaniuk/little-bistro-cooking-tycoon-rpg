@@ -183,3 +183,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 signals: on the small phone tell the pan stages, low patience, the next dish on the pass with its tables, and a refused tap from a chosen one. Browser checks only.
 - T46 title and icons: on both phones add the game to the Home Screen and look at the pot in the round or square icon, then at the title beside its buttons. Browser checks only.
 - T46 portraits: on both phones check that the faces beside Lev and Mira, in «Книга» and in «Персонал» are sharp and told apart, and that the bottom row still fits with «Перерва», «Викинути» and a lined up job; 667×320 and 844×390 browser screenshots only.
+- T46 icons: on both phones see whether the pictures in stock, shop, menu and order rows can be told apart, the small ones in orders most of all. Browser checks only.

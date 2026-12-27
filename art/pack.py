@@ -15,7 +15,7 @@ DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 PAGE = OUT.parents[1] / 'src' / 'ui' / 'art'
 TITLE = PAGE / 'title.webp'
 # Sheets the page shows as CSS backgrounds.
-PAGE_SHEETS = ('portraits',)
+PAGE_SHEETS = ('portraits', 'icons')
 PUBLIC = OUT.parents[1] / 'public'
 # file: render, side, rounded corners. Launchers and iOS cut the other two themselves.
 ICONS = {'icon-192.png': ('icon', 192, True), 'icon-512.png': ('icon', 512, True),
@@ -54,6 +54,10 @@ def sprite(source, name, spec, animated=False):
         left, top, right, bottom = render.getbbox()
         if not top or bottom != render.height or (name != 'portrait-couple' and (not left or right == render.width)):
             raise ValueError(f'Badly framed portrait: {path.name}')
+    if name in SHEETS['icons']:
+        left, top, right, bottom = render.getbbox()
+        if not left or not top or right == render.width or bottom == render.height:
+            raise ValueError(f'Clipped picture: {path.name}')
     if spec['shadow'] is None:
         return render
     (x, y), (rx, ry) = spec['shadow']

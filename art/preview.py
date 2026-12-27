@@ -7,7 +7,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from game import PEOPLE, OUT, ROOM_SCALE, SCALE, figure
+from game import ICON_SIDE, PEOPLE, OUT, ROOM_SCALE, SCALE, figure
 
 # CSS px for one unit of the world in the smallest focused view of the enlarged hall, at 667×320.
 ZOOM = 0.78 * 0.86
@@ -15,6 +15,8 @@ ZOOM = 0.78 * 0.86
 LYING = 0.9
 # CSS px of a portrait's side in the smallest HUD (--portrait in main.css).
 PORTRAIT = 32
+# And of an icon in an order, the smallest place it is shown (.ticket-text > .icon).
+ICON = 26
 SCREEN = (667, 320)
 # The hall's boards and the kitchen's floor.
 FLOORS = ('#B59A7C', '#DED9CD')
@@ -35,7 +37,7 @@ def on_screen(sheet):
     from pack import PAGE_SHEETS, ROOMS
 
     if sheet in PAGE_SHEETS:
-        return PORTRAIT / (64 * SCALE)
+        return ICON / (ICON_SIDE * SCALE) if sheet == 'icons' else PORTRAIT / (64 * SCALE)
     return ZOOM * (LYING if sheet == 'food' else 1) / (ROOM_SCALE if sheet in ROOMS else SCALE)
 
 

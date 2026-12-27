@@ -47,6 +47,13 @@ button:disabled { opacity: .6; cursor: default; }
 .hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
 /* A face from the portrait sheet on a warm plate, so dark hair and white hats both stand out. */
 .portrait { display: block; flex: none; width: var(--portrait, 36px); aspect-ratio: 1; border-radius: .5rem; background-color: #d9c199; background-repeat: no-repeat; }
+/* An ingredient, item or dish from the icon sheet, on the portraits' plate. */
+.icon { display: block; flex: none; width: var(--icon, 40px); aspect-ratio: 1; border-radius: .5rem; background-color: #d9c199; background-repeat: no-repeat; }
+.night-row > .icon { align-self: flex-start; }
+.night-row > .icon + * { flex: 1; min-width: 0; }
+.night-preps li > .icon, .portions > .icon { display: inline-block; --icon: 28px; margin-right: .4rem; vertical-align: middle; }
+/* Two lines of an order's words high, so the third runs the full width under it. */
+.ticket-text > .icon { float: left; --icon: 26px; margin-right: .25rem; border-radius: .35rem; }
 .portrait-head { display: flex; align-items: center; gap: .75rem; --portrait: 64px; }
 .portrait-head > div { min-width: 0; }
 .night-content .portrait-head p { margin: .2rem 0; }
@@ -114,6 +121,9 @@ button:disabled { opacity: .6; cursor: default; }
 .hud[data-compact] .ticket-next strong { display: none; }
 .hud[data-compact="actions"] .side-column > :is(.tickets, .hint-card) { width: 11rem; }
 .hud[data-compact="actions"] .ticket-actions { display: block; }
+/* The narrow column gives the picture its width out of «Дії» and the ticket's edge. */
+.hud[data-compact="actions"] .ticket { gap: .25rem; padding-left: .25rem; }
+.hud[data-compact="actions"] .ticket button.ticket-actions { min-width: 44px; }
 .hud[data-compact="actions"] .ticket-buttons { display: none; }
 .hud[data-compact="actions"] .ticket-buttons[data-open="true"] { display: flex; flex-direction: column; flex: 1; }
 .hud[data-compact="actions"] .ticket:has(.ticket-buttons[data-open="true"]) .ticket-text { display: none; }

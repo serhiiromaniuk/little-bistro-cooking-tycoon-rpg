@@ -1,0 +1,25 @@
+import type { Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const sheet = JSON.parse(readFileSync(new URL('../../src/ui/art/icons.json', import.meta.url), 'utf8')) as {
+  frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>; meta: { size: { w: number; h: number } };
+};
+
+/** The frame each icon inside `within` really paints: the part of the picture under its box, looked up in the sheet.
+ * A part of the sheet that is no icon, or a box that is not a readable square, is reported as such. */
+export function paintedIcons(within: Locator): Promise<string[]> {
+  return within.locator('.icon').evaluateAll((elements, frames) => Promise.all(elements.map(async element => {
+    const { width, height } = element.getBoundingClientRect(), style = getComputedStyle(element);
+    if (width < 24 || Math.abs(width - height) > .5) return `${width}×${height}`;
+    const image = new Image();
+    image.src = /url\("(.+)"\)/.exec(style.backgroundImage)![1]!;
+    await image.decode();
+    const [wide, high] = style.backgroundSize.split(' ').map(value => parseFloat(value) / 100) as [number, number];
+    const [left, top] = style.backgroundPosition.split(' ').map(value => parseFloat(value) / 100) as [number, number];
+    // Back from CSS percentages to pixels of the picture.
+    const w = image.naturalWidth / wide, h = image.naturalHeight / high;
+    const x = Math.round(left * (image.naturalWidth - w)), y = Math.round(top * (image.naturalHeight - h));
+    const found = Object.entries(frames).find(([, { frame }]) => frame.x === x && frame.y === y && frame.w === Math.round(w) && frame.h === Math.round(h));
+    return found?.[0] ?? `nothing at ${x},${y}`;
+  })), sheet.frames);
+}

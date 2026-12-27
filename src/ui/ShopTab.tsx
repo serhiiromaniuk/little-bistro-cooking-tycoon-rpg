@@ -10,6 +10,7 @@ import { atmosphereOf } from '../core/reviews';
 import { workOf } from '../core/tasks';
 import { stationChange, workTicks, type Fitted } from '../core/modifications';
 import { stoveSlots } from '../core/state';
+import { Icon } from './Icon';
 import { money, type NightData } from './NightScreen';
 
 const about: Record<string, string> = {
@@ -65,6 +66,7 @@ export function ItemRow({ item, data, cash, session, hinted }: Props & { item: I
   const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items, data.fitted, data.skills);
   const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
   return <div className="night-row">
+    <Icon of="item" id={item.id} />
     <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{describe(item)}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}
       {owned && session && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
     {session ? <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>

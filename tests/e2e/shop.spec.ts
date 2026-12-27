@@ -3,6 +3,8 @@
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
 import { advanceUntil, cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { paintedIcons } from './icons';
+import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
 import { mealTicks } from '../../src/core/guests';
@@ -206,6 +208,28 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   expect(end.orders).toEqual([]);
   expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['cogs', 'sale', 'cogs', 'sale']);
   expect(end.cashMinor).toBe(end.ledger.openingMinor + 7000 + 3100);
+});
+
+test('every row of the shop and the decorations has its item\'s own picture at 667×320', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  state.phase = 'night';
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  for (const [tab, decorations] of [['Магазин', false], ['Декор', true]] as const) {
+    await button(page, tab).tap();
+    const wares = items.filter(item => !!item.category === decorations);
+    await expect(page.locator('.night-row .icon')).toHaveCount(wares.length);
+    expect(await paintedIcons(page.locator('.night-panel'))).toEqual(wares.map(({ id }) => `item-${id}`));
+    // The picture takes room from the words, so no row may push its button off the screen.
+    expect(await page.locator('.night-row > button').evaluateAll(all => all.filter(el => el.getBoundingClientRect().right > innerWidth).length)).toBe(0);
+    await page.locator('.night-row').first().evaluate(element => element.scrollIntoView());
+    await page.screenshot({ path: test.info().outputPath(`icons-${decorations ? 'decor' : 'shop'}.png`) });
+  }
 });
 
 test('decorations show what they give, stay after a reload and are judged by the next guest', async ({ page }) => {
