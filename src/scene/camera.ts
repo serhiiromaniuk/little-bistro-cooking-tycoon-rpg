@@ -27,6 +27,31 @@ function horizontal(blocked: Box[], y: number, min: number, max: number) {
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+type Range = { minX: number; maxX: number; minY: number; maxY: number };
+
+/** The shortest move within `range` that brings all the objects off all the blocked boxes. */
+function nearestShift(objects: Box[], blocked: Box[], { minX, maxX, minY, maxY }: Range) {
+  // Each pair excludes a rectangle of translations. The closest free point is at
+  // zero or on an edge, so there is no need to sample a grid of positions.
+  const spans = objects.flatMap(obj => blocked.map(box => ({
+    left: box.left - obj.right, right: box.right - obj.left,
+    top: box.top - obj.bottom, bottom: box.bottom - obj.top,
+  })));
+  let best: { dx: number; dy: number } | undefined;
+  for (const dy of [0, minY, maxY, ...spans.flatMap(b => [b.top, b.bottom])]) {
+    if (dy < minY || dy > maxY || (best && Math.abs(dy) >= Math.hypot(best.dx, best.dy))) continue;
+    const dx = horizontal(spans, dy, minX, maxX);
+    if (dx !== undefined && (!best || Math.hypot(dx, dy) < Math.hypot(best.dx, best.dy))) best = { dx, dy };
+  }
+  return best;
+}
+
+/** How far to move a sign so that it is whole on the screen and off the boxes. Nowhere if there is no such place. */
+export function clearShift(sign: Box, width: number, height: number, blocked: Box[]) {
+  const edge = 2;
+  return nearestShift([sign], blocked, { minX: edge - sign.left, maxX: width - edge - sign.right, minY: edge - sign.top, maxY: height - edge - sign.bottom }) ?? { dx: 0, dy: 0 };
+}
+
 /** What a view has to show, in world units: its floor and everything a tap can hit there. */
 function contents(frame: Framing, layout: Layout, guests: Box[]) {
   const { terrace, zones } = layout;
@@ -73,21 +98,10 @@ export function frameCamera(frame: Framing, width: number, height: number, hud: 
       minX: 4 - x(Math.min(...boxes.map(b => b.left))), maxX: width - 4 - x(Math.max(...boxes.map(b => b.right))),
       minY: 4 - y(Math.min(...boxes.map(b => b.top))), maxY: height - 4 - y(Math.max(...boxes.map(b => b.bottom))),
     });
-    // Each pair excludes a rectangle of translations. The closest free point is at
-    // zero or on an edge, so there is no need to sample a grid of camera positions.
-    const blocked = objects.flatMap(obj => hud.map(panel => ({
-      left: panel.left - x(obj.right), right: panel.right - x(obj.left),
-      top: panel.top - y(obj.bottom), bottom: panel.bottom - y(obj.top),
-    })));
     let best: { dx: number; dy: number } | undefined;
     // Bare floor leaves the screen before the room shrinks; what can be tapped never does.
-    for (const { minX, maxX, minY, maxY } of [range([floor, ...objects]), range(objects)]) {
-      if (best) break;
-      for (const dy of [0, minY, maxY, ...blocked.flatMap(b => [b.top, b.bottom])]) {
-        if (dy < minY || dy > maxY || (best && Math.abs(dy) >= Math.hypot(best.dx, best.dy))) continue;
-        const dx = horizontal(blocked, dy, minX, maxX);
-        if (dx !== undefined && (!best || Math.hypot(dx, dy) < Math.hypot(best.dx, best.dy))) best = { dx, dy };
-      }
+    for (const fits of [range([floor, ...objects]), range(objects)]) {
+      best ??= nearestShift(objects.map(obj => ({ left: x(obj.left), right: x(obj.right), top: y(obj.top), bottom: y(obj.bottom) })), hud, fits);
     }
     if (!best && zoom === limit) {
       if (!shrink) return null;

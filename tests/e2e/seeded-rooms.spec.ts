@@ -2,6 +2,23 @@ import { createGameState } from '../../src/core/state';
 import { wholeRoom } from '../../src/core/room';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, seedSave, test } from './fixtures';
+import type { Page } from '@playwright/test';
+
+/**
+ * Kitchen station signs that are off the screen in part or lie under a button or a panel. The two that
+ * have to move on the smallest screen must not land under a mark of a stove or of the ware either.
+ */
+const cutSigns = (page: Page) => page.evaluate(() => {
+  const { boxes } = window.__bistro!.roomSignals!();
+  const hud = Array.from(document.querySelectorAll('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *'), element => element.getBoundingClientRect());
+  const marks = Object.entries(boxes).filter(([key]) => /^(pan|heat|count)-/.test(key)).map(([, box]) => box);
+  return ['fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass'].filter(id => {
+    const sign = boxes[`name-${id}`]!;
+    const under = id === 'fridge' || id === 'stove2' ? [...hud, ...marks] : hud;
+    return sign.left < 0 || sign.top < 0 || sign.right > innerWidth || sign.bottom > innerHeight
+      || under.some(box => sign.left < box.right - 1 && box.left < sign.right - 1 && sign.top < box.bottom - 1 && box.top < sign.bottom - 1);
+  });
+});
 
 for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
   for (const room of ['kitchen', 'hall', 'terrace'] as const) {
@@ -38,6 +55,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       await expect(page.locator('.ticket')).toHaveCount(room === 'terrace' ? 3 : 2);
       expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
       await page.screenshot({ path: info.outputPath(`${room}.png`) });
+      if (room === 'kitchen') expect(await cutSigns(page)).toEqual([]);
       if (width === 667) {
         await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
         await page.screenshot({ path: info.outputPath(`${room}-grey.png`) });

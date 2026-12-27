@@ -13,7 +13,7 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { personFrame } from './motion';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, frameCamera, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, clearShift, frameCamera, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { addArt, addPanel, SIGN_EDGE, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
@@ -114,6 +114,8 @@ const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
 
 /** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
 const SIGN_DEPTH = 0.9;
+/** A sign that had to leave its spot: over the furniture, under the frames and tags. */
+const MOVED_SIGN_DEPTH = 99980;
 /**
  * Where the middle of a station's sign is, from the station's foot: on free wall or floor, so signs of
  * a readable size do not lie on each other in the zone views. The back row stands too close for that,
@@ -166,6 +168,8 @@ export class BistroScene extends Phaser.Scene {
   /** A plate for each station with its name and, in the zone views, what is done there. */
   private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
   private signLines!: Phaser.GameObjects.Graphics;
+  /** The HUD as it was last measured, in CSS px from the canvas corner. */
+  private hud: Box[] = [];
   private boardPanel!: ReturnType<typeof addPanel>;
   /** The line through a dish that is off the menu for now. */
   private boardInk!: Phaser.GameObjects.Graphics;
@@ -552,7 +556,9 @@ export class BistroScene extends Phaser.Scene {
   /** Changes whenever the room may have to be framed anew for the same view. */
   private viewKey() {
     const { width, height } = this.canvasBox();
-    return JSON.stringify([this.scale.width, this.scale.height, width, height, this.hudBoxes(), this.standingGuests(), this.extras()]);
+    const boxes = this.hudBoxes();
+    this.hud = boxes.hard;
+    return JSON.stringify([this.scale.width, this.scale.height, width, height, boxes, this.standingGuests(), this.extras()]);
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -597,8 +603,47 @@ export class BistroScene extends Phaser.Scene {
       const full = !!does && this.framing !== 'overview';
       does?.setVisible(full).setOrigin(0.5, 0);
       name.setOrigin(0.5, full ? 1 : 0.5);
-      plate.setPosition(x, y).setScale(scale);
-      if (spot.line) this.signLines.lineBetween(station.x, station.y - 45, x, y);
+      plate.setPosition(x, y).setScale(scale).setDepth(SIGN_DEPTH);
+    }
+    if (this.framing === 'kitchen') this.clearSigns(onScreen);
+    for (const [id, { plate }] of this.signs) {
+      if (!plate.visible || !signSpots[id]?.line) continue;
+      const station = this.station(id);
+      this.signLines.lineBetween(station.x, station.y - 45, plate.x, plate.y);
+    }
+  }
+  /**
+   * Moves a kitchen sign that the screen's edge or the HUD would cut to the nearest place clear of them, of
+   * the other signs and of where the marks of the stoves and ware hang. There it lies over the furniture.
+   */
+  private clearSigns(onScreen: number) {
+    const { width, height } = this.canvasBox(), camera = this.cameraMotion.current();
+    const css = ({ left, top, right, bottom }: Box) => ({
+      left: width / 2 + (left - camera.x) * onScreen, right: width / 2 + (right - camera.x) * onScreen,
+      top: height / 2 + (top - camera.y) * onScreen, bottom: height / 2 + (bottom - camera.y) * onScreen,
+    });
+    const around = (x: number, y: number, w: number, h: number) => css({ left: x - w, right: x + w, top: y - h, bottom: y + h });
+    // The places of a stove's marks count whether a pan is on or not, so that no sign jumps when one is.
+    const marks = [...this.counts.values()].map(image => css(image.getBounds()));
+    for (const slot of STOVE_SLOTS) {
+      const stove = this.station(slot);
+      if (stove.visible) marks.push(around(stove.x + tagSpots[slot]!.x, stove.y - PAN_TAG, 24, 10), around(stove.x, stove.y - STATION.h - 14, 17, 17));
+    }
+    const boxes = new Map([...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [id, css(plate.getBounds())]));
+    for (const { id, zone } of wholeRoom.entries) {
+      const box = boxes.get(id);
+      if (!box || zone !== 'kitchen') continue;
+      // A station that is itself off the screen keeps its sign with it.
+      const station = this.station(id), foot = around(station.x, station.y, 0, 0);
+      if (foot.left < 0 || foot.left > width || foot.top < 0 || foot.top > height) continue;
+      const cut = box.left < 0 || box.top < 0 || box.right > width || box.bottom > height
+        || this.hud.some(panel => box.left < panel.right && panel.left < box.right && box.top < panel.bottom && panel.top < box.bottom);
+      if (!cut) continue;
+      const others = [...boxes].filter(([other]) => other !== id).map(([, taken]) => taken);
+      const { dx, dy } = clearShift(box, width, height, [...this.hud, ...marks, ...others]);
+      boxes.set(id, { left: box.left + dx, right: box.right + dx, top: box.top + dy, bottom: box.bottom + dy });
+      const { plate } = this.signs.get(id)!;
+      plate.setPosition(plate.x + dx / onScreen, plate.y + dy / onScreen).setDepth(MOVED_SIGN_DEPTH);
     }
   }
   private pose(image: Phaser.GameObjects.Image, person: 'lev' | 'student',

@@ -88,7 +88,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Check packed frame bounds, trim and foot points against the actual sheets, including clip IDs and the shared table.
   - [x] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
   - [x] [worker] Inspect seeded rooms at the four RL sizes and record the results.
-  - [ ] [worker] Fix clipped kitchen station signs at 667×320, including «Плита 2», and verify them at the four RL sizes.
+  - [x] [worker] Fix clipped kitchen station signs at 667×320, including «Плита 2», and verify them at the four RL sizes.
   - [ ] [worker] Fix overlapping guest tags and the terrace story bubble obscuring the room and dirty count at 667×320; verify seeded rooms at the four RL sizes.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
@@ -128,8 +128,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Seeded screenshots: `tests/e2e/seeded-rooms.spec.ts`; starting room has only two seated orders, terrace has three.
-- At 667×320 the second burner sign clips; guest tags overlap and the terrace story bubble hides room content.
-- Kitchen counts and ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room.
-- Canvas screenshots at four sizes were compared with the style target; the art is consistent but labels obscure it.
+- `tests/e2e/seeded-rooms.spec.ts` shoots the seeded rooms (add `--fully-parallel` to run it faster) and fails on a kitchen sign cut by the screen or a button.
+- Only signs cut by the edge or HUD move (`clearSigns`); «Дошка» still lies under stove2's pan tag while it cooks, with no free place for it at 667×320.
+- Still open at 667×320: guest tags overlap, the terrace story bubble hides room content, pass dishes are hard to tell in the full room.
 - Budget projection after the build: see RL (a). Renderer and phone checks remain provisional.

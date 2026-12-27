@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
-import { cameraTransition, frameCamera, viewClear } from '../../src/scene/camera';
+import { cameraTransition, clearShift, frameCamera, viewClear } from '../../src/scene/camera';
 
 describe('camera framing', () => {
   it.each([[960, 540], [1280, 720]])('fits each projected view at %ix%i', (width, height) => {
@@ -61,6 +61,13 @@ describe('camera framing', () => {
     expect(viewClear(view, 'kitchen', 844, 390, [{ left: 0, top: 0, right: 100, bottom: 60 }])).toBe(true);
     expect(viewClear(view, 'kitchen', 844, 390, [{ left: 380, top: 150, right: 460, bottom: 200 }])).toBe(false);
     expect(viewClear({ ...view, x: view.x + 300 }, 'kitchen', 844, 390, [])).toBe(false);
+  });
+
+  it('moves a cut sign the shortest way onto the screen and off the HUD', () => {
+    const button = { left: 500, top: 0, right: 580, bottom: 50 };
+    expect(clearShift({ left: 100, top: 100, right: 160, bottom: 120 }, 667, 320, [button])).toEqual({ dx: 0, dy: 0 });
+    expect(clearShift({ left: 640, top: 100, right: 690, bottom: 120 }, 667, 320, [button])).toEqual({ dx: -25, dy: 0 });
+    expect(clearShift({ left: 510, top: 40, right: 570, bottom: 52 }, 667, 320, [button])).toEqual({ dx: 0, dy: 10 });
   });
 
   it('retargets an interrupted transition from its current transform and snaps', () => {

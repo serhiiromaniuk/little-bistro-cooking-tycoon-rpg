@@ -151,7 +151,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 Current projection: start 3.67/5 MB, art 5.50/9 MB, offline 12.06/15 MB and textures 93.55/96 MB.
 
-Seeded room review at 667×320: clean and dirty counts and the ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room. The second burner sign clips, guest tags overlap, and the terrace story bubble obscures room content; repairs remain open.
+Seeded room review at 667×320: clean and dirty counts and the ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room. Kitchen signs that the screen edge or a button would cut (the fridge and the second burner) now move clear; «Дошка» still lies under the second burner's pan tag while it cooks. Guest tags overlap and the terrace story bubble obscures room content; repairs remain open.
 
 Phone results stay pending until the owner tests; never claim them.
 
