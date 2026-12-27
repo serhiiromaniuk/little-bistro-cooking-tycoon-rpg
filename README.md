@@ -2,7 +2,7 @@
 
 A cozy single-player restaurant RPG / tycoon for the mobile web. A chef father and a restaurateur daughter run a small family bistro: active service by day, strategy and growth by night. The game's language is Ukrainian, so text in «guillemets» below is what the player sees.
 
-**Status:** release candidate. All content planned for versions 0.0.0–0.9 is done, and `npm run check` and `npm run test:sim` pass. The game is not release 1.0: it has not been checked on real phones, the owner has not playtested it, hosting is not chosen, there is no sound, and the choice of WebGL is provisional.
+**Status:** release candidate. The owner’s first playtest led to changes in guest demand, kitchen controls and the daytime «Бістро» view. The seven-day and late-game playtests, phone checks, hosting choice and sound are still pending. WebGL remains provisional.
 
 ## What is in the game
 
@@ -27,7 +27,9 @@ npm run dev                                # development server
 npm run build && npm run preview           # production build in dist/ and preview
 ```
 
-The game starts from the «Грати» (Play) screen. `preview:phone` serves the harness to a phone on the local network.
+The game starts from the «Грати» (Play) screen. `preview:phone` serves the harness to a phone on the local network. For testing, `?shift=1` or `?shift=2` in the address gives a 1 h or 2 h shift (2 or 4 real minutes) from a new game or the next morning, in `npm run dev` and the harness build only.
+
+In those builds, `?shelf=1` lets Lev put one dish aside at the counter while another cooks. Try the same shift with and without the option to judge whether it helps.
 
 ## Game copy
 

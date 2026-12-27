@@ -64,10 +64,21 @@ function Column({ column }: { column: CriticColumn }) {
   </article>;
 }
 
+/** A change of flow smaller than this is not worth calling one; from the larger one on it is plain to see. */
+const SAME_FLOW = 0.02, CLEAR_FLOW = 0.1;
+
+/** What the rating does to tomorrow, in words: the numbers are D08's. */
+export function flowText(ratio: number): string {
+  const change = Math.abs(ratio - 1);
+  const effect = change < SAME_FLOW ? 'Зміна рейтингу майже не позначиться на гостях: за нинішніх планів завтра їх буде стільки ж.'
+    : `Через зміну рейтингу завтра за нинішніх планів гостей буде ${change < CLEAR_FLOW ? 'трохи' : 'помітно'} ${ratio > 1 ? 'більше' : 'менше'}.`;
+  return `${effect} Новини й персонал рахуються окремо.`;
+}
+
 /** What each worker's count stands for. */
 const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
-export function DayReport({ name, seed, items, finished = [], report, days, week = null, advice = null, scene = null, next, save }: { name: string; seed: number; items: readonly string[]; finished?: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab) => void; save?: () => Promise<boolean> }) {
+export function DayReport({ name, seed, items, finished = [], report, days, week = null, advice = null, scene = null, next, save }: { name: string; seed: number; items: readonly string[]; finished?: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab, skill?: string) => void; save?: () => Promise<boolean> }) {
   const dishOf = useDishOf();
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
@@ -84,13 +95,14 @@ export function DayReport({ name, seed, items, finished = [], report, days, week
         <h3 id="advice-title">{advice.title}</h3>
         <p>{advice.text}</p>
         {/* Each choice goes to the night, on the tab where it is made. */}
-        <div>{advice.choices.map(({ tab, label, note }) => <button key={label} type="button" onClick={event => { if (event.detail <= 1) next(tab); }}>
+        <div>{advice.choices.map(({ tab, skill, label, note }) => <button key={label} type="button" onClick={event => { if (event.detail <= 1) next(tab, skill); }}>
           {label}{note && <small>{note}</small>}
         </button>)}</div>
       </section>}
       <div className="report-rating">
         <h3>Рейтинг</h3>
         <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>
+        <p>{flowText(report.flowRatio)}</p>
         {(report.groups.length > 0 || report.closedEarly) && <ul>
           {report.closedEarly && <li><strong>Зачинилися раніше.</strong> Один відгук лише про надійність: {EARLY_CLOSE_SCORE} зі 100.</li>}
           {report.groups.map(({ factor, good, count }) => <li key={`${factor}-${good}`}>

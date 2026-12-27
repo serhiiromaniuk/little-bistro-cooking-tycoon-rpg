@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { heroRoles } from '../content/heroes';
 import { BREAKS_NEEDED, competingKeystone, findSkill, payersOf, skills, type Skill } from '../content/skills';
 import { items } from '../content/items';
+import { levelCost } from '../core/growth';
 import { findWorker } from '../content/staff';
 import { money } from '../content/money';
 import type { Session } from '../app/session';
@@ -125,14 +126,15 @@ function SkillLink({ skill, data, follow }: { skill: Skill; data: NightData; fol
   </button>;
 }
 
-type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn: () => void; refund: () => void; close: () => void; follow: (id: string) => void; back?: (() => void) | undefined };
+/** Without `learn` and `refund` the details only tell. */
+type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn?: (() => void) | undefined; refund?: (() => void) | undefined; close: () => void; follow: (id: string) => void; back?: (() => void) | undefined };
 
 export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, follow, back }: Details) {
   const [confirming, setConfirming] = useState(false);
   const state = skillState(skill, data.skills, data);
   const owned = state === 'owned';
   const lacks = missing(skill, data.skills, data.sp, data, cash);
-  const quote = owned ? respecQuote({ ...data, phase: 'night' }, skill.id) as RespecQuote : null;
+  const quote = owned && refund ? respecQuote({ ...data, phase: 'night' }, skill.id) as RespecQuote : null;
   const blocks = quote ? inTheWay(quote, cash) : [];
   const shoes = skill.costMinor !== undefined;
   const before = skill.prerequisites.map(id => findSkill(id)!);
@@ -142,27 +144,27 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
     <p>{title}:</p>
     {nodes.map(node => <SkillLink key={node.id} skill={node} data={data} follow={follow} />)}
   </div>;
-  const action = owned ? { label: 'Віддати', blocked: blocks.length > 0, ask: true, act: refund }
+  const action = !learn || !refund ? null : owned ? { label: 'Віддати', blocked: blocks.length > 0, ask: true, act: refund }
     : { label: state === 'locked' ? 'Замкнено' : 'Вивчити', blocked: lacks.length > 0, ask: !!skill.large, act: learn };
   // The buttons stay at the top, where they are whatever the length of the text below.
   return <aside className="skill-details" aria-label={skill.name}>
     <div className="skill-actions">
-      {confirming ? <>
+      {action && (confirming ? <>
         <button type="button" className="skill-learn" disabled={data.pending || action.blocked} onClick={once(action.act)}>{owned ? 'Так, віддати' : 'Так, вивчити'}</button>
         <button type="button" onClick={once(() => setConfirming(false))}>Ні</button>
       </> : <button type="button" className="skill-learn" data-hinted={hinted || undefined} disabled={data.pending || action.blocked}
-        onClick={once(action.ask ? () => setConfirming(true) : action.act)}>{action.label}</button>}
+        onClick={once(action.ask ? () => setConfirming(true) : action.act)}>{action.label}</button>)}
       {/* Tapped again and again it goes further back, so it takes a quick second tap too. */}
       {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
       <button type="button" aria-label="Закрити" onClick={close}>✕</button>
     </div>
-    {confirming && <p className="skill-confirm" role="alert">{owned
+    {action && confirming && <p className="skill-confirm" role="alert">{owned
       ? `Віддати за ${money(RESPEC_MINOR)}? Повернеться ${points(skill)}.${shoes ? ' Гроші за взуття не повернуться.' : ''}`
       : `Вивчити? Спишеться ${points(skill)}${skill.costMinor ? ` і ${money(skill.costMinor)}` : ''}.${skill.gains ? ` ${skill.gains}` : ''}${skill.upkeepMinor ? ` Утримання подорожчає на ${money(skill.upkeepMinor)} за день.` : ''}`}</p>}
     <div className="skill-text" aria-live="polite">
       <h3>{skill.name}</h3>
+      {owned && <p><strong>✓ Вивчено</strong></p>}
       {quote && <>
-        <p><strong>✓ Вивчено</strong></p>
         <p>Віддати: {money(quote.priceMinor)} з каси, повернеться {points(skill)}.{shoes && ' Гроші за взуття не повертаються.'}</p>
         {blocks.map(line => <p key={line}><strong>{line}</strong></p>)}
       </>}
@@ -182,8 +184,24 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
   </aside>;
 }
 
+/** Who the heroes are by now, above the map: each one's level, experience, points and learned skills. */
+export function Heroes({ data }: { data: Pick<NightData, 'growth' | 'sp' | 'skills'> }) {
+  return <div className="heroes">{(Object.keys(starts) as HeroId[]).map(id => {
+    const { level, xp } = data.growth[id];
+    // A joint skill was paid by both, so both have it.
+    const learned = data.skills.map(skill => findSkill(skill)!).filter(skill => payersOf(skill).includes(id));
+    return <section key={id} aria-label={heroRoles[id].name}>
+      <p><strong>{heroRoles[id].name} · рівень {level}</strong><br />досвід {xp} з {levelCost(level)} · очок: {data.sp[id]}</p>
+      {learned.length ? <details>
+        <summary>Вивчено: {learned.map(skill => skill.name).join(', ')}</summary>
+        <ul>{learned.map(skill => <li key={skill.id}><strong>{skill.name}.</strong> {skill.text}</li>)}</ul>
+      </details> : <p>Навичок ще немає.</p>}
+    </section>;
+  })}</div>;
+}
+
 /** `open` is the node whose details show at the start. */
-export function SkillTab({ data, cash, session, hinted, open = null }: { data: NightData; cash: number; session: Session; hinted: string | null; open?: string | null }) {
+export function SkillTab({ data, cash, session, hinted = null, open = null }: { data: NightData; cash: number; session?: Session | undefined; hinted?: string | null; open?: string | null }) {
   const [zoom, setZoom] = useState(1);
   const [selected, setSelected] = useState<string | null>(open);
   /** The skills the links led away from, for the way back. */
@@ -208,6 +226,8 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
   /** Puts the node in the middle of the view, as far as the edges of the board allow. */
   const show = (id: string, way: string[]) => {
     const view = map.current!, { x, y } = at(findSkill(id)!.position);
+    // The map stands below the heroes: all of it comes on screen first.
+    view.scrollIntoView({ block: 'nearest' });
     view.scrollTo(x - view.clientWidth / 2, y - view.clientHeight / 2);
     setSelected(id);
     setTrail(way);
@@ -237,7 +257,7 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
     </div>
     {/* Another node, or the same one bought or given back, asks nothing that was asked before. */}
     {skill ? <SkillDetails key={`${skill.id}:${data.skills.includes(skill.id)}`} skill={skill} data={data} cash={cash} hinted={hinted === skill.id}
-      learn={() => session.learnSkill(skill.id)} refund={() => session.refundSkill(skill.id)} close={() => select(null)}
+      learn={session && (() => session.learnSkill(skill.id))} refund={session && (() => session.refundSkill(skill.id))} close={() => select(null)}
       follow={id => show(id, [...trail, skill.id])} back={trail.length ? () => show(trail.at(-1)!, trail.slice(0, -1)) : undefined} />
       : <aside className="skill-details">
         {/* The keyboard's own key puts it away, so the results can be seen. */}

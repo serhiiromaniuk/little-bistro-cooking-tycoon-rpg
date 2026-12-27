@@ -5,7 +5,7 @@ import type { ShiftOffer } from '../app/session';
 
 export interface ShiftChooser { offer: ShiftOffer; setSeating: (stopped: boolean) => void; closeEarly: () => void }
 
-/** D05: Міра's two ways to end the rush, each with its price above the button. */
+/** D05: Mira's two ways to end the rush, each with its price above the button. */
 export function ShiftPanel({ offer: { stopped, leaving, orders }, setSeating, closeEarly, close }: ShiftChooser & { close: () => void }) {
   return <section className="shift-panel" aria-label="Кінець зміни">
     <div className="shift-head"><h2>Дайте мені п’ять хвилин</h2><button type="button" aria-label="Закрити" onClick={close}>✕</button></div>

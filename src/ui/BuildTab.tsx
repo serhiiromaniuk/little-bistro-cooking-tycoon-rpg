@@ -17,7 +17,7 @@ function Terms({ project, data }: { project: Project; data: NightData }) {
     <li>Ціна: <strong>{money(project.priceMinor)}</strong>, одразу</li>
     <li>Роботи: {daysText(project.days)}; рахується кожен закритий день</li>
     <li>Поки тривають, зміни коротші на {project.shiftCutPercent}%: {hours} год — лише до {clockAt(short)}</li>
-    <li>Коли відкриється, гостей приходитиме на <strong>{project.demandPercent - 100}% більше</strong>{project.closedIn && ' у суху погоду; у дощ і мороз тут зачинено, а утримання платиться щодня'}</li>
+    <li>Коли відкриється, за доброго рейтингу гостей приходитиме до <strong>{project.demandPercent - 100}% більше</strong>{project.closedIn && ' у суху погоду; у дощ і мороз тут зачинено, а утримання платиться щодня'}</li>
     <li>Потім утримання {money(upkeep + project.upkeepMinor)} за день замість {money(upkeep)}</li>
   </ul>;
 }
@@ -33,7 +33,7 @@ function Progress({ project, daysLeft }: { project: Project; daysLeft: number })
 }
 
 const stationNames: Record<ModStation, string> = {
-  stove: 'Плита', stove2: 'Друга конфорка', 'cutting-board': 'Обробна дошка', counter: 'Стійка', sink: 'Мийка', dishwasher: 'Посудомийка',
+  stove: 'Плита', stove2: 'Друга конфорка', 'cutting-board': 'Обробна дошка', counter: 'Стільниця', sink: 'Мийка', dishwasher: 'Посудомийка',
 };
 const statNames: Record<ModEffect['stat'], string> = {
   hand: 'час роботи під дотиками', left: 'час роботи без дотиків', heating: 'час нагрівання', window: 'час, поки страва не зіпсується', cycle: 'час миття', load: 'посуду за раз',
@@ -48,7 +48,7 @@ function Effect({ effect }: { effect: ModEffect }) {
 }
 
 /** D09: what can be screwed onto each station that is there, with what it gives and takes. */
-function Fittings({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
+function Fittings({ data, cash, session }: { data: NightData; cash: number; session?: Session | undefined }) {
   return <>
     <h3>Доробки станцій</h3>
     <p>По одній на станцію. Заміна коштує як нова доробка; зняття безплатне, грошей не повертає.</p>
@@ -57,15 +57,15 @@ function Fittings({ data, cash, session }: { data: NightData; cash: number; sess
       const busy = fittingBusy(data, station);
       return <section className="staff-card" key={station} aria-label={stationNames[station]}>
         <p><strong>{stationNames[station]}</strong> · {fitted ? `стоїть «${fitted.name}»` : 'без доробок'}</p>
-        {busy && <p role="status">{busyText[station]}</p>}
+        {session && busy && <p role="status">{busyText[station]}</p>}
         {modifications.filter(part => part.stations.includes(station)).map(part => <div key={part.id}>
-          <p><strong>{part.name}</strong> · {money(part.priceMinor)}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}</p>
+          <p><strong>{part.name}</strong> · {money(part.priceMinor)}{!session && part === fitted && ' · ✓ стоїть'}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}</p>
           <ul><Effect effect={part.gain} /><Effect effect={part.cost} /></ul>
-          <div className="staff-actions">
+          {session && <div className="staff-actions">
             {part === fitted
               ? <button type="button" disabled={data.pending || busy} onClick={event => { if (event.detail <= 1) session.fitStation(station, null); }}>Зняти: {part.name}</button>
               : <button type="button" disabled={data.pending || busy || cash < part.priceMinor} onClick={event => { if (event.detail <= 1) session.fitStation(station, part.id); }}>{fitted ? 'Замінити на' : 'Встановити'}: {part.name}</button>}
-          </div>
+          </div>}
         </div>)}
       </section>;
     })}
@@ -73,7 +73,7 @@ function Fittings({ data, cash, session }: { data: NightData; cash: number; sess
 }
 
 /** The night's building works: what each project costs before it is bought, how far it is after. */
-export function BuildTab({ data, cash, session }: { data: NightData; cash: number; session: Session }) {
+export function BuildTab({ data, cash, session }: { data: NightData; cash: number; session?: Session | undefined }) {
   return <div className="night-panel"><h3>Будівництво</h3>
     {projects.map(project => {
       const built = data.built.includes(project.id);
@@ -82,15 +82,15 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
       return <section className="staff-card" key={project.id} aria-label={project.name}>
         <p><strong>{project.name}</strong> · {project.about}</p>
         {built ? <div role="status"><p>Збудовано. Утримує {money(project.upkeepMinor)} на день.</p>
-          <ClosedRooms finished={[project.id]} seed={data.seed} day={data.day + 1} when="завтра" /></div>
+          <ClosedRooms finished={[project.id]} seed={data.seed} day={session ? data.day + 1 : data.day} when={session ? 'завтра' : 'сьогодні'} /></div>
           : running ? <Progress project={project} daysLeft={running.daysLeft} />
             : <>
               <Terms project={project} data={data} />
-              <p>Скасувати роботи не можна.{cash < project.priceMinor && ` Бракує ${money(project.priceMinor - cash)}.`}{busy && ' Спершу мають завершитися інші роботи.'}</p>
-              <div className="staff-actions">
+              <p>{session && 'Скасувати роботи не можна.'}{cash < project.priceMinor && ` Бракує ${money(project.priceMinor - cash)}.`}{busy && ' Спершу мають завершитися інші роботи.'}</p>
+              {session && <div className="staff-actions">
                 <button type="button" disabled={data.pending || busy || cash < project.priceMinor}
                   onClick={event => { if (event.detail <= 1) session.startProject(project.id); }}>Почати: {project.name}</button>
-              </div>
+              </div>}
             </>}
       </section>;
     })}

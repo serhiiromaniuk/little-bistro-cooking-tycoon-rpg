@@ -142,3 +142,25 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T34 terrace: on both phones check that the two outdoor tables are visible and comfortable to tap, that it is noticeable that the terrace is closed in rain, and that smoothness does not drop; only 667×320 browser screenshots were inspected.
 
 - T38: phone checks remain pending; the device-testing instructions have been translated.
+
+- T40: on both phones check that a line of five is readable beside the bistro name and menu board, and that the longer rating explanation fits its card; only one 844×390 browser screenshot of the line was inspected.
+
+- T41 ticket priority and patience layout: real phone check pending.
+
+- T41 order of work: on both phones check that the number tags over the stations and pans, the seconds in the stove sign, the pass label and a long step on Lev’s portrait are readable; only 844×390 and 667×320 browser screenshots were inspected.
+
+- T41 station names: real-phone readability remains untested; renderer choice stays provisional.
+
+- T41 kitchen signs: check on both phones that the second lines, the fanned-out back-row signs with their lines, and the words on an idle tap are readable; only 667×320 and 844×390 browser screenshots were inspected.
+
+- T41 room signals: real-phone visibility and patience-bar clearance remain unchecked; renderer choice remains provisional.
+
+- T42 departure signs: check on both phones that the stars and reasons over leaving guests and at the entrance are readable and tell paid from lost in 3 s; only an 844×390 browser screenshot was inspected.
+
+- T42 portrait signal and shift line: check on a real phone; automated 667×320 browser test only.
+- T43: at night, check that «Нове» on a tab reads clearly and that the map under «Герої» is easy to reach by scrolling.
+- T43 stock basket control: real-phone check pending; only an 844×390 browser screenshot was inspected.
+- T43 new-recipe card: check on both phones that its two buttons are easy to tell apart and hit; only an 844×390 browser screenshot was inspected.
+- T43 daytime Bistro: phone checks pending; only an 844×390 browser screenshot was inspected. Renderer choice remains provisional.
+- T44 (`?shelf=1`): check that «Відкласти»/«Забрати» and the «Відкладено» tag are readable and easy to hit, also at 667×320; only an 844×390 browser screenshot was inspected.
+- Playtest 1 review: check the HUD row with «Бістро», the fullscreen notice and the first hint on both phones, including landscape insets.

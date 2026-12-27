@@ -309,7 +309,7 @@ describe('heat windows of a fitted burner', () => {
     expect(heatingTicksOf(pan, burnerOf(state, 'stove2'))).toBe(300);
   });
 
-  it('is what Лев takes off the stove', () => {
+  it('is what Lev takes off the stove', () => {
     const state = workshop(broken('sink'));
     Object.assign(state, { phase: 'service', fitted: { stove: 'turbo-burner' }, tick: 330 });
     state.stations.stove = { ...pan };

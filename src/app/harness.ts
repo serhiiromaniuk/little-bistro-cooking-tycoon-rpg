@@ -1,10 +1,12 @@
+import { DEV_SHIFT_HOURS, type DevShift } from '../core/shift';
+
 declare const __HARNESS__: boolean;
 declare const __BUILD_COMMIT__: string;
 
 declare global {
   const __HARNESS__: boolean;
   interface Window {
-    __bistro?: { commit: string; mode: string; renderer: 'webgl' | 'canvas' | null; games: number; selected: string | null; actorCount: number; session?: () => ReturnType<import('./session').Session['snapshot']>; targetPoint?: (id: string) => { x: number; y: number } | null; targetRect?: (id: string) => { left: number; top: number; right: number; bottom: number } | null; camera?: () => { x: number; y: number; zoom: number; framing: string; settled: boolean }; setCamera?: (zoom: number, x: number, y: number) => void; overlap?: () => { x: number; y: number; front: string; behind: string } | null; perf?: () => import('../platform/perf').PerfSummary; loopCounts?: () => { draws: number; callbacks: number }; advanceFrames?: (count: number) => void; heroes?: () => ReturnType<import('./session').Session['heroes']>; spriteFrame?: (id: string) => string | null; spritePosition?: (id: string) => { x: number; y: number } | null; staff?: () => { id: string; says: string }[]; containers?: () => string[]; doorSign?: () => string | null; terrace?: () => string | null; terraceSign?: () => string | null; nameSign?: () => string; hallDecor?: () => { floor: string; wall: string; pieces: string[] }; brokenSign?: () => string | null };
+    __bistro?: { commit: string; mode: string; renderer: 'webgl' | 'canvas' | null; games: number; selected: string | null; actorCount: number; session?: () => ReturnType<import('./session').Session['snapshot']>; targetPoint?: (id: string) => { x: number; y: number } | null; targetRect?: (id: string) => { left: number; top: number; right: number; bottom: number } | null; camera?: () => { x: number; y: number; zoom: number; framing: string; settled: boolean }; setCamera?: (zoom: number, x: number, y: number) => void; overlap?: () => { x: number; y: number; front: string; behind: string } | null; perf?: () => import('../platform/perf').PerfSummary; loopCounts?: () => { draws: number; callbacks: number }; advanceFrames?: (count: number) => void; heroes?: () => ReturnType<import('./session').Session['heroes']>; spriteFrame?: (id: string) => string | null; spritePosition?: (id: string) => { x: number; y: number } | null; staff?: () => { id: string; says: string }[]; containers?: () => string[]; doorSign?: () => string | null; terrace?: () => string | null; terraceSign?: () => string | null; nameSign?: () => string; hallDecor?: () => { floor: string; wall: string; pieces: string[] }; brokenSign?: () => string | null; roomSignals?: () => { work: string[]; patienceFront: boolean }; marks?: () => { key: string; text: string; dish: string | null }[] };
   }
 }
 
@@ -12,6 +14,18 @@ declare global {
 export function harnessSeed(search: string): number {
   const seed = Number(new URLSearchParams(search).get('seed'));
   return Number.isInteger(seed) && seed >= 0 && seed <= 0xffff_ffff ? seed : 0;
+}
+
+/** The short day asked for with `?shift=1|2`. Only the dev server and the test build listen. */
+export function devShiftOption(search: string): DevShift | null {
+  if (!(__HARNESS__ || import.meta.env.DEV)) return null;
+  const asked = new URLSearchParams(search).get('shift');
+  return DEV_SHIFT_HOURS.find(hours => String(hours) === asked) ?? null;
+}
+
+/** Whether `?shelf=1` asks for the place to set a dish aside; only where `?shift=` is heard too. */
+export function shelfOption(search: string): boolean {
+  return (__HARNESS__ || import.meta.env.DEV) && new URLSearchParams(search).get('shelf') === '1';
 }
 
 if (__HARNESS__) {

@@ -30,7 +30,7 @@ const ticksFor = (state: GameState, targetId: string, work: number, rate: number
   return ticks;
 };
 
-describe('Кухня майбутнього', () => {
+describe('Kitchen of the future', () => {
   it('can be reached through both heroes, each of whom pays, and can be given back', () => {
     expect(validateReach()).toEqual([]);
     expect(findSkill('J04')).toMatchObject({ owner: 'joint', prerequisites: ['F14', 'D10'], large: true });

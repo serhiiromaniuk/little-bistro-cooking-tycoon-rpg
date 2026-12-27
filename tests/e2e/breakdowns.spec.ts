@@ -10,7 +10,7 @@ test('a broken stove is marked, repaired for money and stays repaired after a re
   const seed = Array.from({ length: 2000 }, (_, i) => i + 1).find(i => breakdownOf(i, 8, items)?.fault.id === 'stove')!;
   const fault = breakdownOf(seed, 8, items)!;
   const state = createGameState(seed);
-  Object.assign(state, { day: 8, items, story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day: 8, items, story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false } });
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   const resume = async () => {

@@ -8,7 +8,7 @@ export type SkillRejection = 'wrong-phase' | 'unknown-skill' | 'already-owned' |
 export type SkillEvent = { type: 'SKILL_ALLOCATED' | 'SKILL_REFUNDED'; skillId: string };
 /** What of the run a skill may wait for. */
 export type Unlocks = Pick<GameState, 'day' | 'wroteOff' | 'breaks' | 'mastery'>;
-/** Лев's servings of one dish that make it «стабільність». */
+/** Lev's servings of one dish that make it «стабільність». */
 export const STABLE_SERVINGS = masteryStages.find(({ name }) => name === 'стабільність')!.from;
 
 /** Whether what the skill waits for has happened; its prerequisites are another matter. */

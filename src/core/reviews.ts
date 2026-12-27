@@ -100,7 +100,7 @@ export function dayScores(reviews: readonly Review[], closedEarly: boolean): rea
 }
 
 /**
- * `0.85 * old + 0.15 * mean score`, rounded once; a day without reviews changes nothing. The critic's
+ * `0.75 * old + 0.25 * mean score` (TUNE), rounded once; a day without reviews changes nothing. The critic's
  * review weighs `CRITIC_WEIGHT` in the mean, so it is never more than the one day's step.
  */
 export function reputationAfter(reputation: number, reviews: readonly (Pick<Review, 'score'> & Partial<Pick<Review, 'type'>>)[]): number {
@@ -109,7 +109,7 @@ export function reputationAfter(reputation: number, reviews: readonly (Pick<Revi
   const count = reviews.reduce((sum, review) => sum + weightOf(review), 0);
   const total = reviews.reduce((sum, review) => sum + weightOf(review) * review.score, 0);
   // Whole numbers up to the one division, so no fraction is rounded on the way.
-  return Math.round((85 * reputation * count + 1500 * total) / (100 * count));
+  return Math.round((75 * reputation * count + 2500 * total) / (100 * count));
 }
 
 /** The column the critic prints in the evening, or null when they left no review. */

@@ -24,7 +24,7 @@ describe('hand-work breakdowns', () => {
     expect(handWorkBreakdown(seed, 7)).toBeNull();
   });
 
-  it('slows Лев, the cook and assistant on the board, including after reload', () => {
+  it('slows Lev, the cook and assistant on the board, including after reload', () => {
     const seed = seedFor('cutting-board');
     const state = createGameState(seed);
     state.day = 8;

@@ -43,7 +43,7 @@ test('session publishes minutes through the morning and into service', () => {
   for (let now = 2250; now <= 62500; now += 250) session.frame(now);
   expect(session.snapshot()).toMatchObject({ tick: 625, phase: 'service', paused: false });
   expect(minutes.at(-1)).toBe(31);
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: minutes.at(-1)!, clock: { day: 1, phase: 'morning', minute: 510 + minutes.at(-1)! }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: minutes.at(-1)!, clock: { day: 1, phase: 'morning', minute: 510 + minutes.at(-1)! }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' }));
   expect(hud).toContain('09:01');
   expect(createSession(() => {}).snapshot().tick).toBe(0);
 });
@@ -210,7 +210,7 @@ test('counter assignment, handoff and passive completion publish each status onc
   while (session.heroes()[0]!.task?.stage === 'walking') session.frame(now += 100);
   expect(session.heroes()[0]!.task?.mode).toBe('manual');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('manual');
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: session.walking(), status: session.status() }));
   expect(hud).toContain('Збирає');
   session.selectHero('hero-2');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('passive');
@@ -230,7 +230,7 @@ test('the cutting board only walks there and says there is nothing to cut', () =
   const session = createSession(() => {});
   session.frame(0);
   session.walkTo('cutting-board');
-  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
   expect(session.heroes()[0]).toMatchObject({ task: null, walk: { targetId: 'cutting-board' } });
   let now = 0;
   for (let i = 0; i < 50; i++) session.frame(now += 100);
@@ -238,7 +238,7 @@ test('the cutting board only walks there and says there is nothing to cut', () =
   expect(session.message()).toBeNull();
   // A hero who already stands there is told the same.
   session.walkTo('cutting-board');
-  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
   expect(session.manualProgress()).toBeNull();
 });
 
@@ -279,11 +279,11 @@ test('a refusal gives way to news and goes away by itself', () => {
   let now = 0;
   session.frame(now);
   session.walkTo('stove');
-  expect(session.rejection()).toBe('Яєчня ще готується');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 1 с');
   while (session.stoveStage() !== 'ready') session.frame(now += 100);
   expect(session.message()).toBe('Яєчня готова до зняття');
   expect(session.rejection()).toBeNull();
-  expect(shown).toEqual(['Яєчня ще готується', null]);
+  expect(shown).toEqual(['Яєчня ще готується · ще 1 с', null]);
 
   session.walkTo('pass');
   session.selectHero('hero-2');
@@ -312,7 +312,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(session.message()).toBe('Яєчня на плиті');
   expect(saves.at(-1)!.stations.stove).not.toBeNull();
   session.walkTo('stove');
-  expect(session.rejection()).toBe('Яєчня ще готується');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 12 с');
   session.walkTo('fridge');
   expect(session.rejection()).toBeNull();
   while (session.stoveStage() !== 'ready') session.frame(now += 100);
@@ -322,7 +322,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(session.message()).toBe('Яєчня готова · 100');
   expect(session.stoveStage()).toBeNull();
   expect(saves.at(-1)!.stations.stove).toBeNull();
-  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
+  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Продукти беруться звідси самі', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
 });
 
 test('F04 warns 20 ticks before the eggs are ready, and a reload keeps the warning without repeating the message', () => {
@@ -448,11 +448,11 @@ test('the paid sum and its message appear only after the commit, and a reload pa
 
   session.walkTo('cash-desk');
   await settle();
-  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([90_000, null, null]);
   release();
   await writer.drain();
   await settle();
-  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([97_000, 'Оплачено · +70 ₴', 7000]);
   expect(seen.at(-1)).toEqual([97_000, 'Оплачено · +70 ₴']);
 
   const reloaded = createSession(() => {}, { state: durable.at(-1)!.state, restored: true });
@@ -471,10 +471,10 @@ test('a payment whose commit failed is shown only after the retry', async () => 
   session.walkTo('cash-desk');
   await settle();
   expect(session.saveFailed()).toBe(true);
-  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([90_000, null, null]);
   full = false;
   await session.retrySave();
-  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([97_000, 'Оплачено · +70 ₴', 7000]);
   expect(durable.at(-1)!.state.cashMinor).toBe(97_000);
 });
 
@@ -598,10 +598,10 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   session.selectHero('hero-2');
   go('pass');
   go('table-1');
-  expect(states()).toEqual(['eating', 'waiting']);
+  expect(states()).toEqual(['waiting', 'eating']);
   run(401);
-  expect(states()).toEqual(['paying', 'waiting']);
-  expect(kitchen().tickets[0]!.tableId).toBeNull();
+  expect(states()).toEqual(['waiting', 'paying']);
+  expect(kitchen().tickets[1]!.tableId).toBeNull();
   run(30);
   go('cash-desk');
   expect(states()).toEqual(['waiting']);
@@ -621,16 +621,16 @@ test('a burnt pan covers no ticket, and a refused order leaves the list', () => 
 test('the HUD names every ticket state, offers refusal until serving, and shows hands, pass and cash', () => {
   const states = ['waiting', 'cooking', 'ready', 'pass', 'eating', 'paying'] as const;
   const names = ['Чекає', 'Готується', 'Готова', 'На видачі', 'Їсть', 'Платить'];
-  const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
+  const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок' }], hands: [null, null], pass: [] });
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [], step: null, aside: { put: false, take: null } });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
     expect(hud).not.toContain('Видача');
   });
-  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'] });
+  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'], step: null, aside: { put: false, take: null } });
   expect(hud).toContain('Каса: 970 ₴');
   expect(hud).toContain('Видача 2/3');
   expect(hud).toContain('aria-label="Міра, готова, у руках: Яєчня"');
@@ -650,7 +650,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.manualWork() !== null);
   expect(session.manualWork()).toBe('assemble:toast');
   expect(session.status()).toBe('hero-1:assemble,hero-2:idle');
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', status: session.status(),
     task: { operationId: 'assemble', dishId: 'toast', progress: 0, swipePx: 40, stroke: () => {}, letWork: () => {}, cancel: () => {} } }));
   expect(hud).toContain('aria-label="Збирання"');
   expect(hud).toContain('Торкайся, щоб збирати: Тост із сиром');
@@ -658,7 +658,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.manualWork() === null);
   expect(session.message()).toBe('Тост із сиром: зібрано');
   session.walkTo('pass');
-  expect(session.rejection()).toBe('Спершу виклади страву на стійці');
+  expect(session.rejection()).toBe('Спершу виклади страву на стільниці');
   session.walkTo('counter');
   expect(session.rejection()).toBe('Спершу приготуй на плиті');
   session.walkTo('stove');
@@ -674,10 +674,54 @@ test('the counter opens its own panel, and messages and the portrait use the nam
 });
 
 
-test('the sink reports when there is nothing to wash', () => {
-  const session = createSession(() => {});
-  session.walkTo('sink');
-  expect(session.rejection()).toBe('Немає посуду для миття');
+test('a tap on a station with nothing to do says what the place is for', () => {
+  const state = createGameState(0);
+  const session = createSession(() => {}, { state });
+  session.frame(0);
+  const tap = (targetId: string) => {
+    session.walkTo(targetId);
+    return [session.message(), session.rejection()];
+  };
+  expect(tap('counter')).toEqual(['Тут збирають страву й викладають на тарілку', null]);
+  expect(tap('stove')).toEqual(['Тут готують гаряче', null]);
+  expect(tap('sink')).toEqual(['Тут миють брудний посуд', null]);
+  expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
+  expect(tap('fridge')).toEqual(['Продукти беруться звідси самі', null]);
+  expect(tap('pass')).toEqual(['Сюди Лев ставить готове, звідси забирає Міра', null]);
+  expect(session.heroes()[0]!.walk?.targetId).toBe('pass');
+  let now = 0;
+  while (session.walking() !== '') session.frame(now += 100);
+  session.selectHero('hero-2');
+  expect(tap('dish-return')).toEqual(['Гості лишають тут посуд', null]);
+  // Another hero's station still offers the switch and explains nothing.
+  session.selectHero('hero-1');
+  for (let i = 0; i < 40; i++) session.frame(now += 100);
+  expect(tap('dish-return')).toEqual([null, null]);
+  expect(session.switchPrompt()).toBe('hero-2');
+});
+
+test('the pass explains nothing to a hero who has something to take or to put there', () => {
+  const state = createGameState(1);
+  state.pass = [plated()];
+  state.activeCharacterId = 'hero-2';
+  const session = createSession(() => {}, { state });
+  session.walkTo('pass');
+  expect(session.message()).toBeNull();
+
+  const other = createGameState(1);
+  other.characters[0]!.carrying = plated();
+  const lev = createSession(() => {}, { state: other });
+  lev.walkTo('pass');
+  expect(lev.message()).toBeNull();
+});
+
+test('the board still offers the prep choice before it explains itself', () => {
+  const state = createGameState(1);
+  state.menu = [...state.menu, 'salad'];
+  const session = createSession(() => {}, { state });
+  session.walkTo('cutting-board');
+  expect(session.prepSnapshot()).not.toBe('null');
+  expect(session.message()).toBeNull();
 });
 
 test('a table tap clears a dirty table, and plating says when no ware is clean', () => {
@@ -732,9 +776,10 @@ test('ticket prioritization updates the session and the rendered next step', () 
   session.prioritizeOrder('g1-2');
   const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
   expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
-  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
+  const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
   expect(hud).toContain('Поставити на плиту');
-  expect(hud).toContain('На початок черги');
+  expect(hud).toContain('Першим');
+  expect(hud).toContain('Терпіння:');
 });
 
 test('the evening and the night follow on from the last guest, saved at each step', async () => {
@@ -935,7 +980,7 @@ test('the HUD shows the new rating only once the evening that moved it is commit
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const writer = createSaveWriter({ write: async () => { await gate; } }, null);
   const session = createSession(() => {}, { state, writer });
-  const hud = () => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: null }, openBistro: () => {}, pause: () => {}, selectHero: () => {},
+  const hud = () => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: null }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {},
     activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', reputation: session.reputation() }));
   session.frame(0);
   session.frame(100);
@@ -944,9 +989,9 @@ test('the HUD shows the new rating only once the evening that moved it is commit
   release();
   await writer.drain();
   await settle();
-  // 0.85 * 6500 + 0.15 * 10000 = 7025
-  expect(session.reputation()).toBe(7025);
-  expect(hud()).toContain('Рейтинг: 3,8 ★');
+  // 0.75 * 6500 + 0.25 * 10000 = 7375
+  expect(session.reputation()).toBe(7375);
+  expect(hud()).toContain('Рейтинг: 4,0 ★');
 });
 
 test('a level is told by day, together with the payment that brought it', async () => {
@@ -992,12 +1037,12 @@ test('the hint is published as it changes, and skipping and the switch are saved
   expect(session.hintTarget()).toBeNull();
   session.skipHint('open');
   expect(shown()).toBeNull();
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: true });
   session.pause();
   session.setHints(false);
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: false });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: false });
   session.setHints(true);
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: true });
   expect(seen).toEqual([[undefined, true], [undefined, true], [undefined, false], [undefined, true]]);
 });
 
@@ -1114,11 +1159,9 @@ test('the skill details say the effect, the price and what is missing', () => {
   expect(panel('D01')).toMatch(/class="skill-learn">Віддати/);
 });
 
-test('the book explains its lock and shows only observed facts, their counts and first day', () => {
+test('the book shows only observed facts, their counts and first day', () => {
   const state = skillNight();
-  const session = createSession(() => {}, { state });
   const render = (data: NightData) => renderToStaticMarkup(createElement(BookTab, { data }));
-  expect(render(night(session))).toContain('Книгу гостей відкриває');
   state.skills = ['D01'];
   state.book.visits.grandma = 2;
   state.book.facts['grandma:traditional'] = { day: 2, count: 3 };
@@ -1199,4 +1242,17 @@ test('lab trials and names are committed before the night screen shows them', as
   session.nameVariant(1, 'Тепла мрія');
   await settle();
   expect(durable.at(-1)!.state.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
+});
+
+test('room work follows the active hero even with hints off', () => {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', story: { learned: [], opened: [], hints: false } });
+  Object.assign(state.orders[0]!, { dishId: 'tea' });
+  const session = createSession(() => {}, { state });
+  expect(session.workTargets()).toContain('stove');
+  expect(session.guests()[0]!.dishId).toBe('tea');
+  session.selectHero('hero-2');
+  expect(session.workTargets()).not.toContain('stove');
+  const atDesk = createSession(() => {}, { state: paying() });
+  expect(atDesk.workTargets()).toContain('cash-desk');
 });

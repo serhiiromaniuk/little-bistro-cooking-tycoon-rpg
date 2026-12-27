@@ -35,7 +35,7 @@ export interface Strategy {
   items: readonly string[];
   /** Percent of the recommended price. */
   pricePercent: number;
-  /** Hired as soon as their skill allows; the tables and the dishes are then left to Тарас. */
+  /** Hired as soon as their skill allows; the tables and the dishes are then left to Taras. */
   crew?: readonly string[];
   /** Hired once the project is finished, when there is work for one more. */
   later?: readonly string[];
@@ -43,9 +43,9 @@ export interface Strategy {
   preps?: boolean;
   /** Hires only once the containers are bought, and sets the assistant to work in them. */
   allStaff?: boolean;
-  /** Dishes the cook is taught as Лев masters them. Once he covers them all, the menu is what he knows. */
+  /** Dishes the cook is taught as Lev masters them. Once he covers them all, the menu is what he knows. */
   teach?: readonly string[];
-  /** Лев takes his break (F11) when his budget has under an hour left and his hands are free. */
+  /** Lev takes his break (F11) when his budget has under an hour left and his hands are free. */
   breaks?: boolean;
   /** The laboratory waits for this day, and then takes two swaps a night. */
   labFromDay?: number;
@@ -54,7 +54,7 @@ export interface Strategy {
   /** Builds it as soon as the till keeps the reserve on top of the price, before more equipment. */
   project?: string;
   /**
-   * The names Міра gives Лев's swaps (GDD §5). With them the bot tries every swap of a dish it knows
+   * The names Mira gives Lev's swaps (GDD §5). With them the bot tries every swap of a dish it knows
    * once the laboratory opens, sells the good ones and picks the rest of the menu by the guest book.
    */
   familyNames?: Readonly<Record<string, string>>;
@@ -94,7 +94,7 @@ export const allStaffRun: Strategy = {
   items: ['containers', 'second-burner', 'dishwasher', 'e-queue'],
 };
 
-/** The long day: a trained cook covers what Лев leaves, in a larger hall. */
+/** The long day: a trained cook covers what Lev leaves, in a larger hall. */
 export const staffedRun: Strategy = {
   name: 'staffed', pricePercent: 115, project: 'larger-hall', shiftHours: 15,
   crew: ['helper-1', 'cook-1'], teach: ['salad'],
@@ -148,7 +148,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const pause = createPauseController();
   const log: DomainEvent[] = [];
   const paidOrders = new Set<string>();
-  /** Лев's own servings of each dish, which is what mastery counts. */
+  /** Lev's own servings of each dish, which is what mastery counts. */
   const servings: Record<string, number> = {};
   /** Swaps already tried, and what tonight's trials cost. */
   const tried = new Set<string>();
@@ -171,7 +171,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const boughtOn = new Map<string, number>(state.batches.map(batch => [batch.id, 0]));
   /** Orders that were served as a family dish and are still to be paid. */
   const familyOrders = new Set<string>();
-  /** Orders taken after Лев had stopped for the day. */
+  /** Orders taken after Lev had stopped for the day. */
   const lateOrders = new Set<string>();
   /** The most of one ingredient the bot has meant to hold, which grows with the day. */
   let mostPortions = PORTIONS;
@@ -264,7 +264,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     }
   };
 
-  /** A new fact in the guest book is worth 10 XP to Міра, once. */
+  /** A new fact in the guest book is worth 10 XP to Mira, once. */
   const readBook = () => {
     for (const id of Object.keys(state.book.facts)) {
       if (facts.has(id)) continue;
@@ -380,7 +380,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     // Forget the lessons in a read-only view, so the story stays as the game left it.
     const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
     let hint = hintOf(view);
-    // Тарас does the tables and the dishes while he is on the shift.
+    // Taras does the tables and the dishes while he is on the shift.
     if (state.staff.some(worker => worker.works)) {
       for (const lessonId of ['clear', 'wash'] as const) {
         if (hint?.lessonId !== lessonId) continue;
@@ -597,13 +597,16 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     totals.expiredMinor += expiredMinor;
     if (long) longDays.push({ levServed: totals.levServed - levServed, cookServed: totals.cookServed - cookServed, paidAfterStop: totals.paidAfterStop - paidAfterStop, resultMinor });
 
-    // A recipe that opens tomorrow is worth 25 XP to Лев on the way into the night.
+    // A recipe that opens tomorrow is worth 25 XP to Lev on the way into the night.
     xp['hero-1'].earned += 25 * dishes.filter(dish => dish.fromDay === day + 1).length;
     send({ type: 'GO_TO_NIGHT' });
     audit();
     trialsMinor = 0;
-    if (splurgeNights.includes(day)) splurge();
-    else spendNight();
+    if (splurgeNights.includes(day)) {
+      splurge();
+      // A purchase that leaves too little brings the loan card up at once, above every night tab.
+      if (loanOffered(state) || suppliesOffered(state)) spendNight();
+    } else spendNight();
     audit();
     const lost = [
       ...pastDate(day + 1).filter(batch => batch.count > 0 && batch.unitCostMinor > 0).map(batch => [batch.id, batch.count * batch.unitCostMinor]),

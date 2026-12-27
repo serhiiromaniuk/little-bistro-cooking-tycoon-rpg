@@ -54,7 +54,11 @@ function change(item: Item, owned: string[], fitted: Fitted, skills: readonly st
   return `Нарізання без нього → з ним: саме ${seconds(both[0]!, passiveRate, false)} → ${seconds(both[1]!, passiveRate, false)}, руками ${seconds(both[0]!, boostRate, true)} → ${seconds(both[1]!, boostRate, true)}`;
 }
 
-interface Props { data: NightData; cash: number; session: Session; hinted: string | null }
+/** Without a session a section is the daytime one: it shows and changes nothing (Playtest1 (a) 3). */
+interface Props { data: NightData; cash: number; session?: Session | undefined; hinted?: string | null }
+
+/** By day what the bistro already has comes first. */
+export const ownedFirst = (list: readonly Item[], owned: readonly string[]) => [...list].sort((a, b) => Number(owned.includes(b.id)) - Number(owned.includes(a.id)));
 
 /** One thing to buy at night, or to sell once it is owned: the shop's equipment and the hall's decorations. */
 export function ItemRow({ item, data, cash, session, hinted }: Props & { item: Item }) {
@@ -62,15 +66,17 @@ export function ItemRow({ item, data, cash, session, hinted }: Props & { item: I
   const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
   return <div className="night-row">
     <span><strong>{item.name}</strong> · {money(item.priceMinor)}<br />{describe(item)}{item.requires ? ` · потрібна навичка «${findSkill(item.requires)!.name}»` : ' · без умов'}{figures && <><br />{figures}</>}
-      {owned && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
-    <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>
+      {owned && session && <><br /><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <> {blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</>}</>}</span>
+    {session ? <button data-hinted={hinted === item.id || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>
+      : owned && <strong>✓ Куплено</strong>}
   </div>;
 }
 
 export function ShopTab(props: Props) {
+  // Decorations are bought on their own tab.
+  const wares = items.filter(item => !item.category);
   return <div className="night-panel"><h3>Магазин</h3>
     {props.data.resaleMinor > 0 && <p role="status">Продано обладнання сьогодні: +{money(props.data.resaleMinor)}</p>}
-    {/* Decorations are bought on their own tab. */}
-    {items.filter(item => !item.category).map(item => <ItemRow key={item.id} {...props} item={item} />)}
+    {(props.session ? wares : ownedFirst(wares, props.data.items)).map(item => <ItemRow key={item.id} {...props} item={item} />)}
   </div>;
 }

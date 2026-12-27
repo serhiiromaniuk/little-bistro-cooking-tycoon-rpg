@@ -16,7 +16,7 @@ async function reloadAndContinue(page: Page) {
   await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
 }
 
-test('an eight-hour shift is chosen at night, spends Лев’s budget and ends at 17:00', async ({ page }) => {
+test('an eight-hour shift is chosen at night, spends Lev’s budget and ends at 17:00', async ({ page }) => {
   // The browser refuses fullscreen here, as an iPhone does.
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
@@ -28,7 +28,7 @@ test('an eight-hour shift is chosen at night, spends Лев’s budget and ends 
   await seedSave(page, state);
   await reloadAndContinue(page);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await expect(page.getByRole('button', { name: /Скрипить, але тримається, вивчено/ })).toBeAttached();
   await expect(page.getByRole('button', { name: /Здоровий темп/ })).toBeAttached();
   await page.getByRole('button', { name: /Здоровий темп/ }).scrollIntoViewIfNeeded();

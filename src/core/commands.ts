@@ -8,16 +8,17 @@ import { patch, repair, type RepairEvent, type RepairRejection } from './repair.
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { respecSkill, type RespecRejection } from './respec.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
+import { acceptRecipe, declineRecipe, type AnnounceEvent } from './newRecipes.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan, takeSupplies, type DayEvent, type ShiftEvent, type ShiftRejection, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
-import { closeComic, learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
+import { closeComic, learn, openSection, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
 import { type BasketLine } from './stock.ts';
 import { buyStock, type PurchaseEvent, type PurchaseRejection } from './suppliers.ts';
 import type { SupplierId } from '../content/suppliers.ts';
 import type { HeatEvent } from './heat.ts';
-import { discardFood, ENTRANCE_ID, refuseOrder, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
+import { ASIDE_ID, asideRejection, discardFood, ENTRANCE_ID, refuseOrder, useAside, type AsideRejection, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
@@ -54,6 +55,8 @@ export type Command =
   | { type: 'PRIORITIZE_ORDER'; orderId: string }
   /** Throws away what the hero holds, wherever they are. */
   | { type: 'DISCARD_FOOD'; characterId: string }
+  /** Lev goes to the counter to leave the dish in his hands there, or to take it back. */
+  | { type: 'SET_ASIDE' | 'TAKE_BACK'; characterId: string }
   /** The night's basket from one supplier, bought whole or not at all. */
   | { type: 'BUY_STOCK'; supplierId: SupplierId; lines: BasketLine[] }
   /** At night: the name over the door, and the hall's colours. */
@@ -75,6 +78,8 @@ export type Command =
   | { type: 'TAKE_SUPPLIES' }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
+  /** The answer to a new recipe's card: into the menu, or «Не зараз». */
+  | { type: 'ACCEPT_RECIPE' | 'DECLINE_RECIPE'; dishId: string }
   /** Building works, paid at once at night (T27). */
   | { type: 'START_PROJECT'; projectId: string }
   | { type: 'HIRE_WORKER'; workerId: string }
@@ -87,7 +92,7 @@ export type Command =
   | { type: 'TEACH_DISH'; dishId: string }
   /** The length of the days that follow, chosen at night. */
   | { type: 'SET_SHIFT_HOURS'; hours: number }
-  /** F11: Лев's one break of the shift. */
+  /** F11: Lev's one break of the shift. */
   | { type: 'TAKE_BREAK' }
   | { type: 'OPEN_BISTRO' }
   /** D05: «Повна посадка» on or off. */
@@ -97,13 +102,15 @@ export type Command =
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
   /** From the night, into the next morning. */
-  | { type: 'START_NEXT_DAY' }
+  | { type: 'START_NEXT_DAY'; devShift?: GameState['devShift'] }
   /** «Зрозуміло» on the hint card. */
   | { type: 'SKIP_HINT'; lessonId: string }
   /** Also from the pause screen. */
   | { type: 'SET_HINTS'; on: boolean }
   /** A scene of the story is on screen. */
   | { type: 'SEE_SCENE'; sceneId: string }
+  /** A section of the night was opened, which ends its «Нове». */
+  | { type: 'OPEN_SECTION'; section: string }
   | { type: 'CLOSE_COMIC' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
@@ -114,13 +121,15 @@ export type DomainEvent =
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'ORDER_PRIORITIZED'; orderId: string }
+  /** Work already begun at a station was lost to another order or a cancel. */
+  | { type: 'STEP_DROPPED'; characterId: HeroId; operationId: string }
   | { type: 'BISTRO_OPENED' }
   | { type: 'DISHWASHER_STARTED' }
   | { type: 'STATION_FITTED'; station: ModStation }
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | DecorEvent | LabEvent | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
+  | HeatEvent | RecipeEvent | AnnounceEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -132,16 +141,24 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection | RespecRejection;
+  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | AsideRejection | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | 'closed-section' | StaffRejection | LessonRejection | RespecRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
-/** Лев takes no work while he rests. */
+/** Lev takes no work while he rests. */
 const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
+
+/** The orders a hero can be given that take them off their work. Throwing food away says so itself. */
+const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK', 'SET_ASIDE', 'TAKE_BACK']);
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
+  const tasks = state.characters.map(({ task }) => task);
   const result = apply(state, pause, command);
+  if (DROPS.has(command.type)) state.characters.forEach(({ id, task }, i) => {
+    const before = tasks[i];
+    if (before && before !== task && before.progress > 0) result.events.push({ type: 'STEP_DROPPED', characterId: id, operationId: before.operationId });
+  });
   countEvents(state.tally, result.events);
   learn(state.story, result.events);
   return result;
@@ -220,6 +237,32 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       // A refused guest is not warned any more, which can free the hero for the next job.
       return typeof events === 'string' ? rejected(events) : accepted([...events, ...startQueued(state)]);
     }
+    case 'SET_ASIDE':
+    case 'TAKE_BACK': {
+      if (isPaused(pause)) return rejected('paused');
+      if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
+      const character = state.characters.find(({ id }) => id === command.characterId);
+      if (!character) return rejected('unknown-character');
+      if (resting(state, character.id)) return rejected('on-break');
+      const errand = command.type === 'SET_ASIDE' ? 'put' : 'take';
+      const refused = asideRejection(state, character, errand);
+      if (refused) return rejected(refused);
+      if (character.walk?.errand === errand) return accepted([]);
+      if (character.walk?.targetId !== ASIDE_ID) {
+        const ordered = orderWalk(state, character, ASIDE_ID);
+        if (typeof ordered === 'string') return rejected(ordered);
+      }
+      const events: DomainEvent[] = [];
+      const { task } = character;
+      if (task) {
+        character.task = null;
+        delete character.queued;
+        events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
+      }
+      if (!character.walk) return accepted([...events, ...useAside(state, character, errand)]);
+      character.walk.errand = errand;
+      return accepted([...events, { type: 'WALK_ORDERED', characterId: character.id, targetId: ASIDE_ID }]);
+    }
     case 'DISCARD_FOOD': {
       if (isPaused(pause)) return rejected('paused');
       const character = state.characters.find(({ id }) => id === command.characterId);
@@ -279,6 +322,12 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const result = setMenu(state, command.dishIds);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
+    case 'ACCEPT_RECIPE':
+    case 'DECLINE_RECIPE': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = command.type === 'ACCEPT_RECIPE' ? acceptRecipe(state, command.dishId) : declineRecipe(state, command.dishId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
     case 'START_PROJECT': {
       if (isPaused(pause)) return rejected('paused');
       const result = startProject(state, command.projectId);
@@ -310,7 +359,9 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'BUY_STOCK': {
       if (isPaused(pause)) return rejected('paused');
       const events = buyStock(state, command.supplierId, command.lines);
-      return typeof events === 'string' ? rejected(events) : accepted(events);
+      if (typeof events === 'string') return rejected(events);
+      state.newRecipes.unbought = false;
+      return accepted(events);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
@@ -398,7 +449,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     }
     case 'START_NEXT_DAY': {
       if (isPaused(pause)) return rejected('paused');
-      return startNextDay(state) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
+      return startNextDay(state, command.devShift) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
     }
     case 'SKIP_HINT': {
       if (isPaused(pause)) return rejected('paused');
@@ -410,6 +461,10 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     // Also while paused: a loaded game waits on the pause screen with its scene already under it.
     case 'SEE_SCENE': {
       const events = seeScene(state, command.sceneId);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
+    }
+    case 'OPEN_SECTION': {
+      const events = openSection(state, command.section);
       return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CLOSE_COMIC': return accepted(closeComic(state));

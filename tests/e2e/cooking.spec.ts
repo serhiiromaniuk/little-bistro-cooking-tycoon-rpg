@@ -78,7 +78,7 @@ test('a mid-heating reload keeps the pan, and the offscreen alert freezes while 
 
 test('with F04 the hall hears that the eggs are almost ready, and after a reload that they are', async ({ page }) => {
   const state = awaitEggs(createGameState(0));
-  // Міра is in the hall; the eggs went on a few seconds before the warning.
+  // Mira is in the hall; the eggs went on a few seconds before the warning.
   Object.assign(state, { skills: ['F01', 'F03', 'F04'], tick: 70, activeCharacterId: 'hero-2' });
   state.stations.stove = pan(0);
   await page.goto('/?renderer=canvas');

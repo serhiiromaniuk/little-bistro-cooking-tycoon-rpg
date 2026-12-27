@@ -25,7 +25,7 @@ function broken(id: FaultId, mode: Breakdown['mode'], items: string[] = []) {
     const found = breakdownOf(seed, 8, items);
     if (found?.fault.id !== id || found.mode !== mode) continue;
     const state = createGameState(seed);
-    Object.assign(state, { day: 8, phase: 'service', items: [...items], story: { learned: ['intro'], hints: false } });
+    Object.assign(state, { day: 8, phase: 'service', items: [...items], story: { learned: ['intro'], opened: [], hints: false } });
     return { state, fault: found, pause: createPauseController() };
   }
   throw new Error(`No seed for ${mode} ${id}`);
@@ -54,7 +54,7 @@ const reload = (state: GameState) => {
   return read.snapshot.state;
 };
 
-/** Puts eggs on the stove by Лев's own walk and returns the tick they went on. */
+/** Puts eggs on the stove by Lev's own walk and returns the tick they went on. */
 function fry(game: Game, slot: 'stove' | 'stove2' = 'stove') {
   lev(game.state).carrying = newFood(EGGS, 0);
   expect(walk(game, slot)).toMatchObject({ accepted: true });
@@ -62,13 +62,13 @@ function fry(game: Game, slot: 'stove' | 'stove2' = 'stove') {
   return game.state.stations[slot]!.startTick;
 }
 
-/** Ticks from going on until Лев can take the dish off. */
+/** Ticks from going on until Lev can take the dish off. */
 function readyAfter(game: Game, startTick: number) {
   until(game, () => walk(game, 'stove').accepted);
   return game.state.tick - startTick;
 }
 
-describe('Лев at a broken stove', () => {
+describe('Lev at a broken stove', () => {
   it('waits longer for a weak stove', () => {
     const game = broken('stove', 'slow');
     const startTick = fry(game);

@@ -38,7 +38,7 @@ async function until(page: Page, shown: Locator) {
   }).toPass({ timeout: 30_000 });
 }
 
-/** Лев plates a portion at the counter and passes it; Міра takes it to the table. */
+/** Lev plates a portion at the counter and passes it; Mira takes it to the table. */
 async function serveSalad(page: Page, tableId: string) {
   await hero(page, 1);
   await tap(page, 'counter');
@@ -58,7 +58,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await page.goto('/?renderer=canvas');
   const morning = createGameState(0);
   // The tomatoes are on their last day, and there are only enough for the three portions.
-  Object.assign(morning, { day: 4, menu: ['tea', 'salad'], items: ['containers'], skills: ['F07'], wroteOff: true, story: { learned: [], hints: false },
+  Object.assign(morning, { day: 4, menu: ['tea', 'salad'], items: ['containers'], skills: ['F07'], wroteOff: true, story: { learned: [], opened: [], hints: false },
     batches: ([['tomato', 3, 4], ['cucumber', 6, 5], ['oil', 6, null]] as const).map(([ingredientId, count, expiresDay]) => ({ id: ingredientId, ingredientId, count, unitCostMinor: ingredients.find(({ id }) => id === ingredientId)!.unitCostMinor, expiresDay })) });
   await seedSave(page, morning);
   await page.reload();
@@ -99,7 +99,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await seedSave(page, service);
   await page.reload();
   await resume(page);
-  await expect(page.locator('.ticket strong')).toHaveText(['Є порція: на стійку', 'Є порція: на стійку']);
+  await expect(page.locator('.ticket strong')).toHaveText(['Є порція: на стільницю', 'Є порція: на стільницю']);
 
   await serveSalad(page, 'table-1');
   await expect.poll(() => containers(page)).toEqual(listed(2));

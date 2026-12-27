@@ -1,4 +1,4 @@
-// The joint choice in play (GDD §8, Q17): a place for regulars through its next shift and Міра's book,
+// The joint choice in play (GDD §8, Q17): a place for regulars through its next shift and Mira's book,
 // then the choice is given back for the future kitchen and its dearer upkeep.
 import type { Page } from '@playwright/test';
 import { strips } from '../../src/content/comics';
@@ -42,7 +42,7 @@ const until = (page: Page, done: () => Promise<unknown>) => expect.poll(async ()
 }, { timeout: 30_000 });
 
 const guestOf = async (page: Page, type: string) => (await saved(page)).guests.find(guest => guest.type === type);
-/** Turns the view to the hall; a reload goes back to Лев. */
+/** Turns the view to the hall; a reload goes back to Lev. */
 const toHall = (page: Page) => page.getByRole('button', { name: new RegExp(`^${heroRoles['hero-2'].name},`) }).tap();
 const clock = (ticks: number) => {
   const minutes = Math.floor(9 * 60 + ticks * 60 / TICKS_PER_GAME_HOUR);
@@ -73,20 +73,20 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   // Of the opening stock only tea and water still keep by then.
   Object.assign(state, { day: 8, phase: 'night', wroteOff: true, menu: ['tea'], skills: ['F01', 'F03', 'F04', 'F05', 'F14', 'F07', 'F09', 'F10', 'D01', 'D02', 'D06', 'D08', 'D09', 'D10'] });
   for (const id of ['hero-1', 'hero-2'] as const) state.growth[id] = { level: 20, xp: 0, sp: 5, today: 0 };
-  state.story = { learned: [...strips, ...scenes, ...lessons, ...explanations].map(({ id }) => id), hints: false };
+  state.story = { learned: [...strips, ...scenes, ...lessons, ...explanations].map(({ id }) => id), opened: [], hints: false };
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await reloadAndContinue(page);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   const details = page.locator('.skill-details');
   await expect(details).toContainText('Оксана й Тарас');
-  await expect(details).toContainText('15 ₴ чайових');
-  await expect(details).toContainText('на 15% менше');
+  await expect(details).toContainText('10 ₴ чайових');
+  await expect(details).toContainText('на 5% менше');
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
-  await expect(details.getByRole('alert')).toContainText('«Свої» залишають по 15 ₴ чайових');
+  await expect(details.getByRole('alert')).toContainText('«Свої» залишають по 10 ₴ чайових');
   await page.screenshot({ path: test.info().outputPath('keystone.png') });
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await saved(page)).skills).toContain('J05');
@@ -151,8 +151,8 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   }
   await closeDay(page);
   await expect(upkeepRow(page)).toHaveText('100 ₴');
-  // 15 ₴ from each of the two.
-  await expect(tipsRow(page)).toHaveText('30 ₴');
+  // 10 ₴ from each of the two.
+  await expect(tipsRow(page)).toHaveText('20 ₴');
   await button(page, 'До ночі').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('night');
 
@@ -166,7 +166,7 @@ test('a place for regulars brings its guests, then gives way to the future kitch
     await expect(card).toContainText('День 9: Чай');
   }
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   await details.getByRole('button', { name: 'Віддати', exact: true }).tap();
   await details.getByRole('button', { name: 'Так, віддати' }).tap();
@@ -175,7 +175,7 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await expect(page.getByText('Утримання 100 ₴ за день.')).toBeVisible();
   for (const { name } of familiar) await expect(radar).not.toContainText(name);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Кухня майбутнього,/ }).tap();
   await expect(details).toContainText('60 с від замовлення');
   const sp = (await saved(page)).growth;

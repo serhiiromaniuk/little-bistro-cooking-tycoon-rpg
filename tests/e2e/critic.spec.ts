@@ -10,7 +10,7 @@ test('the evening prints the critic’s column', async ({ page }, testInfo) => {
   const state = createGameState(seed);
   Object.assign(state, {
     day, phase: 'evening', criticPraiseDay: day,
-    story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false },
+    story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false },
     reviews: [{ guestId: `g${day}-1`, type: 'critic', dishId: 'toast', score: 88,
       scores: { quality: 96, speed: 90, hospitality: 85, atmosphere: 50, price: 86, reliability: 100 } }],
   });

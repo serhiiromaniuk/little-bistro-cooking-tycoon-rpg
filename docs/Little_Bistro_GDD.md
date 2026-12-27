@@ -100,7 +100,7 @@ The length of morning and closing is not part of the working 12/20/30 min.
 - **New day.** The game calendar moves to the next day atomically after «Перейти до ранку» is pressed: the previous day's closing is already recorded; building, stock age and news update once.
 - **Midnight.** Passing 00:00 does not advance the day by itself.
 - **Return.** On returning from a pause the player presses «Продовжити» (Continue).
-- **Strategy screens.** The clock is stopped on strategy screens.
+- **Strategy screens.** The clock is stopped on strategy screens. The clock also stops while «Бістро» is open by day; the player returns to the same moment (Playtest1 (a) 3).
 
 The schedule grows through stamina and shift rotation of the staff.
 
@@ -122,7 +122,7 @@ Renovation (GD-10): e.g. +4 tables for 3500 ₴, 5 working days, −25% of the a
 
 **LOCK:** isometric / pseudo-3D, fixed slots with moving and upgrades. Hybrid camera: kitchen, hall, overview. One hero is active, switched by portrait. The inactive one performs the current task passively. No joystick, free walking, complex physics or 3D camera is needed.
 
-Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter, pass) and hall (2 tables, entrance, till, ware return spot).
+Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter «Стільниця», pass) and hall (2 tables, entrance, till, ware return spot). Each station's sign names its action, and an idle tap explains the place (Playtest1 (a) 7).
 
 - **The pass** is a shared boundary, reachable by both from the matching point.
 - **Ware.** At the start six clean plates and two cups as a configurable resource (TUNE).
@@ -137,10 +137,10 @@ On a switch the camera moves for 180–250 ms (TUNE), then rests on the zone ins
 - **Quick switches.** On a repeated switch the camera does not stack animations; it recomputes the end point.
 - **Tap targets.** All important points have a large enough tap target.
 
-**Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it.
+**Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it. For orders, the station shows what the hero would do there now, taken from the numbered list; the choice is made on arrival, and «Першим» changes it until then. The list orders the kitchen, not serving. The selector stays for cutting ahead.
 
 - **Redirecting.** The hero can be redirected while moving.
-- **One task.** By default one current task; replacing it asks for confirmation only if resources would be lost.
+- **One task.** By default one current task; replacing it asks for confirmation only if resources would be lost. Dropping a half-done step is announced.
 - **Queue.** A queue of 2–3 tasks can be unlocked by a perk; outside the active zone the inactive hero finishes the current task and the already assigned queue but invents no new ones.
 - **Workers** act on their own by rules.
 - **Reservation.** Busy stations are reserved rather than becoming a source of duplication.
@@ -166,7 +166,7 @@ A hybrid of manual and passive actions.
 For active operations progress is normalized 0..1; passive finishes the remainder at its own speed.
 
 - **Return to manual.** Returning to manual uses the part already done; a failed swipe takes no resources.
-- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism).
+- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism). Open question: one place to set a dish aside at the counter, decided only after a prototype (Playtest1 (a) 6).
 - **Serving.** Cooked food does not teleport to the guest: it needs the pass, ware and serving.
 - **Dish chain**: reserved ingredients → preparation → processing → ready → plate/pass → serving → payment.
 - **Mistakes.** Spoiled dishes can be written off and the order repeated; the cost and reason appear in the report.
@@ -177,7 +177,7 @@ For active operations progress is normalized 0..1; passive finishes the remainde
 - **Recipe contents.** A recipe is a sequence of operations, quantities, allowed substitutes, tags, cost, base price and quality.
 - **Simplification.** No full physico-chemical food simulation is needed.
 - **Ingredients.** Unlocking a recipe does not buy its ingredients automatically.
-- **Menu.** Recipes are added to the active menu at night; by day an entry can be excluded temporarily through the stop list.
+- **Menu.** Recipes are added to the active menu at night; by day an entry can be excluded temporarily through the stop list. A new recipe is announced once, the night before; one button adds it and fills the basket for 4 portions (TUNE).
 
 Starting data for 0.1 (TUNE; all portions are abstract):
 
@@ -259,7 +259,7 @@ A deterministic flow with random variations.
 | Freelancer (later) | «Є місце біля розетки?» (Is there a seat by a socket?) | Drinks, comfort | Holds a table longer |
 | Regular (later) | «Мені як завжди» (The usual for me) | Individual memory | Loyalty depends on history |
 
-Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed.
+Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed. The line has 5 places (TUNE). A guest who finds them full leaves without a review and counts as lost.
 
 - **Table.** A table has its own state: clean / reserved / occupied / dirty.
 - **Ware.** A guest who returns their ware frees a clean table; the ware goes to the sink and does not become clean automatically.
@@ -297,7 +297,7 @@ From Day 8 (T34, TUNE) the shares are: student 27%, grandmother 22%, office gues
 - **Tutorial.** On Day 1 patience ×1.5.
 - **Honest warning (D04)** restores 20% of the starting patience, once per guest.
 
-**Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1.
+**Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1. The guest book section does not exist on any screen until D01 is learned.
 
 - **Facts.** Records facts from real events; split into "noticed once" and "typical behavior" (after 3 confirmations, TUNE).
 - **XP.** A new entry gives XP once per fact; the move to "typical behavior" gives none.
@@ -324,16 +324,16 @@ Restaurant reputation: 0..100 internally, 1..5 stars on the HUD.
 - **A review** is computed only from the relevant factors: a customer who left before the food does not rate the taste.
 - **Explanation.** A review comes with a short explanation of the dominant factors, with no invented reasons.
 - **Honest refusal.** A guest who turned back at the door after an honest board is not a negative review (but is lost demand).
-- **Effect.** New reputation changes gradually. Positive reviews and loyalty affect future flow, tips and expectations; they do not create new guests in the middle of an already computed wave.
+- **Effect.** New reputation changes gradually. Positive reviews and loyalty affect future flow, tips and expectations; they do not create new guests in the middle of an already computed wave. The evening says how the rating changes tomorrow's flow "with today's plans", apart from news and staff; the numbers stay with D08.
 
-**BASELINE/TUNE:** the internal rating starts at 65; after a day with reviews `R_new = clamp(0.85*R_old + 0.15*mean(reviewScores), 0, 100)`, where each `reviewScore` is 0..100.
+**BASELINE/TUNE:** the internal rating starts at 65; after a day with reviews `R_new = clamp(0.75*R_old + 0.25*mean(reviewScores), 0, 100)`, where each `reviewScore` is 0..100.
 
 - **Without reviews** the rating is unchanged.
 - **Stars** `1+4*R/100`, rounded to 0.1 for the HUD.
 - **Weights** are individual and normalized over the factors present.
 - **Reliability.** The reliability rating may receive one separate review for an early close (not −5% for every tap).
-- **Flow** (TUNE): `guests per game hour = 2.0 * (0.5 + R/130) * (1 + 0.06*(dishes on menu − 3)) * wave`. The menu multiplier stays within 0.8..1.3. The wave is 1.5 at 12:00–14:00 and 18:00–20:00, otherwise 0.75. After «Більша зала» (Larger Hall) is completed the flow is multiplied by 1.5, Sofiia on shift multiplies it by a further 1.2, Olia by 1.15; the ceiling applies after the multipliers (TUNE). The ceiling is 1.8 guests per table per hour. Day 1 has 8 scripted guests; Day 2 with R=65 and three dishes has 12.
-- **Demand** by interval depends on the previous day's reputation, opening hours, menu, capacity, weather, news and marketing; a soft ceiling on flow.
+- **Flow** (TUNE): `guests per game hour = 2.0 * P(R) * (1 + 0.06*(dishes on menu − 3)) * wave`. The menu multiplier stays within 0.8..1.3. The wave is 1.5 at 12:00–14:00 and 18:00–20:00, otherwise 0.75. `P(R)` is linear between 0→0.3, 50→0.7, 65→1.0, 80→1.25, 100→1.5 (TUNE). After «Більша зала» (Larger Hall) the flow is multiplied by 1.5, Sofiia on shift by 1.2, Olia by 1.15; of this combined product only `1 + gate*(product−1)` applies, `gate = clamp((R−40)/25, 0, 1)` (TUNE). No ceiling by tables: the line and patience are the limit. Day 1 has 8 scripted guests; Day 2 with R=65 and three dishes has 12.
+- **Demand** by interval depends on the previous day's reputation, opening hours, menu, capacity, weather, news and marketing; no ceiling by tables.
 - **Control.** High reputation must not automatically make the game unbeatable: the player limits seating, schedule and menu.
 
 **Review weights by archetype** (%, TUNE):
@@ -435,7 +435,7 @@ In 0.1 do not show as an available perk one whose effect is not implemented; it 
 
 - **Tree growth.** Gradually grow to 80–120 meaningful nodes in 0.3–0.9; the target is 150–250 in 1.0, not a required number for release.
 - **Tangibility.** No more than two levels of small +% nodes in a row without a tangible result.
-- **Keystones** (T34, TUNE), joint, 1 SP from each, appear with the district news (Day 8). «Сімейні традиції» (Family Traditions; F04+D08, for signature cooking): +8 quality on Lev's dishes, a 3 ₴ tip for a dish of theirs with quality 90 or more; cooks get no bonus. «Кухня майбутнього» (Kitchen of the Future; F14+D10, for a team; appears with D09–D10): stove, cutting board, counter, sink and dishwasher times −25% of base for heroes and staff, a 5 ₴ tip for serving within 60 s of the order, upkeep +95 ₴ per day. «Місце для своїх» (A Place for Our Own; F10+D08, for family play): Oksana and Taras come every day, separately from Marko; each of the three leaves a 15 ₴ tip; ordinary flow is 15% smaller. A node's tips add to the tips for prep. Only one of the three can be learned at a time until a respec. Each must give 3–15% more in its own build than the game without it, and take no more than 8% from the others (§15).
+- **Keystones** (T34, TUNE), joint, 1 SP from each, appear with the district news (Day 8). «Сімейні традиції» (Family Traditions; F04+D08, for signature cooking): +8 quality on Lev's dishes, a 3 ₴ tip for a dish of theirs with quality 90 or more; cooks get no bonus. «Кухня майбутнього» (Kitchen of the Future; F14+D10, for a team; appears with D09–D10): stove, cutting board, counter, sink and dishwasher times −25% of base for heroes and staff, a 5 ₴ tip for serving within 60 s of the order, upkeep +95 ₴ per day. «Місце для своїх» (A Place for Our Own; F10+D08, for family play): Oksana and Taras come every day, separately from Marko; each of the three leaves a 10 ₴ tip; ordinary flow is 5% smaller. A node's tips add to the tips for prep. Only one of the three can be learned at a time until a respec. Each must give 3–15% more in its own build than the game without it, and take no more than 8% from the others (§15).
 - **Secrets.** Optional secrets for positive recovery after a mistake or for funny events; do not reward deliberately spoiling dozens of dishes.
 
 ## 9. Items, buffs, staff (GD-07 / GD-08)
@@ -472,7 +472,7 @@ Items without a release mark are part of 0.1: 10 entries in total.
 Staff are purely passive, not manually controlled avatars.
 
 - **Hiring order.** The first hire in 0.1 is a cleaner/dishwasher (D11). From 0.2: a cook's assistant and a cook (F10) and a waiter (D11); the hiring order depends on the bottleneck. Barista and administrator from 0.3+.
-- **0.2 roles** (TUNE). Cook, 200 ₴: makes the dishes they know on their own, from the first step to the pass. While Lev has strength and is not on a break, the cook takes only what Lev will not get to: Lev is busy or the order has already waited 6 s (TUNE); an order for which Lev is walking to a free stove stays Lev's. Cook's assistant, 180 ₴: chops the chosen prep into containers and washes. Waiter, 220 ₴: takes orders and carries dishes. Precise manual work stays with Lev; greeting, warnings and payment stay with Mira.
+- **0.2 roles** (TUNE). Cook, 200 ₴: makes the dishes they know on their own, from the first step to the pass. While Lev has strength and is not on a break, the cook takes only what Lev will not get to: Lev is busy or the order has already waited 20 s (TUNE); an order for which Lev is walking to a free stove stays Lev's. Cook's assistant, 180 ₴: chops the chosen prep into containers and washes. Waiter, 220 ₴: takes orders and carries dishes. Precise manual work stays with Lev; greeting, warnings and payment stay with Mira.
 - **Worker data.** Each has an ID, name, role, available tasks, speed, quality, training, daily wage, assigned shift, priorities.
 - **Mentoring.** The father trains kitchen workers, the daughter the hall.
 - **Training** a recipe at night requires the father's mastery, a cost and one finished day before it is available; the untimed evening does not allow endless free training.
@@ -512,7 +512,7 @@ Report: revenue, operating profit, cash, customers served/lost, average bill, wr
 
 Building: hall, extra kitchen zone, storage, terrace, all within one location.
 
-- **Terrace** (T34, TUNE). 1800 ₴, 3 days of works (shifts 10% shorter), upkeep 30 ₴ per day, two tables outside beyond a wall with a door. Closed in rain and frost: nobody sits at them and there are no extra guests; in dry weather demand ×1.25. The bulletin and the radar say so the day before. Built before or after «Більша зала» (Larger Hall).
+- **Terrace** (T34, TUNE). 1800 ₴, 3 days of works (shifts 10% shorter), upkeep 25 ₴ per day, two tables outside beyond a wall with a door. Closed in rain and frost: nobody sits at them and there are no extra guests; in dry weather demand ×1.25, as far as the rating gate of §7 lets it. The bulletin and the radar say so the day before. Built before or after «Більша зала» (Larger Hall).
 
 - **Timing.** For the duration/shortening rules see GD-01.
 - **Payment.** Money is taken once at the start, progress is shown; one active building project until 1.0, to keep the schedule simple.
@@ -569,13 +569,13 @@ This is the order of introduction, not forcibly scripted defeats.
 | Layer | What it shows |
 |---|---|
 | L0 — permanent | Top: day/time, cash/rating, pause; bottom: portraits of the two heroes with 1 status and an overview button |
-| L1 — world | Ware, a guest's hand, food, steam, short progress, no more than two bubbles |
+| L1 — world | Ware, a guest's hand, food, steam, short progress, every guest at a table or the till shows one sign of need; speech at most two bubbles |
 | L2 — context | The available action, order contents, a reason, the minigame; at most one context panel |
 | L3 — strategy | Separate screens for menu, stock, shop, characters/tree, guest book, staff, reports, building, settings |
 
 Do not turn strategy screens into an active HUD.
 
-- **During a shift** a quick order/stop-list panel is available; the full report and shop open only at night.
+- **During a shift** a quick order/stop-list panel is available; «Бістро» opens the available sections by day, read-only, with the game paused (Playtest1 (a) 3).
 - **Signal from the other zone.** The most important signal of the other zone is aggregated on the portrait: normal/attention/urgent, color + icon + short text.
 - **Signal priority.** At most one critical signal at a time, without losing the other reasons in the context view.
 - **Accessibility.** Color is not the only carrier of information.
@@ -583,6 +583,9 @@ Do not turn strategy screens into an active HUD.
 - **Modes.** Two modes of animation/transparency.
 - **Glass** is only for controls and navigation: translucent fills, outlines, gradient; no constant refraction or blur of the Canvas.
 - **The minigame** is compact and allows a tap alternative; a gesture interrupted by a system screen keeps the completed part.
+
+- **Sections.** A section appears when it becomes usable; one that was not there on the first night is marked «Нове» until first opened (Playtest1 (a) 1).
+- **Orders.** Tickets are numbered in cooking order. The pan shows its dish.
 
 A strategy screen is ordinary readable DOM panels with scroll and filters; the large tree uses pan/zoom, nodes and a detail panel.
 
@@ -654,86 +657,43 @@ Approved: isometry, switching, the division of labor between Lev (kitchen) and M
 
 "Served" and "lost" do not always add up to the total: the remaining guests are still inside at the end of closing.
 
-The numbers below, up to "T34, growth pays off", were measured again on the finished game on 27.12.2026 (T35; bots and the real core on a computer; this is not a playtest and not a measurement on a phone).
+**Balance with the rating-driven demand, 27.12.2026** (T40; `npm run test:sim` and `tests/unit/simulation.ts`, bots and the real core on a computer; not a playtest or a phone measurement). It replaces the runs of 26–27.12.2026. The bots leave all work passive.
 
-**30 and 100 days, two simple strategies** (`tests/unit/simulation.ts`). The bots use the hints and leave the work passive. At night they hold, of what spoils, the ordinary daily demand plus 1 portion, but at least 2; of the rest, 12. "Family business" hires nobody, takes the kitchen skills, comfort and the second burner and sets prices at 115%. "Hiring" goes through D11 to Taras, buys the dishwasher and the electronic queue and keeps prices at 100%. Spoilage is already included in the result.
+**Family play, two tables, Days 4–30, seeds 7 / 19 / 31.** Waiting is the share of the shift with somebody in line while no table is free; idle is the share of the shift with no task and no walk.
 
-| Run | Strategy | Paid / lost | Result ₴ | Spoiled ₴ | Till ₴ | Wages ₴ | Taras: tables / ware |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 30 days, seeds 1–2, decisions every 0.5 s | family | 461–473 / 6–13 | 15714–15938 | 119–146 | 13521–13745 | 0 | — |
-| | hiring | 455–469 / 3–9 | 8793–10483 | 68–76 | 4072–5707 | 3360 | 232–246 / 434–450 |
-| 30 days, seed 1, every 3 s | family | 417 / 58 | 13446 | 135 | 11262 | 0 | — |
-| | hiring | 441 / 30 | 9290 | 71 | 4527 | 3360 | 218 / 430 |
-| 100 days, seed 4, every 0.5 s | family | 1621 / 37 | 56364 | 376 | 54163 | 0 | — |
-| | hiring | 1623 / 7 | 36536 | 300 | 31803 | 11760 | 894 / 1602 |
+| Decisions every | Guests / paid a day | Lost a day: unserved at closing / food late / table full / left the line / no products | Waiting | Lev / Mira idle | Rating on Day 30 |
+|---|---|---|---|---|---|
+| 0.5 s | 19.0–20.3 / 16.8–17.8 | 1.5–1.7 / 0.3–0.4 / 0.1–0.3 / 0.1 / 0–0.5 | 38–42% | 51–53% / 84–85% | 82 |
+| 3 s | 18.3–19.3 / 14.3–14.7 | 2.2–2.6 / 1.0–1.2 / 0.4–0.7 / 0.2–0.3 / 0 | 47–52% | 58–59% / 88% | 76–79 |
 
-The helper reduces losses, most visibly with slow decisions, but does not earn back the wage on a 6-hour shift. The Italian cooking book pays off on Day 17 (seed 1) and 6 (seed 2), the containers on Day 19 and 14.
-
-**30 days at low, medium and high demand** (seeds picked by the forecast during T29). All core checks passed.
-
-| Seed, demand | Strategy | 0.5 s: paid / lost | Result / till ₴ | 3 s: paid / lost | Result / till ₴ |
-|---|---|---:|---:|---:|---:|
-| 6, low | family | 445 / 5 | 15352 / 13175 | 408 / 40 | 13519 / 11329 |
-| | hiring | 442 / 4 | 8959 / 4244 | 417 / 20 | 8458 / 3727 |
-| 28, low | family | 445 / 8 | 14803 / 12594 | 418 / 32 | 13487 / 11329 |
-| | hiring | 439 / 5 | 9643 / 4908 | 420 / 22 | 8797 / 4062 |
-| 75, medium | family | 462 / 14 | 15389 / 13225 | 427 / 46 | 13505 / 11348 |
-| | hiring | 466 / 4 | 10079 / 5365 | 438 / 26 | 8238 / 3505 |
-| 3, medium | family | 467 / 10 | 15818 / 13622 | 427 / 48 | 13343 / 11173 |
-| | hiring | 461 / 8 | 10186 / 5462 | 434 / 30 | 9210 / 4482 |
-| 93, high | family | 470 / 18 | 16610 / 14368 | 431 / 51 | 14927 / 12739 |
-| | hiring | 474 / 8 | 10971 / 6207 | 441 / 34 | 9018 / 4276 |
-| | larger hall | 526 / 81 | 17937 / 12092 | 451 / 136 | 14415 / 8649 |
-| | whole team | 532 / 14 | 851 / 298 | 485 / 53 | 430 / 2 |
-| 32, high | family | 489 / 12 | 16994 / 14807 | 441 / 55 | 13728 / 11577 |
-| | hiring | 489 / 5 | 10288 / 5589 | 458 / 30 | 9449 / 4714 |
-| | larger hall | 553 / 73 | 19239 / 13437 | 462 / 141 | 13499 / 7701 |
-| | whole team | 519 / 33 | 1414 / 126 | 504 / 43 | 1320 / 0 |
-
-- **Family and hiring** are viable at all three levels, without loans or emergency kits. Hiring gives a 31–42% smaller result; it also keeps prices at 100% against 115%.
-- **The larger hall** does not return the investment in 30 days on a 6-hour shift: the till is lower than in family play. The operating result is higher only with fast decisions.
-- **The whole team cannot be sustained on 6 hours without the larger hall.** Wages eat the revenue: the till is near zero, and in three of four runs a loan is needed.
-- **Bot limits:** purchasing only at the market, without paying for repairs; they do not send workers home on their own.
-
-**100 days, the three builds of Roadmap §8, seeds 7 / 19 / 31** (`npm run test:sim`, decisions every 0.5 s).
+**100 days, seeds 7 / 19 / 31**, decisions every 0.5 s.
 
 | Build | Paid / lost | Result ₴ | Till ₴ | Save KB |
 |---|---:|---:|---:|---:|
-| family | 1593/41, 1602/44, 1585/40 | 55769, 53215, 55686 | 53582, 51043, 53460 | 86–87 |
-| with a team, 15 h | 4370/23, 4433/19, 4195/18 | 117319, 123520, 115431 | 111855, 118136, 109949 | 220–227 |
-| signature | 1519/30, 1523/36, 1502/40 | 50744, 50125, 48826 | 49870, 49196, 47905 | 83–85 |
-| signature with «Домашні сніданки», seed 7 only | 1510/41 | 49229 | 47965 | 85–86 |
+| family | 1737/287, 1750/285, 1736/280 | 58863, 60452, 62073 | 56626, 58219, 59842 | 93–95 |
+| with a team, 15 h | 4791/81, 4890/47, 4864/44 | 137559, 143556, 137930 | 131995, 138073, 132533 | 240–247 |
+| signature | 1631/207, 1648/204, 1655/173 | 54135, 55936, 55601 | 53229, 54981, 54654 | 90–91 |
 
-- **Content.** `validate:content` checks IDs and reachability: 31 nodes, 18 items, 12 dishes, 8 lab variations, 10 guests; 4 workers.
-- **Core step, days 71–100** (against p95 ≤3 ms from TR §6.1): p95 0.004–0.005 ms, with a team 0.016–0.018; the longest step 1.6 ms.
-- **Bundle** (against TR §6.1: 5 MB transfer, 15 MB offline cache): `dist` 2.31 MB, 0.66 MB gzip.
-- **Not measured:** the step on a phone stress fixture, FPS, touch response, startup, memory and save writing.
-- **30 days, seed 7, family play with a big choice:** J03: 456 payments and 16409 ₴, J04: 456 and 15068 ₴, J05: 448 and 16065 ₴.
+The team earns 2.22–2.37 times as much as the family (`test:sim` requires 1.9–2.5), and Lev serves 38% of its dishes. The core step on Days 71–100 is at most 0.016 ms at p95 and 1.4 ms at the longest.
 
-**T34, growth pays off, 26.12.2026** (`npm run test:sim`, bots and the real core; not a playtest). 15 h, the «Більша зала» (Larger Hall, demand ×1.5), 45 days, Taras and Ostap; Sofiia (×1.2) and Olia with containers (×1.15) are hired once the hall is open. Wages unchanged; the gain in guests is named under «Будівництво» (Building) and «Персонал» (Staff).
+**A larger team, 45 days, 15 h, the larger hall**, result ₴.
 
-| Seed, decisions every | Pair: paid, result ₴ | + Sofiia | + Olia | All four |
+| Seed, decisions every | Pair (Taras, Ostap) | + Sofiia | + Olia | All four |
 |---|---:|---:|---:|---:|
-| 7, 0.5 s | 1626, 41956 | 1806, 45016 | 1787, 47419 | 1978, 50375 |
-| 7, 3 s | 1569, 39890 | 1773, 44326 | 1715, 44469 | 1918, 49620 |
-| 19, 0.5 s | 1652, 43331 | 1848, 45450 | 1784, 47174 | 1983, 49326 |
-| 19, 3 s | 1594, 41676 | 1797, 43739 | 1752, 46785 | 1945, 48221 |
-| 31, 0.5 s | 1420, 35506 | 1570, 37256 | 1528, 37936 | 1672, 40157 |
-| 31, 3 s | 1280, 30697 | 1414, 31533 | 1386, 34324 | 1515, 36271 |
+| 7, 0.5 s / 3 s | 49782 / 51338 | 51547 / 53600 | 56859 / 56665 | 56921 / 57614 |
+| 19, 0.5 s / 3 s | 52841 / 45425 | 53378 / 48028 | 58584 / 49067 | 57106 / 52899 |
+| 31, 0.5 s / 3 s | 49187 / 47791 | 50395 / 50431 | 53965 / 50940 | 55350 / 53963 |
 
-- **Why Sofiia reduced payments.** No core bug was found. The bot hired her on Day 3, and 220 ₴ a day with no work ate the till: the salad lesson, 15 h and the hall were put off. It also bought only by past orders, so a shortage of products hid demand; on long days it now buys by the forecast.
-- **Premature hiring** still loses money: from Day 3 Sofiia gives a 14–43% smaller result than the pair and sometimes a loan. «Персонал» warns about this.
-- **100 days.** The team earns 2.07–2.32 times as much as family play (the 100-day table above; Lev serves 39–41% of its dishes). `test:sim` requires 1.9–2.5 times. The team's margin per guest is smaller (27–28 ₴ against 33–35), as intended in §10 "Two styles".
+**Terrace**, family play, 45 days, seeds 7 / 19 / 31: it pays back on Days 27 / 29 / 40.
 
-**T34, terrace, 26.12.2026** (bots, the real core, family play, 45 days; not a playtest). Bought on Day 7. Decisions every 0.5 s, seeds 7 / 19 / 31: payback on Days 24 / 31 / 34, the operating result after the purchase higher by 4822 / 3869 / 3801 ₴. Decisions every 3 s: the difference is only 378 / 343 / −132 ₴, so the terrace does not pay off: slow hands do not lack guests.
-
-**T34, three big choices, 26.12.2026** (`npm run test:sim`, bots and the real core, decisions every 0.5 s; not a playtest). 45 days; both runs learn the same prerequisites and build skills in the same order, the node last (all three obtained on Day 8). The result with the node as a % of the game without it, seeds 7 / 19 / 31; **bold** marks the node's own build.
+**Three big choices**, 45 days: the result with the node as a % of the game without it, seeds 7 / 19 / 31; **bold** marks the node's own build.
 
 | Choice | Family | Team, hall and 15 h | Signature |
 |---|---:|---:|---:|
-| «Сімейні традиції» (Family Traditions) | 105.5 / 108.2 / 109.6 | 107.9 / 104.5 / 103.3 | **109.2 / 108.8 / 105.0** |
-| «Кухня майбутнього» (Kitchen of the Future) | 99.5 / 99.7 / 100.2 | **114.5 / 109.1 / 103.5** | 96.0 / 99.1 / 96.5 |
-| «Місце для своїх» (A Place for Our Own) | **109.1 / 106.4 / 111.8** | 100.1 / 94.8 / 100.6 | 114.6 / 112.9 / 112.3 |
+| «Сімейні традиції» (Family Traditions) | 110.5 / 107.9 / 103.9 | 102.8 / 101.7 / 106.1 | **109.8 / 109.5 / 109.9** |
+| «Кухня майбутнього» (Kitchen of the Future) | 106.2 / 107.9 / 102.5 | **113.3 / 107.7 / 112.6** | 107.1 / 103.2 / 103.1 |
+| «Місце для своїх» (A Place for Our Own) | **113.4 / 108.8 / 111.0** | 100.6 / 114.6 / 99.7 | 118.1 / 117.6 / 117.2 |
 
-- **What was tuned.** Traditions on reputation alone gave 98–105% and, taken on Day 3, delayed the team's cook (seed 31: 87%): a tip and Day 8 were added. Kitchen with an upkeep of 120 ₴ slowed the team's growth (seed 31: 97%): it is now 95 ₴. A Place with −20% guests took up to 25% from the team: it is now −15% plus tips from the "own" guests.
-- **Limits.** A Place for Our Own benefits signature cooking no less than the family one: Lev cooks every dish of theirs anyway, and it does not have more guests.
+- **What T40 tuned.** Terrace upkeep 30 → 25 ₴ (seed 31 paid back on Day 41). A Place for Our Own −15% guests and 15 ₴ tips → −5% and 10 ₴ (it took up to 12% from the team). Ostap waits 20 s instead of 6 s and staff gain 8% speed a level instead of 10% (Lev cooked under 35% beside a team).
+- **A short till.** More guests can empty the stock sooner. The loan card appears on the night the money is spent, above every tab, and again the next night if the player went on without it.
+- **Limits.** A Place for Our Own gives signature cooking more than the family one, and the rating-driven demand alone does not cure the heroes' idle time.

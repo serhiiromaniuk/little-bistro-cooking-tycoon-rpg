@@ -27,8 +27,6 @@ export interface Project {
     entries: readonly LayoutEntry[];
     /** Where the guest of each new table sits. */
     seats: Readonly<Record<string, Cell>>;
-    /** New places at the end of the queue, in order. */
-    queue: readonly Cell[];
   };
 }
 
@@ -37,25 +35,23 @@ const table = (number: number, x: number, y: number, anchorX: number, name = `С
 
 export const projects: readonly Project[] = [
   {
-    id: 'larger-hall', name: 'Більша зала', about: 'Ще чотири столики та два місця в черзі.',
+    id: 'larger-hall', name: 'Більша зала', about: 'Ще чотири столики.',
     priceMinor: 350_000, days: 5, shiftCutPercent: 25, upkeepMinor: 8_000, demandPercent: 150,
     adds: {
       // The hall grows away from the door, which stays on its outer wall.
       floor: { zone: 'dining', x: 6, y: 8, w: 6, h: 3 },
       entries: [table(3, 7, 8, 6), table(4, 10, 8, 11), table(5, 7, 10, 6), table(6, 10, 10, 11)],
       seats: { 'table-3': { x: 8, y: 8 }, 'table-4': { x: 9, y: 8 }, 'table-5': { x: 8, y: 10 }, 'table-6': { x: 9, y: 10 } },
-      queue: [{ x: 11, y: 0 }, { x: 10, y: 0 }],
     },
   },
   {
     id: 'terrace', name: 'Тераса', about: 'Два столики надворі. У дощ і мороз зачинена.',
-    priceMinor: 180_000, days: 3, shiftCutPercent: 10, upkeepMinor: 3_000, demandPercent: 125, closedIn: ['rain', 'frost'],
+    priceMinor: 180_000, days: 3, shiftCutPercent: 10, upkeepMinor: 2_500, demandPercent: 125, closedIn: ['rain', 'frost'],
     adds: {
       // Outside the wall with the door, clear of the floor the larger hall takes.
       floor: { zone: 'terrace', x: 12, y: 3, w: 3, h: 5 },
       entries: [table(7, 13, 5, 14, 'Тераса 1'), table(8, 13, 7, 14, 'Тераса 2')],
       seats: { 'table-7': { x: 12, y: 5 }, 'table-8': { x: 12, y: 7 } },
-      queue: [],
     },
   },
 ];
@@ -64,7 +60,7 @@ export const findProject = (projectId: string) => projects.find(({ id }) => id =
 
 /** The start layout with these projects finished. */
 export function layoutWith(finished: readonly Project[]): Layout {
-  const layout = structuredClone(startLayout) as Layout & { entries: LayoutEntry[]; guestCells: { queue: Cell[] } };
+  const layout = structuredClone(startLayout) as Layout & { entries: LayoutEntry[] };
   for (const { adds } of finished) {
     const { zone: id, ...floor } = adds.floor;
     if (id === 'terrace') layout.terrace = floor;
@@ -77,7 +73,6 @@ export function layoutWith(finished: readonly Project[]): Layout {
     layout.size = { w: Math.max(layout.size.w, floor.x + floor.w), h: Math.max(layout.size.h, floor.y + floor.h) };
     layout.entries.push(...structuredClone(adds.entries));
     Object.assign(layout.guestCells.seats, structuredClone(adds.seats));
-    layout.guestCells.queue.push(...structuredClone(adds.queue));
   }
   return layout;
 }

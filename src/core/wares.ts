@@ -10,7 +10,7 @@ export const DISHWASHER_TICKS = 120;
 /** Wares of one batch. */
 export const DISHWASHER_LOAD = 6;
 
-/** Load up to six wares while Лев is working at the sink. */
+/** Load up to six wares while Lev is working at the sink. */
 export function startDishwasher(state: GameState): boolean {
   const cook = state.characters.find(hero => hero.id === 'hero-1')!;
   if (cook.task?.operationId !== 'wash' || cook.task.stage !== 'working' || !loadDishwasher(state)) return false;

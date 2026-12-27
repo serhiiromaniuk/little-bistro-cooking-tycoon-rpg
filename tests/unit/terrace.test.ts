@@ -103,7 +103,7 @@ describe('building the terrace', () => {
     expect(roomOf(state).layout).toEqual(roomOf({ built: [second, first] }).layout);
   });
 
-  it('lies outside the hall, where guests and Міра walk and Лев does not', () => {
+  it('lies outside the hall, where guests and Mira walk and Lev does not', () => {
     const { layout, paths } = roomOf({ built: ['terrace'] });
     for (const id of OUTSIDE) {
       const seat = layout.guestCells.seats[id]!;
@@ -138,7 +138,7 @@ describe('the weather and the terrace', () => {
   it.each([['rain', rainy], ['frost', frosty]] as const)('seats nobody outside in %s, through a reload', (_, day) => {
     let state = crowd(morning(day, ['terrace']));
     expect(seatsTaken(state)).toEqual(['table-1', 'table-2']);
-    expect(state.guests.filter(guest => guest.phase === 'queue')).toHaveLength(3);
+    expect(state.guests.filter(guest => guest.phase === 'queue')).toHaveLength(4);
     state = reload(state);
     for (let i = 0; i < 500; i++) step(state, pause);
     expect(seatsTaken(state)).toEqual(['table-1', 'table-2']);

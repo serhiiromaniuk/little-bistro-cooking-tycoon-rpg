@@ -23,7 +23,7 @@ export function dishOf(book: readonly LabBookEntry[], id: string): Dish | undefi
 const stepNames: Record<Step, string> = { chop: 'нарізати', mix: 'замісити', assemble: 'зібрати', heat: 'приготувати на плиті', plate: 'викласти' };
 const ingredientName = (id: string) => ingredients.find(i => i.id === id)!.name.toLowerCase();
 
-/** The family book as the text Міра saves to a file: everything needed to cook from it, and no IDs. */
+/** The family book as the text Mira saves to a file: everything needed to cook from it, and no IDs. */
 export function familyBookText(state: Pick<GameState, 'lab' | 'prices' | 'mastery'>): string {
   const recipes = state.lab.book.map(({ variantId }, index) => {
     const variant = variants.find(v => v.id === variantId)!;

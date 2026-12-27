@@ -31,8 +31,8 @@ export interface Worker {
   frame: string;
 }
 
-/** How long the cook leaves a new order to Лев while Лев is free to begin it: 6 s (TUNE). */
-export const COOK_WAIT_TICKS = 60;
+/** How long the cook leaves a new order to Lev while Lev is free to begin it: 20 s (TUNE). */
+export const COOK_WAIT_TICKS = 200;
 
 /** What it costs to teach the cook one more dish (TUNE). */
 export const LESSON_MINOR = 15_000;
@@ -57,7 +57,7 @@ export const errands: Readonly<Record<WorkerOperation, readonly [going: string, 
   order: ['іде до гостя', 'приймає замовлення'],
   pickup: ['іде до видачі', 'бере страву'], deliver: ['несе гостю', 'подає страву'], return: ['повертає на видачу', 'ставить на видачу'],
   clear: ['іде прибирати', 'прибирає стіл'], wash: ['іде мити', 'миє посуд'],
-  chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стійки', 'збирає'],
+  chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стільниці', 'збирає'],
   heat: ['іде до плити', 'стежить за плитою'], pass: ['несе на видачу', 'ставить на видачу'],
 };
 

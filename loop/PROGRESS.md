@@ -28,9 +28,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T15 Cash ledger, costs, payment
 - [x] T16 Morning/service/closing/evening/night transitions
 - [x] T17 Menu, stock, shop, chalkboard
-- [x] T18 Reputation dimensions/weights (contract: TR §3.3 «T18 reputation»)
-- [x] T19 Tutorial story (contract: TR §3.3 «T19 growth», «T19 story»)
-- [x] T20 Minimal skills graph + guest book (contract: TR §3.3 «T20 skills»)
+- [x] T18 Reputation dimensions/weights (contract: Built_Contracts.md «T18 reputation»)
+- [x] T19 Tutorial story (contract: Built_Contracts.md «T19 growth», «T19 story»)
+- [x] T20 Minimal skills graph + guest book (contract: Built_Contracts.md «T20 skills»)
 - [x] T21 Offline cache/manifest (contract: TR §5.4 «T21»)
 
 ## R3: 0.1
@@ -57,23 +57,24 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Repo in English
 
-- [ ] T38 Everything in the repo in English except texts the player sees (TR §9)
-  - [x] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English.
-  - [x] [worker] (free) Translate TR §§1–3.1 into plain English, including headings and anchors.
-  - [x] [worker] (free) Translate TR §§3.2–4 into plain English, including headings and references.
-  - [x] [worker] (free) Translate TR §§5–8 into plain English, including headings, anchors and references in other files.
-  - [x] [worker] (free) Translate TR §§9–12 and the remaining table of contents into plain English, including headings and references.
-  - [x] [worker] (free) Translate docs/Built_Contracts.md.
-  - [x] [worker] (free) Translate docs/Little_Bistro_Roadmap.md.
-  - [x] [worker] (free) Translate docs/Device_Testing.md.
-  - [x] [worker] (free) Translate README.md and docs/Phone_Checks.md.
-  - [ ] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings. Done when `git grep -P '[\x{0400}-\x{04FF}]'` shows only game texts, test assertions on them and quoted game strings, and `npm run check` passes.
+- [x] T38 Everything in the repo in English except texts the player sees (TR §9)
+
+## Playtest 1
+
+Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a) N.
+
+- [x] T39 A short day for testing
+- [x] T40 The rating drives the guests (GDD §§6, 7, 10)
+- [x] T41 Clear cooking (GDD §§4, 5, 12)
+- [x] T42 A day that shows its results (GDD §§7, 12)
+- [x] T43 Sections open as they are learned and can be viewed by day (GDD §12)
+- [x] T44 Prototype: set one dish aside
 
 ## Owner decisions
 
 Planners keep this section and apply it to every slice they write.
 
-- 2026-12-25: one hero must not be able to do everything; the split between Лев (kitchen) and Міра (hall) is the point of the game. GDD §2 LOCK. New content, skills, items and staff keep both heroes needed.
+- 2026-12-25: one hero must not be able to do everything; the split between Lev (kitchen) and Mira (hall) is the point of the game. GDD §2 LOCK. New content, skills, items and staff keep both heroes needed.
 - 2026-12-25: everything the player sees is in Ukrainian, with no English names or IDs.
 - 2026-12-25: the game is still very raw. Go for playable depth and content first; the owner will discuss the interface and looks later, so do not spend slices on polishing them before T28.
 - 2026-12-25: no support for old saves before 0.1 is released (TR §4.2). A change of the saved state only raises `SCHEMA_VERSION`.
@@ -85,16 +86,20 @@ Planners keep this section and apply it to every slice they write.
 
 Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`.
 
+- The next playtest sets the scope of the next work. Try the same shift with and without `?shelf=1` in `npm run dev` and decide whether to keep the shelf (Playtest1 (a) 6).
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 - Q25: play the seven days on a real phone and note unclear controls, guest intent and blockers; not done, only automated runs.
 - Q29: play a late shift and judge whether the staff coverage and early close are clear. Only automated runs so far.
 
 ## Later
 
+- Lunch guest pairs and Mira seating guests by hand: after the owner's next playtest (`docs/Playtest1.md` (a) 4).
 - Sound effects and music (T09 audio hooks, T12 cues, T28 audio and Q21, the record player's music): postponed by the owner.
 
 ## Handoff
 
-- T38: only the sweep slice is left (comments, test names, loop/, package and config text, references to translated headings).
-- README.md and Phone_Checks.md are English; Cyrillic there is only quoted game strings.
-- Phone checks, Q25/Q29 playtests and hosting choice await the owner; WebGL remains provisional.
+- Playtest 1 ends at T44. The owner’s next playtest determines what to build next.
+- All 45 balance checks passed with the existing limits. See GDD §15 for the results.
+- Schema 80. The shelf is optional in dev and harness builds. Hints and bots never use it.
+- The daytime view follows the saved shift. A changed `?shift=` takes effect next morning.
+- The HUD fits the browser checks and the scene reuses guest labels across days. Phone checks are pending.

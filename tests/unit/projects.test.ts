@@ -19,10 +19,10 @@ describe('the larger hall', () => {
     expect(hall).toMatchObject({ priceMinor: 350_000, days: 5, shiftCutPercent: 25, upkeepMinor: 8_000 });
   });
 
-  it('adds four tables with their seats, queue places and floor', () => {
+  it('adds four tables with their seats and floor, and no queue place', () => {
     expect(grown.entries.slice(startLayout.entries.length).map(({ id }) => id)).toEqual(newTables);
     expect(Object.keys(grown.guestCells.seats)).toEqual(['table-1', 'table-2', ...newTables]);
-    expect(grown.guestCells.queue.length).toBeGreaterThan(startLayout.guestCells.queue.length);
+    expect(grown.guestCells.queue).toEqual(startLayout.guestCells.queue);
     expect(grown.zones.dining).toEqual({ x: 6, y: 0, w: 6, h: 11 });
     expect(grown.size).toEqual({ w: 12, h: 11 });
   });
@@ -32,7 +32,6 @@ describe('the larger hall', () => {
     expect(layoutWith([])).toEqual(startLayout);
     expect(grown.entries.slice(0, startLayout.entries.length)).toEqual(startLayout.entries);
     expect(grown.guestCells).toMatchObject({ door: startLayout.guestCells.door, desk: startLayout.guestCells.desk, seats: startLayout.guestCells.seats });
-    expect(grown.guestCells.queue.slice(0, startLayout.guestCells.queue.length)).toEqual(startLayout.guestCells.queue);
     expect(grown.zones.kitchen).toEqual(startLayout.zones.kitchen);
 
     const old = createPaths(startLayout);
@@ -55,7 +54,7 @@ describe('the larger hall', () => {
     }
   });
 
-  it('lets Міра reach every table without leaving the hall', () => {
+  it('lets Mira reach every table without leaving the hall', () => {
     for (const id of Object.keys(grown.guestCells.seats)) {
       const route = paths.pathToEntry(heroStartCells['hero-2'], id, 'dining');
       expect(route, id).not.toBeNull();
@@ -91,7 +90,7 @@ describe('project validator', () => {
   });
 
   it('refuses two guests in one place', () => {
-    expect(validateProjects([variant({ queue: [startLayout.guestCells.desk] })])).toContain('larger-hall: two guest cells in one place');
+    expect(validateProjects([variant({ seats: { ...hall.adds.seats, 'table-3': startLayout.guestCells.desk } })])).toContain('larger-hall: two guest cells in one place');
   });
 
   it('checks every combination', () => {
@@ -102,14 +101,14 @@ describe('project validator', () => {
   });
 
   it('rejects overlapping floor even when both extensions pass alone', () => {
-    const second: Project = { ...hall, id: 'second-hall', adds: { ...hall.adds, entries: [], seats: {}, queue: [] } };
+    const second: Project = { ...hall, id: 'second-hall', adds: { ...hall.adds, entries: [], seats: {} } };
     expect(validateProjects([second])).toEqual([]);
     expect(validateProjects([hall, second])).toContain('larger-hall+second-hall: dining: floor 6,8 is overlapping');
     expect(validateProjects([second, hall])).toContain('second-hall+larger-hall: dining: floor 6,8 is overlapping');
   });
 
   it('rejects an unbuilt corner in either project order', () => {
-    const side: Project = { ...hall, id: 'side', adds: { floor: { zone: 'dining', x: 12, y: 0, w: 3, h: 8 }, entries: [], seats: {}, queue: [] } };
+    const side: Project = { ...hall, id: 'side', adds: { floor: { zone: 'dining', x: 12, y: 0, w: 3, h: 8 }, entries: [], seats: {} } };
     expect(validateProjects([side])).toEqual([]);
     expect(validateProjects([hall, side])).toContain('larger-hall+side: dining: floor 12,8 is missing');
     expect(validateProjects([side, hall])).toContain('side+larger-hall: dining: floor 12,8 is missing');

@@ -19,7 +19,7 @@ import { createSnapshot } from '../platform/snapshot';
 import { createSaveWriter } from '../platform/writer';
 import { renderProfile } from '../scene/profile';
 import { DayReport } from '../ui/DayReport';
-import { NightScreen, type NightData } from '../ui/NightScreen';
+import { BistroScreen, NightScreen, type BistroData, type NightData } from '../ui/NightScreen';
 import { Hud } from '../ui/Hud';
 import { HintCard } from '../ui/HintCard';
 import { UpdateNote } from '../ui/UpdateNote';
@@ -36,7 +36,7 @@ import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
 import { DataNote, OfflineNote, StartButtons, type Copies, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
-import { harnessSeed } from './harness';
+import { devShiftOption, harnessSeed, shelfOption } from './harness';
 import { createSession, type Kitchen, type PrepOffer, type Queue, type Session, type ShiftOffer, type CookState, type Stove, type RepairOffer } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
@@ -99,6 +99,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const notices = [...fixtures, ...stoves.flatMap(({ slot, stage, dishId }) => heatNotices(stage, dishId, framing, slot, labBook)), ...JSON.parse(guestNotices) as Notice[]];
   const kitchen = JSON.parse(useSyncExternalStore(session.subscribe, session.kitchenSnapshot)) as Kitchen;
   const cash = useSyncExternalStore(session.subscribe, session.cash);
+  const [served, lost] = useSyncExternalStore(session.subscribe, session.dayTally).split(',').map(Number) as [number, number];
   const shiftOffer = JSON.parse(useSyncExternalStore(session.subscribe, session.shiftSnapshot)) as ShiftOffer | null;
   const shift = shiftOffer && { offer: shiftOffer, setSeating: session.setSeating, closeEarly: session.closeEarly };
   const queue = JSON.parse(useSyncExternalStore(session.subscribe, session.queueSnapshot)) as Queue;
@@ -108,6 +109,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const repair = repairOffer && { offer: repairOffer, pay: session.repair, patch: session.patch };
   const offer = JSON.parse(useSyncExternalStore(session.subscribe, session.prepSnapshot)) as PrepOffer | null;
   const prep = offer && { offer, choose: session.choosePrep, change: session.changePrep, confirm: session.confirmPrep, close: session.closePrep };
+  const bistro = JSON.parse(useSyncExternalStore(session.subscribe, session.bistroSnapshot)) as BistroData | null;
   const night = JSON.parse(useSyncExternalStore(session.subscribe, session.nightSnapshot)) as NightData;
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
   const [operationId, dishId] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
@@ -120,7 +122,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const seenComics = useSyncExternalStore(session.subscribe, session.seenComics);
   const seenExplanations = useSyncExternalStore(session.subscribe, session.seenExplanations);
   // Where the evening's choice leads. A night that is loaded opens on its first tab.
-  const nightTab = useRef<NightTab>('stock');
+  const nightTab = useRef<{ tab: NightTab; skill?: string | undefined }>({ tab: 'stock' });
   const strategy = useSyncExternalStore(session.subscribe, session.strategy);
   const clock = JSON.parse(useSyncExternalStore(session.subscribeClock, session.clock)) as { day: number; phase: string; minute: number | null };
   const switchPrompt = useSyncExternalStore(session.subscribe, session.switchPrompt);
@@ -186,7 +188,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       {conversation}
     </DistrictBulletin>
     : conversation;
-  return <FamilyBook value={labBook}><main ref={shell} className="game-screen" data-opaque={graphicsSettings.opaque} aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && <Hud clock={clock} openBistro={session.openBistro} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} warnGuest={session.warnGuest} discardFood={session.discardFood} queue={queue} queueTask={session.queueTask} cancelQueued={session.cancelQueued} cook={cookState} takeBreak={session.takeBreak} shift={shift} repair={repair} prep={prep} hintCard={hint && !paused && !task && !prep && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={story} />}{strategy === 'evening' && <DayReport name={night.bistro.name} seed={night.seed} items={night.items} finished={finishedProjects(night)} report={session.report()} days={session.history()} week={session.week()} advice={session.advice()} scene={scene} next={(tab = 'stock') => { nightTab.current = tab; session.goToNight(); }} save={session.saveForUpdate} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} scene={scene} openTab={nightTab.current} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && !comic && <PauseOverlay settings={graphicsSettings} setSettings={graphics.set} resume={session.resume} keepCopy={() => exportSave(session)} hints={hintsOn} setHints={session.setHints} seenExplanations={seenExplanations.split(',').filter(Boolean)} seenComics={seenComics.split(',').filter(Boolean)} readComic={session.readComic} />}{comic && !saveFailed && <Comic key={comic} strip={findStrip(comic)!} close={session.closeComic} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}<button className="back-button" onClick={leave}>Назад</button>{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main></FamilyBook>;
+  return <FamilyBook value={labBook}><main ref={shell} className="game-screen" data-opaque={graphicsSettings.opaque} aria-label="Ігровий екран"><div className="game-area" ref={parent} />{!strategy && !bistro && <Hud served={served} lost={lost} clock={clock} openBistro={session.openBistro} viewBistro={session.openBistroView} paused={paused} notices={notices} task={task} walking={walking} status={status} rejection={rejection} message={message} minute={minute} pause={session.pause} selectHero={session.selectHero} activeHero={activeHero} toggleOverview={session.toggleOverview} overview={overview} switchPrompt={switchPrompt} cash={cash} reputation={reputation} kitchen={kitchen} refuseOrder={session.refuseOrder} prioritizeOrder={session.prioritizeOrder} warnGuest={session.warnGuest} discardFood={session.discardFood} setAside={session.setAside} takeBack={session.takeBack} queue={queue} queueTask={session.queueTask} cancelQueued={session.cancelQueued} cook={cookState} takeBreak={session.takeBreak} shift={shift} repair={repair} prep={prep} hintCard={hint && !paused && !task && !prep && !note && <HintCard hint={hint} activeHero={activeHero} skip={session.skipHint} turnOff={() => session.setHints(false)} />} story={story} />}{bistro && <BistroScreen data={bistro} cash={cash} session={session} />}{strategy === 'evening' && <DayReport name={night.bistro.name} seed={night.seed} items={night.items} finished={finishedProjects(night)} report={session.report()} days={session.history()} week={session.week()} advice={session.advice()} scene={scene} next={(tab = 'stock', skill) => { nightTab.current = { tab, skill }; session.goToNight(); }} save={session.saveForUpdate} />}{strategy === 'night' && <NightScreen day={session.day()} cash={cash} next={session.startNextDay} session={session} data={night} hint={note ? null : hint} scene={scene} openTab={nightTab.current.tab} openSkill={nightTab.current.skill ?? null} />}{saveFailed ? <SaveErrorOverlay retry={session.retrySave} exportSave={() => exportSave(session)} conflict={isConflict(session.saveError())} /> : paused && !bistro && !comic && <PauseOverlay settings={graphicsSettings} setSettings={graphics.set} resume={session.resume} keepCopy={() => exportSave(session)} hints={hintsOn} setHints={session.setHints} seenExplanations={seenExplanations.split(',').filter(Boolean)} seenComics={seenComics.split(',').filter(Boolean)} readComic={session.readComic} />}{comic && !saveFailed && <Comic key={comic} strip={findStrip(comic)!} close={session.closeComic} />}{loadFailed && <div className="load-error" role="alert"><p>Гру завантажено не повністю. Перевір мережу й онови сторінку.</p><button type="button" onClick={() => location.reload()}>Оновити сторінку</button></div>}{__HARNESS__ && <DevPanel />}{!bistro && <button className="back-button" onClick={leave}>Назад</button>}{note && <FullscreenNote dismiss={() => setNote(false)} />}{portrait && <RotateHint />}</main></FamilyBook>;
 }
 
 export function App() {
@@ -215,7 +217,7 @@ export function App() {
     // An unreadable slot or unavailable storage is never written over: that game is not saved.
     const observed = read?.kind === 'saved' ? read.snapshot : read?.kind === 'empty' ? null : undefined;
     setSlot(undefined);
-    void sessions.start(() => createSession(setMinute, { state, seed: newSeed(), restored: state !== undefined, writer: observed === undefined ? undefined : createSaveWriter(store, observed) }))
+    void sessions.start(() => createSession(setMinute, { state, seed: newSeed(), devShift: devShiftOption(location.search), shelf: shelfOption(location.search), restored: state !== undefined, writer: observed === undefined ? undefined : createSaveWriter(store, observed) }))
       .then((session) => {
         setMinute(ticksToGameMinutes(session.snapshot().tick));
         setGame({ session, fullscreen });
@@ -248,7 +250,7 @@ export function App() {
     const revision = 1_000_000_000 + bytes[0];
     setSlot(undefined);
     try {
-      const fresh = createSnapshot(createGameState(newSeed()), revision);
+      const fresh = createSnapshot(createGameState(newSeed(), devShiftOption(location.search)), revision);
       if (slot?.kind === 'mixed') await store.replace(fresh, slot);
       else await store.restartUnreadable(fresh);
     } catch {

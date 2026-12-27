@@ -10,7 +10,7 @@ test.use({ viewport: { width: 667, height: 320 } });
 test('an order without butter is made with oil and shows the quality it costs', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = awaitEggs(createGameState(0));
-  Object.assign(state, { phase: 'service', skills: ['F05', 'F06'], story: { learned: ['intro'], hints: false },
+  Object.assign(state, { phase: 'service', skills: ['F05', 'F06'], story: { learned: ['intro'], opened: [], hints: false },
     batches: ([['eggs', 1, 1800], ['oil', 1, 500]] as const).map(([ingredientId, count, unitCostMinor]) => ({ id: ingredientId, ingredientId, count, unitCostMinor, expiresDay: expiryOf(ingredientId, 0) })) });
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);

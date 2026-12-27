@@ -298,6 +298,7 @@ describe('ending a task early', () => {
     expect(send(walkTo('stove')).events).toEqual([
       { type: 'WALK_ORDERED', characterId: 'hero-1', targetId: 'stove' },
       { type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'chop' },
+      { type: 'STEP_DROPPED', characterId: 'hero-1', operationId: 'chop' },
     ]);
     expect(hero().task).toBeNull();
     assign();

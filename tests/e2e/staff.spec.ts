@@ -31,10 +31,11 @@ test('the helper is hired at night, clears and washes by himself, and is paid on
 
   await button(page, 'Зрозуміло').tap();
 
-  // The tab leads to the skill he needs, and hires once it is learned.
-  await button(page, 'Персонал').tap();
+  // «Персонал» appears with the skill that hires.
+  await expect(button(page, 'Персонал')).toHaveCount(0);
+  await button(page, 'Герої').tap();
   const card = page.getByRole('region', { name: 'Тарас' });
-  await card.getByRole('button', { name: 'До навички' }).tap();
+  await page.getByRole('button', { name: /^Я не можу розірватися/ }).tap();
   await button(page, 'Вивчити').tap();
   // Hiring help is a large node, so it asks once more.
   await button(page, 'Так, вивчити').tap();

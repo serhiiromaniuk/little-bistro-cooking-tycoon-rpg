@@ -65,9 +65,9 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
   return [{ type: 'SHIFT_SET', workerId, works }];
 }
 
-/** One level per ten results, up to a 50% passive work bonus. */
+/** One level per ten results, up to a 40% passive work bonus (TUNE). */
 export const workerLevel = (xp: number) => Math.min(6, 1 + Math.floor(xp / 10));
-export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) / 10;
+export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) * 8 / 100;
 const progressRate = (state: GameState, worker: WorkerState, rate: number) =>
   handWorkRate(state, worker.task!.targetId, rate * workerSpeed(worker.xp));
 
@@ -114,7 +114,7 @@ export function cookDishes({ training }: Pick<GameState, 'training'>, workerId =
   return [...findWorker(workerId)!.dishes ?? [], ...training.taught];
 }
 
-/** Why this dish cannot be taught tonight, or null. One dish at a time, and only one Лев has mastered. */
+/** Why this dish cannot be taught tonight, or null. One dish at a time, and only one Lev has mastered. */
 export function lessonRejection(state: GameState, dishId: string): LessonRejection | null {
   if (state.phase !== 'night') return 'wrong-phase';
   const cook = state.staff.find(({ id }) => isCook(id));
@@ -179,21 +179,21 @@ function wareSpare(state: GameState, dishId: string): boolean {
 }
 
 /**
- * Whether the dish in his hands can get no ware while Лев is spent: none is clean or in the
+ * Whether the dish in his hands can get no ware while Lev is spent: none is clean or in the
  * dishwasher, and nobody on the shift washes.
  */
 const neverPlated = (state: GameState, food: NonNullable<WorkerState['carrying']>) =>
   nextStep(food) === 'plate' && !state.wares[wareOf(food.dishId)].clean && !state.dishwasher?.[wareOf(food.dishId)]
   && isSpent(state) && !state.staff.some(({ works, jobs }) => works && jobs.includes('wash'));
 
-/** Whether Лев can begin an order now: he has work time left, is not on a break and nothing is on his hands. */
+/** Whether Lev can begin an order now: he has work time left, is not on a break and nothing is on his hands. */
 function headCookFree(state: GameState): boolean {
   const head = state.characters.find(({ id }) => id === 'hero-1')!;
   return !isSpent(state) && !breakLeftTicks(state) && !head.task && !head.walk?.targetId && !head.carrying;
 }
 
 /**
- * The dish Лев is on his way to put on an empty burner. A task holds its order, but this walk
+ * The dish Lev is on his way to put on an empty burner. A task holds its order, but this walk
  * does not, so the cook has to leave it to him.
  */
 function headCookComingFor(state: GameState): string | undefined {
@@ -205,7 +205,7 @@ function headCookComingFor(state: GameState): string | undefined {
 /**
  * What the cook does next, at `at` only when he has just arrived there: take the food in his hands
  * on, or begin the first order he knows for which there is no food and will be a ware. A new order
- * is Лев's for `COOK_WAIT_TICKS` while Лев is free, unless the cook has already set off for that
+ * is Lev's for `COOK_WAIT_TICKS` while Lev is free, unless the cook has already set off for that
  * dish (`claimed`). Call with no task of his own, or it would count against itself.
  */
 function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: string): Move | null {
@@ -282,7 +282,7 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   const jobs = worker.carrying && worker.jobs.includes('deliver') ? ['deliver' as const] : worker.jobs;
   for (const job of jobs) {
     if (job === 'cook') {
-      // Лев may have plated into the last ware first: the dish is thrown out, so as not to hold up the rest.
+      // Lev may have plated into the last ware first: the dish is thrown out, so as not to hold up the rest.
       if (worker.carrying && neverPlated(state, worker.carrying)) {
         writeOff(state, worker.carrying);
         worker.carrying = null;

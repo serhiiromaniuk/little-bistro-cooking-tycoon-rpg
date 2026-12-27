@@ -170,7 +170,7 @@ describe('his work', () => {
     reload(state);
   });
 
-  it('holds his table against Міра and her queue', () => {
+  it('holds his table against Mira and her queue', () => {
     const state = soil(hired(), 'table-1');
     step(state, pause);
     expect(helper(state).task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
@@ -256,7 +256,7 @@ function playHeroes(state: GameState): void {
       ? { type: 'ASSIGN_TASK', characterId: hint.characterId, operationId: hint.operationId, targetId: hint.targetId! }
       : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId! });
   }
-  // Dishes nobody waits for are not left to fill the pass or Міра's hands.
+  // Dishes nobody waits for are not left to fill the pass or Mira's hands.
   const server = hero(state, 'hero-2');
   const wanted = state.orders.some(order => order.dishId === server.carrying?.dishId);
   if (server.carrying && !wanted && !server.walk) send(state, { type: 'DISCARD_FOOD', characterId: server.id });
@@ -305,7 +305,7 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
 });
 
 describe('worker experience and priorities', () => {
-  it('speeds passive work up to 150%, records results, survives reload and resets on dismissal', () => {
+  it('speeds passive work up to 140%, records results, survives reload and resets on dismissal', () => {
     function duration(xp: number) {
       const state = dirty(hired(), 1);
       const worker = helper(state);
@@ -318,8 +318,8 @@ describe('worker experience and priorities', () => {
     }
     const base = duration(0), fast = duration(50), capped = duration(500);
     expect(base.ticks).toBe(60);
-    expect(fast.ticks).toBe(40);
-    expect(capped.ticks).toBe(40);
+    expect(fast.ticks).toBe(43);
+    expect(capped.ticks).toBe(43);
     expect(fast.state.staff[0]!.xp).toBe(51);
     expect(fast.state.staff[0]!.level).toBe(6);
     fast.state = reload(fast.state);

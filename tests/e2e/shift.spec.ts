@@ -46,7 +46,7 @@ test('the clock opens D05, hangs the sign and closes early with one review for i
   await expect.poll(async () => (await saved(page))?.seatingStopped).toBe(true);
   await button(page, 'Закрити').tap();
   await expect(panel).toHaveCount(0);
-  // The door is in Міра's half of the room.
+  // The door is in Mira's half of the room.
   await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('shift-sign.png') });

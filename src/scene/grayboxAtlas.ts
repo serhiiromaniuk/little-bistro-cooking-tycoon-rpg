@@ -7,27 +7,9 @@ import { artIds, artImage, artKey, hasLargeArt } from './art';
 
 export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
 export const atlasKey = 'graybox';
-/** The widest line of a station sign; wider would hide under the neighbouring station. */
-const SIGN_TEXT = 58;
 const ENTRIES_ACROSS = 11;
 
 type Shades = readonly [string, string];
-
-/** The name stands on a plate of its own, over a 96x76 station frame; a long one takes a line for each word. */
-function paintSign(ctx: CanvasRenderingContext2D, { id, name }: { id: string; name: string }, x: number, y: number) {
-  // The pass stands behind the dish return: its sign ends higher, clear of the other one.
-  const bottom = y + (id === 'pass' ? 18 : 29);
-  ctx.font = 'bold 11px sans-serif';
-  const lines = ctx.measureText(name).width > SIGN_TEXT ? name.split(' ') : [name];
-  const width = Math.min(SIGN_TEXT, Math.max(...lines.map(line => ctx.measureText(line).width))) + 6;
-  const height = lines.length * 12 + 3, top = bottom - height;
-  ctx.fillStyle = '#29343a';
-  ctx.fillRect(x + 48 - width / 2, top, width, height);
-  ctx.fillStyle = '#fbf8ee';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 8 + n * 12, SIGN_TEXT));
-}
 
 /**
  * Where the scene takes a frame from: its place in the atlas, or for the 2x trial a texture of its own,
@@ -37,18 +19,13 @@ export function look(scene: Phaser.Scene, id: string) {
   return hasLargeArt(scene, id) ? { key: `art-${id}-2x`, scale: 0.5 } : { key: atlasKey, scale: 1 };
 }
 
-/** Builds those textures; a station gets its sign again. */
+/** Builds those textures. */
 function paintLargeArt(scene: Phaser.Scene) {
   for (const id of new Set([...artIds(), ...wholeRoom.entries.map(entry => entry.id)])) {
     const image = artImage(scene, id);
     if (!image || !hasLargeArt(scene, id) || scene.textures.exists(look(scene, id).key)) continue;
     const texture = scene.textures.createCanvas(look(scene, id).key, image.width, image.height)!;
     texture.context.drawImage(image, 0, 0);
-    const entry = wholeRoom.entries.find(item => item.id === id);
-    if (entry) {
-      texture.context.scale(2, 2);
-      paintSign(texture.context, entry, 0, 0);
-    }
     texture.add(id, 0, 0, 0, image.width, image.height);
     texture.refresh();
   }
@@ -233,7 +210,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
         }
       }
     }
-    paintSign(ctx, entry, x, y);
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   drawCharacters(texture);

@@ -1,4 +1,4 @@
-// The hired cook and Лев's second job (TR §3.3 «T26 staff», F09, F10).
+// The hired cook and Lev's second job (TR §3.3 «T26 staff», F09, F10).
 import { describe, expect, it } from 'vitest';
 import { findDish } from '../../src/content/dishes';
 import { COOK_WAIT_TICKS, findWorker, LESSON_MINOR } from '../../src/content/staff';
@@ -90,7 +90,7 @@ describe('the cook', () => {
     });
   });
 
-  it('brings an order from the first step to the pass, once, and adds nothing to Лев’s mastery', () => {
+  it('brings an order from the first step to the pass, once, and adds nothing to Lev’s mastery', () => {
     let state = awaiting(hired(), 'toast');
     state.mastery.toast = 20;
     const bread = units(state, 'bread');
@@ -102,13 +102,13 @@ describe('the cook', () => {
     expect(state.pass).toHaveLength(1);
     expect(orderTickets(state)).toMatchObject([{ state: 'pass', next: 'Подати гостю' }]);
     state = reload(state);
-    // Міра serves it: no mastery, and half the XP to Лев as the mentor.
+    // Mira serves it: no mastery, and half the XP to Lev as the mentor.
     send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'pass' });
     until(state, () => state.characters[1]!.carrying !== null);
     send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
     const served = until(state, () => state.tally.served.toast === 1);
     const quality = served.find(event => event.type === 'FOOD_SERVED')!;
-    // No mastery bonus, though Лев has mastered it.
+    // No mastery bonus, though Lev has mastered it.
     expect(quality).toMatchObject({ byStaff: true, quality: expect.any(Number) });
     expect((quality as { quality: number }).quality).toBeLessThan(90);
     expect(state.mastery.toast).toBe(20);
@@ -117,12 +117,12 @@ describe('the cook', () => {
     reload(state);
   });
 
-  it('says on the ticket that he has it, and takes the pan that Лев cannot', () => {
+  it('says on the ticket that he has it, and takes the pan that Lev cannot', () => {
     const state = awaiting(hired(), 'fried-eggs');
     until(state, () => cook(state).task?.operationId === 'heat' && state.stations.stove !== null);
     expect(orderTickets(state)).toMatchObject([{ state: 'cooking', next: 'Готує Остап' }]);
     expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    // No hint sends Лев to it, when it is ready either.
+    // No hint sends Lev to it, when it is ready either.
     state.story.learned = [];
     for (let i = 0; i < 119; i += 1) {
       step(state, pause);
@@ -147,7 +147,7 @@ describe('the cook', () => {
     expect(both.characters[0]!.carrying).toMatchObject({ dishId: 'toast' });
   });
 
-  it('drops the job he is walking to when Лев gets there first', () => {
+  it('drops the job he is walking to when Lev gets there first', () => {
     const state = awaiting(hired(), 'tea');
     state.items = ['second-burner'];
     send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' });
@@ -326,8 +326,8 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
     while (state.phase !== 'evening') {
       // Nobody gives up, so every dish begun has somebody to take it.
       for (const guest of state.guests) if (guest.phase !== 'leaving') guest.patience = fullPatience(guest.type, state.day);
-      // Лев looks at the kitchen only now and then, so both cooks get orders.
-      playHeroes(state, state.tick % 150 < 20);
+      // Lev looks at the kitchen only now and then, so both cooks get orders.
+      playHeroes(state, state.tick % 400 < 20);
       const events: StepEvent[] = [];
       expect(step(state, pause, events)).toBe(true);
       made.cook += events.filter(event => event.type === 'WORKER_DONE').length;
@@ -364,13 +364,13 @@ describe('who takes a new order', () => {
     return state;
   };
 
-  it('is Лев while Лев is free, until the order has waited', () => {
+  it('is Lev while Lev is free, until the order has waited', () => {
     const state = fresh();
     expect(begun(state, COOK_WAIT_TICKS - 1)).toBe(false);
     expect(begun(state)).toBe(true);
   });
 
-  it('is the cook at once when Лев is busy, and he keeps to it when Лев is free again', () => {
+  it('is the cook at once when Lev is busy, and he keeps to it when Lev is free again', () => {
     const state = busy(fresh());
     expect(begun(state)).toBe(true);
     expect(cook(state).task!.stage).toBe('walking');
@@ -380,7 +380,7 @@ describe('who takes a new order', () => {
     expect(state.pass[0]).toMatchObject({ dishId: 'tea', byStaff: true });
   });
 
-  it('leaves Лев the order he is walking to the stove for, and takes the next', () => {
+  it('leaves Lev the order he is walking to the stove for, and takes the next', () => {
     const state = awaiting(hired(), 'fried-eggs', 2);
     state.tick = COOK_WAIT_TICKS;
     state.characters[0]!.walk = { targetId: 'stove', path: [{ ...state.characters[0]!.cell }], stepTicks: 0 };
@@ -395,14 +395,14 @@ describe('who takes a new order', () => {
     expect(begun(alone)).toBe(false);
   });
 
-  it('is the cook at once while Лев is on a break', () => {
+  it('is the cook at once while Lev is on a break', () => {
     const state = fresh();
     state.skills.push('F11');
     state.breakTick = state.tick;
     expect(begun(state)).toBe(true);
   });
 
-  it('is the cook at once when Лев has no work time left', () => {
+  it('is the cook at once when Lev has no work time left', () => {
     const state = fresh();
     // Day 1 is always a short shift.
     state.day = 2;
@@ -413,7 +413,7 @@ describe('who takes a new order', () => {
   });
 });
 
-describe('Лев’s second job (F09)', () => {
+describe('Lev’s second job (F09)', () => {
   const lev = (state: GameState) => state.characters[0]!;
   const queue = (state: GameState, operationId: string, targetId: string) => send(state, { type: 'QUEUE_TASK', characterId: 'hero-1', operationId, targetId });
 

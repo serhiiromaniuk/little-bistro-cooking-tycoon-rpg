@@ -156,6 +156,19 @@ export function consumeIngredients(batches: Batch[], required: readonly Ingredie
 
 /** One ingredient of the night's basket. */
 export interface BasketLine { ingredientId: IngredientId; count: number }
+
+/** Missing ingredients for four portions of each selected recipe, after tomorrow's stock and the basket. */
+export function missingForRecipes(state: Pick<GameState, 'day' | 'batches' | 'deliveries'>, recipes: readonly (readonly IngredientId[])[], basket: readonly BasketLine[]): BasketLine[] {
+  const needed = new Map<IngredientId, number>();
+  for (const recipe of recipes) for (const id of recipe) needed.set(id, (needed.get(id) ?? 0) + 4);
+  const available = stockOn(state, state.day + 1).filter(batch => !batch.emergency);
+  return [...needed].flatMap(([ingredientId, count]) => {
+    const have = available.reduce((sum, batch) => sum + (batch.ingredientId === ingredientId ? batch.count : 0), 0)
+      + basket.reduce((sum, line) => sum + (line.ingredientId === ingredientId ? line.count : 0), 0);
+    const missing = Math.max(0, count - have);
+    return missing ? [{ ingredientId, count: missing }] : [];
+  });
+}
 export interface PurchaseEvent { type: 'STOCK_BOUGHT'; totalMinor: number }
 
 export const MAX_LINE_COUNT = 99;

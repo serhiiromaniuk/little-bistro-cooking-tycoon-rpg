@@ -22,8 +22,9 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         const r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
       }));
-      // Two portraits, «Огляд», «Відкрити», «Пауза», «Назад» and the diagnostics. The hint card has its own test.
-      expect(boxes).toHaveLength(7);
+      // Two portraits, «Огляд», «Відкрити», «Бістро», «Пауза», «Назад» and the diagnostics.
+      await expect(page.getByRole('button', { name: 'Бістро', exact: true })).toBeVisible();
+      expect(boxes).toHaveLength(8);
       for (const box of boxes) {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -152,7 +153,9 @@ function busyKitchen() {
 async function expectHudClear(page: Page, side: 'left' | 'right', controls: number) {
   const rects = (selector: string) => page.locator(selector).evaluateAll(elements => elements.map(element => {
     const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
-    return { name: element.textContent, x, y, right, bottom, width, height };
+    // A ticket can extend past the scroll port. Check its full tap size and its visible bounds separately.
+    const list = element.closest('.tickets')?.getBoundingClientRect();
+    return { name: element.textContent, x, y: Math.max(y, list?.top ?? y), right, bottom: Math.min(bottom, list?.bottom ?? bottom), width, height };
   }));
   const buttons = await rects('.hud button, .notice summary, .back-button, .dev-panel > button, .fullscreen-note button');
   expect(buttons).toHaveLength(controls);
@@ -160,7 +163,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
     expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
     expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
   }
-  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
+  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .tickets, .notice, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
   for (const box of [...blocks, ...buttons]) {
     expect(box.x, box.name!).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
     expect(box.right, box.name!).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
@@ -201,16 +204,28 @@ for (const side of ['left', 'right'] as const) {
     // The room is framed beside the tickets: nothing covers a kitchen station.
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
-    await expectHudClear(page, side, 13);
+    await expectHudClear(page, side, 14);
+    for (const block of ['end', 'start'] as const) {
+      const ticket = block === 'end' ? tickets.last() : tickets.first();
+      const clipped = await ticket.evaluate((el, block) => {
+        el.scrollIntoView({ block });
+        const row = el.getBoundingClientRect();
+        const list = el.closest('.tickets')!.getBoundingClientRect();
+        return Math.max(list.top - row.top, row.bottom - list.bottom);
+      }, block);
+      // Scroll offsets round to whole pixels even when a line of text has fractional height.
+      expect(clipped).toBeLessThan(1);
+      await expectHudClear(page, side, 14);
+    }
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
     const counter = await targetPoint(page, 'counter');
     await page.touchscreen.tap(counter.x, counter.y);
     await expect(page.locator('.task-panel')).toBeVisible();
-    await expectHudClear(page, side, 16);
+    await expectHudClear(page, side, 17);
 
     await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
     await expect(tickets.first().getByRole('button', { name: 'Так, відмовити' })).toBeVisible();
-    await expectHudClear(page, side, 16);
+    await expectHudClear(page, side, 17);
     await tickets.first().getByRole('button', { name: 'Ні' }).tap();
     await expect(tickets).toHaveCount(2);
     await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
@@ -222,7 +237,7 @@ for (const side of ['left', 'right'] as const) {
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
-    await expectHudClear(page, side, 13);
+    await expectHudClear(page, side, 14);
   });
 }
 
@@ -241,7 +256,7 @@ for (const side of ['left', 'right'] as const) {
     const note = page.getByRole('note').getByRole('button');
     if (await note.isVisible()) await note.tap();
     await expect(page.locator('.hint-card')).toBeVisible();
-    await expectHudClear(page, side, 9);
+    await expectHudClear(page, side, 10);
     await page.screenshot({ path: test.info().outputPath('hint.png') });
   });
 }

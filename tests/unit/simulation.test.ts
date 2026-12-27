@@ -104,7 +104,7 @@ describe('long-running player simulations', () => {
     expect(state.shiftHours).toBe(15);
     expect(state.staff).toMatchObject([{ id: 'helper-1', works: true }, { id: 'cook-1', works: true }]);
     expect(longDays.length).toBeGreaterThanOrEqual(10);
-    // Both kitchens and the hall go on: Лев cooks until he stops, and the orders after that are paid.
+    // Both kitchens and the hall go on: Lev cooks until he stops, and the orders after that are paid.
     for (const day of longDays) {
       expect(day.levServed).toBeGreaterThan(0);
       expect(day.cookServed).toBeGreaterThan(0);

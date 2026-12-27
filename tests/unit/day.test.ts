@@ -6,7 +6,7 @@ import { createGameState, heroStartCells, type HeroId } from '../../src/core/sta
 import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, eveningReport, loanOffered, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
+import { dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
 import { adviceOf } from '../../src/core/story';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
@@ -435,8 +435,8 @@ describe('the rating', () => {
     tick(state);
     // The last guest has 2000 of 2700 left: (15*100 + 10*70 + 10*50 + 10*0) / 45 = 60.
     expect(state.reviews.map(review => review.score)).toEqual([100, 60]);
-    // 0.85 * 65 + 0.15 * 80 = 67.25
-    expect(state).toMatchObject({ phase: 'evening', reputation: 6725 });
+    // 0.75 * 65 + 0.25 * 80 = 68.75
+    expect(state).toMatchObject({ phase: 'evening', reputation: 6875 });
     for (let i = 0; i < 3; i += 1) {
       state = reload(state);
       expect(step(state, createPauseController())).toBe(false);
@@ -444,10 +444,10 @@ describe('the rating', () => {
     const pause = createPauseController();
     dispatch(state, pause, { type: 'GO_TO_NIGHT' });
     state = reload(state);
-    expect(state.reputation).toBe(6725);
+    expect(state.reputation).toBe(6875);
     dispatch(state, pause, { type: 'START_NEXT_DAY' });
     state = reload(state);
-    expect(state).toMatchObject({ reputation: 6725, reviews: [], history: [{ reputation: 6725, reviewCount: 2 }] });
+    expect(state).toMatchObject({ reputation: 6875, reviews: [], history: [{ reputation: 6875, reviewCount: 2 }] });
   });
 
   it('stays without reviews', () => {
@@ -565,6 +565,16 @@ describe('the night loan', () => {
     expect(loanOffered(state)).toBe(true);
     expect(send(state, { type: 'SET_MENU', dishIds: ['toast', 'tea'] }).accepted).toBe(true);
     expect(loanOffered(state)).toBe(false);
+  });
+
+  it('is offered again the next night to a player who went to the morning without it, after an empty day', () => {
+    const state = night(0, { cream: 4 });
+    expect(loanOffered(state)).toBe(true);
+    nextNight(state, 0);
+    expect(loanOffered(state)).toBe(true);
+    expect(borrow(state).accepted).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 6 }, { ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
+    expect(menuPortions(state)).toBe(6);
   });
 
   it('pays 400 ₴ once, replays the same from a save and stays out of the result', () => {

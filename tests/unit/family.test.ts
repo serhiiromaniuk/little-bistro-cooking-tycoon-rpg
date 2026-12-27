@@ -73,7 +73,7 @@ describe('delegating the family dish', () => {
     state.phase = 'service';
     state.familyDish = familyDish;
     awaitEggs(state, 2);
-    // Both have waited long enough for the cook to take them from a free Лев.
+    // Both have waited long enough for the cook to take them from a free Lev.
     state.tick = COOK_WAIT_TICKS;
     Object.assign(state.orders[1]!, { dishId: 'toast', priceMinor: 5500 });
     return state;

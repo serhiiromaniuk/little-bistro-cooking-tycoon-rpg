@@ -154,8 +154,8 @@ describe('no review', () => {
   const arrival = { id: 'g1-9', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 } as const;
 
   it.each(['full', 'informed'])('comes from a guest turned away as %s', (reason) => {
-    const state = house(...[1, 2, 3].map(n => guest('queue', 900, { id: `g1-${n}`, cell: { ...queue[n - 1]! } })),
-      guest('ordering', 900, { id: 'g1-4' }), guest('ordering', 900, { id: 'g1-5', tableId: 'table-2' }));
+    const state = house(...[1, 2, 3, 4, 5].map(n => guest('queue', 900, { id: `g1-${n}`, cell: { ...queue[n - 1]! } })),
+      guest('ordering', 900, { id: 'g1-6' }), guest('ordering', 900, { id: 'g1-7', tableId: 'table-2' }));
     state.arrivals = [{ ...arrival }];
     if (reason === 'informed') Object.assign(state, { items: ['chalkboard'], stopList: ['tea', 'toast', 'fried-eggs'] });
     expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-9', reason });
@@ -171,10 +171,10 @@ describe('no review', () => {
   });
 });
 
-it('moves the rating by a fifteenth of the way to the mean, and not at all without reviews', () => {
+it('moves the rating a quarter of the way to the mean, and not at all without reviews', () => {
   const review = (score: number) => ({ guestId: 'g1-1', type: 'student' as const, scores: { speed: score }, score });
-  // 0.85 * 65 + 0.15 * (78 + 20) / 2 = 62.6
-  expect(reputationAfter(6500, [review(78), review(20)])).toBe(6260);
+  // 0.75 * 65 + 0.25 * (78 + 20) / 2 = 61
+  expect(reputationAfter(6500, [review(78), review(20)])).toBe(6100);
   expect(reputationAfter(6500, [])).toBe(6500);
   expect(reputationAfter(0, [review(0)])).toBe(0);
   expect(reputationAfter(10_000, [review(100)])).toBe(10_000);

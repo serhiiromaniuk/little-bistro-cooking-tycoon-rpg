@@ -72,14 +72,14 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   while (weatherOf(seed, rainy).id !== 'rain') rainy++;
   const learned = [...lessons.map(({ id }) => id), ...explanations.map(({ id }) => id), 'intro', 'first-evening', 'first-week'] as const;
   const night = createGameState(seed);
-  Object.assign(night, { day: 8, phase: 'night', cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], hints: false } });
+  Object.assign(night, { day: 8, phase: 'night', cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);
 
   await page.getByRole('button', { name: 'Будівництво' }).tap();
   const card = page.getByRole('region', { name: 'Тераса' });
-  for (const text of ['Два столики надворі', 'Ціна: 1 800 ₴', 'Роботи: 3 дні', 'на 25% більше у суху погоду; у дощ і мороз тут зачинено']) await expect(card).toContainText(text);
+  for (const text of ['Два столики надворі', 'Ціна: 1 800 ₴', 'Роботи: 3 дні', 'до 25% більше у суху погоду; у дощ і мороз тут зачинено']) await expect(card).toContainText(text);
   await card.getByRole('button', { name: 'Почати: Тераса' }).tap();
   await expect(card).toContainText('зроблено 0 з 3');
   await expect.poll(async () => (await saved(page)).works?.projectId).toBe('terrace');

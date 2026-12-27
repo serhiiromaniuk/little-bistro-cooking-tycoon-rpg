@@ -98,7 +98,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   }
   // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
   expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
-  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стійка', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
+  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стільниця', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
   await expect(scene(page)).toHaveAttribute('data-scene', 'first-payment');
   await expect.poll(async () => (await saved(page))?.tally.paid).toBe(1);
 
@@ -136,10 +136,10 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
 
   await page.setViewportSize({ width: 667, height: 320 });
-  await button(page, 'Книга').tap();
-  await expect(page.locator('.book-tab')).toHaveCount(0);
-  await expect(page.locator('.night-body')).toContainText('Книгу гостей відкриває');
-  await button(page, 'Навички').tap();
+  // Nothing is there that cannot be used yet.
+  for (const name of ['Книга', 'Персонал', 'Будівництво', 'Лабораторія']) await expect(button(page, name)).toHaveCount(0);
+  await button(page, 'Герої').tap();
+  await expect(page.getByRole('region', { name: 'Міра' })).toContainText('очок: 1');
   // F03 is the locked node in Lev's row.
   await page.getByRole('button', { name: /Не перша моя сковорідка/ }).tap();
   await expect(page.locator('.skill-details')).toContainText('Спершу вивчи «Точна рука»');
@@ -162,7 +162,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await button(page, 'Запаси').tap();
   // The night's last hint leads on to the guest book: its tab, its node, then the button.
   await expect(card(page)).toHaveAttribute('data-lesson', 'skill');
-  await expect(outlined).toHaveText('Навички');
+  await expect(outlined).toHaveText('Герої');
   await outlined.tap();
   await expect(outlined).toContainText('Цікаві спостереження');
   await outlined.tap();
@@ -176,7 +176,14 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await expect(scene(page)).toHaveCount(0);
   await expect(card(page)).toHaveAttribute('data-lesson', 'prices');
 
+  // The guest book has appeared, and stays new over a reload until it is opened.
+  await expect(button(page, 'Книга')).toHaveAccessibleDescription('Нове');
+  await button(page, 'Герої').tap();
+  await expect(page.getByRole('region', { name: 'Міра' })).toContainText('Вивчено: Цікаві спостереження');
+  await page.screenshot({ path: test.info().outputPath('heroes.png') });
   await button(page, 'Книга').tap();
+  await expect(button(page, 'Книга')).toHaveAccessibleDescription('');
+  await expect.poll(async () => (await saved(page))?.story.opened).toEqual(['book']);
   await expect(page.locator('.book-tab section').filter({ hasText: 'Студент' })).toContainText('Невідомих фактів: 3');
   await button(page, 'Меню').tap();
   await button(page, 'Прибрати: Тост із сиром').tap();
@@ -252,7 +259,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
     budgetMinor: 10_000, returnsDishes: false, substituted: false, greeted: false, warned: false, patience, phase: tableId ? 'ordering' : 'queue', sinceTick: 0, quality: null,
     ware: null, tableId, cell: { ...(tableId ? seats[tableId] : queue[0]!) }, path: [], stepTicks: 0 });
   state.guests = [guest(1, 'office', 1400, 'table-1'), guest(2, 'couple', 2200, 'table-2'), guest(3, 'gourmet', 2000, null)];
-  // The tea is already in Міра's hands: the kitchen is played through by the test above.
+  // The tea is already in Mira's hands: the kitchen is played through by the test above.
   state.characters[1]!.carrying = plated(100, 'tea');
   takeWares(state);
   await page.goto('/?renderer=canvas');
@@ -288,7 +295,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await expect(section).toContainText('День 2: Чай');
 });
 
-test('Міра warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
+test('Mira warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = awaitEggs(createGameState(0));
   Object.assign(state, { phase: 'service', skills: ['D03', 'D04'] });
@@ -298,7 +305,7 @@ test('Міра warns a waiting guest once, and the warning stays spent after a r
   await reloadAndContinue(page);
   const ticket = page.locator('.ticket');
   const warn = button(page, 'Попередити');
-  // Лев is in front, and the hall is not his.
+  // Lev is in front, and the hall is not his.
   await warn.tap();
   await expect(page.locator('.switch-prompt')).toContainText('Це робота Міри');
   await button(page, 'Перемкнути').tap();
@@ -370,7 +377,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
     await seedSave(page, state);
     await reloadAndContinue(page);
     await page.locator('.game-screen').evaluate((el, side) => (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px'), side);
-    await button(page, 'Навички').tap();
+    await button(page, 'Герої').tap();
     const map = page.getByRole('group', { name: 'Карта навичок' });
     await button(page, 'Зменшити').tap();
     const nodes = map.locator('.skill-node');
@@ -437,7 +444,7 @@ test('the map finds J02 by name and follows both of its routes and back, without
   });
   // The diagnostics button of the test build lies over the panel; the game has none.
   await page.addStyleTag({ content: '.dev-panel { display: none; }' });
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   const map = page.getByRole('group', { name: 'Карта навичок' });
   const details = page.locator('.skill-details');
   const search = page.getByRole('searchbox', { name: 'Пошук навички' });

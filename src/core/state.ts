@@ -4,7 +4,7 @@ import { startBook, startRegular, type Book, type Regular } from './book.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
-import type { ShiftHours } from './shift.ts';
+import type { DevShift, ShiftHours } from './shift.ts';
 import type { WorkerJob, WorkerOperation } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
@@ -12,6 +12,7 @@ import type { Arrival, Guest } from './guests.ts';
 import { START_REPUTATION, type Review } from './reviews.ts';
 import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
+import type { NewRecipes } from './newRecipes.ts';
 import { allDishes, dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { inArea, startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
@@ -32,7 +33,11 @@ export interface Walk {
   path: Cell[];
   /** Ticks already spent on the step to the first of them. */
   stepTicks: number;
+  /** Lev goes to the counter to set his dish aside or take it back; any other order replaces the walk. */
+  errand?: Errand;
 }
+
+export type Errand = 'put' | 'take';
 
 export type TaskStage = 'walking' | 'working';
 export type TaskMode = 'manual' | 'passive';
@@ -122,7 +127,7 @@ export interface Food {
   costMinor: number;
   /** The ingredients a substitute stood in for (F06); each costs quality. Absent when none did. */
   swapped?: IngredientId[];
-  /** Made by a hired cook, so it adds nothing to Лев's mastery. Absent on a hero's. */
+  /** Made by a hired cook, so it adds nothing to Lev's mastery. Absent on a hero's. */
   byStaff?: true;
   /** This portion came out of the containers, even if its original guest left. */
   fromPrep?: true;
@@ -189,7 +194,9 @@ export interface GameState {
   earlyCloseTicks: number | null;
   /** The length of the days after the first, as chosen at night (T26). */
   shiftHours: ShiftHours;
-  /** Tick at which Лев began today's break (F11); null when he has had none. */
+  /** The developer's length of today, set when the day begins; null in a normal day. */
+  devShift: DevShift | null;
+  /** Tick at which Lev began today's break (F11); null when he has had none. */
   breakTick: number | null;
   /** Tick at which today's breakdown was repaired (T36); null while it has not been. */
   repairTick: number | null;
@@ -201,8 +208,12 @@ export interface GameState {
   orders: Order[];
   /** Food on the pass, oldest first. */
   pass: Food[];
+  /** The one dish Lev set aside at the counter, a prototype behind `?shelf=1` (Playtest1 (a) 6). */
+  aside: Food | null;
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
+  /** Whether the till ever held the price of the cheapest building project; it stays true. */
+  reachedBuildMoney: boolean;
   ledger: Ledger;
   /** The night loan, paid off or not; null before the first one. */
   loan: Loan | null;
@@ -226,6 +237,8 @@ export interface GameState {
   growth: Growth;
   /** Which lessons are learned, and whether hints are shown. */
   story: Story;
+  /** Which new recipes were announced, seen and accepted. */
+  newRecipes: NewRecipes;
   skills: string[];
   lab: import('./lab.ts').LabState;
   book: Book;
@@ -235,6 +248,9 @@ export interface GameState {
   /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
   mastery: Record<string, number>;
 }
+
+/** The dishes Lev cooks from the first day, which need no announcing. */
+const startRecipes = () => dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id);
 
 export const PASS_PLACES = 3;
 /** How many of each ware the restaurant owns: clean, dirty and in use together. */
@@ -246,7 +262,7 @@ export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
   'hero-2': { x: 9, y: 3 },
 };
 
-export function createGameState(seed: number): GameState {
+export function createGameState(seed: number, devShift: DevShift | null = null): GameState {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) {
     throw new RangeError('Seed must be an unsigned 32-bit integer');
   }
@@ -279,6 +295,7 @@ export function createGameState(seed: number): GameState {
     seatingStopped: false,
     earlyCloseTicks: null,
     shiftHours: 6,
+    devShift,
     breakTick: null,
     repairTick: null,
     patchTicks: [],
@@ -286,7 +303,9 @@ export function createGameState(seed: number): GameState {
     guests: [],
     orders: [],
     pass: [],
+    aside: null,
     cashMinor: START_CASH_MINOR,
+    reachedBuildMoney: false,
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },
     loan: null,
     tally: emptyTally(),
@@ -294,13 +313,14 @@ export function createGameState(seed: number): GameState {
     items: [],
     bistro: startBistro(),
     soldItems: [],
-    menu: dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id),
+    menu: startRecipes(),
     prices: Object.fromEntries(allDishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
     growth: startGrowth(),
     story: startStory(),
+    newRecipes: { announced: startRecipes(), seen: startRecipes(), accepted: [], unbought: false },
     skills: [],
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),

@@ -57,7 +57,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await page.goto('/?renderer=canvas');
   // The night after Day 2, when the pasta enters the book.
   const night = createGameState(0);
-  Object.assign(night, { day: 2, phase: 'night', story: { learned: [], hints: false } });
+  Object.assign(night, { day: 2, phase: 'night', story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);
@@ -69,7 +69,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await button(page, 'Додати: Овочевий салат').tap();
   await button(page, 'Додати: Паста з томатами').tap();
   await expect(button(page, 'Прибрати: Паста з томатами')).toBeVisible();
-  await expect(page.getByText('Шлях: дошка → плита → стійка')).toBeVisible();
+  await expect(page.getByText('Шлях: дошка → плита → стільниця')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('menu.png') });
   await button(page, 'Перейти до ранку').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('morning');
@@ -90,7 +90,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
 
   await expect(next(page, 'Овочевий салат')).toHaveText('Нарізати на дошці');
   await work(page, 'cutting-board', 1);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Зібрати на стійці');
+  await expect(next(page, 'Овочевий салат')).toHaveText('Зібрати на стільниці');
   await work(page, 'counter', 2);
   await pass(page);
 
@@ -117,7 +117,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await hero(page, 1);
   await expect(next(page, 'Паста з томатами')).toHaveText('Зняти з плити');
   await work(page, 'stove', 2);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стійці');
+  await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стільниці');
   await work(page, 'counter', 3);
   await page.screenshot({ path: test.info().outputPath('pasta.png') });
   await pass(page);
@@ -140,7 +140,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const night = createGameState(0);
-  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);
@@ -167,7 +167,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await seedSave(page, service);
   await page.reload();
   await resume(page);
-  await expect(next(page, 'Млинці')).toHaveText('Перемішати на стійці');
+  await expect(next(page, 'Млинці')).toHaveText('Перемішати на стільниці');
   await work(page, 'counter', 1);
   await tap(page, 'stove');
   await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекати біля плити');
@@ -191,7 +191,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const night = createGameState(0);
-  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);

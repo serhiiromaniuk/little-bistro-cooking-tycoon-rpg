@@ -124,9 +124,9 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
       const following = dish.steps[index + 1];
       if (following) {
         expect(nextStep(hero().carrying!)).toBe(following);
-        const next = following === 'heat' ? 'Поставити на плиту' : following === 'assemble' ? 'Зібрати на стійці' : 'Викласти на стійці';
+        const next = following === 'heat' ? 'Поставити на плиту' : following === 'assemble' ? 'Зібрати на стільниці' : 'Викласти на стільниці';
         // A cold dish is not ready before its last step.
-        expect(orderTickets(state)[0]!.next).toBe(heated ? next : 'Зібрати на стійці');
+        expect(orderTickets(state)[0]!.next).toBe(heated ? next : 'Зібрати на стільниці');
       }
     });
     expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });

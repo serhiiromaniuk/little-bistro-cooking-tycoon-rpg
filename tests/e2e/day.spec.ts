@@ -49,9 +49,11 @@ async function finishDay(page: Page) {
   // An empty room goes straight to evening on the last service tick.
   await expect.poll(async () => (await saved()).phase).toMatch(/^(closing|evening)$/);
   const closed = await saved();
-  // The page is live, so a tick more may be saved by now; the phase keeps the tick it began on.
-  expect(closed.phaseStartTick).toBe(opening + 7200);
+  // The page is live, so ticks more may be saved by now: closing keeps the tick it began on, and an
+  // evening that already followed it began once the last guest had walked out.
+  expect(closed.phaseStartTick).toBeGreaterThanOrEqual(opening + 7200);
   if (closed.phase === 'closing') {
+    expect(closed.phaseStartTick).toBe(opening + 7200);
     expect(closed.guests.length).toBeGreaterThan(0);
     await advance();
   }
@@ -88,8 +90,8 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   expect(saved.ledger.entries.filter(e => e.kind === 'upkeep')).toHaveLength(1);
   await held(page);
   // One paid student: quality 80, speed 100, hospitality 70, atmosphere 50, price 80, reliability 100
-  // make 81, and 0.85 * 65 + 0.15 * 81 = 67.4 is 3.7 stars.
-  const rating = page.getByText('Було 3,6 ★ → стало 3,7 ★ · відгуків: 1');
+  // make 81, and 0.75 * 65 + 0.25 * 81 = 69 is 3.8 stars.
+  const rating = page.getByText('Було 3,6 ★ → стало 3,8 ★ · відгуків: 1');
   await expect(rating).toBeVisible();
   await expect(page.getByText('Швидкість · похвала ×1.')).toBeVisible();
   // The smallest phone. A fullscreen window cannot be resized, so each size starts from a reload.
@@ -117,7 +119,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   // The second tap lands on «Відкрити», which comes up in the same place, and must not open the day.
   await doubleTap(page, 'Перейти до ранку');
   await expect(page.getByText(/День 2 · 08:30/)).toBeVisible();
-  await expect(page.getByText('Рейтинг: 3,7 ★')).toBeVisible();
+  await expect(page.getByText('Рейтинг: 3,8 ★')).toBeVisible();
   saved = (await savedSlots(page)).primary!.state;
   expect(saved).toMatchObject({ day: 2, phase: 'morning', cashMinor: 87000 });
   expect(saved.history).toHaveLength(1);

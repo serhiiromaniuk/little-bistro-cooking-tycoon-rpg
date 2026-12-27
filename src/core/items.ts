@@ -9,7 +9,7 @@ import { CONTAINERS_ID, EMERGENCY_DISHES, holdsSupplies } from './stock.ts';
 import type { GameState } from './state.ts';
 
 /**
- * The recipes Лев knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
+ * The recipes Lev knows: his own, each from the night before its day (TR §3.3 «T22 recipes»), and
  * those of the books that are owned, and the family book's, which stay when the base book is sold.
  */
 export function knownDishes({ day, phase, items: owned, lab }: Pick<GameState, 'day' | 'phase' | 'items' | 'lab'>) {
@@ -56,6 +56,11 @@ export function sellItem(state: GameState, itemId: string): ItemEvent[] | ItemRe
   post(state, 'resale', priceMinor, itemId);
   changeEquipment(state, state.items.filter(id => id !== itemId));
   if (!state.soldItems.includes(itemId)) state.soldItems.push(itemId);
+  // Its recipes have had their card, whether or not it was answered: buying it back brings none.
+  for (const { id, book } of dishes) {
+    if (book !== itemId) continue;
+    for (const list of [state.newRecipes.announced, state.newRecipes.seen]) if (!list.includes(id)) list.push(id);
+  }
   state.menu = state.menu.filter(id => findDish(id)!.book !== itemId);
   if (itemId === 'chalkboard') state.stopList = [];
   state.stopList = state.stopList.filter(id => state.menu.includes(id));

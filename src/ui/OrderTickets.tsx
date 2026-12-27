@@ -15,7 +15,7 @@ const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'pr
 export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: readonly Ticket[]; refuse: (orderId: string) => void; prioritize: (orderId: string) => void; warn: (orderId: string) => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const dishOf = useDishOf();
-  return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state, next, warning, swapped }) => {
+  return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state, next, warning, swapped, number, patience, who }) => {
     const found = dishOf(dishId)!;
     const dish = found.name;
     const stateName = state === 'ready' ? agree(found, 'Готова', 'Готовий') : stateNames[state];
@@ -24,12 +24,18 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
     const warned = warning === 'done' ? ' · попереджено' : '';
     const swap = swapped ? swapText(swapped) : '';
     const label = `${dish}, ${where}: ${stateName}${warned}${swap && `. Заміна: ${swap}`}`;
-    return <li key={id} className={`ticket ticket-${state}`} aria-label={label}>
+    const impatient = patience !== null && patience < 25;
+    const waits = [who, patience !== null && `${impatient ? '⚠ ' : ''}Терпіння: ${patience}%`].filter(Boolean).join(' · ');
+    return <li key={id} className={`ticket ticket-${state}${impatient ? ' ticket-impatient' : ''}`} aria-label={label}>
       {canRefuse && confirming === id
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
         ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
-        : <><button type="button" className="ticket-text" onClick={() => prioritize(id)} aria-label={`${label}. ${next}. На початок черги`}><span>{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span><strong>{next}</strong>{warned}</span>{swap && <span className="ticket-swap">{swap}</span>}</button>{
-          // Stays in its place, disabled, while Міра is on the way.
+        : <><div className="ticket-text" aria-label={`${label}. ${next}${who ? `. ${who}` : ''}${patience !== null ? `. Терпіння ${patience}%` : ''}`}><span>{number !== null && `${number}. `}{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span><strong>{next}</strong>{warned}</span>{waits && <span className="ticket-waits">{waits}</span>}{swap && <span className="ticket-swap">{swap}</span>}</div>{canRefuse && <button type="button" onClick={(event) => {
+            // The ticket moves to the top, so the list goes there too.
+            event.currentTarget.closest('ul')!.scrollTop = 0;
+            prioritize(id);
+          }} aria-label={`Першим: ${label}`}>Першим</button>}{
+          // Stays in its place, disabled, while Mira is on the way.
           (warning === 'offer' || warning === 'going') && <button type="button" className="ticket-warn" disabled={warning === 'going'} onClick={() => warn(id)}>{warning === 'going' ? 'Міра йде' : 'Попередити'}</button>}{canRefuse && <button type="button" onClick={() => setConfirming(id)}>Відмовити</button>}</>}
     </li>;
   })}</ul>;

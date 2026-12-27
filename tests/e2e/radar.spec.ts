@@ -2,10 +2,10 @@ import { expect, savedSlots, seedSave, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { explanations, lessons } from '../../src/content/story';
 
-test('Міра learns D08 and the estimates follow the shift', async ({ page }, testInfo) => {
+test('Mira learns D08 and the estimates follow the shift', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 667, height: 320 });
   const state = createGameState(1);
-  Object.assign(state, { day: 8, phase: 'night', skills: ['D01', 'D02', 'D06'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day: 8, phase: 'night', skills: ['D01', 'D02', 'D06'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false } });
   state.growth['hero-2'].sp = 1;
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
@@ -19,7 +19,7 @@ test('Міра learns D08 and the estimates follow the shift', async ({ page }, 
   await page.getByRole('button', { name: 'Зміна', exact: true }).tap();
   await expect(radar).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Навички' }).tap();
+  await page.getByRole('button', { name: 'Герої' }).tap();
   await page.getByRole('button', { name: /^Районний радар/ }).tap();
   await page.getByRole('button', { name: 'Вивчити' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary!.state.skills).toContain('D08');

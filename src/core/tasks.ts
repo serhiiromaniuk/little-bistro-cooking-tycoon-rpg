@@ -25,7 +25,7 @@ export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' |
 export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
 
 export const WARN_ID = 'warn';
-/** What can be lined up behind another task: Міра's by D11 and Лев's by F09. */
+/** What can be lined up behind another task: Mira's by D11 and Lev's by F09. */
 export const HALL_WORK: readonly string[] = ['clear', 'board'];
 // Literal IDs: the modules that name them import this one.
 export const KITCHEN_WORK: readonly string[] = ['chop', 'assemble', 'wash'];
@@ -88,26 +88,35 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     guestId = guest.id;
   }
   let dishId: string | null = null;
-  if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
-    // A busy counter is the better reason than the dish its owner is already making.
-    const owner = ownerOf(state, stationId);
-    if (owner && owner !== character) return 'target-reserved';
-    const reason = assembleRejection(state, character);
-    if (reason) return reason;
-    dishId = assembleDish(state, character);
-    operationId = counterOperation(state, character);
-  }
-  // With nothing on order to cut, the board still takes the practice chop, which makes no food.
-  if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
-    const reason = chopRejection(state, character);
-    if (!reason) dishId = firstWanted(state, 'chop')!;
-    else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
-  }
+  // Judged as on arrival: what his present task holds is free for the one that replaces it.
+  character.task = null;
+  const refused = ((): TaskRejection | null => {
+    if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
+      // A busy counter is the better reason than the dish its owner is already making.
+      const owner = ownerOf(state, stationId);
+      if (owner && owner !== character) return 'target-reserved';
+      const reason = assembleRejection(state, character);
+      if (reason) return reason;
+      dishId = assembleDish(state, character);
+      operationId = counterOperation(state, character);
+    }
+    // With nothing on order to cut, the board still takes the practice chop, which makes no food.
+    if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
+      const reason = chopRejection(state, character);
+      if (!reason) dishId = firstWanted(state, 'chop')!;
+      else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
+    }
+    return null;
+  })();
+  character.task = task;
+  if (refused) return refused;
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== stationId) {
     const ordered = orderWalk(state, character, stationId);
     if (typeof ordered === 'string') return ordered;
   }
+  // Work at the counter replaces an errand there.
+  delete character.walk?.errand;
   // Other work in place of the current one also drops what was to follow it.
   delete character.queued;
   const working = !character.walk;
@@ -117,7 +126,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
 }
 
 /**
- * Sends Лев to the board to cut this many portions ahead, replacing any other walk or task. Asking
+ * Sends Lev to the board to cut this many portions ahead, replacing any other walk or task. Asking
  * again for the prep he is on takes it back into his hands.
  */
 export function assignPrep(state: GameState, character: CharacterState, dishId: string, portions: number): TaskEvent[] | TaskRejection {

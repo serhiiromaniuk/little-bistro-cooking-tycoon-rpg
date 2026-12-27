@@ -14,7 +14,7 @@ function seated() {
 }
 
 describe('order without a greeting', () => {
-  it('shares Міра’s choice, price and stock rules without greeting', () => {
+  it('shares Mira’s choice, price and stock rules without greeting', () => {
     const worker = seated();
     const hero = structuredClone(worker);
     const events = takeOrderAtTable(worker, 'table-1');
@@ -24,7 +24,7 @@ describe('order without a greeting', () => {
     expect(worker.guests[0]!.greeted).toBe(false);
   });
 
-  it('checks the budget and unavailable stock just like Міра', () => {
+  it('checks the budget and unavailable stock just like Mira', () => {
     for (const reason of ['budget', 'stock'] as const) {
       const worker = seated();
       if (reason === 'budget') worker.guests[0]!.budgetMinor = 0;
@@ -38,7 +38,7 @@ describe('order without a greeting', () => {
     }
   });
 
-  it('does nothing if Міра ordered first or the guest left the table', () => {
+  it('does nothing if Mira ordered first or the guest left the table', () => {
     const state = seated();
     useTarget(state, state.characters[1]!, 'table-1');
     expect(takeOrderAtTable(state, 'table-1')).toEqual([]);

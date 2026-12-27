@@ -6,7 +6,7 @@ test('buys the automatic list and informs guests when the menu is unavailable', 
   await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(1);
-  Object.assign(state, { day: 2, phase: 'night', cashMinor: 300_000, skills: ['D03', 'D11', 'D12'], menu: ['tea'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week', 'third-morning'], hints: false } });
+  Object.assign(state, { day: 2, phase: 'night', cashMinor: 300_000, skills: ['D03', 'D11', 'D12'], menu: ['tea'], story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week', 'third-morning'], opened: [], hints: false } });
   state.ledger.openingMinor = 300_000;
   state.batches.forEach(batch => { batch.count = 0; });
   await page.goto('/?renderer=canvas');

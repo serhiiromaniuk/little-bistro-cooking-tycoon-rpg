@@ -137,7 +137,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await button(page, 'Магазин').tap();
   await expect(button(page, 'Купити: Дошка')).toBeVisible();
   await expect(spending).toHaveCount(0);
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await button(page, /^Я все порахувала,/).tap();
   await button(page, 'Вивчити').tap();
   await expect.poll(async () => (await saved(page)).skills).toEqual(['D06']);
@@ -265,7 +265,7 @@ test('ten units of one product come 5% cheaper once D07 is learned', async ({ pa
   await page.reload();
   await resume(page);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await button(page, /^Копійка до копійки,/).tap();
   await button(page, 'Вивчити').tap();
   await expect.poll(async () => (await saved(page)).skills).toEqual(['D06', 'D07']);

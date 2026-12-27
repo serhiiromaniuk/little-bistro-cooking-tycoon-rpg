@@ -17,7 +17,7 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
   const state = createGameState(1);
   Object.assign(state, {
     phase: 'night', cashMinor: 500_000, skills: ['F05', 'D01', 'D02', 'D03'],
-    story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false },
+    story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false },
   });
   state.ledger.openingMinor = state.cashMinor;
   await seedSave(page, state);
