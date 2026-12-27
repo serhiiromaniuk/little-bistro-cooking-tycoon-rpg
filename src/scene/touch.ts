@@ -1,0 +1,99 @@
+import type Phaser from 'phaser';
+import type { Box } from './camera';
+import type { Point } from './iso';
+
+const turn = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+/** Trace the outside of the opaque rows. A straight edge bridges the gaps between legs and handles. */
+export function outline(pixels: ImageData): Point[] {
+  const { data, width, height } = pixels;
+  const rows: Point[] = [];
+  for (let y = 0; y < height; y++) {
+    // Ignore the translucent floor shadow and antialiasing.
+    const solid = (x: number) => data[(y * width + x) * 4 + 3] >= 160;
+    let left = 0, right = width - 1;
+    while (left < width && !solid(left)) left++;
+    if (left === width) continue;
+    while (!solid(right)) right--;
+    rows.push({ x: left, y }, { x: right + 1, y }, { x: left, y: y + 1 }, { x: right + 1, y: y + 1 });
+  }
+  rows.sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (points: Point[]) => {
+    const edge: Point[] = [];
+    for (const point of points) {
+      while (edge.length >= 2 && turn(edge.at(-2)!, edge.at(-1)!, point) <= 0) edge.pop();
+      edge.push(point);
+    }
+    return edge.slice(0, -1);
+  };
+  const polygon = [...half(rows), ...half(rows.reverse())];
+  // Drop the smallest corner first, keeping the long slopes of the furniture.
+  const extent = bounds(polygon);
+  while (polygon.length > 12) {
+    const areas = polygon.map((p, i) => {
+      if (p.x === extent.left || p.x === extent.right || p.y === extent.top || p.y === extent.bottom) return Infinity;
+      return turn(polygon.at(i - 1)!, p, polygon[(i + 1) % polygon.length]);
+    });
+    polygon.splice(areas.indexOf(Math.min(...areas)), 1);
+  }
+  return polygon;
+}
+
+const cache = new WeakMap<Phaser.Textures.Frame, Point[]>();
+
+/** The frame is trimmed. Restore its offset from the foot before mirroring the picture. */
+export function silhouette(image: Phaser.GameObjects.Image) {
+  const frame = image.frame;
+  let points = cache.get(frame);
+  if (!points) {
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.cutWidth;
+    canvas.height = frame.cutHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    points = outline(context.getImageData(0, 0, canvas.width, canvas.height));
+    cache.set(frame, points);
+  }
+  const polygon = points.map(({ x, y }) => ({
+    x: image.x + (x + frame.x - image.displayOriginX) * image.scaleX * (image.flipX ? -1 : 1),
+    y: image.y + (y + frame.y - image.displayOriginY) * image.scaleY,
+  }));
+  return image.flipX ? polygon.reverse() : polygon;
+}
+
+export function bounds(points: Point[]): Box {
+  return {
+    left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
+    top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)),
+  };
+}
+
+/** Distance to a convex polygon, zero inside. Work in CSS pixels so the margin never zooms. */
+function distanceSquared(points: Point[], x: number, y: number) {
+  let inside = true, nearest = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    const dx = b.x - a.x, dy = b.y - a.y, px = x - a.x, py = y - a.y;
+    if (dx * py < dy * px) inside = false;
+    const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)));
+    nearest = Math.min(nearest, (px - t * dx) ** 2 + (py - t * dy) ** 2);
+  }
+  return inside ? 0 : nearest;
+}
+
+export function picker(shapes: { id: string; depth: number; points: Point[] }[]) {
+  const frontFirst = shapes.sort((a, b) => b.depth - a.depth).map(shape => ({ ...shape, box: bounds(shape.points) }));
+  return (x: number, y: number) => {
+    let winner: string | undefined, nearest = 8 ** 2;
+    for (const { id, points, box } of frontFirst) {
+      if (x < box.left - 8 || x > box.right + 8 || y < box.top - 8 || y > box.bottom + 8) continue;
+      const distance = distanceSquared(points, x, y);
+      if (distance === 0) return id;
+      if (distance < nearest || (distance === nearest && !winner)) {
+        nearest = distance;
+        winner = id;
+      }
+    }
+    return winner;
+  };
+}

@@ -140,16 +140,12 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 3. A tap that misses takes the nearest silhouette within **8 CSS px**. This margin never enters another silhouette.
 4. The active hero has no tap area, so he never blocks a station: a tap on him follows the same rules for what is behind him and does nothing if nothing is there. The other hero is chosen by silhouette or portrait. A tap on a guest means their table.
 
-**The 44×44 question.** Stations in one row stand 40 CSS px apart at 844×390, so 44×44 for each cannot exist without either overlapping boxes (today's problem) or gaps in the kitchen. Measured on real model outlines in this layout:
+**T54 proof.** With every table occupied, both heroes and the HUD, the smallest winning square in a zone was 39 CSS px at 844×390 and 32 at 667×320. At 667×320 the board and counter had only 28 until the camera tried compact tickets before zooming out and the conversation panel narrowed with them.
 
-| Largest square that belongs to the place alone | today's zoom | with signs gone |
-|---|---:|---:|
-| 844×390: board, stove 1, counter, tea corner | 33–34 | 37–39 |
-| 844×390: every other place | 34–55 | 44 or more |
-| 667×320: board, stove 1, counter, tea corner | 27–28 | 30–32 |
-| 667×320: every other place | 32–47 | 44 or more |
-
-"Signs gone" means: the camera keeps 40 world units above the back row for signs; without them it can go in 13% closer.
+| Overview below 28 px | Start | Larger hall | Terrace, with or without larger hall |
+|---|---|---|---|
+| 844×390 | None | Board, counter | Board, stove 1, counter, tea corner, pass |
+| 667×320 | Board, stove 1, counter | Board, stove 1, counter, tea corner, pass | Board, stove 1, counter, tea corner, pass |
 
 Decision: buttons, portraits and every row of the list «Місця й дії» are 44×44 always. In a zone view, places in the room get at least 36 px square at 844×390 and 30 at 667×320, measured with heroes, guests and panels on the final art. The overview aims at 28; where a place gets less, a tap there opens its zone and starts nothing. All of this is above the 24 px minimum of WCAG 2.2 (AA). «Місця й дії» is a plain list of places, actions and reasons for touch, keyboard and screen readers; it is the full-size way to do everything.
 
@@ -353,7 +349,7 @@ They slice 4–8 at a time from this list, in this order.
 ## 8. Risks
 
 - **Too many taps.** Each order costs one tap more, washing one tap per three pieces. Measured in T58 and T62.
-- **667×320.** Lev at the counter (1,4) covers the drainer on screen; board, stove, counter and tea corner own only about 30 px there. T54 slice 3 decides this before any picture is made.
+- **667×320.** Lev at the counter (1,4) covers the drainer on screen. T60 must check the new outlines with Lev there again.
 - **Texture memory.** About 4 MB for all new kitchen pictures. T60 starts with the budget.
 - **Tests.** Most unit bots and many browser specs cook or tap the old way. Each slice updates the ones it breaks; this cost is why the plan is 100 turns and not 40.
 - The tap squares were measured on today's model outlines with stand-ins for the new places, without heroes in front.

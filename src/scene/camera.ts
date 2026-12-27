@@ -54,15 +54,19 @@ export function clearShift(sign: Box, width: number, height: number, blocked: Bo
 }
 
 /** What a view has to show, in world units: its floor and everything a tap can hit there. */
-function contents(frame: Framing, layout: Layout, guests: Box[]) {
+function contents(frame: Framing, layout: Layout, guests: Box[], silhouettes?: ReadonlyMap<string, Box>) {
   const { terrace, zones } = layout;
   const areas = frame === 'overview' ? [zones.kitchen, zones.dining] : [zones[frame]];
   if (frame !== 'kitchen' && terrace) areas.push(terrace);
   const points = areas.flatMap(({ x, y, w, h }) => [project({ x, y }, view), project({ x: x + w, y }, view), project({ x, y: y + h }, view), project({ x: x + w, y: y + h }, view)]);
   const floor = { left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)), top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) };
-  const objects = layout.entries.filter(entry => frame === 'overview' || entry.zone === frame || isShared(entry.id)).map(({ position, footprint }) => {
+  const objects = layout.entries.filter(entry => frame === 'overview' || entry.zone === frame || isShared(entry.id)).flatMap(({ id, position, footprint }) => {
+    if (silhouettes) {
+      const box = silhouettes.get(id);
+      return box ? [box] : [];
+    }
     const foot = project({ x: position.x + footprint.w, y: position.y + footprint.h }, view);
-    return hitBox(foot.x, foot.y, 96, 76);
+    return [hitBox(foot.x, foot.y, 96, 76)];
   });
   if (frame !== 'kitchen') objects.push(...guests);
   return { floor, objects };
@@ -87,11 +91,19 @@ export const viewClear = (...view: Parameters<typeof hiddenArea>) => hiddenArea(
 export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout?: Layout, guests?: Box[], shrink?: true): CameraTransform;
 export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout: Layout | undefined, guests: Box[] | undefined, shrink: false): CameraTransform | null;
 export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout: Layout = startLayout, guests: Box[] = [], shrink = true) {
-  const { floor, objects } = contents(frame, layout, guests);
+  return fit(frame, width, height, hud, contents(frame, layout, guests), shrink, true);
+}
+
+/** The sign-free touch scene fits the actual outlines, including the guests at their tables. */
+export function frameSilhouettes(frame: Framing, width: number, height: number, hud: Box[], layout: Layout, silhouettes: ReadonlyMap<string, Box>, guests: Box[], shrink: boolean) {
+  return fit(frame, width, height, hud, contents(frame, layout, guests, silhouettes), shrink, false);
+}
+
+function fit(frame: Framing, width: number, height: number, hud: Box[], { floor, objects }: ReturnType<typeof contents>, shrink: boolean, signs: boolean) {
   const { left, right, top, bottom } = floor;
-  // Leave room above the back row for the signs and below the floor for the front feet.
-  const cx = (left + right) / 2, cy = (top + bottom - 104 + 20) / 2;
-  const full = Math.min(width / (right - left + 96), height / (bottom - top + 124));
+  const back = signs ? top - 104 : Math.min(top, ...objects.map(b => b.top)) - 4;
+  const cx = (left + right) / 2, cy = (back + bottom + 20) / 2;
+  const full = Math.min(width / (right - left + (signs ? 96 : 0)), height / (bottom - back + 20));
   // The canvas follows the viewport aspect ratio to within a fraction of a CSS pixel.
   const minimum = frame === 'overview' ? full * 0.7 : Math.min(full, (Math.round(height) >= 390 ? 1.08 : 0.78) * (bottom - top > 224 ? 0.86 : 1));
   const limit = shrink ? minimum : full;

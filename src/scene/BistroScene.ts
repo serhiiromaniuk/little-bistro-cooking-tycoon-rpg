@@ -17,7 +17,8 @@ import { guestFoot, seats, type Seat } from './seats';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, clearShift, frameCamera, frameSilhouettes, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { bounds, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
@@ -164,6 +165,7 @@ export const SCENE_READY = 'scene-ready', SCENE_FAILED = 'scene-failed';
 
 /** The room with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
+  private readonly touchScene = __HARNESS__ && new URLSearchParams(location.search).get('touch') === '1';
   private targets: Target[] = [];
   private actors: Target[] = [];
   /** The frame of a tap, of the hint's station with its arrow, and of everything there is work at. */
@@ -275,8 +277,10 @@ export class BistroScene extends Phaser.Scene {
     this.addContainers();
     this.syncContainers();
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
-    this.aimCamera(true, false);
-    this.applyCamera();
+    if (!this.touchScene) {
+      this.aimCamera(true, false);
+      this.applyCamera();
+    }
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
     this.chairs.clear();
@@ -333,7 +337,7 @@ export class BistroScene extends Phaser.Scene {
       this.feet.set(id, seat.chair);
       this.chairs.set(entry.id, { id, image: addArt(this, at.x, at.y, 'chair').setFlipX(seat.left) });
     }
-    this.addSigns();
+    if (!this.touchScene) this.addSigns();
     this.syncRoom();
     this.syncSigns();
     // Decorative NPCs only load the harness's stress scene and timed runs.
@@ -357,8 +361,12 @@ export class BistroScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
     this.syncPeople();
     this.sortDepth();
-    this.addWareSigns();
+    if (!this.touchScene) this.addWareSigns();
     this.syncKitchen();
+    if (this.touchScene) {
+      this.aimCamera(true, false);
+      this.applyCamera();
+    }
     this.pick = addArt(this, 0, 0, 'frame-pick').setDepth(99994).setVisible(false);
     this.hintFrame = addPanel(this, 'frame-hint', 99997);
     this.hintArrow = addArt(this, 0, 0, 'hint-arrow').setDepth(99997).setVisible(false);
@@ -381,6 +389,11 @@ export class BistroScene extends Phaser.Scene {
       this.select(target);
     });
     if (__HARNESS__ && window.__bistro) {
+      if (this.touchScene) {
+        const harness = window.__bistro;
+        harness.touch = (cell) => this.touchView(cell);
+        this.events.once('shutdown', () => { harness.touch = undefined; });
+      }
       window.__bistro.targetPoint = (id) => {
         const target = this.targets.find(item => item.id === id);
         if (!target) return null;
@@ -546,11 +559,11 @@ export class BistroScene extends Phaser.Scene {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
   }
   /** The HUD in CSS px from the canvas corner. `soft` boxes are passing messages: they may cover the room when there is no other place. */
-  private hudBoxes() {
+  private hudBoxes(padding = 3) {
     const origin = this.game.canvas.getBoundingClientRect();
     const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
       .filter(box => box.width && box.height)
-      .map(box => ({ left: Math.round(box.left - origin.left) - 3, top: Math.round(box.top - origin.top) - 3, right: Math.round(box.right - origin.left) + 3, bottom: Math.round(box.bottom - origin.top) + 3 }));
+      .map(box => ({ left: Math.round(box.left - origin.left) - padding, top: Math.round(box.top - origin.top) - padding, right: Math.round(box.right - origin.left) + padding, bottom: Math.round(box.bottom - origin.top) + padding }));
     const hard = boxes('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *, .hud > .hint-card, .task-panel, .story-lines, .switch-prompt, .fullscreen-note, .dev-panel > button');
     // A line stays free for the answer to a tap, so that the room stands still when it comes.
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
@@ -578,8 +591,11 @@ export class BistroScene extends Phaser.Scene {
     const { width, height } = this.canvasBox();
     const layout = this.session.room(), guests = this.standingGuests();
     const hud = document.querySelector<HTMLElement>('.hud');
+    const objects = this.touchScene ? new Map(this.targets.filter(t => !t.moving && t.image.visible).map(t => [t.id, bounds(silhouette(t.image))])) : null;
+    const people = objects ? [...this.guests.values()].map(t => bounds(silhouette(t.image))) : [];
     const fit = () => {
       const { hard, soft } = this.hudBoxes();
+      if (objects) return frameSilhouettes(this.framing, width, height, hard, layout, objects, people, false);
       return frameCamera(this.framing, width, height, [...hard, ...soft], layout, guests, false) ?? frameCamera(this.framing, width, height, hard, layout, guests, false);
     };
     if (hud) delete hud.dataset.compact;
@@ -589,6 +605,7 @@ export class BistroScene extends Phaser.Scene {
       hud.dataset.compact = level;
       target = fit();
     }
+    if (objects) return target ?? frameSilhouettes(this.framing, width, height, this.hudBoxes().hard, layout, objects, people, true)!;
     const room = target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
     // The extras join the view when nothing more that is tapped gets covered and the room stays nearly as
     // large: the overview, which is for looking around, may shrink more than a zone view.
@@ -616,7 +633,7 @@ export class BistroScene extends Phaser.Scene {
     this.extrasAimed = extras;
     const kept = this.fitted;
     const shown = [...this.standingGuests(), ...this.extrasShown];
-    if (again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), shown)) return;
+    if (!this.touchScene && again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), shown)) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
   }
@@ -658,6 +675,7 @@ export class BistroScene extends Phaser.Scene {
   }
   /** Keeps the signs readable at the camera's zoom. The overview has no room for their second lines. */
   private syncSigns() {
+    if (this.touchScene) return;
     // CSS px on the screen for one unit of the world.
     const onScreen = this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
     const scale = Math.max(SIGN_SIZE, SIGN_SIZE / onScreen) / SIGN_FONT;
@@ -1208,8 +1226,34 @@ export class BistroScene extends Phaser.Scene {
   private hits(x: number, y: number) {
     return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => Math.floor(b.image.depth) - Math.floor(a.image.depth));
   }
+  /** Freeze the drawn frame for a sweep of taps. Try another standing cell without advancing the shift. */
+  private touchView(cell?: Cell) {
+    const lev = this.actors[0].image;
+    const foot = this.feet.get('hero-1')!;
+    const stand = (at: Cell) => {
+      const p = project(at, view);
+      lev.setPosition(p.x, p.y);
+      this.feet.set('hero-1', at);
+      this.sortDepth();
+    };
+    if (cell) stand(cell);
+    const shapes = this.targets.filter(t => t.image.visible && t.id !== this.session.activeHero());
+    const guests = this.session.guests().flatMap(({ id, tableId }) => tableId ? [{ id: tableId, image: this.guests.get(id)!.image }] : []);
+    const pick = picker([...shapes, ...guests].map(({ id, image }) => ({
+      id: id === 'dry-shelf' ? 'fridge' : id === 'drainer' ? 'sink' : id,
+      depth: image.depth,
+      points: silhouette(image).map(p => this.screenPoint(p.x, p.y)),
+    })));
+    if (cell) stand(foot);
+    return { pick, hud: this.hudBoxes(0).hard };
+  }
   /** The frontmost target, except that the active hero wins over any station drawn across them. */
   private hit(x: number, y: number) {
+    if (this.touchScene) {
+      const p = this.screenPoint(x, y);
+      const id = this.touchView().pick(p.x, p.y);
+      return this.targets.find(t => t.id === id);
+    }
     const hits = this.hits(x, y);
     if (hits[0]?.id.startsWith('hero-')) return hits[0];
     return hits.find(t => t.id === this.session.activeHero()) ?? hits[0];
@@ -1281,7 +1325,7 @@ export class BistroScene extends Phaser.Scene {
       setFill(fill, 'progress-fill', task.progress / workOf(task.operationId, this.session.equipment(), 'portions' in task ? task.portions : 1)).setPosition(station.x, y);
     });
     this.drawHintMark();
-    this.syncMarks();
+    if (!this.touchScene) this.syncMarks();
     if (this.session.paused()) return;
     let moved = this.syncPeople();
     for (const actor of this.actors) {

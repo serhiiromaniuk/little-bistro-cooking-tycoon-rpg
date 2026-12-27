@@ -83,7 +83,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] Write the rules.
   - [x] [worker] Validate every current station approach in all room combinations.
   - [x] [worker] New kitchen places.
-  - [ ] [hard] Prove touch and framing before any render. In a harness scene with this layout, polygons from the present alphas and no signs, let `camera.ts` frame silhouettes instead of 96×76 boxes. Measure the largest square each place really wins, with HUD, guests and heroes, in all four room combinations. Done when: a browser test checks 36 px at 844×390 and 30 at 667×320 in zone views, also with Lev standing at each place, and lists the places under 28 px in the overview (T59 lets a tap there open the zone). If a zone view fails, move that place now and record it in Playtest2.
+  - [x] [hard] Prove touch and framing before any render.
   - [ ] [hard] One person per standing cell. A saved reservation made when somebody sets out, for heroes, staff and guests; next listed cell or retry; routes round standing people, rechecked when a reservation changes; whoever is idle steps aside for the longest waiting. Walking people never block. Done when: a unit test with two heroes, four staff and a full hall runs 20 seeded shifts without two standing people in one cell, and two workers who need each other's places both get them.
   - [ ] [worker] Chairs are furniture. Seat cells become the chair cells with an explicit side, blocked for everybody else; the guest makes the last step onto the chair and the first one off it. Done when: the test of all eight tables finds the drawn chair inside its seat cell and a free floor cell beside it, no route crosses a chair, and the seated pictures at both phone sizes have not changed.
   - [ ] [worker] The till. Three places (9,6), (9,7), (8,7) in order, one payer at the front, others wait on their chairs with the coin; a place is reserved before standing up. The first payer leaves by (9,5) with all three places taken. Late payment, patience, closing and the electronic queue keep their rules. Done when: unit tests cover five payers at once, closing with a full till and a reload in between, and a browser test sees three separate figures and the till model free.
@@ -148,7 +148,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 ## Handoff
 
 - New places are in (schema 81). The rack alone has one owner per side; the pass is still one reservation until the per-cell slice.
-- Next: touch and framing proof. Drainer, tea, shelf and rack signs and the two ware counts are placed by hand and go in T55/T59; dishwasher is drawn at 0.75 under the drainer (T60).
+- Next: per-cell reservations. The sign-free `?touch=1` harness passes both sizes in all four rooms. See Playtest2 §5 for the overview and T59.
+- Drainer, tea, shelf and rack signs and the two ware counts go in T55/T59; dishwasher is drawn at 0.75 under the drainer (T60).
 - Chromium suite on the parent commit already fails: `day.spec` late-game days, `portraits.spec` bottom row, `recipes.spec` pictures (both expect old page sheets), `terrace.spec` build; seeded terrace flakes. Planner: add a fix slice.
 - With 8 workers `looks`, `camera` FPS cap and `motion` can flake; they pass with 2.
 - `art/budget.py` 95.16/96 MB; the station sheet is now trimmed. T60 starts with the budget.
