@@ -190,3 +190,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 pass: with three dishes on the pass, tell all three apart and read the table tag beside it on the small phone. Browser checks only.
 - T46 dish pictures: check the new-recipe cards and preparation chooser on both phones; browser checks only, renderer provisional.
 - T46 marks: on both phones see whether the skill, hero-state and section pictures are told apart (24–28 px), and that the face badge and the «Нове» sticker read well. Browser checks only.
+- T46 intro: check the signs, savings labels and tap targets on both phones. Browser checks only, renderer provisional.

@@ -1,10 +1,12 @@
-// The comic strips and their pictures (GDD §11 «Comic and explanations», TR §3.3 «T37 comic»). The pictures are
-// original inline SVG, without ids, so any number of them can share a page.
+// The comic strips and their pictures (GDD §11 «Comic and explanations», TR §3.3 «T37 comic»). The intro uses
+// rendered pictures with live lettering. The other strips still use inline SVG.
 // Node may run content files directly, so keep this one free of runtime imports.
 
 export interface Panel {
-  /** A whole `<svg>`, drawn on a 320×224 sheet. */
+  /** A WebP filename or an inline SVG on the same 320×224 grid. */
   picture: string;
+  /** Text centred at (x, y) on the picture, in logical units. */
+  lettering?: readonly { x: number; y: number; words: string; caption?: boolean }[];
   text: string;
 }
 
@@ -128,30 +130,22 @@ const front = (lit: boolean) => {
 export const strips: readonly Strip[] = [
   { id: 'intro', title: 'Як усе почалося', panels: [
     { text: 'Лев довго був шефом, а тоді пішов на пенсію: чай, тиша, крісло. Тиша йому набридла приблизно у вівторок.',
-      picture: sheet(room('#e9d5b0', '#c9a47c'), windowAt(28, 32, '#bfe0ee'),
-        rect(218, 40, 56, 44, CREAM, 3), circle(246, 64, 11, CREAM), rect(236, 68, 20, 10, CREAM, 2),
-        rect(96, 88, 108, 104, '#85a68d', 22), lev(150, 196, 1, [[-34, -46], [36, -52]]), rect(84, 152, 24, 46, '#648b75', 10), rect(194, 152, 24, 46, '#648b75', 10),
-        cup(188, 141), table(234, 166, 70), teapot(268, 160)) },
+      picture: 'intro-1.webp' },
     { text: 'Донька Міра вже все порахувала: район затишний, приміщення вільне. «Тату, тут буде наше маленьке бістро».',
-      picture: sheet(room('#dce8d2', '#c9a47c'), front(false), sign(160, 66, 84, 'ВІЛЬНО'),
-        lev(38, 212, 0.95, [[-30, -36], [30, -58]]), cup(70, 155),
-        mira(272, 212, 0.95, [[-36, -76], [22, -44]]), paper(280, 154, 26, 34)) },
+      picture: 'intro-2.webp', lettering: [{ x: 160, y: 78, words: 'ВІЛЬНО' }] },
     { text: 'Домовилися майже без суперечок. Леву — кухня, бо плита любить досвід. Мірі — зал, бо гості й цифри люблять порядок.',
-      picture: sheet(room('#e9d5b0', '#c1b5a5'), rect(0, 0, 148, 170, '#c4ccc6', 0, false), rect(0, 170, 148, 54, '#aeb3ab', 0, false),
-        stroke('M0 40H148M0 80H148M24 0V80M72 0V80M120 0V80', '#9aa39d', 1), stove(16, 128), pot(45, 128),
-        lev(108, 206, 1, [[-42, -58], [30, -40]]), rect(148, 0, 14, 224, BROWN), rect(140, 112, 30, 8, WOOD, 3),
-        sign(74, 30, 76, 'КУХНЯ'), sign(240, 30, 66, 'ЗАЛ'),
-        mira(206, 206, 1, [[-26, -36], [34, -62]]), rect(226, 140, 42, 5, '#9aa7ad', 2), cup(247, 136),
-        table(246, 172, 62)) },
+      picture: 'intro-3.webp', lettering: [
+        { x: 83, y: 28, words: 'КУХНЯ' },
+        { x: 237, y: 28, words: 'ЗАЛ' },
+      ] },
     { text: '900 ₴ — заощадження Лева. Мають вистачити на продукти на наступні дні, 100 ₴ утримання щодня й першу покупку для залу.',
-      picture: sheet(room('#e9d5b0', '#c9a47c'),
-        rect(128, 26, 64, 10, BROWN, 3), rect(120, 36, 80, 80, '#d8eef2', 14),
-        [[140, 102], [160, 104], [180, 101], [150, 92], [171, 91]].map(([x, y]) => circle(x!, y!, 10, GOLD)).join(''),
-        sign(160, 66, 66, '900 ₴', 17),
-        rect(14, 126, 92, 76, CREAM, 8), circle(46, 154, 10, '#d0342c'), circle(68, 152, 12, '#7fae4f'), shape('M34 162H86L78 182H42Z', WOOD), label(60, 197, 'продукти', 12),
-        rect(114, 126, 92, 76, CREAM, 8), stroke('M136 141h48M136 151h48', '#8d9a98', 3), label(160, 177, '100 ₴', 18, BROWN), label(160, 197, 'щодня', 12),
-        rect(214, 126, 92, 76, CREAM, 8), chair(248, 180), label(260, 197, 'покупка', 12),
-        lev(58, 118, 0.72, [[-30, -36], [40, -60]]), mira(262, 118, 0.74, [[-38, -62], [25, -34]])) },
+      picture: 'intro-4.webp', lettering: [
+        { x: 160, y: 64, words: '900 ₴' },
+        { x: 160, y: 191, words: '100 ₴' },
+        { x: 70, y: 212, words: 'продукти', caption: true },
+        { x: 160, y: 212, words: 'щодня', caption: true },
+        { x: 250, y: 212, words: 'покупка', caption: true },
+      ] },
   ] },
   { id: 'first-evening', title: 'Перший вечір', panels: [
     { text: 'Перший день позаду. Лев каже, що ноги гудуть голосніше за чайник. Міра відповідає, що це ще не показник.',

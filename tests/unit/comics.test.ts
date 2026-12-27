@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
@@ -20,7 +21,31 @@ test('has the six strips, the intro of four panels and short ones after it', () 
   }
 });
 
-test.each(panels)('$name has a picture and a short Ukrainian text', ({ picture, text }) => {
+test('the four intro panels have distinct WebPs and live Ukrainian lettering', () => {
+  const intro = findStrip('intro')!.panels;
+  const pictures = intro.map(({ picture }) => readFileSync(`src/ui/art/${picture}`));
+  for (const bytes of pictures) {
+    expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+    // The packer writes opaque, lossy WebP. The VP8 frame header stores 14 bits per dimension.
+    expect(bytes.toString('ascii', 12, 16)).toBe('VP8 ');
+    expect(bytes.readUInt16LE(26) & 0x3fff).toBe(960);
+    expect(bytes.readUInt16LE(28) & 0x3fff).toBe(672);
+  }
+  expect(new Set(pictures.map(bytes => bytes.toString('base64'))).size).toBe(4);
+  expect(intro.map(panel => panel.lettering?.map(label => label.words) ?? [])).toEqual([
+    [], ['ВІЛЬНО'], ['КУХНЯ', 'ЗАЛ'],
+    [money(START_CASH_MINOR), money(UPKEEP_MINOR), 'продукти', 'щодня', 'покупка'],
+  ]);
+});
+
+test.each(panels)('$name has a short Ukrainian text', ({ text, lettering }) => {
+  expect(text.trim().length).toBeGreaterThan(0);
+  expect(text.length).toBeLessThanOrEqual(140);
+  for (const words of [text, ...(lettering ?? []).map(label => label.words)]) expect(words).not.toMatch(/[A-Za-z]/);
+});
+
+test.each(panels.slice(4))('$name has a complete SVG with Ukrainian lettering', ({ picture }) => {
   expect(picture).toMatch(/^<svg [^>]*viewBox="0 0 320 224">.+<\/svg>$/);
   expect(picture).not.toMatch(/undefined|NaN|\[object| id=/);
   // Every element that opens is closed, in order.
@@ -30,10 +55,7 @@ test.each(panels)('$name has a picture and a short Ukrainian text', ({ picture, 
     else if (!self) open.push(tag!);
   }
   expect(open).toEqual([]);
-  expect(text.trim().length).toBeGreaterThan(0);
-  expect(text.length).toBeLessThanOrEqual(140);
-  const written = [text, ...[...picture.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map(match => match[1]!)];
-  for (const words of written) expect(words).not.toMatch(/[A-Za-z]/);
+  for (const [, words] of picture.matchAll(/<text [^>]*>([^<]*)<\/text>/g)) expect(words).not.toMatch(/[A-Za-z]/);
 });
 
 test('tells the money as the game counts it', () => {
@@ -61,5 +83,5 @@ test('weighs a bigger team against a family recipe between the tally and tea', (
 test('opens on the first panel with a way on and a way out', () => {
   const [intro] = strips;
   const html = renderToStaticMarkup(createElement(Comic, { strip: intro!, close: () => {} }));
-  for (const text of [intro!.panels[0]!.text, '1 / 4', 'Далі', 'Пропустити', '<svg']) expect(html).toContain(text);
+  for (const text of [intro!.panels[0]!.text, '1 / 4', 'Далі', 'Пропустити', '<img', 'intro-1.webp']) expect(html).toContain(text);
 });

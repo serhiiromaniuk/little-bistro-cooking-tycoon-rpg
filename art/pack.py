@@ -1,4 +1,4 @@
-"""Pack the last successful Blender run, or with --title the pictures of art/title.py.
+"""Pack the last successful Blender run, or with --title or --comic the pictures of art/title.py or art/comic.py.
 Use --check to exercise packing and measure the sheets."""
 import argparse
 import json
@@ -195,6 +195,20 @@ def pack_title():
     print(f'Packed the title ({TITLE.stat().st_size / 1e3:.0f} KB) and {len(ICONS)} icons')
 
 
+def pack_comic():
+    names = [f'intro-{i}' for i in range(1, 5)]
+    with TemporaryDirectory(dir=PAGE) as temp:
+        for name in names:
+            with Image.open(OUT / f'{name}.png') as panel:
+                if panel.size != (960, 672) or panel.getchannel('A').getextrema() != (255, 255):
+                    raise ValueError(f'Expected a full 960×672 panel: {name}')
+                panel.convert('RGB').save(Path(temp) / f'{name}.webp', quality=85, method=6)
+        for name in names:
+            file = f'{name}.webp'
+            (Path(temp) / file).replace(PAGE / file)
+    print(f'Packed {len(names)} comic panels')
+
+
 def check_packing():
     with TemporaryDirectory() as tmp:
         source, dest = Path(tmp) / 'out', Path(tmp) / 'sheets'
@@ -297,6 +311,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--title', action='store_true')
+    parser.add_argument('--comic', action='store_true')
     args = parser.parse_args()
     try:
         if args.check:
@@ -304,6 +319,8 @@ if __name__ == '__main__':
             check_sheets()
         elif args.title:
             pack_title()
+        elif args.comic:
+            pack_comic()
         else:
             pack(OUT, DEST)
     except (ValueError, OSError) as exc:

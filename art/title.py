@@ -139,17 +139,17 @@ def front():
         glow(x, wall - 0.1, 1.2)
 
 
-def table():
-    timber((0, -0.32, 0.53), (1.06, 0.72, 0.075), WOOD(), 0.025)
-    timber((0, -0.32, 0.45), (0.94, 0.6, 0.09), TIMBER())
+def table(offset=0):
+    timber((offset, -0.32, 0.53), (1.06, 0.72, 0.075), WOOD(), 0.025)
+    timber((offset, -0.32, 0.45), (0.94, 0.6, 0.09), TIMBER())
     for x in (-0.42, 0.42):
         for y in (-0.6, -0.04):
-            timber((x, y, 0.21), (0.085, 0.085, 0.42), TIMBER())
-    timber((0, -0.32, 0.14), (0.9, 0.56, 0.04), TIMBER())
+            timber((offset + x, y, 0.21), (0.085, 0.085, 0.42), TIMBER())
+    timber((offset, -0.32, 0.14), (0.9, 0.56, 0.04), TIMBER())
     for x in (-0.24, 0.02, 0.27):  # loaves on the shelf
-        ball((x, -0.38, 0.215), 0.12, '#CF8A3E', scale=(1, 0.8, 0.65))
+        ball((offset + x, -0.38, 0.215), 0.12, '#CF8A3E', scale=(1, 0.8, 0.65))
         for i in (-1, 0, 1):
-            box((x + i * 0.05, -0.46, 0.262), (0.014, 0.07, 0.012), '#F1CE8C', bevel=0.004, turn=0.4)
+            box((offset + x + i * 0.05, -0.46, 0.262), (0.014, 0.07, 0.012), '#F1CE8C', bevel=0.004, turn=0.4)
 
 
 def glow(x, y, z):
@@ -165,14 +165,14 @@ def glow(x, y, z):
     bulb.location = (x, y - 0.14, z)
 
 
-def hero(name, x, y, turn, arms):
+def hero(name, x, y, turn, arms, *, seated=False, tilt=-0.3, look=0):
     """Standing, with the chin up to the viewer, who looks from above. `arms`: swing and bend of the left and right one."""
     before = set(bpy.data.objects)
-    pose = pose_at('idle', 'front', 0)
-    pose.update(lean=0, head=0, arms=dict(zip((-1, 1), arms)))
+    pose = pose_at('sit' if seated else 'idle', 'front', 0)
+    pose.update(lean=0, head=math.radians(look), arms=dict(zip((-1, 1), arms)))
     pivot = person(**CAST[name], pose=pose)
     skull = next(obj for obj in set(bpy.data.objects) - before if obj.name.startswith('head'))
-    skull.rotation_euler.x = -0.3
+    skull.rotation_euler.x = tilt
     pivot.scale = (1.05,) * 3
     pivot.location = (x, y, 0)
     pivot.rotation_euler.z = math.radians(turn)
@@ -219,8 +219,8 @@ def reach(objects):
     return far
 
 
-def render(name, draft):
-    build, turn, span, size, aim, light = PICTURES[name]
+def render(name, draft, picture=None):
+    build, turn, span, size, aim, light = picture or PICTURES[name]
     file = f'{"draft-" if draft else ""}{name}.png'
     path = os.path.join(OUT, file)
     if os.path.exists(path):
