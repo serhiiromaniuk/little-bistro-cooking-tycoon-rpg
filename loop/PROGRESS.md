@@ -87,7 +87,9 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice.
   - [x] [worker] Check packed frame bounds, trim and foot points against the actual sheets, including clip IDs and the shared table.
   - [x] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
-  - [ ] [worker] Inspect seeded rooms at the four RL sizes, fix clipped pictures or unreadable states, run art/budget.py and record what can be told apart at 667×320.
+  - [x] [worker] Inspect seeded rooms at the four RL sizes and record the results.
+  - [ ] [worker] Fix clipped kitchen station signs at 667×320, including «Плита 2», and verify them at the four RL sizes.
+  - [ ] [worker] Fix overlapping guest tags and the terrace story bubble obscuring the room and dirty count at 667×320; verify seeded rooms at the four RL sizes.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -126,9 +128,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `python3 art/preview.py -- page sheets` puts every page in `art/out/contact/` (`page-*` for title, icons, comics). All were looked at in colour and grey.
-- Comic words come from `comics.ts` (read through node); `art/comic.py` prints where they go when a sign moves.
-- Left as is: the soft floor shadows of people and food stop at the frame's bottom edge (alpha up to 47/255); not seen on the contact pages.
-- Earlier browser review at 667×320 found a cut «Плита 2» sign, overlapping guest tags and a story bubble hiding the dirty count; the seeded-room review remains open.
-- The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
-- Schema 80 stays. A missing «Продовжити» can mean an illegal seeded save; a fitting needs D09 and Day 8.
+- Seeded screenshots: `tests/e2e/seeded-rooms.spec.ts`; starting room has only two seated orders, terrace has three.
+- At 667×320 the second burner sign clips; guest tags overlap and the terrace story bubble hides room content.
+- Kitchen counts and ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room.
+- Canvas screenshots at four sizes were compared with the style target; the art is consistent but labels obscure it.
+- Budget projection after the build: see RL (a). Renderer and phone checks remain provisional.

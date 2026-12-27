@@ -149,11 +149,15 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
+Current projection: start 3.67/5 MB, art 5.50/9 MB, offline 12.06/15 MB and textures 93.55/96 MB.
+
+Seeded room review at 667×320: clean and dirty counts and the ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room. The second burner sign clips, guest tags overlap, and the terrace story bubble obscures room content; repairs remain open.
+
 Phone results stay pending until the owner tests; never claim them.
 
 ## Release acceptance
 
-Browser checks at 667×320, 844×390, 926×428 and 915×412 unless said otherwise. Pictures come from the same seeded scenes each time: kitchen, starting hall, larger hall with terrace, all with three orders.
+Browser checks at 667×320, 844×390, 926×428 and 915×412 unless said otherwise. Pictures come from the same seeded scenes each time: kitchen, starting hall, larger hall with terrace, with three orders in the larger hall; the starting room has only two tables and two seated orders.
 
 1. **Size.** With three orders open, a hero from sole to crown and the head from chin to crown, both without the hat and from points the renderer stores in the sheet, measure at least 56 and 18 CSS px at 844×390 and 40 and 13 at 667×320. In the larger hall with the terrace 48 and 16, and 34 and 11. Safe insets are included; large text uses the compact HUD.
 2. **Coverage.** A test lists every frame ID the scene and content can ask for and finds each in a sheet, uncut and with its foot point; no drawing code for placeholders remains. Contact sheets at game size, in colour and grey, exist for every sheet.
