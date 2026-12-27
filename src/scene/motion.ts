@@ -53,8 +53,11 @@ export function playClip(person: string, tick: number, { step, work, carrying, s
   carrying?: boolean; seated?: boolean; reduced?: boolean; previous?: Pose;
 } = {}): Pose {
   const has = (clip: ClipId) => cast[person]?.includes(clip) ?? false;
-  const held = carrying && has('carry') ? 'carry' : null;
-  const clip = step ? held ?? 'walk' : seated ? 'sit' : (work && workClip(person, work.operationId)) ?? held ?? 'idle';
+  const doing = work && workClip(person, work.operationId);
+  // Who has no reach stands as with food in their hands.
+  const reaching = !!work && !doing && workClips[work.operationId] === 'reach';
+  const held = (carrying || reaching) && has('carry') ? 'carry' : null;
+  const clip = step ? (carrying && held) || 'walk' : seated ? 'sit' : doing ?? held ?? 'idle';
   if (!has(clip)) return { frame: person, flip: false };
   const { frames, ticks, back }: Clip = clips[clip];
   const flip = step ? step.dx < step.dy : work ? work.left : !seated && (previous?.flip ?? false);

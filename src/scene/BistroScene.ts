@@ -14,6 +14,7 @@ import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
 import { facesLeft, playClip, workClip } from './motion';
 import type { Session } from '../app/session';
+import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
@@ -671,18 +672,21 @@ export class BistroScene extends Phaser.Scene {
     }
   }
   /** Shows what a person is doing. The food in their hands follows the picture (`syncKitchen`). */
-  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, ...state }: {
+  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, ...state }: {
     step: ReturnType<Session['heroes']>[number]['step']; cell?: Cell; carrying?: boolean; seated?: boolean;
     task?: { operationId: string; targetId: string; stage: TaskStage } | null;
+    /** Work that ended at once, played from its first frame in place of the task's. */
+    cue?: Cue | null;
   }) {
     const { x, y, zoom } = this.cameraMotion.current();
     const halfWidth = this.scale.width / (2 * zoom), halfHeight = this.scale.height / (2 * zoom);
     if (Math.abs(image.x - x) > halfWidth + FIGURE.w / 2 ||
         image.y < y - halfHeight - 5 || image.y > y + halfHeight + FIGURE.h) return;
     const previous = { frame: image.frame.name, flip: image.flipX };
-    const station = task?.stage === 'working' && wholeRoom.entries.find(({ id }) => id === task.targetId);
-    const { frame, flip } = playClip(person, this.session.snapshot().tick, {
-      ...state, step, work: station && cell ? { operationId: task!.operationId, left: facesLeft(cell, station) } : null,
+    const doing = cue ?? (task?.stage === 'working' ? task : null);
+    const station = doing && wholeRoom.entries.find(({ id }) => id === doing.targetId);
+    const { frame, flip } = playClip(person, cue ? cue.age : this.session.snapshot().tick, {
+      ...state, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
       reduced: graphics.reducedMotion(), previous,
     });
     if (frame !== previous.frame) image.setFrame(frame);
@@ -731,7 +735,7 @@ export class BistroScene extends Phaser.Scene {
       this.staff.delete(id);
       this.feet.delete(id);
     }
-    for (const { id, task, carrying, foot } of workers) {
+    for (const { id, task, carrying, foot, step, cell, cue } of workers) {
       const p = project(foot, view);
       let sprite = this.staff.get(id);
       if (!sprite) {
@@ -747,6 +751,7 @@ export class BistroScene extends Phaser.Scene {
         sprite.label.setPosition(p.x, p.y - STAFF_LABEL);
         moved = true;
       }
+      this.pose(sprite.image, findWorker(id)!.frame, { step, cell, task, cue, carrying: !!carrying });
       const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
       const dishId = task?.dishId ?? carrying?.dishId;
       const says = [findWorker(id)!.name, job, dishId && this.session.dishName(dishId).toLowerCase()].filter(Boolean).join(' · ');
@@ -1204,10 +1209,11 @@ export class BistroScene extends Phaser.Scene {
         moved = true;
       }
       if (!hero) continue;
-      const { step, cell, task, carrying } = hero;
-      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, carrying: !!carrying });
+      const { step, cell, task, carrying, cue } = hero;
+      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, cue, carrying: !!carrying });
       // Whoever plays their work leans over the station, so it is drawn behind them until they stop.
-      const at = task?.stage === 'working' && workClip(heroRoles[hero.id].frame, task.operationId) ? task.targetId : undefined;
+      const doing = cue ?? (task?.stage === 'working' ? task : null);
+      const at = doing?.targetId && workClip(heroRoles[hero.id].frame, doing.operationId) ? doing.targetId : undefined;
       if (at === this.atWork.get(hero.id)) continue;
       if (at) this.atWork.set(hero.id, at);
       else this.atWork.delete(hero.id);

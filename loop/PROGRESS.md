@@ -87,7 +87,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [ ] T48 People and objects that move (RL (c)), 12 turns
   - [x] [hard] Lev works with real motion.
   - [x] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees.
-  - [ ] [worker] Show the work that ends at once. `session.ts` turns greetings, orders, handoffs, payments and `WORKER_DONE` into a cue for one person by the rules of RL (c) (who gets it with a null `characterId`, `byStaff`, an electronic order); the scene plays it for about 0.5 s or until that person walks or starts other work. Not saved, and the core never waits. Done when: a unit test checks each cue after its task is gone and that a restored save starts with none, and one browser test sees Mira's write clip after an order.
+  - [x] [worker] Show the work that ends at once.
   - [ ] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player. `session.ts` gives their walking direction and what they carry, which shows in the hand. Done when: unit tests cover every staff errand, a browser picture shows all four at work in the larger hall at 844×390 and 667×320, and `python3 art/budget.py` stays within the limits.
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
 - [ ] T50 The other screens (RL (d)), 12 turns
@@ -125,7 +125,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48 cue slice activates Mira's write, talk and reach for instantaneous events; `workClips` already maps them. Clearing moves dirty ware straight from table to sink counts in the core, with no carried-ware state.
+- Next: staff clips. `src/app/cues.ts` already cues workers and `syncStaff` poses them with it, so sheets and `cast` make the clips play; `atWork` (drawn over the station) is still hero-only.
+- Who lacks reach stands in the first carry frame, so staff need `carry` in `cast`. Clearing moves dirty ware straight from table to sink counts, with no carried-ware state.
 - T48 still needs staff and guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
 - The texture projection is 94.98 of 96 MB; run `art/budget.py` after new sheets and cut in the order of RL "Budgets".
 - T47: middle seats of tables 3–6 are crowded in the larger hall.

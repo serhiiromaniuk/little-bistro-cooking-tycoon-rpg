@@ -42,6 +42,7 @@ import type { GameState, HeroId, QueuedTask } from '../core/state';
 import { STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { closedTables } from '../core/works';
 import { createCheckpoints } from './checkpoints';
+import { createCues } from './cues';
 import { guestNotices } from '../ui/notices';
 import type { BistroData, NightData } from '../ui/NightScreen';
 
@@ -181,8 +182,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Whom the basket is ordered from. */
   let supplierId: SupplierId = 'market';
   let priorPhase = state.phase;
+  const cues = createCues(state);
   const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase) && !phasePending, (events) => {
     checkpoints?.tick();
+    cues.note(events);
     const phaseChanged = state.phase !== priorPhase;
     priorPhase = state.phase;
     if (phaseChanged) commitPhase();
@@ -694,6 +697,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (idle) setMessage(idle);
     let notify = false;
     if (result.changed) {
+      cues.note(result.events, command.type === 'WALK' ? command : undefined);
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       const observation = dishEvents(result.events);
@@ -882,13 +886,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     queueTask: ({ operationId, targetId }: QueuedTask) => send({ type: 'QUEUE_TASK', characterId: state.activeCharacterId, operationId, targetId }),
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
-      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
     /** The staff on the shift, to draw. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (
-      { id, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))

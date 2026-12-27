@@ -1223,7 +1223,7 @@ test('a hero refused a station the helper holds is told who is there', () => {
   const session = createSession(() => {}, { state });
   session.walkTo('table-1');
   expect(session.rejection()).toBe('Тут уже працює Тарас');
-  expect(session.workers()).toEqual([{ id: 'helper-1', task: state.staff[0]!.task, carrying: null, foot: { x: 3, y: 6 }, step: null }]);
+  expect(session.workers()).toEqual([{ id: 'helper-1', cell: { x: 3, y: 6 }, task: state.staff[0]!.task, carrying: null, cue: null, foot: { x: 3, y: 6 }, step: null }]);
 });
 
 test('lab trials and names are committed before the night screen shows them', async () => {

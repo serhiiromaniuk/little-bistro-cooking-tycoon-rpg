@@ -197,3 +197,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T47: check the 24 guest looks (backpacks, tall hats, headphones, pairs) and seated students on both phones. Desktop previews only, renderer provisional.
 - T47 mixed rooms: inspect guest hems, accessories and faces on both phones; four desktop browser sizes only, renderer provisional.
 - T48 Mira: check her walking, carrying and work poses on both phones; desktop strips and an 844×390 browser view only.
+- T48 cues: check on both phones that the half-second write, talk and reach after a tap can be seen; desktop browser only.

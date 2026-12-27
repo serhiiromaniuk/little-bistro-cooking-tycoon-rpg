@@ -3,7 +3,7 @@ import { lookOf } from '../../src/content/looks';
 import { planDay } from '../../src/core/guests';
 import { orderWalk } from '../../src/core/movement';
 import { assignTask } from '../../src/core/tasks';
-import { plated, takeWares } from '../unit/waiting';
+import { awaitEggs, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, seedSave, test } from './fixtures';
 
 test('a pause freezes the stride and reduced motion keeps its first frame as the foot moves', async ({ page }, info) => {
@@ -112,4 +112,41 @@ for (const [way, cell, targetId, side] of [['front', { x: 1, y: 4 }, 'pass', 1],
   expect(offset * side).toBeGreaterThan(5);
   expect(await page.evaluate(() => window.__bistro!.spriteFrame!('hero-1'))).toBe('lev');
   await page.screenshot({ path: info.outputPath('carrying.png') });
+});
+
+test('Mira writes for a moment after an order, though the order itself is over at once', async ({ page }, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(0);
+  Object.assign(state, { tick: 619, phase: 'service', phaseStartTick: 600, activeCharacterId: 'hero-2' });
+  state.story.learned.push('intro');
+  awaitEggs(state);
+  state.orders = [];
+  state.guests[0]!.phase = 'ordering';
+  const mira = state.characters[1]!;
+  mira.cell = { x: 7, y: 4 };
+  expect(orderWalk(state, mira, 'table-1')).toBe(true);
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Пауза' });
+  await dialog.getByRole('button', { name: 'Продовжити' }).tap();
+  // The moment is short, so the page itself stops the game in the middle of it.
+  await page.evaluate(() => new Promise<void>(resolve => {
+    const look = () => {
+      if (!/^mira-write-front-0[3-6]$/.test(window.__bistro!.spriteClip?.('hero-2') ?? '')) return void requestAnimationFrame(look);
+      [...document.querySelectorAll('button')].find(button => button.textContent === 'Пауза')!.click();
+      resolve();
+    };
+    look();
+  }));
+  await expect(dialog).toBeVisible();
+  const clip = () => page.evaluate(() => window.__bistro!.spriteClip!('hero-2'));
+  expect(await clip()).toMatch(/^mira-write-front-0[3-6]$/);
+  const hidden = await page.addStyleTag({ content: '[role="dialog"], [role="dialog"]::backdrop, .pause-overlay { visibility: hidden !important; background: none !important; }' });
+  await page.screenshot({ path: info.outputPath('writing.png') });
+  await hidden.evaluate(style => (style as HTMLStyleElement).remove());
+  await dialog.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(clip).toMatch(/^mira(-idle-front-0[12])?$/);
 });
