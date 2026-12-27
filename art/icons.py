@@ -6,7 +6,7 @@ whatever a model builds, so sizes only matter against each other within one icon
 import math
 
 from corner import paint
-from decor import BRASS, DECOR, VIVID, facing, lit
+from decor import BRASS, DECOR, VIVID, facing, knife, lit
 from food import (BASIL, CARROT, CHEESE, CRUMB, CRUST, CUCUMBER, FOOD, PASTA, POTATO, TOMATO, U, WHITE, at, blob, block,
                   bread_slice, deep_bowl, disc, flag, hoop, jug, leaf, mushroom, prism, rod)
 from render import PX, ball, box, finish
@@ -257,7 +257,7 @@ def pro_knife():
     import bpy
     from mathutils import Matrix, Vector
 
-    DECOR['pro-knife'][0]()
+    knife()
     bpy.context.view_layer.update()
     # About the line of sight of the camera, so only the picture turns.
     sight = Vector((-1, 1, -math.sqrt(2 / 3))).normalized()

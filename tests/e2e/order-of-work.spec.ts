@@ -63,7 +63,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await tap(page, 'pass');
   await advanceUntil(page, () => carried(page)).toBeNull();
 
-  await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл 2, 3', null]);
+  await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл\n2, 3', null]);
   await page.screenshot({ path: test.info().outputPath('pass.png') });
   await button(page, /^Міра,/).tap();
   await tap(page, 'pass');
@@ -97,7 +97,7 @@ test('each of the three places on the pass is marked, with its tables beside the
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     await button(page, 'Зрозуміло').tap();
     await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
-    await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл 1, 2', null]);
+    await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл\n1, 2', null]);
     await cameraSettled(page);
     expect(await signals(page)).toEqual(expect.arrayContaining(['frame-pick', 'frame-work', 'tag-plain']));
     const { label, pick, shelf } = await page.evaluate(() => {

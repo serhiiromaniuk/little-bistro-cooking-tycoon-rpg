@@ -188,11 +188,23 @@ def family_photos():
     portrait(0.19, 1.24, 0.24, 0.22, '#6E8F4A', '#A75E3E')
 
 
-def pro_knife():
-    # Blade and handle lie flat on the near edge of the cutting board.
+def knife():
+    """Lying flat, with its tip to the left of the screen; the icon of the item turns it from here."""
     prism([(-15, -2), (3, -2), (3, 2), (-10, 2), (-15, 0)], 0.4, 0.7, '#C9D6D5')
     block(8, 0, 1.0, 10, 3.4, 1.8, '#49372D', bevel=0.7)
     block(4, 0, 1.3, 1.2, 3.6, 1.8, '#A89067', bevel=0.2)
+
+
+def pro_knife():
+    """Along the right edge of the board's cabinet, the handle towards the cook."""
+    import bpy
+    from mathutils import Matrix
+
+    knife()
+    bpy.context.view_layer.update()
+    turn = Matrix.Rotation(math.radians(-135), 4, 'Z')
+    for obj in bpy.data.objects:
+        obj.matrix_world = turn @ obj.matrix_world
 
 
 def dishwasher():
@@ -470,7 +482,7 @@ DECOR = {
     'painting': (painting, (40, 48), (20, 64), None),
     'family-photos': (family_photos, (36, 48), (18, 64), None),
     'dishwasher': (dishwasher, (56, 60), (28, 42), ((28, 42), (20, 8))),
-    'pro-knife': (pro_knife, (38, 18), (19, 9), None),
+    'pro-knife': (pro_knife, (38, 24), (19, 12), None),
     'turbo-burner': (turbo_burner, (64, 60), (32, 48), None),
     'flame-spreader': (flame_spreader, (64, 56), (32, 46), None),
     'pendulum-knife': (pendulum_knife, (44, 72), (28, 68), None),

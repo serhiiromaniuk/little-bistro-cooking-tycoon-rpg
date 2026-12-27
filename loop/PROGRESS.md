@@ -78,7 +78,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
-  - [ ] [worker] Seat the bought knife on the board beside the food, clear of the fitted blade. Move the dirty count off Lev and the sink frame, and keep the pickup, table and twin burner tags clear of one another and of the heat marks. Files: BistroScene.ts, art/decor.py if needed. Done when: decor, ware, room-signals and order-of-work browser cases show the knife with and without work, the two pans and three dishes on the pass. Check the tag and count bounds at 667×320 and 844×390.
+  - [x] [worker] Seat the bought knife on the board beside the food, clear of the fitted blade.
   - [ ] [worker] Make the 16 served dishes distinct in grey at the size of a tag and on a table. Give the milk soup and cream pancakes silhouettes distinct from their bases and check the two salads and toasts. Make the empty table mat read as woven fabric instead of a plate. Files: art/food.py, stations.py, preview.py. Done when: grey sheets at actual tag and table size and the three-place pass and ware browser pictures show distinct dishes, counted clean and dirty ware and the ready triangle at 667×320.
   - [ ] [worker] (free) Draw and pack the skill, status and section icons with the existing icon sheet. Use them in SkillTab, the hero buttons and NightScreen and BistroScreen section controls, keeping words and state shapes. Add dish pictures to new-recipe cards and PrepPanel. Files: art/icons.py, art/game.py, Icon.tsx, these screens and their CSS. Done when: art.test.ts enumerates the IDs from skills, hero states and sections, and browser checks at 667×320 and 844×390 cover the longest rows, the busy HUD, the chooser and both section bars.
   - [ ] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials. Set up art/comic.py and WebP output in src/ui/art/ for 960×672 panels. Use these in Comic.tsx and content/comics.ts with Ukrainian lettering overlaid in the page. Keep the other strips playable. Done when: comics.test.ts checks the intro pictures and money, and the intro plays, skips and replays at 667×320 with the same buttons and text.
@@ -122,10 +122,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Main turn 282 after this plan. Six more T46 slices leave 19 turns for planning and corrections. Stay in art until T46 passes RL 2.
-- The dirty count covers Lev at 844×390. At 667×320 it crosses the sink frame, and the stove marks and tags crowd each other. Check the bought knife with food and the pendulum blade.
-- The name sign and board sit to the right of the hall by design. T49 needs to clear the ticket column, station names and ware counts from heroes and work, including the busy shift in portraits.spec.ts.
-- Use python3 art/preview.py -- sheets for the 667×320 contact pages. The current 272 frames and 16 mirrored poses fit on 27 pages per colour mode.
-- The title set uses its own materials. For the comics preserve the six strip IDs and the first-week lettering tested in comics.test.ts.
+- Main turn 283 or later. Five T46 slices are left. Stay in art until T46 passes RL 2.
+- The dirty count now hangs over the sink, and the pickup tag wraps beside the pass. The crowded case in room-signals.spec.ts checks tags, stage signs and counts at 667×320 and 844×390.
+- Not covered there: guest tags at the larger hall's neighbouring seats overlap slightly (computed and seen in `tables.png`), and a story bubble can hide the dirty count at 667×320. T49 should take both, and the ticket column over work.
+- The name sign and board sit to the right of the hall by design. T49 needs to clear station names and ware counts from heroes and work, including the busy shift in portraits.spec.ts.
+- Use python3 art/preview.py -- sheets for the 667×320 contact pages. The title set uses its own materials; for the comics keep the six strip IDs and the first-week lettering tested in comics.test.ts.
 - The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
-- Schema 80 stays. The shelf is optional behind ?shelf=1. A missing «Продовжити» can mean an illegal seeded save.
+- Schema 80 stays. The shelf is optional behind ?shelf=1. A missing «Продовжити» can mean an illegal seeded save; a fitting needs D09 and Day 8.

@@ -36,12 +36,13 @@ const BLANK = '__DEFAULT';
 const PATIENCE_DEPTH = 100010;
 
 /**
- * Where the ware stands on the furniture of art/stations.py and where its counts hang on the front of it,
- * from the station's foot. The sink count leaves space for the purchased dishwasher.
+ * Where the ware stands on the furniture of art/stations.py and where its counts hang, from the
+ * station's foot. The clean count is on the front of the counter. Lev stands at the sink and before it,
+ * so the dirty count hangs over it, above its name and left of its frame.
  */
 const wareSpots = {
   counter: { state: 'clean', title: 'Чисті', plate: { x: 5, y: -40 }, cup: { x: -7, y: -44 }, sign: { x: -13, y: -15 } },
-  sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: 38, y: -13 } },
+  sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: -44, y: -107 } },
 } as const satisfies Record<string, { state: WareState; title: string } & Record<WareKind | 'sign', { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
 /** The basin of the sink and the top of a table, from the station's foot. */
@@ -92,15 +93,20 @@ const CONTAINER_ROW = 27;
 const tagColors = { plain: '#ffdf71', paid: '#fbf8ee', lost: '#fff9df' } as const;
 /**
  * Where the tables that want the dish are named, from the foot of the pass: the left end of the tag.
- * Beside the frame of a tap, over the hall, where no ticket reaches when the pass itself is clear.
+ * Over the hall, where no ticket reaches when the pass itself is clear. It has the narrow floor between
+ * whoever stands at the pass and the marks of the guest at the first table, so it goes on in lines.
  */
-const PICKUP = { x: 63, y: -61 };
+const PICKUP = { x: 85, y: -65 };
+const PICKUP_PER_LINE = 3;
 
 /**
- * Where the tag of what Lev would do hangs, from the foot of its station: clear of the signs, the
- * progress bar and the work. A stove's takes the place of its stage sign.
+ * Where the tag of what Lev would do hangs, from the foot of its station: clear of the counts, the
+ * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
+ * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
-const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { x: -6, y: -98 }, counter: { x: 46, y: -70 }, stove: { x: 0, y: -90 }, stove2: { x: 0, y: -90 } };
+const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { x: -28, y: -98 }, counter: { x: 46, y: -70 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
+/** How high over a stove's foot the tag of its pan hangs, above the stage sign, and the tag over that one. */
+const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
 
 /** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
 const SIGN_DEPTH = 0.9;
@@ -379,6 +385,7 @@ export class BistroScene extends Phaser.Scene {
           boxes: Object.fromEntries([
             ...this.tags.slice(0, this.usedTags).map(({ key, box }) => [key, box] as const),
             ...[...this.counts].map(([state, image]) => [`count-${state}`, image.getBounds()] as const),
+            ...[...this.heat].filter(([, sign]) => sign.visible).map(([slot, sign]) => [`heat-${slot}`, sign.getBounds()] as const),
             ...this.pick.visible ? [['pick', this.pick.getBounds()] as const] : [],
             ...[...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [`name-${id}`, plate.getBounds()] as const),
           ].map(([key, { left, top, right, bottom }]) => [key, this.screenBox({ left, top, right, bottom })])),
@@ -839,8 +846,9 @@ export class BistroScene extends Phaser.Scene {
       wanted.set(`fitting-${id}`, { x: station.x + x, y: station.y + y, frame: fitting, depth: station.depth + 0.15 });
     }
     if (owned.includes('pro-knife')) {
+      // On the right of the top: the food of the work hides the middle and a fitted blade swings on the left.
       const board = this.station('cutting-board');
-      wanted.set('pro-knife', { x: board.x - 10, y: board.y - 27, frame: 'pro-knife', depth: board.depth + 0.6 });
+      wanted.set('pro-knife', { x: board.x + 13, y: board.y - 35, frame: 'pro-knife', depth: board.depth + 0.6 });
     }
     for (const [key, prop] of this.props) {
       if (wanted.has(key)) continue;
@@ -879,9 +887,10 @@ export class BistroScene extends Phaser.Scene {
     if (text.text !== value) text.setText(value);
     const words = value ? text.width : 0, picture = dishId ? 36 * FOOD.tag : 0;
     const width = words + picture + (words && picture ? 2 : 0) + 10;
-    const left = from === 'left' ? x : x - width / 2;
-    tag.box = { left, top: y - 10, right: left + width, bottom: y + 10 };
-    panel({ left, top: y - 10, width, height: 20 }, `tag-${kind}`);
+    const height = value.includes('\n') ? text.height + 4 : 20;
+    const left = from === 'left' ? x : x - width / 2, top = y - height / 2;
+    tag.box = { left, top, right: left + width, bottom: top + height };
+    panel({ left, top, width, height }, `tag-${kind}`);
     text.setPosition(left + 5, y).setVisible(true);
     image.setVisible(!!dishId);
     if (dishId) image.setFrame(foodFrame(dishId)).setPosition(left + width - picture - 5, y);
@@ -923,7 +932,7 @@ export class BistroScene extends Phaser.Scene {
     for (const text of this.heatTimes.values()) text.setVisible(false);
     for (const { slot, dishId, number, seconds } of pans) {
       const stove = this.station(slot), y = stove.y - STATION.h - 14;
-      this.tag(`pan-${slot}`, stove.x, y - 25, numbered(number), dishId);
+      this.tag(`pan-${slot}`, stove.x + tagSpots[slot]!.x, stove.y - PAN_TAG, numbered(number), dishId);
       const stage = this.session.stoveStage(slot);
       if (stage !== 'heating' && stage !== 'soon') continue;
       this.heatTimes.get(slot)!.setText(`${seconds}с`).setColor(stage === 'soon' ? '#fbf8ee' : '#172126').setPosition(stove.x, y).setVisible(true);
@@ -934,13 +943,15 @@ export class BistroScene extends Phaser.Scene {
       if (pan && kind === 'take') continue;
       const station = this.station(stationId), spot = tagSpots[stationId]!;
       // Above the pan's tag, when what he holds would change places with it.
-      this.tag(`station-${stationId}`, station.x + spot.x, station.y + spot.y - (pan ? 45 : 0), numbered(number), dishId);
+      this.tag(`station-${stationId}`, station.x + spot.x, station.y + (pan ? -OVER_PAN : spot.y), numbered(number), dishId);
     }
     this.pick.setVisible(!!pass);
     if (pass) {
       const shelf = this.station('pass'), { x, y } = passSpot(shelf, pass.place);
       this.pick.setPosition(x, y);
-      if (pass.tableIds.length) this.tag('pass', shelf.x + PICKUP.x, shelf.y + PICKUP.y, `→ стіл ${pass.tableIds.map(id => id.split('-')[1]).join(', ')}`, null, 'plain', 'left');
+      const numbers = pass.tableIds.map(id => id.split('-')[1]!);
+      const lines = Array.from({ length: Math.ceil(numbers.length / PICKUP_PER_LINE) }, (_, i) => numbers.slice(i * PICKUP_PER_LINE, (i + 1) * PICKUP_PER_LINE).join(', '));
+      if (lines.length) this.tag('pass', shelf.x + PICKUP.x, shelf.y + PICKUP.y, ['→ стіл', ...lines].join('\n'), null, 'plain', 'left');
     }
     for (const id of served?.tableIds ?? []) {
       const { x, y } = this.station(id);

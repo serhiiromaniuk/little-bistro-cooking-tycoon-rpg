@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, heroes, savedSlots, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
+import { advanceUntil, apart, cameraSettled, expect, heroes, savedSlots, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
-import { awaitEggs, pan, takeWares } from '../unit/waiting';
+import { expiryOf } from '../../src/core/stock';
+import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
 
 const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks!());
 const carried = async (page: Page, index: number) => (await heroes(page))[index]!.carrying;
@@ -104,3 +105,84 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('hall.png') });
 });
+
+/**
+ * A salad to chop with the bought knife beside the fitted blade, both pans on, three dishes on the
+ * pass, the eggs of three tables among them and dirty plates at the sink.
+ */
+function crowdedKitchen() {
+  const fresh = createGameState(1);
+  // The blade needs a skill that shows from Day 8.
+  fresh.day = 8;
+  const state = awaitEggs(fresh, 2);
+  state.built = ['larger-hall'];
+  for (const table of ['table-3', 'table-4', 'table-5', 'table-6']) state.tableWares[table] = null;
+  for (const [id, tableId, cell] of [['g8-3', 'table-3', { x: 8, y: 8 }], ['g8-4', 'table-4', { x: 9, y: 8 }]] as const) {
+    state.guests.push({ ...state.guests[1]!, id, tableId, cell });
+    state.orders.push({ ...state.orders[1]!, id, guestId: id });
+  }
+  for (const guest of state.guests) guest.patience = 3600;
+  state.orders[0]!.dishId = 'salad';
+  state.batches.push(...(['tomato', 'cucumber', 'oil'] as const).map(id => ({ id, ingredientId: id, count: 5, unitCostMinor: 900, expiresDay: expiryOf(id, fresh.day - 1) })));
+  state.items.push('second-burner', 'pro-knife');
+  state.skills = ['F01', 'D09'];
+  state.fitted = { 'cutting-board': 'pendulum-knife' };
+  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
+  state.stations.stove = pan(1000 - 125);
+  state.stations.stove2 = pan(1000);
+  state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
+  state.wares.plate.dirty = 2;
+  state.wares.plate.clean -= 2;
+  takeWares(state);
+  return state;
+}
+
+/** The tags of the order of work, the stage signs and the counts stay clear of one another. */
+async function marksApart(page: Page, expected: string[]) {
+  await cameraSettled(page);
+  const { boxes, lev, sink } = await page.evaluate(() => ({
+    boxes: window.__bistro!.roomSignals!().boxes, lev: window.__bistro!.targetRect!('hero-1')!, sink: window.__bistro!.targetRect!('sink')!,
+  }));
+  expect(Object.keys(boxes)).toEqual(expect.arrayContaining(expected));
+  const marks = Object.entries(boxes).filter(([key]) => /^(pan|station|heat|table|count)-|^pass$/.test(key));
+  for (const [i, [a, first]] of marks.entries()) {
+    for (const [b, second] of marks.slice(i + 1)) expect(apart(first, second), `${a} over ${b}`).toBe(true);
+  }
+  expect(apart(boxes['count-dirty']!, lev), 'the dirty count over Lev').toBe(true);
+  expect(apart(boxes['count-dirty']!, sink), 'the dirty count over the sink').toBe(true);
+  // Nor does the pickup crowd what hangs over the guests.
+  for (const [key, box] of Object.entries(boxes).filter(([key]) => key.startsWith('guest-'))) {
+    if (boxes.pass) expect(apart(boxes.pass, box), `pass over ${key}`).toBe(true);
+  }
+}
+
+for (const [width, height] of [[667, 320], [844, 390]] as const) {
+  test(`a crowded kitchen keeps its tags and counts apart and shows the bought knife at ${width}×${height}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, crowdedKitchen());
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+    await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
+    expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
+    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'count-clean', 'count-dirty', 'station-cutting-board']);
+    await signsClearOfTickets(page);
+    await page.screenshot({ path: test.info().outputPath('crowded.png') });
+
+    await tap(page, 'cutting-board');
+    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.decorProp!('work-hero-1')?.frame ?? null)).toBe('food-salad-1');
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath('chopping.png') });
+
+    // Mira takes the eggs, and their three tables are named in the hall.
+    await page.getByRole('button', { name: /^Міра,/ }).tap();
+    await tap(page, 'pass');
+    await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe('fried-eggs');
+    await marksApart(page, ['table-table-2', 'table-table-3', 'table-table-4']);
+    await page.screenshot({ path: test.info().outputPath('tables.png') });
+  });
+}
