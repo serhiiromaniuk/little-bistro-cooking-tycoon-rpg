@@ -707,12 +707,12 @@ export class BistroScene extends Phaser.Scene {
     }
     const owned = this.session.equipment();
     for (const { id, item } of startLayout.entries) if (item) this.station(id).setVisible(owned.includes(item));
-    for (const [id, { x, lift }] of Object.entries(decorSpots)) {
+    for (const [id, { x, wall }] of Object.entries(decorSpots)) {
       if (!owned.includes(id)) continue;
-      const foot = project({ x, y: lift ? 0 : DECOR_ROW }, view);
-      const height = this.textures.getFrame(atlasKey, id).height;
+      // A wall piece has its height in its picture, above the foot of the wall.
+      const foot = project({ x, y: wall ? 0 : DECOR_ROW }, view);
       // Above the floor and below everybody, so it never hides a hero or a guest; the wall's behind the floor's.
-      wanted.set(id, { x: foot.x, y: lift ? foot.y - lift : foot.y - height / 2, frame: id, depth: lift ? 0.3 : 0.5 });
+      wanted.set(id, { x: foot.x, y: foot.y, frame: id, depth: wall ? 0.3 : 0.5 });
     }
     if (owned.includes('pro-knife')) {
       const board = this.station('cutting-board');
@@ -728,8 +728,7 @@ export class BistroScene extends Phaser.Scene {
       if (!prop) this.props.set(key, prop = this.add.image(x, y, atlasKey));
       if (size) setFood(prop, frame, size);
       else if (artPlace(frame)?.sheet === 'ware') setWare(prop, frame);
-      else if (artPlace(frame)?.sheet === 'decor') setDecor(prop, frame);
-      else prop.setTexture(atlasKey, frame).setScale(1);
+      else setDecor(prop, frame);
       prop.setPosition(x, y).setDepth(depth);
     }
     this.syncContainers();

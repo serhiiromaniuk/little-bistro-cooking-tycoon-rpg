@@ -32,7 +32,7 @@ STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup':
           'hot-sandwich': 3, 'caprese': 1, 'bruschetta': 3, 'mushroom-pasta': 2, 'pizza': 2,
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
 SHEETS = {
-    'decor': ('pro-knife',),
+    'decor': ('plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife'),
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
     # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
@@ -159,7 +159,7 @@ def main():
     if unknown:
         sys.exit(f'Unknown sheet: {", ".join(sorted(unknown))}')
 
-    from decor import DECOR
+    from decor import DECOR, VIVID
     from food import FOOD
     from people import CAST
     from rooms import ROOMS
@@ -182,7 +182,8 @@ def main():
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, (centre, radii))
             elif sheet == 'decor':
-                frames[name] = render(name, *DECOR[name], at_origin=True, view='Standard', exposure=-0.2)
+                light = dict(view='Standard', exposure=-0.2) if name in VIVID else {}
+                frames[name] = render(name, *DECOR[name], at_origin=True, **light)
             elif sheet == 'food':
                 # Food is the strongest accent in the room, and the room's AgX view washes it out.
                 frames[name] = render(name, FOOD[name], (36, 27), (18, 18.5), ((18, 19.5), (15, 6.5)), view='Standard', exposure=-0.2)

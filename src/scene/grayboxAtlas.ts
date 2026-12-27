@@ -6,28 +6,16 @@ export const atlasKey = 'graybox';
 /** Draws the placeholders once, for either Phaser renderer. */
 export function createGrayboxAtlas(scene: Phaser.Scene) {
   // The columns are numbered from here.
-  const LEFT = 960;
-  const texture = scene.textures.createCanvas(atlasKey, 1080, 280)!;
+  const LEFT = 1152;
+  const texture = scene.textures.createCanvas(atlasKey, 178, 34)!;
   const ctx = texture.context;
   ctx.translate(-LEFT, 0);
   const add = (name: string, x: number, y: number, w: number, h: number) => texture.add(name, 0, x - LEFT, y, w, h);
-  const polygon = (points: { x: number; y: number }[], color: string) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#596368';
-    ctx.stroke();
-  };
   const top = 0;
   const circle = (x: number, y: number, radius: number, color: string) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   };
   const box = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-  const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
-    ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  };
   // The bubble of a guest who wants to order: a notepad with a pencil.
   const bubble = 1152;
   ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2;
@@ -47,56 +35,5 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.arc(smile + 17, top + 17, 8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   add('bubble-smile', smile, top, 34, 34);
-  // Equipment bought at night: a potted plant, a floor lamp, a record player and a chef's knife.
-  const shelf = 120;
-  for (const [x, y, rx, ry] of [[16, 10, 7, 10], [8, 18, 8, 6], [24, 17, 8, 6], [16, 22, 9, 7]] as const) oval(960 + x, shelf + y, rx, ry, '#3f8f3a');
-  polygon([{ x: 967, y: shelf + 28 }, { x: 985, y: shelf + 28 }, { x: 982, y: shelf + 46 }, { x: 970, y: shelf + 46 }], '#b4583a');
-  add('plant', 960, shelf, 32, 48);
-  oval(1016, shelf + 13, 15, 12, 'rgba(255, 223, 113, 0.35)');
-  box(1015, shelf + 16, 3, 28, '#23272e'); oval(1016, shelf + 45, 9, 3, '#23272e');
-  polygon([{ x: 1010, y: shelf + 4 }, { x: 1022, y: shelf + 4 }, { x: 1028, y: shelf + 19 }, { x: 1004, y: shelf + 19 }], '#ffdf71');
-  add('lamp', 1000, shelf, 32, 48);
-  box(1043, shelf + 24, 34, 18, '#5a3f2c'); box(1045, shelf + 42, 4, 5, '#23272e'); box(1071, shelf + 42, 4, 5, '#23272e');
-  oval(1057, shelf + 25, 13, 7, '#17191d'); oval(1057, shelf + 25, 4, 2, '#d8433b');
-  ctx.strokeStyle = '#d5dcda'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(1074, shelf + 18); ctx.lineTo(1063, shelf + 25); ctx.stroke();
-  add('record-player', 1040, shelf, 40, 48);
-  // The other decorations. A wall piece slants with the wall.
-  const stand = 180;
-  // A fig tree in a wide tub.
-  for (const [x, y, rx, ry] of [[20, 12, 13, 11], [10, 24, 9, 8], [30, 23, 9, 9], [19, 30, 11, 9]] as const) { oval(960 + x, stand + y, rx, ry, '#2c6b35'); oval(958 + x, stand + y - 2, rx / 2, ry / 2, '#57a04a'); }
-  box(978, stand + 34, 4, 12, '#6b4a2f');
-  polygon([{ x: 968, y: stand + 44 }, { x: 992, y: stand + 44 }, { x: 988, y: stand + 58 }, { x: 972, y: stand + 58 }], '#d99a4e');
-  add('ficus', 960, stand, 40, 60);
-  // A low cabinet with plates standing on it and two glazed doors.
-  box(1012, stand + 18, 36, 28, '#7a4f33'); box(1010, stand + 16, 40, 4, '#a9754c');
-  for (const x of [1019, 1030, 1041]) { oval(x, stand + 10, 5, 6, '#f4f6f4'); oval(x, stand + 10, 2, 3, '#6f8fb5'); }
-  for (const x of [1015, 1032]) { box(x, stand + 23, 13, 18, '#d8e6dc'); box(x + 2, stand + 29, 9, 2, '#7a4f33'); }
-  box(1013, stand + 46, 4, 3, '#23272e'); box(1043, stand + 46, 4, 3, '#23272e');
-  add('sideboard', 1008, stand, 44, 50);
-  // A string of little lamps along the top of the wall, sagging between its hooks.
-  const strand = (t: number) => ({ x: 1070 + t * 160, y: stand + 4 + t * 80 + Math.abs(Math.sin(t * Math.PI * 4)) * 7 });
-  ctx.strokeStyle = '#4a3c2c'; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (let i = 0; i <= 64; i++) { const { x, y } = strand(i / 64); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-  ctx.stroke();
-  for (let i = 0; i < 16; i++) {
-    const { x, y } = strand((i + 0.5) / 16);
-    oval(x, y + 3, 5, 5, 'rgba(255, 223, 113, 0.45)'); oval(x, y + 3, 2.5, 3, ['#ffdf71', '#ff9c5b', '#fff6d0'][i % 3]!);
-  }
-  add('garland', 1066, stand, 168, 100);
-  // Frames on the wall, their top and bottom running down to the right as the wall does.
-  const framed = (left: number, top: number, w: number, h: number, rim: string, inside: string) => {
-    polygon([{ x: left, y: top }, { x: left + w, y: top + w / 2 }, { x: left + w, y: top + w / 2 + h }, { x: left, y: top + h }], rim);
-    polygon([{ x: left + 3, y: top + 4 }, { x: left + w - 3, y: top + w / 2 + 1 }, { x: left + w - 3, y: top + w / 2 + h - 4 }, { x: left + 3, y: top + h - 1 }], inside);
-  };
-  framed(1252, stand + 2, 30, 24, '#c9962f', '#4c6f8c');
-  for (const [x, y] of [[1261, 16], [1270, 19], [1266, 25]] as const) { circle(x, stand + y, 4.5, '#ffcf2e'); circle(x, stand + y, 1.8, '#6b3f16'); }
-  add('painting', 1250, stand, 34, 44);
-  for (const [x, y] of [[1296, 2], [1314, 15]] as const) {
-    framed(x, stand + y, 15, 19, '#5a3f2c', '#f0e4c8');
-    circle(x + 7, stand + y + 9, 3, '#8a6a52'); box(x + 4, stand + y + 12, 7, 5, '#8a6a52');
-  }
-  add('family-photos', 1294, stand, 40, 46);
   texture.refresh();
 }

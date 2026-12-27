@@ -14,18 +14,20 @@ export const decorCategories: readonly { id: DecorCategory; name: string; cap: n
 ];
 
 /**
- * Each piece's own place on the dining room's back wall: how far along it, and whether it stands on
- * the floor below or hangs `lift` px up the wall. None of them blocks a cell.
+ * Each piece's own place on the dining room's back wall: how far along it, and whether it hangs on the
+ * wall or stands on the floor in front. None of them blocks a cell. A floor piece looks a third of a
+ * cell to the left of the wall behind it, so the window (x 8.5) keeps only low things under it, and
+ * the wall's own lamps (x 7 and 9.4) stay bare.
  */
-export const decorSpots: Readonly<Record<string, { x: number; lift?: number }>> = {
-  plant: { x: 6.4 },
-  ficus: { x: 7.5 },
-  lamp: { x: 8.7 },
-  sideboard: { x: 10 },
-  'record-player': { x: 11.3 },
-  garland: { x: 7.6, lift: 53 },
-  painting: { x: 10, lift: 42 },
-  'family-photos': { x: 11.3, lift: 40 },
+export const decorSpots: Readonly<Record<string, { x: number; wall?: true }>> = {
+  plant: { x: 6.75 },
+  ficus: { x: 11.6 },
+  lamp: { x: 7.85 },
+  sideboard: { x: 8.85 },
+  'record-player': { x: 10.5 },
+  garland: { x: 9, wall: true },
+  painting: { x: 10.15, wall: true },
+  'family-photos': { x: 6.48, wall: true },
 };
 
 /** A colour of the hall's floor or walls, as the two shades the room is painted with. */

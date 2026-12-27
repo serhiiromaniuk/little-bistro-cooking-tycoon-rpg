@@ -62,15 +62,22 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
   await expect(name).toHaveValue('У бабусі Зої');
   await expect(page.getByRole('group', { name: 'Підлога' }).getByRole('button', { name: 'Горіх' })).toHaveAttribute('aria-pressed', 'true');
 
-  // The morning's hall shows the name over the door, the colours and every piece.
+  // A sold piece leaves the hall with it.
+  await button(page, /^Продати .*Великий фікус$/).tap();
+  await expect(button(page, 'Купити: Великий фікус')).toBeVisible();
+
+  // The morning's hall shows the name over the door, the colours and every piece still owned.
   await button(page, 'Перейти до ранку').tap();
   await button(page, 'Огляд').tap();
   await expect.poll(() => page.evaluate(() => window.__bistro?.nameSign?.())).toBe('У бабусі Зої');
   await expect.poll(() => page.evaluate(() => window.__bistro?.hallDecor?.())).toEqual({
     floor: 'walnut', wall: 'rose',
-    pieces: ['plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos'],
+    pieces: ['plant', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos'],
   });
-  await expect.poll(() => page.evaluate(() => window.__bistro?.decorProp?.('pro-knife')?.sheet)).toBe('decor');
+  for (const id of ['plant', 'sideboard', 'garland', 'family-photos', 'pro-knife']) {
+    expect(await page.evaluate(id => window.__bistro?.decorProp?.(id)?.sheet, id), id).toBe('decor');
+  }
+  expect(await page.evaluate(() => window.__bistro?.decorProp?.('ficus'))).toBeNull();
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('decor-hall.png') });
 });

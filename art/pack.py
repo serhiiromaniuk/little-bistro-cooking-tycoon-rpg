@@ -31,7 +31,7 @@ def sprite(source, name, spec, animated=False):
         render = image.convert('RGBA')
     if not render.getbbox():
         raise ValueError(f'Blank render: {path.name}')
-    if animated or name.startswith('food-') or name in SHEETS['ware']:
+    if animated or name.startswith('food-') or name in SHEETS['ware'] + SHEETS['decor']:
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
@@ -84,7 +84,8 @@ def atlas(source, sheet, specs):
         spec = specs[name]
         image = sprite(source, name, spec, animated)
         width, height = image.size
-        trim = sheet in ROOMS or animated
+        # A wide, airy piece like the garland is mostly empty.
+        trim = sheet in ROOMS or sheet == 'decor' or animated
         left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2

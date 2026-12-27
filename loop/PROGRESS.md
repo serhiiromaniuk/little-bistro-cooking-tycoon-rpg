@@ -80,7 +80,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 12 turns including food and two for comics
   - [x] [hard] Draw ware and make counts visible on the furniture.
   - [x] [worker] Render the purchased knife in a decor sheet and place it clear of food.
-  - [ ] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots. Keep the wall repaint, window, lamps and people readable with everything owned; art.test.ts must check content IDs and decor.spec.ts must show the furnished hall after reload and sale, with no floating pieces.
+  - [x] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots.
   - [ ] [worker] Give the dishwasher, fittings and remaining purchases rendered art and visible homes wherever they appear.
   - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
   - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
@@ -126,8 +126,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The decor sheet currently contains the purchased knife; the rest of the purchased decor and equipment remain in the next slices.
-- Knife is on the near front of the cutting-board cabinet, separate from working food. The sheet uses the same foot placement as ware.
+- All eight hall pieces and the knife are in the decor sheet (art/decor.py), trimmed, each on its stored foot; grayboxAtlas.ts draws only the two guest bubbles.
+- Wall pieces carry their height in the model; `decorSpots` says only `x` and `wall`.
 - Never model plates or cups into furniture: every visible piece of ware is counted.
 - The hall repaint uses a half-size mask and TINTED in art/rooms.py. Keep tall pieces clear of walking cells.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

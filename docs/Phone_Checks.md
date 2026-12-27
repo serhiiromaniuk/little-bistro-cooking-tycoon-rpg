@@ -174,3 +174,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T45 motion: check Lev’s steps and the dish in either hand, the seated student and the 2.5× room on both phones. Browser checks only.
 
 - Purchased knife art: real-phone visual check pending; renderer choice remains provisional.
+- T46 hall decor: with everything bought, find the window, both wall lamps, the photos and each floor piece on the small phone. Browser checks only.

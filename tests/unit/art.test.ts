@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
+import { items } from '../../src/content/items';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { WARE_SUPPLY } from '../../src/core/state';
@@ -53,9 +55,17 @@ describe('rendered art', () => {
     }
   });
 
-  it('has rendered art for the purchased knife', () => {
-    expect(artPlace('pro-knife')?.sheet).toBe('decor');
-    expect(Object.keys(sheets.get('decor')!.frames)).toEqual(['pro-knife']);
+  it('has a picture for every bought piece of the hall and for the knife', () => {
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife'];
+    expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
+  });
+
+  it('stands the floor pieces on the floor and hangs the wall pieces above it', () => {
+    for (const [id, { wall }] of Object.entries(decorSpots)) {
+      const { frame: { foot, spriteSourceSize: { y, h } } } = artPlace(id)!;
+      if (wall) expect(y + h, id).toBeLessThan(foot[1]);
+      else expect(y + h, id).toBeGreaterThanOrEqual(foot[1]);
+    }
   });
 
   it('keeps every sheet but the rooms within 2048 px', () => {
