@@ -553,6 +553,12 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 | T24 P0 | T06,T21 | Save hardening, export/import, clear refusal of old saves, stale tab conflict, safe SW updates | Q11–Q14/Q22/Q23; all critical paths restored, no silent resets |
 | T37 P1 | T19,T22 | Comic story screens, the story of the starting money, light explanations of new mechanics (GDD §11 «Comic and explanations») | Q25; a new game opens with the comic and reaches the first morning; every screen can be skipped and read again; a reload shows no seen screen; an explanation appears once, when its mechanic first matters |
 | T38 P1 | T35 | Everything in the repo in English except texts the player sees | `npm run check`; Cyrillic only in game texts, their test assertions and quoted game strings |
+| T39 P0 | T38 | A short developer shift `?shift=1\|2` (Playtest1 (a) 5) | Both lengths, every planned arrival before closing, speed and patience unchanged, ignored in a normal build |
+| T40 P0 | T39 | The rating drives the guests (Playtest1 (a) 2) | Table in (a) 2; `npm run check` and full `npm run test:sim` with no looser limit |
+| T41 P0 | T39 | Clear cooking: order of work and kitchen objects (Playtest1 (a) 6, 7) | Station preview equals the action; a first cup to payment with hints off; no «стійка» in player texts |
+| T42 P1 | T41 | A day that shows its results (Playtest1 (a) 4) | Every leave reason shown; the other hero's urgent signal on the portrait; HUD fits 667×320 |
+| T43 P1 | T41 | Sections open as learned and can be viewed by day (Playtest1 (a) 1, 3) | Section conditions, recipe card, read-only «Бістро» with no tick passing |
+| T44 P2 | T41,T43 | Prototype behind `?shelf=1`: set one dish aside (Playtest1 (a) 6) | Work during heating; nothing changes with the flag off and the place empty |
 | T28 P1 | T10,T12,T22 | Art/audio pass, Liquid Glass-inspired controls, safe-area and accessibility polish, settings | Q20/Q21/Q24/Q28; original assets; input & visual hierarchy; no expensive effects |
 
 ### R4 / management

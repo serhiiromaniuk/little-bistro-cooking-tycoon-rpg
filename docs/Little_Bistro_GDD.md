@@ -100,7 +100,7 @@ The length of morning and closing is not part of the working 12/20/30 min.
 - **New day.** The game calendar moves to the next day atomically after «Перейти до ранку» is pressed: the previous day's closing is already recorded; building, stock age and news update once.
 - **Midnight.** Passing 00:00 does not advance the day by itself.
 - **Return.** On returning from a pause the player presses «Продовжити» (Continue).
-- **Strategy screens.** The clock is stopped on strategy screens.
+- **Strategy screens.** The clock is stopped on strategy screens. The clock also stops while «Бістро» is open by day; the player returns to the same moment (Playtest1 (a) 3).
 
 The schedule grows through stamina and shift rotation of the staff.
 
@@ -122,7 +122,7 @@ Renovation (GD-10): e.g. +4 tables for 3500 ₴, 5 working days, −25% of the a
 
 **LOCK:** isometric / pseudo-3D, fixed slots with moving and upgrades. Hybrid camera: kitchen, hall, overview. One hero is active, switched by portrait. The inactive one performs the current task passively. No joystick, free walking, complex physics or 3D camera is needed.
 
-Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter, pass) and hall (2 tables, entrance, till, ware return spot).
+Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter «Стільниця», pass) and hall (2 tables, entrance, till, ware return spot). Each station's sign names its action, and an idle tap explains the place (Playtest1 (a) 7).
 
 - **The pass** is a shared boundary, reachable by both from the matching point.
 - **Ware.** At the start six clean plates and two cups as a configurable resource (TUNE).
@@ -137,10 +137,10 @@ On a switch the camera moves for 180–250 ms (TUNE), then rests on the zone ins
 - **Quick switches.** On a repeated switch the camera does not stack animations; it recomputes the end point.
 - **Tap targets.** All important points have a large enough tap target.
 
-**Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it.
+**Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it. For orders, the station shows what the hero would do there now, taken from the numbered list; the choice is made on arrival, and «Першим» changes it until then. The list orders the kitchen, not serving. The selector stays for cutting ahead.
 
 - **Redirecting.** The hero can be redirected while moving.
-- **One task.** By default one current task; replacing it asks for confirmation only if resources would be lost.
+- **One task.** By default one current task; replacing it asks for confirmation only if resources would be lost. Dropping a half-done step is announced.
 - **Queue.** A queue of 2–3 tasks can be unlocked by a perk; outside the active zone the inactive hero finishes the current task and the already assigned queue but invents no new ones.
 - **Workers** act on their own by rules.
 - **Reservation.** Busy stations are reserved rather than becoming a source of duplication.
@@ -166,7 +166,7 @@ A hybrid of manual and passive actions.
 For active operations progress is normalized 0..1; passive finishes the remainder at its own speed.
 
 - **Return to manual.** Returning to manual uses the part already done; a failed swipe takes no resources.
-- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism).
+- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism). Open question: one place to set a dish aside at the counter, decided only after a prototype (Playtest1 (a) 6).
 - **Serving.** Cooked food does not teleport to the guest: it needs the pass, ware and serving.
 - **Dish chain**: reserved ingredients → preparation → processing → ready → plate/pass → serving → payment.
 - **Mistakes.** Spoiled dishes can be written off and the order repeated; the cost and reason appear in the report.
@@ -177,7 +177,7 @@ For active operations progress is normalized 0..1; passive finishes the remainde
 - **Recipe contents.** A recipe is a sequence of operations, quantities, allowed substitutes, tags, cost, base price and quality.
 - **Simplification.** No full physico-chemical food simulation is needed.
 - **Ingredients.** Unlocking a recipe does not buy its ingredients automatically.
-- **Menu.** Recipes are added to the active menu at night; by day an entry can be excluded temporarily through the stop list.
+- **Menu.** Recipes are added to the active menu at night; by day an entry can be excluded temporarily through the stop list. A new recipe is announced once, the night before; one button adds it and fills the basket for 4 portions (TUNE).
 
 Starting data for 0.1 (TUNE; all portions are abstract):
 
@@ -259,7 +259,7 @@ A deterministic flow with random variations.
 | Freelancer (later) | «Є місце біля розетки?» (Is there a seat by a socket?) | Drinks, comfort | Holds a table longer |
 | Regular (later) | «Мені як завжди» (The usual for me) | Individual memory | Loyalty depends on history |
 
-Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed.
+Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed. The line has 5 places (TUNE). A guest who finds them full leaves without a review and counts as lost.
 
 - **Table.** A table has its own state: clean / reserved / occupied / dirty.
 - **Ware.** A guest who returns their ware frees a clean table; the ware goes to the sink and does not become clean automatically.
@@ -297,7 +297,7 @@ From Day 8 (T34, TUNE) the shares are: student 27%, grandmother 22%, office gues
 - **Tutorial.** On Day 1 patience ×1.5.
 - **Honest warning (D04)** restores 20% of the starting patience, once per guest.
 
-**Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1.
+**Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1. The guest book section does not exist on any screen until D01 is learned.
 
 - **Facts.** Records facts from real events; split into "noticed once" and "typical behavior" (after 3 confirmations, TUNE).
 - **XP.** A new entry gives XP once per fact; the move to "typical behavior" gives none.
@@ -324,16 +324,16 @@ Restaurant reputation: 0..100 internally, 1..5 stars on the HUD.
 - **A review** is computed only from the relevant factors: a customer who left before the food does not rate the taste.
 - **Explanation.** A review comes with a short explanation of the dominant factors, with no invented reasons.
 - **Honest refusal.** A guest who turned back at the door after an honest board is not a negative review (but is lost demand).
-- **Effect.** New reputation changes gradually. Positive reviews and loyalty affect future flow, tips and expectations; they do not create new guests in the middle of an already computed wave.
+- **Effect.** New reputation changes gradually. Positive reviews and loyalty affect future flow, tips and expectations; they do not create new guests in the middle of an already computed wave. The evening says how the rating changes tomorrow's flow "with today's plans", apart from news and staff; the numbers stay with D08.
 
-**BASELINE/TUNE:** the internal rating starts at 65; after a day with reviews `R_new = clamp(0.85*R_old + 0.15*mean(reviewScores), 0, 100)`, where each `reviewScore` is 0..100.
+**BASELINE/TUNE:** the internal rating starts at 65; after a day with reviews `R_new = clamp(0.75*R_old + 0.25*mean(reviewScores), 0, 100)`, where each `reviewScore` is 0..100.
 
 - **Without reviews** the rating is unchanged.
 - **Stars** `1+4*R/100`, rounded to 0.1 for the HUD.
 - **Weights** are individual and normalized over the factors present.
 - **Reliability.** The reliability rating may receive one separate review for an early close (not −5% for every tap).
-- **Flow** (TUNE): `guests per game hour = 2.0 * (0.5 + R/130) * (1 + 0.06*(dishes on menu − 3)) * wave`. The menu multiplier stays within 0.8..1.3. The wave is 1.5 at 12:00–14:00 and 18:00–20:00, otherwise 0.75. After «Більша зала» (Larger Hall) is completed the flow is multiplied by 1.5, Sofiia on shift multiplies it by a further 1.2, Olia by 1.15; the ceiling applies after the multipliers (TUNE). The ceiling is 1.8 guests per table per hour. Day 1 has 8 scripted guests; Day 2 with R=65 and three dishes has 12.
-- **Demand** by interval depends on the previous day's reputation, opening hours, menu, capacity, weather, news and marketing; a soft ceiling on flow.
+- **Flow** (TUNE): `guests per game hour = 2.0 * P(R) * (1 + 0.06*(dishes on menu − 3)) * wave`. The menu multiplier stays within 0.8..1.3. The wave is 1.5 at 12:00–14:00 and 18:00–20:00, otherwise 0.75. `P(R)` is linear between 0→0.3, 50→0.7, 65→1.0, 80→1.25, 100→1.5 (TUNE). After «Більша зала» (Larger Hall) the flow is multiplied by 1.5, Sofiia on shift by 1.2, Olia by 1.15; of this combined product only `1 + gate*(product−1)` applies, `gate = clamp((R−40)/25, 0, 1)` (TUNE). No ceiling by tables: the line and patience are the limit. Day 1 has 8 scripted guests; Day 2 with R=65 and three dishes has 12.
+- **Demand** by interval depends on the previous day's reputation, opening hours, menu, capacity, weather, news and marketing; no ceiling by tables.
 - **Control.** High reputation must not automatically make the game unbeatable: the player limits seating, schedule and menu.
 
 **Review weights by archetype** (%, TUNE):
@@ -569,13 +569,13 @@ This is the order of introduction, not forcibly scripted defeats.
 | Layer | What it shows |
 |---|---|
 | L0 — permanent | Top: day/time, cash/rating, pause; bottom: portraits of the two heroes with 1 status and an overview button |
-| L1 — world | Ware, a guest's hand, food, steam, short progress, no more than two bubbles |
+| L1 — world | Ware, a guest's hand, food, steam, short progress, every guest at a table or the till shows one sign of need; speech at most two bubbles |
 | L2 — context | The available action, order contents, a reason, the minigame; at most one context panel |
 | L3 — strategy | Separate screens for menu, stock, shop, characters/tree, guest book, staff, reports, building, settings |
 
 Do not turn strategy screens into an active HUD.
 
-- **During a shift** a quick order/stop-list panel is available; the full report and shop open only at night.
+- **During a shift** a quick order/stop-list panel is available; «Бістро» opens the available sections by day, read-only, with the game paused (Playtest1 (a) 3).
 - **Signal from the other zone.** The most important signal of the other zone is aggregated on the portrait: normal/attention/urgent, color + icon + short text.
 - **Signal priority.** At most one critical signal at a time, without losing the other reasons in the context view.
 - **Accessibility.** Color is not the only carrier of information.
@@ -583,6 +583,9 @@ Do not turn strategy screens into an active HUD.
 - **Modes.** Two modes of animation/transparency.
 - **Glass** is only for controls and navigation: translucent fills, outlines, gradient; no constant refraction or blur of the Canvas.
 - **The minigame** is compact and allows a tap alternative; a gesture interrupted by a system screen keeps the completed part.
+
+- **Sections.** A section appears when it becomes usable and is marked «Нове» until first opened (Playtest1 (a) 1).
+- **Orders.** Tickets are numbered in cooking order. The pan shows its dish.
 
 A strategy screen is ordinary readable DOM panels with scroll and filters; the large tree uses pan/zoom, nodes and a detail panel.
 

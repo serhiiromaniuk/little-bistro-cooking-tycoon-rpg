@@ -57,17 +57,29 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 ## Repo in English
 
-- [ ] T38 Everything in the repo in English except texts the player sees (TR §9)
-  - [x] [worker] (free) Translate docs/Little_Bistro_GDD.md into plain English.
-  - [x] [worker] (free) Translate TR §§1–3.1 into plain English, including headings and anchors.
-  - [x] [worker] (free) Translate TR §§3.2–4 into plain English, including headings and references.
-  - [x] [worker] (free) Translate TR §§5–8 into plain English, including headings, anchors and references in other files.
-  - [x] [worker] (free) Translate TR §§9–12 and the remaining table of contents into plain English, including headings and references.
-  - [x] [worker] (free) Translate docs/Built_Contracts.md.
-  - [x] [worker] (free) Translate docs/Little_Bistro_Roadmap.md.
-  - [x] [worker] (free) Translate docs/Device_Testing.md.
-  - [x] [worker] (free) Translate README.md and docs/Phone_Checks.md.
-  - [x] [worker] Sweep the rest: comments, test names, loop/ files, package and config text, and references to translated headings.
+- [x] T38 Everything in the repo in English except texts the player sees (TR §9)
+
+## Playtest 1
+
+Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a) N.
+
+- [ ] T39 A short day for testing
+  - [ ] [worker] Add the developer shift `?shift=1|2` exactly as in `docs/Playtest1.md` (a) 5: saved with the day, applied at a new game or the next morning, no cut by works, every arrival before closing after the spread. The gate covers the dev server and the test build. New schema. Files: src/core/shift.ts, guests.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, App.tsx, src/ui/HarnessStart.tsx. Done when: unit tests cover both lengths, the first tea, the guest due at tick 1200, days with the spread and with named visitors, a reload during building works, a changed option, and unchanged speed and patience; one browser test reaches the evening with `?shift=1` in the test build, and one shows that the normal build ignores it.
+- [ ] T40 The rating drives the guests (GDD §§6, 7, 10)
+  - [ ] [worker] Replace the demand rule: P(R), the gate, no table caps, step 25%, five places in line and none from the hall. Arrivals and D08 keep one rule. Reword every card that promises guests. New schema for the queue cells. Repair the loan, terrace, weather and staff runs, tuning only TUNE numbers, J05's included. Files: src/core/demand.ts, forecast.ts, reviews.ts, guests.ts, src/content/layout.ts, projects.ts, story.ts, src/ui/StaffTab.tsx, BuildTab.tsx. Done when: identical saves differing only in R give the table in (a) 2; `npm run check` and the full `npm run test:sim` pass on all three seeds and both speeds with no looser limit. Record losses by reason, paid guests, waiting without a free table and both heroes' idle share.
+  - [ ] [worker] Balance turn, only if the gate above still fails; otherwise delete this line.
+- [ ] T41 Clear cooking (GDD §§4, 5, 12)
+  - [ ] [worker] Show the order of work: numbered tickets with «Першим», patience and who is on it; the preview at each station, with its order number, and the next dish at the pass with the tables it suits, all as defined in (a) 6; the dish in the pan with time left; Lev's step in words; a message when a half-done step is dropped. One core function returns the candidate and its order from the existing matching and station rules, never a second rule. Files: src/core/orders.ts, recipes.ts, src/app/session.ts, src/scene/BistroScene.ts, src/ui/OrderTickets.tsx, Hud.tsx. Done when: unit tests show that the preview equals the action at the moment the core decides it, for three orders, a first order that cannot start there, two orders of one dish with one already being made, full hands, and «Першим» pressed while Lev walks; a browser test makes the third order first and sees the station change, then follows a dish from the pass to either matching table with hints off. The first-time text is «Черга — для кухні. Міра спершу бере найдавніше з того, що ще чекають гості»; when nobody wants anything on the pass, the preview shows the oldest dish with no table.
+  - [ ] [worker] Explain the kitchen: names, second lines and idle texts from (a) 7; one name for the counter in hints, tickets, menu, lab, skills and refusals. In the room: the wanted dish, the coin, the payment after it is saved, and marks on stations with work for the active hero, also with hints off. Files: src/content/layout.ts, story.ts, skills.ts, src/scene/grayboxAtlas.ts, BistroScene.ts, src/app/session.ts, src/ui/. Done when: no player text says «стійка»; a browser test plays the first cup to payment with hints off; signs are readable at 667×320 and 844×390 in the zone views and nothing covers a patience bar.
+- [ ] T42 A day that shows its results (GDD §§7, 12)
+  - [ ] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one. The evening says how the rating changes tomorrow's flow with today's plans, apart from news and staff. Files: src/app/session.ts, src/scene/BistroScene.ts, src/ui/DayReport.tsx. Done when: unit tests cover every leave reason and the sentence; one browser test sees a guest turned away.
+  - [ ] [worker] Put the other hero's most urgent signal on the portrait with word, shape and colour; the others stay one tap away. Add the shift line. Files: src/ui/Hud.tsx, notices.ts. Done when: a browser test sees a burning dish on Lev's portrait from the hall, still reaches a second notice, and the HUD fits 667×320.
+- [ ] T43 Sections open as they are learned and can be viewed by day (GDD §12)
+  - [ ] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec. Turn «Навички» into «Герої» with level, experience, points and learned skills above the map. New schema. Files: src/core/story.ts, state.ts, src/platform/snapshot.ts, src/ui/NightScreen.tsx, SkillTab.tsx, StaffTab.tsx. Done when: unit tests cover each condition, money spent before the night and a respec of D01; a browser test learns D01 and finds «Книга» new.
+  - [ ] [worker] Announce new recipes as in (a) 1. New schema for the announced dishes and those accepted tonight. Files: src/ui/NightScreen.tsx, MenuTab.tsx, StockTab.tsx, src/app/session.ts. Done when: unit tests cover salad and tomato pasta in both orders (8 tomatoes, 8 oil), stock and a delivery subtracted once, a reload between the cards, a failed save and its retry without a double fill, too little money, and a lab dish; a reload after the last card and before the purchase keeps the basket needs; a browser test takes the salad from the card to the next morning's menu.
+  - [ ] [worker] Add «Бістро» by day as in (a) 3. Files: src/ui/NightScreen.tsx and its tabs, src/app/App.tsx, session.ts, src/core/pause.ts, src/ui/Hud.tsx. Done when: unit tests show that no tick passes, that after cooking, serving and a payment the stock, mastery, experience, guest book and saved till are today's, and that closing after focus was lost and returned still waits for the player; a browser test visits every section, finds no changing button, and survives rotation and a failed save.
+- [ ] T44 Prototype: set one dish aside
+  - [ ] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked. New schema. Files: src/core/recipes.ts, orders.ts, ledger.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, src/scene/BistroScene.ts, src/ui/Hud.tsx. Done when: unit tests show Lev cutting and plating a salad while the soup heats with the pasta set aside, a reload with and without the flag, a refused order, and one write-off at closing; with the flag off and the place empty nothing changes. Then stop: the owner plays with and without it.
 
 ## Owner decisions
 
@@ -91,9 +103,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Later
 
+- Lunch guest pairs and Mira seating guests by hand: after the owner's next playtest (`docs/Playtest1.md` (a) 4).
 - Sound effects and music (T09 audio hooks, T12 cues, T28 audio and Q21, the record player's music): postponed by the owner.
 
 ## Handoff
 
-- T38 slices are complete; the parent ticket awaits planner review.
-- Phone checks, Q25/Q29 playtests and hosting choice await the owner; WebGL remains provisional.
+- Owner playtest 1 planned and approved (27.12.2026): T39–T44. Open questions in `docs/Playtest1.md` (d) use the defaults.
+- Lunch pairs and Mira seating guests are under "Later".
+- Phone checks, Q25/Q29 playtests and hosting choice await the owner.
