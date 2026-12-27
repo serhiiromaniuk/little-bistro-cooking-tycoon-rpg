@@ -35,6 +35,7 @@ import { DevPanel } from '../ui/DevPanel';
 import { downloadJson } from '../ui/exportJson';
 import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
+import titlePicture from '../ui/art/title.webp';
 import { DataNote, OfflineNote, StartButtons, type Copies, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
 import { devShiftOption, harnessSeed, shelfOption } from './harness';
@@ -305,13 +306,16 @@ export function App() {
   return (
     <main className="title-screen">
       <div className="title-card">
-        <p className="eyebrow">Лев і Міра</p>
-        <h1>{bistro}</h1>
-        <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />
-        <DataNote />
-        <OfflineNote />
-        {/* Not while the game just left is still being written, or is held for a retry. */}
-        {status !== 'loading' && status !== 'unsaved' && <UpdateNote />}
+        <img className="title-picture" src={titlePicture} width="1150" height="998" alt="Лев і Міра біля свого бістро" />
+        <div className="title-words">
+          <p className="eyebrow">Лев і Міра</p>
+          <h1>{bistro}</h1>
+          <StartButtons slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />
+          <DataNote />
+          <OfflineNote />
+          {/* Not while the game just left is still being written, or is held for a retry. */}
+          {status !== 'loading' && status !== 'unsaved' && <UpdateNote />}
+        </div>
       </div>
     </main>
   );

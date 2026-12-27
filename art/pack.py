@@ -1,4 +1,5 @@
-"""Pack the last successful Blender run. Use --check to exercise packing and measure the sheets."""
+"""Pack the last successful Blender run, or with --title the pictures of art/title.py.
+Use --check to exercise packing and measure the sheets."""
 import argparse
 import json
 import math
@@ -10,6 +11,12 @@ from PIL import Image, ImageDraw, ImageFilter
 from game import OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
+# The title and the icons are pictures of the page, so the game's scene never loads them.
+TITLE = OUT.parents[1] / 'src' / 'ui' / 'art' / 'title.webp'
+PUBLIC = OUT.parents[1] / 'public'
+# file: render, side, rounded corners. Launchers and iOS cut the other two themselves.
+ICONS = {'icon-192.png': ('icon', 192, True), 'icon-512.png': ('icon', 512, True),
+         'icon-maskable-512.png': ('icon-maskable', 512, False), 'apple-touch-icon.png': ('icon', 180, False)}
 SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2
@@ -149,6 +156,29 @@ def pack(source, dest):
     print(f'Packed {len(run)} sheets: {", ".join(run)}')
 
 
+def pack_title():
+    pictures = {}
+    for name in ('title', *{render for render, _, _ in ICONS.values()}):
+        with Image.open(OUT / f'{name}.png') as image:
+            pictures[name] = image.convert('RGBA')
+        if name != 'title' and pictures[name].getchannel('A').getextrema() != (255, 255):
+            raise ValueError(f'The icon must fill its square: {name}')
+    title = pictures['title']
+    box = title.getbbox()
+    if not box or not box[0] or not box[1] or box[2] == title.width or box[3] == title.height:
+        raise ValueError('Blank or clipped picture: title')
+    TITLE.parent.mkdir(exist_ok=True)
+    title.crop(box).save(TITLE, quality=85, method=6)
+    for file, (name, side, rounded) in ICONS.items():
+        icon = pictures[name].convert('RGB').resize((side, side), Image.Resampling.LANCZOS)
+        if rounded:
+            corners = Image.new('L', (side * 4, side * 4))
+            ImageDraw.Draw(corners).rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), side * 0.8, fill=255)
+            icon.putalpha(corners.resize((side, side), Image.Resampling.LANCZOS))
+        icon.save(PUBLIC / file, optimize=True)
+    print(f'Packed the title ({TITLE.stat().st_size / 1e3:.0f} KB) and {len(ICONS)} icons')
+
+
 def check_packing():
     with TemporaryDirectory() as tmp:
         source, dest = Path(tmp) / 'out', Path(tmp) / 'sheets'
@@ -204,7 +234,10 @@ def check_packing():
 
 
 def check_sheets():
-    art = textures = room = masks = 0
+    art, textures, room, masks = TITLE.stat().st_size, 0, 0, 0
+    for file, (_, side, _) in ICONS.items():
+        with Image.open(PUBLIC / file) as icon:
+            assert icon.format == 'PNG' and icon.size == (side, side), file
     for sheet, names in SHEETS.items():
         webp, metadata = DEST / f'{sheet}.webp', DEST / f'{sheet}.json'
         art += webp.stat().st_size + metadata.stat().st_size
@@ -247,11 +280,14 @@ def check_sheets():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--title', action='store_true')
     args = parser.parse_args()
     try:
         if args.check:
             check_packing()
             check_sheets()
+        elif args.title:
+            pack_title()
         else:
             pack(OUT, DEST)
     except (ValueError, OSError) as exc:

@@ -94,7 +94,7 @@ npx playwright install chromium webkit    # browsers for E2E, once per machine
 
 ## Offline
 
-`npm run build` writes `dist/sw.js` with a list of all built files and a version derived from their content ([scripts/sw-plugin.ts](scripts/sw-plugin.ts)). The normal build registers it from the start screen and shows «Офлайн готово» (Offline ready) when the whole list is cached; after that the game opens without a network. It needs HTTPS or `localhost`: there is no offline mode in `npm run dev` or over HTTP on a local network. The manifest and icons are in `public/` (the source of the artwork is `public/icon.svg`).
+`npm run build` writes `dist/sw.js` with a list of all built files and a version derived from their content ([scripts/sw-plugin.ts](scripts/sw-plugin.ts)). The normal build registers it from the start screen and shows «Офлайн готово» (Offline ready) when the whole list is cached; after that the game opens without a network. It needs HTTPS or `localhost`: there is no offline mode in `npm run dev` or over HTTP on a local network. The manifest and icons are in `public/` (their source, and the title picture's, is `art/title.py`).
 
 ## Documents
 

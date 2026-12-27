@@ -264,7 +264,11 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     if apron:
         front = (math.radians(-68), math.radians(68))
         hem = 0.27 if pose else 0.2
-        lathe([(hem, 0.178 * w, 0.17 * w), (0.46, 0.162 * w, 0.132 * w), (0.56, 0.168 * w, 0.138 * w)], apron,
+        # Over a skirt the hem follows it, or the folds come through.
+        low = 0.248 * w, 0.215 * w
+        middle = 0.18 * w, 0.146 * w
+        lathe([(hem, *(low if skirt else (0.178 * w, 0.17 * w))), (0.46, *(middle if skirt else (0.17 * w, 0.138 * w))),
+               (0.56, 0.17 * w, 0.14 * w)], apron,
               arc=front, thickness=0.012, folds=0.025)
         lathe([(0.55, 0.168 * w, 0.14 * w), (0.73, 0.19 * w, 0.134 * w)], apron,
               arc=(math.radians(-36), math.radians(36)), thickness=0.012)
@@ -272,7 +276,8 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         bpy.context.object.scale = (1, 0.83, 1)
         for side in (-1, 1):
             tube([(side * 0.09 * w, -0.128 * w, 0.72), (side * 0.085, -0.09, 0.8), (side * 0.04, 0, 0.83)], [0.012] * 3, apron)
-        lathe([(0.34, 0.182 * w, 0.164 * w), (0.43, 0.175 * w, 0.148 * w)], apron,
+        pocket = ((0.225, 0.192), (0.196, 0.164)) if skirt else ((0.182, 0.164), (0.18, 0.152))
+        lathe([(z, x * w, y * w) for z, (x, y) in zip((0.34, 0.43), pocket)], apron,
               arc=(math.radians(-30), math.radians(30)), thickness=0.022)
     if scarf:
         ring((0, -0.005, 0.805), 0.075, 0.028, scarf, roughness=0.9, metallic=0)

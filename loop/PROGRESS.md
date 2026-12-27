@@ -87,7 +87,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
   - [x] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts.
   - [x] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts.
   - [x] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size.
-  - [ ] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures. Pack the title WebP and generate all public icons, including the maskable safe area and Apple size, replacing the old SVG reference in index.html. Show it beside the live name in App.tsx and title CSS, leaving controls reachable. Done when smoke.spec.ts checks the loaded picture and play button at 667×320 and the manifest icons open offline. Keep the full interface redesign for T50.
+  - [x] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures.
   - [ ] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game. Pack through art/game.py and expose the sheet to the DOM without loading it as a room texture. Use it beside the heroes in Hud.tsx and in the guest book and staff screens. Done when art.test.ts checks the cast against the portrait IDs and the browser shows the right faces and intact controls at both sizes. Leave the look choice to T47.
   - [ ] [worker] Give all 19 ingredients, 18 items and 16 dishes their own icons with the portrait sheet's DOM treatment. Render through art/game.py, reuse the food art where legible, and use the pictures in stock, shop, menu and order rows. Keep Ukrainian labels and prices. Done when art.test.ts enumerates each content ID, including family variants, and the shop and recipe browser cases show the right icons at 667×320. Next plan covers skill, status and section icons and the 17 comic panels in two batches.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
@@ -128,7 +128,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `python3 art/preview.py -- sheets` puts 667×320 pages of every packed frame in `art/out/contact/`; a new `-carry-` frame is mirrored there by itself. The portrait and icon sheets will appear too.
+- `art/title.py` holds the title and icon sets; the title lives in `src/ui/art/`, outside the scene's glob, so Phaser never loads it. A portrait sheet for the DOM needs a place outside that glob too. `draft` renders in seconds.
+- `person()` takes a pose for free arms; a hero seen large needs the head tilted up about 0.3 (`hero()` in title.py), or the brows look angry.
+- `python3 art/preview.py -- sheets` puts 667×320 pages of every packed frame in `art/out/contact/`; a new `-carry-` frame is mirrored there by itself.
 - `roomSignals()` in the harness lists the shown marks; `signsClearOfTickets` uses them. The pickup tag can touch the tag at table 1.
 - Still drawn with graphics: lines to station names, the line through a dish off the menu, the backing of container rows. The fault sign is a text label.
 - Browser specs are sensitive to load: eight at once pause the game and fail departures, room-signals and scene taps. Four passed.

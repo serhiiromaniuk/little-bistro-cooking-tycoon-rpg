@@ -200,7 +200,7 @@ p.prep-count { justify-content: center; }
 /* A low phone screen keeps the title's buttons and notes in sight. */
 @media (max-height: 430px) {
   .title-screen { padding: .75rem; }
-  .title-card h1 { margin-bottom: .75rem; font-size: 2.5rem; }
+  .title-card h1 { margin-bottom: .75rem; }
   .title-card .eyebrow { margin: 0; }
   .title-card .data-note { margin-top: .5rem; }
   .title-card .offline-note { margin-top: .5rem; }
@@ -376,7 +376,20 @@ p.prep-count { justify-content: center; }
 button { background: linear-gradient(#a16c4d, #79462f); box-shadow: inset 0 1px #ffffff55, 0 2px 0 #402c21; }
 button:hover { background: #6f402e; }
 .title-screen { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
-.title-card { margin: auto; }
+.title-card { margin: auto; width: 100%; max-width: 68rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 1.5rem; }
+/* Whole on a low screen; it stays in sight while long notes beside it scroll. */
+.title-picture { position: sticky; top: 0; align-self: start; justify-self: center; display: block; max-width: 100%; width: auto; height: auto; max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.title-words { min-width: 0; }
+/* Two buttons fit side by side, so a saved game's four stay on a low screen. */
+@media (max-height: 430px) and (orientation: landscape) {
+  .title-card { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 1rem; }
+  .title-words button { min-width: 9.25rem; }
+}
+.title-card h1 { font-size: clamp(2.25rem, 5.5vw, 4.25rem); line-height: 1.05; overflow-wrap: anywhere; }
+@media (orientation: portrait) {
+  .title-card { grid-template-columns: minmax(0, 1fr); }
+  .title-picture { position: static; max-height: 42dvh; }
+}
 .hud-info, .hud button, .night-tabs button { border: 1px solid #f4ddb680; }
 .game-screen[data-opaque="true"] :is(.hud button, .night-tabs button) { background: #79462f; }
 
