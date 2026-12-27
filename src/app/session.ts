@@ -29,6 +29,7 @@ import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type Bask
 import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
 import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
+import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
@@ -152,7 +153,18 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let phasePending = false;
   let nightPending = false;
   let clearBasketOnCommit = false;
+  /** An accepted recipe fills the basket, but only once its menu is saved. */
+  let fillOnCommit = false;
   let basket: BasketLine[] = [];
+  const addToBasket = (id: IngredientId, delta: number) => {
+    const count = Math.max(0, Math.min(MAX_LINE_COUNT, (basket.find(line => line.ingredientId === id)?.count ?? 0) + delta));
+    basket = [...basket.filter(line => line.ingredientId !== id), ...(count ? [{ ingredientId: id, count }] : [])];
+  };
+  const fillBasket = () => {
+    for (const { ingredientId, count } of recipeNeeds(state, basket)) addToBasket(ingredientId, count);
+  };
+  // The basket is lost with the page, but what was accepted tonight is saved.
+  if (state.phase === 'night' && state.newRecipes.unbought) fillBasket();
   /** Whom the basket is ordered from. */
   let supplierId: SupplierId = 'market';
   let priorPhase = state.phase;
@@ -530,6 +542,17 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     for (const listener of listeners) listener();
     void checkpoints.commit().then(ok => { if (ok && !left) revealPhase(); });
   };
+  /** What the night's command did is saved, so it may be shown. */
+  const revealNight = () => {
+    committedState = structuredClone(state);
+    if (clearBasketOnCommit) basket = [];
+    if (fillOnCommit) fillBasket();
+    clearBasketOnCommit = fillOnCommit = false;
+    nightPending = false;
+    // No guest pays at night, so money from the shop or a loan is shown without a payment message.
+    shownCash = state.cashMinor;
+    for (const listener of listeners) listener();
+  };
   /** Tells subscribers if anything they show has changed. */
   const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); publishClock(); };
   const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
@@ -652,21 +675,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (state.phase !== oldPhase) { priorPhase = state.phase; commitPhase(); }
       else {
         if (result.events.some(event => savesNow(event) || event.type === 'ORDER_PRIORITIZED')) checkpoints?.save();
-        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ALLOCATE_SKILL' || command.type === 'RESPEC_SKILL' || command.type === 'TRY_VARIANT' || command.type === 'NAME_VARIANT' || command.type === 'SET_FAMILY_DISH'
+        if (command.type === 'BUY_STOCK' || command.type === 'BUY_ITEM' || command.type === 'SELL_ITEM' || command.type === 'TAKE_LOAN' || command.type === 'TAKE_SUPPLIES' || command.type === 'SET_MENU' || command.type === 'SET_PRICE' || command.type === 'ACCEPT_RECIPE' || command.type === 'DECLINE_RECIPE' || command.type === 'ALLOCATE_SKILL' || command.type === 'RESPEC_SKILL' || command.type === 'TRY_VARIANT' || command.type === 'NAME_VARIANT' || command.type === 'SET_FAMILY_DISH'
           || command.type === 'HIRE_WORKER' || command.type === 'DISMISS_WORKER' || command.type === 'SET_SHIFT' || command.type === 'SET_WORKER_JOBS' || command.type === 'SET_SHIFT_HOURS' || command.type === 'TEACH_DISH' || command.type === 'START_PROJECT' || command.type === 'FIT_STATION' || command.type === 'SET_BISTRO_NAME' || command.type === 'PAINT_HALL') {
           nightPending = true;
           clearBasketOnCommit = command.type === 'BUY_STOCK';
-          const reveal = () => {
-            committedState = structuredClone(state);
-            if (clearBasketOnCommit) basket = [];
-            clearBasketOnCommit = false;
-            nightPending = false;
-            // No guest pays at night, so money from the shop or a loan is shown without a payment message.
-            shownCash = state.cashMinor;
-            for (const listener of listeners) listener();
-          };
-          if (checkpoints) void checkpoints.commit().then(ok => { if (ok && !left) reveal(); });
-          else reveal();
+          fillOnCommit = command.type === 'ACCEPT_RECIPE';
+          if (checkpoints) void checkpoints.commit().then(ok => { if (ok && !left) revealNight(); });
+          else revealNight();
           notify = true;
         } else {
           // A hero already at the desk is paid by the tap itself.
@@ -868,8 +883,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     buyStock: (lines: BasketLine[], from: SupplierId = 'market') => send({ type: 'BUY_STOCK', supplierId: from, lines }),
     changeBasket(id: IngredientId, delta: number) {
       if (nightPending || isPaused(pause) || state.phase !== 'night' || !ingredients.some(i => i.id === id)) return;
-      const count = Math.max(0, Math.min(MAX_LINE_COUNT, (basket.find(line => line.ingredientId === id)?.count ?? 0) + delta));
-      basket = [...basket.filter(line => line.ingredientId !== id), ...(count ? [{ ingredientId: id, count }] : [])];
+      addToBasket(id, delta);
       for (const listener of listeners) listener();
     },
     chooseSupplier(id: SupplierId) {
@@ -903,6 +917,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     setPrice: (dishId: string, priceMinor: number) => send({ type: 'SET_PRICE', dishId, priceMinor }),
     setMenu: (dishIds: string[]) => send({ type: 'SET_MENU', dishIds }),
+    acceptRecipe: (dishId: string) => send({ type: 'ACCEPT_RECIPE', dishId }),
+    declineRecipe: (dishId: string) => send({ type: 'DECLINE_RECIPE', dishId }),
     learnSkill: (skillId: string) => send({ type: 'ALLOCATE_SKILL', skillId }),
     refundSkill: (skillId: string) => send({ type: 'RESPEC_SKILL', skillId }),
     tryVariant: (variantId: string, sequence: number) => send({ type: 'TRY_VARIANT', variantId, sequence }),
@@ -917,7 +933,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
-      growth: committedState.growth, reachedBuildMoney: committedState.reachedBuildMoney, opened: state.story.opened,
+      growth: committedState.growth, reachedBuildMoney: committedState.reachedBuildMoney, opened: state.story.opened, newRecipes: { ...committedState.newRecipes, seen: state.newRecipes.seen },
       staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep, familyDish: committedState.familyDish, lab: committedState.lab, patchTicks: committedState.patchTicks,
     }),
     strategy,
@@ -949,14 +965,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       await options.writer?.retry();
       // Whatever was paid or spent before the freeze is committed now.
       if (phasePending) revealPhase();
-      else if (nightPending) {
-        committedState = structuredClone(state);
-        if (clearBasketOnCommit) basket = [];
-        clearBasketOnCommit = false;
-        nightPending = false;
-        shownCash = state.cashMinor;
-        for (const listener of listeners) listener();
-      } else showCash(state.cashMinor);
+      else if (nightPending) revealNight();
+      else showCash(state.cashMinor);
       clearPauseReason(pause, 'storage-error');
       publish();
       announce();

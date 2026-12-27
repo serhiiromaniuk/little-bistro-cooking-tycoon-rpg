@@ -56,6 +56,11 @@ export function sellItem(state: GameState, itemId: string): ItemEvent[] | ItemRe
   post(state, 'resale', priceMinor, itemId);
   changeEquipment(state, state.items.filter(id => id !== itemId));
   if (!state.soldItems.includes(itemId)) state.soldItems.push(itemId);
+  // Its recipes have had their card, whether or not it was answered: buying it back brings none.
+  for (const { id, book } of dishes) {
+    if (book !== itemId) continue;
+    for (const list of [state.newRecipes.announced, state.newRecipes.seen]) if (!list.includes(id)) list.push(id);
+  }
   state.menu = state.menu.filter(id => findDish(id)!.book !== itemId);
   if (itemId === 'chalkboard') state.stopList = [];
   state.stopList = state.stopList.filter(id => state.menu.includes(id));

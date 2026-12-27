@@ -79,7 +79,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
 - [ ] T43 Sections open as they are learned and can be viewed by day (GDD §12)
   - [x] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec.
   - [x] [worker] Add a stock control to fill the basket for four portions of each dish on the menu.
-  - [ ] [worker] Announce new recipes as in (a) 1. New schema for the announced dishes and those accepted tonight. Files: src/ui/NightScreen.tsx, MenuTab.tsx, StockTab.tsx, src/app/session.ts. Done when: unit tests cover salad and tomato pasta in both orders (8 tomatoes, 8 oil), stock and a delivery subtracted once, a reload between the cards, a failed save and its retry without a double fill, too little money, and a lab dish; a reload after the last card and before the purchase keeps the basket needs; a browser test takes the salad from the card to the next morning's menu.
+  - [x] [worker] Announce new recipes as in (a) 1.
   - [ ] [worker] Add «Бістро» by day as in (a) 3. Files: src/ui/NightScreen.tsx and its tabs, src/app/App.tsx, session.ts, src/core/pause.ts, src/ui/Hud.tsx. Done when: unit tests show that no tick passes, that after cooking, serving and a payment the stock, mastery, experience, guest book and saved till are today's, and that closing after focus was lost and returned still waits for the player; a browser test visits every section, finds no changing button, and survives rotation and a failed save.
 - [ ] T44 Prototype: set one dish aside
   - [ ] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked. New schema. Files: src/core/recipes.ts, orders.ts, ledger.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, src/scene/BistroScene.ts, src/ui/Hud.tsx. Done when: unit tests show Lev cutting and plating a salad while the soup heats with the pasta set aside, a reload with and without the flag, a refused order, and one write-off at closing; with the flag off and the place empty nothing changes. Then stop: the owner plays with and without it.
@@ -111,7 +111,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Recipe cards and saved accepted dishes still need implementation; `missingForRecipes` in `src/core/stock.ts` computes shared four-portion needs.
-- The stock control fills for the entire current menu; its basket is still session-only and the cards must preserve their own needs across reloads.
-- `sectionsOf` gives tabs for any phase; «Меню» needs a separate saved new-recipe mark.
-- Previous chromium failures in `viewport.spec.ts` and `day.spec.ts` are noted; webkit was not run.
+- Recipe cards are done: `src/core/newRecipes.ts` and the saved `newRecipes` field (schema 79). The mark on «Меню» comes from `sectionsOf`, which now needs `items`, `lab` and `newRecipes.seen`.
+- A test state that jumps to a late day shows a card for every unannounced recipe; set `newRecipes.announced` when the test is about something else.
+- For «Бістро» by day: `recipeCards` is empty outside the night, and `openSection('menu')` clears the mark in any phase.
+- Previous chromium failures in `viewport.spec.ts` and `day.spec.ts` are noted; only `new-recipe.spec.ts` was run this turn (chromium, not webkit).

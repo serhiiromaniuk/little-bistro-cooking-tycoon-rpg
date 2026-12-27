@@ -12,6 +12,7 @@ import type { Arrival, Guest } from './guests.ts';
 import { START_REPUTATION, type Review } from './reviews.ts';
 import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
+import type { NewRecipes } from './newRecipes.ts';
 import { allDishes, dishes, type WareKind } from '../content/dishes.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
 import { inArea, startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
@@ -230,6 +231,8 @@ export interface GameState {
   growth: Growth;
   /** Which lessons are learned, and whether hints are shown. */
   story: Story;
+  /** Which new recipes were announced, seen and accepted. */
+  newRecipes: NewRecipes;
   skills: string[];
   lab: import('./lab.ts').LabState;
   book: Book;
@@ -239,6 +242,9 @@ export interface GameState {
   /** Servings of each dish so far; a dish never served is absent (TR §3.3 «T25 mastery»). */
   mastery: Record<string, number>;
 }
+
+/** The dishes Lev cooks from the first day, which need no announcing. */
+const startRecipes = () => dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id);
 
 export const PASS_PLACES = 3;
 /** How many of each ware the restaurant owns: clean, dirty and in use together. */
@@ -300,13 +306,14 @@ export function createGameState(seed: number, devShift: DevShift | null = null):
     items: [],
     bistro: startBistro(),
     soldItems: [],
-    menu: dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id),
+    menu: startRecipes(),
     prices: Object.fromEntries(allDishes.map(dish => [dish.id, dish.priceMinor])),
     stopList: [],
     reputation: START_REPUTATION,
     reviews: [],
     growth: startGrowth(),
     story: startStory(),
+    newRecipes: { announced: startRecipes(), seen: startRecipes(), accepted: [], unbought: false },
     skills: [],
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),

@@ -72,6 +72,7 @@ describe('new game state', () => {
       reviews: [],
       growth: { 'hero-1': { level: 1, xp: 0, sp: 0, today: 0 }, 'hero-2': { level: 1, xp: 0, sp: 0, today: 0 } },
       story: { learned: [], opened: [], hints: true },
+      newRecipes: { announced: ['tea', 'toast', 'fried-eggs'], seen: ['tea', 'toast', 'fried-eggs'], accepted: [], unbought: false },
       skills: [],
       lab: { sequence: 0, latest: null, book: [] },
       book: { visits: {}, facts: {}, orders: [], totals: {} },

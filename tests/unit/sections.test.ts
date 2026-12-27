@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createSession } from '../../src/app/session';
 import { dispatch, type Command } from '../../src/core/commands';
+import { knownDishes } from '../../src/core/items';
 import { BUILD_MARK_MINOR, post } from '../../src/core/ledger';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -18,6 +19,8 @@ function night(day = 1): GameState {
   const state = createGameState(1);
   Object.assign(state, { day, phase: 'night' });
   state.growth['hero-2'] = { level: 3, xp: 4, sp: 2, today: 0 };
+  // «Меню» has its own mark for new recipes, tested with their cards.
+  state.newRecipes.seen = knownDishes(state).map(({ id }) => id);
   return state;
 }
 const open = (state: GameState) => sectionsOf(state).sections.map(({ id }) => id);
@@ -57,6 +60,7 @@ describe('open sections', () => {
     post(state, 'sale', 1, 'order-2');
     post(state, 'purchase', state.cashMinor, 'all-of-it');
     state.phase = 'night';
+    state.newRecipes.seen.push('salad');
     expect(state.cashMinor).toBe(0);
     expect(fresh(state)).toEqual(['build']);
   });

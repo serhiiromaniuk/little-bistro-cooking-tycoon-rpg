@@ -28,6 +28,7 @@ import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { hasDirtyWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
+import { unseenRecipes } from './newRecipes.ts';
 
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
@@ -48,7 +49,7 @@ export interface Hint {
   operationId: string | null;
 }
 
-export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId } | { type: 'COMIC_SEEN'; id: Strip['id'] } | { type: 'SECTION_OPENED'; section: LaterSection };
+export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId } | { type: 'COMIC_SEEN'; id: Strip['id'] } | { type: 'SECTION_OPENED'; section: LaterSection | 'menu' };
 
 export function startStory(): Story {
   return { learned: [], opened: [], hints: true };
@@ -293,7 +294,7 @@ const sectionRow = ['stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor',
 export type NightTab = (typeof sectionRow)[number];
 /** The sections that are not there from the first night. */
 export type LaterSection = 'staff' | 'build' | 'book' | 'lab';
-type SectionState = Pick<GameState, 'day' | 'phase' | 'skills' | 'reachedBuildMoney'> & { story: Pick<Story, 'opened'> };
+type SectionState = Pick<GameState, 'day' | 'phase' | 'skills' | 'reachedBuildMoney' | 'items' | 'lab'> & { story: Pick<Story, 'opened'>; newRecipes: Pick<GameState['newRecipes'], 'seen'> };
 
 /** When each later section becomes usable (docs/Playtest1.md (a) 1, TUNE). */
 const appears: Record<LaterSection, (state: SectionState) => boolean> = {
@@ -309,13 +310,18 @@ export interface Section { id: NightTab; isNew: boolean }
 /** The open sections, and where a player who wants one of them is: «Герої» once it is hidden. */
 export function sectionsOf(state: SectionState, wanted: NightTab = 'stock'): { sections: Section[]; focus: NightTab } {
   const sections = sectionRow.flatMap((id): Section[] => {
-    if (!isLaterSection(id)) return [{ id, isNew: false }];
+    if (!isLaterSection(id)) return [{ id, isNew: id === 'menu' && unseenRecipes(state).length > 0 }];
     return appears[id](state) ? [{ id, isNew: !state.story.opened.includes(id) }] : [];
   });
   return { sections, focus: sections.some(section => section.id === wanted) ? wanted : 'skills' };
 }
 
 export function openSection(state: GameState, id: string): StoryEvent[] | 'closed-section' {
+  if (id === 'menu') {
+    const unseen = unseenRecipes(state);
+    state.newRecipes.seen.push(...unseen);
+    return unseen.length ? [{ type: 'SECTION_OPENED', section: 'menu' }] : [];
+  }
   if (!isLaterSection(id)) return [];
   if (!appears[id](state)) return 'closed-section';
   if (state.story.opened.includes(id)) return [];

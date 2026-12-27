@@ -24,6 +24,7 @@ import { START_REPUTATION, type Review } from '../core/reviews.ts';
 import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findExplanation, findLesson, findScene } from '../content/story.ts';
 import { isLaterSection, type Story } from '../core/story.ts';
+import type { NewRecipes } from '../core/newRecipes.ts';
 import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest } from '../core/guests.ts';
 import { allDishes, findDish, labDishes, type Dish, type WareKind } from '../content/dishes.ts';
 import { STOVE_SLOTS, type Cell } from '../content/layout.ts';
@@ -44,7 +45,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 78;
+export const SCHEMA_VERSION = 79;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -571,7 +572,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'reachedBuildMoney', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'devShift', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'reachedBuildMoney', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'newRecipes', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'devShift', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -663,6 +664,7 @@ function readState(value: unknown): GameState | null {
     reviews: [],
     growth: startGrowth(),
     story: { learned: [], opened: [], hints: false },
+    newRecipes: createGameState(0).newRecipes,
     skills: [],
     lab: { sequence: 0, latest: null, book: [] },
     book: startBook(),
@@ -715,6 +717,9 @@ function readState(value: unknown): GameState | null {
   if (!Array.isArray(value.menu) || !value.menu.length || value.menu.some(id => typeof id !== 'string' || !knownDishes({ day, phase, items: value.items as string[], lab: state.lab }).some(dish => dish.id === id)) || new Set(value.menu).size !== value.menu.length) return null;
   state.items = [...value.items];
   state.menu = [...value.menu];
+  const newRecipes = readNewRecipes(value.newRecipes);
+  if (!newRecipes) return null;
+  state.newRecipes = newRecipes;
   // J02: a chosen dish stays chosen when the menu drops it.
   const { familyDish } = value;
   if (familyDish !== null && !(typeof familyDish === 'string' && findDish(familyDish) && owned.includes(FAMILY_SKILL))) return null;
@@ -1002,6 +1007,13 @@ function readStory(value: unknown): Story | null {
   if (opened.length !== value.opened.length || new Set(opened).size !== opened.length) return null;
   const learned = Array.from(value.learned, id => typeof id === 'string' ? (findLesson(id) ?? findExplanation(id) ?? findScene(id) ?? findStrip(id))?.id : undefined).filter(id => id !== undefined);
   return learned.length === value.learned.length && new Set(learned).size === learned.length ? { learned, opened, hints: value.hints } : null;
+}
+
+function readNewRecipes(value: unknown): NewRecipes | null {
+  if (!isRecord(value, ['announced', 'seen', 'accepted', 'unbought']) || typeof value.unbought !== 'boolean') return null;
+  const read = (list: unknown): string[] | null => Array.isArray(list) && list.every(id => typeof id === 'string' && findDish(id)) && new Set(list).size === list.length ? [...list] as string[] : null;
+  const announced = read(value.announced), seen = read(value.seen), accepted = read(value.accepted);
+  return announced && seen && accepted && accepted.every(id => announced.includes(id)) ? { announced, seen, accepted, unbought: value.unbought } : null;
 }
 
 function readTally(value: unknown): Tally | null {

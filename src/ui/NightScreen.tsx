@@ -23,9 +23,10 @@ import { BuildTab } from './BuildTab';
 import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
 import { finishedProjects } from '../core/works';
+import { recipeCards } from '../core/newRecipes';
 
 export { money };
-export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
+export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'newRecipes' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
 
 const sectionNames: Record<NightTab, string> = { stock: 'Запаси', shop: 'Магазин', menu: 'Меню', staff: 'Персонал', shift: 'Зміна', build: 'Будівництво', decor: 'Декор', skills: 'Герої', book: 'Книга', lab: 'Лабораторія' };
 
@@ -50,7 +51,8 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   const [chosen, setTab] = useState<NightTab>(openTab);
   // The skill the evening or another tab sent the player to.
   const [wanted, setWanted] = useState<string | null>(openSkill);
-  const { sections, focus: tab } = sectionsOf({ day: data.day, phase: 'night', skills: data.skills, reachedBuildMoney: data.reachedBuildMoney, story: { opened: data.opened } }, chosen);
+  const night = { ...data, phase: 'night' as const };
+  const { sections, focus: tab } = sectionsOf({ ...night, story: { opened: data.opened } }, chosen);
   // A section a respec has hidden is left for good, so it does not take the screen back later.
   if (tab !== chosen) setTab(tab);
   const unseen = sections.some(section => section.id === tab && section.isNew);
@@ -85,6 +87,11 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      {recipeCards(night).map(({ id, name }) => <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
+        <p><strong>Новий рецепт: {name}</strong></p>
+        <button type="button" disabled={data.pending} onClick={event => { if (event.detail > 1) return; session.acceptRecipe(id); setWanted(null); setTab('stock'); }}>Додати в меню й до кошика</button>
+        <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.declineRecipe(id); }}>Не зараз</button>
+      </section>)}
       <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} folded />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>

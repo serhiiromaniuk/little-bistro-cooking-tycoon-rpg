@@ -15,6 +15,7 @@ import { findWorker, type WorkerJob } from '../content/staff.ts';
 import { countWorkDay, openRooms } from './works.ts';
 import type { StaffEvent } from './staff.ts';
 import type { LabEvent } from './lab.ts';
+import { closeRecipeNight } from './newRecipes.ts';
 
 export const CLOSING_TICKS = 600;
 export const HISTORY_DAYS = 30;
@@ -361,6 +362,7 @@ export function goToNight(state: GameState, events: Sink<GrowthEvent>): boolean 
 /** The finished day joins the history and the next morning begins, in one change. */
 export function startNextDay(state: GameState, devShift: GameState['devShift'] = null): boolean {
   if (state.phase !== 'night') return false;
+  closeRecipeNight(state);
   state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
   state.day += 1;
   state.devShift = devShift;

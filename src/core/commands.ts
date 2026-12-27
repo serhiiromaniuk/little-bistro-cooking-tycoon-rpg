@@ -8,6 +8,7 @@ import { patch, repair, type RepairEvent, type RepairRejection } from './repair.
 import { allocateSkill, type SkillEvent, type SkillRejection } from './skills.ts';
 import { respecSkill, type RespecRejection } from './respec.ts';
 import { buyItem, sellItem, setMenu, setPrice, type ItemEvent, type ItemRejection } from './items.ts';
+import { acceptRecipe, declineRecipe, type AnnounceEvent } from './newRecipes.ts';
 import { isTimedPhase, openBistro } from './clock.ts';
 import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan, takeSupplies, type DayEvent, type ShiftEvent, type ShiftRejection, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
@@ -75,6 +76,8 @@ export type Command =
   | { type: 'TAKE_SUPPLIES' }
   | { type: 'SET_MENU'; dishIds: string[] }
   | { type: 'SET_PRICE'; dishId: string; priceMinor: number }
+  /** The answer to a new recipe's card: into the menu, or «Не зараз». */
+  | { type: 'ACCEPT_RECIPE' | 'DECLINE_RECIPE'; dishId: string }
   /** Building works, paid at once at night (T27). */
   | { type: 'START_PROJECT'; projectId: string }
   | { type: 'HIRE_WORKER'; workerId: string }
@@ -124,7 +127,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | DecorEvent | LabEvent | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
-  | HeatEvent | RecipeEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
+  | HeatEvent | RecipeEvent | AnnounceEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
   changed: boolean;
@@ -291,6 +294,12 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const result = setMenu(state, command.dishIds);
       return typeof result === 'string' ? rejected(result) : accepted(result);
     }
+    case 'ACCEPT_RECIPE':
+    case 'DECLINE_RECIPE': {
+      if (isPaused(pause)) return rejected('paused');
+      const result = command.type === 'ACCEPT_RECIPE' ? acceptRecipe(state, command.dishId) : declineRecipe(state, command.dishId);
+      return typeof result === 'string' ? rejected(result) : accepted(result);
+    }
     case 'START_PROJECT': {
       if (isPaused(pause)) return rejected('paused');
       const result = startProject(state, command.projectId);
@@ -322,7 +331,9 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'BUY_STOCK': {
       if (isPaused(pause)) return rejected('paused');
       const events = buyStock(state, command.supplierId, command.lines);
-      return typeof events === 'string' ? rejected(events) : accepted(events);
+      if (typeof events === 'string') return rejected(events);
+      state.newRecipes.unbought = false;
+      return accepted(events);
     }
     case 'CANCEL_WALK': {
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };

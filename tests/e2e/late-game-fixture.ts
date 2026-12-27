@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dishes } from '../../src/content/dishes';
+import { knownDishes } from '../../src/core/items';
 import { guestTypes } from '../../src/content/guests';
 import { suppliers } from '../../src/content/suppliers';
 import { LOAN_MINOR, post } from '../../src/core/ledger';
@@ -39,6 +40,8 @@ export function fullNight(): GameState {
   state.ledger.openingMinor = state.cashMinor;
   state.lab = { sequence: 2, latest: { sequence: 2, variantId: 'pancakes-milk-cream', costMinor: 4200 }, book: [{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }] };
   state.familyDish = 'mushroom-pasta';
+  // By Day 40 every recipe has had its card.
+  state.newRecipes.announced = knownDishes(state).map(({ id }) => id);
   state.assistantPrep = { dishId: 'salad', count: 6 };
   for (const guest of guestTypes) {
     state.book.visits[guest.id] = 120;
