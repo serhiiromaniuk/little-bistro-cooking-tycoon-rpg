@@ -40,6 +40,7 @@ button:disabled { opacity: .6; cursor: default; }
 .back-button { position: absolute; z-index: 3; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 6rem); min-width: 5rem; min-height: 44px; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fffaf0; }
 .hud-top, .hud-bottom { position: absolute; display: flex; gap: .5rem; align-items: center; }
+.hud-top .view-bistro { margin-right: 5.5rem; }
 .hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; }
 .hud-bottom button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
 .hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }

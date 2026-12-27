@@ -11,9 +11,9 @@ import { StoryLines } from './StoryLines';
 import { HintCard } from './HintCard';
 import { EMERGENCY_PORTIONS, type BasketLine } from '../core/stock';
 import { LabTab } from './LabTab';
-import { StockTab } from './StockTab';
+import { DayStockTab, StockTab } from './StockTab';
 import { ShopTab } from './ShopTab';
-import { MenuTab } from './MenuTab';
+import { DayMenuTab, MenuTab } from './MenuTab';
 import { DecorTab } from './DecorTab';
 import { Heroes, SkillTab } from './SkillTab';
 import { BookTab } from './BookTab';
@@ -116,6 +116,34 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'build' && <BuildTab data={data} cash={cash} session={session} />}
       {tab === 'skills' && <><Heroes data={data} /><SkillTab data={data} cash={cash} session={session} hinted={hinted('skills')} open={wanted} /></>}
       {tab === 'shop' && asides}
+    </div>
+  </section>;
+}
+
+/** The same available sections during the day, with navigation but no game-changing controls. */
+export function BistroScreen({ data, cash, session }: { data: BistroData; cash: number; session: Session }) {
+  const [chosen, setTab] = useState<NightTab>('skills');
+  const [wanted, setWanted] = useState<string | null>(null);
+  const { sections, focus: tab } = sectionsOf({ ...data, story: { opened: data.opened } }, chosen);
+  const unseen = sections.some(section => section.id === tab && section.isNew);
+  useEffect(() => { if (unseen) session.openSection(tab); }, [session, tab, unseen]);
+  return <section className="strategy-screen night-screen" aria-labelledby="bistro-title">
+    <div className="strategy-content night-content night-head">
+      <div className="night-title"><div><h2 id="bistro-title">Бістро · День {data.day} · перегляд</h2><p>Змінити можна вночі · Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`}</p></div>
+        <button type="button" onClick={session.closeBistroView}>Закрити</button></div>
+      <nav className="night-tabs" aria-label="Бістро">{sections.map(({ id, isNew }) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `day-new-${id}` : undefined} aria-pressed={tab === id} onClick={() => { setWanted(null); setTab(id); }}>{sectionNames[id]}{isNew && <small id={`day-new-${id}`} className="tab-new">Нове</small>}</button>)}</nav>
+    </div>
+    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+      {tab === 'stock' && <DayStockTab data={data} cash={cash} />}
+      {tab === 'menu' && <DayMenuTab data={data} />}
+      {tab === 'shop' && <ShopTab data={data} cash={cash} />}
+      {tab === 'decor' && <DecorTab data={data} cash={cash} />}
+      {tab === 'lab' && <LabTab data={data} />}
+      {tab === 'book' && <BookTab data={data} />}
+      {tab === 'staff' && <StaffTab data={data} cash={cash} showSkill={id => { setWanted(id); setTab('skills'); }} showShift={() => setTab('shift')} />}
+      {tab === 'shift' && <ShiftTab data={data} />}
+      {tab === 'build' && <BuildTab data={data} cash={cash} />}
+      {tab === 'skills' && <><Heroes data={data} /><SkillTab data={data} cash={cash} open={wanted} /></>}
     </div>
   </section>;
 }
