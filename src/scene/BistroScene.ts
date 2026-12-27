@@ -15,12 +15,14 @@ import { cameraTransition, frameCamera, hitBox, viewClear, type CameraTransform,
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas } from './grayboxAtlas';
-import { addArt, artLoaded, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId } from './art';
+import { addArt, artLoaded, artPlace, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
 /** What a tap can hit and where signs hang, in units of the world. A picture may be larger. */
-const STATION = { w: 96, h: 76 }, FIGURE = { w: 48, h: 54 };
+const STATION = { w: 96, h: 76 }, FIGURE = { w: 64, h: 72 };
+const PATIENCE = FIGURE.h + 3, BUBBLE = PATIENCE + 10, GUEST_TAG = BUBBLE + 14;
+const STAFF_LABEL = FIGURE.h - 5;
 
 type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
 
@@ -289,6 +291,14 @@ export class BistroScene extends Phaser.Scene {
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
+      window.__bistro.figureSize = (id) => {
+        const image = this.actors.find(actor => actor.id === id)?.image;
+        if (!image) return null;
+        const { foot, chin, crown } = artPlace(image.frame.name)!.frame;
+        if (!chin || !crown) return null;
+        const y = (point: [number, number]) => this.screenPoint(image.x, image.y + (point[1] - foot[1]) * image.scaleY).y;
+        return { height: y(foot) - y(crown), head: y(chin) - y(crown) };
+      };
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       window.__bistro.roomSignals = () => ({ work: this.session.workTargets(), patienceFront: this.children.list.every(object => object === this.patience || !('depth' in object) || (object.depth as number) < this.patience.depth) });
       window.__bistro.marks = () => [
@@ -314,7 +324,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.game.events.emit(SCENE_READY);
@@ -377,7 +387,7 @@ export class BistroScene extends Phaser.Scene {
   private standingGuests() {
     return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
       const p = project(foot, view);
-      return hitBox(p.x, p.y, 64, 76);
+      return hitBox(p.x, p.y, FIGURE.w, BUBBLE + 9);
     });
   }
   /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
@@ -479,18 +489,18 @@ export class BistroScene extends Phaser.Scene {
       const p = project(guest.foot, view);
       let sprite = this.guests.get(guest.id);
       if (!sprite) {
-        sprite = { id: guest.id, image: addArt(this, p.x, p.y, guest.type), bubble: this.add.image(p.x, p.y - 66, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
+        sprite = { id: guest.id, image: addArt(this, p.x, p.y, guest.type), bubble: this.add.image(p.x, p.y - BUBBLE, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
         this.guests.set(guest.id, sprite);
       }
       const previous = this.feet.get(guest.id);
       if (previous?.x !== guest.foot.x || previous.y !== guest.foot.y) {
         this.feet.set(guest.id, guest.foot);
         sprite.image.setPosition(p.x, p.y);
-        sprite.bubble.setPosition(p.x, p.y - 66);
+        sprite.bubble.setPosition(p.x, p.y - BUBBLE);
         moved = true;
       }
       sprite.bubble.setFrame(guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
-      if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - 61, guest.patience);
+      if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - PATIENCE, guest.patience);
     }
     return moved;
   }
@@ -509,7 +519,7 @@ export class BistroScene extends Phaser.Scene {
       const p = project(foot, view);
       let sprite = this.staff.get(id);
       if (!sprite) {
-        const label = this.add.text(p.x, p.y - 56, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
+        const label = this.add.text(p.x, p.y - STAFF_LABEL, '', { fontFamily: 'sans-serif', fontSize: '11px', color: '#fbf8ee', backgroundColor: '#29343a', padding: { x: 3, y: 1 }, resolution: 2 })
           .setOrigin(0.5, 1).setDepth(99996);
         sprite = { id, image: addArt(this, p.x, p.y, findWorker(id)!.frame), label };
         this.staff.set(id, sprite);
@@ -518,7 +528,7 @@ export class BistroScene extends Phaser.Scene {
       if (previous?.x !== foot.x || previous.y !== foot.y) {
         this.feet.set(id, foot);
         sprite.image.setPosition(p.x, p.y);
-        sprite.label.setPosition(p.x, p.y - 56);
+        sprite.label.setPosition(p.x, p.y - STAFF_LABEL);
         moved = true;
       }
       const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
@@ -591,15 +601,18 @@ export class BistroScene extends Phaser.Scene {
   /** Draws the food in hands and on the pass, what lies on the tables, the work at stations, the ware counts and the equipment. */
   private syncKitchen() {
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
+    const carry = (id: string, image: Phaser.GameObjects.Image, dishId: string) => {
+      wanted.set(id, { x: image.x + 18, y: image.y - 22, frame: `food-${dishId}`, depth: image.depth + 0.5 });
+    };
     for (const { id, carrying, task } of this.session.heroes()) {
       const hero = this.actors.find(actor => actor.id === id)?.image;
       // Food being plated lies on the counter, not in the hands.
       const laid = task?.stage === 'working' && (task.operationId === 'assemble' || task.operationId === 'mix');
-      if (carrying && hero && !laid) wanted.set(id, { x: hero.x + 17, y: hero.y - 14, frame: `food-${carrying.dishId}`, depth: hero.depth + 0.5 });
+      if (carrying && hero && !laid) carry(id, hero, carrying.dishId);
     }
     for (const { id, carrying } of this.session.workers()) {
       const sprite = this.staff.get(id)?.image;
-      if (carrying && sprite) wanted.set(id, { x: sprite.x + 17, y: sprite.y - 14, frame: `food-${carrying.dishId}`, depth: sprite.depth + 0.5 });
+      if (carrying && sprite) carry(id, sprite, carrying.dishId);
     }
     for (const { id, task } of [...this.session.heroes(), ...this.session.workers()]) {
       const working = task?.stage === 'working' ? task : null;
@@ -683,9 +696,9 @@ export class BistroScene extends Phaser.Scene {
     for (const guest of this.session.guests()) {
       const p = project(guest.foot, view);
       const gone = over.find(({ guestId }) => guestId === guest.id);
-      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - 86, gone.text, null, gone.paid ? 'paid' : 'lost');
-      if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - 86, '', guest.dishId);
-      if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - 86, '● ₴', null);
+      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, gone.text, null, gone.paid ? 'paid' : 'lost');
+      if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '', guest.dishId);
+      if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '● ₴', null);
     }
     const entrance = this.station('entrance');
     door.forEach(({ paid, text, count }, place) => {
@@ -757,7 +770,9 @@ export class BistroScene extends Phaser.Scene {
   }
   private sortDepth() {
     const objects = [...new Set([...this.targets, ...this.actors]), ...this.guests.values(), ...this.staff.values()];
-    objects.sort((a, b) => compareDepth(depthKey(this.feet.get(a.id)!, a.id), depthKey(this.feet.get(b.id)!, b.id)));
+    // The table's foot is its near corner. A figure standing there is in front of the top.
+    const key = (id: string) => depthKey(this.feet.get(id)!, id.startsWith('table-') ? `0-${id}` : id);
+    objects.sort((a, b) => compareDepth(key(a.id), key(b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
   }
   private bounds(target: Target) {

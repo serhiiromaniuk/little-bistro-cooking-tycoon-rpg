@@ -14,14 +14,24 @@ describe('rendered art', () => {
   });
 
   it('stands each picture on the foot the game was laid out for', () => {
-    // The old frames: a station 96×76 and a person 48×54, both on the middle of the lower edge.
-    for (const [ids, width, height] of [[stations, 96, 76], [people, 48, 54]] as const) for (const id of ids) {
+    for (const id of stations) {
       const { frame: { foot, sourceSize } } = artPlace(id)!;
-      expect(foot[0], id).toBe(width * 3 / 2);
-      expect(foot[1], id).toBeGreaterThanOrEqual(height * 3);
-      expect(sourceSize.w, id).toBe(width * 3);
+      expect(foot[0], id).toBe(48 * 3);
+      expect(foot[1], id).toBeGreaterThanOrEqual(76 * 3);
+      expect(sourceSize.w, id).toBe(96 * 3);
     }
     expect(artPlace('terrace')!.frame.foot).toEqual(artPlace('terrace-closed')!.frame.foot);
+  });
+
+  it('keeps the cast on a shared baseline with room for hats and shadows', () => {
+    for (const id of people) {
+      const { frame: { foot, sourceSize, crown, chin } } = artPlace(id)!;
+      expect(sourceSize, id).toEqual({ w: 64 * 3, h: 72 * 3 });
+      expect(foot, id).toEqual([32 * 3, 67 * 3]);
+      expect(crown![1], id).toBeGreaterThan(0);
+      expect(chin![1], id).toBeGreaterThan(crown![1]);
+      expect(chin![1], id).toBeLessThan(foot[1]);
+    }
   });
 
   it('keeps every sheet but the rooms within 2048 px', () => {

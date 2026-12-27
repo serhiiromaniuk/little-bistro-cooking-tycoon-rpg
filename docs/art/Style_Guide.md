@@ -34,11 +34,11 @@ Use logical pixels at zoom 1. The `view` in [iso.ts](../../src/scene/iso.ts) set
 
 - Project a grid point to `(400 + 32(x − y), 105 + 16(x + y))` before the camera. Each +x step goes right 32 and down 16. Each +y step goes left 32 and down 16.
 - Floor edges run **26.565°** above or below horizontal, with slope 1:2. Keep verticals vertical. In Blender use an orthographic camera on the grid diagonal, 45° around vertical and 30° above the floor. Align the axes to the steps above. The 30° elevation gives a vertical scale of half the horizontal scale on the floor.
-- Calibrate with a unit square. Its diamond must span 64×32. At this scale one unit of upright height projects to about 39.2 px. Use a 62 px wall, a 44–50 px figure and a worktop about 24–28 px above its local floor.
-- A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **48×54** with the foot at **(24, 54)**. The pass has 4 px above, Taras 2 px below and the deck 4 px on either side. Use the stored foot to place each frame.
+- Calibrate with a unit square. Its diamond must span 64×32. At this scale one unit of upright height projects to about 39.2 px. Use a 62 px wall, a 52 px figure before headwear and a worktop about 24–28 px above its local floor.
+- A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **64×72** with the foot at **(32, 67)**. The pass has 4 px above, and the deck 4 px on either side. Use the stored foot to place each frame.
 - [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact. Check both sides of the pass.
-- Feet determine depth by grid x + y, then ID on ties. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
-- Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot, dirty ware 52 px above it and carried food 17 px right and 14 px above the actor foot. Leave those spots clear. Check the pass with several dishes and the board with the knife.
+- Feet determine depth by grid x + y, then ID on ties, with tables behind figures at the same depth. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
+- Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot, dirty ware 52 px above it and carried food 18 px right and 22 px above the actor foot. Leave those spots clear. Check the pass with several dishes and the board with the knife.
 
 ### Camera and phone checks
 
@@ -55,7 +55,7 @@ A crowded HUD can shrink a zone to 1.08 / 0.78, a larger hall to 0.93 / 0.67. Ph
 
 - At the smallest view aim for **2 CSS px** across an essential stroke or gap and **6 CSS px** across a defining shape. Start with 5 and 14 logical px respectively. Merge smaller shapes. If a cue falls below the minimum, repeat it in a readable DOM control or ticket.
 - At overview size show the person, station and state. Let the zone view and ticket identify the exact dish. Test silhouettes in grayscale at actual size without magnification.
-- The scene adds 6 logical px on each side for hits. A hero’s 60×66 hit box is only about 39×43 CSS px in the smallest overview. Use a 44×44 CSS px button or open the zone when a target is too small. Keep the frontmost target and active hero behavior intact. Avoid invisible padding that steals nearby taps.
+- The scene adds 6 logical px on each side for hits. A hero’s 76×84 hit box is about 49×55 CSS px in the smallest full overview. Use a 44×44 CSS px button or open the zone when a target is too small. Keep the frontmost target and active hero behavior intact. Avoid invisible padding that steals nearby taps.
 
 ## Palette and surfaces
 
@@ -136,9 +136,9 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 
 ## People and motion
 
-Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. The owner has not approved the figures yet.
+Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. Run `python3 art/preview.py -- phone` for the packed cast in colour and grey at 667×320. The owner has not approved the figures yet.
 
-The reference gives no character model. Start with rounded figures about 2.7 heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
+The reference gives no character model. Start with rounded figures about three heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
 - **Lev** is a sturdy retired chef. Give him a broad stance, white toque, silver side hair, wide moustache, cream sleeves and a brick apron #C2553F. Keep his working hand clear on the right. His work stays in the kitchen.
 - **Mira** is alert and inventive. Use a high bun, gold clip, round glasses, green #4F8A73 dress and sand apron. Keep her silhouette narrow with an open serving hand. She runs the hall. Show the transfer between them at the pass.
@@ -159,10 +159,10 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | B | `entrance`, `cash-desk`, `dish-return` | 96×76 | Open threshold and mat, till with display, low rack with stacked plates. |
 | B | `table-2` | 96×76 | Reuse the table model. Keep the number legible. |
 | C | `stove2`, `table-3`, `table-4`, `table-5`, `table-6`, `table-7`, `table-8` | 96×76 | Second burner, larger hall and terrace. Reuse geometry, keep distinct names. |
-| A | `lev` | 48×54 | `hero-1` |
-| B | `mira`, `student`, `grandma` | 48×54 | `hero-2` and opening guests |
-| C | `office`, `couple`, `gourmet`, `freelancer`, `regular`, `oksana`, `taras`, `critic` | 48×54 | Guest types |
-| C | `helper`, `waiter`, `cook`, `assistant` | 48×54 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
+| A | `lev` | 64×72 | `hero-1` |
+| B | `mira`, `student`, `grandma` | 64×72 | `hero-2` and opening guests |
+| C | `office`, `couple`, `gourmet`, `freelancer`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
+| C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
 | B | `food-tea`, `food-toast`, `food-fried-eggs` | 24×18 | Cup with handle, square toast, two yolks |
 | C | `food-salad`, `food-pasta`, `food-soup`, `food-pancakes`, `food-hot-sandwich` | 24×18 | Distinguish bowl, stack, wedge and ingredient masses. |
 | C | `food-caprese`, `food-bruschetta`, `food-mushroom-pasta`, `food-pizza` | 24×18 | Alternating slices, two strips, mushroom caps, round crust |
@@ -211,5 +211,5 @@ Use [TR §§5–6](../Little_Bistro_Technical_Requirements_and_Tasks.md) as acce
 ## Owner decisions
 
 1. How much local character should the room have? Default to a contemporary Ukrainian neighborhood bistro with a restrained woven motif on linen and a family photo wall.
-2. How stylized should the family look? Default to the 2.7-head figures above, with more natural expressions in the comics.
+2. How stylized should the family look? Default to the three-head figures above, with more natural expressions in the comics.
 3. How prominent should station names be? Default to compact Ukrainian signs in the scene and a full-size name on selection. Keep the names visible until phone play confirms the silhouettes work.

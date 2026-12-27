@@ -60,29 +60,26 @@ def tube(points, radii, color, roughness=0.8):
 
 def hand(at, side, skin):
     at = Vector(at)
-    ball(at, 0.035, skin, scale=(1, 0.75, 1.1))
-    for i, dx in enumerate((-0.024, -0.008, 0.008, 0.024)):
-        length = 0.05 - abs(i - 1.5) * 0.005
-        base = at + Vector((dx, -0.005, -0.028))
-        tube([base, base + Vector((0, -0.012, -length))], [0.0095, 0.007], skin)
-    thumb = at + Vector((-side * 0.032, -0.012, 0))
-    tube([thumb, thumb + Vector((-side * 0.018, -0.022, -0.028))], [0.012, 0.008], skin)
+    ball(at, 0.055, skin, scale=(1, 0.85, 1.05))
+    for i, dx in enumerate((-0.036, -0.012, 0.012, 0.036)):
+        length = 0.047 - abs(i - 1.5) * 0.006
+        base = at + Vector((dx, -0.012, -0.028))
+        tube([base, base + Vector((0, -0.024, -length))], [0.015, 0.012], skin)
+    thumb = at + Vector((-side * 0.043, -0.016, 0))
+    tube([thumb, thumb + Vector((-side * 0.023, -0.032, -0.028))], [0.02, 0.016], skin)
 
 
-def face(z, skin, brow, eye='#4A3426'):
+def face(z, skin, brow):
     r = 0.158
     lathe([(z - 0.17, 0.03, 0.03), (z - 0.145, 0.085, 0.092), (z - 0.1, 0.128, 0.138), (z - 0.03, 0.152, 0.158),
            (z + 0.05, 0.158, 0.162), (z + 0.11, 0.138, 0.145), (z + 0.15, 0.09, 0.096), (z + 0.168, 0.01, 0.01)], skin)
     for side in (-1, 1):
-        x = side * 0.058
-        ball((x, -r + 0.014, z + 0.012), 0.026, '#F6F1EA', scale=(1.15, 0.5, 0.85), roughness=0.4)
-        ball((x, -r - 0.001, z + 0.01), 0.016, eye, scale=(1, 0.4, 1), roughness=0.3)
-        ball((x, -r - 0.007, z + 0.01), 0.008, '#17110E', scale=(1, 0.4, 1), roughness=0.3)
-        ball((x + 0.006, -r - 0.011, z + 0.017), 0.0042, '#FFFFFF', roughness=0.2)
-        tube([(x - 0.028, -r + 0.008, z + 0.028), (x, -r - 0.006, z + 0.04), (x + 0.028, -r + 0.008, z + 0.028)],
-             [0.004, 0.006, 0.004], skin)
-        tube([(x - 0.035, -r + 0.004, z + 0.056), (x, -r - 0.012, z + 0.07), (x + 0.035, -r + 0.008, z + 0.06)],
-             [0.006, 0.011, 0.006], brow)
+        x = side * 0.067
+        ball((x, -r + 0.015, z + 0.003), 0.037, '#FFF8EB', scale=(1.08, 0.58, 0.94))
+        ball((x + 0.004, -r - 0.002, z + 0.006), 0.029, '#241A17', scale=(0.9, 0.49, 1.02))
+        ball((x + 0.011, -r - 0.015, z + 0.018), 0.008, '#FFFFFF')
+        tube([(x - side * 0.035, -r - 0.006, z + 0.054), (x, -r, z + 0.066),
+              (x + side * 0.036, -r + 0.019, z + 0.051)], [0.011, 0.016, 0.009], brow)
         # Ear with its inner fold.
         ball((side * 0.158, 0.01, z - 0.005), 0.042, skin, scale=(0.45, 0.8, 1.15))
         ball((side * 0.17, 0.0, z - 0.008), 0.022, '#D98F76', scale=(0.35, 0.8, 1.15))
@@ -90,21 +87,22 @@ def face(z, skin, brow, eye='#4A3426'):
     tube([(0, -r + 0.004, z + 0.035), (0, -r - 0.022, z - 0.022), (0, -r - 0.034, z - 0.04)], [0.012, 0.018, 0.026], skin)
     for side in (-1, 1):
         ball((side * 0.02, -r - 0.022, z - 0.047), 0.015, skin)
-    tube([(-0.038, -0.142, z - 0.086), (0, -0.155, z - 0.096), (0.038, -0.142, z - 0.086)], [0.006, 0.01, 0.006], '#A85548')
+    tube([(-0.045, -0.142, z - 0.08), (0, -0.155, z - 0.094), (0.045, -0.142, z - 0.08)], [0.008, 0.012, 0.008], '#883F36')
 
 
-def hair(z, color, style, rnd):
+def hair(z, color, style, rnd, covered=False):
     if style == 'bald':
         return
     # A cap over the skull, open over the face.
     lathe([(z - 0.04, 0.168, 0.173), (z + 0.06, 0.172, 0.177), (z + 0.125, 0.15, 0.158), (z + 0.168, 0.1, 0.108),
            (z + 0.19, 0.012, 0.012)], color, arc=(math.radians(62), math.radians(298)), thickness=0.012)
-    lathe([(z + 0.082, 0.16, 0.167), (z + 0.125, 0.15, 0.158), (z + 0.168, 0.1, 0.108), (z + 0.19, 0.012, 0.012)],
-          color, thickness=0.008)
-    for i in range(16):
+    if not covered:
+        lathe([(z + 0.082, 0.16, 0.167), (z + 0.125, 0.15, 0.158), (z + 0.168, 0.1, 0.108), (z + 0.19, 0.012, 0.012)],
+              color, thickness=0.008)
+    for i in range(0 if covered else 16):
         a = math.radians(-70 + i * 9.3 + rnd.uniform(-4, 4))
         start = (math.sin(a) * 0.07, -math.cos(a) * 0.08, z + 0.185)
-        end = (math.sin(a) * 0.162, -math.cos(a) * 0.168, z + 0.085 + rnd.uniform(-0.01, 0.012) - abs(math.sin(a)) * 0.035)
+        end = (math.sin(a) * 0.162, -math.cos(a) * 0.168, z + 0.108 + rnd.uniform(-0.01, 0.012) - abs(math.sin(a)) * 0.035)
         middle = (math.sin(a) * 0.14, -math.cos(a) * 0.155, z + 0.155)
         tube([start, middle, end], [0.012, 0.02, 0.006], color, 0.6)
     if style in ('long', 'bob'):
@@ -115,12 +113,14 @@ def hair(z, color, style, rnd):
             tube([(side * 0.15, -0.09, z + 0.09), (side * 0.175, -0.06, z - 0.03), (side * 0.155, -0.07, low + 0.03)],
                  [0.03, 0.028, 0.012], color, 0.6)
     if style == 'bun':
+        ball((0, 0.03, z + 0.234), 0.093, color)
         for i in range(14):
             a = i / 14 * math.tau
             tube([(math.cos(a) * 0.075, 0.03 + math.sin(a) * 0.075, z + 0.2),
                   (math.cos(a + 1.4) * 0.055, 0.03 + math.sin(a + 1.4) * 0.055, z + 0.255),
                   (math.cos(a + 2.6) * 0.012, 0.03 + math.sin(a + 2.6) * 0.012, z + 0.265)], [0.024, 0.022, 0.012], color, 0.6)
     if style == 'braid':
+        ring((0, 0, z + 0.115), 0.156, 0.04, color, metallic=0)
         for i in range(20):
             a = i / 20 * math.tau
             ball((math.sin(a) * 0.148, -math.cos(a) * 0.15, z + 0.125 + abs(math.sin(a * 10)) * 0.008), 0.036, color,
@@ -136,27 +136,30 @@ def hair(z, color, style, rnd):
 
 def hat(z, kind, color):
     if kind == 'toque':
-        lathe([(z + 0.115, 0.155, 0.162), (z + 0.215, 0.15, 0.156)], color, thickness=0.008)
-        for i in range(10):
-            a = i / 10 * math.tau
-            ball((math.sin(a) * 0.09, -math.cos(a) * 0.09, z + 0.27), 0.082, color, scale=(1, 1, 0.95))
-        ball((0, 0, z + 0.3), 0.11, color, scale=(1, 1, 0.8))
+        lathe([(z + 0.11, 0.169, 0.173), (z + 0.2, 0.155, 0.16)], color, thickness=0.01)
+        ring((0, 0, z + 0.12), 0.169, 0.017, '#D0BA98', metallic=0)
+        for i in range(7):
+            a = i / 7 * math.tau
+            ball((math.sin(a) * 0.109, -math.cos(a) * 0.109, z + 0.248), 0.099, color)
+        ball((0, 0, z + 0.278), 0.116, color, scale=(1, 1, 0.83))
     elif kind == 'flat':
-        lathe([(z + 0.11, 0.165, 0.17), (z + 0.155, 0.19, 0.19), (z + 0.185, 0.12, 0.12), (z + 0.19, 0.01, 0.01)], color)
-        ball((0, -0.155, z + 0.12), 0.09, color, scale=(1.1, 0.75, 0.16))
+        lathe([(z + 0.11, 0.17, 0.176), (z + 0.155, 0.205, 0.205), (z + 0.195, 0.15, 0.15), (z + 0.208, 0.001, 0.001)], color)
+        ball((0, -0.15, z + 0.125), 0.125, color, scale=(1.32, 0.85, 0.2))
     elif kind == 'cap':
-        lathe([(z + 0.095, 0.172, 0.178), (z + 0.155, 0.15, 0.156), (z + 0.2, 0.08, 0.085), (z + 0.21, 0.01, 0.01)], color)
-        ball((0, -0.19, z + 0.1), 0.095, color, scale=(1, 0.95, 0.13))
+        lathe([(z + 0.105, 0.18, 0.187), (z + 0.16, 0.175, 0.18), (z + 0.205, 0.11, 0.115), (z + 0.22, 0.001, 0.001)], color)
+        ring((0, 0, z + 0.116), 0.18, 0.016, '#443A30', metallic=0)
+        ball((0, -0.189, z + 0.112), 0.122, color, scale=(1.2, 0.95, 0.18))
         ball((0, 0, z + 0.212), 0.018, color)
     elif kind == 'tall':
-        cylinder((0, 0, z + 0.13), 0.2, 0.022, color)
-        cylinder((0, 0, z + 0.22), 0.125, 0.17, color)
-        cylinder((0, 0, z + 0.165), 0.129, 0.03, '#8A2F22')
+        cylinder((0, 0, z + 0.13), 0.231, 0.032, color)
+        cylinder((0, 0, z + 0.244), 0.144, 0.216, color)
+        cylinder((0, 0, z + 0.185), 0.147, 0.058, '#B2563B')
 
 
 def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, hat_color='#FFF8EB',
            top='#FFF8EB', legs='#47545C', shoes='#3B2E28', skirt=None, apron=None, sleeves=None, width=1.0,
-           moustache=None, glasses=False, scarf=None, collar='#FFF8EB', buttons='#C79A45', prop=None, seed=1):
+           moustache=None, glasses=False, scarf=None, collar='#FFF8EB', buttons='#C79A45', prop=None, seed=1,
+           rolled=False, clip=False, bow=False):
     """One figure about 1.3 units tall with its feet at the origin. Returns the pivot that moves it."""
     rnd = random.Random(seed)
     before = set(bpy.data.objects)
@@ -177,17 +180,20 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     ring((0, 0, 0.455), 0.152 * w, 0.014, '#4E2F1C', roughness=0.6, metallic=0)
     bpy.context.object.scale = (1, 0.78, 1)
     for side in (-1, 1):
-        shoulder, elbow, wrist = (side * 0.17 * w, 0, 0.735), (side * 0.235 * w, 0.005, 0.585), (side * 0.235 * w, -0.06, 0.47)
-        tube([shoulder, elbow], [0.062, 0.048], sleeves)
-        tube([elbow, wrist], [0.05, 0.036], sleeves)
-        ring((wrist[0], wrist[1], wrist[2] + 0.01), 0.036, 0.011, collar, roughness=0.8, metallic=0)
-        hand((wrist[0], wrist[1] - 0.008, wrist[2] - 0.032), side, skin)
+        shoulder = (side * 0.17 * w, 0, 0.755)
+        elbow = (side * 0.248 * w, 0.005, 0.605)
+        wrist = (side * 0.26 * w, -0.06, 0.47)
+        tube([shoulder, elbow], [0.071, 0.057], sleeves)
+        tube([elbow, wrist], [0.056, 0.045], skin if rolled else sleeves)
+        cuff = elbow if rolled else wrist
+        ring(cuff, 0.058 if rolled else 0.047, 0.018, collar, roughness=0.8, metallic=0)
+        hand((wrist[0], wrist[1] - 0.008, wrist[2] - 0.052), side, skin)
         # Collar points.
         mesh('collar', [(0, -0.084, 0.79), (side * 0.085, -0.082, 0.805), (side * 0.06, -0.12, 0.745)], [(0, 1, 2)],
              collar, thickness=0.012)
     for z in (0.71, 0.63, 0.55):
         ball((0.012, -0.127 * w, z), 0.011, buttons, roughness=0.4)
-    cylinder((0, 0, 0.82), 0.055, 0.08, skin)
+    cylinder((0, 0, 0.84), 0.075, 0.13, skin)
     if apron:
         front = (math.radians(-68), math.radians(68))
         lathe([(0.2, 0.178 * w, 0.158 * w), (0.46, 0.162 * w, 0.132 * w), (0.56, 0.168 * w, 0.138 * w)], apron,
@@ -203,76 +209,94 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     if scarf:
         ring((0, -0.005, 0.805), 0.075, 0.028, scarf, roughness=0.9, metallic=0)
         tube([(0.035, -0.09, 0.8), (0.055, -0.14, 0.68), (0.05, -0.145, 0.56)], [0.028, 0.03, 0.022], scarf)
-    head = 0.985
-    face(head, skin, hair_color)
-    hair(head, hair_color, style, rnd)
+    if bow:
+        for side in (-1, 1):
+            ball((side * 0.058, -0.125, 0.755), 0.054, '#452631', scale=(1.25, 0.55, 0.8))
+        ball((0, -0.144, 0.755), 0.032, '#452631')
+
+    # Scale the whole head around its centre. Keep the chin just clear of the collar.
+    before_head = set(bpy.data.objects)
+    head = 0
+    face(head, skin, '#59483D' if hair_color in ('#CFD0CB', '#D5D0C8', '#BDB8AE', '#B9B4AD', '#A9A7A2') else hair_color)
+    hair(head, hair_color, style, rnd, covered=hat_kind is not None)
+    if clip:
+        ring((0, 0.03, head + 0.195), 0.093, 0.018, '#EAB550', metallic=0)
+    if prop == 'headphones':
+        ring((0, 0, head + 0.028), 0.205, 0.023, '#363143', metallic=0)
+        bpy.context.object.rotation_euler.x = math.pi / 2
+        for side in (-1, 1):
+            ball((side * 0.195, 0, head), 0.068, '#363143', scale=(0.65, 1, 1.12))
+            ball((side * 0.228, 0, head), 0.053, '#DA7252', scale=(0.6, 1, 1.1))
     if moustache:
         for side in (-1, 1):
-            tube([(0, -0.182, head - 0.062), (side * 0.05, -0.175, head - 0.072), (side * 0.105, -0.13, head - 0.055)],
-                 [0.022, 0.02, 0.005], moustache, 0.6)
+            tube([(0, -0.188, head - 0.061), (side * 0.055, -0.18, head - 0.078), (side * 0.126, -0.13, head - 0.053)],
+                 [0.026, 0.027, 0.012], moustache, 0.6)
     if glasses:
         for side in (-1, 1):
-            ring((side * 0.058, -0.172, head + 0.012), 0.038, 0.0055, '#4A3A28')
+            ring((side * 0.067, -0.182, head + 0.005), 0.049, 0.009, '#3C2E29', metallic=0)
             bpy.context.object.rotation_euler.x = math.pi / 2
-            tube([(side * 0.096, -0.165, head + 0.018), (side * 0.168, -0.02, head + 0.012)], [0.005, 0.005], '#4A3A28')
-        tube([(-0.022, -0.174, head + 0.022), (0, -0.182, head + 0.03), (0.022, -0.174, head + 0.022)], [0.005] * 3, '#4A3A28')
+            tube([(side * 0.116, -0.18, head + 0.012), (side * 0.17, -0.02, head + 0.012)], [0.009, 0.009], '#3C2E29')
+        tube([(-0.02, -0.182, head + 0.012), (0, -0.192, head + 0.024), (0.02, -0.182, head + 0.012)], [0.009] * 3, '#3C2E29')
     if hat_kind:
         hat(head, hat_kind, hat_color)
+    skull = bpy.data.objects.new('head', None)
+    bpy.context.collection.objects.link(skull)
+    for obj in set(bpy.data.objects) - before_head - {skull}:
+        obj.parent = skull
+    skull.location.z = 1.07
+    skull.scale = (1.2,) * 3
     if prop == 'backpack':
-        box((0, 0.17, 0.62), (0.27, 0.14, 0.3), '#B46A3C', bevel=0.055)
+        box((0, 0.18, 0.64), (0.46, 0.21, 0.37), '#B46A3C', bevel=0.065)
         for side in (-1, 1):
-            tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.018] * 3, '#8A4E2C')
+            tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.032] * 3, '#65402C')
     elif prop == 'briefcase':
-        box((0.27, -0.06, 0.3), (0.075, 0.24, 0.17), '#7A4E2E', bevel=0.025)
-        ring((0.27, -0.06, 0.39), 0.045, 0.012, '#4E2F1C', metallic=0)
+        box((0.32, -0.07, 0.268), (0.11, 0.34, 0.21), '#573522', bevel=0.025)
+        ring((0.32, -0.07, 0.375), 0.065, 0.017, '#4E2F1C', metallic=0)
         bpy.context.object.rotation_euler.y = math.pi / 2
-    elif prop == 'laptop':
-        box((0, -0.19, 0.56), (0.28, 0.035, 0.19), '#8F9AA3', bevel=0.012, metallic=0.6)
-        ball((0, -0.21, 0.56), 0.022, '#F5EFDF', scale=(1, 0.3, 1))
     elif prop == 'newspaper':
-        cylinder((0.27, -0.08, 0.45), 0.035, 0.24, '#EDE6D4', rotation=(0.9, 0.2, 0))
+        cylinder((0.31, -0.09, 0.41), 0.055, 0.34, '#EDE6D4', rotation=(0.9, 0.48, 0))
     elif prop == 'notebook':
-        box((-0.03, -0.175, 0.56), (0.17, 0.03, 0.2), '#F5EFDF', bevel=0.008)
-        for i in range(4):
-            box((-0.03, -0.193, 0.62 - i * 0.035), (0.12, 0.006, 0.006), '#3B2E28', bevel=0.001)
+        box((-0.03, -0.175, 0.56), (0.22, 0.03, 0.25), '#F5EFDF', bevel=0.008)
+        for i in range(3):
+            box((-0.03, -0.193, 0.62 - i * 0.055), (0.15, 0.01, 0.018), '#3B2E28', bevel=0.001)
         tube([(0.08, -0.19, 0.52), (0.14, -0.2, 0.68)], [0.01, 0.007], '#D9A441', 0.4)
     elif prop == 'basket':
-        cylinder((-0.28, -0.05, 0.33), 0.1, 0.11, '#9C6B34', bevel=0.035)
-        ring((-0.28, -0.05, 0.42), 0.085, 0.012, '#B98A4A', metallic=0)
+        cylinder((-0.35, -0.08, 0.29), 0.145, 0.15, '#8F532B', bevel=0.035)
+        ring((-0.35, -0.08, 0.37), 0.124, 0.019, '#B98A4A', metallic=0)
         bpy.context.object.rotation_euler.x = math.pi / 2
-        for x in (-0.31, -0.25):
-            ball((x, -0.05, 0.4), 0.05, '#C0813A', scale=(0.8, 1.4, 0.8))
+        for x in (-0.4, -0.3):
+            ball((x, -0.08, 0.37), 0.064, '#E9B063', scale=(0.8, 1.4, 0.9))
     elif prop == 'stick':
-        tube([(0.27, -0.09, 0.44), (0.3, -0.12, 0.02)], [0.018, 0.015], '#6B4A2F', 0.5)
-        ring((0.25, -0.09, 0.45), 0.03, 0.013, '#6B4A2F', metallic=0)
+        tube([(0.31, -0.09, 0.44), (0.42, -0.12, 0.065)], [0.027, 0.022], '#4B3223', 0.5)
+        ring((0.28, -0.09, 0.45), 0.04, 0.019, '#4B3223', metallic=0)
         bpy.context.object.rotation_euler.x = math.pi / 2
     elif prop == 'ladle':
-        tube([(0.245, -0.09, 0.44), (0.3, -0.12, 0.66)], [0.012, 0.012], '#B98552', 0.5)
-        ball((0.305, -0.123, 0.69), 0.038, '#B98552', scale=(1, 0.6, 1.2))
+        tube([(0.295, -0.09, 0.42), (0.4, -0.12, 0.66)], [0.018, 0.018], '#754727', 0.5)
+        ball((0.407, -0.123, 0.69), 0.058, '#996033', scale=(1, 0.6, 1.2))
     pivot = bpy.data.objects.new('person', None)
     # Bare head landmarks in the pivot's local space, before the figure is posed or scaled.
-    pivot['chin'] = (0, -0.03, head - 0.17)
-    pivot['crown'] = (0, 0, head + 0.168)
+    pivot['chin'] = skull.matrix_basis @ Vector((0, -0.03, -0.17))
+    pivot['crown'] = skull.matrix_basis @ Vector((0, 0, 0.168))
     bpy.context.collection.objects.link(pivot)
     for obj in set(bpy.data.objects) - before - {pivot}:
         if obj.parent is None:
             obj.parent = pivot
-    pivot.rotation_euler.z = math.radians(28)
+    pivot.rotation_euler.z = math.radians(34)
     return pivot
 
 
 CAST = {
     'lev': dict(style='short', hair_color='#CFD0CB', moustache='#E8E7E0', hat_kind='toque', apron='#B4503C',
                 width=1.16, prop='ladle'),
-    'mira': dict(style='bun', hair_color='#6B3F28', glasses=True, top='#4F8A73', skirt='#4F8A73', apron='#E2C292',
+    'mira': dict(style='bun', clip=True, hair_color='#6B3F28', glasses=True, top='#4F8A73', skirt='#4F8A73', apron='#E2C292',
                  legs='#8A6A55', width=0.9, seed=2),
     'student': dict(style='curly', hair_color='#3B2A20', top='#5F86A8', legs='#3E4A5E', prop='backpack', seed=3),
     'grandma': dict(style='bun', hair_color='#D5D0C8', glasses=True, top='#A76C80', skirt='#7E4E63', scarf='#D78473', seed=4),
     'office': dict(style='short', hair_color='#4A362B', top='#667B79', legs='#394B50', scarf='#BD6554', prop='briefcase', seed=5),
     'gourmet': dict(style='short', hair_color='#5E4030', moustache='#6B4936', hat_kind='tall', hat_color='#393B37',
                     top='#718E65', width=1.2, seed=6),
-    'freelancer': dict(style='bob', hair_color='#2F2A28', skin='tan', top='#C99A3B', legs='#4B4F5C', prop='laptop', seed=7),
-    'regular': dict(style='short', hair_color='#BDB8AE', moustache='#C9C6BF', hat_kind='flat', hat_color='#8A6A4A',
+    'freelancer': dict(style='bob', hair_color='#2F2A28', skin='tan', top='#C99A3B', legs='#4B4F5C', prop='headphones', seed=7),
+    'regular': dict(style='short', hair_color='#BDB8AE', moustache='#C9C6BF', hat_kind='flat', hat_color='#734A2F',
                     top='#3F6B5A', scarf='#C2453A', prop='newspaper', seed=8),
     'critic': dict(style='short', hair_color='#B9B4AD', glasses=True, top='#4B3A5C', legs='#2B2730', scarf='#B0392F',
                    prop='notebook', width=0.95, seed=9),
@@ -281,9 +305,9 @@ CAST = {
                   collar='#B0392F', legs='#5A4636', prop='stick', seed=11),
     'cook': dict(style='short', hair_color='#5A3B28', moustache='#5A3B28', hat_kind='flat', top='#2F3B44',
                  buttons='#FFF8EB', apron='#D8D2C4', skin='tan', seed=12),
-    'waiter': dict(style='short', hair_color='#3A281F', top='#865B72', apron='#F6ECDC', legs='#423B50', seed=13),
-    'assistant': dict(style='bob', hair_color='#593D30', hat_kind='cap', hat_color='#E9DED0', top='#D3905D',
+    'waiter': dict(style='short', bow=True, hair_color='#3A281F', top='#865B72', apron='#F6ECDC', legs='#423B50', seed=13),
+    'assistant': dict(style='bob', rolled=True, hair_color='#593D30', hat_kind='cap', hat_color='#E9DED0', top='#D3905D',
                       apron='#F5EDDA', skin='brown', seed=14),
     'helper': dict(style='short', hair_color='#2E231C', hat_kind='cap', hat_color='#2F7D4F', top='#4F6D8F',
-                   apron='#E8E4D6', legs='#27384F', seed=15),
+                   apron='#B79761', legs='#27384F', seed=15),
 }

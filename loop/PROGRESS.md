@@ -80,7 +80,7 @@ The number after a ticket is its share of the build turns; about 28 of the 100 a
   - [x] [hard] Let the room fill the screen: canvas and zone views by RL (a) «Framing» and «Canvas».
   - [x] [hard] Build the art as 3× WebP sheets (RL (a) «Sprites», «Files»): `art/game.py` renders a whole sheet by name at 3× and stores foot, chin and crown points; `art/pack.py` packs only the sheets of that run.
   - [x] [hard] Show the new sheets in the game: `pack.py` now writes to `src/scene/art/`; load Phaser atlases, crop the room and keep its colour repaint, leave the canvas atlas only what has no art yet, remove `?art=2x`, `art/sheets/` and the old files.
-  - [ ] [hard] Make the people read on a phone: scale 1.05, head 1.2 times larger, 64×72 frame (RL (a) «Figures»), clearer eyes, brows, hands and hats in `art/people.py`. Put the couple into `art/preview.py`, compare line-ups before and after and fix what is lost at game size. Move bubbles, patience bars, names, carried food and tap areas to the new height. Done when: a browser test measures hero and head against the sizes of RL 1 with no orders open, and a contact sheet at the 667×320 size, in colour and grey, tells all 16 figures apart.
+  - [x] [hard] Make the people read on a phone: scale 1.05, head 1.2 times larger, 64×72 frame (RL (a) «Figures»), clearer eyes, brows, hands and hats in `art/people.py`.
   - [ ] [hard] Bring the room up to the style target: brick, window, wall lamps with baked warm light, shelves, plinths, fuller corners, richer station tops, better entrance and terrace (RL (a) «Coverage», Room). Both room sizes, four floor and four wall colours. Walking lanes, seats, wall decor spots and state signs stay clear. Files: art/rooms.py, art/stations.py. Done when: the kitchen beside `style-target.jpg` shows the same materials, light and density, tests/unit/layout.test.ts and the decor spec pass, and screenshots of both rooms show free lanes and seats.
   - [ ] [hard] Prove motion and budgets on one hero and one guest before the whole cast: poses in `person()`, Lev's idle, walk and carry clips in two directions, a student's walk and sit, played in the game from distance covered (RL (c) «Making frames», «Playing»). Then project the full release as RL «Budgets» says and write the numbers there; if a limit breaks, take the listed cuts and project again until all hold. Done when: a unit test covers the frame choice, a browser test shows a pause and reduced motion holding the frame, `spriteFrame` still names the character while `spriteClip` names the frame, and the budget script prints a projection within every limit.
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 10 turns: food; ware; decor and bought things; containers, chalkboard and name sign; room signals; portraits; dish, ingredient and shop icons; skill, status and section icons; comics in two
@@ -123,11 +123,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `src/scene/art.ts` loads every sheet and JSON in `src/scene/art/` by file name. `addArt(scene, x, y, id)` puts a picture on its foot. A new sheet in `art/game.py` needs no loading code.
-- Tap areas and sign heights come from `STATION` and `FIGURE` in `BistroScene.ts`, not from the picture. Change `FIGURE` with the larger figures, and the 48×54 in `tests/unit/art.test.ts` and `standingGuests`.
-- Compared with the build before, all tap areas, standing feet and cameras are the same in both room sizes and three views.
-- Only the current room is in memory. `showRoom` repaints it; the other one downloads when the hall grows (`works.spec.ts`). A failed sheet shows the load error and destroys the game.
-- `grayboxAtlas.ts` now holds only food, ware, bubbles, decor and bought things, still at 1×.
-- In the larger hall the render has a pale piece of left wall beyond the kitchen floor, which gets no wall colour. Look at it in the room slice.
-- Offline: `offline.resume()` on the page load, `offline.start()` from the ready scene once the comic is closed. In `offline.spec.ts` start with `install(page)`.
+- The 16 figures use 64×72 frames with feet at (32, 67). `python3 art/preview.py -- phone` shows the packed cast in colour and grey at the smallest focused zoom.
+- `figures.spec.ts` checks RL 1 without orders and taps above the eyes. Mira now stands in front of table 1 at their shared foot point, obscuring its plate. Check the overlap when revisiting seats.
+- The larger hall has a pale piece of left wall past the kitchen floor that gets no wall colour. Check it in the room slice.
+- `src/scene/art.ts` loads sheets by file name. `addArt` uses the stored foot. Only the current room and its repaint stay in memory. The other room downloads when the hall grows.
+- `grayboxAtlas.ts` still draws food, ware, bubbles, decor and bought things at 1×.
+- Offline starts on the first playable morning. In `offline.spec.ts` start with `install(page)`.
 - Use `alone(renderer)` for software WebGL tests. Schema 80 stays for this release. The shelf is optional behind `?shelf=1`.

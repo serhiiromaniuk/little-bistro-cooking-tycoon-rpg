@@ -17,28 +17,38 @@ SHEETS = {
     'room-large': ('room-large',),
     'terrace': ('terrace', 'terrace-closed'),
 }
-# Extra space for the pass rail, cane and deck rails. Keep the original anchors.
-PADDING = {'pass': (0, 4, 0, 0), 'taras': (0, 0, 0, 2),
+# Extra space for the pass rail and deck rails. Keep the original anchors.
+PADDING = {'pass': (0, 4, 0, 0),
            'terrace': (4, 0, 4, 0), 'terrace-closed': (4, 0, 4, 0)}
 
 
 def couple():
+    import bpy
+    from mathutils import Vector
     from people import CAST, person
 
-    for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -0.19),
+    pair = bpy.data.objects.new('couple', None)
+    bpy.context.collection.objects.link(pair)
+    for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -0.24),
                     (dict(CAST['grandma'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
-                          skirt='#8E5663'), 0.19)):
+                          skirt='#8E5663'), 0.24)):
         pivot = person(**spec)
+        pivot.parent = pair
         pivot.location = (x * 0.707, x * 0.707, 0)
-        pivot.scale = (0.76,) * 3
-    return pivot
+        pivot.scale = (0.84,) * 3
+    # The pair stands on one foot point. Its landmarks follow the person on the right.
+    for point in ('chin', 'crown'):
+        pair[point] = pivot.matrix_basis @ Vector(pivot[point])
+    return pair
 
 
 def figure(name):
+    if name == 'couple':
+        return couple()
     from people import CAST, person
 
     pivot = person(**CAST[name])
-    pivot.scale = (0.9,) * 3
+    pivot.scale = (1.05,) * 3
     return pivot
 
 
@@ -68,7 +78,10 @@ def render(name, model, size, origin, shadow=None):
         raise RuntimeError(f'Missing render: {path.name}')
 
     # Points are in untrimmed source pixels, relative to the top left.
-    foot = (pixels[0] // 2, pixels[1] - bottom * SCALE) if shadow else (left * SCALE, top * SCALE)
+    if name in PEOPLE:
+        foot = (ox * SCALE, oy * SCALE)
+    else:
+        foot = (pixels[0] // 2, pixels[1] - bottom * SCALE) if shadow else (left * SCALE, top * SCALE)
     if shadow:
         (x, y), radii = shadow
         shadow = ((x + left, y + top), radii)
@@ -107,8 +120,7 @@ def main():
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, (centre, radii))
             elif name in PEOPLE:
-                model = couple if name == 'couple' else lambda: figure(name)
-                frames[name] = render(name, model, (48, 54), (24, 50), ((26, 50.5), (15, 4)))
+                frames[name] = render(name, lambda: figure(name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:
                 frames[name] = render(name, *ROOMS[name])
     manifest.write_text(json.dumps(run))

@@ -1,24 +1,53 @@
-"""A line-up of figures for review: `blender -b -P art/preview.py` writes art/out/people.png."""
+"""Review the full cast in Blender or use -- phone for a contact sheet of the packed sprites."""
+import json
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy
+from game import PEOPLE, OUT, SCALE, figure
 
-from corner import matte, pastel, shoot
-from people import CAST, person
-from render import OUT, box
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for index, spec in enumerate(CAST.values()):
-    row, column = divmod(index, 8)
-    pivot = person(**spec)
-    # Along the screen's own right and down, so the rows lie flat in the picture.
-    across, down = (column - 3.5) * 0.72, row * 2.4 - 1.2
-    pivot.location = (3 + (across + down) / math.sqrt(2), 3 + (across - down) / math.sqrt(2), 0.95)
-    pivot.rotation_euler.z = math.radians(38)
-box((3, 3, 0.9), (14, 14, 0.04), '#CFC8B8')
-matte()
-pastel()
-shoot(75, 'people.png', 6.2, (1920, 1150))
+def lineup():
+    import bpy
+    from corner import matte, pastel, shoot
+    from render import box
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for index, name in enumerate(PEOPLE):
+        row, column = divmod(index, 8)
+        pivot = figure(name)
+        # Along the screen's own right and down, so the rows lie flat in the picture.
+        across, down = (column - 3.5) * 0.92, row * 2.9 - 1.45
+        pivot.location = (3 + (across + down) / math.sqrt(2), 3 + (across - down) / math.sqrt(2), 0.95)
+    box((3, 3, 0.9), (14, 14, 0.04), '#CFC8B8')
+    matte()
+    pastel()
+    shoot(75, 'people.png', 7.8, (1920, 1150), samples=24)
+
+
+def phone():
+    from PIL import Image, ImageOps
+    from pack import DEST
+
+    # Smallest focused view of the enlarged hall, with the cast on both floor colours.
+    zoom = 0.78 * 0.86
+    sheet = Image.new('RGB', (667, 320), '#DED9CD')
+    sheet.paste('#B59A7C', (0, 80, 667, 160))
+    for index, name in enumerate(PEOPLE):
+        row, column = divmod(index, 8)
+        frame = json.loads((DEST / f'{name}.json').read_text())['frames'][name]
+        with Image.open(DEST / f'{name}.webp') as art:
+            sprite = art.resize(tuple(round(n * zoom / SCALE) for n in art.size), Image.Resampling.LANCZOS)
+        x = round((column + 0.5) * sheet.width / 8 - frame['foot'][0] * zoom / SCALE)
+        y = 66 + row * 80 - round(frame['foot'][1] * zoom / SCALE)
+        sheet.paste(sprite, (x, y), sprite)
+    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, 667, 160))), (0, 160))
+    sheet.save(OUT / 'phone.png')
+
+
+if __name__ == '__main__':
+    if 'phone' in sys.argv:
+        phone()
+    else:
+        lineup()

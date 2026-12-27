@@ -29,11 +29,11 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 **Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
 
-**Sprites.** One size only: 3× of the logical frame, rendered directly at that size. Tap areas stay 96×76 and 48×54 units whatever the size of the picture.
+**Sprites.** One size only: 3× of the logical frame, rendered directly at that size. Tap areas use 96×76 for stations and 64×72 for heroes, plus 6 units on each side.
 
 **Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food and ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 3×, cropped to its bounds (the larger one is about 2,280 px wide, the only texture allowed over 2048); only the current one is loaded and in memory, the other comes when the hall grows, and wall and floor colours are still multiplied in.
 
-**Figures.** Scale 1.05 instead of 0.9 and a head 1.2 times larger, in a 64×72 frame with room for swinging arms. The feet stay where they are.
+**Figures.** Scale 1.05 instead of 0.9 and a head 1.2 times larger, in a 64×72 frame with room for swinging arms. Keep the feet at the core position and use (32, 67) in the frame. The bare crown is 52.3 units above the foot and the head measures 17.5 units.
 
 **Coverage.** Each line ends with no canvas-drawn picture left behind it:
 

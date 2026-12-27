@@ -106,7 +106,7 @@ def check_packing():
         source, dest = Path(tmp) / 'out', Path(tmp) / 'sheets'
         source.mkdir()
         manifest = source / 'manifest.json'
-        spec = dict(size=[144, 162], foot=[72, 162], chin=[72, 63], crown=[72, 27], shadow=None)
+        spec = dict(size=[192, 216], foot=[96, 201], chin=[96, 95], crown=[96, 44], shadow=None)
 
         def render(name, color):
             Image.new('RGBA', spec['size'], color).save(source / f'{name}@3x.png')
