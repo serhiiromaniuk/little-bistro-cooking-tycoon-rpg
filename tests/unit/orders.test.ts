@@ -315,6 +315,20 @@ it('promises the stock of a dish being made to no other ticket', () => {
   expect(uncoveredOrders(state)).toEqual([]);
 });
 
+it('numbers waiting tickets in priority order, shows patience, and places served tickets last', () => {
+  const state = service(2);
+  state.guests.push({ ...state.guests[1]!, id: 'g1-3', tableId: 'table-3' });
+  state.orders.push({ ...state.orders[1]!, id: 'g1-3', guestId: 'g1-3' });
+  state.guests[0]!.phase = 'eating';
+  state.guests[1]!.patience = fullPatience(state.guests[1]!.type, state.day) / 2;
+  const tickets = () => orderTickets(state);
+  expect(tickets().map(({ id, number, patience }) => [id, number, patience])).toEqual([
+    ['g1-2', 1, 50], ['g1-3', 2, 100], ['g1-1', null, null],
+  ]);
+  dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: 'g1-3' });
+  expect(tickets().map(({ id, number }) => [id, number])).toEqual([['g1-3', 1], ['g1-2', 2], ['g1-1', null]]);
+});
+
 it('names the next step at each stage and identifies stock lost to a burnt dish', async () => {
   const { orderTickets } = await import('../../src/core/orders');
   const state = service();

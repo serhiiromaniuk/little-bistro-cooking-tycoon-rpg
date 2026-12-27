@@ -138,6 +138,7 @@ export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
 export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning;
+  number: number | null; patience: number | null;
   /** What a substitute stands in for, or would, in the dish for this order. */
   swapped?: IngredientId[] }
 /** The D04 warning of a guest still waiting: to be given, on its way, or spent. */
@@ -155,7 +156,9 @@ export function orderTickets(state: GameState): Ticket[] {
   const { covers } = coverage(state);
   // What is left so far: the work begun has its units, then the waiting tickets in priority order.
   const { free } = workInProgress(state);
-  return state.orders.map(order => {
+  let number = 0;
+  const sorted = [...state.orders.filter(order => waitsForFood(state, order)), ...state.orders.filter(order => !waitsForFood(state, order))];
+  return sorted.map(order => {
     const guest = state.guests.find(g => g.id === order.guestId)!;
     const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order)?.at ?? 'waiting'
       : guest.phase === 'eating' ? 'eating' : 'paying';
@@ -175,7 +178,7 @@ export function orderTickets(state: GameState): Ticket[] {
     else if (ticketState === 'paying') next = 'Прийняти оплату';
     else next = covers.get(order)!.next;
     const warning = warningOf(state, guest);
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, number: guest.phase === 'waiting-food' ? ++number : null, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
   });
 }
 

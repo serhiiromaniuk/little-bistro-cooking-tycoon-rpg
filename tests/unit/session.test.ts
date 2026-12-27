@@ -598,10 +598,10 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   session.selectHero('hero-2');
   go('pass');
   go('table-1');
-  expect(states()).toEqual(['eating', 'waiting']);
+  expect(states()).toEqual(['waiting', 'eating']);
   run(401);
-  expect(states()).toEqual(['paying', 'waiting']);
-  expect(kitchen().tickets[0]!.tableId).toBeNull();
+  expect(states()).toEqual(['waiting', 'paying']);
+  expect(kitchen().tickets[1]!.tableId).toBeNull();
   run(30);
   go('cash-desk');
   expect(states()).toEqual(['waiting']);
@@ -624,7 +624,7 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок' }], hands: [null, null], pass: [] });
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [] });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
@@ -734,7 +734,8 @@ test('ticket prioritization updates the session and the rendered next step', () 
   expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
   expect(hud).toContain('Поставити на плиту');
-  expect(hud).toContain('На початок черги');
+  expect(hud).toContain('Першим');
+  expect(hud).toContain('Терпіння:');
 });
 
 test('the evening and the night follow on from the last guest, saved at each step', async () => {

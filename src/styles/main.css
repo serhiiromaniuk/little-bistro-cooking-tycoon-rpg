@@ -79,6 +79,7 @@ button:disabled { opacity: .6; cursor: default; }
 .ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
 .ticket:last-child { margin-bottom: 0; }
 .ticket-text { min-width: 0; overflow-wrap: anywhere; }
+.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .7rem; line-height: 1.2; }
 .ticket-text span { display: block; }
 .ticket-text strong { color: #ffe28b; }
 .ticket-text .ticket-swap { color: #ffb4a8; }
@@ -86,6 +87,7 @@ button:disabled { opacity: .6; cursor: default; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */
 .side-column:has(.ticket-warn) { width: 17.5rem; }
+.side-column:has(.ticket button:nth-of-type(2)) { width: 17.5rem; }
 .hud .ticket:has(.ticket-warn) button:not(.ticket-text) { min-width: 4rem; padding: .2rem; font-size: .65rem; }
 .notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
 .notice-critical { border-color: #ff8d7e; }

@@ -144,3 +144,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T38: phone checks remain pending; the device-testing instructions have been translated.
 
 - T40: on both phones check that a line of five is readable beside the bistro name and menu board, and that the longer rating explanation fits its card; only one 844×390 browser screenshot of the line was inspected.
+
+- T41 ticket priority and patience layout: real phone check pending.
