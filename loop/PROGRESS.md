@@ -83,7 +83,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
   - [x] [worker] Add the daytime «Бістро» pause and session controls as in (a) 3.
   - [x] [worker] Add the live daytime «Бістро» data from (a) 3: today's menu, usable stock and separate deliveries, mastery, experience and guest book, with only saved money.
   - [x] [worker] Prepare read-only daytime menu and stock views with today's data and supplier cards.
-  - [ ] [worker] Make the remaining daytime sections read-only as in (a) 3, preserving navigation and skill details and putting owned shop items first.
+  - [x] [worker] Make the remaining daytime sections read-only as in (a) 3, preserving navigation and skill details and putting owned shop items first.
   - [ ] [worker] Connect the daytime «Бістро» screen and HUD as in (a) 3 using the session view controls, live data and read-only tabs; add the requested browser test for all sections, rotation and failed saves.
 - [ ] T44 Prototype: set one dish aside
   - [ ] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked. New schema. Files: src/core/recipes.ts, orders.ts, ledger.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, src/scene/BistroScene.ts, src/ui/Hud.tsx. Done when: unit tests show Lev cutting and plating a salad while the soup heats with the pasta set aside, a reload with and without the flag, a refused order, and one write-off at closing; with the flag off and the place empty nothing changes. Then stop: the owner plays with and without it.
@@ -115,6 +115,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `DayMenuTab` and `DayStockTab` render live `BistroData`; supplier selection is local to the view.
-- Wire these tabs when connecting the daytime screen. The remaining tabs still contain night controls.
-- `bistroSnapshot()` returns `BistroData` (or `'null'` when shut); use `session.cash()` for saved money and `openBistroView`/`closeBistroView` for pause handling.
+- Daytime tabs are ready but not wired: `DayMenuTab`, `DayStockTab`, and `ShopTab`, `DecorTab`, `StaffTab`, `ShiftTab`, `BuildTab`, `LabTab`, `Heroes` + `SkillTab` given `BistroData` and no `session` (that makes them read-only).
+- `BookTab` reads today from `data.phase`, so pass it `BistroData`. `StaffTab` still needs `showSkill`/`showShift`.
+- `bistroSnapshot()` returns `BistroData` (`'null'` when shut); money from `session.cash()`; pause via `openBistroView`/`closeBistroView`.
+- Tab styles are scoped to `.night-content`. «Нове» is cleared by `session.openSection(tab)` at night; check that it works while the view pauses.

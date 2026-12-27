@@ -31,9 +31,9 @@ function opener(skills: string[], hours: ShiftHours): string {
 
 const guestCount = (value: number) => value.toLocaleString('uk-UA', { maximumFractionDigits: 1 });
 
-/** D08: tomorrow's expected guests by hour and type, for the shift that will really run. */
-function Radar({ data }: { data: NightData }) {
-  const tomorrow = { ...data, day: data.day + 1 };
+/** D08: the expected guests of `day` by hour and type, for the shift that will really run. */
+function Radar({ data, day, when }: { data: NightData; day: number; when: 'Сьогодні' | 'Завтра' }) {
+  const tomorrow = { ...data, day };
   const ticks = serviceTicks(tomorrow);
   const { total, byType, byHour } = dayForecast(tomorrow, ticks);
   const { weather, event } = districtOf(data.seed, tomorrow.day);
@@ -44,10 +44,10 @@ function Radar({ data }: { data: NightData }) {
   const usual = data.regular.favorite;
   const dishOf = useDishOf();
   return <section className="radar" aria-label="Районний радар">
-    <h3>Завтра чекаємо ≈{guestCount(total)} гостей</h3>
+    <h3>{when} чекаємо ≈{guestCount(total)} гостей</h3>
     <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
-      : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.</p>
-    <ClosedRooms finished={finishedProjects(data)} seed={data.seed} day={tomorrow.day} when="завтра" />
+      : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.{when === 'Сьогодні' && ' Це план на весь день: дехто вже міг зайти.'}</p>
+    <ClosedRooms finished={finishedProjects(data)} seed={data.seed} day={tomorrow.day} when={when === 'Сьогодні' ? 'сьогодні' : 'завтра'} />
     {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
     {familiarVisits(tomorrow, ticks).map(visit => <p key={visit.type}>Ще зазирне {guestTypes.find(guest => guest.id === visit.type)!.name}, близько {clockAt(visit.tick)}.</p>)}
     {critic && <p>Завітає критик, близько {clockAt(critic.tick)}.</p>}
@@ -62,8 +62,10 @@ function Radar({ data }: { data: NightData }) {
   </section>;
 }
 
-/** How long the days to come are: what each length brings and what it asks. */
-export function ShiftTab({ data, session }: { data: NightData; session: Session }) {
+/** How long the days to come are, or by day today's: what each length brings and what it asks. */
+export function ShiftTab({ data, session }: { data: NightData; session?: Session | undefined }) {
+  // At night the choice is for tomorrow; by day there is only today.
+  const day = session ? data.day + 1 : data.day;
   const dishOf = useDishOf();
   const runs = shiftOf(data);
   const coverage = kitchenCoverage(data);
@@ -74,23 +76,25 @@ export function ShiftTab({ data, session }: { data: NightData; session: Session 
   const dishwasher = data.staff.find(({ works, jobs }) => works && jobs.includes('wash'));
   const washer = dishwasher ? findWorker(dishwasher.id)!.name : null;
   const works = data.works?.daysLeft ? data.works : null;
+  const lasts = session ? 'триватиме' : 'триває';
   return <div className="night-panel"><h3>Довжина зміни</h3>
-    <p>З 09:00, з наступного дня. Утримання й зарплата не залежать від довжини; більше гостей — більше продуктів.</p>
+    <p>З 09:00{session && ', з наступного дня'}. Утримання й зарплата не залежать від довжини; більше гостей — більше продуктів.</p>
     <Upkeep data={data} />
     {works && <p className="staff-warning" role="status">Тривають роботи, ще {daysText(works.daysLeft)}: зміни коротші на {findProject(works.projectId)!.shiftCutPercent}%.</p>}
-    {runs !== data.shiftHours && <p className="staff-warning" role="status">{data.shiftHours > 10 ? `Обрано ${data.shiftHours} год. ${lateReason} Зміна триватиме ${runs} год.` : `Обрано ${data.shiftHours} год, але зараз Лев стільки не витягне: зміна триватиме ${runs} год.`}</p>}
-    <p>Фактично завтра: до {clockAt(serviceTicks({ ...data, day: data.day + 1 }))}.</p>
+    {runs !== data.shiftHours && <p className="staff-warning" role="status">{data.shiftHours > 10 ? `Обрано ${data.shiftHours} год. ${lateReason} Зміна ${lasts} ${runs} год.` : `Обрано ${data.shiftHours} год, але зараз Лев стільки не витягне: зміна ${lasts} ${runs} год.`}</p>}
+    <p>{session ? 'Фактично завтра' : 'Сьогодні'}: до {clockAt(serviceTicks({ ...data, day }))}.</p>
     <div className="shift-options">{SHIFT_HOURS.map(hours => {
       const allowed = shiftAllowed(data, hours);
       const ticks = cutByWorks(data.works, hours * TICKS_PER_GAME_HOUR);
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
         <p><strong>{hours} год</strong> · до {clockAt(ticks)}</p>
-        <p>≈{demandPlan({ ...data, day: data.day + 1 }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
+        <p>≈{demandPlan({ ...data, day }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
         <p>{allowed ? cookText(data.skills, ticks, cook, washer) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
-        <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
+        {session ? <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
+          : runs === hours && <p><strong>✓ Обрано: {hours} год</strong></p>}
       </section>;
     })}</div>
-    {data.skills.includes('D08') && <Radar data={data} />}
+    {data.skills.includes('D08') && <Radar data={data} day={day} when={session ? 'Завтра' : 'Сьогодні'} />}
   </div>;
 }

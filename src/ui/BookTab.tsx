@@ -3,10 +3,12 @@ import { useDishOf } from './familyBook';
 import { guestTypes } from '../content/guests';
 import { BOOK_DAYS, isCheapVisit, isFastVisit, MAX_LOYALTY, nextVisitDay, typical } from '../core/book';
 import { DISTRICT_FROM_DAY } from '../core/district';
-import type { NightData } from './NightScreen';
+import type { BistroData, NightData } from './NightScreen';
 
-export function BookTab({ data }: { data: NightData }) {
+export function BookTab({ data }: { data: NightData & Partial<Pick<BistroData, 'phase'>> }) {
   const dishOf = useDishOf();
+  // Only the daytime data names its phase: then the next visit may still be today.
+  const from = data.phase ? data.day : data.day + 1;
   return <div className="night-panel book-tab">
     {/* The critic has a page only once they have been served. */}
     {guestTypes.filter(guest => guest.id === 'critic' || guest.id === 'oksana' || guest.id === 'taras' ? data.book.visits[guest.id] : guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {
@@ -18,7 +20,7 @@ export function BookTab({ data }: { data: NightData }) {
         {guest.id === 'regular' && <>
           <p>Лояльність: {data.regular.loyalty} з {MAX_LOYALTY} · добрий візит додає, поганий забирає</p>
           <p>{data.regular.favorite ? `Як завжди: ${dishOf(data.regular.favorite)!.name}` : 'Ще не знаємо, що тут «як завжди».'}</p>
-          <p>Зазирне: день {nextVisitDay(data.regular, data.day + 1)}</p>
+          <p>Зазирне: день {nextVisitDay(data.regular, from)}</p>
         </>}
         <p>Обслужено: {data.book.visits[guest.id] ?? 0} · Невідомих фактів: {facts.length - known.length}</p>
         {data.skills.includes('D02') && <details>
