@@ -60,8 +60,8 @@ Goal: one short break can hold part of a shift, and a full session holds a shift
 
 **LOCK. The division of labor is the point of the game.** One hero cannot do everything: the day depends on the kitchen and the hall working together, and the player decides where she is needed right now.
 
-- **Lev** works only in the kitchen: fridge, cutting board, stove, counter, sink and the kitchen side of the pass.
-- **Mira** works only in the hall: tables, entrance, till, ware return and the hall side of the pass.
+- **Lev** works only in the kitchen: fridge, dry shelf, cutting board, stove, counter, tea corner, sink, drainer, set-aside shelf, and the kitchen side of the pass and of the dirty rack.
+- **Mira** works only in the hall: tables, entrance, till, and the hall side of the pass and of the dirty rack.
 - **The pass** is the only place where a dish goes from Lev to Mira. Lev does not carry food to a table; Mira does not cook or wash ware.
 - **The other's job.** Tapping it sends nobody; it briefly says whose job it is and offers to switch.
 - **Growth.** Skills, items and staff strengthen a hero's domain or take away routine, but do not erase the line between the heroes.
@@ -122,7 +122,7 @@ Renovation (GD-10): e.g. +4 tables for 3500 ₴, 5 working days, −25% of the a
 
 **LOCK:** isometric / pseudo-3D, fixed slots with moving and upgrades. Hybrid camera: kitchen, hall, overview. One hero is active, switched by portrait. The inactive one performs the current task passively. No joystick, free walking, complex physics or 3D camera is needed.
 
-Starting map: kitchen (storage/fridge, cutting board, single-burner stove, sink, counter «Стільниця», pass) and hall (2 tables, entrance, till, ware return spot). Each station's sign names its action, and an idle tap explains the place (Playtest1 (a) 7).
+Starting map: kitchen (dry shelf and fridge, cutting board, single-burner stove, sink, drainer, counter «Стільниця», tea corner, set-aside shelf; sink to shelf is one unbroken run on the left wall), the partition with the pass and the shared dirty-ware rack, and hall (2 tables, entrance, till). No signs: a place shows its name for 2 s when the active hero arrives, then it fades; an idle tap explains the place. One person per standing cell and per chair; three places at the till, others wait seated (Playtest2 §2, §5).
 
 - **The pass** is a shared boundary, reachable by both from the matching point.
 - **Ware.** At the start six clean plates and two cups as a configurable resource (TUNE).
@@ -135,7 +135,7 @@ On a switch the camera moves for 180–250 ms (TUNE), then rests on the zone ins
 - **Overview** does not switch the active hero; interacting with the other's zone suggests a switch and does not run a command covertly.
 - **Switching during a minigame.** Tapping the other hero's portrait works during an active minigame too: it goes passive and progress is kept.
 - **Quick switches.** On a repeated switch the camera does not stack animations; it recomputes the end point.
-- **Tap targets.** All important points have a large enough tap target.
+- **Tap targets.** Tight to the model, not a common box; places in a zone view at least 36 px square at 844×390 and 30 at 667×320, about 28 in the overview. The full-size way to do everything is the list «Місця й дії» (Playtest2 §5).
 
 **Tap-to-task:** tap a table, station or object → one obvious action at once, several options open a small selector → the hero walks to the point automatically → performs it. For orders, the station shows what the hero would do there now, taken from the numbered list; the choice is made on arrival, and «Першим» changes it until then. The list orders the kitchen, not serving. The selector stays for cutting ahead.
 
@@ -156,19 +156,21 @@ A hybrid of manual and passive actions.
 
 | Operation | Manual (real s, TUNE) | Passive (real s, TUNE) | Note |
 |---|---:|---:|---|
-| Chop a portion | 3 | 8 | 3–5 short swipes or equivalent taps |
+| Chop a portion | 3 | 6 | 3–5 short swipes or equivalent taps |
 | Wash a plate | 2 | 6 | Swipe/tap, a clean plate goes to stock |
-| Stir | 3 | 7 | Circular gesture or tap |
-| Assemble a dish | 3 | 7 | Tap the ingredients or drag/drop |
+| Stir | 3 | 6 | Circular gesture or tap |
+| Assemble a dish | 3 | 6 | Tap the ingredients or drag/drop |
 | Fry / boil | Fixed process, manual flipping/removal | The same heat process | Swipes do not speed up heating; passive needs attention until the finish |
-| Clear a table | 2 | 5 | Daughter, ware → sink |
+| Clear a table | 2 | 5 | Daughter, ware → rack, carried by hand |
+| Take products | 1 per source | 1 per source | Dry shelf, fridge or tea corner |
+| Stack washed ware | 1 | 1 | Part of the washing job |
 
 For active operations progress is normalized 0..1; passive finishes the remainder at its own speed.
 
 - **Return to manual.** Returning to manual uses the part already done; a failed swipe takes no resources.
-- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism). Open question: one place to set a dish aside at the counter, decided only after a prototype (Playtest1 (a) 6).
+- **Parallelism.** A work station is busy, but the character can leave a self-running heat operation and go to another station (from the base start for the simplest recipes; skills increase parallelism). One shelf, there from Day 1, takes one load that is not plated.
 - **Serving.** Cooked food does not teleport to the guest: it needs the pass, ware and serving.
-- **Dish chain**: reserved ingredients → preparation → processing → ready → plate/pass → serving → payment.
+- **Dish chain**: take the products → prepare → heat → take off → plate → pass → serving → payment. Every recipe starts with taking; an empty burner, board or counter starts nothing. Full chains per dish: Playtest2 §3.
 - **Mistakes.** Spoiled dishes can be written off and the order repeated; the cost and reason appear in the report.
 
 **Recipes.** The father's base book, themed books for money, required techniques, suppliers and equipment.
@@ -184,7 +186,7 @@ Starting data for 0.1 (TUNE; all portions are abstract):
 | Recipe | Ingredients | Stations / operations | Price / cost ₴ |
 |---|---|---|---:|
 | «Чай» (tea) | tea, water | heat → cup | 30 / 6 |
-| «Тост із сиром» (cheese toast) | bread, cheese | assemble → stove → plate | 55 / 18 |
+| «Тост із сиром» (cheese toast) | bread, butter, cheese | assemble → stove → plate | 55 / 24 |
 | «Яєчня» (fried eggs) | eggs, butter | stove → plate | 70 / 24 |
 | «Овочевий салат» (vegetable salad) | tomato, cucumber, oil | chop → assemble | 75 / 26 |
 | «Паста з томатами» (tomato pasta) | pasta, tomato, oil | chop → boil → assemble | 100 / 35 |
@@ -262,7 +264,7 @@ A deterministic flow with random variations.
 Life cycle: arrival → queue → seated → ordering → waitingFood → eating → waitingPayment → departed. The line has 5 places (TUNE). A guest who finds them full leaves without a review and counts as lost.
 
 - **Table.** A table has its own state: clean / reserved / occupied / dirty.
-- **Ware.** A guest who returns their ware frees a clean table; the ware goes to the sink and does not become clean automatically.
+- **Ware.** The 8 pieces are always in exactly one visible place. A guest carries returned ware to the shared rack on the partition, Mira carries cleared ware there; Lev takes it, washes it and stacks it on the counter; only stacked pieces can be used (Playtest2 §4).
 - **Leaving.** A guest may leave before ordering, after a refusal or after a long wait; a paid dish is not paid for again.
 - **0.1 scope.** In 0.1 one guest and one dish per table; groups and several courses come later. A "couple" in 0.1 is one guest entity with one shared order.
 - **Archetype releases.** Student and grandmother work in 0.0.2; the first five archetypes of the table in 0.1; those marked "later" from 0.3+.
@@ -362,7 +364,7 @@ Early closing after perk D05 (0.2): stop taking new guests, finish those already
 - **Protected equipment.** Never take away the starting stove, table or minimum tools.
 - **Abuse protection.** Aid cannot be farmed endlessly: do not grant it if there is enough cash or stock.
 - **Loan** (TUNE): 400 ₴ interest-free. Available at night if the till holds less than 200 ₴ and stock is not enough for 6 portions. Repayment is 50 ₴ per open day, starting on the third day after receiving it; a payment does not push the till below 200 ₴, the rest carries over. One loan at a time; the next one 7 open days after full repayment.
-- **Recovery menu.** If the loan condition is met but the loan is unavailable, the game gives ingredients for exactly 6 teas and 6 toasts. They cannot be sold, and the remainder disappears after closing.
+- **Recovery menu.** If the loan condition is met but the loan is unavailable, the game gives ingredients, butter included, for exactly 6 teas and 6 toasts. They cannot be sold, and the remainder disappears after closing.
 
 ## 8. Character growth and the tree (GD-06)
 
@@ -553,6 +555,7 @@ This is the order of introduction, not forcibly scripted defeats.
 - **Difficulty.** Do not scale by a fixed % every day regardless of the player.
 - **Events.** Weather, local happenings, discounts, delivery delays, repairs, a critic, regular visitors.
 - **Event limits.** No more than one significant negative event per day, with a cooldown (TUNE: 3 days); warn about forecast events through the district bulletin.
+- **The street.** Outside the building is a drawn old-town lane with garden and stream, quiet constant motion and rare passers-by. It has no effect on the game (Playtest2 §5).
 - **The critic** (T34, TUNE). On the day of the news about them one person outside the shares comes: budget 250–350 ₴, takes the best-mastered dish on the menu, quality counts for 60% of the review. The review counts as 5 ordinary ones in the day's average and is printed in the evening as a column. From 85 points it is praise: for the next three days there are 60% more gourmets; a bad review has no consequences beyond the ordinary daily rating step.
 - **No external data.** Do not simulate real weather, calendar, geolocation or external APIs.
 - **Late game**: different restaurant builds, signature recipes, decor, staff, long shifts, renovation.
@@ -579,7 +582,7 @@ Do not turn strategy screens into an active HUD.
 - **Signal from the other zone.** The most important signal of the other zone is aggregated on the portrait: normal/attention/urgent, color + icon + short text.
 - **Signal priority.** At most one critical signal at a time, without losing the other reasons in the context view.
 - **Accessibility.** Color is not the only carrier of information.
-- **Touch.** A touch area of 44×44 CSS px where possible; do not overlap safe edges, the notch or browser bars.
+- **Touch.** Buttons, portraits and list rows are at least 44×44 CSS px; places in the room follow GD-02 «Tap targets». Do not overlap safe edges, the notch or browser bars.
 - **Modes.** Two modes of animation/transparency.
 - **Glass** is only for controls and navigation: translucent fills, outlines, gradient; no constant refraction or blur of the Canvas.
 - **The minigame** is compact and allows a tap alternative; a gesture interrupted by a system screen keeps the completed part.

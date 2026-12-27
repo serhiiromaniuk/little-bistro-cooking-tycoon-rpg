@@ -589,12 +589,21 @@ Design, limits and numbered acceptance: [Release_Look_UI_Sound.md](Release_Look_
 | T45 P0 | T28 | Framing, canvas, 3× sheets, art scripts, larger figures, richer room, budget trial (RL (a)) | RL 1 without orders; only the new sheets are loaded; one changed sheet is rebuilt alone with `art/out/` empty and with stale files; hall repaint and both renderers work; projected budgets hold |
 | T46 P0 | T45 | Everything else drawn: food, ware, signals, decor and bought things, icons, portraits, title, comics (RL (a) «Coverage») | RL 2; dishes and clean, dirty and ready told apart in grayscale at 667×320 |
 | T47 P1 | T45 | Four looks for each ordinary guest type (RL (b)) | RL 3; the type is still recognised in the smallest view |
-| T48 P1 | T46,T47 | Poses, clips, chairs, moving objects, loading by need (RL (c)) | RL 4; stress scene and 20 scene changes within the memory limit |
-| T49 P0 | T46,T48 | Shared interface parts, the shift screen, station names on demand (RL (d)) | RL 1, RL 5, RL 6 for the shift; a new player gets from the first guest to payment with hints on |
-| T50 P1 | T49 | Night, «Бістро», report, title, pause, settings, comics (RL (d)) | RL 6 for every screen; each section reachable in one tap; no lost information, only moved |
+| T48 P1 | T46,T47; the rest after T62 | Poses, clips, chairs, moving objects, loading by need (RL (c)) | RL 4; stress scene and 20 scene changes within the memory limit |
+| T49 P0 | merged into T59 | Shared interface parts, the shift screen, station names on demand (RL (d)) | RL 1, RL 5, RL 6 for the shift; a new player gets from the first guest to payment with hints on |
+| T50 P1 | T48,T59 | Night, «Бістро», report, title, pause, settings, comics (RL (d)) | RL 6 for every screen; each section reachable in one tap; no lost information, only moved |
 | T51 P1 | T50 | Sound discussion until both agree, then the player, controls and scripts (RL (e)) | RL (e) rewritten and agreed; Q21 except on phones; pause and mute parts of RL 7 |
 | T52 P1 | T51 | All effects, ambience, music, mix, listening page (RL (e)) | RL 7; every listed sound is wired to its event and has a licence note |
-| T53 P0 | T45–T52 | Final pass: play a day and a late-game day, look at every screen, fix what falls short, README and phone checks | RL 1–9; README no longer says there is no sound; one list of what the owner should judge |
+| T53 P0 | T45–T52, T54–T62 | Final pass: play a day and a late-game day, look at every screen, fix what falls short, README and phone checks | RL 1–9; README no longer says there is no sound; one list of what the owner should judge |
+| T54 P0 | T48 (guest and person art done by 27.12) | Rules, grey layout, standing places (Playtest2 §2, §5) | Nobody shares a cell; phone framing proved before any render |
+| T55 P0 | T54 | Ware is carried (§4) | 8 pieces counted at every tick, through closing and reload |
+| T56 P0 | T55 | Tea, eggs and toast step by step (§3) | All three from source to pass, bad cases included |
+| T57 P0 | T56 | All other recipes, prep, books, lab | Every recipe runs at both speeds |
+| T58 P0 | T57 | Staff, breakdowns, closing, balance | Solo and staffed bot shifts end with nothing stranded |
+| T59 P0 | T58 | Touch, words, calm shift screen (includes T49) | Whole day by taps and by keyboard |
+| T60 P1 | T59 | Kitchen art, food stages, hands, moving objects | Every stage and place seen once in final art |
+| T61 P1 | T60 | The lane outside | Both expansions, weather, memory, pause |
+| T62 P1 | T61 | Whole shifts and tuning | 8, 12 and 20 guests played |
 
 ### Cross-cutting (R0 onward)
 

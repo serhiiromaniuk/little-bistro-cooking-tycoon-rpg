@@ -10,9 +10,9 @@ Tickets T45–T53 in TR §9 point here. The style itself is in [Style_Guide.md](
 4. The screen shows only what the next decision needs.
 5. The bistro can be heard, and can be silenced.
 
-No game rule, balance number or saved field changes. `SCHEMA_VERSION` stays.
+No game rule, balance number or saved field changes. `SCHEMA_VERSION` stays. This does not hold for T54–T62 ([Playtest2.md](Playtest2.md)).
 
-**Order:** art, variations, animation, interface, sound, final pass. No slice of a later stage starts while an earlier stage is open.
+**Order:** T54–T62 ([Playtest2.md](Playtest2.md)), the rest of T48, then T50, T51, T52, T53. One ticket after the other. T49 is merged into T59. Where Playtest2 differs from this document, Playtest2 wins.
 
 ## Where we start
 
@@ -107,7 +107,7 @@ More orders or actions than three show as «+2», and one tap opens the full lis
 
 **Removed from the permanent screen:** station signs, ware signs, the captions over the staff, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
 
-- A station's name shows while it is selected, hinted or broken, and in the overview. Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass. The pause menu has «Назви станцій завжди». A worker's name and job follow the same rule in one short line: with that switch on, or while they cannot go on; their clip tells the rest.
+- A station's name shows for 2 s when the active hero arrives, never permanently (Playtest2 §5). Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass.
 - Ware appears as a small picture with a number only when one clean kind is down to 1 or something is dirty.
 - One hint at a time, at most two lines and one button. A hint, a message and a context panel never show together: panel first, then message, then hint.
 
