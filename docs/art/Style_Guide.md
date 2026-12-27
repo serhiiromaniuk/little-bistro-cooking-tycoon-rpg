@@ -55,7 +55,7 @@ A crowded HUD can shrink a zone to 1.08 / 0.78, a larger hall to 0.93 / 0.67. Ph
 
 - At the smallest view aim for **2 CSS px** across an essential stroke or gap and **6 CSS px** across a defining shape. Start with 5 and 14 logical px respectively. Merge smaller shapes. If a cue falls below the minimum, repeat it in a readable DOM control or ticket.
 - At overview size show the person, station and state. Let the zone view and ticket identify the exact dish. Test silhouettes in grayscale at actual size without magnification.
-- The scene adds 6 logical px on each side for hits. A hero’s 76×84 hit box is about 49×55 CSS px in the smallest full overview. Use a 44×44 CSS px button or open the zone when a target is too small. Keep the frontmost target and active hero behavior intact. Avoid invisible padding that steals nearby taps.
+- Taps follow the silhouette of the model, without shadow, steam or empty margin ([Playtest 2](../Playtest2.md) §5), so give each station a compact outline that its neighbours do not cover.
 
 ## Palette and surfaces
 
@@ -115,8 +115,8 @@ Use the following marks on a dark backing. Pair them with Ukrainian text in the 
 
 | State | Color | Shape and other cue |
 |---|---|---|
-| Clean | #F4F6F4 | Clear rim, empty center, small glint and «Чисті» count |
-| Dirty | #8A5A2B | Uneven brown smear, three rising curls on the table and «Брудні» count |
+| Clean | #F4F6F4 | Clear rim, empty center, small glint |
+| Dirty | #8A5A2B | Uneven brown smear, three rising curls on the table |
 | Heating | #83C9F4 | Filled circle with the seconds left and cooking status |
 | Almost ready | #8EDB83 | Ring round the seconds left, with skill `F04` |
 | Ready | #8EDB83 | Solid triangle and ready text on the ticket |
@@ -167,7 +167,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
 | B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
 | B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |
-| B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Count signs on the front of the counter and the sink |
+| B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Leave the sheet when T55 removes the ware counts |
 | B | `dirty-plate`, `dirty-cup` | 40×44 | Left on a table, with curls. The cup lies on its side, or the curls look like the steam of a fresh tea |
 | B | `bubble-order`, `bubble-smile`, `heat-<stage>`, `patience-*`, `progress-*`, `count-clean`, `count-dirty`, `frame-pick`, `hint-arrow` | by [signals.py](../../art/signals.py) | Marks of a fixed size. A bar is a track and a filling, which the game shows from the left |
 | B | `tag-*`, `frame-select`, `frame-refused`, `frame-work`, `frame-hint` | by [signals.py](../../art/signals.py) | Cut and stretched to size (`panelCuts` in [art.ts](../../src/scene/art.ts)), so whatever must not stretch lies within the cut of a corner |
@@ -200,7 +200,7 @@ python3 art/pack.py --check
 - Render the comic panels with `-P art/comic.py` and pack with `python3 art/pack.py --comic`. A panel with a sign prints where each word goes on the page's 320×224 grid; copy that into [comics.ts](../../src/content/comics.ts). The words stay live in the page. Comic sets reuse the game's cooker, cupboards and worktops; a hand that holds or points is a `grip` of `hero()`, and each panel has one clear gesture.
 - The faces beside names are the `portraits` sheet: `bust()` in [game.py](../../art/game.py) leans the room's own figure back to eye height, so a change to `CAST` needs both that person's sheet and `portraits` rendered again. Sheets for the page are listed in `PAGE_SHEETS` in [pack.py](../../art/pack.py) and go to `src/ui/art/`, where the room never loads them; [Portrait.tsx](../../src/ui/Portrait.tsx) shows them.
 - Every ingredient, item and dish has a 48×48 frame on the page's `icons` sheet ([icons.py](../../art/icons.py), [Icon.tsx](../../src/ui/Icon.tsx)). A new content ID needs one, and a change to a food or decor model it reuses needs `icons` rendered again.
-- Render sprites at 3× and rooms at 2.5×. Keep the base pose under its existing name and use suffixes such as `lev-walk-front-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin`, `crown` and the carrying `hand`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
+- Render sprites at 3× and rooms at 2.5×. Keep the base pose under its existing name and use suffixes such as `lev-walk-front-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin`, `crown` and the carrying `hand`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave names to the game.
 - Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check` and project the release with `python3 art/budget.py` after the production build.
 
 ### Budgets from the technical requirements
@@ -216,4 +216,4 @@ Use [TR §§5–6](../Little_Bistro_Technical_Requirements_and_Tasks.md) as acce
 
 1. How much local character should the room have? Default to a contemporary Ukrainian neighborhood bistro with a restrained woven motif on linen and a family photo wall.
 2. How stylized should the family look? Default to the three-head figures above, with more natural expressions in the comics.
-3. How prominent should station names be? Default to compact Ukrainian signs in the scene and a full-size name on selection. Keep the names visible until phone play confirms the silhouettes work.
+3. How prominent should station names be? Decided in playtest 2: only for 2 s when the active hero arrives, never permanently ([Playtest 2](../Playtest2.md) §5).

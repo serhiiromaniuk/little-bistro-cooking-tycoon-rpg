@@ -38,7 +38,6 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T20 two-day playtest: on both phones, follow `docs/Device_Testing.md` §7 "Skill map and two days with the book", including map finger scrolling and the iPhone Home Screen; report whether another day feels appealing.
 - T20 skill map: on both phones, open «Навички» at night, drag the map with a finger, try + and −, tap nodes and learn «Цікаві спостереження»; scroll the long text beside the map and check that «Перейти до ранку» stays easy to hit on every tab.
 - T19 first two minutes: on both phones, follow `docs/Device_Testing.md` §7 "First two minutes": from «Нова гра» play only by the hints, time the first payment (aim: within 90 s of «Відкрити»), check the first-payment dialogue and whether the night card makes clear what to buy and why.
-- T19 names: on both phones, check that the station signs can be read in focus and in «Огляд», the two-line «Повернення посуду» too.
 - T19 roles: on both phones, tap the other hero's work in focus and in «Огляд»: nobody should walk, «Це робота …» and «Перемкнути» should be easy to read and hit, and the red frame on the tapped station easy to tell from the yellow one. Play two or three orders and say whether switching feels like the point of the game or like a chore.
 - T19 hints: on both phones, start a new game and follow the hint card through the first order: it should cover no button or station you need, its two buttons should be easy to hit, the outlined station easy to spot, and the hint list on the pause screen should scroll with a finger.
 - T19 experience: on both phones, check the level message during a day (also together with «Оплачено») and the «Досвід» block of the evening report at landscape size.
@@ -69,7 +68,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T12 alerts and Q11 on both phones: put the eggs on with hero 1 and switch to hero 2; an alert should appear when ready, turn urgent, then report them burnt, and hide on hero 1 and in «Огляд». Check that it covers no control. Lock the phone while the eggs are ready, wait, unlock: the stage is unchanged until «Продовжити». Reload mid-heating: the game returns paused and the eggs are ready after only the time that was left.
 - T32 phone guide additions: on both phones, fill §7 rows for reload mid-walk, mid-work and mid-heating, system-edge swipe, two fingers on the pad and portrait switch during counter work.
 - T32: on both phones, play the Roadmap §4 demo script once on a toast (assemble half, switch, send hero 2, return and finish, heat, lock for a minute, reload mid-walk and mid-plating).
-- T14 kitchen scene: on both phones, check that the plate and cup counts on the signs are legible in the kitchen view and «Огляд», that dirty tables stand out, and that the dish, foam and cloth show which station is being worked.
+- T14 kitchen scene: on both phones, check that clean and dirty stacks are told apart in the kitchen view and «Огляд», that dirty tables stand out, and that the dish, foam and cloth show which station is being worked.
 - T23: on both phones, check that the helper's name and job over his head can be read, that he is told apart from Lev and Mira, and that «Персонал» scrolls to its buttons.
 - T24: on both phones (Safari tab and Home Screen app), «Зберегти копію» must end in a file that «Відкрити копію» can pick, also after moving it to the other phone.
 - T37: after wiring, check all four comics and their touch controls on both phones; only desktop 667×320 screenshots have been inspected.
@@ -152,9 +151,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T41 order of work: on both phones check that the number tags over the stations and pans, the seconds in the stove sign, the pass label and a long step on Lev’s portrait are readable; only 844×390 and 667×320 browser screenshots were inspected.
 
-- T41 station names: real-phone readability remains untested; renderer choice stays provisional.
 
-- T41 kitchen signs: check on both phones that the second lines, the fanned-out back-row signs with their lines, and the words on an idle tap are readable; only 667×320 and 844×390 browser screenshots were inspected.
 
 - T41 room signals: real-phone visibility and patience-bar clearance remain unchecked; renderer choice remains provisional.
 

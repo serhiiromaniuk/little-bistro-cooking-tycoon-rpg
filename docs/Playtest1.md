@@ -7,7 +7,7 @@ Checked against commit `b0787f6` (same game code as `dd3a42e`). *Measured* means
 1. **Sections:** a section appears when it becomes usable. The same sections open by day, read-only, with the game paused.
 2. **Guests:** the rating will really drive the flow. Today tables cap demand and the rating barely matters. This is a wrong rule, not weak presentation.
 3. **Cooking:** the player already chooses the step and can reorder orders, but the screen shows neither. Make the order, Lev's step and the dish in the pan visible now. Test a place to set food aside as a prototype before it becomes a rule.
-4. **Kitchen objects:** the counter gets a clearer name, and every station says what it does.
+4. **Kitchen objects:** the counter gets a clearer name, and an idle tap says what a place is for.
 5. **Feel:** show needs, results and the other hero's trouble first. Lunch pairs and seating guests by hand wait until the owner has played this.
 6. **Testing:** a developer option for a 1 h or 2 h shift comes first.
 
@@ -152,7 +152,9 @@ So: mostly weak presentation, plus one real gap.
 - **Without the flag** nothing new can be put down, but food already there stays in the save and can be taken or thrown away. At closing it is written off once, like food in hands.
 - Either button drops Lev's task, like any other order. Throwing away the set-aside dish is «Забрати», then «Викинути».
 
-**Rejected:** carrying each product and plate by hand. A dish already takes 2–4 station taps plus the pass, table and till, for two heroes on a phone. GDD §1 rules out superhuman speed and §4 sets one tap for one action. Plates stay a counted resource.
+**Replaced by [Playtest 2](Playtest2.md) §3 and §4:** products and ware are carried, and the shelf is part of the kitchen from Day 1. What follows was the reason on the first playtest.
+
+**Rejected then:** carrying each product and plate by hand. A dish already takes 2–4 station taps plus the pass, table and till, for two heroes on a phone. GDD §1 rules out superhuman speed and §4 sets one tap for one action. Plates stay a counted resource.
 
 ### 7. «Стійка» and «Видача» (new comment)
 
@@ -161,26 +163,24 @@ So: mostly weak presentation, plus one real gap.
 - «Стійка» also means a bar counter, where one would hand food over. The lab and the skill F01 already call the same object «стільниця». The board's sign is «Нарізання», an action among nouns.
 - An idle tap answers «Немає що готувати», not what the place is for. The fridge and the ware return do nothing on a tap and do not say so.
 
-**Decision: names, a second line on the sign, and words on an idle tap. No new art, no new logic.**
+**Decision: clear names and words on an idle tap.** The signs with a second line are replaced by [Playtest 2](Playtest2.md) §5: a name shows for 2 s on arrival. «Холодильник» is now part of «Продукти», where taking starts every recipe, and the ware return is the rack.
 
-| Object | Sign | Second line | Idle tap says |
-|---|---|---|---|
-| Board | «Дошка» | «нарізати» | «Тут нарізають. Зараз нічого різати» |
-| Counter | «Стільниця» | «зібрати, викласти» | «Тут збирають страву й викладають на тарілку» |
-| Stove | «Плита» | «готувати» | «Тут готують гаряче» |
-| Pass | «Видача» | «Лев → Міра» | «Сюди Лев ставить готове, звідси забирає Міра» |
-| Sink | «Мийка» | «помити» | «Тут миють брудний посуд» |
-| Fridge | «Холодильник» | none | «Продукти беруться звідси самі» |
-| Ware return | «Повернення посуду» | none | «Гості лишають тут посуд» |
+| Object | Name | Idle tap says |
+|---|---|---|
+| Board | «Дошка» | «Тут нарізають. Зараз нічого різати» |
+| Counter | «Стільниця» | «Тут збирають страву й викладають на тарілку» |
+| Stove | «Плита» | «Тут готують гаряче» |
+| Pass | «Видача» | «Сюди Лев ставить готове, звідси забирає Міра» |
+| Sink | «Мийка» | «Тут миють брудний посуд» |
 
-Second lines hide in the overview if they do not fit. The board keeps its choice of what to cut ahead.
+The board keeps its choice of what to cut ahead.
 
 ## (b) GDD edits
 
 | Section | Old rule | New rule |
 |---|---|---|
 | §3 "Strategy screens" | The clock is stopped | Add: also when «Бістро» is opened by day; the player returns to the same moment |
-| §4 "Starting map" | "sink, counter, pass" | Counter = «Стільниця». Each station's sign names its action; an idle tap explains the place |
+| §4 "Starting map" | "sink, counter, pass" | Counter = «Стільниця». An idle tap explains the place |
 | §4 "Tap-to-task" | Several options open a small selector | For orders: the station shows what the hero would do there now, taken from the numbered list; the choice is made on arrival, and «Першим» changes it until then. The list orders the kitchen, not serving. The selector stays for cutting ahead |
 | §4 "One task" | Confirm only if resources would be lost | Add: dropping a half-done step is announced |
 | §5 "Parallelism" | Nothing on setting food aside | Add as an open question: one place at the counter, only after a prototype |

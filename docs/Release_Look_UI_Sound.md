@@ -25,11 +25,11 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 ## (a) Art quality and coverage — T45, T46
 
-**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall), the containers and the count of dirty ware join a view when that covers nothing tapped and the room shrinks by at most a tenth, in the overview a fifth. Passing messages may cover the room. The room keeps its place while the view still clears the HUD, so that it does not jump with every new word on a button.
+**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall) and the containers join a view when that covers nothing tapped and the room shrinks by at most a tenth, in the overview a fifth. Passing messages may cover the room. The room keeps its place while the view still clears the HUD, so that it does not jump with every new word on a button.
 
 **Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
 
-**Sprites.** Render sprites directly at 3× of the logical frame. Tap areas use 96×76 for stations and 64×72 for heroes, plus 6 units on each side.
+**Sprites.** Render sprites directly at 3× of the logical frame. Tap areas are the silhouettes of the models plus a margin of 8 CSS px that never enters another silhouette; the active hero has none (Playtest2 §5).
 
 **Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food, ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 2.5×, cropped to its bounds (1,670 px wide); only the current one is loaded and in memory, the other comes when the hall grows, and the hall's wall and floor colours are multiplied in where its half-size mask (`room-mask.webp`) is opaque. The kitchen always keeps the plaster and brick of the style target.
 
@@ -41,7 +41,7 @@ Measured on 2026-12-27 at 844×390, density 3:
 |---|---|
 | Room | Brick, window, wall lamps with baked warm light, shelves, plinths, both sizes, both terrace states |
 | Food | 16 dishes in a 36×27 frame; each recognisable on the pass, in hands and on a table; raw and half-made food where it is carried |
-| Ware | Clean and dirty plates and cups; the stacks at the sink and the counter follow the counts |
+| Ware | Clean and dirty plates and cups; the pieces on the rack, drainer and counter follow the counts |
 | Signals | Bubbles, heat stages, progress, patience, order tags, selection and hint frames in one set of shapes |
 | Bought things | Every decor piece, containers, chalkboard, name sign, and any other item the player buys for the room |
 | Interface | Hero, staff and guest portraits, 19 ingredients, 18 shop items, dishes, skills, status and section icons |
@@ -83,7 +83,7 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 `session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
 
-**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. The chair is a picture of its own, drawn also when it is empty, and no sit or eat frame contains one. `src/scene/seats.ts` puts chair and guest 0.78 cells behind the middle of their own table, facing it, on the side of the core cell, which stays; on the left everything is mirrored, the laid table too. `art/game.py` cuts what the table hides out of the seated frames at the same distance, and the scene draws them over the table and under the dish. Change both numbers together, and the table's shape only with the guests. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
+**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. The chair is a picture of its own, drawn also when it is empty, and no sit or eat frame contains one. `src/scene/seats.ts` puts chair and guest 0.78 cells behind the middle of their own table, facing it, on the stored side of the chair; the core seat is the cell where the chair is drawn (Playtest2 §5). On the left everything is mirrored, the laid table too. `art/game.py` cuts what the table hides out of the seated frames at the same distance, and the scene draws them over the table and under the dish. Change both numbers together, and the table's shape only with the guests. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
 
 **Loading.** The first frame needs the heroes, objects, current room, built terrace and one standing sheet with front and back views of all ten guest types and four workers. Load two at a time, with staff on shift first, then guests in the room and the day's arrivals in order. Reserve at most eight looks, evicting only unused ones. Standing figures cover delays, failures and a full cache. Downloads can finish during a paused restore, but the picture changes only on resume.
 
@@ -108,14 +108,14 @@ More orders or actions than three show as «+2», and one tap opens the full lis
 **Removed from the permanent screen:** station signs, ware signs, the captions over the staff, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
 
 - A station's name shows for 2 s when the active hero arrives, never permanently (Playtest2 §5). Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass.
-- Ware appears as a small picture with a number only when one clean kind is down to 1 or something is dirty.
+- Ware has no number: its stacks and the pieces on the rack show the count. A missing clean plate or cup is said in the reason on the ticket.
 - One hint at a time, at most two lines and one button. A hint, a message and a context panel never show together: panel first, then message, then hint.
 
 **Other screens.** Night and «Бістро»: a rail of sections with icon and name on the left, one content column, one main button. Shop, stock, menu and staff are cards: picture, name, price, one line of effect; the rest opens on tap. The evening report starts with three numbers (result, guests, rating) and one piece of advice; tables sit under «Докладніше». Title, pause, settings, comics, save errors and the rotate hint use the same parts.
 
 **Parts.** One small set in `src/ui/` used everywhere: button (main, quiet, danger), icon button, chip, card, panel, tab rail, meter, toast. One filled main button per screen; the rest are quiet. Colours, spacing (4, 8, 12, 16), radii and type sizes are CSS variables. Reading surfaces are paper #F4EAD8 with ink #3E3028; the HUD is slate. Headings and numbers use one bundled OFL font with full Ukrainian letters, at most 60 KB, licence beside it; body text stays the system font. Transitions last at most 200 ms, transform and opacity only.
 
-**Accessibility.** Text at least 14 px, 13 for secondary; «Великий текст» makes it 1.2 times larger. Contrast 4.5:1, 3:1 for icons and borders. Touch areas 44×44. Visible focus, keyboard order and a spoken name for every control and icon. Shape or word beside every colour. A tap alternative to every gesture. Stations, tables and heroes are also reachable as a list of buttons that appears on keyboard focus and to screen readers and does what a tap on the room does. A panel keeps the focus inside and gives it back when closed. Reduced motion and opaque panels stay. Every word is Ukrainian, short and in the words the game already uses.
+**Accessibility.** Text at least 14 px, 13 for secondary; «Великий текст» makes it 1.2 times larger. Contrast 4.5:1, 3:1 for icons and borders. Controls and list rows are at least 44×44 CSS px; places in the room and overview taps follow Playtest2 §5. Visible focus, keyboard order and a spoken name for every control and icon. Shape or word beside every colour. A tap alternative to every gesture. Stations, tables and heroes are also reachable in the list «Місця й дії», by touch, keyboard and screen reader, with the reason when an action is blocked. A panel keeps the focus inside and gives it back when closed. Reduced motion and opaque panels stay. Every word is Ukrainian, short and in the words the game already uses.
 
 ## (e) Sound — T51, T52
 
@@ -140,6 +140,8 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 | Download before the title and first shift can start | 5 MB |
 | Offline cache of one version | 15 MB: art 9, sound 3, the rest code and fonts. The kept previous version is reported separately. |
 | Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, with the room's source and repaint surface, two loads in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. `art/budget.py` reads the real sheets and takes the largest guest sheet for looks without clips. |
+| Outside picture and its moving parts (T61) | One picture of 1400×800 world units, from 1 px per unit: 4.5 MB in memory, up to 7 at 1.25, 150–250 KB to download; one 512×512 sheet, 1 MB. Inside the limits above. |
+| Room source (T60) | Freed after repainting: that leaves 9.8 MB for this release, 4 MB of it reserved for the new kitchen art |
 | Decoded sound | 32 MB: effects 8, ambience 4, one piece of music 20, which is at most 50 s in stereo or 100 s in mono |
 | Draws | 60 FPS and frame limits of TR §6.1, with 2 heroes and 20 people |
 
@@ -153,7 +155,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 Current projection: start 3.76/5 MB, art 5.63/9 MB, offline 12.27/15 MB and textures 94.98/96 MB.
 
-In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T49 must keep their names in the order list. A pan's tag still covers the signs of the board and the fridge until T49 removes those signs.
+In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 
 Phone results stay pending until the owner tests; never claim them.
 
@@ -165,8 +167,8 @@ Browser checks at 667×320, 844×390, 926×428 and 915×412 unless said otherwis
 2. **Coverage.** A test lists every frame ID the scene and content can ask for and finds each in a sheet, uncut and with its foot point; no drawing code for placeholders remains. Contact sheets at game size, in colour and grey, exist for every sheet.
 3. **Variety.** A run over 30 days shows all 24 ordinary looks; neighbours in number of one type differ; a reload keeps every look, also after guests left without a review.
 4. **Motion.** Every phase of a hero, worker and guest has its clip; a pause and reduced motion hold a frame; feet stay within one logical pixel of the core's position, and carried food in the mirrored hand. The stress scene plays real clips with 2 heroes, 4 staff and more than 12 looks; failed loads and 20 scene changes leave no error and no growth.
-5. **Calm screen.** With three orders and no hint the HUD covers at most 18% of 844×390 and 26% of 667×320, and no station, table or guest of the active zone.
-6. **Access.** Automatic checks for contrast, real hit areas of 44 px, clipping, focus return, names and Ukrainian-only text on every screen, at both text sizes. One test plays a whole day by keyboard and one by taps alone, without harness commands.
+5. **Calm screen.** With three orders and no hint the HUD covers at most 18% of 844×390 and 26% of 667×320, and no station, table or guest of the active zone; every place there keeps the tap square of Playtest2 §5.
+6. **Access.** Automatic checks for contrast, hit areas with the numbers of Playtest2 §5, clipping, focus return, names and Ukrainian-only text on every screen, at both text sizes. One test plays a whole day by keyboard and one by taps alone, without harness commands.
 7. **Sound.** Unit tests for the choice, limit and priority of sounds; browser tests for a refused unlock, pause, hidden page, resume and mute after a reload; a script that checks length, peak, loudness and licence notes of every file.
 8. **Budgets.** A script prints the sizes above and fails over a limit.
 9. `npm run check` and the whole browser suite pass, and each agent has compared the contact sheets and seeded pictures with the style target and named in its commit message what it looked at and which defects it found. Whether it is beautiful is for the owner to say.

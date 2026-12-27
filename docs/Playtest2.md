@@ -78,7 +78,7 @@ Each arrow is one tap. Every hot dish ends with: take it off the burner → coun
 | **Паста з грибами** (book) | «Продукти»: pasta, mushrooms, cream → board: cut mushrooms → burner: pot, 22 s → take off → counter: toss, plate → pass | 6 | 30 / 36 | 140 / 44 |
 | **Піца Маргарита** (book) | «Продукти»: flour, mozzarella, tomato, basil → counter: dough, tomato, cheese → burner: covered pan, 20 s → take off → counter: slice, plate → pass | 6 | 28 / 34 | 130 / 40 |
 
-Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. Walking adds about 4–6 s to an order (0.3 s a cell). Lev is free while a pan heats.
+Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. Walking adds 5–8 s to an order, from the pass back to the pass (0.3 s a cell): eggs and salads 4.8, pasta and soup 5.4, tea 6.0, toast, pancakes and pizza 7.2, hot sandwich and bruschetta 7.8. Lev is free while a pan heats.
 
 - Owner's question «а що ще треба, сам хліб смажиться і все?»: a toast needs butter and cheese and is put together before the pan.
 - Butter joins the emergency supplies (`stock.ts EMERGENCY_INGREDIENTS`), or a penniless morning cannot make a toast.
@@ -88,7 +88,24 @@ Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. W
 - **Lab dishes** use the chain of their base recipe.
 - **Staff** follow the same steps, sources and hands. No worker has an invisible supply.
 
-Is it too much tapping? Today's egg order costs 4 kitchen taps, the new one 5. Sol estimates about 18 commands a minute at 20 guests, below 13 at 12 guests. T58 measures it with bots and T62 by play; the first thing to loosen is hand work, not the chain.
+Is it too much tapping? Today's egg order costs 4 kitchen taps, the new one 5. The paper run below counts 9 commands a minute for both heroes at 8 guests, 10–11 at 12 and 15–17 at 20, with 13, 20 and up to 28 in the busiest minute. T58 measures it with bots and T62 by play; the first thing to loosen is hand work, not the chain.
+
+### Starting numbers and the paper run
+
+All TUNE: take **1 s** per source, hand work of chop, mix, assemble and plate **6 s alone / 3 s** with good strokes, washing **6 / 2 s** a piece, stacking **1 s** a trip, clearing 5 / 2 s, walking 0.3 s a cell. Patience, heating and ready windows stay as they are.
+
+A simplified model of the old and the new chains and ware on this layout: average of 200 seeds, one player giving one command at a time to both heroes. "Alone" leaves the work passive and answers after 0.5 or 2 s, "strokes" works by hand and answers after 1 s. It knows no breakdowns, wrong taps or stop list; it is neither the game nor a playtest.
+
+| Day | Lost, old → new: alone 0.5 s / alone 2 s / strokes | Order to plate at 2 s, median and slowest tenth, s | Patience used by the slowest tenth, at 2 s |
+|---|---|---|---:|
+| 8 guests, Day 1 | 0 / 0 / 0 | 26, 34 → 30, 39 | 26 → 28% |
+| 12 guests, 2 tables | 0 / 0 / 0 | 27, 36 → 31, 42 | 45 → 54% |
+| 20 guests, 2 tables, 1 burner | 1.6 → 3.1 / 2.8 → 4.4 / 0.2 → 1.0 | 33, 50 → 38, 56 | 84 → 87% |
+| 20 guests, 4 tables, 2 burners, Taras | 0 → 0.1 / 0.2 → 0.6 / 0 → 0 | 35, 56 → 40, 63 | 65 → 74% |
+
+- **Patience holds** at 8 and 12 guests. At 20 guests a family alone on two tables loses about 1.5 more; strokes, tables and a helper win that back, which is what they are for.
+- **Heat windows hold, but 6 s is the ceiling for hand work.** If a pan gets ready just as Lev starts plating another dish, he plates 6 s, walks to the pass 1.2 s and to the stove 0.9 s: 8.1 s against the shortest window of 8 s, then 8 s more before it burns. At 7 s every such overlap costs doneness. Washing may be left after each piece (6.9 s to the stove), and an unplated load goes to the shelf.
+- **If T58 has to loosen it:** hand work alone 5 s first (about 0.5 of the 1.5 guests come back), then patience +10% (about 0.4). A second burner alone brings back 0.3, a pickup of 2 s costs 0.3.
 
 ## 4. Ware
 
@@ -160,7 +177,7 @@ The scene shows a guest in the lane for the last 2–3 s before their arrival ti
 
 ## 6. Changes to the documents
 
-The GDD rows of this table and RL line 13, Order and (d) names were applied on 27.12.2026; the first slice of T54 applies the rest.
+Applied on 27.12.2026, except Built_Contracts: each slice rewrites the contracts it changes. Until then the code still works the old way.
 
 | Place | Old | New |
 |---|---|---|

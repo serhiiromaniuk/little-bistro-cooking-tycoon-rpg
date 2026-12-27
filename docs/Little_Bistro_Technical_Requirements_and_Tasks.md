@@ -168,10 +168,10 @@ Logical world coordinates are an orthogonal grid or simple points; the isometric
 - **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor.
 - **Sorting.** Do not sort everything every frame, only moving objects and changes.
 - **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
-- **Actors.** There is no collision physics, and actors may visibly pass through each other; exclusive station ownership prevents resource conflicts.
+- **Actors.** A standing cell and a chair belong to one person, reserved when they set out; if it is taken they use the next listed cell or wait and try again. People cross only while walking, and the scene draws them side by side. There is no collision physics; exclusive station ownership prevents resource conflicts ([Playtest2.md](Playtest2.md) §5).
 - **Movement** takes distance/speed ticks; path and progress are restored from the save, and the position is deterministic.
 
-Hit areas are larger than small sprites; priority: modal/HUD → active character/context → frontmost eligible station/table.
+Hit areas are the silhouettes of the models, as polygons from the art data; priority: modal/HUD → frontmost silhouette → nearest silhouette within 8 CSS px. The active hero is no target, and a tap on a guest means their table (Playtest2 §5).
 
 - **Overview.** The overview must not silently assign a task to the other hero.
 - **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
@@ -190,7 +190,7 @@ Hit areas are larger than small sprites; priority: modal/HUD → active characte
 
 Typed data arrays or JSON with stable string IDs, and no custom DSL.
 
-- **Recipes** are ordered steps with stationType, operationType, durationTicks, ingredient amounts and a readiness window.
+- **Recipes** are ordered steps with stationType, operationType, durationTicks, ingredient amounts and a readiness window. The first is always `take`: only it makes a food and takes units from the stock, at the first touch, and it promises the ware. An empty burner, board or counter starts nothing (Playtest2 §3).
 - **Skills** — id, owner (father/daughter/joint), coordinates, prerequisiteIds, costs, level/event condition, typed effects (`unlock`, `modifier`, `grantAction`, `staffPermission`).
 - **Effects** are computed by ordinary functions when a skill, item or state changes; no `eval`, no dynamic scripts.
 - **Balance config.** One place for balance settings: rates, starting funds, pressure, prices, caps, thresholds.
@@ -201,7 +201,7 @@ Customers are state machines; visitors are generated from the seed and the day p
 
 - **Time.** They do not tick in a strategic phase.
 - **Orders.** The order price is a snapshot taken on acceptance; a guest refused entry leaves no negative review; a refusal after acceptance is recorded.
-- **Dishware** is a separate bounded resource (clean, in-use, dirty); the total is constant except for purchases and write-offs.
+- **Dishware** is a separate bounded resource. Each piece is in exactly one place: clean stack, under food, with a guest, table, hands, rack, tub, drainer or dishwasher; the sum is 8 at every tick. "Promised" is counted from unfinished food and is not a place or a saved field. A piece moves only when somebody carries it (Playtest2 §4).
 - **Atomicity.** Work resources move between states atomically.
 - **Guest departure.** When a guest leaves, release the table and reservations; if the dish is already made, return it to permitted stock or write it off; never duplicate it.
 
@@ -244,7 +244,7 @@ IndexedDB with one active slot and one previous valid snapshot, and separate set
 - **Metadata.** `schemaVersion`, `contentVersion`, `saveRevision`, an optional checksum to detect accidental damage; formal validity and invariants are mandatory.
 - `savedAt` is only for the UI, not for time.
 - **Envelope.** `{ schemaVersion, contentVersion, saveRevision, savedAt, state }`, the current `schemaVersion` is `SCHEMA_VERSION` in `src/platform/snapshot.ts`. The versions and revision live only here, not in `GameState`. `saveRevision` starts at 1 (0 means an empty slot); `savedAt` is an ISO 8601 string. Reading rejects unknown or missing fields and reports another version separately from corrupt data. Elapsed phase ticks are at most 600 in morning and closing, 18000 in service and 0 in evening and night.
-- **Old saves** (owner decision, 2026-12-25). Until 0.1 is released to players, the game reads only the current `SCHEMA_VERSION`. Raise it by one when the shape or meaning of the saved state changes. An older save is then `unsupported-version`: the title says so in Ukrainian and offers a new game, and an imported file is refused. Nothing is overwritten without that tap. No migrations, no `schemaVersion <` branches, no fixtures of old saves. This wins over every other line about migrations. Validation, backup and conflict rules stay. Migrations start with the release of 0.1.
+- **Old saves** (owner decision, 2026-12-25). Until 0.1 is released to players, the game reads only the current `SCHEMA_VERSION`. Raise it by one when the shape or meaning of the saved state changes, in T54–T62 with each slice that does so. An older save is then `unsupported-version`: the title says so in Ukrainian and offers a new game, and an imported file is refused. Nothing is overwritten without that tap. No migrations, no `schemaVersion <` branches, no fixtures of old saves. This wins over every other line about migrations. Validation, backup and conflict rules stay. Migrations start with the release of 0.1.
 - **Snapshot contents.** The snapshot holds the phase, tick, RNG, active hero, movement and current tasks, cooking readiness, guests and patience, order states, staff, inventory batches and reservations, cash ledger, skills and XP, guest book, construction and pending day events.
 - **Do not save** current pointer coordinates or visual effects; on restore, gesture progress is stable and input is neutral.
 - **Camera.** Restore the camera from activeCharacter or the overview, not from a raw tween.
@@ -321,7 +321,7 @@ Use one scene and camera views, with offscreen culling and no offscreen NPC rend
 UI update budget: update the clock every 0.5–1 seconds or when the displayed minute changes; update money, reputation and status on events; draw progress in canvas. React selectors must not rerender the entire app 10 or 60 times per second.
 
 - **HUD limits.** At most 5 HUD groups, 2 visible lines of dialogue, 1 critical signal, 1 contextual panel and 1 manual gesture.
-- **Touch.** Interactive targets are at least 44 CSS px where possible; if that is impossible in the overview, zoom the camera or open the area instead of making 16 px buttons.
+- **Touch.** Buttons, portraits and rows of the list «Місця й дії» are at least 44×44 CSS px. Places in the room own a square of at least 36 px at 844×390 and 30 at 667×320 in a zone view. The overview aims at 28; a tap on a smaller place there opens its zone and starts nothing (Playtest2 §5).
 - **Loading.** Lazy-load art and audio only after core-ready, with no external runtime dependencies.
 
 ### 5.3 Audio
@@ -476,11 +476,11 @@ The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, 
 | Q03 | 20 rapid character switches during movement/gesture | One active character, correct camera, progress preserved, no duplicate tasks | E2E + device | e2e/camera, unit/tasks; phone |
 | Q04 | Pointercancel, system edge, multitouch, resize | Gesture safely ends, no unintended actions, input restores | E2E + device | unit/stroke, e2e/tasks; phone |
 | Q05 | Manual vs passive progress switch | Correct remaining time, resources used once, tap fallback works | Unit + E2E | unit/tasks, e2e/demo, e2e/service |
-| Q06 | Two actors/workers at one station | One reservation owner, the other waits or is rejected; release on cancel | Unit | unit/movement, unit/staff |
-| Q07 | Full guest/order flow | Seat, order, cook, serve, pay, dirty/returned dish; payment recorded once | Integration + E2E | unit/orders, e2e/skills |
+| Q06 | Two actors/workers at one station or standing cell | One reservation owner, the other waits, takes the next cell or is rejected; release on cancel; never two standing people in one cell | Unit | unit/movement, unit/staff |
+| Q07 | Full guest/order flow | Seat, order, the full chain from taking products to the pass, serve, pay, dirty/returned dish carried to the rack; payment recorded once | Integration + E2E | unit/orders, e2e/skills |
 | Q08 | Guest enters waiting; stockout, sold-out board | Release resources; correct reason and reputation, no phantom payment | Integration | unit/orders, unit/stock, unit/board, unit/reviews, unit/guests, e2e/auto-stop-list |
 | Q09 | Serving on the last patience tick | Deterministic order; one outcome | Unit | unit/orders |
-| Q10 | Dirty dishes, no plates, cancel tasks | No deadlock; clean+dirty+in-use reconciles | Integration + E2E | unit/wares, unit/stress, e2e/service |
+| Q10 | Dirty dishes, no plates, last cup, cancel tasks | No deadlock and no pickup without a free piece; 6 plates and 2 cups counted at every tick, through closing and reload | Integration + E2E | unit/wares, unit/stress, e2e/service |
 | Q11 | Reload mid-walk, mid-gesture, heating, pending payment | Restore last committed state, no duplicate cash/XP/items | E2E + device | unit/movement, unit/snapshot, unit/late-restore, e2e/demo, e2e/cooking, e2e/temporary-repair; phone |
 | Q12 | Kill app immediately after save / between autosaves | Primary/backup valid; committed transactions retained, small rollback documented | Device + fault injection | unit/save, unit/writer, unit/critical, e2e/save; phone |
 | Q13 | Quota failure, invalid primary, import old/corrupt | Clear error, retry/backup, old version refused (§4.2), no silent reset | Integration + E2E | unit/save, e2e/save-errors, e2e/copy |
