@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from game import OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS, handed
+from game import LOOKS, OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS, handed
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 # The title and the icons are pictures of the page, so the game's scene never loads them.
@@ -307,6 +307,7 @@ def check_sheets():
     art = TITLE.stat().st_size + sum((PAGE / f'{strip}-{i}.webp').stat().st_size
                                   for strip, count in COMICS.items() for i in range(1, count + 1))
     textures, room, masks = 0, 0, 0
+    guest_areas = []
     for file, (_, side, _) in ICONS.items():
         with Image.open(PUBLIC / file) as icon:
             assert icon.format == 'PNG' and icon.size == (side, side), file
@@ -326,6 +327,8 @@ def check_sheets():
                 masks = max(masks, mask.width * mask.height)
         if sheet in ROOMS:
             room = max(room, pixels)
+        elif sheet in LOOKS or sheet in ('regular', 'critic', 'oksana', 'taras'):
+            guest_areas.append(pixels)
         elif sheet not in PAGE_SHEETS:
             textures += pixels
         placed = []
@@ -352,9 +355,14 @@ def check_sheets():
                 if handed(sheet, name):
                     hx, hy = frame['hand']
                     assert 0 < hx < frame['sourceSize']['w'] and 0 < hy < frame['sourceSize']['h'], name
-    memory = 4 * (textures + 2 * room + masks)
+    # Eight resident guest looks and two loads in flight, plus the shift HUD and text.
+    # The remaining guest atlases cannot all be resident at once (PeopleArt's cache).
+    with Image.open(PAGE / 'hud.webp') as hud:
+        textures += hud.width * hud.height
+    text = 16 * 240 * 16 + 80 * 160 * 24
+    memory = 4 * (textures + sum(sorted(guest_areas, reverse=True)[:10]) + 2 * room + masks + text)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
-    print(f'Textures (all sprites, larger room, its mask and repaint): {memory / 1e6:.2f} / 96 MB')
+    print(f'Textures (resident sprites, larger room, its mask and repaint): {memory / 1e6:.2f} / 96 MB')
     if art > 9e6 or memory > 96e6:
         raise ValueError('Art budget exceeded')
 

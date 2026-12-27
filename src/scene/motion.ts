@@ -37,6 +37,9 @@ export const cast: Readonly<Record<string, readonly ClipId[]>> = {
   assistant: ['idle', 'walk', 'carry', 'chop', 'wash'],
   'student-1': guest, 'student-2': guest, 'student-3': guest, 'student-4': guest,
   'grandma-1': guest, 'grandma-2': guest, 'grandma-3': guest, 'grandma-4': guest,
+  'office-1': guest, 'office-2': guest, 'office-3': guest, 'office-4': guest,
+  'freelancer-1': guest, 'freelancer-2': guest, 'freelancer-3': guest, 'freelancer-4': guest,
+  regular: guest, oksana: guest,
 };
 
 /** Staff have four carry and work frames; their walk and idle match the heroes. */

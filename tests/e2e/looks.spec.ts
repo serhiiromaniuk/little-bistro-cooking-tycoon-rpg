@@ -24,7 +24,7 @@ const arrival = (state: GameState, number: number, type: GuestTypeId, tick: numb
   ({ id: `g${state.day}-${number}`, tick, type, budgetMinor: guestTypes.find(guest => guest.id === type)!.budgetMax, returnsDishes: true, patience: fullPatience(type, state.day) });
 
 /** The larger hall with every table taken and the line full, and one more guest about to reach the door. */
-function fullHall(): GameState {
+function fullHall(types: readonly GuestTypeId[] = TYPES): GameState {
   const pause = createPauseController();
   const state = createGameState(1);
   Object.assign(state, { day: 8, story: seenStory() });
@@ -32,7 +32,7 @@ function fullHall(): GameState {
   openRooms(state);
   state.batches = state.batches.map(batch => ({ ...batch, expiresDay: batch.expiresDay === null ? null : state.day + 2 }));
   expect(dispatch(state, pause, { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: true });
-  state.arrivals = TYPES.map((type, i) => arrival(state, i + 1, type, state.tick + 1 + i * 5));
+  state.arrivals = types.map((type, i) => arrival(state, i + 1, type, state.tick + 1 + i * 5));
   for (let i = 0; i < 500 && (state.arrivals.length || state.guests.some(guest => guest.path.length)); i++) step(state, pause);
   expect(state.guests.filter(guest => guest.tableId)).toHaveLength(6);
   expect(state.guests.filter(guest => guest.phase === 'queue')).toHaveLength(5);
@@ -50,6 +50,31 @@ async function looks(page: Page, ids: readonly string[]) {
 async function resume(page: Page) {
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+}
+
+for (const [width, height] of [[844, 390], [667, 320]] as const) {
+  test(`new seated guests in the larger hall at ${width}×${height}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    for (const kind of ['office', 'freelancer'] as const) {
+      await page.goto('/?renderer=canvas');
+      const state = fullHall([kind, kind, kind, kind, 'regular', 'oksana', ...TYPES.slice(6)]);
+      state.activeCharacterId = 'hero-2';
+      expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+      await seedSave(page, state);
+      await page.reload();
+      await resume(page);
+      for (const guest of state.guests.filter(guest => guest.tableId)) {
+        const look = lookOf(guest.type, guest.id);
+        await expect.poll(() => page.evaluate(id => window.__bistro?.spriteClip?.(id), guest.id)).toMatch(new RegExp(`^${look}-sit-front-0[12]$`));
+      }
+      await cameraSettled(page);
+      await page.screenshot({ path: info.outputPath(`${kind}-${width}.png`) });
+      await page.locator('canvas').evaluateAll(canvases => canvases.forEach(canvas => { canvas.style.filter = 'grayscale(1)'; }));
+      await page.screenshot({ path: info.outputPath(`${kind}-${width}-grey.png`) });
+    }
+  });
 }
 
 test('a first visit asks only for the starting room, heroes, objects and standing figures', async ({ page }) => {

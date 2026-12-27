@@ -150,6 +150,16 @@ describe('pictures by need', () => {
 });
 
 describe('rendered art', () => {
+  it('provides all guest clips for the office, freelancer, regular and Oksana looks', () => {
+    const animated = [...['office', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana'];
+    for (const person of animated) {
+      const wanted = [person, `${person}-idle-front-02`,
+        ...['front', 'back'].flatMap(direction => Array.from({ length: 8 }, (_, i) => `${person}-walk-${direction}-0${i + 1}`)),
+        ...([['sit', 2], ['eat', 4], ['pleased', 2]] as const).flatMap(([clip, count]) => Array.from({ length: count }, (_, i) => `${person}-${clip}-front-0${i + 1}`))];
+      expect(Object.keys(sheets.get(person)!.frames).sort(), person).toEqual(wanted.sort());
+      for (const frame of wanted.filter(id => id.includes('-walk-'))) expect(artPlace(frame)!.frame.hand, frame).toBeDefined();
+    }
+  });
   it('keeps every packed frame and trim within its sheet and source, including clips', () => {
     const ids = new Set<string>();
     for (const [sheet, data] of [...sheets, ['portraits', portraits] as const, ['icons', icons] as const]) {

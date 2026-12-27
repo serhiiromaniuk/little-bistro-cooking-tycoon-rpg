@@ -842,22 +842,25 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         for side in (-1, 1):
             tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.028] * 3, woven(straps))
     elif prop == 'briefcase':
-        box((0.32, -0.07, 0.268), (0.11, 0.34, 0.21), '#573522', bevel=0.025)
-        ring((0.32, -0.07, 0.375), 0.065, 0.017, '#4E2F1C', metallic=0)
+        y = 0.16 if seated else -0.07
+        box((0.32, y, 0.268), (0.11, 0.34, 0.21), '#573522', bevel=0.025)
+        ring((0.32, y, 0.375), 0.065, 0.017, '#4E2F1C', metallic=0)
         bpy.context.object.rotation_euler.y = math.pi / 2
     elif prop == 'newspaper':
-        cylinder((0.31, -0.09, 0.41), 0.055, 0.34, '#EDE6D4', rotation=(0.9, 0.48, 0))
+        cylinder((0.31, 0.16 if seated else -0.09, 0.41), 0.055, 0.34, '#EDE6D4', rotation=(0.9, 0.48, 0))
     elif prop == 'notebook':
         box((-0.03, -0.175, 0.56), (0.22, 0.03, 0.25), '#F5EFDF', bevel=0.008)
         for i in range(3):
             box((-0.03, -0.193, 0.62 - i * 0.055), (0.15, 0.01, 0.018), '#3B2E28', bevel=0.001)
         tube([(0.08, -0.19, 0.52), (0.14, -0.2, 0.68)], [0.01, 0.007], '#D9A441', 0.4)
     elif prop == 'basket':
-        cylinder((-0.35, -0.08, 0.29), 0.145, 0.15, '#8F532B', bevel=0.035)
-        ring((-0.35, -0.08, 0.37), 0.124, 0.019, '#B98A4A', metallic=0)
+        x = 0.32 if seated else -0.35
+        y = 0.16 if seated else -0.08
+        cylinder((x, y, 0.29), 0.145, 0.15, '#8F532B', bevel=0.035)
+        ring((x, y, 0.37), 0.124, 0.019, '#B98A4A', metallic=0)
         bpy.context.object.rotation_euler.x = math.pi / 2
-        for x in (-0.4, -0.3):
-            ball((x, -0.08, 0.37), 0.064, '#E9B063', scale=(0.8, 1.4, 0.9))
+        for dx in (-0.05, 0.05):
+            ball((x + dx, y, 0.37), 0.064, '#E9B063', scale=(0.8, 1.4, 0.9))
     elif prop == 'stick':
         tube([(0.31, -0.09, 0.44), (0.42, -0.12, 0.065)], [0.027, 0.022], '#4B3223', 0.5)
         ring((0.28, -0.09, 0.45), 0.04, 0.019, '#4B3223', metallic=0)
