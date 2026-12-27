@@ -1,40 +1,88 @@
 import { describe, expect, it } from 'vitest';
-import { artPlace } from '../../src/scene/art';
-import { personFrame } from '../../src/scene/motion';
+import { heroRoles } from '../../src/content/heroes';
+import { startLayout } from '../../src/content/layout';
+import { operations } from '../../src/content/operations';
+import { worksAt } from '../../src/core/state';
+import { artPlace, sheets } from '../../src/scene/art';
+import { project, view } from '../../src/scene/iso';
+import { cast, clips, facesLeft, playClip, workClip, type ClipId } from '../../src/scene/motion';
 
-describe('character poses', () => {
-  it('uses the interpolated distance, with two complete strides per cell', () => {
+const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
+
+describe('clips', () => {
+  it('has every frame of every clip in the sheet, standing on the same foot', () => {
+    for (const [person, played] of Object.entries(cast)) {
+      const frames = new Set([person]);
+      for (const clip of played) {
+        const { frames: count, back } = { back: false, ...clips[clip] };
+        for (const direction of back ? ['front', 'back'] : ['front']) for (let i = 1; i <= count; i++) {
+          if (clip !== 'idle' || direction !== 'front' || i > 1) frames.add(`${person}-${clip}-${direction}-0${i}`);
+        }
+      }
+      expect([...frames].sort()).toEqual(Object.keys(sheets.get(person)!.frames).sort());
+      for (const id of frames) expect(artPlace(id)!.frame.foot).toEqual([96, 201]);
+    }
+  });
+
+  it('walks by the distance covered, with two complete strides per cell', () => {
     for (const [dx, dy, direction, flip] of [
       [1, 0, 'front', false], [0, 1, 'front', true], [0, -1, 'back', false], [-1, 0, 'back', true],
     ] as const) {
       for (let i = 0; i < 16; i++) {
         const step = { dx, dy, distance: i / 16 };
-        const index = 1 + i % 8;
-        for (const [person, clip] of [['lev', 'walk'], ['lev', 'carry'], ['student-1', 'walk'], ['student-2', 'walk'],
-          ['student-3', 'walk'], ['student-4', 'walk']] as const) {
-          const pose = personFrame(person, step, 999, { carrying: clip === 'carry' });
-          expect(pose).toEqual({ frame: `${person}-${clip}-${direction}-0${index}`, flip });
-          const { sheet, frame } = artPlace(pose.frame)!;
-          expect(sheet).toBe(person);
-          expect(frame.foot).toEqual([96, 201]);
-          if (clip === 'carry') expect(frame.hand).toBeDefined();
+        for (const [person, clip] of [['lev', 'walk'], ['lev', 'carry'], ['student-1', 'walk'], ['student-4', 'walk']] as const) {
+          const pose = playClip(person, 999, { step, carrying: clip === 'carry' });
+          expect(pose).toEqual({ frame: `${person}-${clip}-${direction}-0${1 + i % 8}`, flip });
+          if (clip === 'carry') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
         }
       }
     }
   });
 
-  it('keeps the last facing at rest and holds the first pose in reduced motion', () => {
+  it('gives Lev the clip of each of his operations', () => {
+    const his = operations.filter(({ stationIds }) => stationIds.some(id => worksAt('hero-1', id))).map(({ id }) => id);
+    const wanted: Record<string, ClipId> = { chop: 'chop', wash: 'wash', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach' };
+    expect(his.sort()).toEqual(['assemble', 'chop', 'mix', 'wash']);
+    for (const [operationId, clip] of Object.entries(wanted)) {
+      expect(workClip('lev', operationId)).toBe(clip);
+      const { ticks, frames } = { ticks: 1, ...clips[clip] };
+      const shown = Array.from({ length: frames }, (_, i) => playClip('lev', i * ticks, { work: { operationId, left: false } }).frame);
+      expect(shown).toEqual(Array.from({ length: 6 }, (_, i) => `lev-${clip}-front-0${i + 1}`));
+      for (const frame of shown) expect(artPlace(frame)?.frame.hand).toBeDefined();
+      expect(playClip('lev', 3 * ticks, { work: { operationId, left: true }, reduced: true })).toEqual({ frame: `lev-${clip}-front-01`, flip: true });
+    }
+    expect(workClip('mira', 'chop')).toBeNull();
+  });
+
+  it('turns Lev to the station he stands at', () => {
+    for (const [id, left] of [['cutting-board', false], ['stove', false], ['stove2', false], ['pass', false], ['sink', true], ['counter', true]] as const) {
+      const { anchors: [cell], position, footprint } = station(id);
+      expect(facesLeft(cell!, station(id)), id).toBe(left);
+      const middle = project({ x: position.x + footprint.w / 2, y: position.y + footprint.h / 2 }, view);
+      expect(middle.x < project(cell!, view).x, id).toBe(left);
+    }
+    expect(heroRoles['hero-1'].frame).toBe('lev');
+  });
+
+  it('keeps the last facing at rest and holds the first frame in reduced motion', () => {
     const step = { dx: -1, dy: 0, distance: 0.3 };
-    const walking = personFrame('lev', step, 4, { reduced: true });
+    const walking = playClip('lev', 4, { step, reduced: true });
     expect(walking).toEqual({ frame: 'lev-walk-back-01', flip: true });
-    expect(personFrame('lev', null, 4, { previous: walking })).toEqual({ frame: 'lev-idle-back-02', flip: true });
-    expect(personFrame('lev', null, 4, { reduced: true, previous: walking }).frame).toBe('lev-idle-back-01');
-    for (const student of ['student-1', 'student-2', 'student-3', 'student-4']) {
-      for (const reduced of [false, true]) {
-        const { frame } = personFrame(student, null, 4, { seated: true, reduced });
-        expect(frame).toBe(`${student}-sit-front-0${reduced ? 1 : 2}`);
-        expect(artPlace(frame)?.sheet).toBe(student);
-      }
+    expect(playClip('lev', 4, { previous: walking })).toEqual({ frame: 'lev-idle-back-02', flip: true });
+    expect(playClip('lev', 4, { reduced: true, previous: walking }).frame).toBe('lev-idle-back-01');
+    expect(playClip('lev', 4, { carrying: true, previous: walking })).toEqual({ frame: 'lev-carry-back-01', flip: true });
+    // After work he stays turned to the station.
+    const washed = playClip('lev', 2, { work: { operationId: 'wash', left: true } });
+    expect(playClip('lev', 0, { previous: washed })).toEqual({ frame: 'lev', flip: true });
+    for (const student of ['student-1', 'student-2', 'student-3', 'student-4']) for (const reduced of [false, true]) {
+      expect(playClip(student, 4, { seated: true, reduced }).frame).toBe(`${student}-sit-front-0${reduced ? 1 : 2}`);
+    }
+  });
+
+  it('leaves whoever has no clips in the one picture they have', () => {
+    const step = { dx: 0, dy: 1, distance: 0.5 };
+    for (const state of [{}, { step }, { seated: true }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
+      expect(playClip('helper', 7, state)).toEqual({ frame: 'helper', flip: false });
     }
   });
 });

@@ -13,8 +13,12 @@ STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
 # The four looks of every ordinary guest type, then the named people, who have one each.
 LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
 PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
+# Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
+ONE_SIDED = ('sit', 'chop', 'stir', 'wash', 'reach')
+# Food can lie in the hands of these, so each frame stores the point.
+HANDED = ('carry', 'chop', 'stir', 'wash', 'reach')
 CLIPS = {
-    'lev': {'idle': 2, 'walk': 8, 'carry': 8},
+    'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 6},
     **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
 }
 
@@ -22,7 +26,7 @@ CLIPS = {
 def frames_of(person):
     yield person
     for clip, count in CLIPS.get(person, {}).items():
-        directions = ('front',) if clip == 'sit' else ('front', 'back')
+        directions = ('front',) if clip in ONE_SIDED else ('front', 'back')
         for direction in directions:
             for i in range(count):
                 if clip == 'idle' and direction == 'front' and i == 0:

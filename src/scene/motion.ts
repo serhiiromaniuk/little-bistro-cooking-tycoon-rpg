@@ -1,27 +1,63 @@
+// Which picture of a person shows what they are doing (RL (c)). No Phaser import.
+import type { Cell, LayoutEntry } from '../content/layout';
+
 type Step = { dx: number; dy: number; distance: number };
 type Pose = { frame: string; flip: boolean };
 
+/** A clip goes on by the distance walked, or by itself after so many game ticks (10 a second) on each frame. */
+type Clip = { frames: number; ticks?: number; back?: true };
+export const clips = {
+  idle: { frames: 2, ticks: 4, back: true },
+  walk: { frames: 8, back: true },
+  carry: { frames: 8, back: true },
+  sit: { frames: 2, ticks: 4 },
+  chop: { frames: 6, ticks: 1 },
+  stir: { frames: 6, ticks: 2 },
+  wash: { frames: 6, ticks: 1 },
+  reach: { frames: 6, ticks: 1 },
+} as const satisfies Record<string, Clip>;
+export type ClipId = keyof typeof clips;
+
+/** The clips in each person's sheet, as in art/game.py. Whoever is not here has one standing picture. */
+const student = ['walk', 'sit'] as const;
+export const cast: Readonly<Record<string, readonly ClipId[]>> = {
+  lev: ['idle', 'walk', 'carry', 'chop', 'stir', 'wash', 'reach'],
+  'student-1': student, 'student-2': student, 'student-3': student, 'student-4': student,
+};
+
+/** What a person plays at each operation. `put` and `take` are at the stove and the counter, `pass` at the pass. */
+export const workClips: Readonly<Record<string, ClipId>> = {
+  chop: 'chop', wash: 'wash', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach',
+};
+
+/** The clip this person has for the operation. */
+export function workClip(person: string, operationId: string): ClipId | null {
+  const clip = workClips[operationId];
+  return clip && cast[person]?.includes(clip) ? clip : null;
+}
+
+/** Whether the middle of a station is to the left of whoever stands in this cell, on the screen. */
+export const facesLeft = (cell: Cell, { position, footprint }: Pick<LayoutEntry, 'position' | 'footprint'>) =>
+  position.x + footprint.w / 2 - cell.x < position.y + footprint.h / 2 - cell.y;
+
 /** The art faces right. A cell covers two cycles of alternating planted feet. */
-export function personFrame(person: string, step: Step | null, tick: number,
-                            { carrying, seated, reduced, previous }: {
-                              carrying?: boolean; seated?: boolean; reduced?: boolean; previous?: Pose;
-                            } = {}): Pose {
-  const carry = person === 'lev' && carrying;
-  if (step) {
-    const direction = step.dx + step.dy > 0 ? 'front' : 'back';
-    const flip = step.dx - step.dy < 0;
-    const clip = carry ? 'carry' : 'walk';
-    const index = reduced ? 1 : 1 + Math.floor(step.distance * 16) % 8;
-    return { frame: `${person}-${clip}-${direction}-0${index}`, flip };
-  }
-  const second = !reduced && Math.floor(tick / 4) % 2 === 1;
-  if (person !== 'lev') {
-    if (seated) return { frame: `${person}-sit-front-0${second ? 2 : 1}`, flip: false };
-    return { frame: person, flip: false };
-  }
-  const flip = previous?.flip ?? false;
-  const direction = previous?.frame.includes('-back-') ? 'back' : 'front';
-  if (carry) return { frame: `lev-carry-${direction}-01`, flip };
-  if (!second && direction === 'front') return { frame: 'lev', flip };
-  return { frame: `lev-idle-${direction}-0${second ? 2 : 1}`, flip };
+export function playClip(person: string, tick: number, { step, work, carrying, seated, reduced, previous }: {
+  step?: Step | null;
+  /** The operation they are at, and whether its station is to their left. */
+  work?: { operationId: string; left: boolean } | null;
+  carrying?: boolean; seated?: boolean; reduced?: boolean; previous?: Pose;
+} = {}): Pose {
+  const has = (clip: ClipId) => cast[person]?.includes(clip) ?? false;
+  const held = carrying && has('carry') ? 'carry' : null;
+  const clip = step ? held ?? 'walk' : seated ? 'sit' : (work && workClip(person, work.operationId)) ?? held ?? 'idle';
+  if (!has(clip)) return { frame: person, flip: false };
+  const { frames, ticks, back }: Clip = clips[clip];
+  const flip = step ? step.dx < step.dy : work ? work.left : !seated && (previous?.flip ?? false);
+  const behind = back && (step ? step.dx + step.dy < 0 : previous?.frame.includes('-back-'));
+  // Whoever stands with food in their hands holds the first frame of the stride.
+  const at = reduced ? 0 : ticks ? Math.floor(tick / ticks) : Math.floor((step?.distance ?? 0) * 2 * frames);
+  const index = at % frames;
+  // The standing picture doubles as the first idle.
+  if (clip === 'idle' && !behind && !index) return { frame: person, flip };
+  return { frame: `${person}-${clip}-${behind ? 'back' : 'front'}-0${index + 1}`, flip };
 }

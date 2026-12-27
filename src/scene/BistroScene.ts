@@ -6,12 +6,13 @@ import { findOperation } from '../content/operations';
 import { heroRoles } from '../content/heroes';
 import { firstLook, lookOf } from '../content/looks';
 import { errands, findWorker } from '../content/staff';
-import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout';
+import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { decorSpots, floorColours, wallColours } from '../content/decor';
 import { wholeRoom } from '../core/room';
+import type { TaskStage } from '../core/state';
 import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
-import { personFrame } from './motion';
+import { facesLeft, playClip, workClip } from './motion';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
@@ -33,6 +34,8 @@ type Tag = { key: string; box: Box; panel: ReturnType<typeof addPanel>; image: P
 
 /** Phaser's own empty picture, for an image that gets its texture later. */
 const BLANK = '__DEFAULT';
+/** A hero at work is in front of the station and all that lies on it, which is within one depth of it. */
+const AT_WORK = 0.8;
 /** Nothing in the room may cover a guest's patience. */
 const PATIENCE_DEPTH = 100010;
 
@@ -226,6 +229,8 @@ export class BistroScene extends Phaser.Scene {
   private nameSign!: Phaser.GameObjects.Text;
   private namePanel!: ReturnType<typeof addPanel>;
   private feet = new Map<string, { x: number; y: number }>();
+  /** The station each hero with a clip for their work leans over. */
+  private atWork = new Map<string, string>();
 
   /** A paused session keeps the world still and rejects taps. */
   constructor(private readonly session: Session) { super('bistro'); }
@@ -265,6 +270,7 @@ export class BistroScene extends Phaser.Scene {
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
     this.staff.clear();
+    this.atWork.clear();
     this.props.clear();
     this.tags = [];
     this.workFrames = [];
@@ -664,15 +670,20 @@ export class BistroScene extends Phaser.Scene {
       plate.setPosition(plate.x + dx / onScreen, plate.y + dy / onScreen).setDepth(MOVED_SIGN_DEPTH);
     }
   }
-  private pose(image: Phaser.GameObjects.Image, person: string,
-               step: ReturnType<Session['heroes']>[number]['step'], state: { carrying?: boolean; seated?: boolean }) {
+  /** Shows what a person is doing. The food in their hands follows the picture (`syncKitchen`). */
+  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, ...state }: {
+    step: ReturnType<Session['heroes']>[number]['step']; cell?: Cell; carrying?: boolean; seated?: boolean;
+    task?: { operationId: string; targetId: string; stage: TaskStage } | null;
+  }) {
     const { x, y, zoom } = this.cameraMotion.current();
     const halfWidth = this.scale.width / (2 * zoom), halfHeight = this.scale.height / (2 * zoom);
     if (Math.abs(image.x - x) > halfWidth + FIGURE.w / 2 ||
         image.y < y - halfHeight - 5 || image.y > y + halfHeight + FIGURE.h) return;
     const previous = { frame: image.frame.name, flip: image.flipX };
-    const { frame, flip } = personFrame(person, step, this.session.snapshot().tick, {
-      ...state, reduced: graphics.reducedMotion(), previous,
+    const station = task?.stage === 'working' && wholeRoom.entries.find(({ id }) => id === task.targetId);
+    const { frame, flip } = playClip(person, this.session.snapshot().tick, {
+      ...state, step, work: station && cell ? { operationId: task!.operationId, left: facesLeft(cell, station) } : null,
+      reduced: graphics.reducedMotion(), previous,
     });
     if (frame !== previous.frame) image.setFrame(frame);
     image.setFlipX(flip);
@@ -703,10 +714,7 @@ export class BistroScene extends Phaser.Scene {
         sprite.bubble.setPosition(p.x, p.y - BUBBLE);
         moved = true;
       }
-      if (guest.type === 'student') {
-        const seated = guest.phase === 'ordering' || guest.phase === 'waiting-food' || guest.phase === 'eating';
-        this.pose(sprite.image, look, guest.step, { seated });
-      }
+      this.pose(sprite.image, look, { step: guest.step, seated: guest.phase === 'ordering' || guest.phase === 'waiting-food' || guest.phase === 'eating' });
       setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
       this.showPatience(sprite.patience, p.x, p.y - PATIENCE, guest.phase === 'leaving' ? null : guest.patience);
     }
@@ -834,13 +842,13 @@ export class BistroScene extends Phaser.Scene {
       const working = task?.stage === 'working' ? task : null;
       if (!working) continue;
       const station = this.station(working.targetId), key = `work-${id}`;
-      // It moves as the work advances, so it stands still whenever the work does.
-      const beat = Math.floor(working.progress / 12) % 2;
+      // For whoever has no clip for the work yet, the work itself moves as it advances.
+      const beat = this.atWork.has(id) || graphics.reducedMotion() ? 0 : Math.floor(working.progress / 12) % 2;
       if (working.dishId) {
         // A dish is shown as this work will leave it: chopped, assembled, mixed or on its plate. At the
         // counter it lies on the cloth, behind the clean ware.
         const atCounter = working.targetId === 'counter';
-        wanted.set(key, { x: station.x + (atCounter ? 24 : 0), y: station.y - (atCounter ? 55 : 48) - beat * 4, frame: foodFrame(working.dishId, (carrying?.stepsDone ?? 0) + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
+        wanted.set(key, { x: station.x + (atCounter ? 32 : 0), y: station.y - (atCounter ? 55 : 48) - beat * 4, frame: foodFrame(working.dishId, (carrying?.stepsDone ?? 0) + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
       } else if (working.operationId === 'wash') {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
@@ -1002,7 +1010,8 @@ export class BistroScene extends Phaser.Scene {
       this.tag('payment', desk.x, desk.y - STATION.h - 25, `+${payment / 100} ₴`, null);
     }
     // Every place there is work at, and the tables that wait for the dish in hand.
-    const work = [...new Set([...this.session.workTargets(), ...served?.tableIds ?? []])]
+    // Not the one he is at: its frame would cross his hands.
+    const work = [...new Set([...this.session.workTargets(), ...served?.tableIds ?? []])].filter(id => this.atWork.get('hero-1') !== id)
       .flatMap(id => this.targets.filter(target => target.id === id && target.image.visible));
     while (this.workFrames.length < work.length) this.workFrames.push(addPanel(this, 'frame-work', 99989));
     this.workFrames.forEach((frame, i) => frame(work[i] ? this.around(work[i], 2) : null));
@@ -1019,6 +1028,8 @@ export class BistroScene extends Phaser.Scene {
       const pan = pans.some(({ slot }) => slot === stationId);
       // What he would only lift is the pan's own tag.
       if (pan && kind === 'take') continue;
+      // At the counter the tag would cover him at the very work it names.
+      if (stationId === 'counter' && this.atWork.get('hero-1') === stationId) continue;
       const station = this.station(stationId), spot = tagSpots[stationId]!;
       // Above the pan's tag, when what he holds would change places with it.
       this.tag(`station-${stationId}`, station.x + spot.x, station.y + (pan ? -OVER_PAN : spot.y), numbered(number), dishId);
@@ -1088,6 +1099,9 @@ export class BistroScene extends Phaser.Scene {
     const key = (id: string) => depthKey(this.feet.get(id)!, id.startsWith('table-') ? `0-${id}` : id);
     objects.sort((a, b) => compareDepth(key(a.id), key(b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
+    for (const [id, station] of this.atWork) {
+      this.actors.find(actor => actor.id === id)!.image.setDepth(this.station(station).depth + AT_WORK);
+    }
   }
   private bounds(target: Target) {
     const { image, moving } = target, { w, h } = moving ? FIGURE : STATION;
@@ -1098,8 +1112,9 @@ export class BistroScene extends Phaser.Scene {
     const { left, top, right, height } = this.bounds(target);
     return { left: left - more, top: top - more, width: right - left + 2 * more, height: height + 2 * more };
   }
+  /** The front one first. A hero leaning over a station has its whole depth, and the station still comes first. */
   private hits(x: number, y: number) {
-    return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
+    return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => Math.floor(b.image.depth) - Math.floor(a.image.depth));
   }
   /** The frontmost target, except that the active hero wins over any station drawn across them. */
   private hit(x: number, y: number) {
@@ -1188,7 +1203,15 @@ export class BistroScene extends Phaser.Scene {
         actor.image.setPosition(p.x, p.y);
         moved = true;
       }
-      if (hero?.id === 'hero-1') this.pose(actor.image, 'lev', hero.step, { carrying: !!hero.carrying });
+      if (!hero) continue;
+      const { step, cell, task, carrying } = hero;
+      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, carrying: !!carrying });
+      // Whoever plays their work leans over the station, so it is drawn behind them until they stop.
+      const at = task?.stage === 'working' && workClip(heroRoles[hero.id].frame, task.operationId) ? task.targetId : undefined;
+      if (at === this.atWork.get(hero.id)) continue;
+      if (at) this.atWork.set(hero.id, at);
+      else this.atWork.delete(hero.id);
+      moved = true;
     }
     if (moved) this.sortDepth();
     this.syncKitchen();

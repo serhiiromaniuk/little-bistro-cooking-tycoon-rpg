@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from game import OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS
+from game import HANDED, OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 # The title and the icons are pictures of the page, so the game's scene never loads them.
@@ -311,7 +311,7 @@ def check_sheets():
             assert fy <= source['h'] or name in ('painting', 'family-photos'), name
             if sheet in PEOPLE:
                 assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= frame['sourceSize']['h'], name
-                if '-carry-' in name:
+                if any(f'-{clip}-' in name for clip in HANDED):
                     hx, hy = frame['hand']
                     assert 0 < hx < frame['sourceSize']['w'] and 0 < hy < frame['sourceSize']['h'], name
     memory = 4 * (textures + 2 * room + masks)

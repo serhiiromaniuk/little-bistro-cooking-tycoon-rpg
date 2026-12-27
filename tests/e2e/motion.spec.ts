@@ -2,6 +2,7 @@ import { createGameState } from '../../src/core/state';
 import { lookOf } from '../../src/content/looks';
 import { planDay } from '../../src/core/guests';
 import { orderWalk } from '../../src/core/movement';
+import { assignTask } from '../../src/core/tasks';
 import { plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, seedSave, test } from './fixtures';
 
@@ -52,19 +53,63 @@ test('a pause freezes the stride and reduced motion keeps its first frame as the
   await page.screenshot({ path: info.outputPath('seated.png') });
 });
 
-test('Lev carries a plated dish on the way to the pass', async ({ page }, info) => {
+test('Lev chops at the board, stops in a pause and holds the first frame in reduced motion', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?renderer=canvas');
   const state = createGameState(0);
   const lev = state.characters[0]!;
-  lev.cell = { x: 1, y: 4 };
+  lev.cell = { x: 2, y: 1 };
+  expect(typeof assignTask(state, lev, 'chop')).toBe('object');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Пауза' });
+  const resume = dialog.getByRole('button', { name: 'Продовжити' });
+  await resume.tap();
+  const clip = () => page.evaluate(() => window.__bistro!.spriteClip!('hero-1'));
+  // Frames from the page itself, one after another.
+  const seen = await page.evaluate(() => new Promise<string[]>(resolve => {
+    const frames: string[] = [];
+    const look = () => {
+      // Null until the scene has been made.
+      const frame = window.__bistro!.spriteClip?.('hero-1') ?? '';
+      if (frame.includes('-chop-') && frame !== frames.at(-1)) frames.push(frame);
+      if (frames.length < 4) requestAnimationFrame(look);
+      else resolve(frames);
+    };
+    look();
+  }));
+  expect(new Set(seen).size).toBe(4);
+  for (const frame of seen) expect(frame).toMatch(/^lev-chop-front-0[1-6]$/);
+  await page.screenshot({ path: info.outputPath('chopping.png') });
+  await page.getByRole('button', { name: 'Пауза' }).tap();
+  await expect(dialog).toBeVisible();
+  const held = await clip();
+  await page.waitForTimeout(500);
+  expect(await clip()).toBe(held);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await resume.tap();
+  await expect.poll(clip).toBe('lev-chop-front-01');
+  const { tick } = await page.evaluate(() => window.__bistro!.session!());
+  await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(tick + 3);
+  expect(await clip()).toBe('lev-chop-front-01');
+});
+
+for (const [way, cell, targetId, side] of [['front', { x: 1, y: 4 }, 'pass', 1], ['back', { x: 4, y: 2 }, 'sink', -1]] as const) test(`Lev carries a dish in the hand on the side he walks to: ${way}`, async ({ page }, info) => {
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(0);
+  const lev = state.characters[0]!;
+  lev.cell = { ...cell };
   lev.carrying = plated();
   takeWares(state);
-  expect(orderWalk(state, lev, 'pass')).toBe(true);
+  expect(orderWalk(state, lev, targetId)).toBe(true);
   await seedSave(page, state);
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await page.waitForFunction(() => window.__bistro!.spriteClip?.('hero-1')?.startsWith('lev-carry-front-'));
+  await page.waitForFunction(way => window.__bistro!.spriteClip?.('hero-1')?.startsWith(`lev-carry-${way}-`), way);
+  const offset = await page.evaluate(() => window.__bistro!.decorProp!('hero-1')!.x - window.__bistro!.spritePosition!('hero-1')!.x);
+  expect(offset * side).toBeGreaterThan(5);
   expect(await page.evaluate(() => window.__bistro!.spriteFrame!('hero-1'))).toBe('lev');
   await page.screenshot({ path: info.outputPath('carrying.png') });
 });

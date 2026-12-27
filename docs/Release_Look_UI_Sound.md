@@ -59,7 +59,7 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 
 ## (c) Animation — T48
 
-**Making frames.** `person()` takes a pose: hips, knees, shoulders, elbows, lean, head turn and height. A clip is a small function from phase to pose. The body is rebuilt for each frame; there is no rig. Render two directions, front and back three-quarter, and mirror them for the other two.
+**Making frames.** `person()` takes a pose: hips, knees, shoulders, elbows, lean, head turn and height, and a tool. A clip is a small function from phase to pose. The body is rebuilt for each frame; there is no rig. Render two directions, front and back three-quarter, and mirror them for the other two. Lev's work has one, turned right and mirrored: on the screen he stands beside every station except the pass, never behind it. The first frame alone must tell the work. `clips` and `cast` in `src/scene/motion.ts` repeat `CLIPS` in `art/game.py`; a unit test compares them with the sheets.
 
 | Who | Clips (frames) | Total |
 |---|---|---|
@@ -79,7 +79,7 @@ Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staf
 | `warn`, greeting | talk |
 | `pickup`, `deliver`, `return`, `pass`, putting on and taking off the stove, payment | reach; who has no such clip stands in the first carry frame |
 
-Greetings, orders, handoffs and payments end in the core at once. `session.ts` turns their events into a short cue for one person, which the scene shows for about 0.5 s, or until that person walks or starts other work; it is not saved and the core never waits for it. `GUEST_GREETED` is Mira's. `ORDER_TAKEN` and `ORDER_PAID` go to their `characterId`; with null there is no hero to move. `FOOD_SERVED` marked `byStaff` is the waiter's, whatever its `characterId`. `WORKER_DONE` cues the worker, which also tells the waiter's order from an electronic one. Handoffs without an event come from the change in that person's hands. Unit tests check each cue after the task is gone. At work a person faces the station.
+Greetings, orders, handoffs and payments end in the core at once. `session.ts` turns their events into a short cue for one person, which the scene shows for about 0.5 s, or until that person walks or starts other work; it is not saved and the core never waits for it. `GUEST_GREETED` is Mira's. `ORDER_TAKEN` and `ORDER_PAID` go to their `characterId`; with null there is no hero to move. `FOOD_SERVED` marked `byStaff` is the waiter's, whatever its `characterId`. `WORKER_DONE` cues the worker, which also tells the waiter's order from an electronic one. Handoffs without an event come from the change in that person's hands. Unit tests check each cue after the task is gone. At work a person faces the station and is drawn over it, or it would hide their hands.
 
 `session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
 
@@ -149,7 +149,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
-Current projection: start 3.67/5 MB, art 5.50/9 MB, offline 12.06/15 MB and textures 93.55/96 MB.
+Current projection: start 3.76/5 MB, art 5.63/9 MB, offline 12.22/15 MB and textures 94.98/96 MB.
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T49 must keep their names in the order list. A pan's tag still covers the signs of the board and the fridge until T49 removes those signs.
 

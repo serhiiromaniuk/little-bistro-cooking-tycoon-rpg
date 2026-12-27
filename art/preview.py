@@ -294,8 +294,8 @@ def paginate(cells, font):
 
 
 def contact_sheets():
-    """Every frame of every packed sheet at the size of the game, in colour and in grey. The carry poses
-    are shown a second time mirrored, as the game turns them."""
+    """Every frame of every packed sheet at the size of the game, in colour and in grey. The poses with
+    a hand point are shown a second time mirrored, as the game turns them."""
     from PIL import Image, ImageDraw, ImageFont, ImageOps
     from pack import DEST, PAGE_SHEETS
 
@@ -310,7 +310,7 @@ def contact_sheets():
     for sheet in sorted([*(path.stem for path in DEST.glob('*.json')), *PAGE_SHEETS]):
         frames, art = packed(sheet)
         entries = [(name, mirrored) for name in frames for mirrored in (False, True)
-                   if not mirrored or '-carry-' in name]
+                   if not mirrored or 'hand' in frames[name]]
         wanted.update((sheet, *entry) for entry in entries)
         cells = []
         for name, mirrored in entries:
@@ -343,7 +343,7 @@ def contact_sheets():
         if count != wanted:
             raise ValueError(f'Not every frame once in {mode}')
     mirrored = sum(key[2] for key in wanted)
-    print(f'{len(wanted) - mirrored} frames and {mirrored} mirrored carry poses, each once in colour '
+    print(f'{len(wanted) - mirrored} frames and {mirrored} mirrored poses, each once in colour '
           f'and once in grey, on {pages} pages of each in {dest}')
 
 
