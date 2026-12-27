@@ -138,7 +138,7 @@ describe('the weather and the terrace', () => {
   it.each([['rain', rainy], ['frost', frosty]] as const)('seats nobody outside in %s, through a reload', (_, day) => {
     let state = crowd(morning(day, ['terrace']));
     expect(seatsTaken(state)).toEqual(['table-1', 'table-2']);
-    expect(state.guests.filter(guest => guest.phase === 'queue')).toHaveLength(3);
+    expect(state.guests.filter(guest => guest.phase === 'queue')).toHaveLength(4);
     state = reload(state);
     for (let i = 0; i < 500; i++) step(state, pause);
     expect(seatsTaken(state)).toEqual(['table-1', 'table-2']);

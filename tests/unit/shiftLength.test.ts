@@ -292,7 +292,7 @@ describe('the length of the day', () => {
     const offsets = demandPlan(createGameState(1), 10 * HOUR);
     const between = (from: number, to: number) => offsets.filter(tick => tick > from * HOUR && tick <= to * HOUR).length;
     // 18:00–19:00 against 16:00–18:00: twice the flow in half the time.
-    expect(flow(65, 3, 2, 18 * 60)).toBe(2 * flow(65, 3, 2, 17 * 60));
+    expect(flow(65, 3, 18 * 60)).toBe(2 * flow(65, 3, 17 * 60));
     expect(between(9, 10)).toBeGreaterThan(between(8, 9));
     expect(offsets.slice(0, demandPlan(createGameState(1), 6 * HOUR).length)).toEqual(demandPlan(createGameState(1), 6 * HOUR));
   });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
-import { demandOffsets, flow } from '../../src/core/demand';
 import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { guestTypes } from '../../src/content/guests';
@@ -87,9 +86,9 @@ describe('guest service', () => {
       }
     }
   });
-  it('turns an arrival away when all three queue places are full', () => {
+  it('turns an arrival away when all five queue places are full', () => {
     const state = service(); state.arrivals = [{ ...state.arrivals[0], tick: 1 }]; state.tick = 1;
-    state.guests = [guest('g1-2', 'ordering', 100, 'table-1'), guest('g1-3', 'ordering', 100, 'table-2'), ...[4, 5, 6].map(n => guest(`g1-${n}`, 'queue', 100))];
+    state.guests = [guest('g1-2', 'ordering', 100, 'table-1'), guest('g1-3', 'ordering', 100, 'table-2'), ...[4, 5, 6, 7, 8].map(n => guest(`g1-${n}`, 'queue', 100))];
     expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'full' });
   });
   it('charges queue one and ordering two, leaving on the exact zero tick and seats the next guest', () => {
@@ -170,18 +169,7 @@ describe('demand by reputation', () => {
   const dayTwo = (reputation: number) => { const state = service(); state.day = 2; state.reputation = reputation; planDay(state); return state.arrivals.length; };
 
   it('plans the day from the rating the last one ended with', () => {
-    expect([0, 6500, 10_000].map(dayTwo)).toEqual([6, 12, 15]);
-  });
-
-  it('holds the flow at 1.8 guests per table and hour at a rating of 100', () => {
-    // Without the cap the noon wave would bring 3.8 an hour to the two tables.
-    expect(flow(100, 3, 2, 12 * 60)).toBe(3.6);
-    expect(flow(100, 8, 2, 18 * 60)).toBe(3.6);
-    expect(flow(100, 3, 1, 12 * 60)).toBe(1.8);
-    // 12:00 to 14:00: at the cap a guest is due every 333 ticks, without it every 315.
-    const noon = demandOffsets(100, 3, 2, 7200).filter(tick => tick > 3600 && tick <= 6000);
-    expect(noon.length).toBeGreaterThan(5);
-    noon.slice(1).forEach((tick, i) => expect(tick - noon[i]!).toBeGreaterThanOrEqual(333));
+    expect([0, 6500, 10_000].map(dayTwo)).toEqual([4, 12, 18]);
   });
 });
 

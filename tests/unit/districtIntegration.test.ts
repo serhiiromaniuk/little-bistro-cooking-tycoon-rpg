@@ -54,7 +54,7 @@ describe('district service planning', () => {
       return kind === 'rain' ? d.weather.id === 'rain' : d.event?.id === 'fair';
     })!;
     const state = fixture(seed, 8);
-    const forecast = forecastFor(state.reputation / 100, state.menu.length, 2, serviceTicks(state), districtOf(seed, 8), 'lateWeight');
+    const forecast = forecastFor(state.reputation / 100, state.menu.length, serviceTicks(state), districtOf(seed, 8), 'lateWeight');
     const draw = drawArrivals(forecast, dayStream(seed, 8, 0x4272c0de).rngState);
     planDay(state);
     // The regular is one more, outside the district's draw.

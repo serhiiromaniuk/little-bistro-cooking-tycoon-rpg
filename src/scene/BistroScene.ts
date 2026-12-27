@@ -35,8 +35,10 @@ const containerSpot = { x: 2.3, y: 5.9 };
 /** A line of the list for each prep there can be, one for each place. */
 const CONTAINER_ROW = 21;
 
-/** The board hangs past the room's edge beside the entrance, where it hides nobody at a table or in the queue. */
-const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 52 });
+/** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
+const SIGN_DEPTH = 0.9;
+/** The board hangs past the room's edge beside the entrance, under the bistro's name, clear of the line. */
+const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 30 });
 
 /** Graybox scene with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
@@ -48,7 +50,7 @@ export class BistroScene extends Phaser.Scene {
   private heat!: Phaser.GameObjects.Graphics;
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
-  /** «Повна посадка» by the entrance, above where the board hangs, while nobody new is let in. */
+  /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
   private patience!: Phaser.GameObjects.Graphics;
   private containerBoxes!: Phaser.GameObjects.Graphics;
@@ -135,14 +137,12 @@ export class BistroScene extends Phaser.Scene {
     }
     const entrance = this.targets.find(target => target.id === 'entrance')!;
     const { x: bx, y: by } = boardCorner(entrance.image);
-    this.boardInk = this.add.graphics().setDepth(99998);
-    this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(99999));
-    this.fullSign = this.add.text(bx - 3, by - 6, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
+    this.boardInk = this.add.graphics().setDepth(SIGN_DEPTH);
+    this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(SIGN_DEPTH + 0.01));
+    this.fullSign = this.add.text(bx - 3, by - 28, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
-    const door = this.targets.find(target => target.id === 'entrance')!.image;
-    // Reaches to the right, past the room's edge: to the left it would cover the first table.
-    this.nameSign = this.add.text(door.x, door.y - 80, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
-      .setOrigin(0.15, 1).setDepth(99996);
+    this.nameSign = this.add.text(bx - 3, by - 6, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
+      .setOrigin(0, 1).setDepth(SIGN_DEPTH);
     this.patience = this.add.graphics().setDepth(99999);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);

@@ -64,7 +64,7 @@ test('tells what moved the rating after a slow, a refused and a happy guest, and
     { factor: 'quality', good: true, count: 1 },
   ]);
   const html = render(state);
-  expect(html).toContain('Було 3,6 ★ → стало 3,5 ★ · відгуків: 3');
+  expect(html).toContain('Було 3,6 ★ → стало 3,4 ★ · відгуків: 3');
   const told = [reviewTexts.speed.bad, reviewTexts.hospitality.bad, reviewTexts.quality.good];
   for (const line of Object.values(reviewTexts).flatMap(({ good, bad }) => [good, bad])) expect(html.includes(line), line).toBe(told.includes(line));
 });

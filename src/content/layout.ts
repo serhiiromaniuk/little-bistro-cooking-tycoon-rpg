@@ -54,7 +54,7 @@ export const startLayout: Layout = {
     kitchen: { x: 0, y: 0, w: 6, h: 8 },
     dining: { x: 6, y: 0, w: 6, h: 8 },
   },
-  guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }], seats: { 'table-1': { x: 9, y: 2 }, 'table-2': { x: 9, y: 5 } }, desk: { x: 9, y: 6 } },
+  guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }, { x: 11, y: 0 }, { x: 10, y: 0 }], seats: { 'table-1': { x: 9, y: 2 }, 'table-2': { x: 9, y: 5 } }, desk: { x: 9, y: 6 } },
   entries: [
     { id: 'fridge', name: 'Холодильник', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
     { id: 'cutting-board', name: 'Нарізання', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },

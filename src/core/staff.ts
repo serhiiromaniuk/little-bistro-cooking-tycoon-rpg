@@ -65,9 +65,9 @@ export function setShift(state: GameState, workerId: string, works: boolean): St
   return [{ type: 'SHIFT_SET', workerId, works }];
 }
 
-/** One level per ten results, up to a 50% passive work bonus. */
+/** One level per ten results, up to a 40% passive work bonus (TUNE). */
 export const workerLevel = (xp: number) => Math.min(6, 1 + Math.floor(xp / 10));
-export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) / 10;
+export const workerSpeed = (xp: number) => 1 + (workerLevel(xp) - 1) * 8 / 100;
 const progressRate = (state: GameState, worker: WorkerState, rate: number) =>
   handWorkRate(state, worker.task!.targetId, rate * workerSpeed(worker.xp));
 

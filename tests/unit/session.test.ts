@@ -944,9 +944,9 @@ test('the HUD shows the new rating only once the evening that moved it is commit
   release();
   await writer.drain();
   await settle();
-  // 0.85 * 6500 + 0.15 * 10000 = 7025
-  expect(session.reputation()).toBe(7025);
-  expect(hud()).toContain('Рейтинг: 3,8 ★');
+  // 0.75 * 6500 + 0.25 * 10000 = 7375
+  expect(session.reputation()).toBe(7375);
+  expect(hud()).toContain('Рейтинг: 4,0 ★');
 });
 
 test('a level is told by day, together with the payment that brought it', async () => {

@@ -42,15 +42,15 @@ describe('keystones', () => {
       expect(send(state, 'ALLOCATE_SKILL', second).accepted).toBe(true);
     }
   });
-  it('reduces new demand by 15% and brings two named visitors alongside Marko', () => {
+  it('reduces new demand by 5% and brings two named visitors alongside Marko', () => {
     const state = setup();
     const duration = serviceTicks(state);
     const plain = dayForecast(state, duration);
     expect(familiarVisits(state, duration)).toEqual([]);
     state.skills.push('J05');
     const changed = dayForecast(state, duration);
-    expect(changed.total).toBeCloseTo(plain.total * 0.85);
-    for (const hour of changed.byHour) expect(hour.total).toBeCloseTo(plain.byHour[hour.hour - 9]!.total * 0.85);
+    expect(changed.total).toBeCloseTo(plain.total * 0.95);
+    for (const hour of changed.byHour) expect(hour.total).toBeCloseTo(plain.byHour[hour.hour - 9]!.total * 0.95);
     expect(familiarVisits(state, duration).map(visit => visit.type)).toEqual(['oksana', 'taras']);
     expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
     planDay(state);

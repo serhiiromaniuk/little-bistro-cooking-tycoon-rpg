@@ -17,7 +17,7 @@ function Terms({ project, data }: { project: Project; data: NightData }) {
     <li>Ціна: <strong>{money(project.priceMinor)}</strong>, одразу</li>
     <li>Роботи: {daysText(project.days)}; рахується кожен закритий день</li>
     <li>Поки тривають, зміни коротші на {project.shiftCutPercent}%: {hours} год — лише до {clockAt(short)}</li>
-    <li>Коли відкриється, гостей приходитиме на <strong>{project.demandPercent - 100}% більше</strong>{project.closedIn && ' у суху погоду; у дощ і мороз тут зачинено, а утримання платиться щодня'}</li>
+    <li>Коли відкриється, за доброго рейтингу гостей приходитиме до <strong>{project.demandPercent - 100}% більше</strong>{project.closedIn && ' у суху погоду; у дощ і мороз тут зачинено, а утримання платиться щодня'}</li>
     <li>Потім утримання {money(upkeep + project.upkeepMinor)} за день замість {money(upkeep)}</li>
   </ul>;
 }

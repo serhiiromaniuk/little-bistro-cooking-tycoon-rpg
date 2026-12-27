@@ -327,7 +327,7 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
       // Nobody gives up, so every dish begun has somebody to take it.
       for (const guest of state.guests) if (guest.phase !== 'leaving') guest.patience = fullPatience(guest.type, state.day);
       // Lev looks at the kitchen only now and then, so both cooks get orders.
-      playHeroes(state, state.tick % 150 < 20);
+      playHeroes(state, state.tick % 400 < 20);
       const events: StepEvent[] = [];
       expect(step(state, pause, events)).toBe(true);
       made.cook += events.filter(event => event.type === 'WORKER_DONE').length;

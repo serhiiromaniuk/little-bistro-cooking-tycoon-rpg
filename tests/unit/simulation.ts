@@ -602,8 +602,11 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     send({ type: 'GO_TO_NIGHT' });
     audit();
     trialsMinor = 0;
-    if (splurgeNights.includes(day)) splurge();
-    else spendNight();
+    if (splurgeNights.includes(day)) {
+      splurge();
+      // A purchase that leaves too little brings the loan card up at once, above every night tab.
+      if (loanOffered(state) || suppliesOffered(state)) spendNight();
+    } else spendNight();
     audit();
     const lost = [
       ...pastDate(day + 1).filter(batch => batch.count > 0 && batch.unitCostMinor > 0).map(batch => [batch.id, batch.count * batch.unitCostMinor]),

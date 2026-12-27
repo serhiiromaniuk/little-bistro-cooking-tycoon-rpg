@@ -69,7 +69,7 @@ export function StaffTab({ data, cash, session, showSkill }: { data: NightData; 
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
         <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
         <p>{worker.about}</p>
-        {worker.demandPercent && <p>Поки {worker.name} на зміні, гостей приходить на <strong>{worker.demandPercent - 100}% більше</strong>. Платня окупається, коли є «{findProject('larger-hall')!.name}» й довгі дні; у маленькому бістро вона з’їдає касу.</p>}
+        {worker.demandPercent && <p>Поки {worker.name} на зміні, за доброго рейтингу гостей приходить до <strong>{worker.demandPercent - 100}% більше</strong>. Платня окупається, коли є «{findProject('larger-hall')!.name}» й довгі дні; у маленькому бістро вона з’їдає касу.</p>}
         <p>Найм безкоштовний, плата — увечері, після утримання.</p>
         {hired && <p>Рівень {hired.level} · досвід {hired.xp} · швидкість {Math.round(workerSpeed(hired.xp) * 100)}%</p>}
         {hired && data.skills.includes('D12') && <div><p>Порядок справ:</p><ol>{hired.jobs.map((job, index) => <li key={job}>{jobNames[job]} {index > 0 && button(`Підняти: ${jobNames[job]}`, () => { const jobs = [...hired.jobs]; [jobs[index - 1], jobs[index]] = [jobs[index]!, jobs[index - 1]!]; session.setWorkerJobs(worker.id, jobs); })}</li>)}</ol></div>}

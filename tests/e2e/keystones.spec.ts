@@ -82,11 +82,11 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   const details = page.locator('.skill-details');
   await expect(details).toContainText('Оксана й Тарас');
-  await expect(details).toContainText('15 ₴ чайових');
-  await expect(details).toContainText('на 15% менше');
+  await expect(details).toContainText('10 ₴ чайових');
+  await expect(details).toContainText('на 5% менше');
   await details.getByRole('button', { name: 'Вивчити', exact: true }).tap();
   await expect(details.getByRole('alert')).toContainText('1 очко Лева і 1 очко Міри');
-  await expect(details.getByRole('alert')).toContainText('«Свої» залишають по 15 ₴ чайових');
+  await expect(details.getByRole('alert')).toContainText('«Свої» залишають по 10 ₴ чайових');
   await page.screenshot({ path: test.info().outputPath('keystone.png') });
   await details.getByRole('button', { name: 'Так, вивчити' }).tap();
   await expect.poll(async () => (await saved(page)).skills).toContain('J05');
@@ -151,8 +151,8 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   }
   await closeDay(page);
   await expect(upkeepRow(page)).toHaveText('100 ₴');
-  // 15 ₴ from each of the two.
-  await expect(tipsRow(page)).toHaveText('30 ₴');
+  // 10 ₴ from each of the two.
+  await expect(tipsRow(page)).toHaveText('20 ₴');
   await button(page, 'До ночі').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('night');
 
