@@ -5,7 +5,7 @@ import { operations } from '../../src/content/operations';
 import { worksAt } from '../../src/core/state';
 import { artPlace, sheets } from '../../src/scene/art';
 import { project, view } from '../../src/scene/iso';
-import { cast, clipFrames, clips, facesLeft, playClip, workClip, type ClipId } from '../../src/scene/motion';
+import { cast, clipFrames, clips, facesLeft, guestClips, hasBack, playClip, seatClip, workClip, type ClipId } from '../../src/scene/motion';
 
 const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
 
@@ -14,9 +14,8 @@ describe('clips', () => {
     for (const [person, played] of Object.entries(cast)) {
       const frames = new Set([person]);
       for (const clip of played) {
-        const { back } = { back: false, ...clips[clip] };
         const count = clipFrames(person, clip);
-        for (const direction of back ? ['front', 'back'] : ['front']) for (let i = 1; i <= count; i++) {
+        for (const direction of hasBack(person, clip) ? ['front', 'back'] : ['front']) for (let i = 1; i <= count; i++) {
           if (clip !== 'idle' || direction !== 'front' || i > 1) frames.add(`${person}-${clip}-${direction}-0${i}`);
         }
       }
@@ -34,7 +33,8 @@ describe('clips', () => {
         for (const [person, clip] of [['lev', 'walk'], ['lev', 'carry'], ['mira', 'walk'], ['mira', 'carry'], ['student-1', 'walk'], ['student-4', 'walk']] as const) {
           const pose = playClip(person, 999, { step, carrying: clip === 'carry' });
           expect(pose).toEqual({ frame: `${person}-${clip}-${direction}-0${1 + i % 8}`, flip });
-          if (clip === 'carry') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
+          // A guest may have ware for the hatch in the hand they walk with.
+          if (clip === 'carry' || person.startsWith('student')) expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
         }
       }
     }
@@ -89,8 +89,27 @@ describe('clips', () => {
     // After work he stays turned to the station.
     const washed = playClip('lev', 2, { work: { operationId: 'wash', left: true } });
     expect(playClip('lev', 0, { previous: washed })).toEqual({ frame: 'lev', flip: true });
-    for (const student of ['student-1', 'student-2', 'student-3', 'student-4']) for (const reduced of [false, true]) {
-      expect(playClip(student, 4, { seated: true, reduced }).frame).toBe(`${student}-sit-front-0${reduced ? 1 : 2}`);
+  });
+
+  it('gives every phase of a visit its clip, facing the table and held in reduced motion', () => {
+    const wanted: Record<keyof typeof guestClips, { clip: ClipId; seated: boolean }> = {
+      queue: { clip: 'idle', seated: false }, 'to-table': { clip: 'walk', seated: false },
+      ordering: { clip: 'sit', seated: true }, 'waiting-food': { clip: 'sit', seated: true }, eating: { clip: 'eat', seated: true },
+      'to-desk': { clip: 'walk', seated: false }, paying: { clip: 'idle', seated: false }, leaving: { clip: 'walk', seated: false },
+    };
+    expect(Object.keys(cast).filter(person => cast[person]!.includes('sit'))).toEqual(['student', 'grandma'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)));
+    for (const person of ['student-1', 'grandma-4']) for (const [phase, { clip, seated }] of Object.entries(wanted) as [keyof typeof guestClips, { clip: ClipId; seated: boolean }][]) {
+      expect(guestClips[phase]).toBe(clip);
+      expect(seatClip({ phase, smiling: false }), phase).toBe(seated ? clip : null);
+      expect(seatClip({ phase, smiling: true }), phase).toBe(seated ? 'pleased' : null);
+      const { ticks } = { ticks: 1, ...clips[clip] };
+      for (const left of [false, true]) for (let i = 0; i < clips[clip].frames; i++) {
+        const step = clip === 'walk' ? { dx: left ? 0 : 1, dy: left ? 1 : 0, distance: i / 16 } : null;
+        const state = { step, seat: seated ? { clip, left } : null, previous: { frame: `${person}-walk-back-03`, flip: left } };
+        const first = clip === 'idle' ? person : `${person}-${clip}-front-01`;
+        expect(playClip(person, i * ticks, state), phase).toEqual({ frame: i ? `${person}-${clip}-front-0${i + 1}` : first, flip: left });
+        expect(playClip(person, i * ticks, { ...state, reduced: true }), phase).toEqual({ frame: first, flip: left });
+      }
     }
   });
 
@@ -121,8 +140,8 @@ describe('clips', () => {
 
   it('leaves whoever has no clips in the one picture they have', () => {
     const step = { dx: 0, dy: 1, distance: 0.5 };
-    for (const state of [{}, { step }, { seated: true }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
-      expect(playClip('grandma-1', 7, state)).toEqual({ frame: 'grandma-1', flip: false });
+    for (const state of [{}, { step }, { seat: { clip: 'eat' as const, left: false } }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
+      expect(playClip('office-1', 7, state)).toEqual({ frame: 'office-1', flip: false });
     }
   });
 });

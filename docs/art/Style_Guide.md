@@ -145,7 +145,7 @@ The reference gives no character model. Start with rounded figures about three h
 - **Staff** wear simpler aprons and lower headwear. Give the cook a flat cap and dark jacket, the waiter a light apron, the assistant rolled sleeves and the helper a green cap. Keep the helper distinct from the guest `taras`.
 - **Guests** get one strong accessory each. Students carry backpacks, grandmothers wear scarves with their long skirts and office guests carry briefcases. Gourmets wear tall dark hats and freelancers big headphones that contrast with the hair. Keep the couple in one frame with one shared foot point and one order.
 
-Use the clips in RL (c). Pause holds the current pose, reduced motion holds the first. Each student’s seat is part of the sit render until T48 adds chairs to the room.
+Use the clips in RL (c). Pause holds the current pose, reduced motion holds the first. The chair is a picture of its own (`chair`, or `comfy-chairs` once bought).
 
 ## Asset list and order
 

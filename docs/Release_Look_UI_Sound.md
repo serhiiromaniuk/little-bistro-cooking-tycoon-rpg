@@ -69,7 +69,7 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 
 Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
 
-**What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling, pleased. A guest returning ware carries it. Heroes and staff:
+**What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling at the table, pleased, which is a seated clip. In the line only the bubble tells a smile. A guest returning ware has it in the hand they walk with, so guests walk with that forearm raised. Heroes and staff:
 
 | Operation | Clip |
 |---|---|
@@ -83,7 +83,7 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 `session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
 
-**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. The chair is a picture of its own, drawn also when it is empty, and no sit or eat frame contains one. In the larger hall the seats of tables 3–6 lie side by side, so the scene moves chair and guest towards their own table; the core cell stays. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
+**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. The chair is a picture of its own, drawn also when it is empty, and no sit or eat frame contains one. `src/scene/seats.ts` puts chair and guest 0.78 cells behind the middle of their own table, facing it, on the side of the core cell, which stays; on the left everything is mirrored, the laid table too. `art/game.py` cuts what the table hides out of the seated frames at the same distance, and the scene draws them over the table and under the dish. Change both numbers together, and the table's shape only with the guests. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
 
 **Loading.** The first frame needs the heroes, objects, current room, built terrace and one standing sheet with front and back views of all ten guest types and four workers. Load two at a time, with staff on shift first, then guests in the room and the day's arrivals in order. Reserve at most eight looks, evicting only unused ones. Standing figures cover delays, failures and a full cache. Downloads can finish during a paused restore, but the picture changes only on resume.
 
@@ -137,7 +137,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 |---|---|
 | Download before the title and first shift can start | 5 MB |
 | Offline cache of one version | 15 MB: art 9, sound 3, the rest code and fonts. The kept previous version is reported separately. |
-| Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, with the room's source and repaint surface, two loads in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. |
+| Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, with the room's source and repaint surface, two loads in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. `art/budget.py` reads the real sheets and takes the largest guest sheet for looks without clips. |
 | Decoded sound | 32 MB: effects 8, ambience 4, one piece of music 20, which is at most 50 s in stereo or 100 s in mono |
 | Draws | 60 FPS and frame limits of TR §6.1, with 2 heroes and 20 people |
 

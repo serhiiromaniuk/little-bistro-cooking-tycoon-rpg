@@ -916,10 +916,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The pictures to prepare for the rest of the shift, in arrival order. */
     arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
-    /** The guests to draw. `patience` is the share left, from 1 down to 0. */
-    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
-      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, patience: Math.min(1, patience / fullPatience(type, state.day)),
-        smiling: (smiles.get(id) ?? 0) > state.tick })),
+    /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the hatch. */
+    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience, ware }) => (
+      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
+        returning: phase === 'to-desk' ? ware : null, smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     /** An order for the hero in front, like a tap on the table: Lev is offered the switch to Mira. */

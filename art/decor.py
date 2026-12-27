@@ -397,16 +397,30 @@ def e_queue():
     ball((0, -0.13, 0.105), 0.035, BRASS, scale=(1, 1, 0.35))
 
 
+# Both chairs face a table at -Y with the seat as high as the guests of people.py sit.
+def chair():
+    """The plain chair every seat has: turned legs, a plank seat and a slatted back."""
+    wood, dark = '#9A5F38', '#6B3F28'
+    for x in (-0.17, 0.17):
+        box((x, -0.16, 0.14), (0.05, 0.05, 0.28), dark, bevel=0.012)
+        post = box((x, 0.19, 0.36), (0.05, 0.05, 0.72), dark, bevel=0.012)
+        post.rotation_euler.x = -0.07
+        box((x, 0.01, 0.13), (0.03, 0.34, 0.03), dark, bevel=0.008)
+    box((0, 0, 0.29), (0.45, 0.43, 0.055), wood, bevel=0.024)
+    for z, high in ((0.68, 0.1), (0.52, 0.07)):
+        box((0, 0.17 + 0.07 * z, z), (0.41, 0.045, high), wood, bevel=0.018)
+
+
 def comfy_chairs():
-    # A cushioned chair, placed behind each table so the tabletop and guest stay legible.
+    # Cushioned, and wider than the plain chair it replaces.
     for x in (-0.19, 0.19):
         for y in (-0.18, 0.18):
-            box((x, y, 0.18), (0.055, 0.055, 0.36), '#70402A', bevel=0.01)
-    box((0, 0, 0.38), (0.48, 0.45, 0.12), '#A8543E', bevel=0.06)
-    box((0, 0.19, 0.65), (0.48, 0.09, 0.49), '#70402A', bevel=0.035)
-    box((0, 0.13, 0.66), (0.39, 0.06, 0.35), '#C77D5C', bevel=0.05)
-    for x in (-0.11, 0.11):
-        ball((x, 0.092, 0.67), 0.023, '#E6D4B9', scale=(1, 0.4, 1))
+            box((x, y, 0.13), (0.055, 0.055, 0.26), '#70402A', bevel=0.01)
+    box((0, 0, 0.265), (0.5, 0.47, 0.11), '#A8543E', bevel=0.05)
+    box((0, 0.21, 0.55), (0.5, 0.09, 0.52), '#70402A', bevel=0.035)
+    box((0, 0.15, 0.56), (0.41, 0.06, 0.38), '#C77D5C', bevel=0.05)
+    for x, z in ((-0.1, 0.65), (0.1, 0.65), (-0.1, 0.49), (0.1, 0.49)):
+        ball((x, 0.112, z), 0.02, '#E6D4B9', scale=(1, 0.4, 1))
 
 
 def container():
@@ -472,7 +486,8 @@ DECOR = {
     'breakfast-book': (breakfast_book, (36, 36), (18, 27), None),
     'auto-stop-list': (auto_stop_list, (40, 40), (20, 34), None),
     'e-queue': (e_queue, (40, 40), (20, 30), None),
-    'comfy-chairs': (comfy_chairs, (48, 52), (24, 43), None),
+    'chair': (chair, (48, 60), (24, 45), ((24, 45), (14, 5.5))),
+    'comfy-chairs': (comfy_chairs, (48, 60), (24, 45), ((24, 45), (14, 5.5))),
     'plant': (plant, (32, 48), (16, 40), ((16, 40), (11, 5))),
     'ficus': (ficus, (48, 72), (24, 62), ((24, 62), (13, 6))),
     'lamp': (lamp, (32, 60), (16, 52), ((16, 52), (10, 4.5))),

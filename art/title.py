@@ -165,12 +165,26 @@ def glow(x, y, z):
     bulb.location = (x, y - 0.14, z)
 
 
+def low_chair(pivot):
+    """The pictures' own chair, lower than the game's, under whoever stands on this pivot."""
+    parts = [box((0, 0.04, 0.235), (0.46, 0.43, 0.06), '#A65336', bevel=0.025), box((0, 0.235, 0.58), (0.46, 0.06, 0.1), '#A65336')]
+    for side in (-1, 1):
+        parts += [box((side * 0.16, -0.08, 0.11), (0.05, 0.05, 0.22), '#765039'),
+                  box((side * 0.19, 0.235, 0.31), (0.05, 0.05, 0.62), '#765039')]
+    for part in parts:
+        part.parent = pivot
+
+
 def hero(name, x, y, turn, arms, *, seated=False, tilt=-0.3, look=0):
     """Standing, with the chin up to the viewer, who looks from above. `arms`: swing and bend of the left and right one."""
     before = set(bpy.data.objects)
     pose = pose_at('sit' if seated else 'idle', 'front', 0)
-    pose.update(lean=0, head=math.radians(look), arms=dict(zip((-1, 1), arms)))
+    pose.update(lean=0, head=math.radians(look), arms={side: (*arm, 0, 0) for side, arm in zip((-1, 1), arms)})
+    if seated:
+        pose.update(height=-0.13, legs={side: (0.08, 0.19, 0) for side in (-1, 1)})
     pivot = person(**CAST[name], pose=pose)
+    if seated:
+        low_chair(pivot)
     skull = next(obj for obj in set(bpy.data.objects) - before if obj.name.startswith('head'))
     skull.rotation_euler.x = tilt
     pivot.scale = (1.05,) * 3

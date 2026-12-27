@@ -40,9 +40,9 @@ function fullHall(): GameState {
   return state;
 }
 
-/** The pictures the room draws these guests with, without the pose a student is in. */
+/** The pictures the room draws these guests with, without the pose they are in. */
 async function looks(page: Page, ids: readonly string[]) {
-  const read = () => page.evaluate(ids => ids.map(id => window.__bistro?.spriteClip?.(id)?.replace(/-(walk|idle|sit)-.*$/, '') ?? null), ids);
+  const read = () => page.evaluate(ids => ids.map(id => window.__bistro?.spriteClip?.(id)?.replace(/-(walk|idle|sit|eat|pleased)-.*$/, '') ?? null), ids);
   await expect.poll(read).not.toContain(null);
   return Object.fromEntries((await read()).map((look, i) => [ids[i], look]));
 }

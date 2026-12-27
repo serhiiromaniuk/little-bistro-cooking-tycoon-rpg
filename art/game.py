@@ -9,13 +9,12 @@ OUT = Path(__file__).resolve().parent / 'out'
 SCALE = 3
 ROOM_SCALE = 2.5
 # The packer checks this catalogue independently of the run manifest, without importing Blender.
-STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
 # The four looks of every ordinary guest type, then the named people, who have one each.
 LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
 PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
 STANDING = {name.removesuffix('-1'): name for name in PEOPLE if name not in ('lev', 'mira') and (name not in LOOKS or name.endswith('-1'))}
 # Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
-ONE_SIDED = ('sit', 'chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
+ONE_SIDED = ('sit', 'eat', 'pleased', 'chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
 # Food can lie in the hands of these, so each frame stores the point.
 HANDED = ('carry', 'chop', 'stir', 'wash', 'reach')
 CLIPS = {
@@ -25,14 +24,32 @@ CLIPS = {
     'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 4},
     'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4},
     'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
-    **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
 }
+# The looks with clips so far.
+GUESTS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma') for n in range(1, 5))
+CLIPS.update({name: {'idle': 2, 'walk': 8, 'sit': 2, 'eat': 4, 'pleased': 2} for name in GUESTS})
+SEATED = ('sit', 'eat', 'pleased')
+# How far a chair stands from the middle of its table, in cells; src/scene/seats.ts has the same number.
+SEAT = 0.78
+
+
+def clip_of(frame):
+    """The clip of a person's frame, None for the standing picture."""
+    parts = frame.rsplit('-', 3)
+    return parts[1] if len(parts) == 4 else None
+
+
+def handed(person, frame):
+    """Whether this frame stores the point of the hand. A guest may walk to the hatch with their ware."""
+    clip = clip_of(frame)
+    return clip in HANDED or (clip == 'walk' and person in GUESTS)
 
 
 def frames_of(person):
     yield person
     for clip, count in CLIPS.get(person, {}).items():
-        directions = ('front',) if clip in ONE_SIDED else ('front', 'back')
+        # Guests wait and pay facing the room.
+        directions = ('front',) if clip in ONE_SIDED or (clip == 'idle' and person in GUESTS) else ('front', 'back')
         for direction in directions:
             for i in range(count):
                 if clip == 'idle' and direction == 'front' and i == 0:
@@ -56,7 +73,7 @@ SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills
 # CSS px are 48 to a side; the page never shows one larger.
 ICON_SIDE = 48
 SHEETS = {
-    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
+    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
     # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
@@ -117,10 +134,24 @@ def figure(name, frame=None):
         pose = pose_at('idle', 'front', 0)
     elif frame and frame != name:
         _, clip, direction, index = frame.rsplit('-', 3)
-        pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip])
+        pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip], guest=name in GUESTS)
     pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3
+    if pose and pose['seated']:
+        cut_table()
     return pivot
+
+
+def cut_table():
+    """A seated guest is drawn over the table, so whatever it hides of them is left out of the picture."""
+    import bpy
+    from stations import table
+
+    before = set(bpy.data.objects)
+    table()
+    for obj in set(bpy.data.objects) - before:
+        obj.location.y -= SEAT
+        obj.is_holdout = True
 
 
 def standing(frame):
@@ -343,7 +374,9 @@ def main():
                 frames[name] = render_icon(name)
             elif sheet in PEOPLE or sheet == 'standing':
                 model = (lambda: standing(name)) if sheet == 'standing' else (lambda: figure(sheet, name))
-                frames[name] = render(name, model, (64, 72), (32, 67), ((32, 67.5), (18, 4)))
+                # The chair has the shadow of whoever sits on it. A guest's is narrow, or it alone widens every frame.
+                shadow = None if sheet in PEOPLE and clip_of(name) in SEATED else ((32, 67.5), (16 if sheet in GUESTS else 18, 4))
+                frames[name] = render(name, model, (64, 72), (32, 67), shadow)
             else:
                 frames[name] = render(name, *ROOMS[name])
     manifest.write_text(json.dumps(run))

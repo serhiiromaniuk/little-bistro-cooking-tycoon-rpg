@@ -59,18 +59,38 @@ def tube(points, radii, color, roughness=0.8):
     return obj
 
 
-def hand(at, side, skin):
+def hand(at, side, skin, flat=False):
+    """Fingers hang down, or lie forward on a table."""
     at = Vector(at)
     ball(at, 0.055, skin, scale=(1, 0.85, 1.05))
     for i, dx in enumerate((-0.036, -0.012, 0.012, 0.036)):
         length = 0.047 - abs(i - 1.5) * 0.006
         base = at + Vector((dx, -0.012, -0.028))
-        tube([base, base + Vector((0, -0.024, -length))], [0.015, 0.012], skin)
+        if flat:
+            base.z = at.z - 0.01
+        tube([base, base + Vector((0, -length - 0.02, -0.012) if flat else (0, -0.024, -length))], [0.015, 0.012], skin)
     thumb = at + Vector((-side * 0.043, -0.016, 0))
     tube([thumb, thumb + Vector((-side * 0.023, -0.032, -0.028))], [0.02, 0.016], skin)
 
 
-def face(z, skin, brow):
+def drape(path, color):
+    """A skirt over a sitting lap: rings along a path of (y, z, half width, half depth, tilt). Tilt 0 lies flat."""
+    steps = 36
+    verts, faces = [], []
+    for y, z, rx, ry, tilt in path:
+        for i in range(steps):
+            a = math.tau * i / steps
+            ripple = 1 + 0.03 * math.sin(a * 9)
+            along = math.cos(a) * ry * ripple
+            verts.append((math.sin(a) * rx * ripple, y - along * math.cos(tilt), z + along * math.sin(tilt)))
+    for r in range(len(path) - 1):
+        for i in range(steps):
+            j = (i + 1) % steps
+            faces.append((r * steps + i, r * steps + j, (r + 1) * steps + j, (r + 1) * steps + i))
+    return mesh('drape', verts, faces, color, thickness=0.008)
+
+
+def face(z, skin, brow, smile=False):
     r = 0.158
     lathe([(z - 0.17, 0.03, 0.03), (z - 0.145, 0.085, 0.092), (z - 0.1, 0.128, 0.138), (z - 0.03, 0.152, 0.158),
            (z + 0.05, 0.158, 0.162), (z + 0.11, 0.138, 0.145), (z + 0.15, 0.09, 0.096), (z + 0.168, 0.01, 0.01)], skin)
@@ -88,7 +108,12 @@ def face(z, skin, brow):
     tube([(0, -r + 0.004, z + 0.035), (0, -r - 0.022, z - 0.022), (0, -r - 0.034, z - 0.04)], [0.012, 0.018, 0.026], skin)
     for side in (-1, 1):
         ball((side * 0.02, -r - 0.022, z - 0.047), 0.015, skin)
-    tube([(-0.045, -0.142, z - 0.08), (0, -0.155, z - 0.094), (0.045, -0.142, z - 0.08)], [0.008, 0.012, 0.008], '#883F36')
+    if smile:
+        # Open and wide, so that it still shows on a phone.
+        ball((0, -0.137, z - 0.088), 0.046, '#7A2B28', scale=(1.25, 0.5, 0.72))
+        ball((0, -0.15, z - 0.074), 0.034, '#FFF8EB', scale=(1.25, 0.4, 0.3))
+    else:
+        tube([(-0.045, -0.142, z - 0.08), (0, -0.155, z - 0.094), (0.045, -0.142, z - 0.08)], [0.008, 0.012, 0.008], '#883F36')
 
 
 def hair(z, color, style, rnd, covered=False):
@@ -180,6 +205,7 @@ def hat(z, kind, color, band):
 
 
 WORK = ('chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
+SEATED = ('sit', 'eat', 'pleased')
 
 
 def work_pose(clip, phase):
@@ -241,23 +267,49 @@ def work_pose(clip, phase):
                 seated=False, carrying=clip == 'reach')
 
 
-def pose_at(clip, direction, phase):
+def seat_pose(clip, phase):
+    """
+    On a chair at a table, facing it. No chair is part of it: the game draws one behind (art/decor.py), and
+    game.py cuts away what the table hides. The forearms rest on the top; the far hand, clear of the face, eats.
+    """
+    beat = math.cos(math.tau * phase)
+    lean, look, nod, tool = 0.05 + 0.015 * beat, 0.05 * beat, 0.02, None
+    rest = (1.12, 0.82, 0.12, 0.42)
+    arms = {-1: rest, 1: rest}
+    if clip == 'eat':
+        # The bite first, as reduced motion holds it, then down to the plate and up again.
+        up = (1, 0.45, 0, 0.55)[round(phase * 4)]
+        lean, look, nod = 0.17 - 0.07 * up, -0.05, 0.07 - 0.04 * up
+        arms[-1] = (1.2 + 0.15 * up, 0.62 + 0.2 * up, 0.12, 0.2)
+        tool = 'fork', up
+    elif clip == 'pleased':
+        # Both hands up beside a lifted, tilted head.
+        lean, look, nod = -0.03, 0.16 * beat, -0.12
+        arms = {side: (0.55, 1.95 + 0.12 * side * beat, 0.75, -0.15) for side in (-1, 1)}
+    # The feet hang just off the floor, inside the frame.
+    legs = {side: (0.09, 0.19, 0.05) for side in (-1, 1)}
+    return dict(turn=2, height=-0.06, lean=lean, head=look, nod=nod, hips=(0, 0), legs=legs, arms=arms, tool=tool,
+                seated=True, carrying=False, smile=clip == 'pleased')
+
+
+def pose_at(clip, direction, phase, guest=False):
     """
     The angles of one frame, in radians: `lean` of the trunk, `head` its turn and `nod`; `arms` by side are the
     shoulder's swing forward, the elbow's bend, the shoulder's swing out and the forearm's inwards. Lengths:
     `height`, `hips` (aside, back) and `legs` by side as foot ahead, knee ahead and foot off the floor.
     One cycle of a walk is half a cell. The planted shoe moves back as the other swings through.
+    A `guest` walks with the near forearm raised, as the hand may have ware for the hatch.
     """
     if clip in WORK:
         return work_pose(clip, phase)
+    if clip in SEATED:
+        return seat_pose(clip, phase)
     angle = math.tau * phase
     stride = clip in ('walk', 'carry')
-    seated = clip == 'sit'
     carrying = clip == 'carry'
     turn = 174 if direction == 'back' else 75 if stride else 34
-    if seated:
-        turn = 2
-    height = -0.13 if seated else 0.0
+    near = -1 if turn > 90 else 1
+    height = 0.0
     if stride:
         height += 0.014 * math.sin(angle) ** 2
     elif phase:
@@ -270,23 +322,21 @@ def pose_at(clip, direction, phase):
         lift = max(0, -math.sin(math.tau * step))
         # Forward is local -Y. Give the knee room to bend on the passing step.
         travel = 0.25 - step if step < 0.5 else -0.25 * math.cos(math.tau * (step - 0.5))
-        if seated:
-            legs[side] = (0.08, 0.19, 0)
-        elif stride:
+        if stride:
             legs[side] = (travel * 0.5, travel * 0.34 + 0.13 * lift, 0.085 * lift)
         else:
             legs[side] = (0, 0.008, 0)
         swing = side * math.cos(angle)
         if carrying:
             arms[side] = (0.14 + 0.04 * swing, 1.42 - 0.04 * swing, 0, 0)
-        elif seated:
-            arms[side] = (0.42, 0.85 + 0.08 * math.cos(angle), 0, 0)
+        elif stride and guest and side == near:
+            arms[side] = (0.1 - 0.16 * swing, 1.32, 0.05, 0.1)
         elif stride:
             arms[side] = (-0.83 * swing, 0.42, 0, 0)
         else:
             arms[side] = (0.04 * math.cos(angle), 0.42, 0, 0)
     return dict(turn=turn, height=height, lean=lean, head=head, nod=0, hips=(0, 0), legs=legs, arms=arms, tool=None,
-                seated=seated, carrying=carrying)
+                seated=False, carrying=carrying, holds=near if stride and guest else None)
 
 
 def held_tool(kind, pitch, at):
@@ -303,6 +353,11 @@ def held_tool(kind, pitch, at):
         top, low = at + Vector((0, 0.05 + 0.05 * pitch, 0.13)), at + Vector((0, -0.08 - 0.14 * pitch, -0.12))
         tube([top, low], [0.017, 0.017], '#8A5A30', 0.5)
         ball(low, 0.045, '#A56C3B', scale=(1, 0.75, 1.2))
+    elif kind == 'fork':
+        # `pitch` is how far up it is: 1 turns the bite to the mouth, 0 the prongs to the plate.
+        way = Vector((0.11, 0.08, 0.1)) * pitch + Vector((0.05, -0.13, -0.025)) * (1 - pitch)
+        tube([at - way * 0.45, at + way], [0.018, 0.018], '#EDF2F1', 0.3)
+        ball(at + way * 1.1, 0.04, '#E9B24A', scale=(1, 0.9, 0.85))
     elif kind == 'pencil':
         tube([at + Vector((0, 0.04, 0.07)), at + Vector((0, -0.07, -0.09))], [0.012, 0.006], '#754727')
     elif kind == 'cloth':
@@ -322,33 +377,36 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     skin = SKINS[skin]
     sleeves = sleeves or top
     w = width
-    height = stature + (pose['height'] if pose else 0)
+    if skirt and (not apron or pose and pose['seated']):
+        legs = skirt  # A knee that presses the cloth out is not seen.
+    seated = bool(pose and pose['seated'])
+    # Stature is all in the legs, so everyone sits equally high.
+    height = (0 if seated else stature) + (pose['height'] if pose else 0)
     aside, back = pose['hips'] if pose else (0, 0)
-    if pose and pose['seated']:
-        # A low wooden seat and a curved top rail behind the schoolbag.
-        box((0, 0.04, 0.235), (0.46, 0.43, 0.06), '#A65336', bevel=0.025)
-        for side in (-1, 1):
-            box((side * 0.16, -0.08, 0.11), (0.05, 0.05, 0.22), '#765039')
-            box((side * 0.19, 0.235, 0.31), (0.05, 0.05, 0.62), '#765039')
-        box((0, 0.235, 0.58), (0.46, 0.06, 0.1), '#A65336')
     for side in (-1, 1):
         x = side * 0.075 * w
         foot, knee, lift = pose['legs'][side] if pose else (0, 0.008, 0)
-        knee_z = 0.3 + stature / 2 if pose and pose['seated'] else 0.25 + (height + lift) / 2
+        knee_z = 0.41 + height if seated else 0.25 + (height + lift) / 2
         tube([(x + aside, back, 0.44 + height), (x * 1.08 + aside / 2, back / 2 - knee, knee_z), (x * 1.12, -foot, 0.08 + lift)],
              [0.075, 0.058, 0.048], legs)
         # Roll the toe up at heel strike. Keep the sole inside the five units below the foot.
         toe = -0.012 if pose else -0.035
-        pitch = 0.42 if pose and foot > 0.04 else -0.38 if foot < -0.04 else 0
+        pitch = 0 if seated else 0.42 if pose and foot > 0.04 else -0.38 if foot < -0.04 else 0
         shoe = (x * 1.12, -foot + toe, 0.052 + lift)
         ball(shoe, 0.068, shoes, scale=(0.95, 1.38, 0.72), rotation=(-pitch, 0, 0), roughness=0.5)
         sole = box((shoe[0], shoe[1], 0.012 + lift + 0.07 * abs(pitch)), (0.11, 0.17, 0.024), '#2A201B', bevel=0.01)
         sole.rotation_euler.x = -pitch
+    if skirt and seated:
+        # Over the lap and down from the knees. It stays on the chair when the trunk leans.
+        waist = 0.5 + height
+        drape([(0.01, waist, 0.154 * w, 0.12 * w, 0), (-0.02, waist - 0.06, 0.185 * w, 0.15 * w, 0.2),
+               (-0.12, waist - 0.1, 0.2 * w, 0.125, 0.75), (-0.2, waist - 0.17, 0.205 * w, 0.105, 0.6),
+               (-0.215, waist - 0.24, 0.205 * w, 0.1, 0.1), (-0.215, 0.15, 0.225 * w, 0.115, 0)], skirt)
     before_body = set(bpy.data.objects)
     lathe([(0.4, 0.15 * w, 0.115 * w), (0.5, 0.152 * w, 0.118 * w), (0.62, 0.17 * w, 0.125 * w),
            (0.72, 0.19 * w, 0.122 * w), (0.78, 0.165 * w, 0.105 * w), (0.81, 0.07, 0.065)], top)
     ball((0, 0, 0.41), 0.14 * w, legs, scale=(1.05, 0.8, 0.6))
-    if skirt:
+    if skirt and not seated:
         # Short figures keep the hem above the floor when their torso is lowered.
         hem = 0.1 + max(0, -height)
         skirt_obj = lathe([(hem, 0.235 * w, 0.2 * w), (0.3, 0.19 * w, 0.155 * w), (0.5, 0.154 * w, 0.12 * w)], skirt, folds=0.05,
@@ -359,7 +417,7 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
                     side = 1 if vertex.co.x >= 0 else -1
                     knee = pose['legs'][side][1]
                     vertex.co.y -= knee * max(0, (0.5 - vertex.co.z) / 0.4) * 0.65
-    ring((0, 0, 0.455), 0.152 * w, 0.014, '#4E2F1C', roughness=0.6, metallic=0)
+    ring((0, 0, 0.455), (0.168 if skirt and not apron else 0.152) * w, 0.014, '#4E2F1C', roughness=0.6, metallic=0)
     bpy.context.object.scale = (1, 0.78, 1)
     for side in (-1, 1):
         shoulder = (side * 0.17 * w, 0, 0.755)
@@ -380,10 +438,12 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
                 hold = wrist + Vector((0, -0.055, 0.04))
         else:
             palm = Vector((wrist[0], wrist[1] - 0.008, wrist[2] - 0.052))
-            if pose and pose['tool']:
+            if pose and pose['tool'] or seated and not pose['smile']:
                 # A fist closes round the tool in line with the forearm.
                 palm = wrist + (wrist - elbow).normalized() * 0.045
-            hand(palm, side, skin)
+            hand(palm, side, skin, flat=seated and not pose['smile'])
+            if pose and pose.get('holds') == side:
+                hold = palm + Vector((0, -0.05, 0.03))
             if pose and pose['tool'] and side == -1:
                 held_tool(*pose['tool'], palm)
                 hold = palm + Vector((0, 0, 0.04))
@@ -422,7 +482,8 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     # Scale the whole head around its centre. Keep the chin just clear of the collar.
     before_head = set(bpy.data.objects)
     head = 0
-    face(head, skin, '#59483D' if hair_color in ('#CFD0CB', '#D5D0C8', '#BDB8AE', '#B9B4AD', '#A9A7A2') else hair_color)
+    face(head, skin, '#59483D' if hair_color in ('#CFD0CB', '#D5D0C8', '#BDB8AE', '#B9B4AD', '#A9A7A2') else hair_color,
+         smile=bool(pose and pose.get('smile')))
     hair(head, hair_color, style, rnd, covered=hat_kind is not None)
     if clip:
         ring((0, 0.03, head + 0.195), 0.093, 0.018, '#EAB550', metallic=0)
@@ -501,7 +562,7 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     pivot = bpy.data.objects.new('person', None)
     pivot['chin'] = body.matrix_basis @ skull.matrix_basis @ Vector((0, -0.03, -0.17))
     pivot['crown'] = body.matrix_basis @ skull.matrix_basis @ Vector((0, 0, 0.168))
-    if pose and (pose['carrying'] or pose['tool']):
+    if pose and (pose['carrying'] or pose['tool'] or pose.get('holds')):
         pivot['hand'] = body.matrix_basis @ (hold - Vector((0, 0, 0.44)))
     bpy.context.collection.objects.link(pivot)
     for obj in set(bpy.data.objects) - before - {pivot}:

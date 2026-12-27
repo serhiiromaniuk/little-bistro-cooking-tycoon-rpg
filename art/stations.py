@@ -202,10 +202,10 @@ def table():
         box((offset * 0.055, 0, 0.642), (0.012, 0.42, 0.004), '#A78D6A', bevel=0.001)
     for offset in range(-3, 4):
         box((0, offset * 0.055, 0.645), (0.53, 0.01, 0.004), '#F0DFC0', bevel=0.001)
-    # Cutlery beside the mat, along the seat's own side, clear of the meal in the middle.
-    for along, side, length in ((-0.05, -0.38, 0.2), (0.02, 0.38, 0.22)):
-        box((along, side, 0.642), (length, 0.022, 0.01), '#DCE4E3', bevel=0.004, metallic=0.9)
-        ball((along - length / 2, side, 0.642), 0.024, '#DCE4E3', scale=(1.5, 1, 0.25))
+    # Cutlery on both sides of the mat, laid for a guest at +Y. The game mirrors the table for one at -X.
+    for side, along, length in ((-0.38, 0.02, 0.2), (0.38, -0.02, 0.22)):
+        box((side, along, 0.642), (0.022, length, 0.01), '#DCE4E3', bevel=0.004, metallic=0.9)
+        ball((side, along - length / 2, 0.642), 0.024, '#DCE4E3', scale=(1, 1.5, 0.25))
 
 
 def entrance():

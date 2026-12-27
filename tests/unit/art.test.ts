@@ -243,7 +243,7 @@ describe('rendered art', () => {
   });
 
   it('has a picture for every bought piece of the hall, the knife, dishwasher, signs and fitting', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'comfy-chairs', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
   });
 

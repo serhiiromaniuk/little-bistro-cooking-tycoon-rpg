@@ -1,7 +1,8 @@
 """Run after npm run build. Project RL's complete release from the packed trial."""
 import gzip
 import json
-from pack import DEST, layout
+from game import GUESTS
+from pack import DEST
 
 DIST = DEST.parents[2] / 'dist'
 MB = 1_000_000
@@ -13,18 +14,17 @@ def sheet(name):
     return (DEST / f'{name}.webp').stat().st_size, width * height, list(data['frames'].values())
 
 
-def cast(example, count):
-    """One sheet at the trial's bytes per frame, with the actual packer's row layout."""
-    size, _, frames = sheet(example)
-    boxes = [frame['frame'] for frame in frames]
-    sizes = [(boxes[i % len(boxes)]['w'], boxes[i % len(boxes)]['h']) for i in range(count)]
-    width, height, _ = layout(sizes, compact=True)
-    return size * count / len(frames), width * height
+def sheets(names):
+    """Bytes and pixels of these packed sheets together."""
+    sizes = [sheet(name)[:2] for name in names]
+    return sum(size for size, _ in sizes), sum(area for _, area in sizes)
 
 
-def project(looks, room_scale, staff_frames):
-    hero, staff, guest = cast('lev', 60), cast('lev', staff_frames), cast('student-1', 26)
-    people = 2 * hero[0] + 4 * staff[0] + 28 * guest[0]
+def project(looks, room_scale):
+    heroes, staff = sheets(('lev', 'mira')), sheets(('helper', 'waiter', 'cook', 'assistant'))
+    # The largest packed look stands for the ones that have no clips yet.
+    guest = [max(sheet(name)[part] for name in GUESTS) for part in (0, 1)]
+    people = heroes[0] + staff[0] + 28 * guest[0]
     # A standing figure in each direction for every guest type and worker.
     fallback = sheet('standing')
     people += fallback[0]
@@ -48,18 +48,18 @@ def project(looks, room_scale, staff_frames):
     files = [p for p in DIST.rglob('*') if p.is_file() and p.suffix != '.webp']
     if not (DIST / 'sw.js').exists():
         raise SystemExit('Build the production game first with npm run build')
-    entries = 2 * 60 + 4 * staff_frames + 28 * 26 + 160
+    entries = 2 * 60 + 4 * 36 + 28 * 26 + 160
     code = sum(len(gzip.compress(p.read_bytes())) for p in files) + 260_000 + 50 * entries
     cached_code = sum(p.stat().st_size for p in files) + 260_000 + 260 * entries
     # Day 1 needs both heroes, four looks each for student and grandma, the fallback,
     # the smaller room, the object sheets, the interface, title and the first comic.
     first_pictures = (960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
-    start = (code + 2 * hero[0] + 8 * guest[0] + fallback[0] + sheet('room')[0]
+    start = (code + heroes[0] + 8 * guest[0] + fallback[0] + sheet('room')[0]
              + (DEST / 'room-mask.webp').stat().st_size + stations[0] + props + interface + first_pictures)
     # A full room keeps the source, repaint, quarter-area mask and two additional looks.
     _, area, frames = sheet('room-large')
     room = 2.25 * area * (room_scale * 960 / frames[0]['sourceSize']['w']) ** 2
-    actors = 2 * hero[1] + 4 * staff[1] + (looks + 2) * guest[1] + fallback[1]
+    actors = heroes[1] + staff[1] + (looks + 2) * guest[1] + fallback[1]
     # 16 menu lines and 40 tags at 2×, plus station, staff, ware and container signs.
     text = 4 * (16 * 240 * 16 + 40 * 160 * 24 + 40 * 160 * 24)
     # Only the shift HUD's two portraits and its icon strip are present in play.
@@ -67,7 +67,7 @@ def project(looks, room_scale, staff_frames):
     textures = 4 * (room + actors + stations[1] + terrace[1] + objects + hud + text)
     sound = 3 * MB
     offline = cached_code + art + sound
-    print(f'{looks} looks, {room_scale}× room, {staff_frames} staff frames')
+    print(f'{looks} looks, {room_scale}× room')
     print(f'  Start {start/MB:.2f}/5 MB, art {art/MB:.2f}/9 MB, offline {offline/MB:.2f}/15 MB'
           f' (+{offline/MB:.2f} MB for an equally sized previous version)')
     print(f'  Textures {textures/MB:.2f}/96 MB, sound allowance 3/3 MB, decoded 8 + 4 + 20 = 32/32 MB')
@@ -75,5 +75,5 @@ def project(looks, room_scale, staff_frames):
 
 
 if __name__ == '__main__':
-    if not project(8, 2.5, 36):
+    if not project(8, 2.5):
         raise SystemExit('Projection exceeds a release limit')
