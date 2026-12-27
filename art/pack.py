@@ -24,6 +24,8 @@ SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2
 ROOMS = ('room', 'room-large')
+# Units of the frame added under a figure's, or the soft edge of its shadow is cut in a straight line.
+FOOT_ROOM = 5
 
 
 def home(sheet, dest=DEST):
@@ -34,7 +36,7 @@ def rect(x, y, w, h):
     return dict(x=x, y=y, w=w, h=h)
 
 
-def sprite(source, name, spec, animated=False):
+def sprite(source, name, spec, animated=False, figure=False):
     scale = ROOM_SCALE if name in ROOMS else SCALE
     path = source / f'{name}@{scale}x.png'
     if not path.is_file():
@@ -58,6 +60,10 @@ def sprite(source, name, spec, animated=False):
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
+    if figure:
+        padded = Image.new('RGBA', (render.width, render.height + FOOT_ROOM * SCALE))
+        padded.paste(render, (0, 0))
+        render = padded
     if spec['shadow'] is None:
         return render
     (x, y), (rx, ry) = spec['shadow']
@@ -70,7 +76,10 @@ def sprite(source, name, spec, animated=False):
         # Drop the faintest part of the floor shadow to keep its transparent margins off the sheet.
         alpha = alpha.point(lambda a: max(0, a - 8))
     shadow.putalpha(alpha)
-    return Image.alpha_composite(shadow, render)
+    picture = Image.alpha_composite(shadow, render)
+    if figure and picture.getchannel('A').crop((0, picture.height - 1, picture.width, picture.height)).getextrema()[1]:
+        raise ValueError(f'Cut shadow: {path.name}')
+    return picture
 
 
 def layout(sizes, compact):
@@ -102,13 +111,15 @@ def atlas(source, sheet, specs):
     # The full logical frame still defines the origin, including on trimmed animation frames.
     images = {}
     frames = {}
-    animated = (sheet in PEOPLE or sheet == 'standing') and len(specs) > 1
+    figure = sheet in PEOPLE or sheet == 'standing'
+    animated = figure and len(specs) > 1
     for name in SHEETS[sheet]:
         spec = specs[name]
-        image = sprite(source, name, spec, animated)
+        image = sprite(source, name, spec, animated, figure)
         width, height = image.size
         # A wide, airy piece like the garland is mostly empty, and the game cuts panels from edge to edge.
-        trim = sheet in ROOMS or sheet in ('decor', 'signals') or animated
+        # The game reads the top of a figure's trim to hang its marks just above it.
+        trim = sheet in ROOMS or sheet in ('decor', 'signals') or figure
         left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2
@@ -117,7 +128,7 @@ def atlas(source, sheet, specs):
                                     sourceSize=dict(w=width, h=height),
                                     spriteSourceSize=rect(left, top, right - left, bottom - top),
                                     foot=spec['foot'])
-        if sheet in PEOPLE or sheet == 'standing':
+        if figure:
             frame.update(chin=spec['chin'], crown=spec['crown'])
             if 'hand' in spec:
                 frame['hand'] = spec['hand']

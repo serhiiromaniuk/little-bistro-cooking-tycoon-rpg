@@ -4,8 +4,10 @@ import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import { expiryOf } from '../../src/core/stock';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
+import { fullPatience } from '../../src/core/guests';
 
-const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks!());
+/** Empty until the scene is made, so that a poll can wait for it. */
+const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks?.() ?? []);
 const carried = async (page: Page, index: number) => (await heroes(page))[index]!.carrying;
 async function tap(page: Page, id: string) {
   const p = await targetPoint(page, id);
@@ -59,9 +61,10 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   const state = awaitEggs(fresh, 2);
   const [angry, asking] = state.guests;
   angry!.patience = 500;
-  Object.assign(asking!, { phase: 'ordering', patience: 900 });
+  Object.assign(asking!, { phase: 'ordering', patience: fullPatience(asking!.type, state.day) });
   state.orders.length = 1;
-  state.guests.push({ ...asking!, id: 'g7-3', phase: 'queue', tableId: null, patience: 2700, cell: { ...startLayout.guestCells.queue[0]! } });
+  // In the line only a guest who has lost half their patience has a bar.
+  state.guests.push({ ...asking!, id: 'g7-3', phase: 'queue', tableId: null, patience: 900, cell: { ...startLayout.guestCells.queue[0]! } });
   state.built = ['larger-hall'];
   Object.assign(state.tableWares, { 'table-3': 'plate', 'table-4': 'cup', 'table-5': null, 'table-6': null });
   state.items.push('second-burner');

@@ -7,7 +7,7 @@ import random
 
 from corner import (BEAM, GREEN, GREEN_DARK, IRON, PLASTER, STONES, bottle, glow, jar, lamp_glass, paint, photo, plant, slab,
                     stones, surface)
-from render import ball, box, cylinder, ring
+from render import ball, box, cylinder, linear, ring
 
 WALL = 1.58  # 62 px
 RAIL = 0.52  # the dado rail between the two shades of the hall's wall; `paintRoom` splits its colours here
@@ -61,6 +61,25 @@ def lamp(face, u, z, energy=24, base=0.0):
     paint(ball(face.at(u, base + 0.16, z + 0.1), 0.09, '#FFE59A'), lamp_glass())
     cylinder(face.at(u, base + 0.16, z + 0.015), 0.055, 0.03, '#B78A4A', metallic=0.8)
     glow(*face.at(u, base + 0.27, z + 0.12), energy)
+
+
+def mottled(made, pale='#FFFDF6', deep='#D9CBB2'):
+    """Broad patches of trowelled tone over a wall's own grain. The game multiplies its colour into them."""
+    nodes, link = made.node_tree.nodes, made.node_tree.links.new
+    base = nodes['Principled BSDF'].inputs['Base Color']
+    place, noise, ramp, over = (nodes.new(t) for t in ('ShaderNodeNewGeometry', 'ShaderNodeTexNoise', 'ShaderNodeValToRGB', 'ShaderNodeMix'))
+    noise.inputs['Scale'].default_value, noise.inputs['Detail'].default_value = 2.3, 5
+    link(place.outputs['Position'], noise.inputs['Vector'])
+    link(noise.outputs['Fac'], ramp.inputs['Fac'])
+    stops = ramp.color_ramp.elements
+    stops[0].position, stops[0].color = 0.4, linear(deep)
+    stops[1].position, stops[1].color = 0.62, linear(pale)
+    over.data_type, over.blend_type = 'RGBA', 'MULTIPLY'
+    over.inputs['Factor'].default_value = 1
+    link(base.links[0].from_socket, over.inputs[6])
+    link(ramp.outputs['Color'], over.inputs[7])
+    link(over.outputs[2], base)
+    return made
 
 
 def shelves(face, u0, u1, z0, levels, step=0.34):
@@ -132,7 +151,7 @@ def walls(kitchen_depth):
     BACK.slab((3.0, -0.11, WALL / 2 - 0.1), (6.0, 0.22, WALL + 0.2), PLASTER())
     BACK.slab((4.52, 0.012, WALL / 2), (2.96, 0.03, WALL), brick(), 0.004)
     # Hall: pale plaster above boarding, tinted by the game.
-    pale = photo('hall-plaster', 'painted_plaster_wall', '#FFF8E4', 1.85, 0.35, 1.0, 0.12, True)
+    pale = mottled(photo('hall-plaster', 'painted_plaster_wall', '#FFF8E4', 1.95, 0.55, 1.0, 0.3, True))
     BACK.slab((9.0, -0.11, WALL / 2 - 0.1), (6.0, 0.22, WALL + 0.2), pale)
     boards = photo('hall-plaster-boards', 'kitchen_wood', '#FFF8E4', 4.6, 0.9, 0.8, 0.3, True)
     for i in range(30):
@@ -225,10 +244,10 @@ def herbs(u):
 
 def hall_dressing():
     """Between the player's own decor spots (`decorSpots` in src/content/decor.ts)."""
-    lamp(BACK, 6.98, 0.98)
+    lamp(BACK, 6.98, 0.98, 48)
     window(BACK, 8.5, 0.9, 0.66, 1.26)
-    lamp(BACK, 9.4, 0.98)
-    glow(11.4, -0.4, 1.1, 9)
+    lamp(BACK, 9.4, 0.98, 48)
+    glow(11.4, -0.4, 1.1, 20)
 
 
 def rug():

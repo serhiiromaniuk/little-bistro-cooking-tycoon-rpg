@@ -227,6 +227,30 @@ def hand(at, side, skin, flat=False):
     tube([thumb, thumb + Vector((-side * 0.023, -0.032, -0.028))], [0.02, 0.016], skin)
 
 
+def gesture(at, along, side, skin, kind):
+    """
+    A hand of the comics, in line with the forearm: a `fist` closed round a handle, a fist that `point`s, or an
+    `open` palm held up.
+    """
+    at, d = Vector(at), Vector(along).normalized()
+    across = d.cross(Vector((0, 0, 1)))
+    across = across.normalized() if across.length > 0.01 else Vector((1, 0, 0))
+    over = across.cross(d)
+    blob(at, 0.054, skin, scale=(1, 1, 1))
+    for i in range(4):
+        root = at + across * (i - 1.5) * 0.025 * side + d * 0.026 + over * 0.018
+        if kind == 'open':
+            spread = d + across * (i - 1.5) * 0.14 * side
+            tube([root, root + spread * (0.062 - abs(i - 1.5) * 0.007)], [0.016, 0.013], skin)
+        elif kind == 'point' and not i:
+            tube([root, root + d * 0.062, root + d * 0.105], [0.018, 0.015, 0.013], skin)
+        else:
+            tube([root, root + d * 0.03 - over * 0.014, root - over * 0.052], [0.018, 0.017, 0.015], skin)
+    thumb = at - across * 0.046 * side + over * 0.012
+    tip = thumb + d * 0.062 + (across * 0.012 * side if kind != 'open' else across * -0.028 * side)
+    tube([thumb, tip], [0.021, 0.017], skin)
+
+
 def drape(path, color):
     """A skirt over a sitting lap: rings along a path of (y, z, half width, half depth, tilt). Tilt 0 lies flat."""
     steps = 36
@@ -716,8 +740,14 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         if pose and not pose['carrying'] and (pose['tool'] or seated and not pose['smile']):
             # A fist closes round the tool in line with the forearm.
             palm = wrist + (wrist - elbow).normalized() * 0.045
+        grip = pose.get('grip', {}).get(side) if pose else None
+        if grip:
+            palm = wrist + (wrist - elbow).normalized() * 0.048
         palms[side] = palm
-        hand(palm, side, bare, flat=seated and not pose['smile'])
+        if grip:
+            gesture(palm, wrist - elbow, side, bare, grip)
+        else:
+            hand(palm, side, bare, flat=seated and not pose['smile'])
         if pose and pose['carrying'] and side == (-1 if pose['turn'] > 90 else 1):
             hold = palm + Vector((0, 0, 0.04))
         elif pose and pose.get('holds') == side:

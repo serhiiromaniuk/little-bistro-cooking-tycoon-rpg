@@ -245,7 +245,7 @@ export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
 }
 
 /** The marks the room shows now, by the names of their pictures. */
-export const signals = (page: Page) => page.evaluate(() => window.__bistro!.roomSignals!().shown);
+export const signals = (page: Page) => page.evaluate(() => window.__bistro!.roomSignals?.().shown ?? []);
 
 type Rect = { left: number; top: number; right: number; bottom: number };
 export const apart = (a: Rect, b: Rect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;

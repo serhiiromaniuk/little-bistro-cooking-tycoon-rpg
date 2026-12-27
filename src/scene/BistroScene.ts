@@ -20,18 +20,21 @@ import type { WareKind } from '../content/dishes';
 import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
 /** What a tap can hit and where signs hang, in units of the world. A picture may be larger. */
 const STATION = { w: 96, h: 76 }, FIGURE = { w: 64, h: 72 };
-const PATIENCE = FIGURE.h + 3, BUBBLE = PATIENCE + 10, GUEST_TAG = BUBBLE + 14;
+/** The highest a guest and the bubble over them reach, for the views that keep them on the screen. */
+const GUEST_REACH = FIGURE.h + 22;
+/** How far above a guest's head their bubble and their ticket hang: over the bar, or in its place when it is hidden. */
+const BUBBLE = 19, BARE_BUBBLE = 2, GUEST_TAG = 31;
 const STAFF_LABEL = FIGURE.h - 5;
 
 /** A dark track and as much of its filling as is left or done (art/signals.py). */
 type Bar = { track: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image };
-type GuestSprite = { id: string; /** The one they have, or have just got up from. */ seat: Seat | null; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image; patience: Bar };
+type GuestSprite = { id: string; /** The one they have, or have just got up from. */ seat: Seat | null; /** How high their head is above the foot. */ head: number; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image; patience: Bar };
 type Tag = { key: string; box: Box; panel: ReturnType<typeof addPanel>; image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text };
 
 /** Phaser's own empty picture, for an image that gets its texture later. */
@@ -96,9 +99,6 @@ const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
  * being worked on, inside a tag and in a line of the containers.
  */
 const FOOD = { held: 0.85, lying: 0.9, work: 1.2, tag: 0.75, box: 0.65 } as const;
-
-/** Below this share of patience the bar turns into a red saw with a warning mark, and below half it is amber. */
-const LOW_PATIENCE = 0.25;
 
 /** Where the containers stand: the free floor of the kitchen, below the counter. */
 const containerSpot = { x: 2.5, y: 4.9 };
@@ -560,7 +560,7 @@ export class BistroScene extends Phaser.Scene {
   private standingGuests() {
     return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(guest => {
       const p = project(guest.tableId ? seats.get(guest.tableId)!.chair : guest.foot, view);
-      return hitBox(p.x, p.y, FIGURE.w, BUBBLE + 9);
+      return hitBox(p.x, p.y, FIGURE.w, GUEST_REACH);
     });
   }
   /**
@@ -772,7 +772,7 @@ export class BistroScene extends Phaser.Scene {
       const foot = guestFoot(guest, seat, seat && (sits ? seat.chair : seat.stand));
       const p = project(foot, view);
       if (!sprite) {
-        sprite = { id: guest.id, seat, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y - BUBBLE, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
+        sprite = { id: guest.id, seat, head: 0, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
         this.guests.set(guest.id, sprite);
       }
       // Once off the cell beside the table, they walk as the core has it.
@@ -781,7 +781,6 @@ export class BistroScene extends Phaser.Scene {
       if (previous?.x !== foot.x || previous.y !== foot.y) {
         this.feet.set(guest.id, foot);
         sprite.image.setPosition(p.x, p.y);
-        sprite.bubble.setPosition(p.x, p.y - BUBBLE);
         moved = true;
       }
       const clip = seatClip(guest);
@@ -792,8 +791,11 @@ export class BistroScene extends Phaser.Scene {
         moved = true;
       }
       this.pose(sprite.image, look, { step: guest.step, seat: clip && seat && { clip, left: seat.left }, ahead: 5 * Number(guest.id.split('-')[1]) });
-      setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
-      this.showPatience(sprite.patience, p.x, p.y - PATIENCE, guest.phase === 'leaving' ? null : guest.patience);
+      // The height of the pose, not of each frame, or the marks would bob with every step.
+      sprite.head = headroom(clip && sits ? `${look}-sit-front-01` : look);
+      const barred = this.showPatience(sprite.patience, p.x, p.y - sprite.head, guest.phase === 'leaving' ? null : guest.patience, guest.phase === 'queue');
+      setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering')
+        .setPosition(p.x, p.y - sprite.head - (barred ? BUBBLE : BARE_BUBBLE));
     }
     return moved;
   }
@@ -1074,11 +1076,12 @@ export class BistroScene extends Phaser.Scene {
     this.usedTags = 0;
     const { over, door } = this.session.departures();
     for (const guest of this.session.guests()) {
-      const p = this.guests.get(guest.id)?.image ?? project(guest.foot, view);
+      const sprite = this.guests.get(guest.id);
+      const p = sprite?.image ?? project(guest.foot, view), up = (sprite?.head ?? FIGURE.h) + GUEST_TAG;
       const gone = over.find(({ guestId }) => guestId === guest.id);
-      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, gone.text, null, gone.paid ? 'paid' : 'lost');
-      else if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '● ₴', null);
-      else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '', guest.dishId);
+      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - up, gone.text, null, gone.paid ? 'paid' : 'lost');
+      else if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - up, '● ₴', null);
+      else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - up, '', guest.dishId);
     }
     const entrance = this.station('entrance');
     door.forEach(({ paid, text, count }, place) => {
@@ -1170,14 +1173,16 @@ export class BistroScene extends Phaser.Scene {
       board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
     };
   }
-  /** The bar over a guest, `null` for one who is on the way out. */
-  private showPatience({ track, fill }: Bar, x: number, y: number, share: number | null) {
-    track.setVisible(share !== null);
-    fill.setVisible(share !== null);
-    if (share === null) return;
-    const low = share < LOW_PATIENCE;
-    setArt(track, low ? 'patience-track-low' : 'patience-track').setPosition(x, y + 2);
-    setFill(fill, low ? 'patience-low' : share >= 0.5 ? 'patience-good' : 'patience-fair', share).setPosition(x, y + 2);
+  /** The bar over a guest's head at `top`, `null` for one who is on the way out. Returns whether it shows. */
+  private showPatience({ track, fill }: Bar, x: number, top: number, share: number | null, queued: boolean) {
+    const mark = share === null ? null : patienceMark(share, queued);
+    track.setVisible(!!mark);
+    fill.setVisible(!!mark);
+    if (!mark) return false;
+    const y = top - mark.above;
+    setArt(track, mark.track).setPosition(x, y).setScale(mark.size / SCALE);
+    setFill(fill, mark.fill, share!).setPosition(x, y).setScale(mark.size / SCALE);
+    return true;
   }
   private sortDepth() {
     const objects = [...new Set([...this.targets, ...this.actors]), ...this.chairs.values(), ...this.guests.values(), ...this.staff.values()];

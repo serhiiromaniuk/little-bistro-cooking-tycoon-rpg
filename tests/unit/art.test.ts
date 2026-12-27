@@ -14,7 +14,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, loadArt, PeopleArt, SIGN_EDGE, sheets, stackFrame, standing } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -24,6 +24,8 @@ const guests = guestTypes.flatMap(({ id }) => [1, 2, 3, 4].map(n => lookOf(id, `
 const looks = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`));
 const people = [...new Set([...Object.values(heroRoles).map(({ frame }) => frame), ...looks, ...guests, ...staff.map(({ frame }) => frame)])];
 const stations = wholeRoom.entries.map(({ id }) => id);
+/** The render's frame above the foot, which no hat leaves. */
+const FIGURE_HIGH = 67;
 
 describe('shift HUD sheet', () => {
   it('contains every dish, status and hero portrait without loading the full page sheets', () => {
@@ -254,13 +256,37 @@ describe('rendered art', () => {
 
   it('keeps the cast on a shared baseline with room for hats and shadows', () => {
     for (const id of people) {
-      const { frame: { foot, sourceSize, crown, chin } } = artPlace(id)!;
-      expect(sourceSize, id).toEqual({ w: 64 * 3, h: 72 * 3 });
+      const { frame: { foot, sourceSize, crown, chin, spriteSourceSize: trim } } = artPlace(id)!;
+      // Five units more than the render, so the shadow fades out above the edge instead of being cut.
+      expect(sourceSize, id).toEqual({ w: 64 * 3, h: 77 * 3 });
+      expect(trim.y + trim.h, id).toBeLessThan(sourceSize.h);
       expect(foot, id).toEqual([32 * 3, 67 * 3]);
       expect(crown![1], id).toBeGreaterThan(0);
       expect(chin![1], id).toBeGreaterThan(crown![1]);
       expect(chin![1], id).toBeLessThan(foot[1]);
     }
+  });
+
+  it('hangs a patience bar just over each head, smaller in the line and only for those who tire of it', () => {
+    // How far a bar reaches below its middle, at its own size.
+    const below = (track: string) => { const { foot, spriteSourceSize: { y, h } } = artPlace(track)!.frame; return (y + h - foot[1]) / SCALE; };
+    for (const queued of [false, true]) {
+      for (const share of [0.4, 0.1]) {
+        const { track, above, size } = patienceMark(share, queued)!;
+        const gap = above - below(track) * size;
+        expect(gap).toBeGreaterThan(0);
+        expect(gap).toBeLessThan(3);
+      }
+    }
+    expect(patienceMark(0.9, false)).not.toBeNull();
+    expect(patienceMark(0.5, true)).toBeNull();
+    expect(patienceMark(0.4, true)!.size).toBeLessThan(patienceMark(0.4, false)!.size);
+    for (const id of guests) {
+      expect(headroom(id), id).toBeGreaterThan(40);
+      expect(headroom(id), id).toBeLessThan(FIGURE_HIGH);
+    }
+    // The height is the picture's own, so a short guest's bar hangs lower than a tall one's.
+    expect(headroom('student-2')).toBeLessThan(headroom('student-3'));
   });
 
   it('has a picture for every bought piece of the hall, the knife, dishwasher, signs and fitting', () => {

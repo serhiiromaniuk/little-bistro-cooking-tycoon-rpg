@@ -2,7 +2,8 @@
 
 `/snap/blender/current/blender -b -P art/title.py [-- title icon icon-maskable]` renders into art/out/, then
 `python3 art/pack.py --title` writes src/ui/art/title.webp and every icon in public/. With `draft` among the names
-the pictures are small and rough, as art/out/draft-<name>.png. All colours are made here, so art/textures/ is not needed. The sets are built facing -Y and turned to the camera as a whole."""
+the pictures are small and rough, as art/out/draft-<name>.png. The sets use the game's floor and wood, so art/textures/
+must be there. They are built facing -Y and turned to the camera as a whole."""
 import math
 import os
 import random
@@ -12,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 
-from corner import matte, paint, pastel, shoot, surface
+from corner import matte, paint, pastel, shoot, surface, top, turned_leg
 from people import CAST, lathe, mesh, person, pose_at, tube
 from render import OUT, ball, box, cylinder, ring
 
@@ -68,12 +69,40 @@ def family_pot(x, y, z, r=0.34):
     return set(bpy.data.objects) - before
 
 
+def vapour(length):
+    """Thin steam: a soft white that is gone by the end of a wisp this long."""
+    name = f'vapour {length:.3f}'
+    found = bpy.data.materials.get(name)
+    if found:
+        return found
+    made = bpy.data.materials.new(name)
+    made.use_nodes = True
+    nodes, link = made.node_tree.nodes, made.node_tree.links.new
+    shader = nodes['Principled BSDF']
+    shader.inputs['Base Color'].default_value = (1, 0.98, 0.95, 1)
+    shader.inputs['Emission Color'].default_value = (1, 0.97, 0.92, 1)
+    shader.inputs['Emission Strength'].default_value = 0.25
+    rest, along, share, fade = (nodes.new(t) for t in (
+        'ShaderNodeAttribute', 'ShaderNodeSeparateXYZ', 'ShaderNodeMapRange', 'ShaderNodeValToRGB'))
+    rest.attribute_name = 'rest'
+    link(rest.outputs['Vector'], along.inputs['Vector'])
+    link(along.outputs['Z'], share.inputs['Value'])
+    share.inputs['From Max'].default_value = length
+    link(share.outputs['Result'], fade.inputs['Fac'])
+    stops = fade.color_ramp.elements
+    stops.new(0.3)
+    for stop, (at, alpha) in zip(stops, ((0, 0.1), (0.3, 0.5), (1, 0))):
+        stop.position, stop.color = at, (alpha, alpha, alpha, 1)
+    link(fade.outputs['Color'], shader.inputs['Alpha'])
+    return made
+
+
 def steam(x, y, z, size, places=(-0.32, 0.32)):
     before = set(bpy.data.objects)
     for i, dx in enumerate(places):
         way = -1 if i % 2 else 1
-        tube([(x + size * (dx + way * a), y, z + size * b) for a, b in ((0, 0), (0.13, 0.24), (-0.1, 0.52), (0.06, 0.8))],
-             [size * t for t in (0.045, 0.085, 0.075, 0.025)], '#FFFDF6')
+        tube([(x + size * (dx + way * a), y, z + size * b) for a, b in ((0, 0), (0.13, 0.24), (-0.1, 0.52), (0.09, 0.9))],
+             [size * t for t in (0.025, 0.085, 0.06, 0.006)], vapour(size))
     return set(bpy.data.objects) - before
 
 
@@ -115,13 +144,21 @@ def tub(x, y, flowers):
     bush(x, y, 0.33, 0.27, 100, flowers)
 
 
+def tiles(x0, x1, y0, y1, width=0.7, depth=0.65):
+    """The pale stone floor of the game, laid tile by tile with grout between, its top at z = 0."""
+    timber(((x0 + x1) / 2, (y0 + y1) / 2, -0.07), (x1 - x0, y1 - y0, 0.13), STONE(), 0.01)
+    # Mottled, not the room's marble: at this size its veins read as scratches across the tiles.
+    shades = [surface(f'set tile{i}', dark, light, 2.2, 0.85, bump=0.05)
+              for i, (dark, light) in enumerate((('#CDD0C2', '#DCDFD2'), ('#C0C5B6', '#D0D4C6')))]
+    for i in range(round((x1 - x0) / width)):
+        for j in range(round((y1 - y0) / depth)):
+            timber((x0 + width * (i + 0.5), y0 + depth * (j + 0.5), -0.015), (width - 0.018, depth - 0.018, 0.04),
+                   shades[(i + j) % 2], 0.008)
+
+
 def front():
     """The bistro's front: a wide window under the awning, on its own piece of pavement."""
-    timber((0, 0.15, -0.07), (3.5, 2.0, 0.14), STONE(), 0.05)
-    for i in range(1, 5):  # joints of the paving
-        box((-1.75 + i * 0.7, 0.15, 0.001), (0.014, 1.94, 0.004), '#ABA597', bevel=0)
-    for y in (-0.35, 0.3):
-        box((0, y, 0.001), (3.44, 0.014, 0.004), '#ABA597', bevel=0)
+    tiles(-1.75, 1.75, -0.85, 1.1)
     wall = 0.98
     timber((0, wall + 0.09, 1.05), (3.0, 0.18, 2.1), WALL())
     timber((0, wall - 0.02, 0.17), (3.04, 0.1, 0.34), TIMBER())
@@ -140,11 +177,11 @@ def front():
 
 
 def table(offset=0):
-    timber((offset, -0.32, 0.53), (1.06, 0.72, 0.075), WOOD(), 0.025)
+    top(offset - 0.53, offset + 0.53, -0.68, 0.04, 0.55)
     timber((offset, -0.32, 0.45), (0.94, 0.6, 0.09), TIMBER())
     for x in (-0.42, 0.42):
         for y in (-0.6, -0.04):
-            timber((offset + x, y, 0.21), (0.085, 0.085, 0.42), TIMBER())
+            turned_leg(offset + x, y, 0.48)
     timber((offset, -0.32, 0.14), (0.9, 0.56, 0.04), TIMBER())
     for x in (-0.24, 0.02, 0.27):  # loaves on the shelf
         ball((offset + x, -0.38, 0.215), 0.12, '#CF8A3E', scale=(1, 0.8, 0.65))
@@ -175,11 +212,15 @@ def low_chair(pivot):
         part.parent = pivot
 
 
-def hero(name, x, y, turn, arms, *, seated=False, tilt=-0.3, look=0):
-    """Standing, with the chin up to the viewer, who looks from above. `arms`: swing and bend of the left and right one."""
+def hero(name, x, y, turn, arms, *, seated=False, tilt=-0.3, look=0, grip=(None, None)):
+    """
+    Standing, with the chin up to the viewer, who looks from above. `arms`: swing and bend of the left and right
+    one, then if need be its swing out and the forearm's inwards. `grip`: what each hand does (people.gesture).
+    """
     before = set(bpy.data.objects)
     pose = pose_at('sit' if seated else 'idle', 'front', 0)
-    pose.update(lean=0, head=math.radians(look), arms={side: (*arm, 0, 0) for side, arm in zip((-1, 1), arms)})
+    pose.update(lean=0, head=math.radians(look), arms={side: (*arm, 0, 0)[:4] for side, arm in zip((-1, 1), arms)},
+                grip={side: kind for side, kind in zip((-1, 1), grip) if kind})
     if seated:
         pose.update(height=-0.13, legs={side: (0.08, 0.19, 0) for side in (-1, 1)})
     pivot = person(**CAST[name], pose=pose)
@@ -197,8 +238,8 @@ def title():
     table()
     family_pot(0, -0.3, 0.57)
     steam(0, -0.16, 1.2, 0.62)
-    hero('lev', -0.9, -0.12, 20, ((0.05, 0.4), (0.75, 0.5)))
-    hero('mira', 0.88, -0.12, -16, ((0.75, 0.5), (0.05, 0.4)))
+    hero('lev', -0.9, -0.12, 20, ((0.05, 0.4), (0.75, 0.5)), grip=(None, 'open'))
+    hero('mira', 0.88, -0.12, -16, ((0.75, 0.5), (0.05, 0.4)), grip=('open', None))
     tub(-1.42, 0.45, '#E2533B')
     tub(1.42, 0.45, '#F3C04B')
 

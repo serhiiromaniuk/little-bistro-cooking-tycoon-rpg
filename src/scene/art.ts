@@ -166,6 +166,31 @@ export function setArt(image: Phaser.GameObjects.Image, id: string) {
 export const addArt = (scene: Phaser.Scene, x: number, y: number, id: string) =>
   setArt(scene.add.image(x, y, sheetKey(artPlace(id)!.sheet), artFrame(id)), id);
 
+/** How high above its foot a picture of a person reaches, hat and hair included, in units of the world. */
+export function headroom(id: string) {
+  const { frame: { foot, spriteSourceSize } } = artPlace(id)!;
+  return (foot[1] - spriteSourceSize.y) / SCALE;
+}
+
+/** Below this share of patience the bar turns into a red saw with a warning mark, and below half it is amber. */
+const LOW_PATIENCE = 0.25, HALF_PATIENCE = 0.5;
+/** A bar in the line is smaller, so that it stays clear of the face behind. */
+const QUEUE_BAR = 0.7;
+
+/**
+ * The patience bar of a guest with this share left: its pictures, how far its middle is above their head in
+ * units, and its size beside its frame. Null in the line while they are calm, where it would only crowd.
+ */
+export function patienceMark(share: number, queued: boolean) {
+  if (queued && share >= HALF_PATIENCE) return null;
+  const low = share < LOW_PATIENCE, size = queued ? QUEUE_BAR : 1;
+  return {
+    track: low ? 'patience-track-low' : 'patience-track', fill: low ? 'patience-low' : share >= HALF_PATIENCE ? 'patience-good' : 'patience-fair',
+    // The bottom of the track stays a little over the head.
+    above: (low ? 10 : 7) * size, size,
+  };
+}
+
 /** How wide a corner of the board and the name sign is, in units of the world (art/decor.py). */
 export const SIGN_EDGE = 10;
 
@@ -227,6 +252,38 @@ export function setFill(image: Phaser.GameObjects.Image, id: string, share: numb
 
 /** Where `art/rooms.py` puts the rail between the two shades of the hall's wall, in units above the floor. */
 const DADO = 20;
+/** The hall's two wall lamps of `art/rooms.py`: how far along the back wall, and the glass above the floor in units. */
+const HALL_LAMPS = [6.98, 9.4], LAMP_UP = 42;
+const WARM = (share: number) => `rgba(255, 168, 72, ${share})`;
+
+/**
+ * The light of the lamps, laid over the finished hall so that no chosen colour can cancel it: a warm wash,
+ * then a pool round each glass and on the floor before it. `scale` and `left`, `top` place a point of the world.
+ */
+function warmHall(ctx: CanvasRenderingContext2D, hall: Point[], scale: number, left: number, top: number) {
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.fillStyle = WARM(0.38);
+  ctx.beginPath();
+  for (const { x, y } of hall) ctx.lineTo(x * scale - left, y * scale - top);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'screen';
+  const pool = (x: number, y: number, wide: number, high: number, share: number) => {
+    ctx.save();
+    ctx.translate(x * scale - left, y * scale - top);
+    ctx.scale(wide * scale, high * scale);
+    const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    light.addColorStop(0, WARM(share));
+    light.addColorStop(1, WARM(0));
+    ctx.fillStyle = light;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  };
+  for (const along of HALL_LAMPS) {
+    const glass = project({ x: along, y: 0.16 }, view), floor = project({ x: along, y: 0.9 }, view);
+    pool(glass.x, glass.y - LAMP_UP, 46, 40, 0.5);
+    pool(floor.x, floor.y, 72, 36, 0.3);
+  }
+}
 
 /**
  * Paints the room in the chosen colours on a canvas of its own. The render leaves the hall's floor and
@@ -258,6 +315,7 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   tint([point(x, y, DADO), point(x + w, y, DADO), point(x + w, y, 66), point(x, y, 66)], wall[1]);
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(art, 0, 0);
+  warmHall(ctx, [point(x, y, 66), point(x + w, y, 66), point(x + w, y), point(x + w, h), point(x, h), point(x, y)], scale, left, top);
   // No colour past the edges of the picture.
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(art, 0, 0);

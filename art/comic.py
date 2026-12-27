@@ -14,27 +14,26 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Matrix, Vector
 
-from corner import jar, plant
+from corner import GREEN, GREEN_DARK, door, jar, plant, slab, top
 from decor import family_photos, garland
 from food import pancakes, pasta
 from people import CAST, mesh
 from render import material
+from rooms import BACK as BACK_WALL, shelves
+from stations import cooker
 from title import (CREAM, GOLD, LEAVES, OUT, RED, STONE, TIMBER, WALL, WOOD, ball, box, cylinder,
-                   family_pot, front, glow, hero, lathe, render, ring, steam, table, timber, tub, tube)
+                   family_pot, front, glow, hero, lathe, render, ring, steam, table, tiles, timber, tub, tube)
 
 GLASS = '#3C5F66'
 TEA = '#8E4A2C'
 REST = (0.05, 0.4)
 NIGHT = '#34436A'
 BACK = 0.81  # the face of room()'s wall
+HOB = 0.54  # the top of the game's cooker at the size it has in a set
 
 
 def room():
-    timber((0, -1, -0.1), (8, 6, 0.2), STONE())
-    for x in range(-4, 5):
-        box((x * 0.7, -1, 0.001), (0.014, 6, 0.004), '#ABA597', bevel=0)
-    for y in (-1.65, -1, -0.35, 0.3):
-        box((0, y, 0.001), (8, 0.014, 0.004), '#ABA597', bevel=0)
+    tiles(-3.5, 3.5, -3.6, 0.95)
     timber((0, 0.9, 1.5), (8, 0.18, 3), WALL())
     timber((0, 0.78, 0.12), (8, 0.08, 0.24), TIMBER())
 
@@ -65,8 +64,9 @@ def retirement():
         timber((x, 0.03, 0.49), (0.17, 0.53, 0.11), WOOD(), 0.05)
         for y in (-0.16, 0.25):
             cylinder((x, y, 0.08), 0.056, 0.16, TEA)
-    hero('lev', 0, 0, 0, ((0.35, 0.65), (0.86, 1.48)), seated=True, tilt=-0.12, look=12)
-    cup(0.35, -0.32, 0.52, 0.09)
+    hand = person_at('lev', 0, 0, 0, ((0.35, 0.65), (0.95, 1.7, 0.1, 0.45)), seated=True, tilt=-0.12, look=12,
+                     grip=(None, 'fist'))[1]
+    cup_at(hand[0] - 0.02, hand[1] - 0.08, hand[2] + 0.04, 0.09)
     # A low tea table with a round kettle.
     cylinder((0.82, -0.25, 0.19), 0.07, 0.38, TEA)
     cylinder((0.82, -0.25, 0.035), 0.23, 0.07, TEA)
@@ -90,8 +90,8 @@ def vacancy():
         tube([(x, 0.87, 1.02), (0, 0.87, 1.32)], [0.009] * 2, TEA)
     timber((0, 0.86, 0.98), (0.78, 0.05, 0.32), WOOD())
     box((0, 0.827, 0.98), (0.71, 0.02, 0.25), CREAM)
-    hero('lev', -0.88, -0.27, 29, (REST, (0.48, 1.1)), tilt=-0.1, look=16)
-    hero('mira', 0.88, -0.27, -26, ((1.45, 1.32), (0.42, 1.22)), tilt=-0.15, look=-15)
+    hero('lev', -0.88, -0.27, 29, ((0.3, 1.4, 0, 0.9), (0.85, 2.1, 0, 0.75)), tilt=-0.1, look=16, grip=(None, 'fist'))
+    hero('mira', 0.88, -0.27, -26, ((1.6, 0.6, 0.9, -0.5), (0.42, 1.22)), tilt=-0.15, look=-15, grip=('point', 'fist'))
     # Mira's clipboard.
     box((0.96, -0.67, 0.68), (0.29, 0.04, 0.35), TEA, turn=-0.45)
     box((0.95, -0.69, 0.68), (0.25, 0.014, 0.31), CREAM, turn=-0.45)
@@ -105,26 +105,27 @@ def roles():
         timber((x, 0.74, 1.35), (0.89, 0.09, 0.32), WOOD())
         box((x, 0.68, 1.35), (0.82, 0.04, 0.25), CREAM)
     # The stove on Lev's side.
-    timber((-1.02, 0.05, 0.29), (0.72, 0.66, 0.58), STONE())
-    box((-1.02, 0.05, 0.595), (0.77, 0.69, 0.06), GLASS)
-    box((-1.02, -0.29, 0.23), (0.52, 0.04, 0.34), GLASS)
-    box((-1.02, -0.32, 0.33), (0.42, 0.05, 0.035), TEA)
-    for dx in (-0.23, 0, 0.23):
-        cylinder((-1.02 + dx, -0.29, 0.49), 0.043, 0.06, GOLD, rotation=(1.57, 0, 0))
-    family_pot(-1.02, 0, 0.625, 0.23)
-    steam(-1.02, 0.08, 1.05, 0.32)
-    hero('lev', -0.43, -0.33, -25, ((0.67, 1.2), REST), tilt=-0.04, look=-17)
+    stove(-1.02, 0.05)
+    family_pot(-1.02, 0.03, HOB, 0.23)
+    steam(-1.02, 0.11, HOB + 0.43, 0.32)
+    hand = person_at('lev', -0.43, -0.33, -25, ((1.25, 0.9, 0.35, 0.2), REST), tilt=-0.04, look=-17, grip=('fist', None))[0]
+    spoon((hand[0] + 0.05, hand[1], hand[2] + 0.07), (-0.93, -0.12, HOB + 0.3))
     # The dining table and the first place setting.
     table(1.18)
-    cup(1, -0.34, 0.57, 0.08)
-    hero('mira', 0.44, -0.33, 25, (REST, (0.72, 1.2)), tilt=-0.04, look=17)
+    cup(1.3, -0.34, 0.57, 0.08)
+    left, right = person_at('mira', 0.44, -0.33, 25, ((0.6, 1.25), (0.6, 1.25)), tilt=-0.04, look=17, grip=('fist', 'fist'))
+    mid = [(a + b) / 2 for a, b in zip(left, right)]
+    cylinder((mid[0], mid[1] - 0.06, mid[2] + 0.02), 0.19, 0.022, WOOD_BROWN, bevel=0.008)
+    cup_at(mid[0] - 0.07, mid[1] - 0.07, mid[2] + 0.085, 0.065)
+    jar(mid[0] + 0.08, mid[1] - 0.05, mid[2] + 0.03, '#E6D4B9', 0.05, 0.1)
 
 
 def savings():
     room()
     table()
-    hero('lev', -0.79, -0.1, 21, (REST, (0.68, 1.24)), tilt=0.03, look=10)
-    hero('mira', 0.79, -0.1, -20, ((0.68, 1.24), REST), tilt=0.03, look=-10)
+    hand = person_at('lev', -0.79, -0.1, 21, (REST, (1.2, 1.2, 0.55, -0.2)), tilt=0.03, look=10, grip=(None, 'fist'))[1]
+    cylinder((hand[0] + 0.02, hand[1] - 0.08, hand[2] + 0.04), 0.085, 0.03, GOLD, bevel=0.006, rotation=(1.3, 0.2, 0))
+    hero('mira', 0.79, -0.1, -20, ((0.55, 1.75, 0.1, 0.8), (0.55, 1.75, 0.1, 0.8)), tilt=0.03, look=-10, grip=('fist', 'fist'))
     # A sign above the savings, with a clear face for the amount.
     for x, count in ((-0.19, 5), (0, 8), (0.19, 4)):
         for i in range(count):
@@ -152,6 +153,9 @@ def savings():
 
 # --- shared pieces of the other strips
 
+WOOD_BROWN = '#9A5A3A'
+
+
 def put(build, x=0.0, y=0.0, z=0.0, scale=1.0, turn=0.0):
     """Builds a model around the origin and moves it as one."""
     before = set(bpy.data.objects)
@@ -177,10 +181,10 @@ def lit(obj, color, strength):
     return obj
 
 
-def person_at(name, x, y, turn, arms=(REST, REST), *, seated=False, tilt=-0.08, look=0, size=1.0, z=0.0):
+def person_at(name, x, y, turn, arms=(REST, REST), *, seated=False, tilt=-0.08, look=0, size=1.0, z=0.0, grip=(None, None)):
     """A hero() and where their left and right hands are."""
     before = set(bpy.data.objects)
-    hero(name, x, y, turn, arms, seated=seated, tilt=tilt, look=look)
+    hero(name, x, y, turn, arms, seated=seated, tilt=tilt, look=look, grip=grip)
     pivot = next(obj for obj in set(bpy.data.objects) - before if obj.name.startswith('person'))
     pivot.scale, pivot.location.z = (1.05 * size,) * 3, z
     turned = Matrix.Rotation(math.radians(turn), 3, 'Z')
@@ -218,24 +222,18 @@ def window(x, z, night=True, w=0.62, h=0.58):
 
 
 def shelf(x, z, w=0.7):
-    timber((x, 0.7, z), (w, 0.22, 0.045), WOOD(), 0.012)
-    for side in (-1, 1):
-        timber((x + side * w * 0.36, 0.76, z - 0.07), (0.04, 0.1, 0.11), TIMBER(), 0.01)
-    colors = ('#C9523C', '#E0A13C', '#7FA746', '#E6D4B9', '#4C8A99')
-    count = max(1, int(w / 0.16))
-    for i in range(count):
-        jar(x - w / 2 + (i + 0.5) * w / count, 0.7, z + 0.02, random.choice(colors), 0.055, random.uniform(0.11, 0.17))
+    """The kitchen's open green cupboard."""
+    put(lambda: shelves(BACK_WALL, x - w / 2, x + w / 2, z - 0.15, 1), y=BACK)
 
 
 def cabinet(x, y, w, h=0.56, d=0.46):
     """A green cupboard under a red wooden top; returns the height of the top."""
-    timber((x, y, h / 2), (w, d, h), TIMBER(), 0.02)
-    count = max(1, round(w / 0.4))
+    slab((x, y, 0.04), (w - 0.08, d - 0.08, 0.08), GREEN_DARK(), 0.01)
+    slab((x, y, (h + 0.08) / 2), (w, d, h - 0.08), GREEN(), 0.02)
+    count = max(1, round(w / 0.42))
     for i in range(count):
-        mid = x - w / 2 + (i + 0.5) * w / count
-        timber((mid, y - d / 2 - 0.008, h / 2 - 0.01), (w / count - 0.07, 0.02, h - 0.14), TIMBER(), 0.012)
-        box((mid + w / count * 0.24, y - d / 2 - 0.028, h / 2 + 0.05), (0.04, 0.025, 0.04), GOLD, bevel=0.012)
-    timber((x, y, h + 0.03), (w + 0.06, d + 0.06, 0.065), WOOD(), 0.018)
+        door('y', (x - w / 2 + (i + 0.5) * w / count, y - d / 2 - 0.005), (h + 0.08) / 2, w / count - 0.05, h - 0.14)
+    top(x - w / 2 - 0.03, x + w / 2 + 0.03, y - d / 2 - 0.03, y + d / 2 + 0.03, h + 0.045)
     return h + 0.063
 
 
@@ -333,12 +331,8 @@ def coins(x, y, z, count):
 
 
 def stove(x, y=0.05):
-    timber((x, y, 0.29), (0.72, 0.6, 0.58), STONE())
-    box((x, y, 0.595), (0.77, 0.64, 0.06), GLASS)
-    box((x, y - 0.31, 0.23), (0.52, 0.04, 0.34), GLASS)
-    box((x, y - 0.34, 0.33), (0.42, 0.05, 0.035), TEA)
-    for dx in (-0.23, 0, 0.23):
-        cylinder((x + dx, y - 0.31, 0.49), 0.043, 0.06, GOLD, rotation=(1.57, 0, 0))
+    """The game's stone cooker, its top at HOB."""
+    put(lambda: cooker(GOLD), x, y, 0, HOB / 0.668)
 
 
 def open_book(x, y, z, w=0.62, lean=0.85):
@@ -378,8 +372,10 @@ def first_evening_1():
     saucer(0.24, -0.42, 0.57)
     saucer(-0.36, -0.5, 0.57, 0.09)
     hero('lev', -0.93, -0.22, 34, ((0.35, 0.5), (0.3, 0.75)), seated=True, tilt=0.12, look=-6)
-    left, _ = person_at('mira', 0.98, -0.2, -30, ((0.55, 1.1), (0.25, 1.5)), tilt=-0.08, look=-10)
-    paper(left[0] - 0.02, left[1] - 0.07, left[2] + 0.1, 0.27, 0.34, -0.4)
+    left, right = person_at('mira', 0.98, -0.2, -30, ((0.8, 1.25, 0.1, 0.2), (0.8, 1.25, 0.1, 0.2)), tilt=-0.08, look=-10,
+                            grip=('fist', 'fist'))
+    mid = [(a + b) / 2 for a, b in zip(left, right)]
+    paper(mid[0], mid[1] - 0.08, mid[2] + 0.12, 0.34, 0.4, -0.4)
 
 
 def first_evening_2():
@@ -395,9 +391,9 @@ def first_evening_2():
     shelf(1.3, 1.36, 0.46)
     tub(1.5, 0.45, '#E2533B')
     hanging_lamp(-0.72, 1.62)
-    _, hand = person_at('lev', -0.92, -0.2, 26, (REST, (0.7, 1.35)), tilt=-0.1, look=6)
-    cup_at(hand[0], hand[1] - 0.05, hand[2] + 0.03, 0.085)
-    _, hand = person_at('mira', 1.08, -0.12, -70, (REST, (1.9, 0.35)), tilt=-0.1, look=30)
+    _, hand = person_at('lev', -0.92, -0.2, 26, (REST, (0.7, 1.35)), tilt=-0.1, look=6, grip=(None, 'fist'))
+    cup_at(hand[0], hand[1] - 0.07, hand[2] + 0.03, 0.085)
+    _, hand = person_at('mira', 1.08, -0.12, -70, (REST, (1.9, 0.35)), tilt=-0.1, look=30, grip=(None, 'fist'))
     pencil(hand, (hand[0] - 0.24, hand[1] + 0.14, hand[2] + 0.18))
     return [('ПЛАН', 0.22, face, 1.45), ('1. Чай', 0.22, face, 1.24), ('2. Продукти', 0.22, face, 1.05), ('3. Покупки', 0.22, face, 0.86)]
 
@@ -409,12 +405,12 @@ def first_helper_1():
     put(family_photos, 1.22, BACK, 0.02, 0.85)
     cylinder((0.02, 0.33, 0.012), 0.36, 0.02, '#B4503C')
     tub(1.45, 0.42, '#F3C04B')
-    left, right = person_at('helper', 0.02, 0.0, 6, ((0.55, 1.05), (0.55, 1.05)), tilt=-0.2)
+    left, right = person_at('helper', 0.02, 0.0, 6, ((0.55, 1.05), (0.55, 1.05)), tilt=-0.2, grip=('fist', 'fist'))
     plates((left[0] + right[0]) / 2, (left[1] + right[1]) / 2 - 0.05, left[2], 4, 0.15)
     tube([(0.62, 0.66, 0.2), (0.52, 0.76, 1.1)], [0.022] * 2, '#B98552')
     box((0.63, 0.64, 0.12), (0.24, 0.1, 0.16), '#D9A441', bevel=0.04)
-    hero('lev', -0.92, -0.22, 34, (REST, (0.65, 1.0)), tilt=-0.08, look=10)
-    hero('mira', 0.94, -0.22, -34, ((1.05, 0.5), (0.1, 0.5)), tilt=-0.08, look=-10)
+    hero('lev', -0.92, -0.22, 34, (REST, (0.9, 1.7, 1.0, -0.2)), tilt=-0.08, look=10, grip=(None, 'open'))
+    hero('mira', 0.94, -0.22, -34, ((0.9, 0.6, 0.5, -0.5), REST), tilt=-0.08, look=-10, grip=('open', None))
 
 
 def first_helper_2():
@@ -430,11 +426,11 @@ def first_helper_2():
     for x, y, r in ((-0.63, -0.12, 0.055), (-0.55, -0.17, 0.045), (-0.34, -0.06, 0.05), (-0.42, -0.14, 0.036)):
         ball((x, y, top + 0.11), r, '#FFFFFF')
     plates(0.05, -0.08, top, 6)
-    left, right = person_at('helper', -1.14, -0.3, 40, ((1.05, 0.7), (1.05, 0.7)), tilt=-0.1, look=-4)
+    left, right = person_at('helper', -1.14, -0.3, 40, ((1.05, 0.7), (1.05, 0.7)), tilt=-0.1, look=-4, grip=('fist', 'fist'))
     plate = [(a + b) / 2 for a, b in zip(left, right)]
     cylinder((plate[0] + 0.04, plate[1] - 0.04, plate[2] + 0.04), 0.14, 0.022, CREAM, bevel=0.01, rotation=(1.15, 0, 0.6))
     coins(0.3, -0.18, top, 4)
-    left, _ = person_at('mira', 1.05, -0.2, -32, ((0.6, 1.15), (0.15, 0.6)), tilt=-0.1, look=-12)
+    left, _ = person_at('mira', 1.05, -0.2, -32, ((0.8, 1.0, 0.25, 0), (0.15, 0.6)), tilt=-0.1, look=-12, grip=('fist', None))
     paper(left[0] - 0.02, left[1] - 0.07, left[2] + 0.1, 0.26, 0.34, -0.4)
     return [('120 ₴', 0.3, face, 1.43), ('за зміну', 0.3, face, 1.23)]
 
@@ -448,10 +444,10 @@ def first_dish_1():
     arrow(0.49, 0.76, face - 0.02, 1.2)
     cheese(0.98, face - 0.04, 1.2, 0.25)
     stove(0.32)
-    family_pot(0.32, 0.0, 0.625, 0.23)
-    steam(0.32, 0.08, 1.05, 0.3)
+    family_pot(0.32, 0.0, HOB, 0.23)
+    steam(0.32, 0.08, HOB + 0.43, 0.3)
     shelf(-1.3, 1.22, 0.5)
-    hand = person_at('lev', -0.55, -0.34, 24, ((0.25, 0.5), (1.25, 1.3)), tilt=-0.02, look=-6)[1]
+    hand = person_at('lev', -0.55, -0.34, 24, ((0.25, 0.5), (1.25, 1.5, 0, 0.3)), tilt=-0.02, look=-6, grip=(None, 'fist'))[1]
     spoon((hand[0] + 0.04, hand[1] - 0.06, hand[2] - 0.03), (-0.45, -0.62, 0.95))
     top = cabinet(1.2, -0.12, 0.62, 0.5, 0.44)
     tomato(1.02, -0.18, top + 0.075, 0.08)
@@ -466,11 +462,11 @@ def first_dish_2():
     put(family_photos, -1.28, BACK, 0.2, 0.75)
     table(0.12)
     open_book(0.12, -0.42, 0.65, 0.66, 0.62)
-    hand = person_at('mira', 0.12, 0.2, 0, ((0.95, 0.55), (1.45, 0.75)), tilt=-0.02)[1]
+    hand = person_at('mira', 0.12, 0.2, 0, ((0.95, 0.55), (1.45, 0.75)), tilt=-0.02, grip=(None, 'fist'))[1]
     pencil((hand[0] + 0.07, hand[1] - 0.12, hand[2] + 0.08), (0.27, -0.5, 0.74))
     saucer(-0.31, -0.45, 0.57, 0.09)
     jar(0.55, -0.2, 0.57, '#C9523C', 0.06, 0.13)
-    hero('lev', -0.97, -0.2, 34, (REST, (0.6, 1.3)), tilt=-0.02, look=12)
+    hero('lev', -0.97, -0.2, 34, (REST, (1.35, 0.25, 0.3, -0.15)), tilt=-0.02, look=12, grip=(None, 'point'))
     tub(1.3, 0.2, '#E2533B')
     return [('СІМЕЙНА КНИГА', 0.0, face, 1.42)]
 
@@ -485,10 +481,10 @@ def first_dish_3():
         ball((0.4, face - 0.004, z), 0.022, '#BFD0C8')
     box((0, face - 0.03, 0.49), (1.16, 0.09, 0.04), '#A65336')
     box((-0.2, face - 0.05, 0.525), (0.14, 0.03, 0.025), CREAM, bevel=0.008)
-    hand = person_at('mira', 0.92, -0.2, -52, (REST, (1.35, 0.55)), tilt=-0.1, look=28)[1]
+    hand = person_at('mira', 0.92, -0.2, -52, (REST, (1.35, 0.55)), tilt=-0.1, look=28, grip=(None, 'fist'))[1]
     pencil(hand, (hand[0] - 0.24, hand[1] + 0.2, hand[2] + 0.04))
-    hand = person_at('lev', -0.96, -0.22, 30, (REST, (0.7, 1.3)), tilt=-0.1, look=10)[1]
-    cup_at(hand[0], hand[1] - 0.05, hand[2] + 0.03, 0.085)
+    hand = person_at('lev', -0.96, -0.22, 30, (REST, (1.3, 1.5, 0.6, -0.1)), tilt=-0.1, look=10, grip=(None, 'fist'))[1]
+    cup_at(hand[0], hand[1] - 0.07, hand[2] + 0.04, 0.09)
     return [('МЕНЮ', 0.0, face, 1.47), ('+ наша!', 0.0, face, 0.7)]
 
 
@@ -503,9 +499,9 @@ def first_week_1():
     table(0.0)
     paper(-0.02, -0.36, 0.72, 0.24, 0.27, lines=3)
     saucer(0.3, -0.44, 0.57, 0.09)
-    hand = person_at('lev', -0.93, -0.22, 30, (REST, (0.75, 1.3)), tilt=0.0, look=14)[1]
+    hand = person_at('lev', -0.93, -0.22, 30, (REST, (1.25, 1.5, 0.5, -0.1)), tilt=0.0, look=14, grip=(None, 'fist'))[1]
     spoon((hand[0], hand[1] - 0.04, hand[2]), (hand[0] + 0.16, hand[1] - 0.08, hand[2] + 0.22))
-    left, right = person_at('mira', 0.92, -0.18, -18, ((1.35, 0.85), (1.35, 0.85)), tilt=-0.06, look=-6)
+    left, right = person_at('mira', 0.92, -0.18, -18, ((1.35, 0.85), (1.35, 0.85)), tilt=-0.06, look=-6, grip=('fist', 'fist'))
     mid = [(a + b) / 2 for a, b in zip(left, right)]
     # The long sheet runs from her hands to the floor and curls towards the reader.
     drop = mid[2] + 0.08
@@ -531,8 +527,8 @@ def first_week_2():
     timber((0.84, 0.68, 1.23), (1.0, 0.1, 0.035), TIMBER(), 0.008)
     timber((0, 0.72, 0.9), (0.075, 0.12, 1.8), WOOD())
     ball((0, 0.66, 1.82), 0.07, GOLD)
-    person_at('mira', -0.34, -0.5, 30, ((0.1, 0.5), (0.9, 1.3)), tilt=-0.12, look=-16, size=0.86)
-    person_at('lev', 0.34, -0.5, -30, ((0.9, 1.3), (0.1, 0.5)), tilt=-0.12, look=16, size=0.86)
+    person_at('mira', -0.34, -0.5, 30, ((2.6, 0.25, 0.8, -0.2), REST), tilt=-0.12, look=-16, size=0.86, grip=('point', None))
+    person_at('lev', 0.34, -0.5, -30, (REST, (2.6, 0.25, 0.8, -0.2)), tilt=-0.12, look=16, size=0.86, grip=(None, 'point'))
     return words
 
 
@@ -569,10 +565,10 @@ def first_week_3():
     face = hung_sign(0, 0.28, 1.57, 1.9, 0.36)
     tub(-1.48, 0.4, '#E2533B')
     tub(1.48, 0.4, '#F3C04B')
-    hand = person_at('lev', -0.68, -0.22, 24, (REST, (0.8, 1.35)), tilt=-0.14, look=10)[1]
-    cup_at(hand[0], hand[1] - 0.05, hand[2] + 0.03, 0.085)
-    hand = person_at('mira', 0.68, -0.22, -24, ((1.7, 1.0), (0.1, 0.5)), tilt=-0.14, look=-10)[0]
-    cup_at(hand[0], hand[1] - 0.05, hand[2] + 0.04, 0.08)
+    hand = person_at('lev', -0.52, -0.22, 14, (REST, (1.5, 0.45, 0.85, -0.45)), tilt=-0.14, look=10, grip=(None, 'fist'))[1]
+    cup_at(hand[0] + 0.02, hand[1] - 0.06, hand[2] + 0.05, 0.085)
+    hand = person_at('mira', 0.52, -0.22, -14, ((1.5, 0.45, 0.85, -0.45), REST), tilt=-0.14, look=-10, grip=('fist', None))[0]
+    cup_at(hand[0] - 0.02, hand[1] - 0.06, hand[2] + 0.05, 0.085)
     return [('Маленьке бістро', 0, face, 1.57)]
 
 
@@ -581,9 +577,9 @@ def first_month_1():
     face = hung_sign(0, 0.28, 1.62, 0.98, 0.33)
     tub(-1.6, 0.45, '#E2533B')
     tub(1.72, 0.45, '#F3C04B')
-    hero('mira', -0.42, 0.28, 32, ((0.1, 0.5), (1.1, 0.7)), tilt=-0.14, look=14)
+    hero('mira', -0.42, 0.28, 32, ((0.1, 0.5), (1.15, 0.45, 0.7, -0.55)), tilt=-0.14, look=14, grip=(None, 'open'))
     hero('lev', -1.08, -0.18, 40, (REST, (1.0, 1.1)), tilt=-0.14, look=8)
-    hero('grandma-1', 0.34, -0.3, -52, (REST, REST), tilt=-0.14, look=12)
+    hero('grandma-1', 0.34, -0.3, -52, ((0.9, 1.8, 1.0, -0.25), REST), tilt=-0.14, look=12, grip=('open', None))
     hero('student-1', 0.88, -0.02, -55, (REST, (0.5, 0.9)), tilt=-0.14, look=6)
     hero('office-1', 1.42, -0.2, -48, (REST, REST), tilt=-0.14, look=10)
     return [('БІСТРО', 0, face, 1.62)]
@@ -596,17 +592,17 @@ def first_month_2():
     shelf(-0.98, 1.36, 0.74)
     face = board(1.08, 1.37, 0.94, 0.32)
     stove(-1.12, 0.1)
-    family_pot(-1.12, 0.08, 0.625, 0.22)
-    steam(-1.12, 0.14, 1.03, 0.3)
-    hand = person_at('lev', -0.52, -0.34, -30, ((0.95, 0.9), (0.1, 0.5)), tilt=-0.06, look=-10)[0]
-    spoon((hand[0] + 0.02, hand[1] - 0.03, hand[2]), (hand[0] - 0.24, hand[1] + 0.1, hand[2] - 0.05))
+    family_pot(-1.12, 0.08, HOB, 0.22)
+    steam(-1.12, 0.14, HOB + 0.41, 0.3)
+    hand = person_at('lev', -0.52, -0.34, -30, ((0.95, 0.9), (0.1, 0.5)), tilt=-0.06, look=-10, grip=('fist', None))[0]
+    spoon((hand[0] + 0.02, hand[1] - 0.03, hand[2]), (-1.06, -0.06, HOB + 0.27))
     hero('grandma-1', 0.18, 0.34, 8, ((0.9, 0.9), (0.9, 0.9)), seated=True, tilt=-0.1, look=-8)
     cylinder((0.2, -0.02, 0.46), 0.3, 0.05, '#A65336')
     cylinder((0.2, -0.02, 0.22), 0.05, 0.44, TEA)
     dish(pasta, 0.2, -0.08, 0.485, 0.32)
     top = cabinet(1.06, -0.22, 0.78, 0.5, 0.44)
     open_book(0.94, -0.28, top + 0.09, 0.48, 0.5)
-    hands = person_at('mira', 1.12, 0.2, -10, ((0.9, 0.7), (0.9, 0.7)), tilt=-0.08, look=-8)
+    hands = person_at('mira', 1.12, 0.2, -10, ((0.9, 0.7), (0.9, 0.7)), tilt=-0.08, look=-8, grip=('fist', 'fist'))
     pencil(hands[0], (0.98, -0.2, top + 0.15))
     coins(1.36, -0.3, top, 3)
     return [('РАХУНКИ', 1.08, face, 1.37)]
@@ -624,8 +620,12 @@ def first_month_3():
     saucer(-0.34, -0.46, 0.57)
     saucer(0.34, -0.46, 0.57)
     dish(pancakes, 0.0, -0.54, 0.57, 0.3)
-    hero('lev', -0.88, -0.24, 38, (REST, (0.7, 1.1)), seated=True, tilt=-0.02, look=10)
-    hero('mira', 0.88, -0.24, -38, ((0.7, 1.1), REST), seated=True, tilt=-0.02, look=-10)
+    hand = person_at('lev', -0.88, -0.24, 38, (REST, (1.35, 1.2, 0.5, -0.2)), seated=True, tilt=-0.02, look=10,
+                     grip=(None, 'fist'))[1]
+    cup_at(hand[0] + 0.02, hand[1] - 0.06, hand[2] + 0.05, 0.08)
+    hand = person_at('mira', 0.88, -0.24, -38, ((1.35, 1.2, 0.5, -0.2), REST), seated=True, tilt=-0.02, look=-10,
+                     grip=('fist', None))[0]
+    cup_at(hand[0] - 0.02, hand[1] - 0.06, hand[2] + 0.05, 0.08)
     tub(1.48, 0.45, '#F3C04B')
 
 

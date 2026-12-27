@@ -6,7 +6,8 @@ import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks!());
+/** Empty until the scene is made, so that a poll can wait for it. */
+const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks?.() ?? []);
 const mark = async (page: Page, key: string) => {
   const found = (await marks(page)).find(item => item.key === key);
   return found ? [found.text, found.dish] : null;

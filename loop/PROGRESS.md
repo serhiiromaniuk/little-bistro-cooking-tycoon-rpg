@@ -86,7 +86,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`.
   - Later (playtest 2: T56, T59, T60): A3 and A4 of `docs/Review_2026-12-27.md`.
   - [x] [worker] C3 and C5-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, cleanup is tested while a sheet is pending, the weak tests assert what is painted, comics count in the art limit, the unused frame goes.
-  - [ ] [worker] A8, A11, A13 and A14 of `docs/Review_2026-12-27.md`: whole shadows, a warmer hall, patience bars just above each guest, livelier comic panels.
+  - [x] [worker] A8, A11, A13 and A14 of `docs/Review_2026-12-27.md`: whole shadows, a warmer hall, patience bars just above each guest, livelier comic panels.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
   - [ ] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips. Skirts, briefcase, headphones, newspaper and basket stay whole when seated and never cross the table. Inspect a strip of every clip and the seated guests in the larger hall at 844×390 and 667×320, in grey too. Done when: the art unit test asks for all clips of these looks and `python3 art/budget.py` stays within the limits; if not, cut in the order of RL "Budgets".
   - [ ] [worker] Give the 26 frames to `couple`, `gourmet`, `critic` and `taras` (10 sheets). `couple()` poses both people; they share one seat, one foot and one dish, on a bench or two chairs that suit the table. Remove the standing fallback for types without clips. Inspect strips and a hall with all ten types at 844×390 and 667×320. Done when: the art unit test asks for the 26 frames of all 28 looks and `python3 art/budget.py`, reading the real sheets instead of the student's, stays within the limits.
@@ -129,6 +129,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48: the new people and comics are rendered; their style is in `Style_Guide.md` «People and motion», pending owner judgment.
+- T48: A8, A11, A13 and A14 are done; new comics, title, rooms and bars are pending owner judgment. Next: clips for the other looks.
+- Figures pack 5 units taller than their render and all trimmed; after a new render, `pack.py` does it.
+- `art/out/` may hold stale renders: render a sheet again before repacking it. Full comics take about 3 minutes a panel.
 - Seated frames keep a tiny dark speck from the table cut, hidden by the table in the room.
+- `art/budget.py` projects 94.5 of 96 MB of textures (93.1 before the taller frames), so the next looks have little room.
 - Phone checks and the renderer choice remain provisional.
