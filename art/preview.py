@@ -1,4 +1,5 @@
-"""Review the full cast in Blender or use -- phone for a contact sheet of the packed sprites."""
+"""Review the full cast in Blender, or make contact sheets of the packed sprites at phone size:
+-- phone for the cast, -- food for the dishes."""
 import json
 import math
 import os
@@ -50,8 +51,31 @@ def phone():
     sheet.save(OUT / 'phone.png')
 
 
+def food():
+    from PIL import Image, ImageOps
+    from game import STAGES
+    from pack import DEST
+
+    # The smallest focused view of the enlarged hall, with a dish as large as on the pass (BistroScene).
+    zoom = 0.78 * 0.86 * 0.9
+    frames = json.loads((DEST / 'food.json').read_text())['frames']
+    sheet = Image.new('RGB', (667, 320), '#B59A7C')
+    with Image.open(DEST / 'food.webp') as art:
+        for index, dish in enumerate(STAGES):
+            row, column = divmod(index, 8)
+            box = frames[f'food-{dish}']['frame']
+            piece = art.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h']))
+            sprite = piece.resize(tuple(round(n * zoom / SCALE) for n in piece.size), Image.Resampling.LANCZOS)
+            x = round((column + 0.5) * sheet.width / 8 - sprite.width / 2)
+            sheet.paste(sprite, (x, 40 + row * 70 - sprite.height // 2), sprite)
+    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, 667, 160))), (0, 160))
+    sheet.save(OUT / 'food.png')
+
+
 if __name__ == '__main__':
-    if 'phone' in sys.argv:
+    if 'food' in sys.argv:
+        food()
+    elif 'phone' in sys.argv:
         phone()
     else:
         lineup()

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
-import { artPlace, sheets } from '../../src/scene/art';
+import { artPlace, foodFrame, sheets } from '../../src/scene/art';
 
 const people = ['lev', 'mira', ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
 const stations = wholeRoom.entries.map(({ id }) => id);
@@ -11,6 +12,13 @@ describe('rendered art', () => {
   it('has a picture for everyone, every station, both rooms and both states of the terrace', () => {
     const wanted = [...people, ...stations, 'room', 'room-large', 'terrace', 'terrace-closed'];
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
+  });
+
+  it('has a picture of every dish, served and after each earlier step of its recipe', () => {
+    const wanted = allDishes.flatMap(({ id, steps }) => steps.map((_, done) => foodFrame(id, done + 1)));
+    expect(wanted.filter(id => !artPlace(id))).toEqual([]);
+    expect([...new Set(wanted)].sort()).toEqual(Object.keys(sheets.get('food')!.frames).sort());
+    for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
   });
 
   it('stands each picture on the foot the game was laid out for', () => {

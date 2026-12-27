@@ -1,5 +1,6 @@
 // The rendered art of docs/art/Style_Guide.md: 3× sheets from `art/game.py` and `art/pack.py`.
 import type Phaser from 'phaser';
+import { findDish } from '../content/dishes';
 import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
 import { wholeRoom } from '../core/room';
@@ -55,6 +56,17 @@ export const roomsHeld = (scene: Phaser.Scene) => (['room', 'room-large'] as con
 /** Whether every queued sheet arrived. */
 export const artLoaded = (scene: Phaser.Scene, room: RoomId) =>
   roomLoaded(scene, room) && [...urls.keys()].every(sheet => isRoom(sheet) || scene.textures.exists(sheetKey(sheet)));
+
+/** The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). */
+export function foodFrame(dishId: string, stepsDone?: number) {
+  const steps = findDish(dishId)!.steps.length;
+  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(1, stepsDone)}`;
+}
+
+/** A food picture, centred on this point of the world, this large beside its 36×27 frame. */
+export function setFood(image: Phaser.GameObjects.Image, frame: string, size: number) {
+  return image.setTexture(sheetKey('food'), frame).setScale(size / SCALE);
+}
 
 /** A picture whose foot stands at this point of the world. */
 export function addArt(scene: Phaser.Scene, x: number, y: number, id: string) {

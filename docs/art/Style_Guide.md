@@ -38,7 +38,7 @@ Use logical pixels at zoom 1. The `view` in [iso.ts](../../src/scene/iso.ts) set
 - A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **64×72** with the foot at **(32, 67)**. The pass has 4 px above, and the deck 4 px on either side. Use the stored foot to place each frame.
 - [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact, or its edge is cut straight. Check both sides of the pass.
 - Feet determine depth by grid x + y, then ID on ties, with tables behind figures at the same depth. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
-- Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot, dirty ware 52 px above it and carried food 18 px right and 22 px above the actor foot. Leave those spots clear. Check the pass with several dishes and the board with the knife.
+- Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot and dirty ware 52 px above it, and carried food on the hand point of the pose, else 18 px right and 22 px above the actor foot. A dish is drawn at 0.85 of its frame in hands, 0.9 on the pass and tables, 1.2 while worked on and 0.75 in a tag (`FOOD` in [BistroScene.ts](../../src/scene/BistroScene.ts)). Leave those spots clear. Check the pass with several dishes and the board with the knife.
 
 ### Camera and phone checks
 
@@ -163,10 +163,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | B | `mira`, `student`, `grandma` | 64×72 | `hero-2` and opening guests |
 | C | `office`, `couple`, `gourmet`, `freelancer`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
-| B | `food-tea`, `food-toast`, `food-fried-eggs` | 24×18 | Cup with handle, square toast, two yolks |
-| C | `food-salad`, `food-pasta`, `food-soup`, `food-pancakes`, `food-hot-sandwich` | 24×18 | Distinguish bowl, stack, wedge and ingredient masses. |
-| C | `food-caprese`, `food-bruschetta`, `food-mushroom-pasta`, `food-pizza` | 24×18 | Alternating slices, two strips, mushroom caps, round crust |
-| C | `food-salad-cucumber-basil`, `food-soup-water-milk`, `food-toast-cheese-mozzarella`, `food-pancakes-milk-cream` | 24×18 | Family recipes with the replacement ingredient and a heart |
+| B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
 | B | `clean-plate-icon`, `dirty-plate-icon` | 20×16 | Count signs |
 | B | `clean-cup-icon`, `dirty-cup-icon` | 20×17 | Count signs |
 | B | `dirty-plate`, `dirty-cup` | 36×32 | Table overlays with curls |
@@ -178,7 +175,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `plant`, `lamp`, `record-player`, `pro-knife` | 32×48, 32×48, 40×48, 34×14 | Floor pieces and board tool |
 | C | `ficus`, `sideboard`, `garland`, `painting`, `family-photos` | 40×60, 44×50, 168×100, 34×44, 40×46 | Keep wall pieces aligned with the wall slope. The hall's fixed window and lamps stand between the spots of `decorSpots`. |
 
-Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. The scene enlarges food to 1.5× during work. Keep the core shape readable at both sizes.
+Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. Food renders with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
 
 The board, name sign, containers, progress, heat and patience use scene graphics or text. Style them together with the atlas. Keep the player’s name and prices dynamic. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
 

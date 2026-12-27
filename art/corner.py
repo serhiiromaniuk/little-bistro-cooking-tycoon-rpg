@@ -497,7 +497,7 @@ def pastel():
         link(contact.outputs[2], base)
 
 
-def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560), aim=(3, 3, 1.45), shift=(0, 0), samples=48):
+def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560), aim=(3, 3, 1.45), shift=(0, 0), samples=48, exposure=0.55, view='AgX'):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
     camera.type, camera.sensor_fit, camera.ortho_scale = 'ORTHO', 'HORIZONTAL', span
@@ -520,9 +520,9 @@ def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560), aim=(3, 3, 1.
     fill = world.node_tree.nodes['Background']
     fill.inputs['Color'].default_value = (0.72, 0.77, 0.84, 1)
     fill.inputs['Strength'].default_value = 0.6
-    scene.view_settings.view_transform = 'AgX'
+    scene.view_settings.view_transform = view
     scene.view_settings.look = 'None'
-    scene.view_settings.exposure = 0.55
+    scene.view_settings.exposure = exposure
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
