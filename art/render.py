@@ -5,6 +5,7 @@ import math
 import os
 
 import bpy
+from mathutils import Matrix
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 PX = 32 * math.sqrt(2)  # pixels per unit across the screen at 1x
@@ -29,8 +30,25 @@ def material(color, roughness=0.6, metallic=0.0):
     return made
 
 
-def finish(color, roughness, metallic, bevel):
-    obj = bpy.context.object
+def shape(name, build, stretch=None):
+    """A new object with a copy of a primitive's mesh. Blender's own operators redraw the scene on each call."""
+    mesh = bpy.data.meshes.get(name)
+    if not mesh:
+        build()
+        first = bpy.context.object
+        mesh = first.data
+        mesh.name, mesh.use_fake_user = name, True
+        bpy.data.objects.remove(first)
+    mesh = mesh.copy()
+    if stretch:
+        mesh.transform(Matrix.Diagonal((*stretch, 1)))
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    return obj
+
+
+def finish(obj, color, roughness, metallic, bevel):
     obj.data.materials.append(material(color, roughness, metallic))
     if bevel:
         modifier = obj.modifiers.new('bevel', 'BEVEL')
@@ -42,26 +60,27 @@ def finish(color, roughness, metallic, bevel):
 
 
 def box(at, size, color, bevel=0.025, roughness=0.6, metallic=0.0, turn=0.0):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=(0, 0, turn))
-    bpy.context.object.scale = size
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    return finish(color, roughness, metallic, bevel)
+    obj = shape('box', lambda: bpy.ops.mesh.primitive_cube_add(size=1), size)
+    obj.location, obj.rotation_euler = at, (0, 0, turn)
+    return finish(obj, color, roughness, metallic, bevel)
 
 
 def cylinder(at, radius, height, color, bevel=0.015, roughness=0.6, metallic=0.0, rotation=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=radius, depth=height, location=at, rotation=rotation)
-    return finish(color, roughness, metallic, bevel)
+    obj = shape('cylinder', lambda: bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1, depth=1), (radius, radius, height))
+    obj.location, obj.rotation_euler = at, rotation
+    return finish(obj, color, roughness, metallic, bevel)
 
 
 def ball(at, radius, color, scale=(1, 1, 1), roughness=0.7, rotation=(0, 0, 0)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=radius, location=at, rotation=rotation)
-    bpy.context.object.scale = scale
-    return finish(color, roughness, 0, 0)
+    obj = shape('ball', lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1), (radius,) * 3)
+    obj.location, obj.rotation_euler, obj.scale = at, rotation, scale
+    return finish(obj, color, roughness, 0, 0)
 
 
 def ring(at, radius, thickness, color, roughness=0.4, metallic=0.6):
-    bpy.ops.mesh.primitive_torus_add(location=at, major_radius=radius, minor_radius=thickness)
-    return finish(color, roughness, metallic, 0)
+    obj = shape(f'ring {radius} {thickness}', lambda: bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=thickness))
+    obj.location = at
+    return finish(obj, color, roughness, metallic, 0)
 
 
 def stage(width, height, foot_y):

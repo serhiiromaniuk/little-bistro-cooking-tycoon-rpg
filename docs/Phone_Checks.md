@@ -168,3 +168,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Playtest 1 review: check the HUD row with «Бістро», the fullscreen notice and the first hint on both phones, including landscape insets.
 
 - T45: check the 16 figures, hero taps and signs above heads on both phones. Browser checks only.
+- T45 room: on both phones look at the kitchen, the hall with every wall and floor colour, and the terrace: are lamps, shelves and brick rich but calm, and do stations, food and people stand out? Browser checks only.

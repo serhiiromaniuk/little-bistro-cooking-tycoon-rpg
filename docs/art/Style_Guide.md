@@ -36,7 +36,7 @@ Use logical pixels at zoom 1. The `view` in [iso.ts](../../src/scene/iso.ts) set
 - Floor edges run **26.565°** above or below horizontal, with slope 1:2. Keep verticals vertical. In Blender use an orthographic camera on the grid diagonal, 45° around vertical and 30° above the floor. Align the axes to the steps above. The 30° elevation gives a vertical scale of half the horizontal scale on the floor.
 - Calibrate with a unit square. Its diamond must span 64×32. At this scale one unit of upright height projects to about 39.2 px. Use a 62 px wall, a 52 px figure before headwear and a worktop about 24–28 px above its local floor.
 - A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **64×72** with the foot at **(32, 67)**. The pass has 4 px above, and the deck 4 px on either side. Use the stored foot to place each frame.
-- [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact. Check both sides of the pass.
+- [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact, or its edge is cut straight. Check both sides of the pass.
 - Feet determine depth by grid x + y, then ID on ties, with tables behind figures at the same depth. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
 - Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot, dirty ware 52 px above it and carried food 18 px right and 22 px above the actor foot. Leave those spots clear. Check the pass with several dishes and the board with the knife.
 
@@ -77,7 +77,7 @@ The swatches below set hue for props, interface and the player's decor choices. 
 | Linen and aprons | #E6D4B9 | #FFF8EB | #AC8D73 |
 | Food accents | Tomato #C94532 | Yolk #FFBF38 | Basil #31733D |
 
-Keep the editable shade pairs from [decor.ts](../../src/content/decor.ts). Use the first pair by default. Preserve the choices in the shop preview and room.
+The player's colours paint only the hall: its boards, the wall (light shade) and the boarding below the rail (dark shade). Materials whose name is in `TINTED` of [rooms.py](../../art/rooms.py) make the mask. Keep the editable shade pairs from [decor.ts](../../src/content/decor.ts). Use the first pair by default. Preserve the choices in the shop preview and room.
 
 - Floors [dark, light] — `honey` #CDA980 / #DFBD94, `terracotta` #BB735A / #CD8A6E, `walnut` #8F6A4F / #A37D60, `cream` #DED0AE / #ECE1C4.
 - Walls [dark, light] — `sage` #A9C1A7 / #C4D4B8, `peach` #DC9F7E / #EEBB9C, `sand` #CFB473 / #E3CC92, `rose` #C08A8E / #D6A9AB.
@@ -176,7 +176,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `room-large` | 960×540 | Extend the hall to 11 rows. Keep the kitchen at 8. |
 | C | `terrace`, `terrace-closed` | 256×160 | Both at (528, 321). Add wet boards and a barrier when closed. |
 | C | `plant`, `lamp`, `record-player`, `pro-knife` | 32×48, 32×48, 40×48, 34×14 | Floor pieces and board tool |
-| C | `ficus`, `sideboard`, `garland`, `painting`, `family-photos` | 40×60, 44×50, 168×100, 34×44, 40×46 | Keep wall pieces aligned with the wall slope. |
+| C | `ficus`, `sideboard`, `garland`, `painting`, `family-photos` | 40×60, 44×50, 168×100, 34×44, 40×46 | Keep wall pieces aligned with the wall slope. The hall's fixed window and lamps stand between the spots of `decorSpots`. |
 
 Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. The scene enlarges food to 1.5× during work. Keep the core shape readable at both sizes.
 

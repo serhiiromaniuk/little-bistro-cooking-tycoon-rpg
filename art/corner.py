@@ -228,14 +228,18 @@ def pan(x, y, z, r, facing_wall=True):
         slab((x, y, z + r + 0.11), (0.05, 0.03, 0.24), IRON(), 0.012)
 
 
-def sconce(x, y, z):
-    cylinder((x + 0.04, y, z), 0.09, 0.04, '#B78A4A', metallic=0.8, roughness=0.3, rotation=(0, math.pi / 2, 0))
-    slab((x + 0.11, y, z + 0.02), (0.16, 0.04, 0.04), IRON(), 0.01)
+def lamp_glass():
     glass = material('#FFE59A', 0.2)
     shader = glass.node_tree.nodes['Principled BSDF']
     shader.inputs['Emission Color'].default_value = linear('#FFC45C')
     shader.inputs['Emission Strength'].default_value = 5
-    ball((x + 0.19, y, z + 0.14), 0.11, '#FFE59A', roughness=0.2)
+    return glass
+
+
+def sconce(x, y, z):
+    cylinder((x + 0.04, y, z), 0.09, 0.04, '#B78A4A', metallic=0.8, roughness=0.3, rotation=(0, math.pi / 2, 0))
+    slab((x + 0.11, y, z + 0.02), (0.16, 0.04, 0.04), IRON(), 0.01)
+    paint(ball((x + 0.19, y, z + 0.14), 0.11, '#FFE59A', roughness=0.2), lamp_glass())
     light = bpy.data.lights.new('glow', 'POINT')
     light.energy, light.color, light.shadow_soft_size = 18, (1, 0.55, 0.2), 0.1
     lamp = bpy.data.objects.new('glow', light)

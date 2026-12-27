@@ -4,8 +4,8 @@ A grid cell is one unit; grid x is Blender +X, grid y is Blender -Y. The camera 
 import math
 import random
 
-from corner import (BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, bottle, door, jar, paint, plant, slab, stones, top,
-                    turned_leg)
+from corner import (BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, bottle, door, flame, glow, jar, lamp_glass, paint, plant, slab, stones,
+                    surface, top, turned_leg)
 from render import ball, box, cylinder, ring
 
 PORCELAIN, BRASS = '#F4F1E8', '#C79A45'
@@ -29,6 +29,39 @@ def plates(x, y, z, count):
         ring((x, y, z + i * 0.022 + 0.01), 0.11, 0.006, '#6F8FA6', metallic=0)
 
 
+def small_plant(x, y, z, flower, spread=0.09):
+    cylinder((x, y, z + 0.055), 0.06, 0.11, '#3E8E98', bevel=0.02)
+    for _ in range(24):
+        ball((x + random.uniform(-1, 1) * spread, y + random.uniform(-1, 1) * spread, z + random.uniform(0.13, 0.27)), 0.034,
+             random.choice(('#3F6A2C', '#5E8C38', '#7FA746')), scale=(1, 0.6, 0.45),
+             rotation=(random.random(), random.random(), random.random() * 3))
+    for _ in range(7):
+        ball((x + random.uniform(-1, 1) * spread, y + random.uniform(-1, 1) * spread, z + random.uniform(0.23, 0.3)), 0.026, flower)
+
+
+def candle(x, y, z):
+    cylinder((x, y, z + 0.012), 0.055, 0.024, BRASS, metallic=0.9)
+    cylinder((x, y, z + 0.075), 0.026, 0.11, '#F2E3C0', bevel=0.006)
+    flame(x, y, z + 0.155, 0.6)
+
+
+def crock(x, y, z):
+    """A jug of wooden spoons and a whisk."""
+    cylinder((x, y, z + 0.07), 0.06, 0.14, '#E6D4B9', bevel=0.02)
+    ring((x, y, z + 0.1), 0.06, 0.008, '#4C6F8C', metallic=0)
+    for dx, dy, h, color in ((-0.025, 0.01, 0.27, '#B98552'), (0.02, 0.025, 0.3, '#8A5A34'), (0.02, -0.02, 0.25, '#C99B66')):
+        cylinder((x + dx, y + dy, z + h / 2 + 0.03), 0.009, h, color)
+        ball((x + dx, y + dy, z + h + 0.04), 0.028, color, scale=(1, 0.6, 1.4))
+
+
+def cloth(x, y, z, w, d, turn=0.0, color='green'):
+    dark, light, stripe = dict(green=('#3F6B4F', '#5F8F6A', '#E6D4B9'), red=('#9A3528', '#B84A38', '#F2E3C0'))[color]
+    slab((x, y, z + 0.006), (w, d, 0.012), surface(f'cloth-{color}', dark, light, 30, 0.95), 0.004, turn=turn)
+    for side in (-1, 1):
+        lift = side * d * 0.32
+        box((x - math.sin(turn) * lift, y + math.cos(turn) * lift, z + 0.013), (w, 0.018, 0.004), stripe, bevel=0.001, turn=turn)
+
+
 def fridge():
     slab((0, 0, 0.56), (0.76, 0.76, 1.08), GREEN_DARK(), 0.025)
     for x in (-0.185, 0.185):
@@ -39,8 +72,9 @@ def fridge():
     door('x', (0.39, 0), 0.76, 0.62, 0.62, brace=False)
     door('x', (0.39, 0), 0.24, 0.62, 0.34)
     slab((0, 0, 1.13), (0.86, 0.86, 0.08), GREEN(), 0.03)
-    jar(-0.16, 0.05, 1.17, '#C9702F', 0.09, 0.16)
-    jar(0.14, -0.1, 1.17, '#6E8F4A', 0.07, 0.12)
+    jar(-0.24, -0.12, 1.17, '#C9702F', 0.09, 0.17)
+    jar(-0.04, -0.25, 1.17, '#E6D4B9', 0.065, 0.12)
+    small_plant(0.2, 0.04, 1.17, '#E2533B', 0.11)
 
 
 def cutting_board():
@@ -52,7 +86,10 @@ def cutting_board():
         ball((x, y, z + 0.095), 0.055, '#C94532', roughness=0.35)
     for i in range(3):
         cylinder((0.12 + i * 0.045, 0.06, z + 0.075), 0.024, 0.2, '#D9822B', bevel=0.02, rotation=(math.pi / 2, 0, 0.35))
-    bottle(0.31, 0.3, z, '#35502C')
+    bottle(0.35, 0.33, z, '#35502C')
+    jar(0.2, 0.36, z, '#D9A441', 0.055, 0.12)
+    crock(-0.36, 0.33, z)
+    cloth(0.33, -0.2, z, 0.17, 0.34, 0.1)
 
 
 def cooker(trim):
@@ -74,10 +111,14 @@ def cooker(trim):
 
 def stove():
     cooker(BRASS)
+    crock(-0.38, 0.36, 0.65)
+    bottle(0.4, 0.37, 0.65, '#5A2A20')
 
 
 def stove2():
     cooker('#B4623A')
+    jar(-0.4, 0.37, 0.65, '#C94532', 0.05, 0.11)
+    jar(0.39, 0.38, 0.65, '#6E8F4A', 0.055, 0.13)
 
 
 def sink():
@@ -89,6 +130,12 @@ def sink():
     cylinder((0, 0.22, z + 0.33), 0.022, 0.23, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
     for x, color in ((-0.1, '#FFF8EB'), (-0.02, '#B0392F'), (0.06, '#FFF8EB')):
         box((x, -0.475, z - 0.14), (0.075, 0.02, 0.27), color, bevel=0.008)
+    # Soap, a brush and a pot of herbs.
+    cylinder((0.38, 0.32, z + 0.065), 0.04, 0.13, '#6E9FA6', bevel=0.012)
+    cylinder((0.38, 0.32, z + 0.15), 0.012, 0.05, BRASS, metallic=0.9)
+    box((0.385, 0.02, z + 0.02), (0.07, 0.16, 0.035), '#C99B66', bevel=0.012)
+    box((0.385, 0.02, z + 0.048), (0.055, 0.14, 0.025), '#F2E8D5', bevel=0.006)
+    small_plant(-0.38, 0.35, z, '#A9C77A', 0.06)
 
 
 def long_run(open_shelf):
@@ -110,8 +157,12 @@ def long_run(open_shelf):
 
 def counter():
     long_run(False)
-    jar(-0.14, 0.44, 0.645, '#E6D4B9', 0.085, 0.2)
-    jar(0.08, 0.5, 0.645, '#C94532', 0.07, 0.15)
+    jar(-0.2, 0.36, 0.645, '#E6D4B9', 0.075, 0.18)
+    jar(-0.2, 0.54, 0.645, '#C94532', 0.065, 0.14)
+    jar(-0.03, 0.55, 0.645, '#6E8F4A', 0.055, 0.12)
+    candle(0.2, 0.52, 0.645)
+    cloth(0.13, 0.02, 0.638, 0.24, 0.4, 0.08)
+    bottle(-0.23, -0.02, 0.645, '#35502C')
     plates(0, -0.44, 0.655, 4)
 
 
@@ -122,6 +173,10 @@ def serving_pass():
     cylinder((-0.26, 0, 1.03), 0.022, 1.22, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
     for y, color in ((-0.35, '#F1ECD8'), (0.05, '#D9A441')):
         box((-0.26, y, 0.94), (0.012, 0.16, 0.18), color, bevel=0.004)
+    # A runner under the plates and the bell at the end.
+    cloth(0.03, 0, 0.638, 1.02, 0.34, math.pi / 2, 'red')
+    ball((0.2, 0.57, 0.655), 0.055, BRASS, scale=(1, 1, 0.8))
+    ball((0.2, 0.57, 0.705), 0.014, '#3B2E28')
 
 
 def table():
@@ -134,17 +189,42 @@ def table():
     ring((0, 0, 0.625), 0.52, 0.016, '#73301F', roughness=0.8, metallic=0)
     cylinder((0, 0, 0.636), 0.3, 0.006, '#E6D4B9', bevel=0.002, roughness=0.95)
     ring((0, 0, 0.64), 0.25, 0.008, '#B0563F', roughness=0.9, metallic=0)
+    ring((0, 0, 0.64), 0.285, 0.005, '#6F8A5A', metallic=0)
+    # Cutlery beside the mat, along the seat's own side, clear of the meal in the middle.
+    for along, side, length in ((-0.05, -0.38, 0.2), (0.02, 0.38, 0.22)):
+        box((along, side, 0.642), (length, 0.022, 0.01), '#DCE4E3', bevel=0.004, metallic=0.9)
+        ball((along - length / 2, side, 0.642), 0.024, '#DCE4E3', scale=(1.5, 1, 0.25))
 
 
 def entrance():
-    slab((0, 0, 0.012), (0.56, 0.56, 0.022), GREEN_DARK(), 0.008, turn=math.pi / 4)
-    slab((0, 0, 0.026), (0.44, 0.44, 0.012), BEAM(), 0.004, turn=math.pi / 4)
-    for side in (-1, 1):
-        x = side * 0.36
-        stones((x - 0.085, x - 0.085, 0.0), (x + 0.085, x + 0.085, 0.95), 0.17)
-    slab((0, 0, 1.0), (1.3, 0.17, 0.11), BEAM(), 0.02, turn=math.pi / 4)
-    slab((0, 0, 1.09), (1.42, 0.24, 0.05), GREEN(), 0.015, turn=math.pi / 4)
-    plant(-0.38, -0.12, 0.0, '#E9D0E8')
+    """The way out in the room's open side: stone jambs, a green door folded in, an awning and a lantern outside."""
+    slab((0.02, 0, 0.012), (0.62, 0.7, 0.022), GREEN_DARK(), 0.008)
+    slab((0.02, 0, 0.026), (0.5, 0.58, 0.012), surface('mat', '#8A6A44', '#B99462', 40, 1.0, bump=0.6), 0.004)
+    for y in (-0.16, 0.16):
+        slab((0.02, y, 0.033), (0.5, 0.03, 0.004), GREEN(), 0.001)
+    for y in (-0.44, 0.44):
+        stones((0.27, y - 0.09, 0.0), (0.46, y + 0.09, 1.1), 0.16)
+        slab((0.365, y, 1.115), (0.23, 0.22, 0.045), BEAM(), 0.01)
+    # The leaf stands open against the far jamb.
+    slab((0.0, 0.37, 0.52), (0.48, 0.045, 1.0), GREEN(), 0.012)
+    box((0.0, 0.344, 0.72), (0.34, 0.012, 0.46), '#37636A', bevel=0.003)
+    slab((0.0, 0.338, 0.72), (0.025, 0.012, 0.46), GREEN(), 0.004)
+    slab((0.0, 0.338, 0.72), (0.34, 0.012, 0.025), GREEN(), 0.004)
+    slab((0.0, 0.342, 0.25), (0.32, 0.014, 0.26), GREEN_DARK(), 0.006)
+    ball((-0.19, 0.32, 0.5), 0.026, BRASS)
+    slab((0.365, 0, 1.19), (0.2, 1.12, 0.12), BEAM(), 0.016)
+    slab((0.365, 0, 1.27), (0.28, 1.2, 0.05), GREEN(), 0.014)
+    # Striped awning on the street side.
+    for i in range(9):
+        strip = box((0.575, -0.49 + (i + 0.5) * 0.109, 1.13), (0.27, 0.107, 0.022), '#B8483A' if i % 2 == 0 else '#F2E8D5', bevel=0.005)
+        strip.rotation_euler.y = 0.6
+        box((0.685, -0.49 + (i + 0.5) * 0.109, 1.025), (0.018, 0.105, 0.07), '#B8483A' if i % 2 == 0 else '#F2E8D5', bevel=0.006)
+    # A lantern on the near jamb and a pot by the far one.
+    slab((0.53, -0.44, 0.86), (0.12, 0.025, 0.025), IRON(), 0.005)
+    paint(box((0.57, -0.44, 0.76), (0.08, 0.08, 0.13), '#FFE59A', bevel=0.012), lamp_glass())
+    glow(0.72, -0.3, 0.78, 1.5)
+    slab((0.57, -0.44, 0.84), (0.12, 0.12, 0.03), IRON(), 0.01)
+    small_plant(-0.36, 0.36, 0.0, '#E9D0E8', 0.1)
 
 
 def cash_desk():
@@ -157,6 +237,9 @@ def cash_desk():
             ball((-0.17 + i * 0.06, -0.09 + j * 0.05, z + 0.175), 0.017, BRASS, roughness=0.4)
     ball((0.26, -0.1, z + 0.035), 0.075, BRASS, scale=(1, 1, 0.7), roughness=0.3)
     ball((0.26, -0.1, z + 0.095), 0.018, '#3B2E28')
+    box((0.28, 0.2, z + 0.02), (0.17, 0.22, 0.035), '#6B4026', bevel=0.008, turn=0.15)
+    box((0.28, 0.2, z + 0.04), (0.14, 0.19, 0.01), '#FFF8EB', bevel=0.002, turn=0.15)
+    small_plant(-0.33, 0.26, z, '#D96BA0', 0.06)
 
 
 def dish_return():
@@ -169,7 +252,7 @@ def dish_return():
 
 
 # id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels)
-ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (66, 55), (32, 14))
+ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (63, 56), (27, 13))
 STATIONS = {
     'fridge': (fridge, *ONE), 'cutting-board': (cutting_board, *ONE), 'stove': (stove, *ONE), 'stove2': (stove2, *ONE),
     'sink': (sink, *ONE), 'counter': (counter, *TWO), 'pass': (serving_pass, *TWO), 'table-1': (table, *ONE),

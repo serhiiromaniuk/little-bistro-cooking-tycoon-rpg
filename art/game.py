@@ -52,6 +52,25 @@ def figure(name):
     return pivot
 
 
+def shoot_mask(name):
+    """The same view at half the size, opaque only where the game paints the player's colours."""
+    import bpy
+    from rooms import TINTED
+
+    for made in bpy.data.materials:
+        if not made.node_tree:
+            continue
+        nodes = made.node_tree.nodes
+        shown = nodes.new('ShaderNodeEmission' if made.name.startswith(TINTED) else 'ShaderNodeHoldout')
+        output = next(node for node in nodes if node.type == 'OUTPUT_MATERIAL')
+        made.node_tree.links.new(shown.outputs[0], output.inputs['Surface'])
+    scene = bpy.context.scene
+    scene.render.resolution_percentage = 50
+    scene.cycles.samples, scene.cycles.use_denoising = 16, False
+    scene.render.filepath = str(OUT / f'{name}-mask@3x.png')
+    bpy.ops.render.render(write_still=True)
+
+
 def render(name, model, size, origin, shadow=None):
     import bpy
     from bpy_extras.object_utils import world_to_camera_view
@@ -76,6 +95,8 @@ def render(name, model, size, origin, shadow=None):
           ((width / 2 - ox) / width, (oy - height / 2) / width), samples=32)
     if not path.is_file():
         raise RuntimeError(f'Missing render: {path.name}')
+    if name in SHEETS['room'] + SHEETS['room-large']:
+        shoot_mask(name)
 
     # Points are in untrimmed source pixels, relative to the top left.
     if name in PEOPLE:

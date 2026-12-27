@@ -50,6 +50,8 @@ def atlas(source, sheet, specs):
         image = sprite(source, name, spec)
         width, height = image.size
         left, top, right, bottom = image.getbbox() if sheet in ROOMS else (0, 0, width, height)
+        if sheet in ROOMS:  # even, for the mask at half the size
+            left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2
         images[name] = image.crop((left, top, right, bottom))
         frame = frames[name] = dict(rotated=False, trimmed=sheet in ROOMS,
                                     sourceSize=dict(w=width, h=height),
@@ -79,6 +81,20 @@ def atlas(source, sheet, specs):
     return page, dict(frames=frames, meta=dict(image=f'{sheet}.webp', size=dict(w=width, h=height), scale='1'))
 
 
+def tint_mask(source, room, data):
+    """Where the game paints the player's colours: the room's crop at half the size, all in the alpha."""
+    box = data['frames'][room]['spriteSourceSize']
+    with Image.open(source / f'{room}-mask@3x.png') as image:
+        alpha = image.convert('RGBA').getchannel('A')
+    if [2 * n for n in alpha.size] != list(data['frames'][room]['sourceSize'].values()):
+        raise ValueError(f'Wrong mask size: {room}')
+    alpha = alpha.crop([n // 2 for n in (box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h'])])
+    mask = Image.new('RGBA', alpha.size, 'white')
+    # One pixel wider, or a pale line stays where the boards meet timber.
+    mask.putalpha(alpha.filter(ImageFilter.MaxFilter(3)))
+    return mask
+
+
 def pack(source, dest):
     run = json.loads((source / 'manifest.json').read_text())
     if not run:
@@ -95,6 +111,8 @@ def pack(source, dest):
         for sheet, specs in run.items():
             page, data = atlas(source, sheet, specs)
             page.save(staging / f'{sheet}.webp', quality=85, method=6)
+            if sheet in ROOMS:
+                tint_mask(source, sheet, data).save(staging / f'{sheet}-mask.webp', quality=50, alpha_quality=70, method=6)
             (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))
         for path in staging.iterdir():
             path.replace(dest / path.name)
@@ -153,7 +171,7 @@ def check_packing():
 
 
 def check_sheets():
-    art = textures = room = 0
+    art = textures = room = masks = 0
     for sheet, names in SHEETS.items():
         webp, metadata = DEST / f'{sheet}.webp', DEST / f'{sheet}.json'
         art += webp.stat().st_size + metadata.stat().st_size
@@ -163,6 +181,11 @@ def check_sheets():
             assert page.format == 'WEBP' and page.size == tuple(data['meta']['size'].values()), sheet
             assert page.height <= LIMIT and (page.width <= LIMIT or sheet in ROOMS), sheet
             pixels = page.width * page.height
+        if sheet in ROOMS:
+            with Image.open(DEST / f'{sheet}-mask.webp') as mask:
+                assert mask.size == (page.width // 2, page.height // 2), sheet
+                art += (DEST / f'{sheet}-mask.webp').stat().st_size
+                masks = max(masks, mask.width * mask.height)
         if sheet in ROOMS:
             room = max(room, pixels)
         else:
@@ -178,9 +201,9 @@ def check_sheets():
             assert 'foot' in frame, name
             if name in PEOPLE:
                 assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= h, name
-    memory = 4 * (textures + 2 * room)
+    memory = 4 * (textures + 2 * room + masks)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
-    print(f'Textures (all sprites, larger room and repaint): {memory / 1e6:.2f} / 96 MB')
+    print(f'Textures (all sprites, larger room, its mask and repaint): {memory / 1e6:.2f} / 96 MB')
     if art > 9e6 or memory > 96e6:
         raise ValueError('Art budget exceeded')
 
