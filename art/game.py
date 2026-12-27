@@ -9,11 +9,12 @@ OUT = Path(__file__).resolve().parent / 'out'
 SCALE = 3
 ROOM_SCALE = 2.5
 # The packer checks this catalogue independently of the run manifest, without importing Blender.
-PEOPLE = ('lev', 'mira', 'student', 'grandma', 'office', 'gourmet', 'freelancer', 'regular',
-          'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper', 'couple')
+STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
+PEOPLE = ('lev', 'mira', *STUDENTS, *(f'{kind}-{n}' for kind in ('grandma', 'office') for n in range(1, 5)),
+          'gourmet', 'freelancer', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper', 'couple')
 CLIPS = {
     'lev': {'idle': 2, 'walk': 8, 'carry': 8},
-    'student': {'walk': 8, 'sit': 2},
+    **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
 }
 
 
@@ -83,7 +84,7 @@ def couple(apart=0.24):
     pair = bpy.data.objects.new('couple', None)
     bpy.context.collection.objects.link(pair)
     for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -apart),
-                    (dict(CAST['grandma'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
+                    (dict(CAST['grandma-1'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
                           skirt='#8E5663'), apart)):
         pivot = person(**spec)
         pivot.parent = pair
@@ -104,7 +105,7 @@ def figure(name, frame=None):
     if name == 'lev' and frame in (None, name):
         pose = pose_at('idle', 'front', 0)
     elif frame and frame != name:
-        _, clip, direction, index = frame.split('-')
+        _, clip, direction, index = frame.rsplit('-', 3)
         pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip])
     pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3

@@ -194,3 +194,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 frame bounds: packed sheet geometry is checked automatically; phone rendering remains untested.
 - T46 seeded rooms: check the three views, labels and grey-distinct states on both phones; desktop browser review only.
 - T46 guest tags and compact conversation: check readability and the dirty count on both phones; browser checks only, renderer provisional.
+- T47: check the twelve guest looks and seated students on both phones. Desktop previews only, renderer provisional.

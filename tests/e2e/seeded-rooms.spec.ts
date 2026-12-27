@@ -1,4 +1,5 @@
 import { createGameState } from '../../src/core/state';
+import { lookOf } from '../../src/content/looks';
 import { wholeRoom } from '../../src/core/room';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, seedSave, test } from './fixtures';
@@ -55,6 +56,13 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       await expect(page.locator('.ticket')).toHaveCount(room === 'terrace' ? 3 : 2);
       expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
       if (room !== 'kitchen') {
+        const students = await page.evaluate(ids => ids.map(id => ({
+          type: window.__bistro!.spriteFrame!(id), clip: window.__bistro!.spriteClip!(id),
+        })), state.guests.map(({ id }) => id));
+        expect(students).toEqual(state.guests.map(({ id }) => ({
+          type: 'student', clip: expect.stringMatching(`^${lookOf('student', id)}-sit-front-0[12]$`),
+        })));
+        expect(new Set(students.map(({ clip }) => clip!.split('-sit-')[0])).size).toBe(students.length);
         const guests = await page.evaluate(() => Object.entries(window.__bistro!.roomSignals!().boxes)
           .filter(([key]) => key.startsWith('guest-')).map(([, box]) => box));
         expect(guests).toHaveLength(room === 'terrace' ? 3 : 2);

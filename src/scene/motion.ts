@@ -2,7 +2,7 @@ type Step = { dx: number; dy: number; distance: number };
 type Pose = { frame: string; flip: boolean };
 
 /** The art faces right. A cell covers two cycles of alternating planted feet. */
-export function personFrame(person: 'lev' | 'student', step: Step | null, tick: number,
+export function personFrame(person: string, step: Step | null, tick: number,
                             { carrying, seated, reduced, previous }: {
                               carrying?: boolean; seated?: boolean; reduced?: boolean; previous?: Pose;
                             } = {}): Pose {
@@ -15,8 +15,8 @@ export function personFrame(person: 'lev' | 'student', step: Step | null, tick: 
     return { frame: `${person}-${clip}-${direction}-0${index}`, flip };
   }
   const second = !reduced && Math.floor(tick / 4) % 2 === 1;
-  if (person === 'student') {
-    if (seated) return { frame: second ? 'student-sit-front-02' : 'student-sit-front-01', flip: false };
+  if (person !== 'lev') {
+    if (seated) return { frame: `${person}-sit-front-0${second ? 2 : 1}`, flip: false };
     return { frame: person, flip: false };
   }
   const flip = previous?.flip ?? false;

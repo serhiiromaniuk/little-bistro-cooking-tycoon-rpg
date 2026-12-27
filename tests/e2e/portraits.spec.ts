@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { guestTypes } from '../../src/content/guests';
+import { firstLook } from '../../src/content/looks';
 import { findSkill } from '../../src/content/skills';
 import { staff } from '../../src/content/staff';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -69,7 +70,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
 
     await tab('Книга').tap();
     await expect(page.locator('.book-tab section h3')).toHaveText(guestTypes.map(({ name }) => name));
-    expect(await faces(page, '.book-tab')).toEqual(guestTypes.map(({ id }) => `portrait-${id}`));
+    expect(await faces(page, '.book-tab')).toEqual(guestTypes.map(({ id }) => `portrait-${firstLook(id)}`));
     await page.screenshot({ path: test.info().outputPath('book.png') });
     await page.getByRole('region', { name: 'Критик Вербицький' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('book-end.png') });

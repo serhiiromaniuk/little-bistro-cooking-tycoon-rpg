@@ -7,7 +7,8 @@ from mathutils import Vector
 
 from render import ball, box, cylinder, material, ring
 
-SKINS = {'light': '#E9B48E', 'rosy': '#E2A487', 'tan': '#C88F68', 'brown': '#9B6A4A'}
+SKINS = {'light': '#E9B48E', 'rosy': '#E2A487', 'golden': '#DCA078', 'tan': '#C88F68', 'brown': '#9B6A4A',
+         'deep': '#825139'}
 
 
 def mesh(name, verts, faces, color, roughness=0.8, thickness=0.0):
@@ -125,6 +126,28 @@ def hair(z, color, style, rnd, covered=False):
             a = i / 20 * math.tau
             ball((math.sin(a) * 0.148, -math.cos(a) * 0.15, z + 0.125 + abs(math.sin(a * 10)) * 0.008), 0.036, color,
                  scale=(1.2, 1, 0.8), rotation=(0, 0, a + (0.5 if i % 2 else -0.5)))
+    if style == 'ponytail':
+        ring((0, 0.145, z + 0.12), 0.064, 0.022, '#EFB755', metallic=0).rotation_euler.x = math.pi / 2
+        tube([(0, 0.1, z + 0.11), (0.025, 0.22, z + 0.14), (0.055, 0.28, z + 0.04),
+              (0.09, 0.26, z - 0.1)], [0.053, 0.089, 0.082, 0.026], color)
+    if style == 'swept':
+        for i in range(5):
+            y = -0.14 + 0.04 * i
+            tube([(-0.13, y, z + 0.09), (-0.05, y, z + 0.19), (0.08, y + 0.04, z + 0.21),
+                  (0.16, y + 0.09, z + 0.09)], [0.021, 0.05, 0.047, 0.02], color)
+    if style == 'puffs':
+        for side in (-1, 1):
+            ball((side * 0.16, 0.06, z + 0.145), 0.105, color)
+            for i in range(12):
+                a = i * math.tau / 12
+                ball((side * 0.16 + 0.085 * math.sin(a), 0.06, z + 0.145 + 0.085 * math.cos(a)), 0.04, color)
+    if style == 'waves':
+        for i in range(11):
+            a = math.radians(70 + 22 * i)
+            ball((0.17 * math.sin(a), -0.17 * math.cos(a), z + 0.025), 0.064, color, scale=(1, 1, 1.45))
+        for side in (-1, 1):
+            tube([(0, -0.09, z + 0.17), (side * 0.09, -0.14, z + 0.15), (side * 0.16, -0.1, z + 0.045)],
+                 [0.027, 0.058, 0.032], color)
     if style == 'curly':
         for _ in range(90):
             a, up = rnd.uniform(0, math.tau), rnd.uniform(0.0, 0.19)
@@ -200,14 +223,14 @@ def pose_at(clip, direction, phase):
 def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, hat_color='#FFF8EB',
            top='#FFF8EB', legs='#47545C', shoes='#3B2E28', skirt=None, apron=None, sleeves=None, width=1.0,
            moustache=None, glasses=False, scarf=None, collar='#FFF8EB', buttons='#C79A45', prop=None, seed=1,
-           rolled=False, clip=False, bow=False, pose=None):
+           rolled=False, clip=False, bow=False, stature=0, pose=None):
     """One figure about 1.3 units tall with its feet at the origin. Returns the pivot that moves it."""
     rnd = random.Random(seed)
     before = set(bpy.data.objects)
     skin = SKINS[skin]
     sleeves = sleeves or top
     w = width
-    height = pose['height'] if pose else 0
+    height = stature + (pose['height'] if pose else 0)
     if pose and pose['seated']:
         # A low wooden seat and a curved top rail behind the schoolbag.
         box((0, 0.04, 0.235), (0.46, 0.43, 0.06), '#A65336', bevel=0.025)
@@ -218,7 +241,7 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     for side in (-1, 1):
         x = side * 0.075 * w
         foot, knee, lift = pose['legs'][side] if pose else (0, 0.008, 0)
-        knee_z = 0.3 if pose and pose['seated'] else 0.25 + (height + lift) / 2
+        knee_z = 0.3 + stature / 2 if pose and pose['seated'] else 0.25 + (height + lift) / 2
         tube([(x, 0, 0.44 + height), (x * 1.08, -knee, knee_z), (x * 1.12, -foot, 0.08 + lift)],
              [0.075, 0.058, 0.048], legs)
         # Roll the toe up at heel strike. Keep the sole inside the five units below the foot.
@@ -380,9 +403,27 @@ CAST = {
                 width=1.16, prop='ladle'),
     'mira': dict(style='bun', clip=True, hair_color='#6B3F28', glasses=True, top='#4F8A73', skirt='#4F8A73', apron='#E2C292',
                  legs='#8A6A55', width=0.9, seed=2),
-    'student': dict(style='curly', hair_color='#3B2A20', top='#5F86A8', legs='#3E4A5E', prop='backpack', seed=3),
-    'grandma': dict(style='bun', hair_color='#D5D0C8', glasses=True, top='#A76C80', skirt='#7E4E63', scarf='#D78473', seed=4),
-    'office': dict(style='short', hair_color='#4A362B', top='#667B79', legs='#394B50', scarf='#BD6554', prop='briefcase', seed=5),
+    'student-1': dict(style='curly', hair_color='#3B2A20', top='#5F86A8', legs='#3E4A5E', prop='backpack', seed=3),
+    'student-2': dict(style='puffs', hair_color='#302120', skin='deep', top='#E8B34F', legs='#4F5768',
+                      width=0.91, stature=-0.035, prop='backpack'),
+    'student-3': dict(style='swept', hair_color='#BD7038', skin='rosy', top='#4B886B', sleeves='#E6DAC1',
+                      legs='#443F4C', shoes='#A4533D', width=1.12, stature=0.075, prop='backpack'),
+    'student-4': dict(style='ponytail', hair_color='#53362A', skin='golden', top='#B85766', legs='#34495D',
+                      width=0.96, stature=0.035, prop='backpack'),
+    'grandma-1': dict(style='bun', hair_color='#D5D0C8', glasses=True, top='#A76C80', skirt='#7E4E63', scarf='#D78473', seed=4),
+    'grandma-2': dict(style='waves', hair_color='#BDB8AE', skin='tan', top='#526989', skirt='#354966',
+                      scarf='#F4C15E', width=1.19, stature=-0.075),
+    'grandma-3': dict(style='bob', hair_color='#CFD0CB', skin='rosy', glasses=True, top='#648653', skirt='#493E36',
+                      scarf='#EBD7AE', width=0.94, stature=-0.04),
+    'grandma-4': dict(style='braid', hair_color='#A9A7A2', skin='brown', top='#B65A43', skirt='#694051',
+                      scarf='#86BBB1', width=1.09, stature=0.025),
+    'office-1': dict(style='short', hair_color='#4A362B', top='#667B79', legs='#394B50', scarf='#BD6554', prop='briefcase', seed=5),
+    'office-2': dict(style='long', hair_color='#8B4229', skin='rosy', top='#454B69', skirt='#454B69',
+                     scarf='#E9C779', width=0.92, stature=0.035, prop='briefcase'),
+    'office-3': dict(style='bald', skin='brown', glasses=True, moustache='#35251E', top='#43536A', legs='#2F394A',
+                     scarf='#91C1BE', width=1.2, stature=0.08, prop='briefcase'),
+    'office-4': dict(style='bob', hair_color='#312425', skin='golden', top='#B18B67', legs='#483942',
+                     scarf='#5A395A', width=1.06, stature=-0.035, prop='briefcase'),
     'gourmet': dict(style='short', hair_color='#5E4030', moustache='#6B4936', hat_kind='tall', hat_color='#393B37',
                     top='#718E65', width=1.2, seed=6),
     'freelancer': dict(style='bob', hair_color='#2F2A28', skin='tan', top='#C99A3B', legs='#4B4F5C', prop='headphones', seed=7),

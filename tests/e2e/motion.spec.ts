@@ -1,4 +1,5 @@
 import { createGameState } from '../../src/core/state';
+import { lookOf } from '../../src/content/looks';
 import { planDay } from '../../src/core/guests';
 import { orderWalk } from '../../src/core/movement';
 import { plated, takeWares } from '../unit/waiting';
@@ -44,8 +45,9 @@ test('a pause freezes the stride and reduced motion keeps its first frame as the
   expect((await lev()).clip).toMatch(/^lev-walk-.*-01$/);
   await page.getByRole('button', { name: 'Огляд' }).tap();
   await cameraSettled(page);
-  await page.waitForFunction(() => window.__bistro!.spriteClip?.('g1-2') === 'student-walk-back-01');
-  await expect.poll(async () => (await pose('g1-2')).clip).toBe('student-sit-front-01');
+  const student = lookOf('student', 'g1-2');
+  await page.waitForFunction(clip => window.__bistro!.spriteClip?.('g1-2') === clip, `${student}-walk-back-01`);
+  await expect.poll(async () => (await pose('g1-2')).clip).toBe(`${student}-sit-front-01`);
   expect((await pose('g1-2')).person).toBe('student');
   await page.screenshot({ path: info.outputPath('seated.png') });
 });

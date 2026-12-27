@@ -79,7 +79,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
 - [ ] T47 Guests who differ (RL (b)), 4 turns
-  - [ ] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game. `CAST` entries `student-1`…, new hair styles, skins, heights and builds in `person()` where RL (b) needs them; the present design stays look 1 and serves the comics. All four students get the walk and sit frames `student` has now. A pure `lookOf(type, id)` in `src/content/looks.ts` picks the look by RL (b); a type without looks yet keeps its one picture. One portrait per look; the guest book shows look 1. `spriteFrame` still answers with the type. Compare all twelve in colour and grey at 667×320 with `art/preview.py`. Done when: unit tests cover `lookOf` and find a frame and a portrait for every look, and a seeded screenshot shows different students side by side.
+  - [x] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game.
   - [ ] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above. Remove the fallback for types without looks. Look at all 24 with the named people beside them in grey at 667×320: each type is known at a glance and nobody looks like a named person; fix those that fail, in the first twelve too. Done when: the art unit test requires all 24 looks and portraits, and `python3 art/budget.py` stays within the limits.
   - [ ] [worker] Prove RL 3 and finish the crowd. A 30-day headless run shows all 24 looks, and neighbours in number of one type always differ; one browser test reloads a full larger hall, also after a guest left without a review, and finds every look unchanged. Inspect the seeded rooms at the four RL sizes with mixed guests, compare them with the style target and fix what falls short: clothes that vanish into the floor or chair, clipped hats or bags, faces too dark. Done when: both tests pass and the commit names the pictures and defects.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
@@ -123,9 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T46 is closed. Turns 262–295 are spent; 67 are left for 55 planned and about 12 of planning and corrections, so merge slices rather than add them.
-- Still to slice in T48 after the staff: guest clips (24 looks and four named people, under 300 frames a slice), chairs at the seats, object animation, loading by need with the fallback sheet, the first-visit download, and the stress scene of RL 4.
-- For T49, seen in the seeded rooms: «Дошка» and «Холодильник» lie under pan tags, the third order is cut off, «Увага» and the conversation cover the room, at 844×390 the conversation covers the fridge, and with orders at 667×320 the terrace view has no room for the dirty count, so the HUD's ware picture must show it.
-- After a change of what the camera frames or of the side column, run `camera`, `fullscreen`, `terrace` and `viewport` in both browsers: a restored game is drawn once, so framing may not depend on pictures made later in `create()`.
-- Run nothing heavy beside the browser suite (Blender, unit tests, extra workers): it then fails by timeout.
-- Phone checks and renderer choice remain provisional.
+- Turn 296 finished the first T47 slice. 66 turns remain. Next draw the other three types. The first twelve and their portraits are packed, and the 844×390 seeded hall shows students 4 and 1.
+- `art/preview.py -- phone` fits the current 25 sheets in two rows. For 34, use three rows of twelve at 667×320.
+- Still to slice in T48 after staff: guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
+- T49: board and fridge signs under pan tags, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
+- After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.
+- Keep heavy jobs out of browser runs. Phone checks and renderer choice remain provisional.

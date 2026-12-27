@@ -588,9 +588,9 @@ def first_month_1():
     tub(1.72, 0.45, '#F3C04B')
     hero('mira', -0.42, 0.28, 32, ((0.1, 0.5), (1.1, 0.7)), tilt=-0.14, look=14)
     hero('lev', -1.08, -0.18, 40, (REST, (1.0, 1.1)), tilt=-0.14, look=8)
-    hero('grandma', 0.34, -0.3, -52, (REST, REST), tilt=-0.14, look=12)
-    hero('student', 0.88, -0.02, -55, (REST, (0.5, 0.9)), tilt=-0.14, look=6)
-    hero('office', 1.42, -0.2, -48, (REST, REST), tilt=-0.14, look=10)
+    hero('grandma-1', 0.34, -0.3, -52, (REST, REST), tilt=-0.14, look=12)
+    hero('student-1', 0.88, -0.02, -55, (REST, (0.5, 0.9)), tilt=-0.14, look=6)
+    hero('office-1', 1.42, -0.2, -48, (REST, REST), tilt=-0.14, look=10)
     return [('БІСТРО', 0, face, 1.62)]
 
 
@@ -605,7 +605,7 @@ def first_month_2():
     steam(-1.12, 0.14, 1.03, 0.3)
     hand = person_at('lev', -0.52, -0.34, -30, ((0.95, 0.9), (0.1, 0.5)), tilt=-0.06, look=-10)[0]
     spoon((hand[0] + 0.02, hand[1] - 0.03, hand[2]), (hand[0] - 0.24, hand[1] + 0.1, hand[2] - 0.05))
-    hero('grandma', 0.18, 0.34, 8, ((0.9, 0.9), (0.9, 0.9)), seated=True, tilt=-0.1, look=-8)
+    hero('grandma-1', 0.18, 0.34, 8, ((0.9, 0.9), (0.9, 0.9)), seated=True, tilt=-0.1, look=-8)
     cylinder((0.2, -0.02, 0.46), 0.3, 0.05, '#A65336')
     cylinder((0.2, -0.02, 0.22), 0.05, 0.44, TEA)
     dish(pasta, 0.2, -0.08, 0.485, 0.32)

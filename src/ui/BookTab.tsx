@@ -2,6 +2,7 @@ import { tagNames } from '../content/dishes';
 import { Portrait } from './Portrait';
 import { useDishOf } from './familyBook';
 import { guestTypes } from '../content/guests';
+import { firstLook } from '../content/looks';
 import { BOOK_DAYS, isCheapVisit, isFastVisit, MAX_LOYALTY, nextVisitDay, typical } from '../core/book';
 import { DISTRICT_FROM_DAY } from '../core/district';
 import type { BistroData, NightData } from './NightScreen';
@@ -16,7 +17,7 @@ export function BookTab({ data }: { data: NightData & Partial<Pick<BistroData, '
       const facts = Object.entries(guest.factLines);
       const known = facts.filter(([kind]) => data.book.facts[`${guest.id}:${kind}`]);
       return <section key={guest.id} aria-label={guest.name}>
-        <div className="portrait-head"><Portrait who={guest.id} /><div>
+        <div className="portrait-head"><Portrait who={firstLook(guest.id)} /><div>
           <h3>{guest.name}</h3>
           <p>«{guest.line}»</p>
         </div></div>

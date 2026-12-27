@@ -23,10 +23,10 @@ def cast(example, count):
 
 
 def project(looks, room_scale, staff_frames):
-    hero, staff, guest = cast('lev', 60), cast('lev', staff_frames), cast('student', 26)
+    hero, staff, guest = cast('lev', 60), cast('lev', staff_frames), cast('student-1', 26)
     people = 2 * hero[0] + 4 * staff[0] + 28 * guest[0]
     # Twenty standing fallback frames, one per direction per type.
-    fallback = cast('student', 20)
+    fallback = cast('student-1', 20)
     people += fallback[0]
     rooms = sum(sheet(name)[0] + (DEST / f'{name}-mask.webp').stat().st_size
                 for name in ('room', 'room-large'))
@@ -38,7 +38,7 @@ def project(looks, room_scale, staff_frames):
     objects *= 1.1
     props = objects * stations[0] / stations[1]
     icons = (19 + 18 + 16 + 31 + 32 + 16) * 120 ** 2
-    portraits = 16 * 192 ** 2
+    portraits = (2 + 4 + 28) * 192 ** 2
     pictures = (17 * 960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
     interface = (icons + portraits) * stations[0] / stations[1]
     art = people + rooms + stations[0] + terrace[0] + props + interface + pictures

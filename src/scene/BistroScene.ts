@@ -4,6 +4,7 @@ import { allDishes } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { heroRoles } from '../content/heroes';
+import { firstLook, lookOf } from '../content/looks';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout';
 import { decorSpots, floorColours, wallColours } from '../content/decor';
@@ -306,7 +307,7 @@ export class BistroScene extends Phaser.Scene {
       const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const frame = hero ? heroRoles[hero.id].frame : ['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!;
+      const frame = hero ? heroRoles[hero.id].frame : firstLook((['student', 'grandma', 'office', 'couple', 'gourmet'] as const)[i % 5]!);
       const image = addArt(this, p.x, p.y, frame);
       const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
@@ -378,7 +379,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spriteClip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.spriteFrame = (id) => {
         const clip = window.__bistro?.spriteClip?.(id);
-        return clip ? artPlace(clip)!.sheet : null;
+        return clip ? artPlace(clip)!.sheet.replace(/-[1-4]$/, '') : null;
       };
       window.__bistro.figureSize = (id) => {
         const image = this.actors.find(actor => actor.id === id)?.image;
@@ -663,7 +664,7 @@ export class BistroScene extends Phaser.Scene {
       plate.setPosition(plate.x + dx / onScreen, plate.y + dy / onScreen).setDepth(MOVED_SIGN_DEPTH);
     }
   }
-  private pose(image: Phaser.GameObjects.Image, person: 'lev' | 'student',
+  private pose(image: Phaser.GameObjects.Image, person: string,
                step: ReturnType<Session['heroes']>[number]['step'], state: { carrying?: boolean; seated?: boolean }) {
     const { x, y, zoom } = this.cameraMotion.current();
     const halfWidth = this.scale.width / (2 * zoom), halfHeight = this.scale.height / (2 * zoom);
@@ -689,9 +690,10 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const guest of guests) {
       const p = project(guest.foot, view);
+      const look = lookOf(guest.type, guest.id);
       let sprite = this.guests.get(guest.id);
       if (!sprite) {
-        sprite = { id: guest.id, image: addArt(this, p.x, p.y, guest.type), bubble: addArt(this, p.x, p.y - BUBBLE, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
+        sprite = { id: guest.id, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y - BUBBLE, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
         this.guests.set(guest.id, sprite);
       }
       const previous = this.feet.get(guest.id);
@@ -703,7 +705,7 @@ export class BistroScene extends Phaser.Scene {
       }
       if (guest.type === 'student') {
         const seated = guest.phase === 'ordering' || guest.phase === 'waiting-food' || guest.phase === 'eating';
-        this.pose(sprite.image, 'student', guest.step, { seated });
+        this.pose(sprite.image, look, guest.step, { seated });
       }
       setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
       this.showPatience(sprite.patience, p.x, p.y - PATIENCE, guest.phase === 'leaving' ? null : guest.patience);

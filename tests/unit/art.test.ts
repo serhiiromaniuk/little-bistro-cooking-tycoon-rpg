@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
+import { firstLook, lookOf } from '../../src/content/looks';
 import { HERO_STATES, heroRoles } from '../../src/content/heroes';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
@@ -16,8 +17,30 @@ import { artFrame, artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '..
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 
-const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
+const guests = guestTypes.flatMap(({ id }) => [1, 2, 3, 4].map(n => lookOf(id, `g1-${n}`)));
+const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...new Set(guests), ...staff.map(({ frame }) => frame)];
 const stations = wholeRoom.entries.map(({ id }) => id);
+
+describe('guest looks', () => {
+  it.each(['student', 'grandma', 'office'] as const)('rotates all four %s looks by visit and day', type => {
+    const visits = (day: number) => [9, 10, 11, 12, 13].map(n => lookOf(type, `g${day}-${n}`));
+    const first = visits(12);
+    expect(first.slice(0, 4).sort()).toEqual([1, 2, 3, 4].map(n => `${type}-${n}`));
+    expect(first[4]).toBe(first[0]);
+    expect(visits(13).slice(0, 4)).toEqual(first.slice(1));
+    expect(visits(12)).toEqual(first);
+    expect(firstLook(type)).toBe(`${type}-1`);
+  });
+
+  it('offsets types independently and keeps one face for guests without variants', () => {
+    expect((['student', 'grandma', 'office'] as const).map(type => lookOf(type, 'g1-1')))
+      .toEqual(['student-1', 'grandma-2', 'office-3']);
+    for (const type of ['couple', 'gourmet', 'freelancer', 'regular', 'oksana', 'taras', 'critic'] as const) {
+      expect(lookOf(type, 'g12-9')).toBe(type);
+      expect(firstLook(type)).toBe(type);
+    }
+  });
+});
 
 describe('rendered art', () => {
   it('keeps every packed frame and trim within its sheet and source, including clips', () => {
