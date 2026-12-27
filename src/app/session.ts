@@ -134,6 +134,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   if (options.restored) addPauseReason(pause, 'restored');
   // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
   let shownCash = state.cashMinor;
+  let payment: { amount: number; until: number } | null = null;
   let committedState = structuredClone(state);
   let phasePending = false;
   let nightPending = false;
@@ -451,7 +452,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const showCash = (cashMinor: number, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.
-    if (cashMinor > shownCash) setMessage([`Оплачено · +${(cashMinor - shownCash) / 100} ₴`, news].filter(Boolean).join(' · '));
+    if (cashMinor > shownCash) {
+      payment = { amount: cashMinor - shownCash, until: state.tick + 50 };
+      setMessage([`Оплачено · +${payment.amount / 100} ₴`, news].filter(Boolean).join(' · '));
+    }
     shownCash = cashMinor;
   };
   const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED', 'REPAIRED', 'PATCHED']);
@@ -664,6 +668,22 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     kitchenSnapshot,
     /** The order of work as the room shows it, to draw. */
     roomMarks: () => marks ??= marksNow(),
+    payment: () => payment && state.tick < payment.until ? payment.amount : null,
+    workTargets: () => {
+      const hero = state.characters.find(c => c.id === state.activeCharacterId)!;
+      if (hero.id === 'hero-1') {
+        const targets = marksNow().stations.map(m => m.stationId);
+        if (hero.carrying && hero.carrying.stepsDone === findDish(hero.carrying.dishId)?.steps.length && state.pass.length < 3) targets.push(PASS_ID);
+        if (Object.values(state.wares).some(ware => ware.dirty > 0)) targets.push('sink');
+        return targets;
+      }
+      const targets = state.guests.flatMap(g => g.phase === 'ordering' && g.tableId ? [g.tableId] : []);
+      if (state.guests.some(g => g.phase === 'paying')) targets.push('cash-desk');
+      if (!hero.carrying && state.pass.length) targets.push(PASS_ID);
+      if (hero.carrying) targets.push(...tablesFor(state, hero.carrying.dishId));
+      targets.push(...Object.keys(state.tableWares).filter(id => state.tableWares[id]));
+      return [...new Set(targets)];
+    },
     shiftSnapshot,
     /** Whether the sign hangs on the door, to draw. */
     seatingStopped: () => state.seatingStopped,
@@ -784,7 +804,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
-      { id, type, phase, tableId, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)),
+      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, foot: footOf(cell, path, stepTicks), patience: Math.min(1, patience / fullPatience(type, state.day)),
         smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),

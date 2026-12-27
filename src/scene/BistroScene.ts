@@ -177,7 +177,7 @@ export class BistroScene extends Phaser.Scene {
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
     this.nameSign = this.add.text(bx - 3, by - 6, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(SIGN_DEPTH);
-    this.patience = this.add.graphics().setDepth(99999);
+    this.patience = this.add.graphics().setDepth(100010);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
     this.addContainers();
@@ -243,6 +243,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
+      window.__bistro.roomSignals = () => ({ work: this.session.workTargets(), patienceFront: this.children.list.every(object => object === this.patience || !('depth' in object) || (object.depth as number) < this.patience.depth) });
       window.__bistro.marks = () => [
         ...[...this.tags].filter(([, { text }]) => text.visible).map(([key, { image, text }]) => ({ key, text: text.text, dish: image.visible ? image.frame.name.replace('food-', '') : null })),
         ...[...this.heatTimes].filter(([, text]) => text.visible).map(([slot, text]) => ({ key: `time-${slot}`, text: text.text, dish: null })),
@@ -265,7 +266,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
   }
@@ -584,6 +585,22 @@ export class BistroScene extends Phaser.Scene {
     for (const { image, text } of this.tags.values()) {
       image.setVisible(false);
       text.setVisible(false);
+    }
+    for (const guest of this.session.guests()) {
+      const p = project(guest.foot, view);
+      if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - 86, '', guest.dishId);
+      if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - 86, '● ₴', null);
+    }
+    const payment = this.session.payment();
+    if (payment !== null) {
+      const desk = this.station('cash-desk');
+      this.tag('payment', desk.x, desk.y - desk.height - 25, `+${payment / 100} ₴`, null);
+    }
+    for (const id of this.session.workTargets()) {
+      const target = this.targets.find(t => t.id === id && t.image.visible);
+      if (!target) continue;
+      const b = this.bounds(target);
+      this.markBoxes.lineStyle(3, 0xffdf71, 0.9).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
     }
     const numbered = (number: number | null) => number === null ? '' : String(number);
     for (const text of this.heatTimes.values()) text.setVisible(false);

@@ -448,11 +448,11 @@ test('the paid sum and its message appear only after the commit, and a reload pa
 
   session.walkTo('cash-desk');
   await settle();
-  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([90_000, null, null]);
   release();
   await writer.drain();
   await settle();
-  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([97_000, 'Оплачено · +70 ₴', 7000]);
   expect(seen.at(-1)).toEqual([97_000, 'Оплачено · +70 ₴']);
 
   const reloaded = createSession(() => {}, { state: durable.at(-1)!.state, restored: true });
@@ -471,10 +471,10 @@ test('a payment whose commit failed is shown only after the retry', async () => 
   session.walkTo('cash-desk');
   await settle();
   expect(session.saveFailed()).toBe(true);
-  expect([session.cash(), session.message()]).toEqual([90_000, null]);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([90_000, null, null]);
   full = false;
   await session.retrySave();
-  expect([session.cash(), session.message()]).toEqual([97_000, 'Оплачено · +70 ₴']);
+  expect([session.cash(), session.message(), session.payment()]).toEqual([97_000, 'Оплачено · +70 ₴', 7000]);
   expect(durable.at(-1)!.state.cashMinor).toBe(97_000);
 });
 
@@ -1244,4 +1244,17 @@ test('lab trials and names are committed before the night screen shows them', as
   session.nameVariant(1, 'Тепла мрія');
   await settle();
   expect(durable.at(-1)!.state.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
+});
+
+test('room work follows the active hero even with hints off', () => {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', story: { learned: [], hints: false } });
+  Object.assign(state.orders[0]!, { dishId: 'tea' });
+  const session = createSession(() => {}, { state });
+  expect(session.workTargets()).toContain('stove');
+  expect(session.guests()[0]!.dishId).toBe('tea');
+  session.selectHero('hero-2');
+  expect(session.workTargets()).not.toContain('stove');
+  const atDesk = createSession(() => {}, { state: paying() });
+  expect(atDesk.workTargets()).toContain('cash-desk');
 });

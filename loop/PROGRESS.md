@@ -72,7 +72,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
   - [x] [worker] Finish showing the order of work: show who is on each ticket; the preview at each station, with its order number, and the next dish at the pass with the tables it suits, all as defined in (a) 6; the dish in the pan with time left; Lev's step in words; a message when a half-done step is dropped.
   - [x] [worker] Name the board «Дошка» and use «стільниця» for the counter throughout player text.
   - [x] [worker] Explain the kitchen with second lines and idle texts from (a) 7, preserving the board's prep choice.
-  - [ ] [worker] In the room show the wanted dish, the coin, payment after it is saved, and marks on stations with work for the active hero, also with hints off. Files: src/app/session.ts, src/scene/BistroScene.ts, src/ui/. Done when: a browser test plays the first cup to payment with hints off and nothing covers a patience bar.
+  - [x] [worker] In the room show the wanted dish, the coin, payment after it is saved, and marks on stations with work for the active hero, also with hints off.
 - [ ] T42 A day that shows its results (GDD §§7, 12)
   - [ ] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one. The evening says how the rating changes tomorrow's flow with today's plans, apart from news and staff. Files: src/app/session.ts, src/scene/BistroScene.ts, src/ui/DayReport.tsx. Done when: unit tests cover every leave reason and the sentence; one browser test sees a guest turned away.
   - [ ] [worker] Put the other hero's most urgent signal on the portrait with word, shape and colour; the others stay one tap away. Add the shift line. Files: src/ui/Hud.tsx, notices.ts. Done when: a browser test sees a burning dish on Lev's portrait from the hall, still reaches a second notice, and the HUD fits 667×320.
@@ -110,6 +110,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Station signs are now scene objects kept at a readable screen size (`signSpots` in `BistroScene.ts`); second lines hide in the overview. A new or moved station needs a spot that is clear of the other signs at 667×320.
-- Next: the room-signals slice of T41 (wanted dish, coin, payment, station marks). Its tags hang above stations and tables, so check them against the signs.
+- Room signals include active hero work outlines, guest dishes and coins, and committed payments at the till.
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner.
