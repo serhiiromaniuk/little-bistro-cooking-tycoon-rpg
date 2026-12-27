@@ -55,9 +55,20 @@ describe('rendered art', () => {
     }
   });
 
-  it('has a picture for every bought piece of the hall and for the knife', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife'];
+  it('has a picture for every bought piece of the hall, the knife and dishwasher', () => {
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher'];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
+  });
+
+  it('keeps the dishwasher render inside its frame and on its stored foot', () => {
+    const { sheet, frame: { foot, sourceSize, spriteSourceSize: bounds } } = artPlace('dishwasher')!;
+    expect(sheet).toBe('decor');
+    expect(bounds.x).toBeGreaterThan(0);
+    expect(bounds.y).toBeGreaterThan(0);
+    expect(bounds.x + bounds.w).toBeLessThan(sourceSize.w);
+    expect(bounds.y + bounds.h).toBeLessThan(sourceSize.h);
+    expect(foot[0]).toBe(sourceSize.w / 2);
+    expect(bounds.y + bounds.h).toBeGreaterThan(foot[1]);
   });
 
   it('stands the floor pieces on the floor and hangs the wall pieces above it', () => {

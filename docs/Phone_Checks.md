@@ -175,3 +175,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - Purchased knife art: real-phone visual check pending; renderer choice remains provisional.
 - T46 hall decor: with everything bought, find the window, both wall lamps, the photos and each floor piece on the small phone. Browser checks only.
+
+- Dishwasher placement: real phone check postponed; renderer choice remains provisional.

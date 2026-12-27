@@ -29,11 +29,11 @@ type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser
 
 /**
  * Where the ware stands on the furniture of art/stations.py and where its counts hang on the front of it,
- * from the station's foot. The counts stay inside the tap area, which the camera keeps clear of the HUD.
+ * from the station's foot. The sink count leaves space for the purchased dishwasher.
  */
 const wareSpots = {
   counter: { state: 'clean', title: 'Чисті', plate: { x: 5, y: -40 }, cup: { x: -7, y: -44 }, sign: { x: -13, y: -15 } },
-  sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: 0, y: -13 } },
+  sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: 38, y: -13 } },
 } as const satisfies Record<string, { state: WareState; title: string } & Record<WareKind | 'sign', { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
 /** The basin of the sink and the top of a table, from the station's foot. */
@@ -713,6 +713,10 @@ export class BistroScene extends Phaser.Scene {
       const foot = project({ x, y: wall ? 0 : DECOR_ROW }, view);
       // Above the floor and below everybody, so it never hides a hero or a guest; the wall's behind the floor's.
       wanted.set(id, { x: foot.x, y: foot.y, frame: id, depth: wall ? 0.3 : 0.5 });
+    }
+    if (owned.includes('dishwasher')) {
+      const sink = this.station('sink');
+      wanted.set('dishwasher', { x: sink.x - 30, y: sink.y + 12, frame: 'dishwasher', depth: sink.depth + 0.1 });
     }
     if (owned.includes('pro-knife')) {
       const board = this.station('cutting-board');

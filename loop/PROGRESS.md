@@ -81,7 +81,9 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
   - [x] [hard] Draw ware and make counts visible on the furniture.
   - [x] [worker] Render the purchased knife in a decor sheet and place it clear of food.
   - [x] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots.
-  - [ ] [worker] Give the dishwasher, fittings and remaining purchases rendered art and visible homes wherever they appear.
+  - [x] [worker] Give the dishwasher rendered art and a visible home beside the sink.
+  - [ ] [worker] Give all six fittings rendered art at their fitted stations, including either burner and the dishwasher; show and remove them with the fitted state without hiding work or counted ware.
+  - [ ] [worker] Give remaining purchases rendered art and visible homes wherever they appear: the books, auto-stop-list, comfy chairs and electronic queue; keep containers, chalkboard and name sign for the next slice.
   - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
   - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
   - [ ] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size. Preserve the phone and food views. Read packed JSON and WebPs directly, restore trim offsets and feet, and paginate without shrinking. Done when a run on the committed sheets accounts for every frame once per colour mode, including the mirrored carry poses, and the 667×320 food view shows served and partial dishes on the two floor colours. Keep output in art/out/.
@@ -126,8 +128,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All eight hall pieces and the knife are in the decor sheet (art/decor.py), trimmed, each on its stored foot; grayboxAtlas.ts draws only the two guest bubbles.
-- Wall pieces carry their height in the model; `decorSpots` says only `x` and `wall`.
+- The dishwasher uses the decor sheet and stands by the sink only while owned; the dirty count is shifted to leave it visible.
+- Fittings and the other purchases remain as the two slices above. Containers, chalkboard and name sign have a separate slice.
 - Never model plates or cups into furniture: every visible piece of ware is counted.
-- The hall repaint uses a half-size mask and TINTED in art/rooms.py. Keep tall pieces clear of walking cells.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

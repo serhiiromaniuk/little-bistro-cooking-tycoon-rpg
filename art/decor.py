@@ -195,6 +195,18 @@ def pro_knife():
     block(4, 0, 1.3, 1.2, 3.6, 1.8, '#A89067', bevel=0.2)
 
 
+def dishwasher():
+    """A compact under-counter machine, with a broad handle and visible control lights."""
+    box((0, 0, 0.34), (0.70, 0.58, 0.68), '#9AA9A5', bevel=0.025)
+    box((0, -0.301, 0.32), (0.62, 0.025, 0.46), '#D5DEDA', bevel=0.015)
+    box((0, -0.321, 0.58), (0.62, 0.03, 0.11), '#47595B', bevel=0.01)
+    box((-0.08, -0.343, 0.58), (0.34, 0.025, 0.035), '#E3E8DF', bevel=0.01)
+    for x, color in ((0.16, '#A0CE85'), (0.25, '#E3BC73')):
+        ball((x, -0.35, 0.58), 0.022, color)
+    box((0, -0.33, 0.49), (0.45, 0.05, 0.035), '#687A7A', bevel=0.01)
+    box((0, 0, 0.70), (0.75, 0.63, 0.055), '#E3E8DF', bevel=0.015)
+
+
 # name: builder, frame size, pixel of the origin in the frame (1x), floor shadow (centre, radii) or None
 DECOR = {
     'plant': (plant, (32, 48), (16, 40), ((16, 40), (11, 5))),
@@ -205,6 +217,7 @@ DECOR = {
     'garland': (garland, (196, 120), (98, 114), None),
     'painting': (painting, (40, 48), (20, 64), None),
     'family-photos': (family_photos, (36, 48), (18, 64), None),
+    'dishwasher': (dishwasher, (56, 60), (28, 42), ((28, 42), (20, 8))),
     'pro-knife': (pro_knife, (38, 18), (19, 9), None),
 }
 # These are lit like the food, or the room's view washes them out. Furniture is lit like the stations.
