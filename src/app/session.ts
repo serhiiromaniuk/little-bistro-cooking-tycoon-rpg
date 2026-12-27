@@ -144,6 +144,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let left = false;
   let leaving: Promise<void> | undefined;
   const pause = createPauseController();
+  let viewingBistro = false;
+  let viewInterrupted = false;
   // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
   if (options.restored) addPauseReason(pause, 'restored');
   // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
@@ -619,6 +621,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
    */
   const announce = () => {
     const added = [...pause.reasons].filter((reason) => !known.has(reason));
+    if (viewingBistro && added.some(reason => reason !== 'bistro-view')) viewInterrupted = true;
     known.clear();
     for (const reason of pause.reasons) known.add(reason);
     const failed = pause.reasons.has('storage-error');
@@ -629,7 +632,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       for (const listener of listeners) listener();
     }
     for (const reason of added) {
-      checkpoints?.pause();
+      if (reason !== 'bistro-view') checkpoints?.pause();
       for (const listener of pauseListeners) listener(reason);
     }
   };
@@ -940,6 +943,25 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     clock,
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
     openBistro: () => send({ type: 'OPEN_BISTRO' }),
+    /** The daytime view holds the clock without changing the saved game. */
+    openBistroView() {
+      if (left || viewingBistro || phasePending || nightPending || isPaused(pause) || !isTimedPhase(state.phase)) return false;
+      viewingBistro = true;
+      viewInterrupted = false;
+      addPauseReason(pause, 'bistro-view');
+      driver.reset();
+      announce();
+      return true;
+    },
+    closeBistroView() {
+      if (!viewingBistro || left) return;
+      clearPauseReason(pause, 'bistro-view');
+      viewingBistro = false;
+      if (!viewInterrupted && pause.reasons.size === 0) resume(pause);
+      driver.reset();
+      announce();
+    },
+    viewingBistro: () => viewingBistro,
     day: () => phasePending ? committedState.day : state.day,
     report: () => eveningReport(committedState),
     week: () => weekReport(committedState),

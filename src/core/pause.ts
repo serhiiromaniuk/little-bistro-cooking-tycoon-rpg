@@ -1,6 +1,6 @@
 // Pause controller (TR §4.1). Session data only: never part of GameState or a save.
 
-export type PauseReason = 'manual' | 'hidden' | 'blur' | 'portrait' | 'display-change' | 'unexpected-gap' | 'restored' | 'storage-error' | 'story';
+export type PauseReason = 'manual' | 'hidden' | 'blur' | 'portrait' | 'display-change' | 'unexpected-gap' | 'restored' | 'storage-error' | 'story' | 'bistro-view';
 
 export interface PauseController {
   /** Signalled reasons that have not been cleared. */
@@ -13,7 +13,7 @@ export interface PauseController {
  * Ongoing conditions. Only their matching signal clears them; a resume cannot override them.
  * `storage-error` ends only when a retried save succeeds.
  */
-const blockers: readonly PauseReason[] = ['hidden', 'blur', 'portrait', 'storage-error', 'story'];
+const blockers: readonly PauseReason[] = ['hidden', 'blur', 'portrait', 'storage-error', 'story', 'bistro-view'];
 
 export function createPauseController(): PauseController {
   return { reasons: new Set(), latched: false };
