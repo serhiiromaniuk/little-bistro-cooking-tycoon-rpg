@@ -144,6 +144,8 @@ async function marksApart(page: Page, expected: string[]) {
     boxes: window.__bistro!.roomSignals!().boxes, lev: window.__bistro!.targetRect!('hero-1')!, sink: window.__bistro!.targetRect!('sink')!,
   }));
   expect(Object.keys(boxes)).toEqual(expect.arrayContaining(expected));
+  // The tables named by the pass are whole on the screen.
+  if (boxes.pass) expect(boxes.pass.right, 'the pickup off the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
   const marks = Object.entries(boxes).filter(([key]) => /^(pan|station|heat|table|count)-|^pass$/.test(key));
   for (const [i, [a, first]] of marks.entries()) {
     for (const [b, second] of marks.slice(i + 1)) expect(apart(first, second), `${a} over ${b}`).toBe(true);

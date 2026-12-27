@@ -66,8 +66,11 @@ function terraceBox() {
   return { left, top, w: project({ x: x + w, y }, view).x - left, h: project({ x: x + w, y: y + h }, view).y - top + 8 };
 }
 
-/** Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner. */
-const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 16 - (place - 1) * 16, y: y - 47 + (place - 1) * 8 });
+/**
+ * Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner.
+ * The step keeps a plate clear of its neighbour's food, and the row clear of the dish return in front.
+ */
+const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 11 - (place - 1) * 21, y: y - 47 + (place - 1) * 8 });
 
 const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
   [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;
@@ -95,8 +98,9 @@ const tagColors = { plain: '#ffdf71', paid: '#fbf8ee', lost: '#fff9df' } as cons
  * Where the tables that want the dish are named, from the foot of the pass: the left end of the tag.
  * Over the hall, where no ticket reaches when the pass itself is clear. It has the narrow floor between
  * whoever stands at the pass and the marks of the guest at the first table, so it goes on in lines.
+ * Any farther out it leaves the kitchen view of a 667×320 screen.
  */
-const PICKUP = { x: 85, y: -65 };
+const PICKUP = { x: 72, y: -65 };
 const PICKUP_PER_LINE = 3;
 
 /**

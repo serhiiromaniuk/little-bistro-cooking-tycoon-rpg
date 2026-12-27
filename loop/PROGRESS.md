@@ -80,7 +80,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
   - [x] [worker] Seat the bought knife on the board beside the food, clear of the fitted blade.
   - [x] [worker] Make the 16 served dishes distinct in grey at the size of a tag and on a table.
-  - [ ] [worker] Show the three-place pass with distinct dishes, counted clean and dirty ware and the ready triangle in browser pictures at 667×320. The current kitchen view clips the pass at the right edge; inspect and fix its framing or overlap, then check the pictures.
+  - [x] [worker] Show the three-place pass with distinct dishes, counted clean and dirty ware and the ready triangle in browser pictures at 667×320.
   - [ ] [worker] (free) Draw and pack the skill, status and section icons with the existing icon sheet. Use them in SkillTab, the hero buttons and NightScreen and BistroScreen section controls, keeping words and state shapes. Add dish pictures to new-recipe cards and PrepPanel. Files: art/icons.py, art/game.py, Icon.tsx, these screens and their CSS. Done when: art.test.ts enumerates the IDs from skills, hero states and sections, and browser checks at 667×320 and 844×390 cover the longest rows, the busy HUD, the chooser and both section bars.
   - [ ] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials. Set up art/comic.py and WebP output in src/ui/art/ for 960×672 panels. Use these in Comic.tsx and content/comics.ts with Ukrainian lettering overlaid in the page. Keep the other strips playable. Done when: comics.test.ts checks the intro pictures and money, and the intro plays, skips and replays at 667×320 with the same buttons and text.
   - [ ] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice. Files: art/comic.py, content/comics.ts, Comic.tsx, Comic.css, comics.test.ts and comic.spec.ts. Done when: the six strips have 17 distinct pictures, all load and fit at the four RL sizes, and replay and offline first play work. Check every panel against the style target.
@@ -123,10 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T46 dish sprites and the woven table mat are packed; `python3 art/preview.py -- served` makes the 667×320 grey tag/table sheet.
-- The crowded-room case checks three pass frames, ware counts and the ready triangle, but the 667×320 kitchen screenshot clips the pass on the right; the new slice retains this visual check. Phone checks remain pending.
-- Guest tags at neighbouring seats overlap slightly, and a story bubble can hide the dirty count at 667×320; T49 should address both and the crowded ticket column.
+- The pass dishes are spread apart and the pickup tag stays on a 667×320 screen; `order-of-work.spec.ts` keeps the next-dish frame inside the pass, so the far dish cannot move farther out. Phone checks remain pending.
+- At 667×320 the «Плита 2» sign is still cut at the right edge, guest tags at neighbouring seats overlap slightly and a story bubble can hide the dirty count; T49 should fix these and the crowded ticket column.
 - Name and board signs sit right of the hall; T49 needs to clear station names and counts from heroes and work.
-- Use `python3 art/preview.py -- sheets` for the contact pages. The title set has its own materials; comics keep the six strip IDs and first-week lettering.
+- Use `python3 art/preview.py -- sheets` for the contact pages (`-- served` for the grey dish sheet). The title set has its own materials; comics keep the six strip IDs and first-week lettering.
 - The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
 - Schema 80 stays. The shelf is optional behind ?shelf=1. A missing «Продовжити» can mean an illegal seeded save; a fitting needs D09 and Day 8.

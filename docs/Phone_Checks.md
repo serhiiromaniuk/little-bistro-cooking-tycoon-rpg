@@ -187,3 +187,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 icons: on both phones see whether the pictures in stock, shop, menu and order rows can be told apart, the small ones in orders most of all. Browser checks only.
 
 - T46 dishes: compare served dishes, woven mats, ware counts and the ready mark on both phones; browser pictures only, renderer provisional.
+- T46 pass: with three dishes on the pass, tell all three apart and read the table tag beside it on the small phone. Browser checks only.
