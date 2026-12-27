@@ -1,4 +1,4 @@
-// Where the guest of each table sits and the chair stands (RL (c) «Playing»). The core only knows a cell beside the table.
+// Where the guest of each table sits and the chair stands (RL (c) «Playing»).
 import type { Cell } from '../content/layout';
 import type { Guest } from '../core/guests';
 import { wholeRoom } from '../core/room';
@@ -21,7 +21,7 @@ export interface Seat {
 export const seats: ReadonlyMap<string, Seat> = new Map(Object.entries(wholeRoom.guestCells.seats).map(([tableId, cell]) => {
   const { position, footprint } = wholeRoom.entries.find(({ id }) => id === tableId)!;
   const x = position.x + footprint.w / 2, y = position.y + footprint.h / 2;
-  const left = cell.x - x < cell.y - y;
+  const left = wholeRoom.guestCells.chairSides[tableId] === 'left';
   return [tableId, left
     ? { cell, left, chair: { x: x - SEAT, y }, stand: { x: x - 0.5, y: y + 0.5 } }
     : { cell, left, chair: { x, y: y - SEAT }, stand: { x: x + 0.5, y: y - 0.5 } }];

@@ -85,7 +85,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] New kitchen places.
   - [x] [hard] Prove touch and framing before any render.
   - [x] [hard] One person per standing cell.
-  - [ ] [worker] Chairs are furniture. Seat cells become the chair cells with an explicit side, blocked for everybody else; the guest makes the last step onto the chair and the first one off it. Done when: the test of all eight tables finds the drawn chair inside its seat cell and a free floor cell beside it, no route crosses a chair, and the seated pictures at both phone sizes have not changed.
+  - [x] [worker] Record an explicit chair side for every table and use it to draw the existing seats.
+  - [ ] [worker] Chairs are furniture. Seat cells become the chair cells, blocked for everybody else; the guest makes the last step onto the chair and the first one off it. Done when: the test of all eight tables finds the drawn chair inside its seat cell and a free floor cell beside it, no route crosses a chair, and the seated pictures at both phone sizes have not changed.
   - [ ] [worker] The till. Three places (9,6), (9,7), (8,7) in order, one payer at the front, others wait on their chairs with the coin; a place is reserved before standing up. The first payer leaves by (9,5) with all three places taken. Late payment, patience, closing and the electronic queue keep their rules. Done when: unit tests cover five payers at once, closing with a full till and a reload in between, and a browser test sees three separate figures and the till model free.
   - [ ] [worker] The door. The line fills strictly in order, a blocked guest waits outside, nobody stops in (10,3), Mira greets from (9,3), leaving guests do not walk through her. Couples keep one place and do not cover their neighbour. Done when: arrivals of six guests in six ticks, with two leaving, pass the standing test in all four rooms.
   - [ ] [worker] Passing side by side. The scene moves two people who cross a quarter of a cell apart, eased in and out, feet on the floor, mirrored hands kept. Only drawing, from positions the core already has. Done when: a browser test of two people on one line in both directions finds their body boxes apart, and a strip at game size was looked at with a couple.
@@ -147,12 +148,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- One person per cell is in (schema 82): Built_Contracts «T54 standing», `core/movement.ts` `setOut`, `core/crowd.ts`, test `standing.test.ts`. One busy overview was looked at in the browser; people passing still overlap until the passing slice.
-- Next: chairs. The till slice finds its three places (`desk`, `deskNext`) reserved before standing up; left are paying only at the front, moving up, the coin on the chair (the guest is still `eating`) and the way out by (9,5). The door slice finds the line unchanged.
-- The sign-free `?touch=1` harness passes both sizes in all four rooms. See Playtest2 §5 for the overview and T59.
-- Drainer, tea, shelf and rack signs and the two ware counts go in T55/T59; dishwasher is drawn at 0.75 under the drainer (T60).
-- Chromium suite on the parent commit already fails: `day.spec` late-game days, `portraits.spec` bottom row, `recipes.spec` pictures (both expect old page sheets), `terrace.spec` build; seeded terrace flakes. Planner: add a fix slice.
-- For T58: `simulation-team` (`npm run test:sim`), seeds 7 and 31 every 5 ticks, fails before and after this slice: Sofiia earns up to 2% less than her wage.
+- Chair sides are explicit in layout and projects; the scene uses them with unchanged positions. Next: move seat cells, block chairs in routes, handle guest endpoints and snapshot validation, and raise the schema.
+- Standing and till reservations are in schema 82; see Built_Contracts «T54 standing» and `standing.test.ts`.
+- The sign-free `?touch=1` harness passes both sizes in all four rooms; phone checks and renderer choice remain provisional.
+- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes. Planner: add a fix slice.
+- T58: `simulation-team` seeds 7 and 31 fail on Sofiia's wages before these slices.
 - With 8 workers `looks`, `camera` FPS cap and `motion` can flake; they pass with 2. Many-day unit tests time out at 12 or more workers.
-- `art/budget.py` 95.16/96 MB; the station sheet is now trimmed. T60 starts with the budget.
-- Planners slice T55 onward from Playtest2 §7. Phone checks and the renderer choice remain provisional.
+- `art/budget.py` 95.16/96 MB; T60 starts with the budget. Planners slice T55 onward from Playtest2 §7.

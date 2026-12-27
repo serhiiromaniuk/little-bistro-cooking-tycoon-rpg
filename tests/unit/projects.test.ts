@@ -108,7 +108,7 @@ describe('project validator', () => {
   });
 
   it('rejects an unbuilt corner in either project order', () => {
-    const side: Project = { ...hall, id: 'side', adds: { floor: { zone: 'dining', x: 12, y: 0, w: 3, h: 8 }, entries: [], seats: {} } };
+    const side: Project = { ...hall, id: 'side', adds: { floor: { zone: 'dining', x: 12, y: 0, w: 3, h: 8 }, entries: [], seats: {}, chairSides: {} } };
     expect(validateProjects([side])).toEqual([]);
     expect(validateProjects([hall, side])).toContain('larger-hall+side: dining: floor 12,8 is missing');
     expect(validateProjects([side, hall])).toContain('side+larger-hall: dining: floor 12,8 is missing');

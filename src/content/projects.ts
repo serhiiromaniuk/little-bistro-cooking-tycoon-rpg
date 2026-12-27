@@ -1,6 +1,6 @@
 // Building projects (GDD §3, §10; TR §3.3 «T27 rooms»). Money and times are TUNE.
 // Node runs this file directly for validate:content.
-import { startLayout, type Cell, type Layout, type LayoutEntry, type Size, type ZoneId } from './layout.ts';
+import { startLayout, type Cell, type ChairSide, type Layout, type LayoutEntry, type Size, type ZoneId } from './layout.ts';
 
 export interface Project {
   id: string;
@@ -27,6 +27,7 @@ export interface Project {
     entries: readonly LayoutEntry[];
     /** Where the guest of each new table sits. */
     seats: Readonly<Record<string, Cell>>;
+    chairSides: Readonly<Record<string, ChairSide>>;
   };
 }
 
@@ -42,6 +43,7 @@ export const projects: readonly Project[] = [
       floor: { zone: 'dining', x: 6, y: 8, w: 6, h: 3 },
       entries: [table(3, 7, 8, 6), table(4, 10, 8, 11), table(5, 7, 10, 6), table(6, 10, 10, 11)],
       seats: { 'table-3': { x: 8, y: 8 }, 'table-4': { x: 9, y: 8 }, 'table-5': { x: 8, y: 10 }, 'table-6': { x: 9, y: 10 } },
+      chairSides: { 'table-3': 'right', 'table-4': 'left', 'table-5': 'right', 'table-6': 'left' },
     },
   },
   {
@@ -52,6 +54,7 @@ export const projects: readonly Project[] = [
       floor: { zone: 'terrace', x: 12, y: 3, w: 3, h: 5 },
       entries: [table(7, 13, 5, 14, 'Тераса 1'), table(8, 13, 7, 14, 'Тераса 2')],
       seats: { 'table-7': { x: 12, y: 5 }, 'table-8': { x: 12, y: 7 } },
+      chairSides: { 'table-7': 'left', 'table-8': 'left' },
     },
   },
 ];
@@ -73,6 +76,7 @@ export function layoutWith(finished: readonly Project[]): Layout {
     layout.size = { w: Math.max(layout.size.w, floor.x + floor.w), h: Math.max(layout.size.h, floor.y + floor.h) };
     layout.entries.push(...structuredClone(adds.entries));
     Object.assign(layout.guestCells.seats, structuredClone(adds.seats));
+    Object.assign(layout.guestCells.chairSides, structuredClone(adds.chairSides));
   }
   return layout;
 }
