@@ -1,4 +1,4 @@
-import { roomOf } from '../core/room';
+import { findEntry, roomOf } from '../core/room';
 import { AUTO_STOP_LIST, hasBoard, stopListOf } from '../core/board';
 import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
@@ -365,6 +365,17 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с`
       // A broken thing is refused with what still works.
       : reason === 'broken' ? faultText(activeBreakdown(state)!) : refusals[reason];
+  /**
+   * What a station is for, said to a tap that finds nothing to do there (Playtest1 (a) 7), or
+   * undefined. A walk to the board, the fridge or the returns never has anything to do.
+   */
+  const idleWords = (command: Command, refused: string | null, emptyPass: boolean): string | undefined => {
+    if (command.type !== 'WALK' && command.type !== 'ASSIGN_TASK') return undefined;
+    const { targetId } = command;
+    const nothing = refused ? refused === 'nothing-to-cook' || refused === 'nothing-to-wash'
+      : command.type === 'WALK' && (targetId === BOARD_ID || targetId === 'fridge' || targetId === 'dish-return' || emptyPass);
+    return nothing && targetId ? findEntry(targetId)?.idle : undefined;
+  };
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
   const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
     const targetId = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
@@ -574,6 +585,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
     marks = null;
     const oldPhase = state.phase;
+    // Judged before the tap: a hero already at the pass takes from it at once.
+    const emptyPass = command.type === 'WALK' && command.targetId === PASS_ID && !state.characters.find(({ id }) => id === command.characterId)?.carrying
+      && (heroRoles[command.characterId as HeroId]?.zone !== 'dining' || !state.pass.length);
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
@@ -582,7 +596,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (foreign) rejection = null;
     else if (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
-    if (result.accepted && command.type === 'WALK' && command.targetId === BOARD_ID) setMessage('Нічого нарізати');
+    const idle = idleWords(command, result.accepted ? null : result.reason, emptyPass);
+    if (idle) setMessage(idle);
     let notify = false;
     if (result.changed) {
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();

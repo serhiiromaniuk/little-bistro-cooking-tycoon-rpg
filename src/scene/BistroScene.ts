@@ -43,6 +43,21 @@ const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { 
 
 /** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
 const SIGN_DEPTH = 0.9;
+/**
+ * Where the middle of a station's sign is, from the station's foot: on free wall or floor, so signs of
+ * a readable size do not lie on each other in the zone views. The back row stands too close for that,
+ * so its signs are fanned out over the wall, each tied to its station by a line.
+ */
+const signSpots: Record<string, { x: number; y: number; line?: true }> = {
+  fridge: { x: 108, y: -123, line: true }, 'cutting-board': { x: 111, y: -94, line: true }, stove: { x: 114, y: -65, line: true }, stove2: { x: 87, y: -34, line: true },
+  sink: { x: 9, y: -71 }, counter: { x: -60, y: -68 }, pass: { x: -74, y: -55 }, 'dish-return': { x: -58, y: 22 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
+};
+/** Tables, the desk and whatever has no spot of its own: on the floor in front. */
+const SIGN_BELOW = { x: 0, y: 12 } as const;
+/** Sign texts are made at this size and scaled to the camera. */
+const SIGN_FONT = 20;
+/** The smallest a sign's name may be, in world units and in CSS px on the screen. */
+const SIGN_SIZE = 10;
 /** The board hangs past the room's edge beside the entrance, under the bistro's name, clear of the line. */
 const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 30 });
 
@@ -59,6 +74,9 @@ export class BistroScene extends Phaser.Scene {
   /** The order of work: a number and a dish over a station, a pan or a table, and by the pass. */
   private markBoxes!: Phaser.GameObjects.Graphics;
   private tags = new Map<string, { image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text }>();
+  /** A plate for each station with its name and, in the zone views, what is done there. */
+  private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
+  private signLines!: Phaser.GameObjects.Graphics;
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
   /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
@@ -112,6 +130,7 @@ export class BistroScene extends Phaser.Scene {
     this.props.clear();
     this.tags.clear();
     this.heatTimes.clear();
+    this.signs.clear();
     this.wareCounts = [];
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
@@ -131,7 +150,9 @@ export class BistroScene extends Phaser.Scene {
       const image = this.add.image(p.x, p.y, atlasKey, entry.id).setOrigin(0.5, 1);
       this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
     }
+    this.addSigns();
     this.syncRoom();
+    this.syncSigns();
     // Decorative NPCs only load the harness's stress scene and timed runs.
     const stress = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
     const count = stress ? 22 : __HARNESS__ && runMinutes(location.search) !== null ? 12 : 2;
@@ -322,6 +343,37 @@ export class BistroScene extends Phaser.Scene {
     }
     this.cameraMotion.step(delta);
     this.applyCamera();
+  }
+  private addSigns() {
+    this.signLines = this.add.graphics().setDepth(SIGN_DEPTH - 0.01);
+    for (const { id, name, does } of wholeRoom.entries) {
+      const text = (value: string, size: number, color: string) => this.add.text(0, 0, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: '#29343a', align: 'center', padding: { x: 5, y: 1 } });
+      // A long name takes a line for each word.
+      const title = text(name.length > 12 ? name.replace(' ', '\n') : name, SIGN_FONT, '#fbf8ee');
+      const second = does ? text(does, SIGN_FONT * 0.9, '#ffdf71') : undefined;
+      const width = Math.max(title.width, second?.width ?? 0);
+      for (const line of [title, second]) line?.setFixedSize(width, line.height);
+      const plate = this.add.container(0, 0, second ? [title, second] : [title]).setDepth(SIGN_DEPTH);
+      this.signs.set(id, { plate, name: title, does: second });
+    }
+  }
+  /** Keeps the signs readable at the camera's zoom. The overview has no room for their second lines. */
+  private syncSigns() {
+    // CSS px on the screen for one unit of the world.
+    const onScreen = this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
+    const scale = Math.max(SIGN_SIZE, SIGN_SIZE / onScreen) / SIGN_FONT;
+    this.signLines.clear().lineStyle(1.5 / onScreen, 0x29343a, 0.8);
+    for (const [id, { plate, name, does }] of this.signs) {
+      const station = this.station(id), spot = signSpots[id] ?? SIGN_BELOW;
+      plate.setVisible(station.visible);
+      if (!station.visible) continue;
+      const x = station.x + spot.x, y = station.y + spot.y;
+      const full = !!does && this.framing !== 'overview';
+      does?.setVisible(full).setOrigin(0.5, 0);
+      name.setOrigin(0.5, full ? 1 : 0.5);
+      plate.setPosition(x, y).setScale(scale);
+      if (spot.line) this.signLines.lineBetween(station.x, station.y - 45, x, y);
+    }
   }
   /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
   private syncGuests() {
@@ -630,6 +682,7 @@ export class BistroScene extends Phaser.Scene {
     this.syncRoom();
     this.syncStyle();
     this.updateCamera(delta);
+    this.syncSigns();
     const board = this.session.board();
     const entrance = this.targets.find(target => target.id === 'entrance')!;
     const { x: bx, y: by } = boardCorner(entrance.image);

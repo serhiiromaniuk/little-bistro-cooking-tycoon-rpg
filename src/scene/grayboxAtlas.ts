@@ -6,8 +6,6 @@ import { drawCharacters } from './characterArt';
 
 export const view = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
 export const atlasKey = 'graybox';
-/** The widest line of a station sign; wider would hide under the neighbouring station. */
-const SIGN_TEXT = 58;
 const ENTRIES_ACROSS = 11;
 
 type Shades = readonly [string, string];
@@ -166,17 +164,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
         ellipse(48, 33, 13, 5, '#f2eee0'); ellipse(48, 30, 11, 4, '#f8f5e8');
       }
     }
-    // The name stands on a plate of its own; a long one takes a line for each word.
-    ctx.font = '10px sans-serif';
-    const lines = ctx.measureText(entry.name).width > SIGN_TEXT ? entry.name.split(' ') : [entry.name];
-    const width = Math.min(SIGN_TEXT, Math.max(...lines.map(line => ctx.measureText(line).width))) + 6;
-    const height = lines.length * 11 + 3, top = y + 29 - height;
-    ctx.fillStyle = '#29343a';
-    ctx.fillRect(x + 48 - width / 2, top, width, height);
-    ctx.fillStyle = '#fbf8ee';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 7.5 + n * 11, SIGN_TEXT));
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   drawCharacters(texture);

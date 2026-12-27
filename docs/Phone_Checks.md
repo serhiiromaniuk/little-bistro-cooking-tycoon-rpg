@@ -150,3 +150,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T41 order of work: on both phones check that the number tags over the stations and pans, the seconds in the stove sign, the pass label and a long step on Lev’s portrait are readable; only 844×390 and 667×320 browser screenshots were inspected.
 
 - T41 station names: real-phone readability remains untested; renderer choice stays provisional.
+
+- T41 kitchen signs: check on both phones that the second lines, the fanned-out back-row signs with their lines, and the words on an idle tap are readable; only 667×320 and 844×390 browser screenshots were inspected.

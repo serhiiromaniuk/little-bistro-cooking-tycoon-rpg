@@ -230,7 +230,7 @@ test('the cutting board only walks there and says there is nothing to cut', () =
   const session = createSession(() => {});
   session.frame(0);
   session.walkTo('cutting-board');
-  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
   expect(session.heroes()[0]).toMatchObject({ task: null, walk: { targetId: 'cutting-board' } });
   let now = 0;
   for (let i = 0; i < 50; i++) session.frame(now += 100);
@@ -238,7 +238,7 @@ test('the cutting board only walks there and says there is nothing to cut', () =
   expect(session.message()).toBeNull();
   // A hero who already stands there is told the same.
   session.walkTo('cutting-board');
-  expect(session.message()).toBe('Нічого нарізати');
+  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
   expect(session.manualProgress()).toBeNull();
 });
 
@@ -322,7 +322,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(session.message()).toBe('Яєчня готова · 100');
   expect(session.stoveStage()).toBeNull();
   expect(saves.at(-1)!.stations.stove).toBeNull();
-  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
+  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Продукти беруться звідси самі', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
 });
 
 test('F04 warns 20 ticks before the eggs are ready, and a reload keeps the warning without repeating the message', () => {
@@ -674,10 +674,54 @@ test('the counter opens its own panel, and messages and the portrait use the nam
 });
 
 
-test('the sink reports when there is nothing to wash', () => {
-  const session = createSession(() => {});
-  session.walkTo('sink');
-  expect(session.rejection()).toBe('Немає посуду для миття');
+test('a tap on a station with nothing to do says what the place is for', () => {
+  const state = createGameState(0);
+  const session = createSession(() => {}, { state });
+  session.frame(0);
+  const tap = (targetId: string) => {
+    session.walkTo(targetId);
+    return [session.message(), session.rejection()];
+  };
+  expect(tap('counter')).toEqual(['Тут збирають страву й викладають на тарілку', null]);
+  expect(tap('stove')).toEqual(['Тут готують гаряче', null]);
+  expect(tap('sink')).toEqual(['Тут миють брудний посуд', null]);
+  expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
+  expect(tap('fridge')).toEqual(['Продукти беруться звідси самі', null]);
+  expect(tap('pass')).toEqual(['Сюди Лев ставить готове, звідси забирає Міра', null]);
+  expect(session.heroes()[0]!.walk?.targetId).toBe('pass');
+  let now = 0;
+  while (session.walking() !== '') session.frame(now += 100);
+  session.selectHero('hero-2');
+  expect(tap('dish-return')).toEqual(['Гості лишають тут посуд', null]);
+  // Another hero's station still offers the switch and explains nothing.
+  session.selectHero('hero-1');
+  for (let i = 0; i < 40; i++) session.frame(now += 100);
+  expect(tap('dish-return')).toEqual([null, null]);
+  expect(session.switchPrompt()).toBe('hero-2');
+});
+
+test('the pass explains nothing to a hero who has something to take or to put there', () => {
+  const state = createGameState(1);
+  state.pass = [plated()];
+  state.activeCharacterId = 'hero-2';
+  const session = createSession(() => {}, { state });
+  session.walkTo('pass');
+  expect(session.message()).toBeNull();
+
+  const other = createGameState(1);
+  other.characters[0]!.carrying = plated();
+  const lev = createSession(() => {}, { state: other });
+  lev.walkTo('pass');
+  expect(lev.message()).toBeNull();
+});
+
+test('the board still offers the prep choice before it explains itself', () => {
+  const state = createGameState(1);
+  state.menu = [...state.menu, 'salad'];
+  const session = createSession(() => {}, { state });
+  session.walkTo('cutting-board');
+  expect(session.prepSnapshot()).not.toBe('null');
+  expect(session.message()).toBeNull();
 });
 
 test('a table tap clears a dirty table, and plating says when no ware is clean', () => {
