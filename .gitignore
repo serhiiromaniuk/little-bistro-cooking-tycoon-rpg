@@ -6,3 +6,4 @@ playwright-report/
 blob-report/
 loop/logs/
 art/out/
+__pycache__/

@@ -165,9 +165,10 @@ def stage(width, height, foot_y):
 # id: model, frame width, height, and where the middle of its floor lies in the frame
 SPRITES = {'table-1': (table, 96, 76, 60), 'stove': (stove, 96, 76, 60), 'lev': (lev, 48, 54, 50)}
 
-for name, (model, width, height, foot_y) in SPRITES.items():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    stage(width, height, foot_y)
-    model()
-    bpy.context.scene.render.filepath = os.path.join(OUT, f'{name}@4x.png')
-    bpy.ops.render.render(write_still=True)
+if __name__ == '__main__':
+    for name, (model, width, height, foot_y) in SPRITES.items():
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        stage(width, height, foot_y)
+        model()
+        bpy.context.scene.render.filepath = os.path.join(OUT, f'{name}@4x.png')
+        bpy.ops.render.render(write_still=True)
