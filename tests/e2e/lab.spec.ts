@@ -44,7 +44,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   const night = createGameState(1);
   night.phase = 'night';
   // Every comic is read but the one that naming a dish brings.
-  night.story = { learned: strips.map(({ id }) => id).filter(id => id !== 'first-dish'), hints: false };
+  night.story = { learned: strips.map(({ id }) => id).filter(id => id !== 'first-dish'), opened: [], hints: false };
   night.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
   night.mastery = { toast: 8 };
   night.batches = [

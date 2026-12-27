@@ -20,7 +20,7 @@ export function fullNight(): GameState {
   const state = createGameState(1);
   Object.assign(state, { day: 40, phase: 'night', tick: 1000, phaseStartTick: 1000, cashMinor: 1_000_000,
     skills: skills.filter(({ id, comingSoon }) => !comingSoon && id !== 'J04' && id !== 'J05').map(({ id }) => id),
-    story: { learned: everyNote, hints: false } });
+    story: { learned: everyNote, opened: [], hints: false } });
   state.works = { projectId: 'larger-hall', daysLeft: 0 }; openRooms(state);
   state.works = { projectId: 'terrace', daysLeft: 0 }; openRooms(state);
   state.wroteOff = true; state.breaks = 3;

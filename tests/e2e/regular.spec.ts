@@ -77,7 +77,7 @@ test('a regular is remembered from one day to the next and through a reload', as
   const state = createGameState(4);
   // Only tea and water from the opening stock still keep on Day 8. A substitution would lower his review.
   Object.assign(state, { day: 7, phase: 'night', skills: ['D01'], menu: ['tea'] });
-  state.story = { learned: [...strips, ...scenes, ...lessons].map(({ id }) => id), hints: false };
+  state.story = { learned: [...strips, ...scenes, ...lessons].map(({ id }) => id), opened: [], hints: false };
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await reloadAndContinue(page);

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { heroRoles } from '../content/heroes';
 import { BREAKS_NEEDED, competingKeystone, findSkill, payersOf, skills, type Skill } from '../content/skills';
 import { items } from '../content/items';
+import { levelCost } from '../core/growth';
 import { findWorker } from '../content/staff';
 import { money } from '../content/money';
 import type { Session } from '../app/session';
@@ -182,6 +183,22 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
   </aside>;
 }
 
+/** Who the heroes are by now, above the map: each one's level, experience, points and learned skills. */
+export function Heroes({ data }: { data: Pick<NightData, 'growth' | 'sp' | 'skills'> }) {
+  return <div className="heroes">{(Object.keys(starts) as HeroId[]).map(id => {
+    const { level, xp } = data.growth[id];
+    // A joint skill was paid by both, so both have it.
+    const learned = data.skills.map(skill => findSkill(skill)!).filter(skill => payersOf(skill).includes(id));
+    return <section key={id} aria-label={heroRoles[id].name}>
+      <p><strong>{heroRoles[id].name} · рівень {level}</strong><br />досвід {xp} з {levelCost(level)} · очок: {data.sp[id]}</p>
+      {learned.length ? <details>
+        <summary>Вивчено: {learned.map(skill => skill.name).join(', ')}</summary>
+        <ul>{learned.map(skill => <li key={skill.id}><strong>{skill.name}.</strong> {skill.text}</li>)}</ul>
+      </details> : <p>Навичок ще немає.</p>}
+    </section>;
+  })}</div>;
+}
+
 /** `open` is the node whose details show at the start. */
 export function SkillTab({ data, cash, session, hinted, open = null }: { data: NightData; cash: number; session: Session; hinted: string | null; open?: string | null }) {
   const [zoom, setZoom] = useState(1);
@@ -208,6 +225,8 @@ export function SkillTab({ data, cash, session, hinted, open = null }: { data: N
   /** Puts the node in the middle of the view, as far as the edges of the board allow. */
   const show = (id: string, way: string[]) => {
     const view = map.current!, { x, y } = at(findSkill(id)!.position);
+    // The map stands below the heroes: all of it comes on screen first.
+    view.scrollIntoView({ block: 'nearest' });
     view.scrollTo(x - view.clientWidth / 2, y - view.clientHeight / 2);
     setSelected(id);
     setTrail(way);

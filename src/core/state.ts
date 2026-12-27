@@ -205,6 +205,8 @@ export interface GameState {
   pass: Food[];
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
+  /** Whether the till ever held the price of the cheapest building project; it stays true. */
+  reachedBuildMoney: boolean;
   ledger: Ledger;
   /** The night loan, paid off or not; null before the first one. */
   loan: Loan | null;
@@ -290,6 +292,7 @@ export function createGameState(seed: number, devShift: DevShift | null = null):
     orders: [],
     pass: [],
     cashMinor: START_CASH_MINOR,
+    reachedBuildMoney: false,
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },
     loan: null,
     tally: emptyTally(),

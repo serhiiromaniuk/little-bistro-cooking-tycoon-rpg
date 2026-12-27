@@ -73,12 +73,12 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   // Of the opening stock only tea and water still keep by then.
   Object.assign(state, { day: 8, phase: 'night', wroteOff: true, menu: ['tea'], skills: ['F01', 'F03', 'F04', 'F05', 'F14', 'F07', 'F09', 'F10', 'D01', 'D02', 'D06', 'D08', 'D09', 'D10'] });
   for (const id of ['hero-1', 'hero-2'] as const) state.growth[id] = { level: 20, xp: 0, sp: 5, today: 0 };
-  state.story = { learned: [...strips, ...scenes, ...lessons, ...explanations].map(({ id }) => id), hints: false };
+  state.story = { learned: [...strips, ...scenes, ...lessons, ...explanations].map(({ id }) => id), opened: [], hints: false };
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await reloadAndContinue(page);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   const details = page.locator('.skill-details');
   await expect(details).toContainText('Оксана й Тарас');
@@ -166,7 +166,7 @@ test('a place for regulars brings its guests, then gives way to the future kitch
     await expect(card).toContainText('День 9: Чай');
   }
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Місце для своїх,/ }).tap();
   await details.getByRole('button', { name: 'Віддати', exact: true }).tap();
   await details.getByRole('button', { name: 'Так, віддати' }).tap();
@@ -175,7 +175,7 @@ test('a place for regulars brings its guests, then gives way to the future kitch
   await expect(page.getByText('Утримання 100 ₴ за день.')).toBeVisible();
   for (const { name } of familiar) await expect(radar).not.toContainText(name);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await page.getByRole('button', { name: /^Кухня майбутнього,/ }).tap();
   await expect(details).toContainText('60 с від замовлення');
   const sp = (await saved(page)).growth;

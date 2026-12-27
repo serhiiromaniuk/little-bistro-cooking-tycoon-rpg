@@ -72,7 +72,7 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   while (weatherOf(seed, rainy).id !== 'rain') rainy++;
   const learned = [...lessons.map(({ id }) => id), ...explanations.map(({ id }) => id), 'intro', 'first-evening', 'first-week'] as const;
   const night = createGameState(seed);
-  Object.assign(night, { day: 8, phase: 'night', cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], hints: false } });
+  Object.assign(night, { day: 8, phase: 'night', cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);

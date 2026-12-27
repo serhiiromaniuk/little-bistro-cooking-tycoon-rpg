@@ -24,7 +24,7 @@ test('buys J02 from both heroes on the full map at 667×320, uses it and gives i
   };
   // A browser without fullscreen says so once, over the corner of the panel.
   await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
-  await button('Навички').tap();
+  await button('Герої').tap();
   await expect(page.locator('.skill-node')).toHaveCount(skills.length);
   const node = button(/^Сімейна справа,/);
   await node.tap();
@@ -43,7 +43,7 @@ test('buys J02 from both heroes on the full map at 667×320, uses it and gives i
   await expect.poll(async () => (await saved()).familyDish).toBe('toast');
 
   // A chosen dish holds the node until it is taken back.
-  await button('Навички').tap();
+  await button('Герої').tap();
   await node.tap();
   await expect(details).toContainText('Спершу прибери сімейну страву в «Персоналі».');
   await expect(button('Віддати')).toBeDisabled();
@@ -51,7 +51,7 @@ test('buys J02 from both heroes on the full map at 667×320, uses it and gives i
   await dish.selectOption('');
   await expect.poll(async () => (await saved()).familyDish).toBeNull();
 
-  await button('Навички').tap();
+  await button('Герої').tap();
   await node.tap();
   await button('Віддати').tap();
   await expect(details.getByRole('alert')).toHaveText('Віддати за 200 ₴? Повернеться 1 очко Лева і 1 очко Міри.');

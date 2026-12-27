@@ -58,7 +58,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await page.goto('/?renderer=canvas');
   const morning = createGameState(0);
   // The tomatoes are on their last day, and there are only enough for the three portions.
-  Object.assign(morning, { day: 4, menu: ['tea', 'salad'], items: ['containers'], skills: ['F07'], wroteOff: true, story: { learned: [], hints: false },
+  Object.assign(morning, { day: 4, menu: ['tea', 'salad'], items: ['containers'], skills: ['F07'], wroteOff: true, story: { learned: [], opened: [], hints: false },
     batches: ([['tomato', 3, 4], ['cucumber', 6, 5], ['oil', 6, null]] as const).map(([ingredientId, count, expiresDay]) => ({ id: ingredientId, ingredientId, count, unitCostMinor: ingredients.find(({ id }) => id === ingredientId)!.unitCostMinor, expiresDay })) });
   await seedSave(page, morning);
   await page.reload();

@@ -33,7 +33,7 @@ async function until(page: Page, name: string) {
 
 function night(day: number): GameState {
   const state = createGameState(1);
-  Object.assign(state, { day, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false } });
   return state;
 }
 
@@ -41,7 +41,7 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await open(page, night(2));
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await expect(node(page, 'F07')).toBeVisible();
   await expect(node(page, 'F08')).toHaveCount(0);
   await expect(node(page, 'D09')).toHaveCount(0);
@@ -57,7 +57,7 @@ test('F08 and D09 appear after their events, and F08 keeps a portion a day longe
     batches: (['tomato', 'cucumber', 'oil'] as const).map(ingredientId => ({ id: ingredientId, ingredientId, count: 6, unitCostMinor: 500, expiresDay: ingredientId === 'oil' ? null : 12 })) });
   state.growth['hero-1'] = { level: 2, xp: 0, sp: 1, today: 0 };
   await open(page, state);
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await expect(node(page, 'F08')).toBeVisible();
   await expect(node(page, 'D10')).toBeVisible();
   await expect(node(page, 'J03')).toBeVisible();

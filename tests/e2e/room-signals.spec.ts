@@ -15,7 +15,7 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = awaitEggs(createGameState(1));
   Object.assign(state.orders[0]!, { dishId: 'tea', priceMinor: 3000 });
-  Object.assign(state, { phase: 'service', phaseStartTick: state.tick, story: { learned: [], hints: false } });
+  Object.assign(state, { phase: 'service', phaseStartTick: state.tick, story: { learned: [], opened: [], hints: false } });
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();

@@ -28,7 +28,7 @@ test('an eight-hour shift is chosen at night, spends Lev’s budget and ends at 
   await seedSave(page, state);
   await reloadAndContinue(page);
 
-  await button(page, 'Навички').tap();
+  await button(page, 'Герої').tap();
   await expect(page.getByRole('button', { name: /Скрипить, але тримається, вивчено/ })).toBeAttached();
   await expect(page.getByRole('button', { name: /Здоровий темп/ })).toBeAttached();
   await page.getByRole('button', { name: /Здоровий темп/ }).scrollIntoViewIfNeeded();

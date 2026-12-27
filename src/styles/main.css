@@ -251,9 +251,11 @@ p.prep-count { justify-content: center; }
 /* The tabs sit below «Назад», so they may use the room kept free for it. */
 .night-tabs { display: flex; gap: .15rem; flex-wrap: wrap; margin: .4rem -5rem 0 0; }
 /* Ten tabs keep to one row down to 667x320. */
-.strategy-content .night-tabs button { padding-inline: .15rem; font-size: .85rem; }
+.strategy-content .night-tabs button { padding: .2rem .15rem; font-size: .85rem; }
 @media (max-width: 760px) { .strategy-content .night-tabs button { font-size: .75rem; } }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
+/* The mark is a second line inside its tab: the row grows no wider and the mark covers nothing. */
+.tab-new { display: block; color: #ffdf71; font-size: .65rem; font-weight: 700; line-height: 1.1; }
 .night-panel { margin-top: .5rem; }
 .report-bistro { margin: 0; font: italic 1rem Georgia, serif; color: #efc997; }
 .decor-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -292,6 +294,7 @@ p.prep-count { justify-content: center; }
 .staff-warning { padding: .25rem .6rem; border: 2px solid #ffdf71; border-radius: .5rem; }
 .staff-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .night-content .staff-card button { min-width: 0; margin: 0 0 .6rem; }
+.night-content .staff-shift { margin: 0; }
 .stock-dates { display: block; opacity: .8; }
 .stock-dates strong { color: #ffdf71; }
 .stock-warning { margin: .25rem 0; padding: .25rem .6rem; border: 2px solid #ffdf71; border-radius: .5rem; }

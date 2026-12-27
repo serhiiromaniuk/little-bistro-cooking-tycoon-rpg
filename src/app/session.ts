@@ -18,7 +18,7 @@ import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, ser
 import { swipePx } from '../content/skills';
 import { cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
-import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
+import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
 import { activeBreakdown, patchActive, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
@@ -734,6 +734,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     closeEarly: () => send({ type: 'CLOSE_EARLY' }),
     hint,
     hintsOn,
+    /** A section of the night is on screen for the first time: its «Нове» goes. */
+    openSection(section: NightTab) {
+      if (left || phasePending || nightPending || !dispatch(state, pause, { type: 'OPEN_SECTION', section }).changed) return;
+      checkpoints?.save();
+      for (const listener of listeners) listener();
+    },
     /** The scene of the story on screen, or null. */
     scene,
     comic: () => comic,
@@ -911,6 +917,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
       sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
       spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
+      growth: committedState.growth, reachedBuildMoney: committedState.reachedBuildMoney, opened: state.story.opened,
       staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep, familyDish: committedState.familyDish, lab: committedState.lab, patchTicks: committedState.patchTicks,
     }),
     strategy,

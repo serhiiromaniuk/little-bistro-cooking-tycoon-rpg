@@ -51,10 +51,11 @@ function FamilyDish({ data, session }: { data: NightData; session: Session }) {
 }
 
 /** The night's staff: who can be hired or is, his wage, and whether he is on the next shift. */
-export function StaffTab({ data, cash, session, showSkill }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void }) {
+export function StaffTab({ data, cash, session, showSkill, showShift }: { data: NightData; cash: number; session: Session; showSkill: (skillId: string) => void; showShift: () => void }) {
   const dishOf = useDishOf();
   return <div className="night-panel"><h3>Персонал</h3>
     <Upkeep data={data} />
+    <button type="button" className="staff-shift" onClick={showShift}>Довжина зміни — у «Зміні»</button>
     {data.skills.includes(FAMILY_SKILL) && <FamilyDish data={data} session={session} />}
     {staff.map(worker => {
       const hired = data.staff.find(({ id }) => id === worker.id);

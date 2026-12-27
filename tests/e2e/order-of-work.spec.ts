@@ -31,7 +31,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   service.orders.push({ ...service.orders[1]!, id: 'g7-3', guestId: 'g7-3' });
   Object.assign(service.orders[0]!, { dishId: 'tea', priceMinor: 3000 });
   for (const guest of service.guests) guest.patience = 3600;
-  Object.assign(service, { phase: 'service', phaseStartTick: service.tick, story: { learned: [], hints: false } });
+  Object.assign(service, { phase: 'service', phaseStartTick: service.tick, story: { learned: [], opened: [], hints: false } });
 
   await page.goto('/?renderer=canvas');
   await seedSave(page, service);

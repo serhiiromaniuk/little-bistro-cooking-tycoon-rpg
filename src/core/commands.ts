@@ -12,7 +12,7 @@ import { isTimedPhase, openBistro } from './clock.ts';
 import { closeEarly, countEvents, goToNight, setSeating, startNextDay, takeLoan, takeSupplies, type DayEvent, type ShiftEvent, type ShiftRejection, type LoanEvent, type LoanRejection, type SuppliesEvent, type SuppliesRejection } from './day.ts';
 import type { BooksEvent } from './ledger.ts';
 import type { GrowthEvent } from './growth.ts';
-import { closeComic, learn, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
+import { closeComic, learn, openSection, seeScene, setHints, skipHint, type StoryEvent } from './story.ts';
 import { type BasketLine } from './stock.ts';
 import { buyStock, type PurchaseEvent, type PurchaseRejection } from './suppliers.ts';
 import type { SupplierId } from '../content/suppliers.ts';
@@ -104,6 +104,8 @@ export type Command =
   | { type: 'SET_HINTS'; on: boolean }
   /** A scene of the story is on screen. */
   | { type: 'SEE_SCENE'; sceneId: string }
+  /** A section of the night was opened, which ends its «Нове». */
+  | { type: 'OPEN_SECTION'; section: string }
   | { type: 'CLOSE_COMIC' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' };
@@ -134,7 +136,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | StaffRejection | LessonRejection | RespecRejection;
+  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | 'closed-section' | StaffRejection | LessonRejection | RespecRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -420,6 +422,10 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     // Also while paused: a loaded game waits on the pause screen with its scene already under it.
     case 'SEE_SCENE': {
       const events = seeScene(state, command.sceneId);
+      return typeof events === 'string' ? rejected(events) : accepted(events);
+    }
+    case 'OPEN_SECTION': {
+      const events = openSection(state, command.section);
       return typeof events === 'string' ? rejected(events) : accepted(events);
     }
     case 'CLOSE_COMIC': return accepted(closeComic(state));

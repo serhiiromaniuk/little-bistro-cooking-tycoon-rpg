@@ -17,7 +17,7 @@ Checked against commit `b0787f6` (same game code as `dd3a42e`). *Measured* means
 
 **Today.** The night always shows nine tabs; only «Лабораторія» waits for its skill (`src/ui/NightScreen.tsx:73`). «Книга» without D01 holds one line naming the skill (`src/ui/BookTab.tsx:10`). The GDD is silent, so this is a missing rule.
 
-**Decision.** Hide a section until the player can use it, then mark it «Нове» until it is first opened. The skill tree and the shop still show what lies ahead.
+**Decision.** Hide a section until the player can use it. One that was not there on the first night is then marked «Нове» until it is first opened, only once per run. The skill tree and the shop still show what lies ahead.
 
 | Section | Appears (TUNE) |
 |---|---|

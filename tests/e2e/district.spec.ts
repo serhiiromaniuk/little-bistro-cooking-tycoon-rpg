@@ -8,7 +8,7 @@ test('tomorrow’s district forecast becomes the morning headline', async ({ pag
   const seed = Array.from({ length: 100 }, (_, i) => i + 1).find(i => districtOf(i, 8).event !== null)!;
   const tomorrow = districtOf(seed, 8);
   const state = createGameState(seed);
-  Object.assign(state, { day: 7, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day: 7, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false } });
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();

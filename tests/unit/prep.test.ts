@@ -447,7 +447,7 @@ describe('F08 «Акуратні заготовки»', () => {
 
 describe('the hint for a full pass', () => {
   const only: LessonId[] = lessons.map(({ id }) => id).filter(id => id !== 'discard');
-  const hintFor = (state: GameState) => hintOf({ ...state, story: { learned: only, hints: true } });
+  const hintFor = (state: GameState) => hintOf({ ...state, story: { learned: only, opened: [], hints: true } });
 
   /** A pass full of tea, and toast in this hero's hands. */
   function jammed(holder: HeroId) {

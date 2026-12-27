@@ -189,7 +189,7 @@ describe('skipping and turning off', () => {
     expect(send(state, { type: 'SKIP_HINT', lessonId: 'open' })).toEqual([{ type: 'HINT_SKIPPED', lessonId: 'open' }]);
     expect(send(state, { type: 'SKIP_HINT', lessonId: 'open' })).toEqual([]);
     state = reload(state);
-    expect(state.story).toEqual({ learned: ['open'], hints: true });
+    expect(state.story).toEqual({ learned: ['open'], opened: [], hints: true });
     expect(hintOf(state)).toBeNull();
     // The other lessons still come.
     until(state, () => state.guests[0]?.phase === 'ordering');
@@ -204,7 +204,7 @@ describe('skipping and turning off', () => {
     expect(dispatch(state, paused, { type: 'SET_HINTS', on: false })).toMatchObject({ accepted: true, events: [{ type: 'HINTS_SET', on: false }] });
     expect(hintOf(state)).toBeNull();
     state = reload(state);
-    expect(state.story).toEqual({ learned: [], hints: false });
+    expect(state.story).toEqual({ learned: [], opened: [], hints: false });
     send(state, { type: 'OPEN_BISTRO' });
     until(state, () => state.guests[0]?.phase === 'ordering');
     walk(state, 'hero-2', 'table-1');
@@ -513,8 +513,9 @@ describe('the first week', () => {
   it('offers on Day 7 the helper, something for Lev and for the room, and always a way on', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 7, phase: 'evening' });
-    expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['staff', 'shop', 'shop', 'stock']);
-    expect(adviceOf(state)!.choices[0]).toEqual({ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну', note: 'спершу навичка «Я не можу розірватися»' });
+    expect(adviceOf(state)!.choices.map(({ tab }) => tab)).toEqual(['skills', 'shop', 'shop', 'stock']);
+    // «Персонал» is still hidden, so the helper leads to the skill that opens it.
+    expect(adviceOf(state)!.choices[0]).toEqual({ tab: 'skills', skill: 'D11', label: 'Найняти: Тарас · 120 ₴ за зміну', note: 'спершу навичка «Я не можу розірватися»' });
     state.skills = ['D03', 'D11'];
     expect(adviceOf(state)!.choices.slice(0, 2)).toEqual([{ tab: 'staff', label: 'Найняти: Тарас · 120 ₴ за зміну' }, expect.objectContaining({ tab: 'shop' })]);
     // Everything bought and the helper hired: the groceries are left.
@@ -578,7 +579,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
     for (let tick = 0; tick < 2500; tick += 1) {
       // Mostly the hints are followed, or the day would not get far; the rest is anything at all.
       if (next(8) === 0) {
-        const hint = hintOf({ ...state, story: { learned: [], hints: true } });
+        const hint = hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
         const characterId = next(2) ? 'hero-1' : 'hero-2';
         const any: Command[] = [
           { type: 'WALK', characterId, targetId: stations[next(stations.length)]! },
@@ -594,7 +595,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
       // Each lesson as if it were the only one left.
       for (const { id } of lessons) {
         const only = lessons.map(lesson => lesson.id).filter((other): other is LessonId => other !== id);
-        const view: GameState = { ...state, story: { learned: only, hints: true } };
+        const view: GameState = { ...state, story: { learned: only, opened: [], hints: true } };
         const hint = hintOf(view);
         if (!hint) continue;
         found.add(`${hint.lessonId} ${hint.targetId}`);

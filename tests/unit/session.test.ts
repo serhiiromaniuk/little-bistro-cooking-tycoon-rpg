@@ -1037,12 +1037,12 @@ test('the hint is published as it changes, and skipping and the switch are saved
   expect(session.hintTarget()).toBeNull();
   session.skipHint('open');
   expect(shown()).toBeNull();
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: true });
   session.pause();
   session.setHints(false);
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: false });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: false });
   session.setHints(true);
-  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], hints: true });
+  expect(saves.at(-1)).toEqual({ learned: ['intro', 'first-evening', 'first-helper', 'first-week', 'open'], opened: [], hints: true });
   expect(seen).toEqual([[undefined, true], [undefined, true], [undefined, false], [undefined, true]]);
 });
 
@@ -1159,11 +1159,9 @@ test('the skill details say the effect, the price and what is missing', () => {
   expect(panel('D01')).toMatch(/class="skill-learn">Віддати/);
 });
 
-test('the book explains its lock and shows only observed facts, their counts and first day', () => {
+test('the book shows only observed facts, their counts and first day', () => {
   const state = skillNight();
-  const session = createSession(() => {}, { state });
   const render = (data: NightData) => renderToStaticMarkup(createElement(BookTab, { data }));
-  expect(render(night(session))).toContain('Книгу гостей відкриває');
   state.skills = ['D01'];
   state.book.visits.grandma = 2;
   state.book.facts['grandma:traditional'] = { day: 2, count: 3 };
@@ -1248,7 +1246,7 @@ test('lab trials and names are committed before the night screen shows them', as
 
 test('room work follows the active hero even with hints off', () => {
   const state = awaitEggs(createGameState(1));
-  Object.assign(state, { phase: 'service', story: { learned: [], hints: false } });
+  Object.assign(state, { phase: 'service', story: { learned: [], opened: [], hints: false } });
   Object.assign(state.orders[0]!, { dishId: 'tea' });
   const session = createSession(() => {}, { state });
   expect(session.workTargets()).toContain('stove');

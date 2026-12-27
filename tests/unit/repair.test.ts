@@ -25,7 +25,7 @@ function broken(id: FaultId, mode: Breakdown['mode'], items: string[] = []) {
     const found = breakdownOf(seed, 8, items);
     if (found?.fault.id !== id || found.mode !== mode) continue;
     const state = createGameState(seed);
-    Object.assign(state, { day: 8, phase: 'service', items: [...items], story: { learned: ['intro'], hints: false } });
+    Object.assign(state, { day: 8, phase: 'service', items: [...items], story: { learned: ['intro'], opened: [], hints: false } });
     return { state, fault: found, pause: createPauseController() };
   }
   throw new Error(`No seed for ${mode} ${id}`);

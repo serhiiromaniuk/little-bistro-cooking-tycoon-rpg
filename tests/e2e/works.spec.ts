@@ -59,7 +59,7 @@ test('the works are bought at night, finish after five days and a new table serv
   const night = createGameState(1);
   // Everything else has been read, so that only the card about building is left to show.
   const learned = [...lessons.map(({ id }) => id), ...explanations.map(({ id }) => id).filter(id => id !== 'works'), 'intro', 'first-evening', 'first-week'] as const;
-  Object.assign(night, { day: 8, phase: 'night', cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], hints: true } });
+  Object.assign(night, { day: 8, phase: 'night', skills: ['D03', 'D11'], cashMinor: 1_000_000, ledger: { openingMinor: 1_000_000, entries: [] }, story: { learned: [...learned], opened: [], hints: true } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);

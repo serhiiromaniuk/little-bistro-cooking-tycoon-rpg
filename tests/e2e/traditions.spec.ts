@@ -15,7 +15,7 @@ test('shows the gain and price before learning family traditions', async ({ page
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
-  await page.getByRole('button', { name: 'Навички', exact: true }).tap();
+  await page.getByRole('button', { name: 'Герої', exact: true }).tap();
   await page.getByRole('button', { name: /^Сімейні традиції,/ }).tap();
   const details = page.locator('.skill-details');
   await expect(details).toContainText('+8 до якості');

@@ -57,7 +57,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await page.goto('/?renderer=canvas');
   // The night after Day 2, when the pasta enters the book.
   const night = createGameState(0);
-  Object.assign(night, { day: 2, phase: 'night', story: { learned: [], hints: false } });
+  Object.assign(night, { day: 2, phase: 'night', story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);
@@ -140,7 +140,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const night = createGameState(0);
-  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);
@@ -191,7 +191,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const night = createGameState(0);
-  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], hints: false } });
+  Object.assign(night, { phase: 'night', skills: ['F05'], story: { learned: [], opened: [], hints: false } });
   await seedSave(page, night);
   await page.reload();
   await resume(page);

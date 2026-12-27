@@ -32,6 +32,8 @@ import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type Hero
 export interface Story {
   /** Lessons learned or skipped, and scenes seen. */
   learned: (LessonId | ExplanationId | SceneId | Strip['id'])[];
+  /** Sections that appeared later and have been opened, so they are not «Нове» any more. */
+  opened: LaterSection[];
   hints: boolean;
 }
 
@@ -46,10 +48,10 @@ export interface Hint {
   operationId: string | null;
 }
 
-export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId } | { type: 'COMIC_SEEN'; id: Strip['id'] };
+export type StoryEvent = { type: 'HINT_SKIPPED'; lessonId: LessonId | ExplanationId } | { type: 'HINTS_SET'; on: boolean } | { type: 'SCENE_SEEN'; sceneId: SceneId } | { type: 'COMIC_SEEN'; id: Strip['id'] } | { type: 'SECTION_OPENED'; section: LaterSection };
 
 export function startStory(): Story {
-  return { learned: [], hints: true };
+  return { learned: [], opened: [], hints: true };
 }
 
 type Move = Omit<Hint, 'lessonId'>;
@@ -286,10 +288,45 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 /** Guests who could not have what they chose, or anything at all. */
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
-/** The night's tabs, which a choice of the evening opens. */
-export type NightTab = 'stock' | 'shop' | 'menu' | 'skills' | 'book' | 'staff' | 'shift' | 'build' | 'lab' | 'decor';
+/** The night's sections in the order of their row, which a choice of the evening opens. */
+const sectionRow = ['stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills', 'book', 'lab'] as const;
+export type NightTab = (typeof sectionRow)[number];
+/** The sections that are not there from the first night. */
+export type LaterSection = 'staff' | 'build' | 'book' | 'lab';
+type SectionState = Pick<GameState, 'day' | 'phase' | 'skills' | 'reachedBuildMoney'> & { story: Pick<Story, 'opened'> };
+
+/** When each later section becomes usable (docs/Playtest1.md (a) 1, TUNE). */
+const appears: Record<LaterSection, (state: SectionState) => boolean> = {
+  staff: ({ skills }) => skills.includes('D11') || skills.includes('F10'),
+  build: ({ reachedBuildMoney, day, phase }) => reachedBuildMoney || day > WEEK_DAYS || (day === WEEK_DAYS && (phase === 'evening' || phase === 'night')),
+  book: ({ skills }) => skills.includes('D01'),
+  lab: ({ skills }) => skills.includes('J01'),
+};
+export const isLaterSection = (id: unknown): id is LaterSection => typeof id === 'string' && Object.hasOwn(appears, id);
+
+export interface Section { id: NightTab; isNew: boolean }
+
+/** The open sections, and where a player who wants one of them is: «Герої» once it is hidden. */
+export function sectionsOf(state: SectionState, wanted: NightTab = 'stock'): { sections: Section[]; focus: NightTab } {
+  const sections = sectionRow.flatMap((id): Section[] => {
+    if (!isLaterSection(id)) return [{ id, isNew: false }];
+    return appears[id](state) ? [{ id, isNew: !state.story.opened.includes(id) }] : [];
+  });
+  return { sections, focus: sections.some(section => section.id === wanted) ? wanted : 'skills' };
+}
+
+export function openSection(state: GameState, id: string): StoryEvent[] | 'closed-section' {
+  if (!isLaterSection(id)) return [];
+  if (!appears[id](state)) return 'closed-section';
+  if (state.story.opened.includes(id)) return [];
+  state.story.opened.push(id);
+  return [{ type: 'SECTION_OPENED', section: id }];
+}
+
 export interface Choice {
   tab: NightTab;
+  /** The skill whose details the choice opens. */
+  skill?: string;
   label: string;
   /** What still stands in the way, if anything does. */
   note?: string;
@@ -323,12 +360,14 @@ function roomChoice(state: GameState): Choice | undefined {
   return id ? itemChoice(state, id) : undefined;
 }
 
-/** The first helper, while nobody is hired. His tab leads to the skill he needs. */
+/** The first helper, while nobody is hired. */
 function helperChoice(state: GameState): Choice | undefined {
   const worker = staff[0]!;
   if (state.staff.some(({ id }) => id === worker.id)) return undefined;
-  return { tab: 'staff', label: `Найняти: ${worker.name} · ${money(worker.wageMinor)} за зміну`,
-    ...(state.skills.includes(worker.requires) ? {} : { note: `спершу навичка «${findSkill(worker.requires)!.name}»` }) };
+  const label = `Найняти: ${worker.name} · ${money(worker.wageMinor)} за зміну`;
+  // Without the skill the choice leads to it, never to a section that may be hidden.
+  return state.skills.includes(worker.requires) ? { tab: 'staff', label }
+    : { tab: 'skills', skill: worker.requires, label, note: `спершу навичка «${findSkill(worker.requires)!.name}»` };
 }
 
 const stockChoice: Choice = { tab: 'stock', label: 'Докупити продукти' };

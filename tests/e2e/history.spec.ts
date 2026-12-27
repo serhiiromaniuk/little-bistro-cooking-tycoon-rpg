@@ -22,7 +22,7 @@ const past: DayRecord[] = Array.from({ length: 10 }, (_, index) => {
 
 test('the last days open under «До ночі», for a week or for all that is kept', async ({ page }) => {
   const state = createGameState(0);
-  Object.assign(state, { day: 11, history: past, cashMinor, arrivals: [], story: { learned: [], hints: false } });
+  Object.assign(state, { day: 11, history: past, cashMinor, arrivals: [], story: { learned: [], opened: [], hints: false } });
   state.ledger.openingMinor = cashMinor;
   post(state, 'sale', 9000, 'order');
   beginEvening(state, []);

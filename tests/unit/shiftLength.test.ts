@@ -68,7 +68,7 @@ function play(state: GameState, until: (state: GameState, events: Played[]) => b
     events.push(...result.events);
   };
   for (let i = 0; i < 20_000 && !until(state, events); i++) {
-    const hint = i % 5 ? null : hintOf({ ...state, story: { learned: [], hints: true } });
+    const hint = i % 5 ? null : hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
     if (hint?.characterId) {
       const { characterId, targetId, operationId, lessonId } = hint;
       if (lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId });

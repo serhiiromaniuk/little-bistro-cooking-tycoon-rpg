@@ -16,7 +16,7 @@ test('an order from the wholesaler is in the stock two mornings later', async ({
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 844, height: 390 });
   const state = createGameState(5);
-  Object.assign(state, { day: 3, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], hints: false } });
+  Object.assign(state, { day: 3, phase: 'night', story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false } });
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await resume(page);

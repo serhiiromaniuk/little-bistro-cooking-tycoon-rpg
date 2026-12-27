@@ -7,7 +7,6 @@ import type { NightData } from './NightScreen';
 
 export function BookTab({ data }: { data: NightData }) {
   const dishOf = useDishOf();
-  if (!data.skills.includes('D01')) return <div className="night-panel"><p>Книгу гостей відкриває навичка Міри «Цікаві спостереження».</p></div>;
   return <div className="night-panel book-tab">
     {/* The critic has a page only once they have been served. */}
     {guestTypes.filter(guest => guest.id === 'critic' || guest.id === 'oksana' || guest.id === 'taras' ? data.book.visits[guest.id] : guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {

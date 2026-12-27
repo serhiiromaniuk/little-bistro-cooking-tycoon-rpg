@@ -803,7 +803,7 @@ describe('saved growth', () => {
 describe('saved story', () => {
   it('round trips the lessons and the switch, sharing nothing with the input', () => {
     const data = stored();
-    data.state.story = { learned: ['order', 'open'], hints: false };
+    data.state.story = { learned: ['order', 'open'], opened: [], hints: false };
     const { state } = accepted(data);
     expect(state).toStrictEqual(data.state);
     expect(state.story.learned).not.toBe(data.state.story.learned);

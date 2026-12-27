@@ -77,7 +77,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
   - [x] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one.
   - [x] [worker] Put the other hero's most urgent signal on the portrait with word, shape and colour; the others stay one tap away.
 - [ ] T43 Sections open as they are learned and can be viewed by day (GDD §12)
-  - [ ] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec. Turn «Навички» into «Герої» with level, experience, points and learned skills above the map. New schema. Files: src/core/story.ts, state.ts, src/platform/snapshot.ts, src/ui/NightScreen.tsx, SkillTab.tsx, StaffTab.tsx. Done when: unit tests cover each condition, money spent before the night and a respec of D01; a browser test learns D01 and finds «Книга» new.
+  - [x] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec.
   - [ ] [worker] Announce new recipes as in (a) 1. New schema for the announced dishes and those accepted tonight. Files: src/ui/NightScreen.tsx, MenuTab.tsx, StockTab.tsx, src/app/session.ts. Done when: unit tests cover salad and tomato pasta in both orders (8 tomatoes, 8 oil), stock and a delivery subtracted once, a reload between the cards, a failed save and its retry without a double fill, too little money, and a lab dish; a reload after the last card and before the purchase keeps the basket needs; a browser test takes the salad from the card to the next morning's menu.
   - [ ] [worker] Add «Бістро» by day as in (a) 3. Files: src/ui/NightScreen.tsx and its tabs, src/app/App.tsx, session.ts, src/core/pause.ts, src/ui/Hud.tsx. Done when: unit tests show that no tick passes, that after cooking, serving and a payment the stock, mastery, experience, guest book and saved till are today's, and that closing after focus was lost and returned still waits for the player; a browser test visits every section, finds no changing button, and survives rotation and a failed save.
 - [ ] T44 Prototype: set one dish aside
@@ -110,5 +110,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The portrait uses the highest-ranked offscreen notice; opening the notice list shortens the ticket list on small screens.
+- `sectionsOf` (src/core/story.ts) gives the tabs for any phase; the day view reuses it. `story.opened` holds only the later sections, so a «Нове» on «Меню» for a new dish needs its own saved mark.
+- On the clean previous commit too, chromium fails 6 tests in `viewport.spec.ts` (667×320) and the texture count in `day.spec.ts`; webkit was not run.
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner.

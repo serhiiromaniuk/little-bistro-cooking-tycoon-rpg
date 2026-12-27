@@ -1,12 +1,15 @@
 import { ASSEMBLE_ID, isPlated } from './recipes.ts';
 import { STOVE_SLOTS } from '../content/layout.ts';
 import { findWorker } from '../content/staff.ts';
+import { projects } from '../content/projects.ts';
 import { wareOf } from './wares.ts';
 import { upkeepOf } from './works.ts';
 import type { Food, GameState } from './state.ts';
 
 /** What one open day costs (GDD §10, TUNE). */
 export const UPKEEP_MINOR = 10_000;
+/** A till that once held this opens «Будівництво»: the cheapest project (TUNE). */
+export const BUILD_MARK_MINOR = Math.min(...projects.map(({ priceMinor }) => priceMinor));
 
 /** The night loan (GDD §7, TUNE): no interest, one at a time. */
 export const LOAN_MINOR = 40_000;
@@ -58,6 +61,7 @@ export function post(state: GameState, kind: LedgerKind, amountMinor: number, en
   if (!Number.isSafeInteger(cash) || cash < 0) return false;
   state.ledger.entries.push({ id: `${state.day}-${state.ledger.entries.length + 1}`, day: state.day, kind, amountMinor, entityId });
   state.cashMinor = cash;
+  if (cash >= BUILD_MARK_MINOR) state.reachedBuildMoney = true;
   // Food that cost nothing is no real write-off.
   if (kind === 'waste' && amountMinor > 0) state.wroteOff = true;
   return true;

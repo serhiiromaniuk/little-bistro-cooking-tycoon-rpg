@@ -584,7 +584,7 @@ Do not turn strategy screens into an active HUD.
 - **Glass** is only for controls and navigation: translucent fills, outlines, gradient; no constant refraction or blur of the Canvas.
 - **The minigame** is compact and allows a tap alternative; a gesture interrupted by a system screen keeps the completed part.
 
-- **Sections.** A section appears when it becomes usable and is marked «Нове» until first opened (Playtest1 (a) 1).
+- **Sections.** A section appears when it becomes usable; one that was not there on the first night is marked «Нове» until first opened (Playtest1 (a) 1).
 - **Orders.** Tickets are numbered in cooking order. The pan shows its dish.
 
 A strategy screen is ordinary readable DOM panels with scroll and filters; the large tree uses pan/zoom, nodes and a detail panel.
