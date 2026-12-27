@@ -1,57 +1,119 @@
-"""Renders the game's art: `blender -b -P art/game.py [-- name ...]` into art/out/, then `python3 art/pack.py`.
-
-Rooms render at 2x, stations and people at 4x of their frame."""
+"""Render complete 3× sheets into art/out/ for pack.py. No names means all sheets."""
 import json
-import os
+import random
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy
-
-from corner import matte, pastel, shoot
-from people import CAST, person
-from render import OUT, PX
-from rooms import ROOMS
-from stations import STATIONS
+OUT = Path(__file__).resolve().parent / 'out'
+SCALE = 3
+# The packer checks this catalogue independently of the run manifest, without importing Blender.
+PEOPLE = ('lev', 'mira', 'student', 'grandma', 'office', 'gourmet', 'freelancer', 'regular',
+          'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper', 'couple')
+SHEETS = {
+    'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
+                 'table-1', 'entrance', 'cash-desk', 'dish-return'),
+    **{name: (name,) for name in PEOPLE},
+    'room': ('room',),
+    'room-large': ('room-large',),
+    'terrace': ('terrace', 'terrace-closed'),
+}
+# Extra space for the pass rail, cane and deck rails. Keep the original anchors.
+PADDING = {'pass': (0, 4, 0, 0), 'taras': (0, 0, 0, 2),
+           'terrace': (4, 0, 4, 0), 'terrace-closed': (4, 0, 4, 0)}
 
 
 def couple():
+    from people import CAST, person
+
     for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -0.19),
                     (dict(CAST['grandma'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
                           skirt='#8E5663'), 0.19)):
         pivot = person(**spec)
         pivot.location = (x * 0.707, x * 0.707, 0)
         pivot.scale = (0.76,) * 3
+    return pivot
 
 
 def figure(name):
-    def build():
-        person(**CAST[name]).scale = (0.9,) * 3
-    return build
+    from people import CAST, person
+
+    pivot = person(**CAST[name])
+    pivot.scale = (0.9,) * 3
+    return pivot
 
 
-def jobs():
-    for name, (model, size, origin, shadow, radii) in STATIONS.items():
-        yield name, model, size, origin, (shadow, radii), 4
-    for name in [*CAST, 'couple']:
-        yield name, couple if name == 'couple' else figure(name), (48, 54), (24, 50), ((26, 50.5), (15, 4)), 4
-    for name, (model, size, origin) in ROOMS.items():
-        yield name, model, size, origin, None, 2
+def render(name, model, size, origin, shadow=None):
+    import bpy
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+
+    from corner import matte, pastel, shoot
+    from render import PX
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    random.seed(3)
+    pivot = model()
+    matte()
+    pastel()
+    left, top, right, bottom = PADDING.get(name, (0, 0, 0, 0))
+    width, height = size[0] + left + right, size[1] + top + bottom
+    ox, oy = origin[0] + left, origin[1] + top
+    pixels = (width * SCALE, height * SCALE)
+    # The origin of the grid lands on pixel (ox, oy) of the logical frame.
+    path = OUT / f'{name}@3x.png'
+    path.unlink(missing_ok=True)
+    shoot(100, path.name, width / PX, pixels, (0, 0, 0),
+          ((width / 2 - ox) / width, (oy - height / 2) / width), samples=32)
+    if not path.is_file():
+        raise RuntimeError(f'Missing render: {path.name}')
+
+    # Points are in untrimmed source pixels, relative to the top left.
+    foot = (pixels[0] // 2, pixels[1] - bottom * SCALE) if shadow else (left * SCALE, top * SCALE)
+    if shadow:
+        (x, y), radii = shadow
+        shadow = ((x + left, y + top), radii)
+    frame = dict(size=pixels, foot=foot, shadow=shadow)
+    if name in PEOPLE:
+        scene = bpy.context.scene
+        for point in ('chin', 'crown'):
+            world = pivot.matrix_world @ Vector(pivot[point])
+            pos = world_to_camera_view(scene, scene.camera, world)
+            frame[point] = (round(pos.x * pixels[0], 2), round((1 - pos.y) * pixels[1], 2))
+    return frame
+
+
+def main():
+    wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    unknown = set(wanted) - SHEETS.keys()
+    if unknown:
+        sys.exit(f'Unknown sheet: {", ".join(sorted(unknown))}')
+
+    from people import CAST
+    from rooms import ROOMS
+    from stations import STATIONS
+
+    rooms = set(SHEETS['terrace']) | {'room', 'room-large'}
+    if (set(PEOPLE) != CAST.keys() | {'couple'} or set(SHEETS['stations']) != STATIONS.keys()
+            or rooms != ROOMS.keys()):
+        sys.exit('Sheet catalogue does not match the models')
+    OUT.mkdir(exist_ok=True)
+    manifest = OUT / 'manifest.json'
+    manifest.unlink(missing_ok=True)
+    run = {}
+    for sheet in wanted or SHEETS:
+        frames = run[sheet] = {}
+        for name in SHEETS[sheet]:
+            if name in STATIONS:
+                model, size, origin, centre, radii = STATIONS[name]
+                frames[name] = render(name, model, size, origin, (centre, radii))
+            elif name in PEOPLE:
+                model = couple if name == 'couple' else lambda: figure(name)
+                frames[name] = render(name, model, (48, 54), (24, 50), ((26, 50.5), (15, 4)))
+            else:
+                frames[name] = render(name, *ROOMS[name])
+    manifest.write_text(json.dumps(run))
 
 
 if __name__ == '__main__':
-    wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    manifest = {}
-    for name, model, (width, height), (ox, oy), shadow, scale in jobs():
-        manifest[name] = dict(size=(width, height), shadow=shadow, scale=scale)
-        if wanted and name not in wanted:
-            continue
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        model()
-        matte()
-        pastel()
-        # The origin of the grid lands on pixel (ox, oy) of the frame.
-        shoot(100, f'{name}@{scale}x.png', width / PX, (width * scale, height * scale), (0, 0, 0),
-              ((width / 2 - ox) / width, (oy - height / 2) / width), samples=32)
-    with open(os.path.join(OUT, 'manifest.json'), 'w') as file:
-        json.dump(manifest, file)
+    sys.path.insert(0, str(OUT.parent))
+    main()

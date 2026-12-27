@@ -250,6 +250,9 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         tube([(0.245, -0.09, 0.44), (0.3, -0.12, 0.66)], [0.012, 0.012], '#B98552', 0.5)
         ball((0.305, -0.123, 0.69), 0.038, '#B98552', scale=(1, 0.6, 1.2))
     pivot = bpy.data.objects.new('person', None)
+    # Bare head landmarks in the pivot's local space, before the figure is posed or scaled.
+    pivot['chin'] = (0, -0.03, head - 0.17)
+    pivot['crown'] = (0, 0, head + 0.168)
     bpy.context.collection.objects.link(pivot)
     for obj in set(bpy.data.objects) - before - {pivot}:
         if obj.parent is None:

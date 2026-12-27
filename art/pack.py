@@ -1,27 +1,199 @@
-"""Turns the renders of art/game.py into the game's sprites: a soft contact shadow under each station and figure,
-1x and 2x PNG for those, 1x WebP for the rooms."""
+"""Pack the last successful Blender run. Use --check to exercise packing and measure the sheets."""
+import argparse
 import json
+import math
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFilter
 
-ROOT = Path(__file__).parent
-SPRITES = ROOT.parent / 'src' / 'scene' / 'art'
-SHADOW = (0x41, 0x35, 0x2B)
+from game import OUT, PEOPLE, SCALE, SHEETS
 
-SPRITES.mkdir(exist_ok=True)
-for name, spec in json.loads((ROOT / 'out' / 'manifest.json').read_text()).items():
-    (width, height), source = spec['size'], spec['scale']
-    render = Image.open(ROOT / 'out' / f'{name}@{source}x.png').convert('RGBA')
-    assert render.size == (width * source, height * source), name
+DEST = OUT.parent / 'sheets'
+SHADOW = (0x41, 0x35, 0x2B)
+LIMIT = 2048
+GAP = 2
+ROOMS = ('room', 'room-large')
+
+
+def rect(x, y, w, h):
+    return dict(x=x, y=y, w=w, h=h)
+
+
+def sprite(source, name, spec):
+    path = source / f'{name}@3x.png'
+    if not path.is_file():
+        raise ValueError(f'Missing render: {path.name}')
+    with Image.open(path) as image:
+        if image.size != tuple(spec['size']) or any(n % SCALE for n in image.size):
+            raise ValueError(f'Wrong render size: {path.name}')
+        render = image.convert('RGBA')
+    if not render.getbbox():
+        raise ValueError(f'Blank render: {path.name}')
     if spec['shadow'] is None:
-        render.resize((width, height), Image.LANCZOS).save(SPRITES / f'{name}@1x.webp', quality=88, method=6)
-        continue
+        return render
     (x, y), (rx, ry) = spec['shadow']
-    alpha = Image.new('L', render.size, 0)
-    ImageDraw.Draw(alpha).ellipse([(x - rx) * 4, (y - ry) * 4, (x + rx) * 4, (y + ry) * 4], fill=72)
-    shadow = Image.new('RGBA', render.size, SHADOW + (0,))
-    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(8)))
-    sprite = Image.alpha_composite(shadow, render)
-    for scale in (1, 2):
-        sprite.resize((width * scale, height * scale), Image.LANCZOS).save(SPRITES / f'{name}@{scale}x.png', optimize=True)
+    alpha = Image.new('L', render.size)
+    ImageDraw.Draw(alpha).ellipse([(x - rx) * SCALE, (y - ry) * SCALE,
+                                   (x + rx) * SCALE, (y + ry) * SCALE], fill=72)
+    shadow = Image.new('RGBA', render.size, SHADOW)
+    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(2 * SCALE)))
+    return Image.alpha_composite(shadow, render)
+
+
+def atlas(source, sheet, specs):
+    # Keep the sprite frames intact. Only the room needs the transparent surround removed.
+    images = {}
+    frames = {}
+    for name in SHEETS[sheet]:
+        spec = specs[name]
+        image = sprite(source, name, spec)
+        width, height = image.size
+        left, top, right, bottom = image.getbbox() if sheet in ROOMS else (0, 0, width, height)
+        images[name] = image.crop((left, top, right, bottom))
+        frame = frames[name] = dict(rotated=False, trimmed=sheet in ROOMS,
+                                    sourceSize=dict(w=width, h=height),
+                                    spriteSourceSize=rect(left, top, right - left, bottom - top),
+                                    foot=spec['foot'])
+        if name in PEOPLE:
+            frame.update(chin=spec['chin'], crown=spec['crown'])
+
+    # Pack rows near a square, with no padding around the outside.
+    area = sum((im.width + GAP) * (im.height + GAP) for im in images.values())
+    row_width = min(LIMIT, math.ceil(math.sqrt(area)))
+    x = y = row_height = width = 0
+    for name, image in images.items():
+        if x and x + image.width > row_width:
+            x, y, row_height = 0, y + row_height + GAP, 0
+        frames[name]['frame'] = rect(x, y, *image.size)
+        width = max(width, x + image.width)
+        row_height = max(row_height, image.height)
+        x += image.width + GAP
+    height = y + row_height
+    if height > LIMIT or (width > LIMIT and sheet not in ROOMS):
+        raise ValueError(f'{sheet} exceeds the texture limit: {width}×{height}')
+    page = Image.new('RGBA', (width, height))
+    for name, image in images.items():
+        box = frames[name]['frame']
+        page.paste(image, (box['x'], box['y']))
+    return page, dict(frames=frames, meta=dict(image=f'{sheet}.webp', size=dict(w=width, h=height), scale='1'))
+
+
+def pack(source, dest):
+    run = json.loads((source / 'manifest.json').read_text())
+    if not run:
+        raise ValueError('Empty render manifest')
+    for sheet, frames in run.items():
+        if sheet not in SHEETS:
+            raise ValueError(f'Unknown sheet: {sheet}')
+        if frames.keys() != set(SHEETS[sheet]):
+            raise ValueError(f'Incomplete or unexpected frames: {sheet}')
+    # Finish every sheet before replacing any output. Ignore everything else in out/.
+    dest.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=dest) as tmp:
+        staging = Path(tmp)
+        for sheet, specs in run.items():
+            page, data = atlas(source, sheet, specs)
+            page.save(staging / f'{sheet}.webp', quality=85, method=6)
+            (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))
+        for path in staging.iterdir():
+            path.replace(dest / path.name)
+    print(f'Packed {len(run)} sheets: {", ".join(run)}')
+
+
+def check_packing():
+    with TemporaryDirectory() as tmp:
+        source, dest = Path(tmp) / 'out', Path(tmp) / 'sheets'
+        source.mkdir()
+        manifest = source / 'manifest.json'
+        spec = dict(size=[144, 162], foot=[72, 162], chin=[72, 63], crown=[72, 27], shadow=None)
+
+        def render(name, color):
+            Image.new('RGBA', spec['size'], color).save(source / f'{name}@3x.png')
+            manifest.write_text(json.dumps({name: {name: spec}}))
+            pack(source, dest)
+
+        def files():
+            return {p.name: p.read_bytes() for p in dest.iterdir()}
+
+        render('mira', 'green')
+        other = files()
+        render('lev', 'yellow')
+        original = files()
+        for path in source.iterdir():
+            path.unlink()
+        render('lev', 'red')
+        first = files()
+        assert first.keys() == original.keys() == other.keys() | {'lev.json', 'lev.webp'}
+        assert first['lev.webp'] != original['lev.webp']
+        assert all(first[key] == other[key] for key in other)
+        print('Changed sheet from empty out/ passed')
+
+        (source / 'mira@3x.png').write_bytes(b'stale')
+        render('lev', 'blue')
+        changed = files()
+        assert changed.keys() == first.keys()
+        assert changed['lev.webp'] != first['lev.webp']
+        assert all(changed[key] == other[key] for key in other)
+        print('Changed sheet with stale renders passed')
+
+        for run, error in [({'unknown': {}}, 'Unknown sheet'),
+                           ({'stations': {'stove': spec}}, 'Incomplete'),
+                           ({'lev': {'lev': spec}, 'mira': {'mira': spec}}, 'Missing render')]:
+            (source / 'mira@3x.png').unlink(missing_ok=True)
+            manifest.write_text(json.dumps(run))
+            try:
+                pack(source, dest)
+            except ValueError as exc:
+                assert str(exc).startswith(error), exc
+            else:
+                raise AssertionError(f'Accepted {run}')
+            assert files() == changed
+            print(f'{error} rejected without changing sheets')
+
+
+def check_sheets():
+    art = textures = room = 0
+    for sheet, names in SHEETS.items():
+        webp, metadata = DEST / f'{sheet}.webp', DEST / f'{sheet}.json'
+        art += webp.stat().st_size + metadata.stat().st_size
+        data = json.loads(metadata.read_text())
+        assert data['frames'].keys() == set(names), sheet
+        with Image.open(webp) as page:
+            assert page.format == 'WEBP' and page.size == tuple(data['meta']['size'].values()), sheet
+            assert page.height <= LIMIT and (page.width <= LIMIT or sheet in ROOMS), sheet
+            pixels = page.width * page.height
+        if sheet in ROOMS:
+            room = max(room, pixels)
+        else:
+            textures += pixels
+        placed = []
+        for name, frame in data['frames'].items():
+            box = frame['frame']
+            x, y, w, h = box['x'], box['y'], box['w'], box['h']
+            assert 0 <= x < x + w <= page.width and 0 <= y < y + h <= page.height, name
+            for a, b, c, d in placed:
+                assert x + w + GAP <= a or c + GAP <= x or y + h + GAP <= b or d + GAP <= y, name
+            placed.append((x, y, x + w, y + h))
+            assert 'foot' in frame, name
+            if name in PEOPLE:
+                assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= h, name
+    memory = 4 * (textures + 2 * room)
+    print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
+    print(f'Textures (all sprites, larger room and repaint): {memory / 1e6:.2f} / 96 MB')
+    if art > 9e6 or memory > 96e6:
+        raise ValueError('Art budget exceeded')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    try:
+        if args.check:
+            check_packing()
+            check_sheets()
+        else:
+            pack(OUT, DEST)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))

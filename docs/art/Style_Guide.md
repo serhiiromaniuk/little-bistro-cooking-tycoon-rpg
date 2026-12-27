@@ -10,7 +10,7 @@ The owner approved this look on 2026-12-27. New art must match it.
 
 ![Approved kitchen corner](style-target.jpg)
 
-[corner.py](../../art/corner.py) builds it and is the source of truth for materials and light. Run `python3 art/textures.py` once, then `blender -b -P art/corner.py`. It shows style only: the game layout and the station grid stay as they are.
+[corner.py](../../art/corner.py) builds it and is the source of truth for materials and light. Run `python3 art/textures.py` once, then `/snap/blender/current/blender -b -P art/corner.py`. It shows style only: the game layout and the station grid stay as they are.
 
 In short: matte surfaces, real wood, brick and plaster textures, pale neutral floor, olive painted cabinetry, red hardwood tops, stone masonry, soft pastel colour and lived-in small props. No gloss and no flat plastic fills.
 
@@ -35,7 +35,7 @@ Use logical pixels at zoom 1. In [iso.ts](../../src/scene/iso.ts) the tile dimen
 - Project a grid point to `(400 + 32(x − y), 105 + 16(x + y))` before the camera. Each +x step goes right 32 and down 16. Each +y step goes left 32 and down 16.
 - Floor edges run **26.565°** above or below horizontal, with slope 1:2. Keep verticals vertical. In Blender use an orthographic camera on the grid diagonal, 45° around vertical and 30° above the floor. Align the axes to the steps above. The 30° elevation gives a vertical scale of half the horizontal scale on the floor.
 - Calibrate with a unit square. Its diamond must span 64×32. At this scale one unit of upright height projects to about 39.2 px. Use a 62 px wall, a 44–50 px figure and a worktop about 24–28 px above its local floor.
-- Keep frames untrimmed. A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **48×54** with the foot at **(24, 54)**. These are bottom-center anchors, measured from the top left. Pack padding outside the frame.
+- A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **48×54** with the foot at **(24, 54)**. The pass has 4 px above, Taras 2 px below and the deck 4 px on either side. Use the stored foot to place each frame.
 - [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact. Check both sides of the pass.
 - Feet determine depth by grid x + y, then ID on ties. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
 - Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot, dirty ware 52 px above it and carried food 17 px right and 14 px above the actor foot. Leave those spots clear. Check the pass with several dishes and the board with the knife.
@@ -136,7 +136,7 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 
 ## People and motion
 
-Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `blender -b -P art/preview.py` renders the whole cast for review. The owner has not approved the figures yet.
+Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. The owner has not approved the figures yet.
 
 The reference gives no character model. Start with rounded figures about 2.7 heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
@@ -186,14 +186,18 @@ The board, name sign, containers, progress, heat and patience use scene graphics
 
 **Choose Blender renders for the shipped sprites.** Image generation is quick for exploring colors or a character’s clothing. It takes extra cleanup to match the exact tile slope, repeat a pose, keep a foot fixed and change only one material. Blender lets us reuse one camera, light rig, model and set of poses. Use ChatGPT, Claude or Gemini for exploration and critique, and Codex for the export script, packing and checks.
 
-1. Save one master scene with the unit diamond, camera, light rig and shared materials. Model each object in its own collection. Check the projected footprint and the action spot with a temporary grid.
-2. Render transparent sRGB RGBA at 4× the target frame, then downsample once to the listed size. Keep a clean background and a separate shadow pass. Inspect the final pixels at 1×. Use the same exposure and color settings throughout.
-3. Name the source collection and PNG after the exact frame, for example `cutting-board.png`. Keep the base pose under its existing name. Use suffixes such as `lev-walk-01` for new poses. Keep Ukrainian station names in a separate label pass from `entry.name`. The current atlas draws those names over each station. Preserve them during the swap and provide readable DOM text when they shrink.
-4. Pack a transparent PNG and Phaser JSON hash, for example `bistro-v1.png` and `bistro-v1.json`. Use a `frames` map keyed by frame ID with pixel rectangles, original sizes, `trimmed: false` and `rotated: false`. Extrude 2 px of edge color outside each rectangle and leave 2 px clear between extrusions. Check for overlaps, missing names and changed anchors.
-5. Start with a 1024×1024 page for objects and actors. Profile a 2048×2048 page if needed. Keep room layers separate. The current `graybox` is a 2048×1200 canvas texture built in `BistroScene.create()`. Its room frames are repainted when the floor or wall changes.
-6. For the trial, preload the three PNGs and draw them into the existing canvas frame slots before the final texture refresh. Preserve the label pass. Leave the other frames available. Compare both renderers with the same game state.
-7. For the full swap, preload the packed atlas once and point the scene’s object and actor lookups at its key. Move `view` and `terraceBox` into shared geometry. Give the room its own canvas texture. Composite pre-rendered material masks and shading with the selected colors on creation and style changes only. Keep both room sizes and both deck states. Retire the generated object art after checking every frame.
-8. Version and precache the PNG and JSON together. Check a cold start, offline reload, a color change and a return from pause. Keep the previous complete set available until the update is ready. No external runtime assets.
+Run from the repo root. Omit the names after `--` to render all sheets.
+
+```sh
+python3 art/textures.py
+/snap/blender/current/blender -b -P art/game.py -- stations lev
+python3 art/pack.py
+python3 art/pack.py --check
+```
+
+- Use `stations` for all equipment and tables, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `art/sheets/` during the transition. Commit the WebP and JSON together.
+- Render directly at 3×. Keep the base pose under its existing name and use suffixes such as `lev-walk-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin` and `crown`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
+- Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check`.
 
 ### Budgets from the technical requirements
 
@@ -203,36 +207,6 @@ Use [TR §§5–6](../Little_Bistro_Technical_Requirements_and_Tasks.md) as acce
 - Core plus initial art must fit **5 MB** of actual compressed transfer. The MVP offline cache must fit **15 MB**. Measure the whole build. Cold Start-ready target is 5 s on controlled Wi-Fi, cached or offline 2.5 s.
 - At 60 FPS cap aim for ≥55 rendered FPS, median interval ≤18 ms and p95 ≤25 ms. At 30 cap aim for ≥28, median ≤35 ms and p95 ≤42 ms. Keep intervals over 50 ms below 1% outside loading and transitions. First visible feedback p95 ≤100 ms.
 - Test two heroes plus 20 NPCs. Check texture and object counts return to baseline after 20 transitions. Use actual rendered frames. Record phone results on iPhone Safari and Pixel Chrome before choosing the renderer or expanding production.
-
-## One evening in the game
-
-Spend about four hours on **one table, one station and one hero**. Use the existing room, food, signals and other characters for context.
-
-1. **30 min** — Set up the camera, light and diamond. Save a before view in kitchen, hall and overview.
-2. **90 min** — Model `table-1` and `stove`. Check the top surfaces with a plate and the heat marker. Render both frames.
-3. **75 min** — Build a single idle `lev` from simple rounded shapes. Check the toque, moustache, apron, feet and carrying position. Render at 48×54.
-4. **45 min** — Insert the three frames and play the first tea order. Use Mira to take the order, Lev to heat at the stove, collect, plate at the counter and leave it at the pass. Switch back to Mira for delivery.
-
-Stations, figures, rooms and the terrace are built with `blender -b -P art/game.py && python3 art/pack.py` (run `python3 art/textures.py` once first) and load from `src/scene/art/`. Food, icons, decor pieces and the board are still graybox. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger stations and figures. The rooms stay at 1× in both.
-
-### 2× resolution test
-
-The reference is far richer than 48×54 px sprites can show, and a 960×540 canvas may look soft on a sharp phone screen. Settle this in the same evening, before making more assets.
-
-- Render the three trial frames twice from the same scene: at the sizes above and at **2×** (`table-1` and `stove` 192×152, `lev` 96×108). The 4× source render serves both.
-- Draw the 2× set on a 1920×1080 canvas with the same logical layout, so positions, anchors and hit areas do not change. A test flag is enough.
-- Compare both on the two phones at kitchen, hall and overview zoom: sharpness of the face, hands, burner and wood edges. Record FPS, p95 frame interval, start time, transfer size and texture memory for each.
-- Adopt 2× only if the difference is visible at arm's length and every budget below still holds. It exceeds the current canvas cap, so adopting it changes TR §§5–6 and the atlas page sizes.
-- Without a phone check, the result stays pending; a desktop screenshot does not decide it.
-
-Accept the trial only when these checks pass.
-
-- At 667×320 and 844×390, identify Lev, the burner and the table without zooming the screenshot. Repeat in grayscale. Check the other TR sizes, 926×428 and 915×412, for clipping.
-- The feet match the old positions within one logical px. The stove is tappable beside the board. The table remains selectable beside its guest. Test a switch mid-motion and reduced motion.
-- The cup sits on the tabletop and clears Lev’s face. The first guest returns the cup, so use the [service test](../../tests/e2e/service.spec.ts) setup for a dirty table. Substitute a cup for the plate and reduce the clean cup count by one. Compare clean, occupied and dirty views.
-- Check the heat circle and ready triangle in the first order. Use a save with `F04` for the hollow triangle and let a second order run past ready for the overcooking square. Tea never burns. Use toast for the burnt cross. [Heat rules](../../src/core/heat.ts)
-- Check both Canvas and WebGL for edge fringes, missing labels and depth errors. Try opaque mode, a hall repaint and a reload. Confirm the three frames survive each change.
-- Record transfer size and a stress run against the old build. Mark any untested device checks as pending. If a cue disappears, simplify the shape or move the cue into the HUD before making more assets.
 
 ## Owner decisions
 

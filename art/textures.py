@@ -16,8 +16,10 @@ def get(url):
 
 OUT.mkdir(exist_ok=True)
 for name in NAMES:
+    paths = {key: OUT / f'{name}-{short}.jpg' for key, short in MAPS.items()}
+    missing = {key: path for key, path in paths.items() if not path.is_file()}
+    if not missing:
+        continue
     files = json.loads(get(f'https://api.polyhaven.com/files/{name}'))
-    for key, short in MAPS.items():
-        path = OUT / f'{name}-{short}.jpg'
-        if not path.exists():
-            path.write_bytes(get(files[key]['1k']['jpg']['url']))
+    for key, path in missing.items():
+        path.write_bytes(get(files[key]['1k']['jpg']['url']))

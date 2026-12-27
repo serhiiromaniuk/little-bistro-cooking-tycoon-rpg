@@ -78,7 +78,7 @@ The number after a ticket is its share of the build turns; about 28 of the 100 a
 
 - [ ] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 7 turns
   - [x] [hard] Let the room fill the screen: canvas and zone views by RL (a) «Framing» and «Canvas».
-  - [ ] [hard] Build the art as 3× WebP sheets (RL (a) «Sprites», «Files»): `art/game.py` renders a whole sheet by name at 3× and stores foot, chin and crown points; `art/pack.py` packs only the sheets of that run. `art/textures.py` needs no network when its files are there. Write the sheets of today's models to `art/sheets/`, not to `src/scene/art/`, whose loader takes every WebP there; the game changes in the next slice. Update the Style Guide's commands. Done when: the smoke spec still opens a morning, and `python3 art/pack.py --check` proves one changed sheet with `art/out/` empty and with stale files, an unknown name and an incomplete sheet, and prints art size and texture memory against the budgets.
+  - [x] [hard] Build the art as 3× WebP sheets (RL (a) «Sprites», «Files»): `art/game.py` renders a whole sheet by name at 3× and stores foot, chin and crown points; `art/pack.py` packs only the sheets of that run.
   - [ ] [hard] Show the new sheets in the game: `pack.py` now writes to `src/scene/art/`; load Phaser atlases, crop the room and keep its colour repaint, leave the canvas atlas only what has no art yet, remove `?art=2x`, `art/sheets/` and the old files. Move first-visit worker registration and show `OfflineNote` in pause too (RL (c) «First visit»). Files: src/scene/, src/app/App.tsx, src/platform/offline.ts, src/ui/. Done when: the scene spec passes in WebGL and Canvas, decor and terrace specs pass, feet and tap areas have not moved, and every fresh install in offline.spec.ts, also for updates and schema, enters a morning first and reads the note in pause; without the scene file the load error comes first, readiness after recovery.
   - [ ] [hard] Make the people read on a phone: scale 1.05, head 1.2 times larger, 64×72 frame (RL (a) «Figures»), clearer eyes, brows, hands and hats in `art/people.py`. Put the couple into `art/preview.py`, compare line-ups before and after and fix what is lost at game size. Move bubbles, patience bars, names, carried food and tap areas to the new height. Done when: a browser test measures hero and head against the sizes of RL 1 with no orders open, and a contact sheet at the 667×320 size, in colour and grey, tells all 16 figures apart.
   - [ ] [hard] Bring the room up to the style target: brick, window, wall lamps with baked warm light, shelves, plinths, fuller corners, richer station tops, better entrance and terrace (RL (a) «Coverage», Room). Both room sizes, four floor and four wall colours. Walking lanes, seats, wall decor spots and state signs stay clear. Files: art/rooms.py, art/stations.py. Done when: the kitchen beside `style-target.jpg` shows the same materials, light and density, tests/unit/layout.test.ts and the decor spec pass, and screenshots of both rooms show free lanes and seats.
@@ -123,10 +123,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Next: the 3× sheets slice of T45. Builders read only the section of `docs/Release_Look_UI_Sound.md` their slice names, plus its budgets; it wins over older documents.
-- `frameCamera` works in CSS px; `BistroScene.hudBoxes` lists what counts as HUD. A new HUD element that covers the room must be added there.
-- Orders go compact through `data-compact` on `.hud` (`steps`, then `actions` with «Дії»); T49 replaces it.
-- WebGL is software here and takes over four cores per page. Tag its browser tests with `alone(renderer)`, or late frames pause the game (500 ms gap). Chromium passes after this slice; WebKit was not run.
-- Today's `art/pack.py` stops when any render is missing; the next slice changes that.
-- `src/scene/grayboxAtlas.ts` and `characterArt.ts` hold the old placeholders. Remove each part when its art lands.
-- Schema 80, and this release does not change it. The shelf stays optional behind `?shelf=1`.
+- Next T45 slice moves the 20 WebP and JSON pairs from `art/sheets/` into the game and changes first-visit offline registration.
+- Read RL (a) «Files», (c) «First visit» and the budgets. The Style Guide has the commands. `python3 art/pack.py --check` tests in a temporary directory and measures the packed set.
+- Points are in untrimmed 3× pixels. Use `foot` for placement, including the extra margins on pass, Taras and the terrace. Rooms keep the 960×540 logical frame via `spriteSourceSize`.
+- `frameCamera` works in CSS px. Add HUD boxes that cover the room to `BistroScene.hudBoxes`. Orders go compact via `data-compact` until T49.
+- Use `alone(renderer)` for software WebGL tests to avoid pauses on a 500 ms gap. Both browsers passed the morning smoke spec.
+- `grayboxAtlas.ts` and `characterArt.ts` hold the old placeholders. Remove each part as its art lands.
+- Schema 80 stays for this release. The shelf is optional behind `?shelf=1`.
