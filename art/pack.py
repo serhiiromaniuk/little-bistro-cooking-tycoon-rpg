@@ -195,8 +195,12 @@ def pack_title():
     print(f'Packed the title ({TITLE.stat().st_size / 1e3:.0f} KB) and {len(ICONS)} icons')
 
 
+# strip id: its panels, as in src/content/comics.ts
+COMICS = {'intro': 4, 'first-evening': 2, 'first-helper': 2, 'first-dish': 3, 'first-week': 3, 'first-month': 3}
+
+
 def pack_comic():
-    names = [f'intro-{i}' for i in range(1, 5)]
+    names = [f'{strip}-{i}' for strip, count in COMICS.items() for i in range(1, count + 1)]
     with TemporaryDirectory(dir=PAGE) as temp:
         for name in names:
             with Image.open(OUT / f'{name}.png') as panel:

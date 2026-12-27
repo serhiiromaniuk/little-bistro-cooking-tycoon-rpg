@@ -10,6 +10,7 @@ import { extname, join, relative } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
 import { alone, expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
+import { strips } from '../../src/content/comics';
 import { findDish } from '../../src/content/dishes';
 import { CLOSING_TICKS } from '../../src/core/day';
 import { post } from '../../src/core/ledger';
@@ -135,6 +136,37 @@ test('the game opens, continues and starts anew with its server stopped', alone(
   await skipComic(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
+});
+
+test('the comic pictures not yet seen play with the server stopped', alone('webgl'), async ({ page, site }) => {
+  await noFullscreen(page);
+  await install(page);
+  await toTitle(page);
+  await site.stop();
+
+  const walk = async (title: string, count: number) => {
+    const comic = page.getByRole('dialog', { name: title });
+    for (let i = 0; i < count; i++) {
+      await expect(comic.locator('.comic-count')).toHaveText(`${i + 1} / ${count}`);
+      await expect(comic.locator('img')).toHaveJSProperty('naturalWidth', 960);
+      await comic.getByRole('button', { name: i === count - 1 ? 'Зрозуміло' : 'Далі' }).tap();
+    }
+    await expect(comic).toHaveCount(0);
+  };
+  // The first play of the intro, then every strip from the pause menu.
+  await button(page, 'Нова гра').tap();
+  await button(page, 'Почати заново').tap();
+  await walk(strips[0]!.title, strips[0]!.panels.length);
+  await button(page, 'Назад').tap();
+  const state = createGameState(0);
+  state.story.learned = strips.map(({ id }) => id);
+  await seedSave(page, state);
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  for (const strip of strips) {
+    await pauseMenu(page).getByRole('button', { name: strip.title }).tap();
+    await walk(strip.title, strip.panels.length);
+  }
 });
 
 cutShort('a lost file claims nothing, leaves the game playable and is fetched again', alone('webgl'), async ({ page, site }) => {

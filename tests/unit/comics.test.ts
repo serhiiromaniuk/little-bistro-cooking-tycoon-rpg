@@ -21,9 +21,8 @@ test('has the six strips, the intro of four panels and short ones after it', () 
   }
 });
 
-test('the four intro panels have distinct WebPs and live Ukrainian lettering', () => {
-  const intro = findStrip('intro')!.panels;
-  const pictures = intro.map(({ picture }) => readFileSync(`src/ui/art/${picture}`));
+test('every panel has its own full-size WebP', () => {
+  const pictures = panels.map(({ picture }) => readFileSync(`src/ui/art/${picture}`));
   for (const bytes of pictures) {
     expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
     expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
@@ -32,30 +31,35 @@ test('the four intro panels have distinct WebPs and live Ukrainian lettering', (
     expect(bytes.readUInt16LE(26) & 0x3fff).toBe(960);
     expect(bytes.readUInt16LE(28) & 0x3fff).toBe(672);
   }
-  expect(new Set(pictures.map(bytes => bytes.toString('base64'))).size).toBe(4);
-  expect(intro.map(panel => panel.lettering?.map(label => label.words) ?? [])).toEqual([
-    [], ['ВІЛЬНО'], ['КУХНЯ', 'ЗАЛ'],
-    [money(START_CASH_MINOR), money(UPKEEP_MINOR), 'продукти', 'щодня', 'покупка'],
-  ]);
+  expect(new Set(pictures.map(bytes => bytes.toString('base64'))).size).toBe(17);
+});
+
+test('letters the signs and ledgers live, in Ukrainian and on the picture', () => {
+  const lettering = Object.fromEntries(panels.filter(panel => panel.lettering)
+    .map(panel => [panel.name, panel.lettering!.map(label => label.words)]));
+  expect(lettering).toEqual({
+    'intro 2': ['ВІЛЬНО'],
+    'intro 3': ['КУХНЯ', 'ЗАЛ'],
+    'intro 4': [money(START_CASH_MINOR), money(UPKEEP_MINOR), 'продукти', 'щодня', 'покупка'],
+    'first-evening 2': ['ПЛАН', '1. Чай', '2. Продукти', '3. Покупки'],
+    'first-helper 2': [money(findWorker('helper-1')!.wageMinor), 'за зміну'],
+    'first-dish 2': ['СІМЕЙНА КНИГА'],
+    'first-dish 3': ['МЕНЮ', '+ наша!'],
+    'first-week 1': ['ТИЖДЕНЬ'],
+    'first-week 2': ['КОМАНДА', 'Герої →', 'Персонал', 'РЕЦЕПТ', 'Герої →', 'Лабораторія'],
+    'first-week 3': ['Маленьке бістро'],
+    'first-month 1': ['БІСТРО'],
+    'first-month 2': ['РАХУНКИ'],
+  });
+  for (const { x, y } of panels.flatMap(panel => panel.lettering ?? [])) {
+    expect(x > 0 && x < 320 && y > 0 && y < 224).toBe(true);
+  }
 });
 
 test.each(panels)('$name has a short Ukrainian text', ({ text, lettering }) => {
   expect(text.trim().length).toBeGreaterThan(0);
   expect(text.length).toBeLessThanOrEqual(140);
   for (const words of [text, ...(lettering ?? []).map(label => label.words)]) expect(words).not.toMatch(/[A-Za-z]/);
-});
-
-test.each(panels.slice(4))('$name has a complete SVG with Ukrainian lettering', ({ picture }) => {
-  expect(picture).toMatch(/^<svg [^>]*viewBox="0 0 320 224">.+<\/svg>$/);
-  expect(picture).not.toMatch(/undefined|NaN|\[object| id=/);
-  // Every element that opens is closed, in order.
-  const open: string[] = [];
-  for (const [, closing, tag, self] of picture.matchAll(/<(\/?)([a-z]+)[^>]*?(\/?)>/g)) {
-    if (closing) expect(open.pop()).toBe(tag);
-    else if (!self) open.push(tag!);
-  }
-  expect(open).toEqual([]);
-  for (const [, words] of picture.matchAll(/<text [^>]*>([^<]*)<\/text>/g)) expect(words).not.toMatch(/[A-Za-z]/);
 });
 
 test('tells the money as the game counts it', () => {
@@ -70,14 +74,13 @@ test('weighs a bigger team against a family recipe between the tally and tea', (
   expect(week).toHaveLength(3);
   expect(week[0]!.text).toMatch(/^Тиждень!/);
   expect(week[2]!.text).toContain('чай');
-  const { text, picture } = week[1]!;
+  const { text, lettering } = week[1]!;
   for (const words of ['команда', 'рецепт', '«Героях»']) expect(text).toContain(words);
-  // The clue to each way: learn the skill, then the night tab it opens.
-  for (const words of ['Персонал', 'Лабораторія']) {
-    expect(text).toContain(`«${words}»`);
-    expect(picture).toContain(`>${words}</text>`);
-  }
-  expect(picture.match(/>Герої →</g)).toHaveLength(2);
+  // The clue to each way, side by side: learn the skill, then the night tab it opens.
+  const side = (left: boolean) => lettering!.filter(label => (label.x < 160) === left).map(label => label.words);
+  expect(side(true)).toEqual(['КОМАНДА', 'Герої →', 'Персонал']);
+  expect(side(false)).toEqual(['РЕЦЕПТ', 'Герої →', 'Лабораторія']);
+  for (const words of ['Персонал', 'Лабораторія']) expect(text).toContain(`«${words}»`);
 });
 
 test('opens on the first panel with a way on and a way out', () => {
