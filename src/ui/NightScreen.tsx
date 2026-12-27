@@ -27,6 +27,8 @@ import { recipeCards } from '../core/newRecipes';
 
 export { money };
 export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'newRecipes' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
+/** The same by day, read-only: today's recipes and stock, so it says which phase it is (Playtest1 (a) 3). */
+export type BistroData = NightData & Pick<GameState, 'phase'>;
 
 const sectionNames: Record<NightTab, string> = { stock: 'Запаси', shop: 'Магазин', menu: 'Меню', staff: 'Персонал', shift: 'Зміна', build: 'Будівництво', decor: 'Декор', skills: 'Герої', book: 'Книга', lab: 'Лабораторія' };
 

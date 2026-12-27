@@ -42,6 +42,7 @@ import { STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { closedTables } from '../core/works';
 import { createCheckpoints } from './checkpoints';
 import { guestNotices } from '../ui/notices';
+import type { BistroData, NightData } from '../ui/NightScreen';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
@@ -149,7 +150,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   // A loaded game waits for the player (TR §4.2). Nothing changed, so this writes no checkpoint.
   if (options.restored) addPauseReason(pause, 'restored');
   // Money is shown only once it is committed (TR §4.2), so this can lag behind the state.
-  let shownCash = state.cashMinor;
+  const moneyOf = ({ cashMinor, ledger, loan, reachedBuildMoney, tally }: GameState) =>
+    ({ cashMinor, ledger: structuredClone(ledger), loan: structuredClone(loan), reachedBuildMoney, paid: tally.paid });
+  let savedMoney = moneyOf(state);
   let payment: { amount: number; until: number } | null = null;
   let committedState = structuredClone(state);
   let phasePending = false;
@@ -278,7 +281,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
   let announcedStoves = stoveSnapshot();
-  let announcedCash = shownCash;
+  let announcedCash = savedMoney.cashMinor;
   /** The screen that stands in for the room once the day is over. */
   const strategy = () => screenOf(committedState);
   const worldHeld = () => isPaused(pause) || phasePending || !isTimedPhase(state.phase);
@@ -500,26 +503,26 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET' || event.type === 'BREAK_STARTED'
     || event.type === 'REPAIRED' || event.type === 'PATCHED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
-  const showCash = (cashMinor: number, news = '') => {
+  const showMoney = (money: ReturnType<typeof moneyOf>, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.
-    if (cashMinor > shownCash) {
-      payment = { amount: cashMinor - shownCash, until: state.tick + 50 };
+    if (money.cashMinor > savedMoney.cashMinor) {
+      payment = { amount: money.cashMinor - savedMoney.cashMinor, until: state.tick + 50 };
       setMessage([`Оплачено · +${payment.amount / 100} ₴`, news].filter(Boolean).join(' · '));
     }
-    shownCash = cashMinor;
+    savedMoney = money;
   };
   const movesMoney = new Set(['ORDER_PAID', 'STOCK_BOUGHT', 'ITEM_BOUGHT', 'ITEM_SOLD', 'LOAN_TAKEN', 'MENU_SET', 'BOOKS_CLOSED', 'REPAIRED', 'PATCHED']);
   /** A change of the till is a critical commit, and is shown once it has succeeded. */
   const commitMoney = (events: readonly (DomainEvent | StepEvent)[], observation: string) => {
     if (!events.some(({ type }) => movesMoney.has(type))) return;
-    const cash = state.cashMinor;
+    const money = moneyOf(state);
     const tips = events.reduce((sum, event) => sum + (event.type === 'ORDER_PAID' ? event.tipMinor ?? 0 : 0), 0);
     const news = [tips ? `Чайові ${tips / 100} ₴` : '', levelNews(events), observation].filter(Boolean).join(' · ');
-    if (!checkpoints) { showCash(cash, news); return; }
+    if (!checkpoints) { showMoney(money, news); return; }
     void checkpoints.commit().then((committed) => {
       if (!committed || left) return;
-      showCash(cash, news);
+      showMoney(money, news);
       publish();
     });
   };
@@ -527,7 +530,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const resetDriver = phasePending || !isTimedPhase(state.phase);
     committedState = structuredClone(state);
     phasePending = false;
-    showCash(state.cashMinor);
+    showMoney(moneyOf(state));
     if (resetDriver) driver.reset();
     publish();
     for (const listener of listeners) listener();
@@ -552,7 +555,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     clearBasketOnCommit = fillOnCommit = false;
     nightPending = false;
     // No guest pays at night, so money from the shop or a loan is shown without a payment message.
-    shownCash = state.cashMinor;
+    savedMoney = moneyOf(state);
     for (const listener of listeners) listener();
   };
   /** Tells subscribers if anything they show has changed. */
@@ -590,7 +593,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const takeChanges = () => {
     const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
     if (nextDayTally === announcedDayTally && nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
-      && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+      && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && savedMoney.cashMinor === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
     announcedDayTally = nextDayTally;
     announcedShift = nextShift;
     announcedCook = nextCook;
@@ -603,7 +606,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     announcedStrategy = nextStrategy;
     announcedKitchen = nextKitchen;
     announcedGuestNotices = nextGuestNotices;
-    announcedCash = shownCash;
+    announcedCash = savedMoney.cashMinor;
     announcedStoves = nextStoves;
     announcedWork = nextWork;
     announcedFraming = nextFraming;
@@ -703,6 +706,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Tells subscribers about the chooser, which no tick has to move. */
   const publishPrep = () => { if (takeChanges()) for (const listener of listeners) listener(); };
   const closePrep = () => { prep = null; publishPrep(); };
+  /** What the sections of the night, and of the day view, show of a state. */
+  const sectionData = (source: GameState) => ({
+    bistro: source.bistro, shiftHours: source.shiftHours, devShift, breaks: source.breaks, reputation: source.reputation, built: source.built, works: source.works,
+    day: source.day, seed: source.seed, batches: source.batches, deliveries: source.deliveries, supplierId, items: source.items, menu: source.menu, prices: source.prices, skills: source.skills, book: source.book, regular: source.regular, criticPraiseDay: source.criticPraiseDay, dishwasher: source.dishwasher, stations: source.stations, fitted: source.fitted, mastery: source.mastery, preps: source.preps, wroteOff: source.wroteOff,
+    resaleMinor: daySums(source.ledger).resaleMinor,
+    debtMinor: source.loan?.owedMinor ?? 0,
+    loanPortions: loanOffered(source) ? menuPortions(source) : null,
+    suppliesPortions: suppliesOffered(source) ? menuPortions(source) : null,
+    sp: { 'hero-1': source.growth['hero-1'].sp, 'hero-2': source.growth['hero-2'].sp },
+    spending: source.skills.includes('D06') ? spendingReport(source) : null,
+    growth: source.growth, reachedBuildMoney: source.reachedBuildMoney, opened: source.story.opened, newRecipes: source.newRecipes,
+    staff: source.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: source.training, assistantPrep: source.assistantPrep, familyDish: source.familyDish, lab: source.lab, patchTicks: source.patchTicks,
+  }) satisfies Omit<NightData, 'basket' | 'pending'>;
   return {
     board: () => ({ owned: hasBoard(state), menu: [...state.menu], prices: { ...state.prices }, stopList: [...stopListOf(state)] }),
     activeHero: () => state.activeCharacterId,
@@ -928,17 +944,21 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     nameVariant: (sequence: number, name: string) => send({ type: 'NAME_VARIANT', sequence, name }),
     setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
-      bistro: committedState.bistro, shiftHours: committedState.shiftHours, devShift, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
-      day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, criticPraiseDay: committedState.criticPraiseDay, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
-      resaleMinor: daySums(committedState.ledger).resaleMinor,
-      debtMinor: committedState.loan?.owedMinor ?? 0,
-      loanPortions: loanOffered(committedState) ? menuPortions(committedState) : null,
-      suppliesPortions: suppliesOffered(committedState) ? menuPortions(committedState) : null,
-      sp: { 'hero-1': committedState.growth['hero-1'].sp, 'hero-2': committedState.growth['hero-2'].sp }, basket, pending: nightPending,
-      spending: committedState.skills.includes('D06') ? spendingReport(committedState) : null,
-      growth: committedState.growth, reachedBuildMoney: committedState.reachedBuildMoney, opened: state.story.opened, newRecipes: { ...committedState.newRecipes, seen: state.newRecipes.seen },
-      staff: committedState.staff.map(({ id, works, xp, level, jobs }) => ({ id, works, xp, level, jobs })), training: committedState.training, assistantPrep: committedState.assistantPrep, familyDish: committedState.familyDish, lab: committedState.lab, patchTicks: committedState.patchTicks,
-    }),
+      ...sectionData({ ...committedState, story: state.story, newRecipes: { ...committedState.newRecipes, seen: state.newRecipes.seen } }),
+      basket, pending: nightPending,
+    } satisfies NightData),
+    /**
+     * The sections by day (Playtest1 (a) 3): the live state, which stands still while they are open,
+     * with every sum as it was last saved. 'null' while they are shut.
+     */
+    bistroSnapshot: () => {
+      if (!viewingBistro) return 'null';
+      const { paid, ...money } = savedMoney;
+      return JSON.stringify({
+        ...sectionData({ ...state, ...money, tally: { ...state.tally, paid } }),
+        phase: state.phase, basket: [], pending: false,
+      } satisfies BistroData);
+    },
     strategy,
     clock,
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
@@ -960,6 +980,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (!viewInterrupted && pause.reasons.size === 0) resume(pause);
       driver.reset();
       announce();
+      // After an interruption the pause stays, so nothing else says that the view has gone.
+      for (const listener of listeners) listener();
     },
     viewingBistro: () => viewingBistro,
     day: () => phasePending ? committedState.day : state.day,
@@ -973,7 +995,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     goToNight: () => send({ type: 'GO_TO_NIGHT' }),
     startNextDay: () => send({ type: 'START_NEXT_DAY', devShift }),
     /** The committed sum, in minor units. */
-    cash: () => shownCash,
+    cash: () => savedMoney.cashMinor,
     pause: () => send({ type: 'PAUSE' }),
     resume: () => send({ type: 'RESUME' }),
     paused: () => isPaused(pause),
@@ -988,7 +1010,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       // Whatever was paid or spent before the freeze is committed now.
       if (phasePending) revealPhase();
       else if (nightPending) revealNight();
-      else showCash(state.cashMinor);
+      else showMoney(moneyOf(state));
       clearPauseReason(pause, 'storage-error');
       publish();
       announce();
