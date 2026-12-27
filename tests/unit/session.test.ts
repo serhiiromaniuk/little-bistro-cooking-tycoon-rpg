@@ -214,7 +214,7 @@ test('counter assignment, handoff and passive completion publish each status onc
   expect(hud).toContain('Збирає');
   session.selectHero('hero-2');
   expect(saves.at(-1)!.characters[0]!.task?.mode).toBe('passive');
-  session.walkTo('table-2');
+  session.walkTo('table-1');
   for (let i = 0; i < 80; i++) session.frame(now += 100);
   expect(session.heroes()[0]!.task).toBeNull();
   expect(saves.at(-1)!.characters[0]!.task).toBeNull();
@@ -264,9 +264,9 @@ test('rejected orders explain the reason until the next accepted order', () => {
   session.selectHero('hero-2');
   session.walkTo('pass');
   expect(session.rejection()).toBe('Станція зайнята');
-  session.walkTo('table-2');
+  session.walkTo('table-1');
   expect(session.rejection()).toBeNull();
-  expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
+  expect(session.heroes()[1]!.walk?.targetId).toBe('table-1');
 });
 
 test('a refusal gives way to news and goes away by itself', () => {

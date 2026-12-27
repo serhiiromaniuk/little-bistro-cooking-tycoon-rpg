@@ -31,7 +31,7 @@ def sprite(source, name, spec, animated=False):
         render = image.convert('RGBA')
     if not render.getbbox():
         raise ValueError(f'Blank render: {path.name}')
-    if animated or name.startswith('food-'):
+    if animated or name.startswith('food-') or name in SHEETS['ware']:
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')

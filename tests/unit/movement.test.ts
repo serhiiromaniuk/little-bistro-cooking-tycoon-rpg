@@ -38,7 +38,7 @@ describe('tick-based walks', () => {
     const { state } = game();
     expect(state.characters).toEqual([
       { id: 'hero-1', cell: at(2, 3), walk: null, task: null, carrying: null },
-      { id: 'hero-2', cell: at(9, 3), walk: null, task: null, carrying: null },
+      { id: 'hero-2', cell: at(8, 4), walk: null, task: null, carrying: null },
     ]);
     for (const { cell } of state.characters) expect(roomOf(state).paths.isFree(cell)).toBe(true);
   });

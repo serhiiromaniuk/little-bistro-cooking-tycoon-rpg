@@ -1,6 +1,6 @@
 // The rendered art of docs/art/Style_Guide.md: 3× sheets from `art/game.py` and `art/pack.py`.
 import type Phaser from 'phaser';
-import { findDish } from '../content/dishes';
+import { findDish, type WareKind } from '../content/dishes';
 import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
 import { wholeRoom } from '../core/room';
@@ -65,7 +65,17 @@ export function foodFrame(dishId: string, stepsDone?: number) {
 
 /** A food picture, centred on this point of the world, this large beside its 36×27 frame. */
 export function setFood(image: Phaser.GameObjects.Image, frame: string, size: number) {
-  return image.setTexture(sheetKey('food'), frame).setScale(size / SCALE);
+  return image.setTexture(sheetKey('food'), frame).setOrigin(0.5).setScale(size / SCALE);
+}
+
+export type WareState = 'clean' | 'dirty';
+/** The stack of this many plates or cups, or null when there are none (art/ware.py). */
+export const stackFrame = (state: WareState, kind: WareKind, count: number) => count ? `${state}-${kind}s-${count}` : null;
+
+/** A picture of ware, or of the work on it, standing on this point of the world. */
+export function setWare(image: Phaser.GameObjects.Image, frame: string) {
+  const { foot, sourceSize } = artPlace(frame)!.frame;
+  return image.setTexture(sheetKey('ware'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
 }
 
 /** A picture whose foot stands at this point of the world. */

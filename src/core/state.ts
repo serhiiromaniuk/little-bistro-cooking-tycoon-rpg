@@ -259,7 +259,8 @@ export const START_CASH_MINOR = 90_000;
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
   'hero-1': { x: 2, y: 3 },
-  'hero-2': { x: 9, y: 3 },
+  // Between the tables, where Mira covers no place setting.
+  'hero-2': { x: 8, y: 4 },
 };
 
 export function createGameState(seed: number, devShift: DevShift | null = null): GameState {

@@ -107,18 +107,18 @@ test('a tap during a switch hits what was last drawn', async ({ page }) => {
   const drawn = await camera();
   expect(drawn.x).toBeGreaterThan(kitchen.x);
   expect(drawn.x).toBeLessThan(dining.x);
-  // The middle of table-2's sprite, placed on screen by the transform that was drawn.
+  // The middle of table-1's sprite, placed on screen by the transform that was drawn.
   const point = await page.evaluate(({ x, y, zoom }) => {
     const canvas = document.querySelector('canvas')!;
     const rect = canvas.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2 + (496 - x) * zoom * rect.width / canvas.width, y: rect.top + rect.height / 2 + (307 - y) * zoom * rect.height / canvas.height };
+    return { x: rect.left + rect.width / 2 + (592 - x) * zoom * rect.width / canvas.width, y: rect.top + rect.height / 2 + (259 - y) * zoom * rect.height / canvas.height };
   }, drawn);
   // Move the camera without letting it draw: the tap must still resolve against the drawn frame.
   await page.evaluate(() => window.__bistro!.setCamera!(2, 200, 100));
   await page.touchscreen.tap(point.x, point.y);
-  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('table-2');
+  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('table-1');
   const ordered = await heroes(page);
-  expect(ordered[1]!.walk?.targetId).toBe('table-2');
+  expect(ordered[1]!.walk?.targetId).toBe('table-1');
   expect(ordered[0]!.walk).toBeNull();
 });
 

@@ -3,7 +3,8 @@ import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
-import { artPlace, foodFrame, sheets } from '../../src/scene/art';
+import { WARE_SUPPLY } from '../../src/core/state';
+import { artPlace, foodFrame, sheets, stackFrame } from '../../src/scene/art';
 
 const people = ['lev', 'mira', ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
 const stations = wholeRoom.entries.map(({ id }) => id);
@@ -19,6 +20,16 @@ describe('rendered art', () => {
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
     expect([...new Set(wanted)].sort()).toEqual(Object.keys(sheets.get('food')!.frames).sort());
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
+  });
+
+  it('has clean and dirty ware for every count, on a table and while it is washed or cleared', () => {
+    const kinds = ['plate', 'cup'] as const, states = ['clean', 'dirty'] as const;
+    const wanted = kinds.flatMap(kind => [
+      ...states.flatMap(state => [`${state}-${kind}-icon`, ...Array.from({ length: WARE_SUPPLY[kind] }, (_, i) => stackFrame(state, kind, i + 1)!)]),
+      `dirty-${kind}`, `work-wash-${kind}`,
+    ]);
+    expect([...wanted, 'work-clear'].sort()).toEqual(Object.keys(sheets.get('ware')!.frames).sort());
+    for (const kind of kinds) for (const state of states) expect(stackFrame(state, kind, 0)).toBeNull();
   });
 
   it('stands each picture on the foot the game was laid out for', () => {

@@ -38,7 +38,7 @@ Use logical pixels at zoom 1. The `view` in [iso.ts](../../src/scene/iso.ts) set
 - A station or table uses a **96×76** frame with its foot at **(48, 76)**. A person uses **64×72** with the foot at **(32, 67)**. The pass has 4 px above, and the deck 4 px on either side. Use the stored foot to place each frame.
 - [BistroScene.ts](../../src/scene/BistroScene.ts) projects the station’s bottom corner `(position.x + footprint.w, position.y + footprint.h)`. For a 1×1 footprint the floor center is 16 px above that foot. For the 1×2 counter and pass it is 16 px right and 24 px up. The full diamond extends 64 px right of the foot, but the frame ends at 48 px. Shorten the right end and keep the shadow compact, or its edge is cut straight. Check both sides of the pass.
 - Feet determine depth by grid x + y, then ID on ties, with tables behind figures at the same depth. Keep feet fixed between poses. Check overlap with the neighbor in front, especially the fridge and board. A tall silhouette must leave the next station’s tool visible.
-- Room and deck use top-left origins. Props use their centers. The scene centers a meal 46 px above the table foot and dirty ware 52 px above it, and carried food on the hand point of the pose, else 18 px right and 22 px above the actor foot. A dish is drawn at 0.85 of its frame in hands, 0.9 on the pass and tables, 1.2 while worked on and 0.75 in a tag (`FOOD` in [BistroScene.ts](../../src/scene/BistroScene.ts)). Leave those spots clear. Check the pass with several dishes and the board with the knife.
+- Room and deck use top-left origins. Food and decor use their centers, ware its stored foot. The scene centers a meal 46 px above the table foot and carried food on the hand point of the pose, else 18 px right and 22 px above the actor foot. A dish is drawn at 0.85 of its frame in hands, 0.9 on the pass and tables, 1.2 while worked on and 0.75 in a tag (`FOOD` in [BistroScene.ts](../../src/scene/BistroScene.ts)). Ware stands at the points in `wareSpots` there: clean at the near end of the counter, dirty on the drainer of the sink, foam in the basin. Leave those spots clear and never model a plate or cup into the furniture, since every one the player sees is counted. Check the pass with several dishes and the board with the knife.
 
 ### Camera and phone checks
 
@@ -156,7 +156,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | A | `table-1`, `stove` | 96×76 | Round wood top with a clear center. Single dark burner, pale enamel surround and two broad knobs. |
 | B | `fridge`, `cutting-board`, `sink` | 96×76 | Tall cool door, pale board with a notch, deep basin and high tap. |
 | B | `counter`, `pass` | 96×76 | Two-cell surfaces. Closed prep cabinet and open handoff shelf with room for dishes. |
-| B | `entrance`, `cash-desk`, `dish-return` | 96×76 | Open threshold and mat, till with display, low rack with stacked plates. |
+| B | `entrance`, `cash-desk`, `dish-return` | 96×76 | Open threshold and mat, till with display, hatch with an empty steel tray. |
 | B | `table-2` | 96×76 | Reuse the table model. Keep the number legible. |
 | C | `stove2`, `table-3`, `table-4`, `table-5`, `table-6`, `table-7`, `table-8` | 96×76 | Second burner, larger hall and terrace. Reuse geometry, keep distinct names. |
 | A | `lev` | 64×72 | `hero-1` |
@@ -164,18 +164,18 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `office`, `couple`, `gourmet`, `freelancer`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
 | B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
-| B | `clean-plate-icon`, `dirty-plate-icon` | 20×16 | Count signs |
-| B | `clean-cup-icon`, `dirty-cup-icon` | 20×17 | Count signs |
-| B | `dirty-plate`, `dirty-cup` | 36×32 | Table overlays with curls |
+| B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |
+| B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Count signs on the front of the counter and the sink |
+| B | `dirty-plate`, `dirty-cup` | 40×44 | Left on a table, with curls. The cup lies on its side, or the curls look like the steam of a fresh tea |
 | B | `bubble-order`, `bubble-smile` | 34×34 | Order pad and greeting |
-| B | `work-wash`, `work-clear` | 40×32, 36×24 | Foam and wiping cloth |
+| B | `work-wash-plate`, `work-wash-cup`, `work-clear` | 40×38, 34×24 | Foam round what is being washed, wiping cloth |
 | B | `room` | 960×540 | Start floor and rear walls |
 | C | `room-large` | 960×540 | Extend the hall to 11 rows. Keep the kitchen at 8. |
 | C | `terrace`, `terrace-closed` | 256×160 | Both at (528, 321). Add wet boards and a barrier when closed. |
 | C | `plant`, `lamp`, `record-player`, `pro-knife` | 32×48, 32×48, 40×48, 34×14 | Floor pieces and board tool |
 | C | `ficus`, `sideboard`, `garland`, `painting`, `family-photos` | 40×60, 44×50, 168×100, 34×44, 40×46 | Keep wall pieces aligned with the wall slope. The hall's fixed window and lamps stand between the spots of `decorSpots`. |
 
-Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. Food renders with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
+Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. Food and ware render with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
 
 The board, name sign, containers, progress, heat and patience use scene graphics or text. Style them together with the atlas. Keep the player’s name and prices dynamic. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
 
@@ -192,7 +192,7 @@ python3 art/pack.py
 python3 art/pack.py --check
 ```
 
-- Use `stations` for all equipment and tables, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
+- Use `stations` for all equipment and tables, `ware` for plates and cups, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
 - Render sprites at 3× and rooms at 2.5×. Keep the base pose under its existing name and use suffixes such as `lev-walk-front-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin`, `crown` and the carrying `hand`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
 - Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check` and project the release with `python3 art/budget.py` after the production build.
 

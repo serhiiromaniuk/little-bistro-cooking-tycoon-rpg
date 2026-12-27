@@ -3,7 +3,7 @@ import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId, WARE_SUPPLY } from '../../src/core/state';
-import { waresInUse } from '../../src/core/wares';
+import { nextToWash, washWare, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, cooked, plated, takeWares } from './waiting';
 
@@ -44,6 +44,21 @@ it('holds a plated salad on one plate, and none while it is only cut', () => {
 });
 
 describe('washing wares', () => {
+  it('names the kind it is about to wash', () => {
+    const state = createGameState(0);
+    expect(nextToWash(state)).toBeNull();
+    expect(washWare(state)).toBe(false);
+    for (const [plate, cup, next] of [
+      [{ clean: 4, dirty: 2 }, { clean: 1, dirty: 1 }, 'plate'],
+      [{ clean: 4, dirty: 2 }, { clean: 0, dirty: 2 }, 'cup'],
+      [{ clean: 6, dirty: 0 }, { clean: 1, dirty: 1 }, 'cup'],
+    ] as const) {
+      state.wares = { plate: { ...plate }, cup: { ...cup } };
+      expect(nextToWash(state)).toBe(next);
+      expect(washWare(state)).toBe(true);
+      expect(state.wares[next].dirty).toBe({ plate, cup }[next].dirty - 1);
+    }
+  });
   it('rejects an empty sink and washes with both heroes carrying food', () => {
     const state = createGameState(0), pause = createPauseController();
     const wash = () => dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });

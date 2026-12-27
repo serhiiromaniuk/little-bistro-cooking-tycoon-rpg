@@ -21,11 +21,11 @@ describe('session walking', () => {
     expect(first.walk?.stepTicks).toBe(1);
     expect(first.foot).toEqual({ x: 1.5, y: 3 });
     expect(first.step).toEqual({ dx: -1, dy: 0, distance: 0.5 });
-    expect(second.foot).toEqual({ x: 9, y: 3 });
+    expect(second.foot).toEqual({ x: 8, y: 4 });
     expect(second.walk).toBeNull();
     session.selectHero('hero-2');
-    session.walkTo('table-2');
-    expect(session.heroes()[1]!.walk?.targetId).toBe('table-2');
+    session.walkTo('table-1');
+    expect(session.heroes()[1]!.walk?.targetId).toBe('table-1');
   });
 
   it('walks across the morning boundary without losing a step or pausing', () => {

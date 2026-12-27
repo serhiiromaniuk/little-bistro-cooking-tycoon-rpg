@@ -147,7 +147,7 @@ describe('rejected saves', () => {
   });
 
   const hero1 = { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null, carrying: null };
-  const hero2 = { id: 'hero-2', cell: { x: 9, y: 3 }, walk: null, task: null, carrying: null };
+  const hero2 = { id: 'hero-2', cell: { x: 8, y: 4 }, walk: null, task: null, carrying: null };
   const uint32 = [-1, 2 ** 32, 1.5, NaN, '1', null];
   const count = [-1, 1.5, NaN, Infinity, 2 ** 53, '1', null];
   it.each<[string, unknown[]]>([

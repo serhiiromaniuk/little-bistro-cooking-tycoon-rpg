@@ -169,5 +169,6 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T45: check the 16 figures, hero taps and signs above heads on both phones. Browser checks only.
 - T45 room: on both phones look at the kitchen, the hall with every wall and floor colour, and the terrace: are lamps, shelves and brick rich but calm, and do stations, food and people stand out? Browser checks only.
+- T46 ware: read the plate and cup counts and tell clean from dirty stacks on the small phone. Browser checks only.
 - T46 food: tell the 16 dishes apart on the pass, in hands and on a table on the small phone. Browser checks only.
 - T45 motion: check Lev’s steps and the dish in either hand, the seated student and the 2.5× room on both phones. Browser checks only.

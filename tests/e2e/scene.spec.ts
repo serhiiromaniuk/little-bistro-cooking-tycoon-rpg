@@ -129,17 +129,17 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   verify(moving);
   expect(await page.evaluate(() => window.__bistro!.spriteFrame!('hero-1'))).toBe('lev');
   expect(moving[1]!.walk).toBeNull();
-  expect(moving[1]!.cell).toEqual({ x: 9, y: 3 });
+  expect(moving[1]!.cell).toEqual({ x: 8, y: 4 });
   await expect.poll(async () => (await sample())[0]!.walk, { timeout: 5000 }).toBeNull();
   const arrived = await sample();
   verify(arrived);
   expect(arrived[0]!.cell).toEqual({ x: 1, y: 1 });
   await page.getByRole('button', { name: 'Міра, готова' }).tap();
   await expect(page.getByRole('button', { name: 'Міра, готова' })).toHaveAttribute('aria-pressed', 'true');
-  await tap('table-2');
+  await tap('table-1');
   await page.waitForFunction(() => {
     const walk = window.__bistro!.heroes!()[1]!.walk;
-    return walk?.targetId === 'table-2' && walk.stepTicks > 0;
+    return walk?.targetId === 'table-1' && walk.stepTicks > 0;
   });
   const second = await sample();
   verify(second);
@@ -161,7 +161,7 @@ test('a tap on the other hero\'s work names whose it is and orders nobody, also 
   await overview.tap();
   await cameraSettled(page);
   const before = await heroes(page);
-  await tap('table-2');
+  await tap('table-1');
   await expect(prompt).toContainText('Це робота Міри');
   expect(await heroes(page)).toEqual(before);
   await expect(page.getByRole('button', { name: 'Лев, готовий' })).toHaveAttribute('aria-pressed', 'true');
@@ -174,10 +174,10 @@ test('a tap on the other hero\'s work names whose it is and orders nobody, also 
   await tap('fridge');
   await expect(prompt).toContainText('Це робота Лева');
   expect(await heroes(page)).toEqual(before);
-  await tap('table-2');
+  await tap('table-1');
   await expect(prompt).toHaveCount(0);
   const after = await heroes(page);
-  expect(after[1]!.walk?.targetId).toBe('table-2');
+  expect(after[1]!.walk?.targetId).toBe('table-1');
   expect(after[0]).toEqual(before[0]);
 });
 

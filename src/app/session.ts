@@ -33,6 +33,7 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
+import { nextToWash } from '../core/wares';
 import { createGameState, focusedZone, worksAt } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
@@ -900,6 +901,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     familyBookText: () => familyBookText(committedState),
     /** The clean and dirty wares not in use, to draw. */
     wares: () => structuredClone(state.wares),
+    /** The kind of ware that whoever is at the sink is washing. */
+    washing: () => nextToWash(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
     tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {
       const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');

@@ -78,7 +78,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 12 turns including food and two for comics
-  - [ ] [hard] Draw ware and make counts visible on the furniture. In art/stations.py remove baked stacks, add a ware sheet via art/game.py and swap grayboxAtlas.ts for it in BistroScene.ts. Show clean and dirty cups and plates at the counter and sink, empty when zero, dirty ware on tables, foam and cloth at work. Keep counts legible beside the stacks. Fix Mira hiding table 1's place setting on the first morning through the art or staging, keeping feet and paths true. Done when art.test.ts covers all variants and a browser shift shows taking, returning and washing both kinds at 667×320 in grey.
+  - [x] [hard] Draw ware and make counts visible on the furniture.
   - [ ] [worker] Replace all bought decor and equipment drawings in grayboxAtlas.ts and BistroScene.ts with a decor sheet in art/game.py. Use decorSpots, keep the knife clear of food, and give the dishwasher, fittings and purchases visible homes wherever they appear. Keep the wall repaint and the window, lamps and people readable with everything owned. Done when art.test.ts checks the content IDs and decor.spec.ts shows the furnished hall after reload and sale, with no floating pieces.
   - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
   - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
@@ -124,8 +124,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Turn 270 of 362. T45 used six builds. T46 has one done and eight open. Next plan adds skill, status and section icons, then comics in two batches.
-- Food uses foodFrame and setFood. The three pass spots now follow the runner. Check the pickup label, counter and ware signs with orders open.
-- Use art/pack.py --check and art/budget.py after the build. The trial has just 2.53 MB of texture headroom. Keep DOM art out of loadArt.
+- T46 ware is done: art/ware.py has a stack for each count, and stackFrame and setWare in art.ts place it. wareSpots in BistroScene.ts holds the spots and the count signs, which hang on the counter and the sink inside their tap areas.
+- Never model a plate or cup into furniture: every one the player sees is counted. The counter's clean ware is at the near end, the work on the cloth at x + 24.
+- Mira starts at (8, 4), which is also table 2's anchor, so a tap on table 2 at the start makes no walk. Tests that need a walk send her to table 1.
+- The dish set aside is still only a tag, now below the clean count. The containers slice draws it.
+- grayboxAtlas.ts keeps the bubbles, the decor and the knife. window.__bistro.ware() gives the ware on the screen and the counts.
+- Use art/pack.py --check and art/budget.py after the build. The projection already includes ware, and has 2.53 MB of texture headroom. Keep DOM art out of loadArt.
 - The hall repaint uses a half-size mask and TINTED in art/rooms.py. Keep tall pieces clear of walking cells.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

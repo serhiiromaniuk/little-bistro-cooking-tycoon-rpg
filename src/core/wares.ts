@@ -39,11 +39,16 @@ export function advanceDishwasher(state: GameState): void {
   state.dishwasher = null;
 }
 
-/** Wash plates first, unless the last clean cup is already in use. */
+/** What is washed next: plates first, unless the last clean cup is already in use. */
+export function nextToWash({ wares: { plate, cup } }: GameState): WareKind | null {
+  if (cup.dirty && (!cup.clean || !plate.dirty)) return 'cup';
+  return plate.dirty ? 'plate' : null;
+}
+
 export function washWare(state: GameState): boolean {
-  const { plate, cup } = state.wares;
-  const ware = cup.clean === 0 && cup.dirty > 0 ? cup : plate.dirty > 0 ? plate : cup;
-  if (!ware.dirty) return false;
+  const kind = nextToWash(state);
+  if (!kind) return false;
+  const ware = state.wares[kind];
   ware.dirty--;
   ware.clean++;
   return true;

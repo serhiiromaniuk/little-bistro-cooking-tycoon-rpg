@@ -47,51 +47,6 @@ export function createGrayboxAtlas(scene: Phaser.Scene) {
   ctx.strokeStyle = '#29343a'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.arc(smile + 17, top + 17, 8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   add('bubble-smile', smile, top, 34, 34);
-  // Plates and cups for the ware counts and the tables. A dirty one has brown smears.
-  const plate = (x: number, y: number, dirty: boolean) => {
-    oval(x + 10, y + 8, 10, 7, '#29343a');
-    oval(x + 10, y + 8, 9, 6, '#f4f6f4');
-    oval(x + 10, y + 8, 5, 3, '#d5dcda');
-    if (dirty) { oval(x + 7, y + 7, 4, 2.5, '#8a5a2b'); oval(x + 13, y + 10, 3, 2, '#8a5a2b'); box(x + 13, y + 4, 2, 2, '#5e3a18'); }
-  };
-  const cup = (x: number, y: number, dirty: boolean) => {
-    ctx.strokeStyle = '#29343a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x + 14, y + 8, 4, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-    box(x + 3, y + 1, 12, 15, '#29343a');
-    box(x + 4, y + 2, 10, 13, '#f4f6f4');
-    if (dirty) { box(x + 4, y + 2, 10, 3, '#8a5a2b'); box(x + 8, y + 5, 3, 7, '#8a5a2b'); }
-  };
-  const row = 60;
-  for (const [i, state] of ['clean', 'dirty'].entries()) {
-    const x = 960 + i * 48;
-    plate(x, row, i === 1);
-    add(`${state}-plate-icon`, x, row, 20, 16);
-    cup(x + 24, row, i === 1);
-    add(`${state}-cup-icon`, x + 24, row, 20, 17);
-  }
-  // A dirty dish left on a table: the dish with a warning smell over it, so it reads from afar.
-  for (const [i, [kind, draw]] of ([['plate', plate], ['cup', cup]] as const).entries()) {
-    const x = 1056 + i * 48;
-    draw(x + 8, row + 14, true);
-    ctx.strokeStyle = '#4f6b2a'; ctx.lineWidth = 2;
-    for (const dx of [11, 18, 25]) {
-      ctx.beginPath(); ctx.moveTo(x + dx, row + 12); ctx.quadraticCurveTo(x + dx - 4, row + 9, x + dx, row + 6); ctx.quadraticCurveTo(x + dx + 4, row + 3, x + dx, row); ctx.stroke();
-    }
-    add(`dirty-${kind}`, x, row, 36, 32);
-  }
-  // Foam over the sink while somebody washes.
-  const foam = 1152;
-  for (const [x, y, radius] of [[9, 18, 8], [20, 14, 10], [30, 20, 7], [16, 23, 7], [26, 6, 4], [8, 6, 3]] as const) {
-    circle(foam + x, row + y, radius, '#29343a');
-    circle(foam + x, row + y, radius - 1.5, '#cdeefa');
-    circle(foam + x - radius / 3, row + y - radius / 3, radius / 4, '#ffffff');
-  }
-  add('work-wash', foam, row, 40, 32);
-  // A cloth wiping a table.
-  const cloth = 1200;
-  polygon([{ x: cloth + 3, y: row + 10 }, { x: cloth + 22, y: row + 3 }, { x: cloth + 33, y: row + 13 }, { x: cloth + 13, y: row + 21 }], '#3f9fd0');
-  for (const offset of [9, 16]) box(cloth + offset, row + 9, 4, 6, '#d8f0fa');
-  add('work-clear', cloth, row, 36, 24);
   // Equipment bought at night: a potted plant, a floor lamp, a record player and a chef's knife.
   const shelf = 120;
   for (const [x, y, rx, ry] of [[16, 10, 7, 10], [8, 18, 8, 6], [24, 17, 8, 6], [16, 22, 9, 7]] as const) oval(960 + x, shelf + y, rx, ry, '#3f8f3a');

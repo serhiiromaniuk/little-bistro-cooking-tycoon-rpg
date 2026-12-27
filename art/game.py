@@ -33,6 +33,10 @@ STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup':
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
 SHEETS = {
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
+    # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
+    'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
+                  for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2', 'plate-icon', 'cup-icon'))
+            + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup', 'work-clear'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dish-return'),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
@@ -100,7 +104,7 @@ def shoot_mask(name):
     bpy.ops.render.render(write_still=True)
 
 
-def render(name, model, size, origin, shadow=None, **light):
+def render(name, model, size, origin, shadow=None, at_origin=False, **light):
     import bpy
     from bpy_extras.object_utils import world_to_camera_view
     from mathutils import Vector
@@ -129,7 +133,7 @@ def render(name, model, size, origin, shadow=None, **light):
         shoot_mask(name)
 
     # Points are in untrimmed source pixels, relative to the top left.
-    if pivot is not None:
+    if pivot is not None or at_origin:
         foot = (ox * scale, oy * scale)
     else:
         foot = (pixels[0] // 2, pixels[1] - bottom * scale) if shadow else (left * scale, top * scale)
@@ -158,10 +162,11 @@ def main():
     from people import CAST
     from rooms import ROOMS
     from stations import STATIONS
+    from ware import WARE
 
     rooms = set(SHEETS['terrace']) | {'room', 'room-large'}
     if (set(PEOPLE) != CAST.keys() | {'couple'} or set(SHEETS['stations']) != STATIONS.keys()
-            or set(SHEETS['food']) != FOOD.keys()
+            or set(SHEETS['food']) != FOOD.keys() or set(SHEETS['ware']) != WARE.keys()
             or rooms != ROOMS.keys()):
         sys.exit('Sheet catalogue does not match the models')
     OUT.mkdir(exist_ok=True)
@@ -177,6 +182,9 @@ def main():
             elif sheet == 'food':
                 # Food is the strongest accent in the room, and the room's AgX view washes it out.
                 frames[name] = render(name, FOOD[name], (36, 27), (18, 18.5), ((18, 19.5), (15, 6.5)), view='Standard', exposure=-0.2)
+            elif sheet == 'ware':
+                model, size, foot, radii = WARE[name]
+                frames[name] = render(name, model, size, foot, radii and (foot, radii), at_origin=True, view='Standard', exposure=-0.2)
             elif sheet in PEOPLE:
                 frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:

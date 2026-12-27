@@ -23,12 +23,6 @@ def cabinet(half_x=0.44, half_y=0.42, height=0.62, side_door=True):
     return height + 0.075
 
 
-def plates(x, y, z, count):
-    for i in range(count):
-        cylinder((x, y, z + i * 0.022), 0.14, 0.018, PORCELAIN, bevel=0.006, roughness=0.2)
-        ring((x, y, z + i * 0.022 + 0.01), 0.11, 0.006, '#6F8FA6', metallic=0)
-
-
 def small_plant(x, y, z, flower, spread=0.09):
     cylinder((x, y, z + 0.055), 0.06, 0.11, '#3E8E98', bevel=0.02)
     for _ in range(24):
@@ -60,6 +54,15 @@ def cloth(x, y, z, w, d, turn=0.0, color='green'):
     for side in (-1, 1):
         lift = side * d * 0.32
         box((x - math.sin(turn) * lift, y + math.cos(turn) * lift, z + 0.013), (w, 0.018, 0.004), stripe, bevel=0.001, turn=turn)
+
+
+def basket(x, y, z):
+    """A low basket with three loaves."""
+    for i in range(3):
+        ring((x, y, z + 0.02 + i * 0.03), 0.15 + i * 0.008, 0.02, ('#A8763E', '#C2904F')[i % 2], roughness=0.9, metallic=0)
+    cylinder((x, y, z + 0.02), 0.15, 0.03, '#8A5A34')
+    for dx, dy, turn in ((-0.05, -0.06, 0.4), (0.06, -0.01, 1.3), (-0.02, 0.07, 0.2)):
+        ball((x + dx, y + dy, z + 0.095), 0.06, '#C98A45', scale=(1.5, 0.8, 0.75), rotation=(0, 0, turn))
 
 
 def fridge():
@@ -122,19 +125,22 @@ def stove2():
 
 
 def sink():
+    """The basin takes the left of the top. The right edge is for the dirty ware (art/ware.py)."""
     z = cabinet(side_door=True)
-    for x, y, w, d in ((0, -0.22, 0.66, 0.09), (0, 0.22, 0.66, 0.09), (-0.285, 0, 0.09, 0.36), (0.285, 0, 0.09, 0.36)):
-        box((x, y, z + 0.05), (w, d, 0.13), PORCELAIN, bevel=0.03, roughness=0.15)
-    box((0, 0, z + 0.035), (0.5, 0.36, 0.012), '#8FB0B4', roughness=0.1)
-    cylinder((0, 0.33, z + 0.17), 0.028, 0.34, BRASS, metallic=0.9)
-    cylinder((0, 0.22, z + 0.33), 0.022, 0.23, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
-    for x, color in ((-0.1, '#FFF8EB'), (-0.02, '#B0392F'), (0.06, '#FFF8EB')):
-        box((x, -0.475, z - 0.14), (0.075, 0.02, 0.27), color, bevel=0.008)
-    # Soap, a brush and a pot of herbs.
-    cylinder((0.38, 0.32, z + 0.065), 0.04, 0.13, '#6E9FA6', bevel=0.012)
-    cylinder((0.38, 0.32, z + 0.15), 0.012, 0.05, BRASS, metallic=0.9)
-    box((0.385, 0.02, z + 0.02), (0.07, 0.16, 0.035), '#C99B66', bevel=0.012)
-    box((0.385, 0.02, z + 0.048), (0.055, 0.14, 0.025), '#F2E8D5', bevel=0.006)
+    x, y = -0.13, -0.09
+    for dx, dy, w, d in ((0, -0.245, 0.58, 0.08), (0, 0.245, 0.58, 0.08), (-0.25, 0, 0.08, 0.41), (0.25, 0, 0.08, 0.41)):
+        box((x + dx, y + dy, z + 0.05), (w, d, 0.13), PORCELAIN, bevel=0.03, roughness=0.15)
+    box((x, y, z + 0.035), (0.44, 0.43, 0.012), '#8FB0B4', roughness=0.1)
+    cylinder((x, 0.27, z + 0.17), 0.028, 0.34, BRASS, metallic=0.9)
+    cylinder((x, 0.16, z + 0.33), 0.022, 0.23, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
+    for dx, color in ((-0.1, '#FFF8EB'), (-0.02, '#B0392F'), (0.06, '#FFF8EB')):
+        box((x + dx, -0.475, z - 0.14), (0.075, 0.02, 0.27), color, bevel=0.008)
+    # Grooves of a drainer under the ware, soap and a pot of herbs at the back.
+    box((0.31, 0, z + 0.006), (0.27, 0.84, 0.014), '#B98552', bevel=0.005)
+    for i in range(9):
+        box((0.31, -0.36 + i * 0.09, z + 0.014), (0.23, 0.014, 0.008), '#8A5A34', bevel=0.003)
+    cylinder((0.08, 0.36, z + 0.065), 0.04, 0.13, '#6E9FA6', bevel=0.012)
+    cylinder((0.08, 0.36, z + 0.15), 0.012, 0.05, BRASS, metallic=0.9)
     small_plant(-0.38, 0.35, z, '#A9C77A', 0.06)
 
 
@@ -145,9 +151,12 @@ def long_run(open_shelf):
     if open_shelf:
         for z in (0.1, 0.33):
             slab((0, 0, z), (0.54, 0.96, 0.045), GREEN(), 0.012)
-        for y in (-0.33, 0, 0.33):
-            plates(0, y, 0.135, 3)
-            cylinder((0.02, y, 0.4), 0.075, 0.09, PORCELAIN, bevel=0.03, roughness=0.2)
+        # Bread and folded linen. No plates here: every plate the player sees is one that is counted.
+        for y in (-0.27, 0.27):
+            basket(0, y, 0.123)
+        for y, color in ((-0.3, 'green'), (0.02, 'red'), (0.32, 'green')):
+            for i in range(3):
+                cloth(0.05, y, 0.353 + i * 0.022, 0.3, 0.24, color=color)
     else:
         slab((0, 0, 0.3), (0.54, 0.9, 0.52), GREEN(), 0.015)
         for y in (-0.22, 0.22):
@@ -160,10 +169,10 @@ def counter():
     jar(-0.2, 0.36, 0.645, '#E6D4B9', 0.075, 0.18)
     jar(-0.2, 0.54, 0.645, '#C94532', 0.065, 0.14)
     jar(-0.03, 0.55, 0.645, '#6E8F4A', 0.055, 0.12)
-    candle(0.2, 0.52, 0.645)
-    cloth(0.13, 0.02, 0.638, 0.24, 0.4, 0.08)
-    bottle(-0.23, -0.02, 0.645, '#35502C')
-    plates(0, -0.44, 0.655, 4)
+    candle(0.2, 0.54, 0.645)
+    # The clean ware stands at the near end (art/ware.py), and the dish being made on the cloth.
+    cloth(0.02, 0.1, 0.638, 0.44, 0.3, 0.05)
+    bottle(-0.24, 0.2, 0.645, '#35502C')
 
 
 def serving_pass():
@@ -243,12 +252,18 @@ def cash_desk():
 
 
 def dish_return():
+    """The hatch to the sink: an empty steel tray on rails and a flap in a frame. What is put here is washed next door."""
     z = cabinet(height=0.52)
-    plates(-0.16, -0.1, z + 0.01, 6)
-    plates(0.18, 0.08, z + 0.01, 3)
-    for x, y in ((0.2, -0.22), (-0.14, 0.24)):
-        cylinder((x, y, z + 0.06), 0.06, 0.12, PORCELAIN, bevel=0.02, roughness=0.15)
-        ring((x + 0.07, y, z + 0.06), 0.032, 0.012, PORCELAIN, metallic=0)
+    for y in (-0.4, 0.4):
+        slab((-0.36, y, z + 0.2), (0.07, 0.07, 0.4), BEAM(), 0.012)
+    slab((-0.36, 0, z + 0.42), (0.1, 0.94, 0.07), BEAM(), 0.014)
+    slab((-0.37, 0, z + 0.27), (0.03, 0.72, 0.2), GREEN(), 0.01)
+    for y in (-0.36, 0.36):
+        box((0.06, y, z + 0.012), (0.72, 0.03, 0.024), BRASS, bevel=0.006, metallic=0.9)
+    slab((0.06, 0, z + 0.03), (0.62, 0.66, 0.025), STEEL(), 0.01)
+    for x, y, w, d in ((0.06, -0.33, 0.66, 0.03), (0.06, 0.33, 0.66, 0.03), (-0.255, 0, 0.03, 0.66), (0.375, 0, 0.03, 0.66)):
+        slab((x, y, z + 0.055), (w, d, 0.06), STEEL(), 0.01)
+    cloth(0.2, -0.12, z + 0.044, 0.2, 0.26, 0.25, 'red')
 
 
 # id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels)
