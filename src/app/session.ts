@@ -136,7 +136,7 @@ export interface RoomMarks {
   /** The tables that suit the dish in Mira's hands. */
   served: { dishId: string; tableIds: string[] } | null;
   /** The dish set aside at the counter, with its ticket. */
-  aside: { dishId: string; number: number | null } | null;
+  aside: { dishId: string; stepsDone: number; number: number | null } | null;
 }
 
 /** The stations of the kitchen that show what Lev would do there. */
@@ -345,7 +345,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }),
       pass: mira.carrying ? null : passPreview(state),
       served: mira.carrying ? { dishId: mira.carrying.dishId, tableIds: tablesFor(state, mira.carrying.dishId) } : null,
-      aside: state.aside && { dishId: state.aside.dishId, number: ticketFor(state, state.aside) },
+      aside: state.aside && { dishId: state.aside.dishId, stepsDone: state.aside.stepsDone, number: ticketFor(state, state.aside) },
     };
   };
   /** Worked out once for all the frames between two changes. */

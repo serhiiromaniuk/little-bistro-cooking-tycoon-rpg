@@ -12,11 +12,11 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { personFrame } from './motion';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, frameCamera, hitBox, viewClear, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, frameCamera, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas } from './grayboxAtlas';
-import { addArt, artLoaded, artPlace, foodFrame, setFood, setWare, setDecor, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
+import { addArt, addPanel, SIGN_EDGE, artLoaded, artPlace, foodFrame, setFood, setWare, setDecor, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -67,15 +67,15 @@ const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
  * How large a dish is drawn beside its 36×27 frame: held by a figure, lying on the pass or a table,
  * being worked on, inside a tag and in a line of the containers.
  */
-const FOOD = { held: 0.85, lying: 0.9, work: 1.2, tag: 0.75, box: 0.7 } as const;
+const FOOD = { held: 0.85, lying: 0.9, work: 1.2, tag: 0.75, box: 0.65 } as const;
 
 /** Below this share of patience the bar turns into a red saw with a warning mark. */
 const LOW_PATIENCE = 0.25;
 
 /** Where the containers stand: the free floor of the kitchen, below the counter. */
-const containerSpot = { x: 2.3, y: 5.9 };
-/** A line of the list for each prep there can be, one for each place. */
-const CONTAINER_ROW = 21;
+const containerSpot = { x: 2.5, y: 4.9 };
+/** The height of a prep in the list: its box beside two lines of words. */
+const CONTAINER_ROW = 27;
 
 /**
  * The boxes of the tags. A paid guest's is a green pill and a lost one's a red square-cornered box, so
@@ -110,8 +110,15 @@ const SIGN_BELOW = { x: 0, y: 12 } as const;
 const SIGN_FONT = 20;
 /** The smallest a sign's name may be, in world units and in CSS px on the screen. */
 const SIGN_SIZE = 10;
-/** The board hangs past the room's edge beside the entrance, under the bistro's name, clear of the line. */
-const boardCorner = ({ x, y }: { x: number; y: number }) => ({ x: x + 36, y: y - 30 });
+/**
+ * The top left corner of the menu board: past the right end of the hall's back wall, beside the entrance,
+ * where neither hall has floor. The bistro's name hangs over it.
+ */
+const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x + 12, y: y - 120 }; })();
+/** The name takes another line past this width, so that the longest one stays beside the room. */
+const NAME_WIDTH = 140;
+/** Each dish has a line of the board this high. */
+const BOARD_LINE = 14;
 
 /** Events of the game: the room is on the screen and can be played, or a picture of it did not arrive. */
 export const SCENE_READY = 'scene-ready', SCENE_FAILED = 'scene-failed';
@@ -133,14 +140,23 @@ export class BistroScene extends Phaser.Scene {
   /** A plate for each station with its name and, in the zone views, what is done there. */
   private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
   private signLines!: Phaser.GameObjects.Graphics;
+  private boardPanel!: ReturnType<typeof addPanel>;
+  /** The line through a dish that is off the menu for now. */
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
+  /** Where the board and the name sign are, in units of the world, once they are up. */
+  private signBoxes: { board: Box | null; name: Box } | undefined;
+  /** The containers' list, while there is one. */
+  private containerBox: Box | undefined;
+  /** Whether the view aimed at has these and the signs on the screen, and what they were then. */
+  private extrasShown = false;
+  private extrasAimed = '';
   /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
   private patience!: Phaser.GameObjects.Graphics;
   private containerBoxes!: Phaser.GameObjects.Graphics;
   private containerTitle!: Phaser.GameObjects.Text;
-  private containerRows: { image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
+  private containerRows: { box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
   private guests = new Map<string, GuestSprite>();
   /** Hired staff on the shift, each with their name and job over the head. They are no tap targets. */
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
@@ -167,8 +183,9 @@ export class BistroScene extends Phaser.Scene {
   /** The room on the screen and its colours. */
   private paintKey = '';
   private retryRoomAt = 0;
-  /** The bistro's name over the door. */
+  /** The bistro's name over the door, and the wood it is written on. */
   private nameSign!: Phaser.GameObjects.Text;
+  private namePanel!: ReturnType<typeof addPanel>;
   private feet = new Map<string, { x: number; y: number }>();
 
   /** A paused session keeps the world still and rejects taps. */
@@ -189,6 +206,21 @@ export class BistroScene extends Phaser.Scene {
     // Painted anew, also when the scene restarts.
     this.roomKey = this.paintKey = '';
     this.framing = this.desiredFraming();
+    // The signs and the containers go up first: the view makes room for them, and a restored game is
+    // drawn only once.
+    this.signBoxes = this.containerBox = undefined;
+    this.extrasAimed = '';
+    this.boardPanel = addPanel(this, 'chalkboard', SIGN_DEPTH);
+    this.boardInk = this.add.graphics().setDepth(SIGN_DEPTH + 0.02);
+    this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(BOARD.x + SIGN_EDGE, BOARD.y + 9 + i * BOARD_LINE, '', { fontSize: '11px', color: '#fff9df', resolution: 2 }).setDepth(SIGN_DEPTH + 0.01));
+    this.fullSign = this.add.text(BOARD.x, 0, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
+      .setOrigin(0, 1).setDepth(99999).setVisible(false);
+    this.namePanel = addPanel(this, 'name-sign', SIGN_DEPTH);
+    this.nameSign = this.add.text(0, 0, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff3d0', align: 'center', resolution: 2, wordWrap: { width: NAME_WIDTH, useAdvancedWrap: true } })
+      .setOrigin(0.5).setDepth(SIGN_DEPTH + 0.01);
+    this.syncBoard();
+    this.addContainers();
+    this.syncContainers();
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
     this.aimCamera(true, false);
     this.applyCamera();
@@ -239,18 +271,9 @@ export class BistroScene extends Phaser.Scene {
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
-    const entrance = this.targets.find(target => target.id === 'entrance')!;
-    const { x: bx, y: by } = boardCorner(entrance.image);
-    this.boardInk = this.add.graphics().setDepth(SIGN_DEPTH);
-    this.boardLabels = Array.from({ length: allDishes.length }, (_, i) => this.add.text(bx + 5, by + 7 + i * 14, '', { fontSize: '11px', color: '#fff9df' }).setDepth(SIGN_DEPTH + 0.01));
-    this.fullSign = this.add.text(bx - 3, by - 28, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
-      .setOrigin(0, 1).setDepth(99999).setVisible(false);
-    this.nameSign = this.add.text(bx - 3, by - 6, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
-      .setOrigin(0, 1).setDepth(SIGN_DEPTH);
     this.patience = this.add.graphics().setDepth(100010);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
-    this.addContainers();
     this.syncGuests();
     this.syncStaff();
     this.sortDepth();
@@ -350,6 +373,19 @@ export class BistroScene extends Phaser.Scene {
         return { floor, wall, pieces: Object.keys(decorSpots).filter(id => this.props.has(id)) };
       };
       window.__bistro.brokenSign = () => this.brokenSign.visible ? this.brokenSign.text : null;
+      window.__bistro.signs = () => {
+        const screen = ({ left, top, right, bottom }: Box) => {
+          const from = this.screenPoint(left, top), to = this.screenPoint(right, bottom);
+          return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+        };
+        const { board, name } = this.signBoxes!;
+        return {
+          name: screen(name),
+          board: board && screen(board),
+          lines: this.boardLabels.filter(label => label.visible).map(label => label.text),
+          boxes: this.containerRows.filter(({ box }) => box.visible).map(({ box }) => screen({ left: box.getBounds().left, top: box.getBounds().top, right: box.getBounds().right, bottom: box.getBounds().bottom })),
+        };
+      };
       window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
@@ -359,7 +395,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.game.events.emit(SCENE_READY);
@@ -425,6 +461,12 @@ export class BistroScene extends Phaser.Scene {
       return hitBox(p.x, p.y, FIGURE.w, BUBBLE + 9);
     });
   }
+  /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
+  private extras(): Box[] {
+    const { signBoxes, containerBox } = this;
+    const hall = this.framing === 'kitchen' || !signBoxes ? [] : [signBoxes.name, ...signBoxes.board ? [signBoxes.board] : []];
+    return this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall;
+  }
   /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
   private fitRoom(): CameraTransform {
     const { width, height } = this.canvasBox();
@@ -441,7 +483,13 @@ export class BistroScene extends Phaser.Scene {
       hud.dataset.compact = level;
       target = fit();
     }
-    return target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
+    const room = target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
+    // The extras join the view when nothing tapped gets covered and the room stays nearly as large: the
+    // overview, which is for looking around, may shrink more than a zone view.
+    const extras = this.extras(), shown = [...guests, ...extras], { hard } = this.hudBoxes();
+    const wider = extras.length ? frameCamera(this.framing, width, height, hard, layout, shown) : undefined;
+    this.extrasShown = !!wider && wider.zoom >= room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) && viewClear(wider, this.framing, width, height, hard, layout, shown);
+    return this.extrasShown ? wider! : room;
   }
   private canvasBox() {
     const { width, height } = this.game.canvas.getBoundingClientRect();
@@ -451,15 +499,19 @@ export class BistroScene extends Phaser.Scene {
     const { width, height } = this.canvasBox();
     const next = this.fitRoom();
     // A new word on a button or a guest at a table moves the room only when it would be covered.
+    // A sign that has changed or just gone up is framed as at a fresh start.
+    const extras = JSON.stringify(this.extras()), same = extras === this.extrasAimed;
+    this.extrasAimed = extras;
     const kept = this.fitted;
-    if (again && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), this.standingGuests())) return;
+    const shown = [...this.standingGuests(), ...this.extrasShown ? this.extras() : []];
+    if (again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), shown)) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
   }
   /** Changes whenever the room may have to be framed anew for the same view. */
   private viewKey() {
     const { width, height } = this.canvasBox();
-    return JSON.stringify([this.scale.width, this.scale.height, width, height, this.hudBoxes(), this.standingGuests()]);
+    return JSON.stringify([this.scale.width, this.scale.height, width, height, this.hudBoxes(), this.standingGuests(), this.extras()]);
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -616,13 +668,15 @@ export class BistroScene extends Phaser.Scene {
     this.containerBoxes = this.add.graphics().setDepth(0.6);
     const style = { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fbf8ee', resolution: 2 };
     this.containerTitle = this.add.text(x, y, '', { ...style, backgroundColor: '#29343a', padding: { x: 5, y: 2 } }).setOrigin(0.5, 0).setDepth(0.7);
-    this.containerRows = Array.from({ length: PREP_PLACES }, (_, i) => {
-      const top = y + 20 + i * CONTAINER_ROW;
-      return { image: setFood(this.add.image(x, top + 10, atlasKey), foodFrame('salad'), FOOD.box).setDepth(0.8), label: this.add.text(x, top + 10, '', style).setOrigin(0, 0.5).setDepth(0.8) };
-    });
+    // `syncContainers` puts each where it belongs.
+    this.containerRows = Array.from({ length: PREP_PLACES }, () => ({
+      box: setDecor(this.add.image(x, y, atlasKey), 'container').setDepth(0.8),
+      image: setFood(this.add.image(x, y, atlasKey), foodFrame('salad'), FOOD.box).setDepth(0.81),
+      label: this.add.text(x, y, '', style).setOrigin(0, 0.5).setDepth(0.81),
+    }));
   }
   /**
-   * Each prep is a lidded box with the picture of its food, the dish's name and the portions left, so
+   * Each prep is an open tub with the picture of its food, the dish's name and the portions left, so
    * no colour is needed to tell them apart. A mark and a word say which goes tonight.
    */
   private syncContainers() {
@@ -631,26 +685,29 @@ export class BistroScene extends Phaser.Scene {
     this.containerTitle.setVisible(preps !== null).setText(preps?.length ? 'Контейнери' : 'Контейнери порожні');
     const lines = this.containerRows.map((row, i) => {
       const prep = preps?.[i];
+      row.box.setVisible(!!prep);
       row.image.setVisible(!!prep);
       row.label.setVisible(!!prep);
       if (prep) {
         row.image.setFrame(foodFrame(prep.dishId));
-        row.label.setText(`${this.session.dishName(prep.dishId)} ×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
+        row.label.setText(`${this.session.dishName(prep.dishId)}\n×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
       }
       return prep ? { ...row, last: prep.last } : null;
     }).filter(line => line !== null);
-    if (!lines.length) return;
-    const width = 40 + Math.max(...lines.map(({ label }) => label.width));
-    const left = this.containerTitle.x - width / 2;
-    for (const { image, label, last } of lines) {
-      const top = image.y - 10;
-      this.containerBoxes.fillStyle(0x29343a, 0.96).fillRoundedRect(left, top, width, CONTAINER_ROW - 1, 4);
-      // The lidded box the food lies in.
-      this.containerBoxes.fillStyle(0xdbe7e4).fillRoundedRect(left + 3, top + 4, 28, 14, 3).fillStyle(0x8fa9a6).fillRect(left + 2, top + 2, 30, 4);
-      if (last) this.containerBoxes.lineStyle(2, 0xffdf71).strokeRoundedRect(left, top, width, CONTAINER_ROW - 1, 4);
-      image.setX(left + 17);
-      label.setX(left + 36);
-    }
+    // Two columns, so that six preps stay clear of the buttons under the kitchen.
+    const columns = lines.length > 1 ? 2 : 1;
+    const cell = 46 + Math.max(0, ...lines.map(({ label }) => label.width));
+    const { x, y } = this.containerTitle, left = x - (cell * columns + 3 * (columns - 1)) / 2;
+    this.containerBox = lines.length
+      ? { left, right: 2 * x - left, top: y, bottom: y + 20 + Math.ceil(lines.length / columns) * CONTAINER_ROW } : undefined;
+    lines.forEach(({ box, image, label, last }, i) => {
+      const from = left + (i % columns) * (cell + 3), top = y + 20 + Math.floor(i / columns) * CONTAINER_ROW;
+      this.containerBoxes.fillStyle(0x29343a, 0.96).fillRoundedRect(from, top, cell, CONTAINER_ROW - 2, 4);
+      if (last) this.containerBoxes.lineStyle(2, 0xffdf71).strokeRoundedRect(from, top, cell, CONTAINER_ROW - 2, 4);
+      box.setPosition(from + 20, top + CONTAINER_ROW / 2 + 4);
+      image.setPosition(from + 20, top + CONTAINER_ROW / 2 - 1);
+      label.setPosition(from + 42, top + CONTAINER_ROW / 2);
+    });
   }
   /** Draws the food in hands and on the pass, what lies on the tables, the work at stations, the ware counts and the equipment. */
   private syncKitchen() {
@@ -701,6 +758,12 @@ export class BistroScene extends Phaser.Scene {
         if (frame) wanted.set(`${spot.state}-${kind}`, { x: station.x + spot[kind].x, y: station.y + spot[kind].y, frame, depth: station.depth + (front ? 0.4 : 0.3) });
       });
     }
+    // The dish set aside waits at the front of the counter, under the work so that hides nothing of it.
+    const { aside } = this.session.roomMarks();
+    if (aside) {
+      const counter = this.station('counter');
+      wanted.set('aside', { x: counter.x + 42, y: counter.y - 45, frame: foodFrame(aside.dishId, aside.stepsDone), depth: counter.depth + 0.18, size: FOOD.box + 0.1 });
+    }
     const pass = this.station('pass');
     this.session.passFood().forEach((dishId, place) => {
       wanted.set(`pass-${place}`, { ...passSpot(pass, place), frame: foodFrame(dishId), depth: pass.depth + 0.5 + place / 10, size: FOOD.lying });
@@ -725,8 +788,7 @@ export class BistroScene extends Phaser.Scene {
       if (owned.includes(item)) wanted.set(item, { x: fridge.x + dx, y: fridge.y - 60, frame: item, depth: fridge.depth + 0.1 });
     }
     if (owned.includes('auto-stop-list')) {
-      const corner = boardCorner(this.station('entrance'));
-      wanted.set('auto-stop-list', { x: corner.x - 18, y: corner.y + 24, frame: 'auto-stop-list', depth: SIGN_DEPTH + 0.1 });
+      wanted.set('auto-stop-list', { x: BOARD.x - 17, y: BOARD.y + 36, frame: 'auto-stop-list', depth: SIGN_DEPTH + 0.1 });
     }
     if (owned.includes('e-queue')) {
       const desk = this.station('cash-desk');
@@ -863,6 +925,37 @@ export class BistroScene extends Phaser.Scene {
       text.setVisible(false);
     }
   }
+  /** The name on its wooden sign and, once a board is bought, the menu with its prices under it. */
+  private syncBoard() {
+    const { name } = this.session.bistro();
+    if (this.nameSign.text !== name) this.nameSign.setText(name);
+    const board = this.session.board();
+    this.boardLabels.forEach((label, i) => {
+      const id = board.menu[i];
+      const line = board.owned && id ? `${this.session.dishName(id)} · ${board.prices[id]! / 100} ₴` : '';
+      if (label.text !== line) label.setText(line);
+      label.setVisible(!!line);
+    });
+    // As wide as the longest line, and the name is centred over it.
+    const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
+    const plate = { width: Math.max(width, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
+    const top = BOARD.y - 4 - plate.height;
+    this.namePanel({ left: BOARD.x, top, ...plate });
+    this.nameSign.setPosition(BOARD.x + plate.width / 2, top + plate.height / 2);
+    this.fullSign.setY(top - 4);
+    const height = 18 + BOARD_LINE * board.menu.length;
+    this.boardPanel(board.owned ? { left: BOARD.x, top: BOARD.y, width, height } : null);
+    this.boardInk.clear().lineStyle(2, 0xff7768);
+    if (board.owned) board.menu.forEach((id, i) => {
+      const label = this.boardLabels[i]!, y = label.y + label.height / 2;
+      if (board.stopList.includes(id)) this.boardInk.lineBetween(label.x - 1, y, label.x + label.width + 1, y);
+    });
+    this.signBoxes = {
+      name: { left: BOARD.x, top, right: BOARD.x + plate.width, bottom: top + plate.height },
+      // The availability display hangs beside the board.
+      board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
+    };
+  }
   private drawPatience(x: number, y: number, share: number) {
     const bar = this.patience, left = x - 15, width = 30 * share;
     if (share >= LOW_PATIENCE) {
@@ -932,27 +1025,9 @@ export class BistroScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     this.syncRoom();
     this.syncRoomPicture();
-    const { name } = this.session.bistro();
-    if (this.nameSign.text !== name) this.nameSign.setText(name);
+    this.syncBoard();
     this.updateCamera(delta);
     this.syncSigns();
-    const board = this.session.board();
-    const entrance = this.targets.find(target => target.id === 'entrance')!;
-    const { x: bx, y: by } = boardCorner(entrance.image);
-    this.boardInk.clear();
-    this.boardLabels.forEach((label, i) => {
-      const id = board.menu[i];
-      label.setText(board.owned && id ? `${this.session.dishName(id)} · ${board.prices[id]! / 100} ₴` : '').setVisible(board.owned && !!id);
-    });
-    if (board.owned) {
-      // A line for each dish on the menu, as wide as the longest name.
-      const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 10 : 0)), height = 7 + 14 * board.menu.length;
-      this.boardInk.fillStyle(0x64462e).fillRoundedRect(bx - 3, by - 3, width + 6, height + 6, 3).fillStyle(0x234339).fillRect(bx, by, width, height);
-      board.menu.forEach((id, i) => {
-        const label = this.boardLabels[i]!;
-        if (board.stopList.includes(id)) this.boardInk.lineStyle(2, 0xff7768).lineBetween(bx + 4, by + 13 + i * 14, bx + 4 + label.width, by + 13 + i * 14);
-      });
-    }
     this.fullSign.setVisible(this.session.seatingStopped());
     const broken = this.session.broken();
     this.brokenSign.setVisible(!!broken);

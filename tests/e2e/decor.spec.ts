@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { cameraSettled, expect, savedSlots, seedSave, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
+import { allDishes } from '../../src/content/dishes';
+import { startNextDay } from '../../src/core/day';
+import { knownDishes } from '../../src/core/items';
+import { fullNight } from './late-game-fixture';
 import { explanations, lessons } from '../../src/content/story';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -81,3 +85,37 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('decor-hall.png') });
 });
+
+/** A morning with every dish on the board and the widest name the game accepts over the door. */
+function fullBoard(hall: 'start' | 'large') {
+  const state = fullNight();
+  state.lab.book = allDishes.filter(dish => dish.base).map((dish, i) => ({ variantId: dish.id, name: ['Зелений сад', 'Ніжна юшка', 'Тепла мрія', 'Вершкові хмарки'][i]! }));
+  state.items.push('chalkboard');
+  state.menu = knownDishes(state).map(({ id }) => id);
+  state.newRecipes.announced = [...state.menu];
+  state.bistro.name = 'Щ'.repeat(24);
+  startNextDay(state);
+  if (hall === 'start') Object.assign(state, { built: [], tableWares: createGameState(1).tableWares });
+  return state;
+}
+
+for (const hall of ['start', 'large'] as const) {
+  test(`a full board and the longest name are whole on the small phone, ${hall} hall`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.goto('/?renderer=canvas');
+    const state = fullBoard(hall);
+    await seedSave(page, state);
+    await page.reload();
+    await resume(page);
+    await button(page, 'Зрозуміло').tap();
+    await button(page, 'Огляд').tap();
+    await cameraSettled(page);
+    await expect.poll(async () => {
+      const signs = await page.evaluate(() => window.__bistro!.signs!());
+      const whole = [signs.name, signs.board!].every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= 667 && bottom <= 320);
+      return { whole, lines: signs.lines.length };
+    }).toEqual({ whole: true, lines: state.menu.length });
+    await page.screenshot({ path: test.info().outputPath(`board-${hall}.png`) });
+  });
+}

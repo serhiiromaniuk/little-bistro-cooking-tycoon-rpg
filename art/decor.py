@@ -8,7 +8,7 @@ import random
 
 from corner import BEAM, GREEN, IRON, RED, jar, paint, slab, surface, top
 from food import block, prism
-from render import ball, box, cylinder, finish, material, ring, shape
+from render import PX, ball, box, cylinder, finish, material, ring, shape
 
 BRASS, TERRACOTTA, LINEN, PETAL = '#C79A45', '#B4623A', '#F2E8D5', '#FFC22E'
 UPRIGHT = (math.pi / 2, 0, 0)  # turns a cylinder's round end to the room
@@ -397,8 +397,65 @@ def comfy_chairs():
         ball((x, 0.092, 0.67), 0.023, '#E6D4B9', scale=(1, 0.4, 1))
 
 
+def container():
+    """An open lidded tub for prepared portions, its lid standing behind. The game lays the food in it."""
+    wall, rim = '#9FC4BF', '#E8F3EF'
+    box((0, 0, 0.02), (0.46, 0.46, 0.04), '#C9DEDA', bevel=0.012)
+    for x, y, w, d in ((-0.23, 0, 0.035, 0.49), (0.23, 0, 0.035, 0.49), (0, -0.23, 0.425, 0.035), (0, 0.23, 0.425, 0.035)):
+        box((x, y, 0.08), (w, d, 0.13), wall, bevel=0.012)
+        # Butted, or the corners speckle where the two rims share their faces.
+        box((x, y, 0.15), (w + 0.012, d + 0.012 if w < d else d, 0.022), rim, bevel=0.006)
+    # The lid leans on the two far walls' corner, with a clip to tell it from a plain plate.
+    lid = box((-0.27, 0.27, 0.19), (0.40, 0.035, 0.24), '#5E9A93', bevel=0.016, turn=math.pi / 4)
+    lid.rotation_euler.x = -0.25
+    box((-0.285, 0.285, 0.325), (0.12, 0.05, 0.035), '#FFC35A', bevel=0.01, turn=math.pi / 4)
+
+
+def facing(build):
+    """A flat sign, built in screen pixels (right, up, towards the eye) and turned to face the game's camera."""
+    def model():
+        import bpy
+
+        before = set(bpy.data.objects)
+        build(lambda *lengths: tuple(n / PX for n in lengths))
+        turned = bpy.data.objects.new('facing', None)
+        bpy.context.collection.objects.link(turned)
+        for obj in set(bpy.data.objects) - before - {turned}:
+            obj.parent = turned
+        turned.rotation_euler = (math.radians(60), 0, math.radians(45))
+
+    return model
+
+
+def screws(px, width, height, inset):
+    for x in (-1, 1):
+        for y in (-1, 1):
+            ball(px(x * (width / 2 - inset), y * (height / 2 - inset), 4), 2 / PX, BRASS, scale=(1, 1, 0.5))
+
+
+# The game cuts these two in nine and stretches the middle and the edges to fit the live words, so
+# everything that must not stretch lies within SIGN_EDGE of a corner.
+def chalkboard(px):
+    box(px(0, 0, 0), px(62, 62, 2), '#294A3D', bevel=0.5 / PX)
+    for side in (-1, 1):
+        slab(px(side * 29.5, 0, 2), px(5, 64, 4), BEAM(), 1.5 / PX)
+        slab(px(0, side * 29.5, 2.2), px(64, 5, 4), BEAM(), 1.5 / PX)
+    screws(px, 64, 64, 2.6)
+
+
+def name_sign(px):
+    slab(px(0, 0, 0), px(64, 40, 4), BEAM(), 3 / PX)
+    for side in (-1, 1):
+        box(px(side * 28, 0, 2), px(1.4, 29, 1), BRASS, bevel=0.3 / PX, metallic=0.8)
+        box(px(0, side * 15.5, 2), px(57, 1.4, 1), BRASS, bevel=0.3 / PX, metallic=0.8)
+    screws(px, 64, 40, 3.4)
+
+
 # name: builder, frame size, pixel of the origin in the frame (1x), floor shadow (centre, radii) or None
 DECOR = {
+    'container': (container, (44, 40), (22, 28), None),
+    'chalkboard': (facing(chalkboard), (68, 68), (34, 34), None),
+    'name-sign': (facing(name_sign), (68, 44), (34, 22), None),
     'italian-book': (italian_book, (36, 36), (18, 27), None),
     'breakfast-book': (breakfast_book, (36, 36), (18, 27), None),
     'auto-stop-list': (auto_stop_list, (40, 40), (20, 34), None),
@@ -422,4 +479,4 @@ DECOR = {
     'double-rack': (double_rack, (52, 68), (26, 60), None),
 }
 # These are lit like the food, or the room's view washes them out. Furniture is lit like the stations.
-VIVID = ('garland', 'painting', 'family-photos', 'pro-knife')
+VIVID = ('garland', 'painting', 'family-photos', 'pro-knife', 'container', 'chalkboard', 'name-sign')

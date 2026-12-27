@@ -84,6 +84,34 @@ export function setDecor(image: Phaser.GameObjects.Image, frame: string) {
   return image.setTexture(sheetKey('decor'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
 }
 
+/** How wide a corner of the board and the name sign is, in units of the world (art/decor.py). */
+export const SIGN_EDGE = 10;
+
+/**
+ * A rendered board of any size: its corners keep their size, its edges and middle stretch. Made of nine
+ * pictures, as the canvas renderer has no nine-slice of its own. Call the result to place it.
+ */
+export function addPanel(scene: Phaser.Scene, id: 'chalkboard' | 'name-sign', depth: number) {
+  const texture = scene.textures.get(sheetKey('decor'));
+  const { x, y, w, h } = artPlace(id)!.frame.frame;
+  const edge = SIGN_EDGE * SCALE;
+  const cuts = (from: number, length: number) => [[from, edge], [from + edge, length - 2 * edge], [from + length - edge, edge]] as const;
+  const parts = cuts(y, h).flatMap(([top, high], row) => cuts(x, w).map(([left, wide], column) => {
+    const name = `${id}-${row}${column}`;
+    if (!texture.has(name)) texture.add(name, 0, left, top, wide, high);
+    return { row, column, image: scene.add.image(0, 0, sheetKey('decor'), name).setOrigin(0).setDepth(depth).setVisible(false) };
+  }));
+  return (box: { left: number; top: number; width: number; height: number } | null) => {
+    for (const { image, row, column } of parts) {
+      image.setVisible(!!box);
+      if (!box) continue;
+      const spans = (from: number, length: number) => [[from, SIGN_EDGE], [from + SIGN_EDGE, length - 2 * SIGN_EDGE], [from + length - SIGN_EDGE, SIGN_EDGE]] as const;
+      const [px, width] = spans(box.left, box.width)[column]!, [py, height] = spans(box.top, box.height)[row]!;
+      image.setPosition(px, py).setDisplaySize(width, height);
+    }
+  };
+}
+
 /** A picture whose foot stands at this point of the world. */
 export function addArt(scene: Phaser.Scene, x: number, y: number, id: string) {
   const { sheet, frame: { foot, sourceSize } } = artPlace(id)!;

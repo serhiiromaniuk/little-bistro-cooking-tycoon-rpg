@@ -83,7 +83,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await expect(confirm).toBeInViewport({ ratio: 1 });
   await confirm.tap();
   await expect(chooser).toHaveCount(0);
-  const listed = (portions: number) => ['Контейнери', `${findDish('salad')!.name} ×${portions} · ⚠ сьогодні`];
+  const listed = (portions: number) => ['Контейнери', `${findDish('salad')!.name}\n×${portions} · ⚠ сьогодні`];
   await advanceUntil(page, () => containers(page)).toEqual(listed(3));
 
   // Two guests at the tables who ordered it.
@@ -112,6 +112,14 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await expect.poll(() => containers(page)).toEqual(listed(1));
   await hero(page, 1);
   await cameraSettled(page);
+  // The box of the one prep left stands whole on the screen.
+  const { boxes } = await page.evaluate(() => window.__bistro!.signs!());
+  expect(boxes).toHaveLength(1);
+  const buttons = await Promise.all((await page.locator('.hud-bottom button').all()).map(async found => (await found.boundingBox())!));
+  for (const { left, top, right, bottom } of boxes) {
+    expect(left >= 0 && top >= 0 && right <= 667 && bottom <= 320).toBe(true);
+    expect(buttons.filter(({ x, y, width, height }) => left < x + width && x < right && top < y + height && y < bottom)).toEqual([]);
+  }
   await page.screenshot({ path: test.info().outputPath('containers.png') });
 
   await until(page, button(page, 'До ночі'));

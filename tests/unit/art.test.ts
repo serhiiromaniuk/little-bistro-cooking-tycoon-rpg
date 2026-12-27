@@ -7,7 +7,7 @@ import { modifications } from '../../src/content/modifications';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { WARE_SUPPLY } from '../../src/core/state';
-import { artPlace, foodFrame, sheets, stackFrame } from '../../src/scene/art';
+import { artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
 
 const people = ['lev', 'mira', ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
 const stations = wholeRoom.entries.map(({ id }) => id);
@@ -56,9 +56,20 @@ describe('rendered art', () => {
     }
   });
 
-  it('has a picture for every bought piece of the hall, the knife, dishwasher and fitting', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'comfy-chairs', 'e-queue', ...modifications.map(({ id }) => id)];
+  it('has a picture for every bought piece of the hall, the knife, dishwasher, signs and fitting', () => {
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'comfy-chairs', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
+  });
+
+  it('keeps the board and the name sign to their pictures, so the game can cut them in nine', () => {
+    for (const id of ['chalkboard', 'name-sign']) {
+      const { frame: { foot, spriteSourceSize: { x, y, w, h } } } = artPlace(id)!;
+      // Centred on the foot and solid to the trim: a margin would be stretched with the middle.
+      expect(Math.abs(x + w / 2 - foot[0]), id).toBeLessThanOrEqual(2);
+      expect(Math.abs(y + h / 2 - foot[1]), id).toBeLessThanOrEqual(2);
+      expect(w, id).toBeGreaterThan(2 * SIGN_EDGE * 3);
+      expect(h, id).toBeGreaterThan(2 * SIGN_EDGE * 3);
+    }
   });
 
   it('keeps the dishwasher render inside its frame and on its stored foot', () => {

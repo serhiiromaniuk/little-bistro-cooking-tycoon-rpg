@@ -177,7 +177,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 
 Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. Food and ware render with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
 
-The board, name sign, containers, progress, heat and patience use scene graphics or text. Style them together with the atlas. Keep the player’s name and prices dynamic. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
+The `chalkboard`, `name-sign` and `container` are decor frames; the first two are front-facing and cut in nine, so nothing that must not stretch lies farther than `SIGN_EDGE` from a corner. Progress, heat and patience use scene graphics or text. Keep the player’s name, prices and portions live. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
 
 ## Production on Linux
 

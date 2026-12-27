@@ -151,7 +151,7 @@ describe('a reload', () => {
       expect(buttons(session)).toEqual({ put: shelf, take: null });
       session.setAside();
       play(session);
-      expect(session.roomMarks().aside).toEqual(shelf ? { dishId: 'pasta', number: 1 } : null);
+      expect(session.roomMarks().aside).toEqual(shelf ? { dishId: 'pasta', stepsDone: 1, number: 1 } : null);
     }
   });
 
