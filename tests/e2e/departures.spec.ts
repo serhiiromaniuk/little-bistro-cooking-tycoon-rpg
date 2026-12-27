@@ -13,8 +13,8 @@ test('a guest turned away at a full door is shown at the entrance', async ({ pag
   Object.assign(state.guests[0]!, { phase: 'paying', tableId: null, quality: 90, cell: { ...desk } });
   Object.assign(state, { phase: 'service', phaseStartTick: state.tick, tableWares: { 'table-1': 'plate', 'table-2': 'plate' } });
   for (const [place, cell] of queue.entries()) {
-    // Leave room for the ten-tick polling step between the full door and the last guest leaving it.
-    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 216 : 2000, cell: { ...cell } } satisfies Guest);
+    // The last guest gives up one tick after the next one finds the door full.
+    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 201 : 2000, cell: { ...cell } } satisfies Guest);
   }
   state.arrivals = [{ id: 'g1-7', tick: state.tick + 200, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
   takeWares(state);
@@ -29,11 +29,24 @@ test('a guest turned away at a full door is shown at the entrance', async ({ pag
 
   // The one who paid leaves under a tag of another shape than those who gave up.
   await advanceUntil(page, () => signals(page)).toContain('tag-paid');
-  const signs = () => page.evaluate(() => window.__bistro!.marks!().map(({ key, text }) => `${key}: ${text}`));
-  await advanceUntil(page, signs).toEqual(expect.arrayContaining([
+  // The walk to the door takes just nine ticks. Watch the actual draws through it.
+  await page.evaluate(tick => {
+    const game = window.__bistro!;
+    game.advanceFrames!(tick - game.session!().tick);
+  }, state.arrivals[0]!.tick);
+  const frame = await page.waitForFunction(() => {
+    const game = window.__bistro!;
+    const marks = game.marks!();
+    if (marks.some(({ key }) => key === 'guest-g1-6')) {
+      return { signs: marks.map(({ key, text }) => `${key}: ${text}`), signals: game.roomSignals!().shown };
+    }
+    return null;
+  }, null, { timeout: 5000 });
+  const shown = (await frame.jsonValue())!;
+  expect(shown.signs).toEqual(expect.arrayContaining([
     'door-0: ✕ Черга повна',
     'guest-g1-6: ✕ Довга черга',
   ]));
-  expect(await signals(page)).toContain('tag-lost');
+  expect(shown.signals).toContain('tag-lost');
   await page.screenshot({ path: test.info().outputPath('departures.png') });
 });

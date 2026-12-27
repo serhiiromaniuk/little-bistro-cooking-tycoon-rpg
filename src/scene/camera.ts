@@ -62,7 +62,8 @@ export function frameCamera(frame: Framing, width: number, height: number, hud: 
   // Leave room above the back row for the signs and below the floor for the front feet.
   const cx = (left + right) / 2, cy = (top + bottom - 104 + 20) / 2;
   const full = Math.min(width / (right - left + 96), height / (bottom - top + 124));
-  const minimum = frame === 'overview' ? full * 0.7 : Math.min(full, (height >= 390 ? 1.08 : 0.78) * (bottom - top > 224 ? 0.86 : 1));
+  // The canvas follows the viewport aspect ratio to within a fraction of a CSS pixel.
+  const minimum = frame === 'overview' ? full * 0.7 : Math.min(full, (Math.round(height) >= 390 ? 1.08 : 0.78) * (bottom - top > 224 ? 0.86 : 1));
   const limit = shrink ? minimum : full;
   for (let zoom = full; ; zoom = Math.max(limit, zoom * 0.98)) {
     const x = (value: number) => width / 2 + (value - cx) * zoom;

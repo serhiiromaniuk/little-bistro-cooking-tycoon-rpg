@@ -74,22 +74,16 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
 
 Design and limits: `docs/Release_Look_UI_Sound.md` ("RL"). Keep the order of the tickets.
 
-The number after a ticket is its share of the build turns; 27 of the 100 are left for planning and corrections. Planners compare it with what is spent and shift the rest. Main turns run from 262 to 362 (`loop/PLAN.md`).
+The number after a ticket is its share of the build turns; 19 of the 100 are left for planning and corrections after this plan. Planners compare it with what is spent and shift the rest. Main turns run from 262 to 362 (`loop/PLAN.md`).
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
-- [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 12 turns including food and two for comics
-  - [x] [hard] Draw ware and make counts visible on the furniture.
-  - [x] [worker] Render the purchased knife in a decor sheet and place it clear of food.
-  - [x] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots.
-  - [x] [worker] Give the dishwasher rendered art and a visible home beside the sink.
-  - [x] [worker] Give all six fittings rendered art at their fitted stations, including either burner and the dishwasher; show and remove them with the fitted state without hiding work or counted ware.
-  - [x] [worker] Give remaining purchases rendered art and visible homes wherever they appear: the books, auto-stop-list, comfy chairs and electronic queue; keep containers, chalkboard and name sign for the next slice.
-  - [x] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts.
-  - [x] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts.
-  - [x] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size.
-  - [x] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures.
-  - [x] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game.
-  - [x] [worker] Give all 19 ingredients, 18 items and 16 dishes their own icons with the portrait sheet's DOM treatment.
+- [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
+  - [ ] [worker] Seat the bought knife on the board beside the food, clear of the fitted blade. Move the dirty count off Lev and the sink frame, and keep the pickup, table and twin burner tags clear of one another and of the heat marks. Files: BistroScene.ts, art/decor.py if needed. Done when: decor, ware, room-signals and order-of-work browser cases show the knife with and without work, the two pans and three dishes on the pass. Check the tag and count bounds at 667×320 and 844×390.
+  - [ ] [worker] Make the 16 served dishes distinct in grey at the size of a tag and on a table. Give the milk soup and cream pancakes silhouettes distinct from their bases and check the two salads and toasts. Make the empty table mat read as woven fabric instead of a plate. Files: art/food.py, stations.py, preview.py. Done when: grey sheets at actual tag and table size and the three-place pass and ware browser pictures show distinct dishes, counted clean and dirty ware and the ready triangle at 667×320.
+  - [ ] [worker] (free) Draw and pack the skill, status and section icons with the existing icon sheet. Use them in SkillTab, the hero buttons and NightScreen and BistroScreen section controls, keeping words and state shapes. Add dish pictures to new-recipe cards and PrepPanel. Files: art/icons.py, art/game.py, Icon.tsx, these screens and their CSS. Done when: art.test.ts enumerates the IDs from skills, hero states and sections, and browser checks at 667×320 and 844×390 cover the longest rows, the busy HUD, the chooser and both section bars.
+  - [ ] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials. Set up art/comic.py and WebP output in src/ui/art/ for 960×672 panels. Use these in Comic.tsx and content/comics.ts with Ukrainian lettering overlaid in the page. Keep the other strips playable. Done when: comics.test.ts checks the intro pictures and money, and the intro plays, skips and replays at 667×320 with the same buttons and text.
+  - [ ] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice. Files: art/comic.py, content/comics.ts, Comic.tsx, Comic.css, comics.test.ts and comic.spec.ts. Done when: the six strips have 17 distinct pictures, all load and fit at the four RL sizes, and replay and offline first play work. Check every panel against the style target.
+  - [ ] [worker] Close the RL 2 gaps. Extend art/preview.py to include the title, app icons and comics in colour and grey at display size. Check all packed frame bounds, trim and foot points against the actual sheets in art/pack.py and art.test.ts, including clip IDs and the shared table. Inspect all contact pages and the seeded rooms at the four RL sizes, fix any clipped pictures or unreadable states. Done when: the checks and art/budget.py pass and the handoff records what can be told apart at 667×320.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -128,12 +122,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Next plan (from the icons slice): skill, status and section icons and the 17 comic panels, in two batches. `Icon.tsx` and `art/icons.py` take new kinds; new-recipe cards and the prep chooser have no pictures yet.
-- `heroRoles[id].frame` names a hero's picture for the room and the page. Never model plates or cups into furniture: every visible piece of ware is counted.
-- A seeded save with an illegal state shows only as a missing «Продовжити». A family dish needs J01 and its prerequisites, a stable dish, and `first-dish` in `story.learned` to skip its comic.
-- `python3 art/preview.py -- sheets` puts 667×320 pages of every packed frame in `art/out/contact/`. `roomSignals()` in the harness lists the shown marks.
-- Still drawn with graphics: lines to station names, the line through a dish off the menu, the backing of container rows. The fault sign is a text label. The pickup tag can touch the tag at table 1.
-- Browser specs are sensitive to load: eight at once pause the game and fail departures, room-signals and scene taps. Four passed. Use alone('webgl') for software WebGL.
-- At 667×320 zone views hide the board, name sign and some preps behind buttons; Lev covers the counter's name (T49). The bottom row is full there with an alert and a lined up job.
-- The purchased knife floats off the left front edge of the cutting board; it still needs a placement fix.
-- Schema 80 stays. The shelf is optional behind ?shelf=1.
+- Main turn 282 after this plan. Six more T46 slices leave 19 turns for planning and corrections. Stay in art until T46 passes RL 2.
+- The dirty count covers Lev at 844×390. At 667×320 it crosses the sink frame, and the stove marks and tags crowd each other. Check the bought knife with food and the pendulum blade.
+- The name sign and board sit to the right of the hall by design. T49 needs to clear the ticket column, station names and ware counts from heroes and work, including the busy shift in portraits.spec.ts.
+- Use python3 art/preview.py -- sheets for the 667×320 contact pages. The current 272 frames and 16 mirrored poses fit on 27 pages per colour mode.
+- The title set uses its own materials. For the comics preserve the six strip IDs and the first-week lettering tested in comics.test.ts.
+- The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
+- Schema 80 stays. The shelf is optional behind ?shelf=1. A missing «Продовжити» can mean an illegal seeded save.

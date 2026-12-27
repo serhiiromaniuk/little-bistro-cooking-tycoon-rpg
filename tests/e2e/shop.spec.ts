@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { paintedIcons } from './icons';
 import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
@@ -230,52 +230,6 @@ test('every row of the shop and the decorations has its item\'s own picture at 6
     await page.locator('.night-row').first().evaluate(element => element.scrollIntoView());
     await page.screenshot({ path: test.info().outputPath(`icons-${decorations ? 'decor' : 'shop'}.png`) });
   }
-});
-
-test('decorations show what they give, stay after a reload and are judged by the next guest', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-  await page.goto('/?renderer=canvas');
-  const state = createGameState(1);
-  // A night with enough in the till for everything, and the knife's skill learned.
-  Object.assign(state, { phase: 'night', cashMinor: 200_000, skills: ['F01'] });
-  state.ledger.openingMinor = state.cashMinor;
-  await seedSave(page, state);
-  await page.reload();
-  await resume(page);
-
-  const row = (name: string) => page.locator('.night-row', { hasText: name });
-  const buy = async (name: string) => {
-    await button(page, `Купити: ${name}`).tap();
-    await expect(row(name).getByRole('button', { name: 'Куплено' })).toBeDisabled();
-    // The next button scrolls to the same spot, where a tap this soon would count as a double tap.
-    await page.waitForTimeout(600);
-  };
-  await button(page, 'Декор').tap();
-  await expect(row('Рослина')).toContainText('80 ₴');
-  await expect(row('Рослина')).toContainText('без прикраси 50, з нею 55');
-  for (const name of ['Рослина', 'Лампа', 'Вініловий програвач']) await buy(name);
-  await button(page, 'Магазин').tap();
-  await expect(row('Професійний ніж')).toContainText('потрібна навичка «Точна рука»');
-  await expect(row('Професійний ніж')).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
-  await buy('Професійний ніж');
-  await expect.poll(async () => (await saved(page)).items).toEqual(['plant', 'lamp', 'record-player', 'pro-knife']);
-  await page.screenshot({ path: test.info().outputPath('shop.png') });
-  await page.reload();
-  await resume(page);
-  await button(page, 'Декор').tap();
-  await expect(row('Рослина')).toContainText('без прикраси 70, з нею 75');
-
-  // The next morning the room shows them, and a guest nobody serves still judges it.
-  await button(page, 'Перейти до ранку').tap();
-  await button(page, 'Огляд').tap();
-  await button(page, 'Відкрити').tap();
-  await expect.poll(async () => (await saved(page)).phase).toBe('service');
-  const [first] = (await saved(page)).arrivals;
-  await skipTo(page, first!.tick + first!.patience + 100);
-  await expect.poll(async () => (await saved(page)).reviews[0]?.scores.atmosphere, { timeout: 20_000 }).toBe(75);
-  // By now the morning's lines are gone and the whole room is in view.
-  await cameraSettled(page);
-  await page.screenshot({ path: test.info().outputPath('decor.png') });
 });
 
 test('ten units of one product come 5% cheaper once D07 is learned', async ({ page }) => {

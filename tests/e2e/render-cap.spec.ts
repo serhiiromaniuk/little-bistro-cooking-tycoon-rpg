@@ -102,7 +102,7 @@ test.describe('on a DPR 3 screen', () => {
   for (const renderer of ['webgl', 'canvas'] as const) {
     test(`${renderer} keeps the profile canvas size and the same framing`, alone(renderer), async ({ page }) => {
       const points = [];
-      for (const [query, width, height] of [['', 1948, 900], ['&size=1280x720', 1280, 720]] as const) {
+      for (const [query, width, height] of [['', 1948, 900], ['&size=1280x720', 1280, 720], ['&size=960x540', 960, 540]] as const) {
         await play(page, `?renderer=${renderer}${query}`);
         expect(await page.evaluate(() => devicePixelRatio)).toBe(3);
         const canvas = page.locator('canvas');
@@ -112,10 +112,21 @@ test.describe('on a DPR 3 screen', () => {
         const point = await targetPoint(page, 'table-2');
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('table-2');
-        points.push(point);
+        if (query) points.push(point);
+        else {
+          // Economy changes the backing pixels while keeping this phone's aspect ratio.
+          await page.getByRole('button', { name: 'Пауза' }).tap();
+          await page.getByRole('button', { name: 'Графіка' }).tap();
+          await page.getByLabel('Чіткість').selectOption('economy');
+          await page.getByRole('button', { name: 'Продовжити' }).tap();
+          await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([1558, 720]);
+          const economy = await targetPoint(page, 'table-2');
+          expect(Math.abs(economy.x - point.x)).toBeLessThan(1);
+          expect(Math.abs(economy.y - point.y)).toBeLessThan(1);
+        }
         await test.info().attach(`${renderer}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       }
-      // The 16:9 trial letterboxes on this phone. Its image is centred on the same point.
+      // The two 16:9 trials letterbox on this phone and share their own framing.
       expect(Math.abs(points[0]!.x - points[1]!.x)).toBeLessThan(1);
       expect(Math.abs(points[0]!.y - points[1]!.y)).toBeLessThan(1);
     });

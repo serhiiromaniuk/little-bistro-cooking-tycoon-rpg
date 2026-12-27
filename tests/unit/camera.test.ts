@@ -30,6 +30,11 @@ describe('camera framing', () => {
     expect(frameCamera('kitchen', 844, 390, hud).zoom).toBeCloseTo(1.08);
   });
 
+  it('keeps the 390 px zoom limit when the canvas rounds down to a fractional height', () => {
+    const hud = [{ left: 0, top: 0, right: 844, bottom: 390 }];
+    expect(frameCamera('dining', 844, 389.9375, hud).zoom).toBeCloseTo(1.08);
+  });
+
   it('shrinks around a panel, and at the limit covers the least', () => {
     const column = { left: 230, top: 60, right: 330, bottom: 260 };
     const shrunk = frameCamera('kitchen', 667, 320, [column]);

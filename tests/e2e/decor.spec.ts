@@ -15,15 +15,15 @@ async function resume(page: Page) {
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
-test('the hall takes the player’s name, colours and decorations, and keeps them', async ({ page }) => {
+test('the hall keeps its name, colours and purchases and the next guest judges it', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
   Object.assign(state, {
-    phase: 'night', cashMinor: 500_000, skills: ['F05', 'D01', 'D02', 'D03'],
+    phase: 'night', cashMinor: 500_000, skills: ['F01', 'F05', 'D01', 'D02', 'D03'],
     story: { learned: [...lessons.map(x => x.id), ...explanations.map(x => x.id), 'intro', 'first-evening', 'first-week'], opened: [], hints: false },
   });
-  state.items.push('pro-knife');
   state.ledger.openingMinor = state.cashMinor;
   await seedSave(page, state);
   await page.reload();
@@ -44,18 +44,31 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
   }
   await page.screenshot({ path: test.info().outputPath('decor-tab.png') });
-  const names = ['Рослина', 'Великий фікус', 'Лампа', 'Гірлянда', 'Сімейні фото', 'Картина з соняхами', 'Вініловий програвач', 'Бабусин буфет'];
-  for (const piece of names) {
+  const row = (name: string) => page.locator('.night-row', { hasText: name });
+  await expect(row('Рослина')).toContainText('80 ₴');
+  await expect(row('Рослина')).toContainText('без прикраси 50, з нею 55');
+  const buy = async (piece: string) => {
     await button(page, `Купити: ${piece}`).tap();
     await expect(button(page, new RegExp(`^Продати .*${piece}$`))).toBeVisible();
     // The next button may scroll to the same spot, where a tap this soon would count as a double tap.
     await page.waitForTimeout(600);
-  }
+  };
+  for (const piece of ['Рослина', 'Лампа', 'Вініловий програвач']) await buy(piece);
+  await expect(row('Рослина')).toContainText('без прикраси 70, з нею 75');
+  for (const piece of ['Великий фікус', 'Гірлянда', 'Сімейні фото', 'Картина з соняхами', 'Бабусин буфет']) await buy(piece);
   const atmosphere = page.getByRole('table', { name: 'Атмосфера залу' });
   await expect(atmosphere.getByRole('row', { name: /^Зелень/ })).toContainText('Рослина +5, Великий фікус +8+10 з 10');
   await expect(atmosphere.getByRole('row', { name: /^Атмосфера/ })).toContainText('100 з 100');
   await atmosphere.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('decor-atmosphere.png') });
+  await button(page, 'Магазин').tap();
+  const knife = row('Професійний ніж');
+  await expect(knife).toContainText('потрібна навичка «Точна рука»');
+  await expect(knife).toContainText('саме 8 с → 6,4 с, руками 3 с → 2,4 с');
+  await button(page, 'Купити: Професійний ніж').tap();
+  await expect(knife.getByRole('button', { name: 'Куплено' })).toBeDisabled();
+  await expect.poll(async () => (await saved(page)).items).toContain('pro-knife');
+  await page.screenshot({ path: test.info().outputPath('shop.png') });
 
   // After a reload the title already wears the name.
   await page.reload();
@@ -84,6 +97,13 @@ test('the hall takes the player’s name, colours and decorations, and keeps the
   expect(await page.evaluate(() => window.__bistro?.decorProp?.('ficus'))).toBeNull();
   await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('decor-hall.png') });
+  await button(page, 'Відкрити').tap();
+  await expect.poll(async () => (await saved(page)).phase).toBe('service');
+  const [first] = (await saved(page)).arrivals;
+  const tick = await page.evaluate(() => window.__bistro!.session!().tick);
+  await page.evaluate(count => window.__bistro!.advanceFrames!(count), first!.tick + first!.patience + 100 - tick);
+  // Selling the ficus leaves just the plant's five points of the ten for greenery.
+  await expect.poll(async () => (await saved(page)).reviews[0]?.scores.atmosphere, { timeout: 20_000 }).toBe(95);
 });
 
 /** A morning with every dish on the board and the widest name the game accepts over the door. */
