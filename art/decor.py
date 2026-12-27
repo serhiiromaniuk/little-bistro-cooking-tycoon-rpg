@@ -348,8 +348,62 @@ def double_rack():
             bar((x, -0.25, z), (x, -0.25, z + 0.09), 0.012, '#C3CCD0', metallic=0.85)
 
 
+def recipe_book(color, emblem):
+    # An upright cloth-bound volume on a little wall shelf, with a cream page block and a brass mark.
+    box((0, 0, 0.14), (0.30, 0.21, 0.26), '#EEE1C7', bevel=0.008)
+    for x in (-0.16, 0.16):
+        box((x, 0, 0.14), (0.025, 0.23, 0.29), color, bevel=0.007)
+    box((0, -0.115, 0.14), (0.34, 0.025, 0.29), color, bevel=0.007)
+    cylinder((0, -0.133, 0.16), 0.055, 0.012, emblem, rotation=UPRIGHT)
+    box((0, 0, -0.025), (0.42, 0.32, 0.04), '#8A4A2C', bevel=0.012)
+
+
+def italian_book():
+    recipe_book('#9C4938', '#E6D4B9')
+
+
+def breakfast_book():
+    recipe_book('#4D7770', '#E5BB62')
+
+
+def auto_stop_list():
+    # A small electronic availability display beside the menu board.
+    box((0, 0, 0.22), (0.42, 0.10, 0.42), '#35454B', bevel=0.025)
+    box((0, -0.057, 0.23), (0.34, 0.015, 0.30), '#B9D7BC', bevel=0.004)
+    for z, color in ((0.32, '#3F6A2C'), (0.23, '#3F6A2C'), (0.14, '#A8432F')):
+        ball((-0.12, -0.071, z), 0.022, color, scale=(1, 0.4, 1))
+        box((0.04, -0.071, z), (0.20, 0.009, 0.018), '#476D5B', bevel=0.004)
+
+
+def e_queue():
+    # A tabletop order terminal, with a large angled screen and a single brass button.
+    box((0, 0, 0.05), (0.34, 0.28, 0.10), '#51403A', bevel=0.025)
+    screen = box((0, 0.02, 0.23), (0.34, 0.08, 0.33), '#35454B', bevel=0.025)
+    screen.rotation_euler.x = -0.22
+    display = box((0, -0.03, 0.24), (0.27, 0.012, 0.24), '#A5CBC0', bevel=0.008)
+    display.rotation_euler.x = -0.22
+    ball((0, -0.13, 0.105), 0.035, BRASS, scale=(1, 1, 0.35))
+
+
+def comfy_chairs():
+    # A cushioned chair, placed behind each table so the tabletop and guest stay legible.
+    for x in (-0.19, 0.19):
+        for y in (-0.18, 0.18):
+            box((x, y, 0.18), (0.055, 0.055, 0.36), '#70402A', bevel=0.01)
+    box((0, 0, 0.38), (0.48, 0.45, 0.12), '#A8543E', bevel=0.06)
+    box((0, 0.19, 0.65), (0.48, 0.09, 0.49), '#70402A', bevel=0.035)
+    box((0, 0.13, 0.66), (0.39, 0.06, 0.35), '#C77D5C', bevel=0.05)
+    for x in (-0.11, 0.11):
+        ball((x, 0.092, 0.67), 0.023, '#E6D4B9', scale=(1, 0.4, 1))
+
+
 # name: builder, frame size, pixel of the origin in the frame (1x), floor shadow (centre, radii) or None
 DECOR = {
+    'italian-book': (italian_book, (36, 36), (18, 27), None),
+    'breakfast-book': (breakfast_book, (36, 36), (18, 27), None),
+    'auto-stop-list': (auto_stop_list, (40, 40), (20, 34), None),
+    'e-queue': (e_queue, (40, 40), (20, 30), None),
+    'comfy-chairs': (comfy_chairs, (48, 52), (24, 43), None),
     'plant': (plant, (32, 48), (16, 40), ((16, 40), (11, 5))),
     'ficus': (ficus, (48, 72), (24, 62), ((24, 62), (13, 6))),
     'lamp': (lamp, (32, 60), (16, 52), ((16, 52), (10, 4.5))),

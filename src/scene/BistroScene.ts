@@ -719,6 +719,25 @@ export class BistroScene extends Phaser.Scene {
       // Above the floor and below everybody, so it never hides a hero or a guest; the wall's behind the floor's.
       wanted.set(id, { x: foot.x, y: foot.y, frame: id, depth: wall ? 0.3 : 0.5 });
     }
+    // Books sit on separate kitchen shelves, independently of each other.
+    const fridge = this.station('fridge');
+    for (const [item, dx] of [['italian-book', -22], ['breakfast-book', 0]] as const) {
+      if (owned.includes(item)) wanted.set(item, { x: fridge.x + dx, y: fridge.y - 60, frame: item, depth: fridge.depth + 0.1 });
+    }
+    if (owned.includes('auto-stop-list')) {
+      const corner = boardCorner(this.station('entrance'));
+      wanted.set('auto-stop-list', { x: corner.x - 18, y: corner.y + 24, frame: 'auto-stop-list', depth: SIGN_DEPTH + 0.1 });
+    }
+    if (owned.includes('e-queue')) {
+      const desk = this.station('cash-desk');
+      wanted.set('e-queue', { x: desk.x + 8, y: desk.y - 42, frame: 'e-queue', depth: desk.depth + 0.2 });
+    }
+    if (owned.includes('comfy-chairs')) {
+      for (const { id } of this.session.tables()) {
+        const table = this.station(id);
+        if (table.visible) wanted.set(`chair-${id}`, { x: table.x + 22, y: table.y - 24, frame: 'comfy-chairs', depth: table.depth - 0.1 });
+      }
+    }
     if (owned.includes('dishwasher')) {
       const sink = this.station('sink');
       wanted.set('dishwasher', { x: sink.x + DISHWASHER.x, y: sink.y + DISHWASHER.y, frame: 'dishwasher', depth: sink.depth + 0.1 });
