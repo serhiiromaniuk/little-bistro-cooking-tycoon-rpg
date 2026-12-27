@@ -61,7 +61,7 @@ test('a first visit asks only for the starting room, heroes, objects and standin
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await cameraSettled(page);
-  const sceneSheets = sheets.filter(name => !['title', 'portraits', 'icons', 'intro-1'].includes(name));
+  const sceneSheets = sheets.filter(name => !['title', 'hud', 'portraits', 'icons', 'intro-1'].includes(name));
   expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask'].sort());
 });
 

@@ -282,7 +282,14 @@ export class BistroScene extends Phaser.Scene {
     this.seated.clear();
     this.staff.clear();
     this.people = new PeopleArt(this.textures);
-    this.events.once('shutdown', () => this.people.destroy());
+    const people = this.people;
+    const cleanupPeople = () => {
+      this.events.off('shutdown', cleanupPeople);
+      this.events.off('destroy', cleanupPeople);
+      people.destroy();
+    };
+    this.events.once('shutdown', cleanupPeople);
+    this.events.once('destroy', cleanupPeople);
     this.atWork.clear();
     this.props.clear();
     this.tags = [];
@@ -296,7 +303,13 @@ export class BistroScene extends Phaser.Scene {
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     this.scale.on('resize', resize);
-    this.events.once('shutdown', () => this.scale.off('resize', resize));
+    const cleanupResize = () => {
+      this.events.off('shutdown', cleanupResize);
+      this.events.off('destroy', cleanupResize);
+      this.scale.off('resize', resize);
+    };
+    this.events.once('shutdown', cleanupResize);
+    this.events.once('destroy', cleanupResize);
     this.roomImage = this.add.image(0, 0, BLANK);
     this.syncRoomPicture();
     const deck = terraceBox();
@@ -474,9 +487,13 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.setCamera = (zoom, x, y) => { this.cameraMotion.retarget({ zoom: zoom * this.scale.height / worldSize.height, x: x + worldSize.width / 2, y: y + worldSize.height / 2 }, true); this.applyCamera(); };
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
-      this.events.once('shutdown', () => {
+      const cleanupHarness = () => {
+        this.events.off('shutdown', cleanupHarness);
+        this.events.off('destroy', cleanupHarness);
         if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
-      });
+      };
+      this.events.once('shutdown', cleanupHarness);
+      this.events.once('destroy', cleanupHarness);
     }
     this.game.events.emit(SCENE_READY);
   }

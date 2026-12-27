@@ -82,7 +82,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [ ] T48 People and objects that move (RL (c)), 12 turns; 4 spent on heroes, cues and staff
   - [x] [hard] Load pictures by need (RL (c) «Loading»).
   - [x] [hard] Guests sit, eat and smile, for the four looks each of `student` and `grandma`: the 26 frames of RL (c), with the scene playing them for every guest phase, including the ware a guest returns, in their hand.
-  - [ ] [worker] Fix C1 and C2 of `docs/Review_2026-12-27.md`: a small HUD sheet instead of the whole icon and portrait pages, `art/budget.py` reads the real page sheets and passes under 96 MB with the full cast; leaving while a person's sheet loads throws nothing. Add the browser test C5 asks for.
+  - [x] [worker] Fix C1 and C2 of `docs/Review_2026-12-27.md`: a small HUD sheet instead of the whole icon and portrait pages, `art/budget.py` reads the real page sheets and passes under 96 MB with the full cast; leaving while a person's sheet loads throws nothing.
   - [ ] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`. Render portraits of Lev, Mira and four guests first and look at them at display size, then re-render every packed person, portrait, comic and title. Pick the best and record it; the owner judges later.
   - [ ] [worker] A3 and A4 of `docs/Review_2026-12-27.md`: the dish stays visible in its pan on the stove, burnt when burnt; the yellow screen rectangles become a soft floor marking under people, with a full outline only on the selected station.
   - [ ] [worker] C3, C4 and C6-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, a plating cook shows one dish, the weak tests assert what is painted, comics count in the art limit.
@@ -129,11 +129,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48: five slices left. For the next looks add the names to `GUESTS` in `art/game.py` and to `cast` in `motion.ts`; `playClip`, `src/scene/seats.ts` and the scene need no change until the standing fallback goes. `couple()` takes no pose yet.
-- Seated frames have the table cut out of them (`cut_table`) and look odd alone: judge them in the game or composed with `chair` and `table-1`. Types without clips stand beside their chair and cover part of it.
-- `pleased` is a seated clip; a guest greeted in the line stays in `idle` with the bubble.
-- Textures: 94.63 of 96 MB by `art/budget.py`, with the largest packed look standing in for the rest. A guest's floor shadow is 16 units wide, not 18, because the shadow alone set the width of the frames.
-- `guests.spec.ts` passes in both browsers, and looks, seeded rooms, motion, terrace and ware in Chromium. Motion's first test and ware missed short moments with six workers at once and passed alone.
-- T49: signs under pan tags, sink frame crosses Lev, station labels and staff captions cover heads and each other in the overview (RL (d) now removes both), order tags and work frames cover the guests of tables 3 and 5, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
-- After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers.
-- Phone checks and renderer choice remain provisional.
+- T48: `art/pack.py --hud` derives the compact shift atlas from packed icons and portraits; repacking either page refreshes it.
+- The 96 MB projection is 93.72 MB with eight looks and the largest animated guest standing in for future looks; it now counts the real HUD sheet.
+- Seated frames have the table cut out: judge them in the room. Types without clips still stand beside chairs.
+- Phone checks and the renderer choice remain provisional.

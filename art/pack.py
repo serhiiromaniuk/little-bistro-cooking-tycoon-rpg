@@ -170,6 +170,31 @@ def pack(source, dest):
         for path in staging.iterdir():
             path.replace(home(path.stem, dest) / path.name)
     print(f'Packed {len(run)} sheets: {", ".join(run)}')
+    if dest == DEST and set(run) & set(PAGE_SHEETS):
+        pack_hud()
+
+
+def pack_hud():
+    """Derive the shift's small sheet from the packed page pictures."""
+    images = {}
+    for sheet in ('portraits', 'icons'):
+        data = json.loads((PAGE / f'{sheet}.json').read_text())
+        with Image.open(PAGE / f'{sheet}.webp') as source:
+            for name, entry in data['frames'].items():
+                if name not in ('portrait-lev', 'portrait-mira') and not name.startswith(('dish-', 'status-')):
+                    continue
+                box = entry['frame']
+                side = 108 if name.startswith('portrait-') else 96
+                images[name] = source.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h'])).resize((side, side), Image.Resampling.LANCZOS)
+    width, height, points = layout([image.size for image in images.values()], False)
+    page = Image.new('RGBA', (width, height))
+    frames = {}
+    for (name, image), (x, y) in zip(images.items(), points):
+        page.paste(image, (x, y))
+        frames[name] = {'frame': rect(x, y, *image.size)}
+    page.save(PAGE / 'hud.webp', quality=85, method=6)
+    (PAGE / 'hud.json').write_text(json.dumps({'frames': frames, 'meta': {'size': {'w': width, 'h': height}}}, separators=(',', ':')))
+    print(f'Packed HUD: {width}×{height}')
 
 
 def pack_title():
@@ -326,6 +351,7 @@ if __name__ == '__main__':
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--title', action='store_true')
     parser.add_argument('--comic', action='store_true')
+    parser.add_argument('--hud', action='store_true')
     args = parser.parse_args()
     try:
         if args.check:
@@ -335,6 +361,8 @@ if __name__ == '__main__':
             pack_title()
         elif args.comic:
             pack_comic()
+        elif args.hud:
+            pack_hud()
         else:
             pack(OUT, DEST)
     except (ValueError, OSError) as exc:

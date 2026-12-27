@@ -2,16 +2,16 @@
 import gzip
 import json
 from game import GUESTS
-from pack import DEST
+from pack import DEST, PAGE
 
 DIST = DEST.parents[2] / 'dist'
 MB = 1_000_000
 
 
-def sheet(name):
-    data = json.loads((DEST / f'{name}.json').read_text())
+def sheet(name, directory=DEST):
+    data = json.loads((directory / f'{name}.json').read_text())
     width, height = data['meta']['size'].values()
-    return (DEST / f'{name}.webp').stat().st_size, width * height, list(data['frames'].values())
+    return (directory / f'{name}.webp').stat().st_size, width * height, list(data['frames'].values())
 
 
 def sheets(names):
@@ -37,10 +37,8 @@ def project(looks, room_scale):
     # Project from the station WebP density. Allow 10% for padding and gaps.
     objects *= 1.1
     props = objects * stations[0] / stations[1]
-    icons = (19 + 18 + 16 + 31 + 32 + 16) * 120 ** 2
-    portraits = (2 + 4 + 28) * 192 ** 2
+    interface = sum(sheet(name, PAGE)[0] for name in ('icons', 'portraits', 'hud'))
     pictures = (17 * 960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
-    interface = (icons + portraits) * stations[0] / stations[1]
     art = people + rooms + stations[0] + terrace[0] + props + interface + pictures
 
     # Compressed transfer, including the atlas JSON bundled in the game. Allow 200 KB
@@ -63,7 +61,7 @@ def project(looks, room_scale):
     # 16 menu lines and 40 tags at 2×, plus station, staff, ware and container signs.
     text = 4 * (16 * 240 * 16 + 40 * 160 * 24 + 40 * 160 * 24)
     # Only the shift HUD's two portraits and its icon strip are present in play.
-    hud = 2 * 192 ** 2 + 32 * 120 ** 2
+    hud = sheet('hud', PAGE)[1]
     textures = 4 * (room + actors + stations[1] + terrace[1] + objects + hud + text)
     sound = 3 * MB
     offline = cached_code + art + sound

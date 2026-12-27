@@ -18,11 +18,21 @@ import { artFrame, artLoaded, artPlace, foodFrame, loadArt, PeopleArt, SIGN_EDGE
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
+import hud from '../../src/ui/art/hud.json';
 
 const guests = guestTypes.flatMap(({ id }) => [1, 2, 3, 4].map(n => lookOf(id, `g1-${n}`)));
 const looks = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`));
 const people = [...new Set([...Object.values(heroRoles).map(({ frame }) => frame), ...looks, ...guests, ...staff.map(({ frame }) => frame)])];
 const stations = wholeRoom.entries.map(({ id }) => id);
+
+describe('shift HUD sheet', () => {
+  it('contains every dish, status and hero portrait without loading the full page sheets', () => {
+    const wanted = [...Object.keys(icons.frames).filter(name => name.startsWith('dish-') || name.startsWith('status-')),
+      ...Object.values(heroRoles).map(({ frame }) => `portrait-${frame}`)];
+    expect(Object.keys(hud.frames).sort()).toEqual(wanted.sort());
+    expect(hud.meta.size.w * hud.meta.size.h * 4).toBeLessThan(1_500_000);
+  });
+});
 
 describe('guest looks', () => {
   it.each(['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'] as const)('rotates all four %s looks by visit and day', type => {

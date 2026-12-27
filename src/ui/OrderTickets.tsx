@@ -3,7 +3,7 @@ import { agree } from '../content/dishes';
 import type { Ticket, TicketState } from '../core/orders';
 import { findEntry } from '../core/room';
 import { useDishOf } from './familyBook';
-import { Icon } from './Icon';
+import { HudIcon } from './HudArt';
 import { swapText } from './swaps';
 
 const stateNames: Record<TicketState, string> = {
@@ -32,7 +32,7 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
       {canRefuse && confirming === id
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
         ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
-        : <><div className="ticket-text" aria-label={`${label}. ${next}${who ? `. ${who}` : ''}${patience !== null ? `. Терпіння ${patience}%` : ''}`}><Icon of="dish" id={dishId} /><span>{number !== null && `${number}. `}{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span className="ticket-next"><strong>{next}</strong>{warned}</span>{waits && <span className="ticket-waits">{waits}</span>}{swap && <span className="ticket-swap">{swap}</span>}</div>
+        : <><div className="ticket-text" aria-label={`${label}. ${next}${who ? `. ${who}` : ''}${patience !== null ? `. Терпіння ${patience}%` : ''}`}><HudIcon of="dish" id={dishId} /><span>{number !== null && `${number}. `}{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span className="ticket-next"><strong>{next}</strong>{warned}</span>{waits && <span className="ticket-waits">{waits}</span>}{swap && <span className="ticket-swap">{swap}</span>}</div>
           {canRefuse && <>
             <button type="button" className="ticket-actions" aria-expanded={actions === id} onClick={() => setActions(actions === id ? null : id)}>Дії</button>
             <div className="ticket-buttons" data-open={actions === id}>
