@@ -81,7 +81,9 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [ ] T47 Guests who differ (RL (b)), 4 turns
   - [x] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game.
   - [x] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above.
-  - [ ] [worker] Prove RL 3 and finish the crowd. A 30-day headless run shows all 24 looks, and neighbours in number of one type always differ; one browser test reloads a full larger hall, also after a guest left without a review, and finds every look unchanged. Inspect the seeded rooms at the four RL sizes with mixed guests, compare them with the style target and fix what falls short: clothes that vanish into the floor or chair, clipped hats or bags, faces too dark. Done when: both tests pass and the commit names the pictures and defects.
+  - [x] [worker] Prove the 30-day crowd variety and neighbouring visits.
+  - [ ] [worker] Prove reload stability in a full larger hall, including after a guest left without a review; a browser test finds every look unchanged.
+  - [ ] [worker] Inspect mixed guests in the seeded rooms at all four RL sizes against the style target; fix clothes lost in floors or chairs, clipped hats or bags, and dark faces. Name the pictures and defects in the commit.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
   - [ ] [hard] Lev works with real motion. Extend `pose_at()` and `person()` with hips, knees, shoulders, elbows, lean, head turn and height, and render his chop, stir, wash and reach, 6 frames each. Replace the two-person `personFrame` with one clip player driven by a table: walk by distance, work by game ticks, idle 2–6 frames a second, first frame in reduced motion. He faces his station; food in his hands is a separate sprite on the stored hand point, mirrored with him. Files: `art/people.py`, `art/game.py`, `src/scene/motion.ts`, `src/scene/BistroScene.ts`. Done when: unit tests map every operation of his to an existing clip of RL (c), a browser test sees a work frame advance, stop in a pause and hold in reduced motion, and you looked at each clip as a strip and in the game.
   - [ ] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees. Dishes and dirty ware she carries sit in the mirrored hand. Done when: the unit tests of the slice above cover her operations, feet stay within one logical pixel of the core's position in all four directions, and strips of every clip were inspected.
@@ -123,10 +125,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All 24 looks and 34 portraits are packed; 65 turns remain. Next is the T47 crowd proof slice.
-- Its seeded hall holds two seated and three queued guests in the small room; a save with more is rejected as damaged.
-- Student backpacks, bigger headphones and curly `grandma-4` replaced weak designs; `pack.py` now rejects any clipped cast picture.
-- Still to slice in T48 after staff: guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
+- T47: the 30-day staffed simulation proves all 24 looks and neighbouring visits.
+- A full-hall browser fixture was rejected as a damaged save; build it against snapshot validation before testing reloads.
+- The mixed-guest visual review and fixes still need their own slice.
+- T48 still needs guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
 - T49: board and fridge signs under pan tags, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
 - After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.
 - Keep heavy jobs out of browser runs. Phone checks and renderer choice remain provisional.
