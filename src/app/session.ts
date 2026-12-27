@@ -745,6 +745,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     activeHero: () => state.activeCharacterId,
     /** The equipment bought, to draw. */
     equipment: (): readonly string[] => state.items,
+    /** The fitting on each station (D09), to draw. */
+    fitted: () => state.fitted,
     /** The name and colours of the place, to draw. */
     bistro: (): Readonly<GameState['bistro']> => state.bistro,
     nameBistro: (name: string) => send({ type: 'SET_BISTRO_NAME', name }),

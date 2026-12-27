@@ -32,7 +32,8 @@ STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup':
           'hot-sandwich': 3, 'caprese': 1, 'bruschetta': 3, 'mushroom-pasta': 2, 'pizza': 2,
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
 SHEETS = {
-    'decor': ('plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher'),
+    'decor': ('plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
+              'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
     # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')

@@ -3,6 +3,7 @@ import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { items } from '../../src/content/items';
+import { modifications } from '../../src/content/modifications';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { WARE_SUPPLY } from '../../src/core/state';
@@ -55,8 +56,8 @@ describe('rendered art', () => {
     }
   });
 
-  it('has a picture for every bought piece of the hall, the knife and dishwasher', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher'];
+  it('has a picture for every bought piece of the hall, the knife, dishwasher and fitting', () => {
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
   });
 

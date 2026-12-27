@@ -39,6 +39,11 @@ const wareKinds = ['plate', 'cup'] as const;
 /** The basin of the sink and the top of a table, from the station's foot. */
 const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
+/** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
+const floorMiddle = (id: string) => id === 'counter' ? { x: 16, y: -24 } : { x: 0, y: -16 };
+/** Where the dishwasher stands beside the sink, from the sink's foot. */
+const DISHWASHER = { x: -30, y: 12 };
+
 /** How far in front of the back wall a decoration on the floor stands. */
 const DECOR_ROW = 0.35;
 
@@ -338,7 +343,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.nameSign = () => this.nameSign.text;
       window.__bistro.decorProp = id => {
         const prop = this.props.get(id);
-        return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', x: prop.x, y: prop.y } : null;
+        return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', frame: prop.frame.name, x: prop.x, y: prop.y } : null;
       };
       window.__bistro.hallDecor = () => {
         const [, floor, wall] = this.paintKey.split(',') as [string, string, string];
@@ -716,7 +721,15 @@ export class BistroScene extends Phaser.Scene {
     }
     if (owned.includes('dishwasher')) {
       const sink = this.station('sink');
-      wanted.set('dishwasher', { x: sink.x - 30, y: sink.y + 12, frame: 'dishwasher', depth: sink.depth + 0.1 });
+      wanted.set('dishwasher', { x: sink.x + DISHWASHER.x, y: sink.y + DISHWASHER.y, frame: 'dishwasher', depth: sink.depth + 0.1 });
+    }
+    // Over its station or machine, and under the ware, the dish and the washing up there.
+    for (const [id, fitting] of Object.entries(this.session.fitted())) {
+      const machine = id === 'dishwasher';
+      const station = this.station(machine ? 'sink' : id);
+      if (!station.visible) continue;
+      const { x, y } = machine ? DISHWASHER : floorMiddle(id);
+      wanted.set(`fitting-${id}`, { x: station.x + x, y: station.y + y, frame: fitting, depth: station.depth + 0.15 });
     }
     if (owned.includes('pro-knife')) {
       const board = this.station('cutting-board');

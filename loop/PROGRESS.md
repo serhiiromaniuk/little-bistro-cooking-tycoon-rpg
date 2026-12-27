@@ -82,7 +82,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
   - [x] [worker] Render the purchased knife in a decor sheet and place it clear of food.
   - [x] [worker] Replace the remaining bought hall decor drawings in grayboxAtlas.ts with Blender decor sheet frames, using decorSpots.
   - [x] [worker] Give the dishwasher rendered art and a visible home beside the sink.
-  - [ ] [worker] Give all six fittings rendered art at their fitted stations, including either burner and the dishwasher; show and remove them with the fitted state without hiding work or counted ware.
+  - [x] [worker] Give all six fittings rendered art at their fitted stations, including either burner and the dishwasher; show and remove them with the fitted state without hiding work or counted ware.
   - [ ] [worker] Give remaining purchases rendered art and visible homes wherever they appear: the books, auto-stop-list, comfy chairs and electronic queue; keep containers, chalkboard and name sign for the next slice.
   - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
   - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
@@ -128,7 +128,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The dishwasher uses the decor sheet and stands by the sink only while owned; the dirty count is shifted to leave it visible.
-- Fittings and the other purchases remain as the two slices above. Containers, chalkboard and name sign have a separate slice.
+- The six fittings are decor sheet frames named by modification ID, modelled in their station's coordinates; `syncKitchen` puts them over the station, under ware, food and washing. The room redraws them once the game is unpaused.
+- Seen in a screenshot, not fixed: the purchased knife floats off the left front edge of the cutting board instead of lying on it.
+- Next: the books, auto-stop-list, comfy chairs and electronic queue; containers, chalkboard and name sign have their own slice.
 - Never model plates or cups into furniture: every visible piece of ware is counted.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

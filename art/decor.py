@@ -207,6 +207,147 @@ def dishwasher():
     box((0, 0, 0.70), (0.75, 0.63, 0.055), '#E3E8DF', bevel=0.015)
 
 
+# The fittings (D09). Each is built in the coordinates of its station (art/stations.py), or of the machine
+# above, so that the game puts its origin on the station's own. The top of a cooker's burner is at 0.68 and
+# the top of a cabinet or a counter at 0.645.
+ORANGE, TEAL, FLAME_BLUE = '#F08A24', '#3E8E98', '#0F62E8'
+
+
+def bar(a, b, radius, color, metallic=0.0):
+    from mathutils import Vector
+
+    start, end = Vector(a), Vector(b)
+    way = end - start
+    return cylinder(tuple((start + end) / 2), radius, way.length, color, bevel=radius * 0.3, metallic=metallic,
+                    rotation=way.to_track_quat('Z', 'Y').to_euler())
+
+
+def turbo_burner():
+    """A crown of tall blue jets round the burner, fed by a red bottle of gas at the corner."""
+    for i in range(9):
+        turn = i * math.tau / 9
+        x, y = 0.26 * math.cos(turn), 0.26 * math.sin(turn)
+        cylinder((x, y, 0.71), 0.045, 0.07, BRASS, metallic=0.8)
+        flame = cone((x, y, 0.85), 0.058, 0.004, 0.22, FLAME_BLUE)
+        flame.data.materials[0] = lit(FLAME_BLUE, 0.35, 0.63)
+        cone((x + 0.012, y - 0.012, 0.8), 0.036, 0.003, 0.11, '#D5F4FF').data.materials[0] = lit('#D5F4FF', 1.0, 0.64)
+    cylinder((0.34, -0.33, 0.85), 0.095, 0.34, '#D8433B', bevel=0.06)
+    ring((0.34, -0.33, 0.77), 0.096, 0.014, '#FFF3C4', metallic=0)
+    # A dial on its belly and a valve on top.
+    cylinder((0.34, -0.43, 0.9), 0.05, 0.02, '#FFF8EB', rotation=UPRIGHT)
+    box((0.355, -0.443, 0.915), (0.04, 0.008, 0.014), '#2B3033', bevel=0.002).rotation_euler.y = -0.7
+    cylinder((0.34, -0.33, 1.05), 0.035, 0.07, BRASS, metallic=0.9)
+    ball((0.34, -0.33, 1.1), 0.035, '#35454B')
+    bar((0.34, -0.33, 1.02), (0.2, -0.18, 0.72), 0.022, BRASS, metallic=0.9)
+
+
+def flame_spreader():
+    """A broad steel plate with a copper rim over the burner: low even flames all round, and a wooden grip."""
+    cylinder((0, 0, 0.705), 0.2, 0.05, '#35454B', metallic=0.7)
+    for i in range(20):
+        turn = i * math.tau / 20
+        x, y = 0.32 * math.cos(turn), 0.32 * math.sin(turn)
+        flame = cone((x, y, 0.725), 0.04, 0.004, 0.09, '#FF8A1E')
+        flame.data.materials[0] = lit('#FF8A1E', 0.9, 0.63)
+    cylinder((0, 0, 0.775), 0.33, 0.04, '#AEBCC4', bevel=0.012, roughness=0.3, metallic=0.75)
+    ring((0, 0, 0.798), 0.315, 0.028, '#C96B3A', metallic=0.7)
+    for radius in (0.1, 0.19):
+        ring((0, 0, 0.797), radius, 0.012, '#3A464C', metallic=0.5)
+    for i in range(6):
+        turn = i * math.tau / 6
+        box((0.145 * math.cos(turn), 0.145 * math.sin(turn), 0.798), (0.24, 0.028, 0.008), '#3A464C', bevel=0.002, turn=turn)
+    ball((0, 0, 0.8), 0.05, '#C96B3A', scale=(1, 1, 0.6))
+    bar((0.22, -0.22, 0.775), (0.38, -0.38, 0.8), 0.028, '#35454B', metallic=0.7)
+    bar((0.36, -0.36, 0.797), (0.52, -0.52, 0.82), 0.05, '#8A4A2C')
+
+
+def pendulum_knife():
+    """A frame at the back of the board with a crescent blade swinging from it."""
+    for y in (-0.3, 0.3):
+        cylinder((-0.34, y, 0.97), 0.028, 0.66, '#8A4A2C')
+        ball((-0.34, y, 1.31), 0.042, BRASS)
+    bar((-0.34, -0.33, 1.26), (-0.34, 0.33, 1.26), 0.028, '#8A4A2C')
+    # The arm has swung towards the near end.
+    bar((-0.33, 0.02, 1.26), (-0.22, -0.11, 0.97), 0.018, BRASS, metallic=0.9)
+    ball((-0.34, 0.02, 1.26), 0.045, BRASS)
+    edge = [(-0.24, 0.02), (-0.18, -0.11), (-0.09, -0.17), (0.0, -0.19), (0.09, -0.17), (0.18, -0.11), (0.24, 0.02),
+            (0.11, -0.04), (0.0, -0.05), (-0.11, -0.04)]
+    blade(edge, (-0.21, -0.115, 1.0), 0.045, '#F2F7F8')
+    ball((-0.19, -0.115, 0.975), 0.038, '#C94532')
+
+
+def blade(outline, at, thick, color):
+    """A flat shape standing in the plane along grid y, facing the room."""
+    import bpy
+
+    count = len(outline)
+    points = [(x, u, z) for x in (-thick / 2, thick / 2) for u, z in outline]
+    faces = [tuple(range(count))[::-1], tuple(range(count, count * 2))]
+    faces += [(i, (i + 1) % count, (i + 1) % count + count, i + count) for i in range(count)]
+    mesh = bpy.data.meshes.new('blade')
+    mesh.from_pydata(points, [], faces)
+    obj = bpy.data.objects.new('blade', mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = at
+    return finish(obj, color, 0.25, 0.75, 0.006)
+
+
+def pedal_belt():
+    """A striped belt along the far half of the counter, driven by a pedal on the floor."""
+    box((0.06, 0.2, 0.672), (0.3, 0.72, 0.045), '#35454B', bevel=0.014)
+    for i in range(6):
+        box((0.06, -0.08 + i * 0.112, 0.697), (0.27, 0.052, 0.008), '#F2C230', bevel=0.002)
+    for y in (-0.16, 0.56):
+        cylinder((0.06, y, 0.685), 0.055, 0.34, '#C3CCD0', metallic=0.85, rotation=(0, math.pi / 2, 0))
+        cylinder((0.245, y, 0.685), 0.035, 0.03, BRASS, metallic=0.9, rotation=(0, math.pi / 2, 0))
+    # A thick brass rod runs down the front to the pedal.
+    bar((0.25, 0.54, 0.685), (0.44, 0.54, 0.685), 0.035, BRASS, metallic=0.9)
+    bar((0.44, 0.54, 0.685), (0.48, 0.3, 0.12), 0.038, BRASS, metallic=0.9)
+    ball((0.44, 0.54, 0.685), 0.055, '#D8433B')
+    box((0.49, 0.26, 0.035), (0.28, 0.34, 0.07), '#35454B', bevel=0.015)
+    plate = box((0.49, 0.24, 0.13), (0.23, 0.32, 0.055), '#D8433B', bevel=0.015)
+    plate.rotation_euler.x = -0.32
+    for i in range(3):
+        ball((0.49, 0.16 + i * 0.08, 0.172 - i * 0.027), 0.026, '#FFF3C4', scale=(3.2, 0.6, 0.6))
+
+
+def drill_brush():
+    """An orange hand drill clamped over the basin, with a round brush in its chuck."""
+    x, y = -0.37, -0.09
+    box((x, y, 0.69), (0.12, 0.14, 0.08), '#35454B', metallic=0.5)
+    cylinder((x, y, 0.89), 0.03, 0.4, '#C3CCD0', metallic=0.85)
+    cylinder((x + 0.06, y, 1.12), 0.095, 0.27, ORANGE, bevel=0.04, rotation=(0, math.pi / 2, 0))
+    ring((x - 0.01, y, 1.12), 0.01, 0.01, '#35454B')
+    box((x + 0.01, y, 1.0), (0.085, 0.085, 0.18), '#35454B', bevel=0.03).rotation_euler.y = 0.3
+    cylinder((x + 0.22, y, 1.12), 0.055, 0.07, '#35454B', metallic=0.6, rotation=(0, math.pi / 2, 0))
+    bar((x + 0.22, y, 1.12), (-0.11, y, 0.93), 0.02, '#C3CCD0', metallic=0.9)
+    cylinder((-0.11, y, 0.9), 0.13, 0.06, TEAL, bevel=0.02)
+    for i in range(18):
+        turn = i * math.tau / 18
+        bar((-0.11 + 0.1 * math.cos(turn), y + 0.1 * math.sin(turn), 0.885),
+            (-0.11 + 0.15 * math.cos(turn), y + 0.15 * math.sin(turn), 0.795), 0.014, '#FFF3C4')
+    # Its cord loops to the back wall.
+    bar((x - 0.08, y, 1.12), (x - 0.08, y + 0.3, 0.68), 0.014, '#35302A')
+
+
+def double_rack():
+    """A second floor of wire baskets on the machine. Empty: every plate the player sees is counted."""
+    for x in (-0.31, 0.31):
+        for y in (-0.25, 0.25):
+            cylinder((x, y, 0.93), 0.022, 0.42, '#F2C230', metallic=0.3)
+            ball((x, y, 1.15), 0.035, '#D8433B')
+    for z in (0.79, 0.99):
+        for y in (-0.25, 0.25):
+            bar((-0.31, y, z + 0.09), (0.31, y, z + 0.09), 0.022, '#F2C230', metallic=0.3)
+            bar((-0.31, y, z), (0.31, y, z), 0.016, '#F2C230', metallic=0.3)
+        for x in (-0.31, 0.31):
+            bar((x, -0.25, z + 0.09), (x, 0.25, z + 0.09), 0.022, '#F2C230', metallic=0.3)
+        for i in range(5):
+            x = -0.22 + i * 0.11
+            bar((x, -0.25, z), (x, 0.25, z), 0.012, '#C3CCD0', metallic=0.85)
+            bar((x, -0.25, z), (x, -0.25, z + 0.09), 0.012, '#C3CCD0', metallic=0.85)
+
+
 # name: builder, frame size, pixel of the origin in the frame (1x), floor shadow (centre, radii) or None
 DECOR = {
     'plant': (plant, (32, 48), (16, 40), ((16, 40), (11, 5))),
@@ -219,6 +360,12 @@ DECOR = {
     'family-photos': (family_photos, (36, 48), (18, 64), None),
     'dishwasher': (dishwasher, (56, 60), (28, 42), ((28, 42), (20, 8))),
     'pro-knife': (pro_knife, (38, 18), (19, 9), None),
+    'turbo-burner': (turbo_burner, (64, 60), (32, 48), None),
+    'flame-spreader': (flame_spreader, (64, 56), (32, 46), None),
+    'pendulum-knife': (pendulum_knife, (44, 72), (28, 68), None),
+    'pedal-belt': (pedal_belt, (72, 64), (26, 44), None),
+    'drill-brush': (drill_brush, (44, 64), (30, 58), None),
+    'double-rack': (double_rack, (52, 68), (26, 60), None),
 }
 # These are lit like the food, or the room's view washes them out. Furniture is lit like the stations.
 VIVID = ('garland', 'painting', 'family-photos', 'pro-knife')
