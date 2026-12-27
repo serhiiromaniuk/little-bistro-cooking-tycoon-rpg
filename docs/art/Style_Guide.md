@@ -136,7 +136,7 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 
 ## People and motion
 
-Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. Run `python3 art/preview.py -- phone` for the packed cast in colour and grey at 667×320. The owner has not approved the figures yet.
+Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. Run `python3 art/preview.py -- phone` for the packed cast in colour and grey at 667×320, and `-- sheets` for contact sheets of every packed frame at that size in `art/out/contact/`. The owner has not approved the figures yet.
 
 The reference gives no character model. Start with rounded figures about three heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 

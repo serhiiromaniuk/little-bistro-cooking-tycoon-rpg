@@ -1,12 +1,51 @@
-"""Review the full cast in Blender, or make contact sheets of the packed sprites at phone size:
--- phone for the cast, -- food for the dishes."""
+"""Review the full cast in Blender, or look at the packed sprites at the size a phone shows them:
+-- phone for the cast, -- food for the dishes, -- sheets for every frame of every sheet (art/out/contact/)."""
 import json
 import math
 import os
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from game import PEOPLE, OUT, SCALE, figure
+from game import PEOPLE, OUT, ROOM_SCALE, SCALE, figure
+
+# CSS px for one unit of the world in the smallest focused view of the enlarged hall, at 667×320.
+ZOOM = 0.78 * 0.86
+# A dish on the pass or a table is smaller than its frame (FOOD.lying in BistroScene).
+LYING = 0.9
+SCREEN = (667, 320)
+# The hall's boards and the kitchen's floor.
+FLOORS = ('#B59A7C', '#DED9CD')
+
+
+def packed(sheet):
+    """A packed sheet as the game reads it: its frames and its picture."""
+    from PIL import Image
+    from pack import DEST
+
+    frames = json.loads((DEST / f'{sheet}.json').read_text())['frames']
+    with Image.open(DEST / f'{sheet}.webp') as art:
+        return frames, art.convert('RGBA')
+
+
+def on_screen(sheet):
+    """CSS px for one pixel of this sheet."""
+    from pack import ROOMS
+
+    return ZOOM * (LYING if sheet == 'food' else 1) / (ROOM_SCALE if sheet in ROOMS else SCALE)
+
+
+def restore(art, frame, scale, mirrored=False):
+    """A frame at this scale, and where its top left corner lies from its foot, with the trim put back."""
+    from PIL import Image, ImageOps
+
+    box, trim = frame['frame'], frame['spriteSourceSize']
+    piece = art.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h']))
+    piece = piece.resize(tuple(max(1, round(n * scale)) for n in piece.size), Image.Resampling.LANCZOS)
+    left, top = ((trim[axis] - foot) * scale for axis, foot in zip('xy', frame['foot']))
+    if mirrored:
+        piece, left = ImageOps.mirror(piece), -left - piece.width
+    return piece, round(left), round(top)
 
 
 def lineup():
@@ -29,53 +68,129 @@ def lineup():
 
 def phone():
     from PIL import Image, ImageOps
-    from pack import DEST
 
-    # Smallest focused view of the enlarged hall, with the cast on both floor colours.
-    zoom = 0.78 * 0.86
-    sheet = Image.new('RGB', (667, 320), '#DED9CD')
-    sheet.paste('#B59A7C', (0, 80, 667, 160))
+    # The cast on both floor colours, in colour above and in grey below.
+    width, height = SCREEN
+    sheet = Image.new('RGB', SCREEN, FLOORS[1])
+    sheet.paste(FLOORS[0], (0, height // 4, width, height // 2))
     for index, name in enumerate(PEOPLE):
         row, column = divmod(index, 8)
-        frame = json.loads((DEST / f'{name}.json').read_text())['frames'][name]
-        with Image.open(DEST / f'{name}.webp') as art:
-            box = frame['frame']
-            piece = art.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h']))
-            sprite = piece.resize(tuple(round(n * zoom / SCALE) for n in piece.size), Image.Resampling.LANCZOS)
-        x_offset = frame['spriteSourceSize']['x'] * zoom / SCALE
-        y_offset = frame['spriteSourceSize']['y'] * zoom / SCALE
-        x = round((column + 0.5) * sheet.width / 8 - frame['foot'][0] * zoom / SCALE)
-        y = 66 + row * 80 - round(frame['foot'][1] * zoom / SCALE)
-        sheet.paste(sprite, (x + round(x_offset), y + round(y_offset)), sprite)
-    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, 667, 160))), (0, 160))
+        frames, art = packed(name)
+        sprite, left, top = restore(art, frames[name], on_screen(name))
+        foot = round((column + 0.5) * width / 8), 66 + row * height // 4
+        sheet.paste(sprite, (foot[0] + left, foot[1] + top), sprite)
+    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, width, height // 2))), (0, height // 2))
     sheet.save(OUT / 'phone.png')
 
 
 def food():
     from PIL import Image, ImageOps
-    from game import STAGES
-    from pack import DEST
 
-    # The smallest focused view of the enlarged hall, with a dish as large as on the pass (BistroScene).
-    zoom = 0.78 * 0.86 * 0.9
-    frames = json.loads((DEST / 'food.json').read_text())['frames']
-    sheet = Image.new('RGB', (667, 320), '#B59A7C')
-    with Image.open(DEST / 'food.webp') as art:
-        for index, dish in enumerate(STAGES):
-            row, column = divmod(index, 8)
-            box = frames[f'food-{dish}']['frame']
-            piece = art.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h']))
-            sprite = piece.resize(tuple(round(n * zoom / SCALE) for n in piece.size), Image.Resampling.LANCZOS)
-            x = round((column + 0.5) * sheet.width / 8 - sprite.width / 2)
-            sheet.paste(sprite, (x, 40 + row * 70 - sprite.height // 2), sprite)
-    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, 667, 160))), (0, 160))
+    # Every dish served and after each step, on both floor colours, in colour above and in grey below.
+    width, height = SCREEN
+    frames, art = packed('food')
+    columns = 15
+    if len(frames) > 3 * columns:
+        raise ValueError(f'No room for {len(frames)} dishes in the food view')
+    sheet = Image.new('RGB', SCREEN, FLOORS[0])
+    sheet.paste(FLOORS[1], (0, height // 4, width, height // 2))
+    for floor in range(len(FLOORS)):
+        for index, frame in enumerate(frames.values()):
+            row, column = divmod(index, columns)
+            sprite = restore(art, frame, on_screen('food'))[0]
+            x = round((column + 0.5) * width / columns - sprite.width / 2)
+            y = floor * height // 4 + 16 + row * 24 - sprite.height // 2
+            sheet.paste(sprite, (x, y), sprite)
+    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, width, height // 2))), (0, height // 2))
     sheet.save(OUT / 'food.png')
 
 
+def paginate(cells, font):
+    """Sets (picture, left, top, label) in rows with their feet on one line, and yields pages of the
+    screen's size. A picture is never shrunk: a row too tall for the screen makes its page taller."""
+    gap, caption = 4, 11
+    rows, row, used = [], [], gap
+    for cell in cells:
+        wide = max(cell[0].width, math.ceil(font.getlength(cell[3])))
+        if row and used + wide + gap > SCREEN[0]:
+            rows.append(row)
+            row, used = [], gap
+        row.append((used, wide, cell))
+        used += wide + gap
+    rows.append(row)
+
+    page, y = [], 2
+    for row in rows:
+        above = min(top for _, _, (_, _, top, _) in row)
+        below = max(top + picture.height for _, _, (picture, _, top, _) in row)
+        tall = below - above + caption
+        if page and y + tall > SCREEN[1]:
+            yield page, max(SCREEN[1], y)
+            page, y = [], 2
+        page.append((y - above, y, y - above + below, row))
+        y += tall + 1
+    yield page, max(SCREEN[1], y)
+
+
+def contact_sheets():
+    """Every frame of every packed sheet at the size of the game, in colour and in grey. The carry poses
+    are shown a second time mirrored, as the game turns them."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from pack import DEST
+
+    dest = OUT / 'contact'
+    dest.mkdir(parents=True, exist_ok=True)
+    for old in dest.glob('*.png'):
+        old.unlink()
+    font = ImageFont.load_default(size=9)
+    wanted, drawn = Counter(), {'colour': Counter(), 'grey': Counter()}
+    pages = 0
+    for sheet in sorted(path.stem for path in DEST.glob('*.json')):
+        frames, art = packed(sheet)
+        entries = [(name, mirrored) for name in frames for mirrored in (False, True)
+                   if not mirrored or '-carry-' in name]
+        wanted.update((sheet, *entry) for entry in entries)
+        cells = []
+        for name, mirrored in entries:
+            label = f'{name} (mirrored)' if mirrored else name
+            cells.append((*restore(art, frames[name], on_screen(sheet), mirrored), label))
+        keys = iter(entries)
+        for number, (page, height) in enumerate(paginate(cells, font), 1):
+            image = Image.new('RGB', (SCREEN[0], height), FLOORS[0])
+            draw = ImageDraw.Draw(image)
+            shown = []
+            for foot_y, row_top, caption_y, row in page:
+                for x, wide, (picture, left, top, label) in row:
+                    at = x + (wide - picture.width) // 2
+                    # A short line marks the foot. A room's is the corner of its frame, mostly off the row.
+                    if row_top <= foot_y <= caption_y:
+                        draw.line((max(x, at - left - 4), foot_y, min(x + wide, at - left + 4), foot_y), fill='#5A4636')
+                    y = foot_y + top
+                    if not (0 <= at and at + picture.width <= image.width and 0 <= y and y + picture.height <= image.height):
+                        raise ValueError(f'Off the page: {sheet} {label}')
+                    image.paste(picture, (at, y), picture)
+                    draw.text((x + wide / 2, caption_y + 1), label, font=font, fill='#1F1712', anchor='ma')
+                    shown.append((sheet, *next(keys)))
+            image.save(dest / f'{sheet}-{number}.png')
+            drawn['colour'].update(shown)
+            ImageOps.grayscale(image).save(dest / f'{sheet}-{number}-grey.png')
+            drawn['grey'].update(shown)
+            pages += 1
+        print(f'{sheet}: {len(frames)} frames, {len(entries) - len(frames)} mirrored, {number} page(s)')
+    for mode, count in drawn.items():
+        if count != wanted:
+            raise ValueError(f'Not every frame once in {mode}')
+    mirrored = sum(key[2] for key in wanted)
+    print(f'{len(wanted) - mirrored} frames and {mirrored} mirrored carry poses, each once in colour '
+          f'and once in grey, on {pages} pages of each in {dest}')
+
+
 if __name__ == '__main__':
-    if 'food' in sys.argv:
-        food()
-    elif 'phone' in sys.argv:
-        phone()
+    views = {'phone': phone, 'food': food, 'sheets': contact_sheets}
+    asked = [view for name, view in views.items() if name in sys.argv]
+    if asked:
+        OUT.mkdir(exist_ok=True)
+        for view in asked:
+            view()
     else:
         lineup()
