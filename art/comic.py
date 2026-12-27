@@ -428,7 +428,7 @@ def first_helper_2():
         for z in (0.66, 0.85):
             box((x, BACK, z), (0.175, 0.025, 0.175), '#DCE9E2', bevel=0.006)
     face = board(0.3, 1.34, 0.86, 0.5)
-    top = cabinet(-0.3, -0.05, 1.12, 0.52, 0.5)
+    top = cabinet(-0.22, -0.05, 1.28, 0.52, 0.5)
     box((-0.47, -0.08, top + 0.04), (0.54, 0.36, 0.09), '#F4F1E8', bevel=0.035)
     box((-0.47, -0.08, top + 0.087), (0.44, 0.27, 0.01), '#A9D6E2', bevel=0.004)
     tube([(-0.47, 0.14, top), (-0.47, 0.14, top + 0.27), (-0.47, 0.03, top + 0.31), (-0.47, -0.02, top + 0.22)], [0.022] * 4, '#8C979C')
@@ -438,7 +438,7 @@ def first_helper_2():
     left, right = person_at('helper', -1.14, -0.3, 40, ((1.05, 0.7), (1.05, 0.7)), tilt=-0.1, look=-4)
     plate = [(a + b) / 2 for a, b in zip(left, right)]
     cylinder((plate[0] + 0.04, plate[1] - 0.04, plate[2] + 0.04), 0.14, 0.022, CREAM, bevel=0.01, rotation=(1.15, 0, 0.6))
-    coins(0.4, -0.2, top, 4)
+    coins(0.3, -0.18, top, 4)
     left, _ = person_at('mira', 1.05, -0.2, -32, ((0.6, 1.15), (0.15, 0.6)), tilt=-0.1, look=-12)
     paper(left[0] - 0.02, left[1] - 0.07, left[2] + 0.1, 0.26, 0.34, -0.4)
     return [('120 ₴', 0.3, face, 1.43), ('за зміну', 0.3, face, 1.23)]

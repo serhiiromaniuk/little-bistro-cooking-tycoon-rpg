@@ -25,7 +25,7 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 ## (a) Art quality and coverage — T45, T46
 
-**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall) and the containers join a view when that covers nothing tapped and the room shrinks by at most a tenth, in the overview a fifth. Passing messages may cover the room. The room keeps its place while the view still clears the HUD, so that it does not jump with every new word on a button.
+**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall), the containers and the count of dirty ware join a view when that covers nothing tapped and the room shrinks by at most a tenth, in the overview a fifth. Passing messages may cover the room. The room keeps its place while the view still clears the HUD, so that it does not jump with every new word on a button.
 
 **Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
 
@@ -151,7 +151,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 Current projection: start 3.67/5 MB, art 5.50/9 MB, offline 12.06/15 MB and textures 93.55/96 MB.
 
-Seeded room review at 667×320: clean and dirty counts and the ready triangle are distinguishable in grey; the three pass dishes are too small to identify confidently in the full room. Kitchen signs that the screen edge or a button would cut (the fridge and the second burner) now move clear; «Дошка» still lies under the second burner's pan tag while it cooks. Guest tags clear one another; on narrow screens with orders the conversation opens from the side column, and the dining view keeps the dirty count in frame.
+In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T49 must keep their names in the order list. A pan's tag still covers the signs of the board and the fridge until T49 removes those signs.
 
 Phone results stay pending until the owner tests; never claim them.
 

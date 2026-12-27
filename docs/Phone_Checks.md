@@ -185,7 +185,6 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 title and icons: on both phones add the game to the Home Screen and look at the pot in the round or square icon, then at the title beside its buttons. Browser checks only.
 - T46 portraits: on both phones check that the faces beside Lev and Mira, in «Книга» and in «Персонал» are sharp and told apart, and that the bottom row still fits with «Перерва», «Викинути» and a lined up job; 667×320 and 844×390 browser screenshots only.
 - T46 icons: on both phones see whether the pictures in stock, shop, menu and order rows can be told apart, the small ones in orders most of all. Browser checks only.
-
 - T46 dishes: compare served dishes, woven mats, ware counts and the ready mark on both phones; browser pictures only, renderer provisional.
 - T46 pass: with three dishes on the pass, tell all three apart and read the table tag beside it on the small phone. Browser checks only.
 - T46 dish pictures: check the new-recipe cards and preparation chooser on both phones; browser checks only, renderer provisional.
@@ -193,7 +192,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 intro: check the signs, savings labels and tap targets on both phones. Browser checks only, renderer provisional.
 - T46 comics: on both phones replay all six strips and read the signs on every rendered panel; only desktop browser screenshots have been inspected.
 - T46 frame bounds: packed sheet geometry is checked automatically; phone rendering remains untested.
-
 - T46 seeded rooms: check the three views, labels and grey-distinct states on both phones; desktop browser review only.
-
 - T46 guest tags and compact conversation: check readability and the dirty count on both phones; browser checks only, renderer provisional.

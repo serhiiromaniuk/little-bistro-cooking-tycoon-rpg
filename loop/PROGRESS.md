@@ -77,21 +77,16 @@ Design and limits: `docs/Release_Look_UI_Sound.md` ("RL"). Keep the order of the
 The number after a ticket is its share of the build turns; 19 of the 100 are left for planning and corrections after this plan. Planners compare it with what is spent and shift the rest. Main turns run from 262 to 362 (`loop/PLAN.md`).
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
-- [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
-  - [x] [worker] Seat the bought knife on the board beside the food, clear of the fitted blade.
-  - [x] [worker] Make the 16 served dishes distinct in grey at the size of a tag and on a table.
-  - [x] [worker] Show the three-place pass with distinct dishes, counted clean and dirty ware and the ready triangle in browser pictures at 667×320.
-  - [x] [worker] Add dish pictures to new-recipe cards and PrepPanel.
-  - [x] [worker] Draw and pack the skill, status and section icons with the existing icon sheet.
-  - [x] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials.
-  - [x] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice.
-  - [x] [worker] Check packed frame bounds, trim and foot points against the actual sheets, including clip IDs and the shared table.
-  - [x] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
-  - [x] [worker] Inspect seeded rooms at the four RL sizes and record the results.
-  - [x] [worker] Fix clipped kitchen station signs at 667×320, including «Плита 2», and verify them at the four RL sizes.
-  - [x] [worker] Fix overlapping guest tags and the terrace story bubble obscuring the room and dirty count at 667×320; verify seeded rooms at the four RL sizes.
+- [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
 - [ ] T47 Guests who differ (RL (b)), 4 turns
+  - [ ] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game. `CAST` entries `student-1`…, new hair styles, skins, heights and builds in `person()` where RL (b) needs them; the present design stays look 1 and serves the comics. All four students get the walk and sit frames `student` has now. A pure `lookOf(type, id)` in `src/content/looks.ts` picks the look by RL (b); a type without looks yet keeps its one picture. One portrait per look; the guest book shows look 1. `spriteFrame` still answers with the type. Compare all twelve in colour and grey at 667×320 with `art/preview.py`. Done when: unit tests cover `lookOf` and find a frame and a portrait for every look, and a seeded screenshot shows different students side by side.
+  - [ ] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above. Remove the fallback for types without looks. Look at all 24 with the named people beside them in grey at 667×320: each type is known at a glance and nobody looks like a named person; fix those that fail, in the first twelve too. Done when: the art unit test requires all 24 looks and portraits, and `python3 art/budget.py` stays within the limits.
+  - [ ] [worker] Prove RL 3 and finish the crowd. A 30-day headless run shows all 24 looks, and neighbours in number of one type always differ; one browser test reloads a full larger hall, also after a guest left without a review, and finds every look unchanged. Inspect the seeded rooms at the four RL sizes with mixed guests, compare them with the style target and fix what falls short: clothes that vanish into the floor or chair, clipped hats or bags, faces too dark. Done when: both tests pass and the commit names the pictures and defects.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
+  - [ ] [hard] Lev works with real motion. Extend `pose_at()` and `person()` with hips, knees, shoulders, elbows, lean, head turn and height, and render his chop, stir, wash and reach, 6 frames each. Replace the two-person `personFrame` with one clip player driven by a table: walk by distance, work by game ticks, idle 2–6 frames a second, first frame in reduced motion. He faces his station; food in his hands is a separate sprite on the stored hand point, mirrored with him. Files: `art/people.py`, `art/game.py`, `src/scene/motion.ts`, `src/scene/BistroScene.ts`. Done when: unit tests map every operation of his to an existing clip of RL (c), a browser test sees a work frame advance, stop in a pause and hold in reduced motion, and you looked at each clip as a strip and in the game.
+  - [ ] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees. Dishes and dirty ware she carries sit in the mirrored hand. Done when: the unit tests of the slice above cover her operations, feet stay within one logical pixel of the core's position in all four directions, and strips of every clip were inspected.
+  - [ ] [worker] Show the work that ends at once. `session.ts` turns greetings, orders, handoffs, payments and `WORKER_DONE` into a cue for one person by the rules of RL (c) (who gets it with a null `characterId`, `byStaff`, an electronic order); the scene plays it for about 0.5 s or until that person walks or starts other work. Not saved, and the core never waits. Done when: a unit test checks each cue after its task is gone and that a restored save starts with none, and one browser test sees Mira's write clip after an order.
+  - [ ] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player. `session.ts` gives their walking direction and what they carry, which shows in the hand. Done when: unit tests cover every staff errand, a browser picture shows all four at work in the larger hall at 844×390 and 667×320, and `python3 art/budget.py` stays within the limits.
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
 - [ ] T50 The other screens (RL (d)), 12 turns
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
@@ -128,6 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Seeded rooms pass at all four RL sizes in Chromium and WebKit; the compact conversation opens in the side column at 667×320.
-- At 667×320 «Дошка» remains under stove2's pan tag; pass dishes are hard to identify in the full room.
+- T46 is closed. Turns 262–295 are spent; 67 are left for 55 planned and about 12 of planning and corrections, so merge slices rather than add them.
+- Still to slice in T48 after the staff: guest clips (24 looks and four named people, under 300 frames a slice), chairs at the seats, object animation, loading by need with the fallback sheet, the first-visit download, and the stress scene of RL 4.
+- For T49, seen in the seeded rooms: «Дошка» and «Холодильник» lie under pan tags, the third order is cut off, «Увага» and the conversation cover the room, at 844×390 the conversation covers the fridge, and with orders at 667×320 the terrace view has no room for the dirty count, so the HUD's ware picture must show it.
+- After a change of what the camera frames or of the side column, run `camera`, `fullscreen`, `terrace` and `viewport` in both browsers: a restored game is drawn once, so framing may not depend on pictures made later in `create()`.
+- Run nothing heavy beside the browser suite (Blender, unit tests, extra workers): it then fails by timeout.
 - Phone checks and renderer choice remain provisional.

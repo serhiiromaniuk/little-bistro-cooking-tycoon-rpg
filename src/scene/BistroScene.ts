@@ -13,10 +13,10 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { personFrame } from './motion';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clearShift, frameCamera, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, clearShift, frameCamera, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SIGN_EDGE, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -45,6 +45,14 @@ const wareSpots = {
   sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: -44, y: -107 } },
 } as const satisfies Record<string, { state: WareState; title: string } & Record<WareKind | 'sign', { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
+/** The dirty count without its picture: a restored game is framed before the pictures are made, and drawn only once. */
+function dirtyCountBox(): Box {
+  const { position, footprint } = wholeRoom.entries.find(({ id }) => id === 'sink')!;
+  const foot = project({ x: position.x + footprint.w, y: position.y + footprint.h }, view), { sign } = wareSpots.sink;
+  const { sourceSize: { w, h }, foot: [fx, fy] } = artPlace('count-dirty')!.frame;
+  const left = foot.x + sign.x - fx / SCALE, top = foot.y + sign.y - fy / SCALE;
+  return { left, top, right: left + w / SCALE, bottom: top + h / SCALE };
+}
 /** The basin of the sink and the top of a table, from the station's foot. */
 const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
@@ -178,8 +186,8 @@ export class BistroScene extends Phaser.Scene {
   private signBoxes: { board: Box | null; name: Box } | undefined;
   /** The containers' list, while there is one. */
   private containerBox: Box | undefined;
-  /** Whether the view aimed at has these and the signs on the screen, and what they were then. */
-  private extrasShown = false;
+  /** The boxes of `extras` that the view aimed at makes room for, and what `extras` were then. */
+  private extrasShown: Box[] = [];
   private extrasAimed = '';
   /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
@@ -499,21 +507,21 @@ export class BistroScene extends Phaser.Scene {
     const soft = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
     return { hard, soft };
   }
-  /** Frame seated guests and the dirty count; walking guests do not move the room. */
+  /** Those who have arrived; the room does not move after a guest who walks through it. */
   private standingGuests() {
-    if (this.framing === 'kitchen') return [];
-    const guests = this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
+    return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
       const p = project(foot, view);
       return hitBox(p.x, p.y, FIGURE.w, BUBBLE + 9);
     });
-    const dirty = this.counts.get('dirty');
-    return dirty ? [...guests, dirty.getBounds()] : guests;
   }
-  /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
-  private extras(): Box[] {
+  /**
+   * What a view should also show if it can: the board and the name sign with the hall, the containers with
+   * the kitchen, and the dirty count outside the kitchen's own view.
+   */
+  private extras(): { signs: Box[]; dirty: Box[] } {
     const { signBoxes, containerBox } = this;
     const hall = this.framing === 'kitchen' || !signBoxes ? [] : [signBoxes.name, ...signBoxes.board ? [signBoxes.board] : []];
-    return this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall;
+    return { signs: this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall, dirty: this.framing === 'kitchen' ? [] : [dirtyCountBox()] };
   }
   /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
   private fitRoom(): CameraTransform {
@@ -532,12 +540,18 @@ export class BistroScene extends Phaser.Scene {
       target = fit();
     }
     const room = target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
-    // The extras join the view when nothing tapped gets covered and the room stays nearly as large: the
-    // overview, which is for looking around, may shrink more than a zone view.
-    const extras = this.extras(), shown = [...guests, ...extras], { hard } = this.hudBoxes();
-    const wider = extras.length ? frameCamera(this.framing, width, height, hard, layout, shown) : undefined;
-    this.extrasShown = !!wider && wider.zoom >= room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) && viewClear(wider, this.framing, width, height, hard, layout, shown);
-    return this.extrasShown ? wider! : room;
+    // The extras join the view when nothing more that is tapped gets covered and the room stays nearly as
+    // large: the overview, which is for looking around, may shrink more than a zone view.
+    const { signs, dirty } = this.extras(), { hard } = this.hudBoxes(), hidden = hiddenArea(room, this.framing, width, height, hard, layout, guests);
+    this.extrasShown = [];
+    for (const extras of [[...signs, ...dirty], dirty, signs]) {
+      if (!extras.length) continue;
+      const wider = frameCamera(this.framing, width, height, hard, layout, [...guests, ...extras]);
+      if (wider.zoom < room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) || hiddenArea(wider, this.framing, width, height, hard, layout, [...guests, ...extras]) > hidden + 0.01) continue;
+      this.extrasShown = extras;
+      return wider;
+    }
+    return room;
   }
   private canvasBox() {
     const { width, height } = this.game.canvas.getBoundingClientRect();
@@ -551,7 +565,7 @@ export class BistroScene extends Phaser.Scene {
     const extras = JSON.stringify(this.extras()), same = extras === this.extrasAimed;
     this.extrasAimed = extras;
     const kept = this.fitted;
-    const shown = [...this.standingGuests(), ...this.extrasShown ? this.extras() : []];
+    const shown = [...this.standingGuests(), ...this.extrasShown];
     if (again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), shown)) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);

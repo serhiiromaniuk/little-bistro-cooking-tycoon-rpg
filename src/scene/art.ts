@@ -8,7 +8,7 @@ import { project, view, type Point } from './iso';
 import { worldSize } from './profile';
 
 /** Pixels of a sheet for one unit of the world. */
-const SCALE = 3;
+export const SCALE = 3;
 
 type Rect = { x: number; y: number; w: number; h: number };
 /** Points and `sourceSize` are in the pixels of the untrimmed picture. */

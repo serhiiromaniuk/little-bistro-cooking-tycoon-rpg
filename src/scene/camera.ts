@@ -67,13 +67,17 @@ function contents(frame: Framing, layout: Layout, guests: Box[]) {
   return { floor, objects };
 }
 
-/** Whether this view still shows every station, table and guest whole and clear of the HUD. */
-export function viewClear({ x, y, zoom }: CameraTransform, frame: Framing, width: number, height: number, hud: Box[], layout: Layout = startLayout, guests: Box[] = []) {
-  return contents(frame, layout, guests).objects.every(object => {
+/** How much of the stations, tables and guests this view leaves off the screen or under the HUD, in square CSS px. */
+export function hiddenArea({ x, y, zoom }: CameraTransform, frame: Framing, width: number, height: number, hud: Box[], layout: Layout = startLayout, guests: Box[] = []) {
+  return contents(frame, layout, guests).objects.reduce((sum, object) => {
     const box = { left: width / 2 + (object.left - x) * zoom, right: width / 2 + (object.right - x) * zoom, top: height / 2 + (object.top - y) * zoom, bottom: height / 2 + (object.bottom - y) * zoom };
-    return box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height && hud.every(panel => overlap(box, panel) < 0.01);
-  });
+    const off = (box.right - box.left) * (box.bottom - box.top) - overlap(box, { left: 0, top: 0, right: width, bottom: height });
+    return sum + off + hud.reduce((part, panel) => part + overlap(box, panel), 0);
+  }, 0);
 }
+
+/** Whether this view still shows every station, table and guest whole and clear of the HUD. */
+export const viewClear = (...view: Parameters<typeof hiddenArea>) => hiddenArea(...view) < 0.01;
 
 /**
  * Fits in CSS pixels, then moves the room around the single HUD boxes. With `shrink` it also tries

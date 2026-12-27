@@ -64,7 +64,8 @@ async function restore(page: Page) {
   return state;
 }
 
-test('the demo script: assemble, switch, cook, hide and reload without losing or repeating anything', async ({ page }) => {
+// Its taps race walks and passive work, so it runs alone after the rest.
+test('the demo script: assemble, switch, cook, hide and reload without losing or repeating anything', { tag: '@timing' }, async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
