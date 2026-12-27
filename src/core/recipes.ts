@@ -143,22 +143,24 @@ export function beginFood(state: GameState, dishId: string, atBoard = false, mak
  * The dishes a station can begin with this step for the orders, in priority order: a new one for an
  * order with no food, or the next step of a prepared portion.
  */
-const wanted = (state: GameState, step: Step) => openOrders(state).flatMap(({ dishId, prepared }) => {
+const wanted = (state: GameState, step: Step) => openOrders(state).flatMap(({ orderId, dishId, prepared }) => {
   const dish = findDish(dishId)!;
-  return dish.steps[prepared ? 1 : 0] === step ? [{ dish, prepared }] : [];
+  return dish.steps[prepared ? 1 : 0] === step ? [{ orderId, dishId, dish, prepared }] : [];
 });
 
 /**
- * The dish of the first such order that can be begun: from the stock nobody holds, or prepared.
+ * The first such order whose dish can be begun: from the stock nobody holds, or prepared.
  * Past Lev's budget only a prepared portion counts as begun.
  */
-export function firstWanted(state: GameState, step: Step): string | undefined {
+export function firstWantedOrder(state: GameState, step: Step) {
   const { free } = workInProgress(state);
   const spent = isSpent(state);
   return wanted(state, step).find(({ dish, prepared }) => prepared
     ? step !== 'plate' || state.wares[dish.ware].clean > 0
-    : !spent && takePortion(state, new Map(free), dish.id) !== null)?.dish.id;
+    : !spent && takePortion(state, new Map(free), dish.id) !== null);
 }
+
+export const firstWanted = (state: GameState, step: Step): string | undefined => firstWantedOrder(state, step)?.dishId;
 
 /** Why no dish can begin with this step now, or null. */
 export function startRejection(state: GameState, step: Step): StartRejection | null {
@@ -271,9 +273,13 @@ export function assembleRejection(state: GameState, hero: CharacterState): Assem
 
 /** What the counter would work on for this hero. Call only when `assembleRejection` is null. */
 export function assembleDish(state: GameState, hero: CharacterState): string {
-  if (hero.carrying) return hero.carrying.dishId;
+  return hero.carrying?.dishId ?? counterOrder(state)!.dishId;
+}
+
+/** The first order empty hands can begin at the counter. */
+export function counterOrder(state: GameState) {
   const ready = COUNTER_STARTS.map(step => firstWanted(state, step));
-  return openOrders(state).find(({ dishId }) => ready.includes(dishId))!.dishId;
+  return openOrders(state).find(({ dishId }) => ready.includes(dishId));
 }
 
 export function counterOperation(state: GameState, hero: CharacterState): string {

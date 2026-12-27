@@ -75,6 +75,9 @@ export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUnt
   throw new Error('Unreachable heat interval');
 }
 
+/** Ticks until the food in a pan is ready, 0 once it is. */
+export const heatingLeftTicks = (pan: Pan, tick: number, burner: Burner): number => Math.max(0, pan.startTick + heatingTicksOf(pan, burner) - tick);
+
 /** The stage of a pan at a tick, on its burner from `burnerOf`. */
 export function heatOf(pan: Pan, tick: number, skills: readonly string[] = [], burner: Burner = PLAIN): Heat {
   const dish = findDish(pan.food.dishId)!;

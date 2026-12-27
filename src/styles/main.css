@@ -83,6 +83,9 @@ button:disabled { opacity: .6; cursor: default; }
 .ticket-text span { display: block; }
 .ticket-text strong { color: #ffe28b; }
 .ticket-text .ticket-swap { color: #ffb4a8; }
+.ticket-impatient { border-color: #ff8d7e; border-width: 2px; }
+.ticket-impatient .ticket-waits { color: #ffb4a8; }
+.hero-step { display: inline-block; max-width: 9.5rem; vertical-align: top; white-space: normal; line-height: 1.15; }
 .hud .ticket button { flex: none; min-width: 4rem; padding: .2rem; font-size: .7rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */

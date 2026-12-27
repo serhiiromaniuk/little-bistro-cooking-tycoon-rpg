@@ -243,6 +243,7 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['queued-job', state.skills.includes('D11') && state.characters.some(hero => hero.id === 'hero-2' && !!hero.task)],
     ['cook-queue', state.skills.includes('F09') && state.characters.some(hero => hero.id === 'hero-1' && !!hero.task)],
     ['delay-warning', orderTickets(state).some(ticket => ticket.warning === 'offer')],
+    ['pass-order', state.pass.length > 0],
     ['spent', isSpent(state)],
     ['break', state.skills.includes(BREAK_ID) && state.phase === 'service' && state.breakTick === null],
     ['early-close', state.skills.includes('D05') && state.phase === 'service'],

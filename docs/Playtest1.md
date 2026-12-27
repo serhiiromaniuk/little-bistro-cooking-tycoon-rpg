@@ -139,7 +139,7 @@ So: mostly weak presentation, plus one real gap.
 - Tickets are numbered 1, 2, 3 and carry a visible button «Першим», the guest's patience, and who is on it: «Лев нарізає», «На плиті». Served orders sit below without a number.
 - Each station shows what Lev would do there now, with the order number. The core answers this with its own matching and station rules: food in his hands comes first, then the first order it can begin. With two teas ordered and one cup already on the way, it shows the second order. A station that would refuse him shows nothing.
 - It is a preview, not a promise: Lev decides on arrival. If «Першим» or another event changes the choice while he walks, the picture and his portrait change at once. No extra selector is needed.
-- «Першим» is about cooking only. The pass shows which dish Mira would take next; once she holds it, every table that ordered it is marked. A short text says so the first time: «Черга — для кухні. Міра бере з видачі те, що чекає найдовше».
+- «Першим» is about cooking only. The pass shows which dish Mira would take next; once she holds it, every table that ordered it is marked. A short text says so the first time: «Черга — для кухні. Міра спершу бере найдавніше з того, що ще чекають гості»; with nobody waiting for anything there, the pass shows the oldest dish with no table.
 - The pan shows its dish beside the stage sign, and tapping a busy stove says what is cooking and how long is left.
 - Lev's portrait says it in words: «Лев: збирає тост», «Лев: несе пасту до плити».
 - Dropping a half-done step says so: «Нарізання кинуто, почни спочатку».

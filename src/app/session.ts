@@ -4,18 +4,18 @@ import { clockMinutes } from '../core/clock';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { keptDays } from '../core/history';
 import { daySums } from '../core/ledger';
-import { agree, dishPhrase } from '../content/dishes';
+import { agree, dishPhrase, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience } from '../core/guests';
-import { burnerOf, stoveSign, type StoveSign } from '../core/heat';
+import { burnerOf, heatingLeftTicks, stoveSign, type StoveSign } from '../core/heat';
 import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { orderTickets } from '../core/orders';
+import { cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -104,7 +104,23 @@ export interface Kitchen {
   hands: (string | null)[];
   /** The dishes on the pass, oldest first. */
   pass: string[];
+  /** What Lev is doing to which dish, or where he takes it; null when that needs no words. */
+  step: string | null;
 }
+/** What the room shows of the order of work. Nothing here is saved, and hints do not hide it. */
+export interface RoomMarks {
+  /** What Lev would do at each kitchen station. */
+  stations: (KitchenMove & { stationId: string })[];
+  /** The pans that are on, with the seconds until each is ready. */
+  pans: { slot: StoveSlot; dishId: string; number: number | null; seconds: number }[];
+  /** What Mira would take next from the pass; null while her hands are full. */
+  pass: ReturnType<typeof passPreview>;
+  /** The tables that suit the dish in Mira's hands. */
+  served: { dishId: string; tableIds: string[] } | null;
+}
+
+/** The stations of the kitchen that show what Lev would do there. */
+const PREVIEWED = ['cutting-board', 'counter', ...STOVE_SLOTS];
 
 export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; writer?: SaveWriter; restored?: boolean } = {}) {
   // The developer's option shapes a new game and every next morning; a loaded day keeps its own.
@@ -253,11 +269,51 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedFraming = framing();
   const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
   let announcedGuestNotices = guestNoticeSnapshot();
+  /** A dish as the object of a sentence, starting in lower case. */
+  const thing = (dishId: string) => {
+    const phrase = dishPhrase(dishNamed(dishId), true);
+    return phrase.charAt(0).toLowerCase() + phrase.slice(1);
+  };
+  const levStep = (): string | null => {
+    const { walk, task, carrying } = cook();
+    const target = walk?.targetId;
+    if (target) {
+      if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
+      if (target === 'sink') return 'іде мити посуд';
+      const move = kitchenMove(state, target);
+      if (!move) return null;
+      const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
+      if (move.kind === 'put') return `несе ${thing(move.dishId)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стійки'}`;
+      const going = move.kind === 'take' ? 'знімати' : stove ? 'готувати' : board ? 'різати' : findDish(move.dishId)!.steps[0] === 'mix' ? 'замішувати' : 'збирати';
+      return `іде ${going} ${thing(move.dishId)}`;
+    }
+    if (task?.stage !== 'working') return null;
+    if (task.operationId === 'wash') return 'миє посуд';
+    return task.dishId ? `${cookVerb(state)} ${thing(task.dishId)}` : null;
+  };
+  const marksNow = (): RoomMarks => {
+    const mira = state.characters.find(({ id }) => id === 'hero-2')!;
+    return {
+      stations: PREVIEWED.flatMap(stationId => {
+        const move = kitchenMove(state, stationId);
+        return move ? [{ stationId, ...move }] : [];
+      }),
+      pans: STOVE_SLOTS.flatMap(slot => {
+        const pan = state.stations[slot];
+        return pan ? [{ slot, dishId: pan.food.dishId, number: ticketFor(state, pan.food), seconds: Math.ceil(ticksToActiveMs(heatingLeftTicks(pan, state.tick, burnerOf(state, slot))) / 1000) }] : [];
+      }),
+      pass: mira.carrying ? null : passPreview(state),
+      served: mira.carrying ? { dishId: mira.carrying.dishId, tableIds: tablesFor(state, mira.carrying.dishId) } : null,
+    };
+  };
+  /** Worked out once for all the frames between two changes. */
+  let marks: RoomMarks | null = null;
   /** The tickets, what each hero holds and the food on the pass, as one string that changes with them. */
   const kitchenSnapshot = () => JSON.stringify({
     tickets: orderTickets(state),
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
     pass: state.pass.map(({ dishId }) => dishId),
+    step: levStep(),
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
   const shiftSnapshot = () => JSON.stringify(state.phase === 'service' && state.skills.includes('D05') ? {
@@ -306,7 +362,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
-    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується`
+    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с`
       // A broken thing is refused with what still works.
       : reason === 'broken' ? faultText(activeBreakdown(state)!) : refusals[reason];
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
@@ -327,6 +383,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     DISH_ASSEMBLED: (id) => `${nameOf(id)}: зібрано`,
     DISH_PLATED: (id) => `${nameOf(id)}: викладено`,
   };
+  /** What is said of work lost half done, by operation. */
+  const dropped: Record<string, string> = {
+    chop: 'Нарізання кинуто', assemble: 'Збирання кинуто', mix: 'Перемішування кинуто', wash: 'Миття посуду кинуто', clear: 'Прибирання столу кинуто', board: 'Запис на дошці кинуто',
+  };
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
   const isStockout = (event: DomainEvent | StepEvent) => event.type === 'GUEST_LEFT' && event.reason === 'stockout';
@@ -338,6 +398,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason, event.targetId)!);
+      else if (event.type === 'STEP_DROPPED') { if (dropped[event.operationId]) setMessage(`${dropped[event.operationId]}, почни спочатку`); }
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
       else if (event.type === 'GUEST_LEFT' && event.reason === 'informed') setMessage(state.seatingStopped ? 'Гість побачив «Повна посадка» й пішов' : 'Гість прочитав дошку · доступних страв немає');
@@ -511,6 +572,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let startingInPortrait = false;
   const send = (command: Command) => {
     if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
+    marks = null;
     const oldPhase = state.phase;
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
@@ -585,6 +647,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     swipePx: (operationId: string) => swipePx(operationId, state.skills),
     guestNoticeSnapshot,
     kitchenSnapshot,
+    /** The order of work as the room shows it, to draw. */
+    roomMarks: () => marks ??= marksNow(),
     shiftSnapshot,
     /** Whether the sign hangs on the door, to draw. */
     seatingStopped: () => state.seatingStopped,
@@ -847,7 +911,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       // Between ticks only commands change what is shown, and they publish it themselves.
-      if (driver.frame(now) > 0) publish();
+      if (driver.frame(now) > 0) { marks = null; publish(); }
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }

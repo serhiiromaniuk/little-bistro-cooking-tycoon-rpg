@@ -279,11 +279,11 @@ test('a refusal gives way to news and goes away by itself', () => {
   let now = 0;
   session.frame(now);
   session.walkTo('stove');
-  expect(session.rejection()).toBe('Яєчня ще готується');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 1 с');
   while (session.stoveStage() !== 'ready') session.frame(now += 100);
   expect(session.message()).toBe('Яєчня готова до зняття');
   expect(session.rejection()).toBeNull();
-  expect(shown).toEqual(['Яєчня ще готується', null]);
+  expect(shown).toEqual(['Яєчня ще готується · ще 1 с', null]);
 
   session.walkTo('pass');
   session.selectHero('hero-2');
@@ -312,7 +312,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(session.message()).toBe('Яєчня на плиті');
   expect(saves.at(-1)!.stations.stove).not.toBeNull();
   session.walkTo('stove');
-  expect(session.rejection()).toBe('Яєчня ще готується');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 12 с');
   session.walkTo('fridge');
   expect(session.rejection()).toBeNull();
   while (session.stoveStage() !== 'ready') session.frame(now += 100);
@@ -624,13 +624,13 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [] });
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [], step: null });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
     expect(hud).not.toContain('Видача');
   });
-  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'] });
+  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'], step: null });
   expect(hud).toContain('Каса: 970 ₴');
   expect(hud).toContain('Видача 2/3');
   expect(hud).toContain('aria-label="Міра, готова, у руках: Яєчня"');

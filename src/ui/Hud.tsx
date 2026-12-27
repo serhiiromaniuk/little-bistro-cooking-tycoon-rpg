@@ -14,7 +14,7 @@ import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
 import { useDishOf } from './familyBook';
 
-const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [] };
+const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null };
 const emptyQueue: Queue = { queued: null, options: [] };
 const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
   chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стійка', full: 'стати за стійку' }, wash: { short: 'мити', full: 'помити посуд' },
@@ -64,10 +64,12 @@ export function Hud({ paused = false, clock: gameClock, openBistro, pause, selec
       // The status of a hero at work names the operation.
       const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
       const held = kitchen.hands[index] ? dishOf(kitchen.hands[index])!.name : null;
-      const description = moving ? 'у дорозі' : verb?.toLowerCase() ?? ready;
+      // Lev says his step with its dish.
+      const step = id === 'hero-1' ? kitchen.step : null;
+      const description = step ?? (moving ? 'у дорозі' : verb?.toLowerCase() ?? ready);
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}`}>{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small></button>
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}`}>{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br /><small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small></button>
         {id === 'hero-1' && cook?.offer && <button type="button" className="break" disabled={paused || cook.busy} onClick={takeBreak}>Перерва</button>}
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
       </div>;

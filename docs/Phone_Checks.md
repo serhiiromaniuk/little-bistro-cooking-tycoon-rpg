@@ -146,3 +146,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T40: on both phones check that a line of five is readable beside the bistro name and menu board, and that the longer rating explanation fits its card; only one 844×390 browser screenshot of the line was inspected.
 
 - T41 ticket priority and patience layout: real phone check pending.
+
+- T41 order of work: on both phones check that the number tags over the stations and pans, the seconds in the stove sign, the pass label and a long step on Lev’s portrait are readable; only 844×390 and 667×320 browser screenshots were inspected.

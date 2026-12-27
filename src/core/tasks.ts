@@ -88,21 +88,28 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     guestId = guest.id;
   }
   let dishId: string | null = null;
-  if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
-    // A busy counter is the better reason than the dish its owner is already making.
-    const owner = ownerOf(state, stationId);
-    if (owner && owner !== character) return 'target-reserved';
-    const reason = assembleRejection(state, character);
-    if (reason) return reason;
-    dishId = assembleDish(state, character);
-    operationId = counterOperation(state, character);
-  }
-  // With nothing on order to cut, the board still takes the practice chop, which makes no food.
-  if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
-    const reason = chopRejection(state, character);
-    if (!reason) dishId = firstWanted(state, 'chop')!;
-    else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
-  }
+  // Judged as on arrival: what his present task holds is free for the one that replaces it.
+  character.task = null;
+  const refused = ((): TaskRejection | null => {
+    if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
+      // A busy counter is the better reason than the dish its owner is already making.
+      const owner = ownerOf(state, stationId);
+      if (owner && owner !== character) return 'target-reserved';
+      const reason = assembleRejection(state, character);
+      if (reason) return reason;
+      dishId = assembleDish(state, character);
+      operationId = counterOperation(state, character);
+    }
+    // With nothing on order to cut, the board still takes the practice chop, which makes no food.
+    if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
+      const reason = chopRejection(state, character);
+      if (!reason) dishId = firstWanted(state, 'chop')!;
+      else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
+    }
+    return null;
+  })();
+  character.task = task;
+  if (refused) return refused;
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== stationId) {
     const ordered = orderWalk(state, character, stationId);

@@ -114,6 +114,8 @@ export type DomainEvent =
   | { type: 'WALK_ORDERED'; characterId: HeroId; targetId: string }
   | { type: 'WALK_CANCELLED'; characterId: HeroId; targetId: string }
   | { type: 'ORDER_PRIORITIZED'; orderId: string }
+  /** Work already begun at a station was lost to another order or a cancel. */
+  | { type: 'STEP_DROPPED'; characterId: HeroId; operationId: string }
   | { type: 'BISTRO_OPENED' }
   | { type: 'DISHWASHER_STARTED' }
   | { type: 'STATION_FITTED'; station: ModStation }
@@ -139,9 +141,17 @@ const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, ch
 /** Lev takes no work while he rests. */
 const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
 
+/** The orders a hero can be given that take them off their work. Throwing food away says so itself. */
+const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK']);
+
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
+  const tasks = state.characters.map(({ task }) => task);
   const result = apply(state, pause, command);
+  if (DROPS.has(command.type)) state.characters.forEach(({ id, task }, i) => {
+    const before = tasks[i];
+    if (before && before !== task && before.progress > 0) result.events.push({ type: 'STEP_DROPPED', characterId: id, operationId: before.operationId });
+  });
   countEvents(state.tally, result.events);
   learn(state.story, result.events);
   return result;
