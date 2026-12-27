@@ -8,14 +8,14 @@ const { queue, desk } = startLayout.guestCells;
 
 test('a guest turned away at a full door is shown at the entrance', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-  // One guest at the desk, both tables dirty, the line full, and one more on the way.
+  // One guest at the desk, both tables dirty, the line full, and one more on the way, far enough to look before.
   const state = awaitEggs(createGameState(1));
   Object.assign(state.guests[0]!, { phase: 'paying', tableId: null, quality: 90, cell: { ...desk } });
   Object.assign(state, { phase: 'service', phaseStartTick: state.tick, tableWares: { 'table-1': 'plate', 'table-2': 'plate' } });
   for (const [place, cell] of queue.entries()) {
-    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 46 : 2000, cell: { ...cell } } satisfies Guest);
+    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 206 : 2000, cell: { ...cell } } satisfies Guest);
   }
-  state.arrivals = [{ id: 'g1-7', tick: state.tick + 40, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
+  state.arrivals = [{ id: 'g1-7', tick: state.tick + 200, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
   takeWares(state);
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);

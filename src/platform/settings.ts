@@ -1,12 +1,17 @@
-import type { FpsCap } from '../scene/profile';
+import type { FpsCap, Sharpness } from '../scene/profile';
 
-export type GraphicsSettings = { fps: FpsCap; motion: 'system' | 'reduce' | 'full'; opaque: boolean };
+export type GraphicsSettings = { fps: FpsCap; sharpness: Sharpness; motion: 'system' | 'reduce' | 'full'; opaque: boolean };
 const key = 'little-bistro-graphics';
-const defaults: GraphicsSettings = { fps: 60, motion: 'system', opaque: false };
+const defaults: GraphicsSettings = { fps: 60, sharpness: 'high', motion: 'system', opaque: false };
 function read(): GraphicsSettings {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return { fps: value?.fps === 30 ? 30 : 60, motion: value?.motion === 'reduce' || value?.motion === 'full' ? value.motion : 'system', opaque: value?.opaque === true };
+    return {
+      fps: value?.fps === 30 ? 30 : 60,
+      sharpness: value?.sharpness === 'economy' ? 'economy' : 'high',
+      motion: value?.motion === 'reduce' || value?.motion === 'full' ? value.motion : 'system',
+      opaque: value?.opaque === true,
+    };
   } catch { return { ...defaults }; }
 }
 let current = read();

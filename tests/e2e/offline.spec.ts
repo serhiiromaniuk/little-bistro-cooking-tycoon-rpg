@@ -8,7 +8,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
-import { expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
+import { alone, expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
 import { findDish } from '../../src/content/dishes';
 import { CLOSING_TICKS } from '../../src/core/day';
@@ -79,7 +79,7 @@ const canvas = (page: Page) => page.locator('.game-area canvas');
 /** No fullscreen, as on an iPhone, so every run shows the same screens. */
 const noFullscreen = (page: Page) => page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
 
-test('the game opens, continues and starts anew with its server stopped', async ({ page, site, request }) => {
+test('the game opens, continues and starts anew with its server stopped', alone('webgl'), async ({ page, site, request }) => {
   await noFullscreen(page);
   await page.goto('/');
   await ready(page);
@@ -349,7 +349,7 @@ cutShort('an update cut off halfway leaves the old build working offline', async
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
 
-test('a populated late-game save survives an update and an offline reload', async ({ page, site, request }) => {
+test('a populated late-game save survives an update and an offline reload', alone('webgl'), async ({ page, site, request }) => {
   test.setTimeout(60_000);
   await noFullscreen(page);
   await page.goto('/');

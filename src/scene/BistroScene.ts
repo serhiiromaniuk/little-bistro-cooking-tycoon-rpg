@@ -11,7 +11,8 @@ import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project } from './iso';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, frameCamera, type Framing } from './camera';
+import { cameraTransition, frameCamera, hitBox, viewClear, type CameraTransform, type Framing } from './camera';
+import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { atlasKey, createGrayboxAtlas, look, paintRooms, terraceBox, view } from './grayboxAtlas';
 import { loadArt } from './art';
@@ -60,7 +61,7 @@ const SIGN_DEPTH = 0.9;
  * so its signs are fanned out over the wall, each tied to its station by a line.
  */
 const signSpots: Record<string, { x: number; y: number; line?: true }> = {
-  fridge: { x: 108, y: -123, line: true }, 'cutting-board': { x: 111, y: -94, line: true }, stove: { x: 114, y: -65, line: true }, stove2: { x: 87, y: -34, line: true },
+  fridge: { x: 57, y: -110, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
   sink: { x: 9, y: -71 }, counter: { x: -60, y: -68 }, pass: { x: -74, y: -55 }, 'dish-return': { x: -58, y: 22 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
 };
 /** Tables, the desk and whatever has no spot of its own: on the floor in front. */
@@ -110,6 +111,8 @@ export class BistroScene extends Phaser.Scene {
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
   private cameraSize = '';
+  /** The view last aimed at, in CSS px. */
+  private fitted?: CameraTransform;
   private roomImage!: Phaser.GameObjects.Image;
   /** The deck outside, and the sign on it while the weather keeps it closed. */
   private terraceImage!: Phaser.GameObjects.Image;
@@ -138,7 +141,8 @@ export class BistroScene extends Phaser.Scene {
     // The new room image takes its frame in `syncRoom`, also when the scene restarts.
     this.roomKey = '';
     this.framing = this.desiredFraming();
-    this.cameraMotion = cameraTransition(this.cameraTarget());
+    this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
+    this.aimCamera(true, false);
     this.applyCamera();
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
@@ -150,8 +154,8 @@ export class BistroScene extends Phaser.Scene {
     this.wareCounts = [];
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
-    window.addEventListener('resize', resize);
-    this.events.once('shutdown', () => window.removeEventListener('resize', resize));
+    this.scale.on('resize', resize);
+    this.events.once('shutdown', () => this.scale.off('resize', resize));
     this.roomImage = this.add.image(0, 0, atlasKey, 'room').setOrigin(0);
     const deck = terraceBox();
     // Above the room's picture and under everything that stands on a floor.
@@ -284,7 +288,7 @@ export class BistroScene extends Phaser.Scene {
       let drawn: unknown;
       this.events.on('render', () => { drawn = this.cameraMotion.current(); });
       window.__bistro.camera = () => ({ ...this.cameraMotion.current(), framing: this.framing, settled: drawn === this.cameraMotion.current() && this.cameraMotion.settled() && this.desiredFraming() === this.framing });
-      window.__bistro.setCamera = (zoom, x, y) => { this.cameraMotion.retarget({ zoom, x: x + this.scale.width / 2, y: y + this.scale.height / 2 }, true); this.applyCamera(); };
+      window.__bistro.setCamera = (zoom, x, y) => { this.cameraMotion.retarget({ zoom: zoom * this.scale.height / worldSize.height, x: x + worldSize.width / 2, y: y + worldSize.height / 2 }, true); this.applyCamera(); };
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
@@ -328,28 +332,60 @@ export class BistroScene extends Phaser.Scene {
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
   }
-  private cameraTarget() {
-    const rect = this.game.canvas.getBoundingClientRect();
-    const scale = this.scale.height / (rect.height || this.scale.height);
-    const top = document.querySelector('.hud-top')?.getBoundingClientRect();
-    // While the task panel is open the room stays centred: beside the tickets, the panel would hide the work.
-    const column = document.querySelector('.task-panel') ? undefined : document.querySelector('.tickets, .district-morning')?.getBoundingClientRect();
-    // The fullscreen note matters only while the left column pushes the room towards it.
-    const note = column && document.querySelector('.fullscreen-note')?.getBoundingClientRect();
-    const bottom = document.querySelector('.hud-bottom')?.getBoundingClientRect();
-    return frameCamera(this.framing, this.scale.width, this.scale.height, {
-      left: Math.max(8, column ? column.right - rect.left + 8 : 0) * scale,
-      right: Math.max(8, note ? rect.right - note.left + 8 : 0) * scale,
-      top: Math.max(8, (top?.bottom ?? rect.top) - rect.top + 8) * scale,
-      bottom: Math.max(8, rect.bottom - (bottom?.top ?? rect.bottom) + 8) * scale,
-    }, this.session.room());
+  /** The HUD in CSS px from the canvas corner. `soft` boxes are passing messages: they may cover the room when there is no other place. */
+  private hudBoxes() {
+    const origin = this.game.canvas.getBoundingClientRect();
+    const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
+      .filter(box => box.width && box.height)
+      .map(box => ({ left: Math.round(box.left - origin.left) - 3, top: Math.round(box.top - origin.top) - 3, right: Math.round(box.right - origin.left) + 3, bottom: Math.round(box.bottom - origin.top) + 3 }));
+    const hard = boxes('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *, .hud > .hint-card, .task-panel, .story-lines, .switch-prompt, .fullscreen-note, .dev-panel > button');
+    // A line stays free for the answer to a tap, so that the room stands still when it comes.
+    const strip = document.querySelector('.toasts')?.getBoundingClientRect();
+    const soft = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
+    return { hard, soft };
   }
-  /** Changes whenever the room has to be framed anew for the same view. */
+  /** Those who have arrived; the room does not move after a guest who walks through it. */
+  private standingGuests() {
+    return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
+      const p = project(foot, view);
+      return hitBox(p.x, p.y, 64, 76);
+    });
+  }
+  /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
+  private fitRoom(): CameraTransform {
+    const { width, height } = this.canvasBox();
+    const layout = this.session.room(), guests = this.standingGuests();
+    const hud = document.querySelector<HTMLElement>('.hud');
+    const fit = () => {
+      const { hard, soft } = this.hudBoxes();
+      return frameCamera(this.framing, width, height, [...hard, ...soft], layout, guests, false) ?? frameCamera(this.framing, width, height, hard, layout, guests, false);
+    };
+    if (hud) delete hud.dataset.compact;
+    let target = fit();
+    if (hud?.querySelector('.tickets')) for (const level of ['steps', 'actions']) {
+      if (target) break;
+      hud.dataset.compact = level;
+      target = fit();
+    }
+    return target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
+  }
+  private canvasBox() {
+    const { width, height } = this.game.canvas.getBoundingClientRect();
+    return { width: width || this.scale.width, height: height || this.scale.height };
+  }
+  private aimCamera(snap: boolean, again: boolean) {
+    const { width, height } = this.canvasBox();
+    const next = this.fitRoom();
+    // A new word on a button or a guest at a table moves the room only when it would be covered.
+    const kept = this.fitted;
+    if (again && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), this.standingGuests())) return;
+    this.fitted = next;
+    this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
+  }
+  /** Changes whenever the room may have to be framed anew for the same view. */
   private viewKey() {
-    const { width, height, left, top } = this.game.canvas.getBoundingClientRect();
-    const column = document.querySelector('.task-panel') ? null : document.querySelector('.tickets, .district-morning');
-    const beside = column ? `${column.getBoundingClientRect().right},${document.querySelector('.fullscreen-note') !== null}` : '';
-    return `${width},${height},${left},${top},${beside}`;
+    const { width, height } = this.canvasBox();
+    return JSON.stringify([this.scale.width, this.scale.height, width, height, this.hudBoxes(), this.standingGuests()]);
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -357,12 +393,12 @@ export class BistroScene extends Phaser.Scene {
   }
   private updateCamera(delta: number, resize = false) {
     const framing = this.desiredFraming();
-    const size = this.viewKey();
-    if (framing !== this.framing || size !== this.cameraSize || resize) {
+    const moved = framing !== this.framing || resize || this.cameraSize === '';
+    if (moved || this.viewKey() !== this.cameraSize) {
       this.framing = framing;
-      this.cameraSize = size;
-      const reduced = graphics.reducedMotion();
-      this.cameraMotion.retarget(this.cameraTarget(), resize || reduced || this.session.paused());
+      this.aimCamera(resize || graphics.reducedMotion() || this.session.paused(), !moved);
+      // The orders may have become compact while fitting.
+      this.cameraSize = this.viewKey();
     }
     this.cameraMotion.step(delta);
     this.applyCamera();
@@ -699,8 +735,7 @@ export class BistroScene extends Phaser.Scene {
   }
   private bounds(target: Target) {
     const { image } = target;
-    const width = image.displayWidth + 12, height = image.displayHeight + 12;
-    return { left: image.x - width / 2, right: image.x + width / 2, top: image.y - image.displayHeight - 6, bottom: image.y + 6, height };
+    return { ...hitBox(image.x, image.y, image.displayWidth, image.displayHeight), height: image.displayHeight + 12 };
   }
   private hits(x: number, y: number) {
     return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);

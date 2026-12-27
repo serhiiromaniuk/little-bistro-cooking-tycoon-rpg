@@ -97,8 +97,19 @@ button:disabled { opacity: .6; cursor: default; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */
 .side-column:has(.ticket-warn) { width: 17.5rem; }
-.side-column:has(.ticket button:nth-of-type(2)) { width: 17.5rem; }
+.side-column:has(.ticket-buttons, .ticket-confirm) { width: 17.5rem; }
 .hud .ticket:has(.ticket-warn) button:not(.ticket-text) { min-width: 4rem; padding: .2rem; font-size: .65rem; }
+.ticket-buttons { display: flex; gap: .375rem; }
+/* Three buttons leave no room for the text beside them. */
+.hud:not([data-compact="actions"]) .ticket:has(.ticket-warn) { flex-wrap: wrap; padding: .25rem .5rem; }
+.hud:not([data-compact="actions"]) .ticket:has(.ticket-warn) .ticket-text { flex-basis: 100%; }
+.ticket-actions { display: none; }
+.hud[data-compact] .ticket-next strong { display: none; }
+.hud[data-compact="actions"] .side-column > :is(.tickets, .hint-card) { width: 11rem; }
+.hud[data-compact="actions"] .ticket-actions { display: block; }
+.hud[data-compact="actions"] .ticket-buttons { display: none; }
+.hud[data-compact="actions"] .ticket-buttons[data-open="true"] { display: flex; flex-direction: column; flex: 1; }
+.hud[data-compact="actions"] .ticket:has(.ticket-buttons[data-open="true"]) .ticket-text { display: none; }
 .notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
 .notice-critical { border-color: #ff8d7e; }
 .notice-info { border-color: #a9d5f7; }

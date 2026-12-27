@@ -8,7 +8,7 @@ import { DataNote, StartButtons, type Copies, type SlotStatus, type StartChoice 
 /** Each choice is one query parameter, so the game reads the same values as from a typed URL. */
 const groups = [
   { key: 'renderer', label: 'Рендерер', options: [['webgl', 'WebGL'], ['canvas', 'Canvas']] },
-  { key: 'size', label: 'Розмір', options: [['960x540', '960×540'], ['1280x720', '1280×720']] },
+  { key: 'size', label: 'Розмір', options: [['', 'Авто'], ['960x540', '960×540'], ['1280x720', '1280×720']] },
   { key: 'fps', label: 'Ліміт', options: [['60', '60 FPS'], ['30', '30 FPS']] },
   { key: 'scene', label: 'Сцена', options: [['base', 'Звичайна · 10'], ['stress', 'Стрес · 20']] },
   { key: 'shift', label: 'Зміна', options: [['', 'Звичайна'], ['1', '1 год'], ['2', '2 год']] },
@@ -22,7 +22,7 @@ function readSettings(search: string): Settings {
   const profile = renderProfile(search);
   return {
     renderer: query.get('renderer') === 'canvas' ? 'canvas' : 'webgl',
-    size: `${profile.width}x${profile.height}`,
+    size: profile.size && profile.size.height !== 1080 ? `${profile.size.width}x${profile.size.height}` : '',
     fps: String(profile.fps),
     scene: query.get('scene') === 'stress' ? 'stress' : 'base',
     shift: String(devShiftOption(search) ?? ''),

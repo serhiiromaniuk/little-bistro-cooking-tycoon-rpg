@@ -2,16 +2,43 @@ import {
   cameraSettled, expect, gateFrames, heroes, holdMidSwitch, releaseFrames,
   playMorning, savedSlots, seedSave, targetPoint, test, ticksLeft, watchArrival,
 } from './fixtures';
+import { startLayout } from '../../src/content/layout';
 import { createGameState } from '../../src/core/state';
 
-for (const size of ['960x540', '1280x720']) {
-  test(`${size}: camera switches, resizes and restores before the paused draw`, async ({ page }) => {
-    await page.goto(`/?renderer=canvas&size=${size}`);
+test('the kitchen fills the phone and its stations clear the HUD', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  await playMorning(page);
+  await cameraSettled(page);
+  await expect(page.locator('.tickets')).toHaveCount(0);
+  const ids = startLayout.entries.filter(entry => entry.zone === 'kitchen' && !entry.item).map(entry => entry.id);
+  const result = await page.evaluate(ids => {
+    const game = window.__bistro!;
+    const canvas = document.querySelector('canvas')!;
+    const bounds = canvas.getBoundingClientRect();
+    const hud = [...document.querySelectorAll('.hud-info, .hud button, .back-button, .dev-panel > button, .hint-card, .toasts > *, .side-column > *, .fullscreen-note')].map(el => el.getBoundingClientRect());
+    return {
+      scale: game.camera!().zoom * bounds.height / canvas.height,
+      covered: ids.filter(id => {
+        const station = game.targetRect!(id)!;
+        return hud.some(box => station.left < box.right && station.right > box.left && station.top < box.bottom && station.bottom > box.top);
+      }),
+    };
+  }, ids);
+  await page.screenshot({ path: test.info().outputPath('kitchen.png') });
+  expect(result.scale).toBeGreaterThanOrEqual(1.08);
+  expect(result.covered).toEqual([]);
+});
+
+for (const size of ['', '960x540', '1280x720']) {
+  test(`${size || 'auto'}: camera switches, resizes and restores before the paused draw`, async ({ page }) => {
+    await page.goto(`/?renderer=canvas${size ? '&size=' + size : ''}`);
     await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
     await playMorning(page);
     await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.())).not.toBeUndefined();
     const camera = () => page.evaluate(() => window.__bistro!.camera!());
     await cameraSettled(page);
+    const canvasSize = () => page.locator('canvas').evaluate((el: HTMLCanvasElement) => `${el.width}x${el.height}`);
+    expect(await canvasSize()).toBe(size || '1948x900');
     const initial = await camera();
     expect(initial.framing).toBe('kitchen');
     const gameCount = await page.evaluate(() => window.__bistro!.games);
@@ -31,6 +58,7 @@ for (const size of ['960x540', '1280x720']) {
     await page.setViewportSize({ width: 740, height: 360 });
     await expect.poll(() => page.evaluate(() => window.__bistro!.games)).toBe(gameCount);
     await page.waitForTimeout(300);
+    await expect.poll(canvasSize).toBe(size || '1850x900');
     const resized = await camera();
     await page.screenshot({ path: test.info().outputPath('camera.png') });
     await expect.poll(async () => (await savedSlots(page)).primary?.state.view).toBe('overview');
@@ -81,8 +109,9 @@ test('a tap during a switch hits what was last drawn', async ({ page }) => {
   expect(drawn.x).toBeLessThan(dining.x);
   // The middle of table-2's sprite, placed on screen by the transform that was drawn.
   const point = await page.evaluate(({ x, y, zoom }) => {
-    const rect = document.querySelector('canvas')!.getBoundingClientRect();
-    return { x: rect.left + ((496 - x) * zoom + 480) * rect.width / 960, y: rect.top + ((307 - y) * zoom + 270) * rect.height / 540 };
+    const canvas = document.querySelector('canvas')!;
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2 + (496 - x) * zoom * rect.width / canvas.width, y: rect.top + rect.height / 2 + (307 - y) * zoom * rect.height / canvas.height };
   }, drawn);
   // Move the camera without letting it draw: the tap must still resolve against the drawn frame.
   await page.evaluate(() => window.__bistro!.setCamera!(2, 200, 100));
@@ -116,7 +145,8 @@ function longWalks() {
 for (const fps of [60, 30]) {
   test(`${fps} FPS cap: 20 rapid switches during walks, a tap mid-switch and a paused overview restore`, async ({ page }) => {
     await gateFrames(page);
-    await page.goto(`/?renderer=canvas&fps=${fps}`);
+    // The walks last seconds of real time, so this one takes the canvas that is quickest to paint.
+    await page.goto(`/?renderer=canvas&size=960x540&fps=${fps}`);
     const camera = () => page.evaluate(() => window.__bistro!.camera!());
     const session = () => page.evaluate(() => window.__bistro!.session!());
     const tapAt = (point: { x: number; y: number }) => page.touchscreen.tap(point.x, point.y);

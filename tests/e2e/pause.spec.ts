@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, setHidden, startNewGame, test, playMorning } from './fixtures';
+import { alone, expect, setHidden, startNewGame, test, playMorning } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -52,7 +52,7 @@ async function resumeWithoutCatchUp(page: Page, frozen: Awaited<ReturnType<typeo
 }
 
 for (const renderer of ['webgl', 'canvas'] as const) {
-  test(`${renderer}: «Пауза» freezes the world and station taps until «Продовжити»`, async ({ page }) => {
+  test(`${renderer}: «Пауза» freezes the world and station taps until «Продовжити»`, alone(renderer), async ({ page }) => {
     await play(page, `?renderer=${renderer}`);
     const fridge = await fridgePoint(page);
     await pauseButton(page).tap();
@@ -172,7 +172,7 @@ test('every lifecycle signal pauses, and returning still needs «Продовж�
 });
 
 for (const renderer of ['webgl', 'canvas'] as const) {
-  test(`${renderer}: overlapping interruptions freeze the game until all end and «Продовжити» is tapped`, async ({ page }) => {
+  test(`${renderer}: overlapping interruptions freeze the game until all end and «Продовжити» is tapped`, alone(renderer), async ({ page }) => {
     await playWindowed(page, `?renderer=${renderer}`);
     await signal(page, 'blur');
     await setHidden(page, true);

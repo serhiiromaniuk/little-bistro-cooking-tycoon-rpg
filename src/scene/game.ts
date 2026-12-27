@@ -4,18 +4,25 @@ import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
 import { BistroScene } from './BistroScene';
-import type { RenderProfile } from './profile';
+import { canvasSize, slowFrames, type RenderProfile } from './profile';
 import type { Session } from '../app/session';
+
+/** Kept while the page lives: a phone that was too slow once does not start sharp again after a visit to the title. */
+const slow = slowFrames();
+let eased = false;
 
 export type RendererKind = 'webgl' | 'canvas';
 
 export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, session: Session, onRunDone?: (report: RunReport) => void): Phaser.Game {
+  let preference = graphics.get().sharpness;
+  let sharpness = eased ? 'economy' as const : preference;
+  slow.reset();
+  const size = () => profile.size ?? canvasSize(parent.getBoundingClientRect(), sharpness);
   const game = new Phaser.Game({
     type: renderer === 'canvas' ? Phaser.CANVAS : Phaser.WEBGL,
     parent,
     // The backing canvas is exactly this size; FIT only scales it with CSS, so DPR adds no pixels.
-    width: profile.width,
-    height: profile.height,
+    ...size(),
     // Phaser's own loop skips step and render between capped frames; `delta` keeps the full elapsed time.
     fps: { limit: profile.fps },
     audio: { noAudio: true },
@@ -25,22 +32,54 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scene: [new BistroScene(session)],
   });
   const override = __HARNESS__ && ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? '');
+  const resize = () => {
+    slow.reset();
+    const { width, height } = size();
+    if (game.scale.width !== width || game.scale.height !== height) game.scale.setGameSize(width, height);
+  };
+  const observer = new ResizeObserver(resize);
+  game.events.once(Phaser.Core.Events.READY, () => observer.observe(parent));
+  game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
   const unsettings = graphics.subscribe(() => {
     const cap = override ? profile.fps : graphics.get().fps;
-    if (game.loop.fpsLimit !== cap) game.loop.setFPSLimit(cap);
+    if (game.loop.fpsLimit !== cap) {
+      game.loop.setFPSLimit(cap);
+      slow.reset();
+    }
+    if (preference !== graphics.get().sharpness) {
+      preference = sharpness = graphics.get().sharpness;
+      eased = false;
+      resize();
+    }
   });
   game.events.once(Phaser.Core.Events.DESTROY, unsettings);
   const hold = createLoopHold(game);
   // A long gap pauses inside PRE_STEP: the scene sees it before its update, and that step still draws.
-  game.events.on(Phaser.Core.Events.PRE_STEP, () => session.frame(performance.now()));
+  game.events.on(Phaser.Core.Events.PRE_STEP, () => {
+    // Resize before the next draw, so the previous frame stays visible until then.
+    if (!profile.size && game.scale.height !== (sharpness === 'high' ? 900 : 720)) resize();
+    session.frame(performance.now());
+  });
+  let held = false;
   const applyPause = () => {
+    if (held === session.worldHeld()) return;
+    held = session.worldHeld();
+    slow.reset();
     // On both edges: a frame drawn after the pause began must not be measured against the resume.
     game.events.emit('session-pause-change');
-    hold(session.worldHeld());
+    hold(held);
   };
   const unsubscribe = session.subscribe(applyPause);
   applyPause();
   game.events.once(Phaser.Core.Events.DESTROY, unsubscribe);
+  if (!profile.size) {
+    game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+      if (!held && slow.draw(performance.now(), game.loop.fpsLimit === 30 ? 30 : 60, sharpness)) {
+        sharpness = 'economy';
+        eased = true;
+      }
+    });
+  }
   if (__HARNESS__ && window.__bistro) {
     window.__bistro.session = () => session.snapshot();
     // Test-only clock: bounded frames exercise the real driver and stop at critical commits.
@@ -56,7 +95,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     let started: { at: string; frame: number } | undefined;
     const details = () => ({
       commit: window.__bistro?.commit ?? 'unknown', renderer: window.__bistro?.renderer ?? null,
-      size: `${profile.width}x${profile.height}`, cap: game.loop.fpsLimit,
+      size: `${game.scale.width}x${game.scale.height}`, cap: game.loop.fpsLimit,
       scene: new URLSearchParams(location.search).get('scene') === 'stress' ? 'stress' : 'base',
       userAgent: navigator.userAgent,
       liveObjects: game.scene.getScenes(true).reduce((total, scene) => total + scene.children.length, 0),

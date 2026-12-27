@@ -42,20 +42,20 @@ Use logical pixels at zoom 1. In [iso.ts](../../src/scene/iso.ts) the tile dimen
 
 ### Camera and phone checks
 
-[camera.ts](../../src/scene/camera.ts) fits the projected zone corners plus 48 px per side, 82 above and 12 below. It takes the smaller of available width divided by padded width and available height divided by padded height. The HUD, tickets, viewport and extensions change the result. A switch takes 200 ms, with a snap for reduced motion.
+[camera.ts](../../src/scene/camera.ts) fits the zone to the screen with 48 px per side, 104 above and 20 below, then moves it out from under each HUD box ([RL (a) «Framing»](../Release_Look_UI_Sound.md)). A switch takes 200 ms, with a snap for reduced motion.
 
-The table uses the [camera test](../../tests/unit/camera.test.ts) insets of 10 px left/right and 90 px top/bottom at 960×540. The game recalculates zoom as the available space changes.
+CSS px per world unit at 844×390 and, after the slash, 667×320, with nothing in the way:
 
 | Layout | Kitchen | Hall (`dining`) | Overview |
 |---|---:|---:|---:|
-| Start, 12×8 | 1.132× | 1.132× | 0.870× |
-| Both projects built | 1.132× | 0.984× | 0.779× |
+| Start, 12×8 | 1.12 / 0.92 | 1.12 / 0.92 | 0.88 / 0.72 |
+| Both projects built | 1.12 / 0.92 | 0.98 / 0.81 | 0.79 / 0.65 |
 
-Phone size in CSS px = logical size × camera zoom × displayed canvas height / backing height. At 667×320 with the example insets, a 48×54 frame is about 32×36 CSS px in the starting kitchen and 22×25 in the expanded overview. The 24×18 dish shrinks to about 11×8 there. Check again with tickets open.
+A crowded HUD can shrink a zone to 1.08 / 0.78, a larger hall to 0.93 / 0.67. Phone size in CSS px = logical size × this number. Check again with tickets open.
 
 - At the smallest view aim for **2 CSS px** across an essential stroke or gap and **6 CSS px** across a defining shape. Start with 5 and 14 logical px respectively. Merge smaller shapes. If a cue falls below the minimum, repeat it in a readable DOM control or ticket.
 - At overview size show the person, station and state. Let the zone view and ticket identify the exact dish. Test silhouettes in grayscale at actual size without magnification.
-- The scene adds 6 logical px on each side for hits. A hero’s 60×66 hit box is only about 28×30 CSS px in the expanded example. Use a 44×44 CSS px button or open the zone when a target is too small. Keep the frontmost target and active hero behavior intact. Avoid invisible padding that steals nearby taps.
+- The scene adds 6 logical px on each side for hits. A hero’s 60×66 hit box is only about 39×43 CSS px in the smallest overview. Use a 44×44 CSS px button or open the zone when a target is too small. Keep the frontmost target and active hero behavior intact. Avoid invisible padding that steals nearby taps.
 
 ## Palette and surfaces
 
@@ -199,7 +199,7 @@ The board, name sign, containers, progress, heat and patience use scene graphics
 
 Use [TR §§5–6](../Little_Bistro_Technical_Requirements_and_Tasks.md) as acceptance targets. The [owner log](../../loop/PROGRESS.md) leaves WebGL provisional and phone checks pending.
 
-- Cap the canvas at 960×540 or the 1280×720 quality candidate. Keep the HUD in CSS. Cull offscreen draws, animate visible sprites only and avoid per-frame pixel reads or texture reloads.
+- The canvas is 900 or 720 px high, at most 2000×900. Keep the HUD in CSS. Cull offscreen draws, animate visible sprites only and avoid per-frame pixel reads or texture reloads.
 - Core plus initial art must fit **5 MB** of actual compressed transfer. The MVP offline cache must fit **15 MB**. Measure the whole build. Cold Start-ready target is 5 s on controlled Wi-Fi, cached or offline 2.5 s.
 - At 60 FPS cap aim for ≥55 rendered FPS, median interval ≤18 ms and p95 ≤25 ms. At 30 cap aim for ≥28, median ≤35 ms and p95 ≤42 ms. Keep intervals over 50 ms below 1% outside loading and transitions. First visible feedback p95 ≤100 ms.
 - Test two heroes plus 20 NPCs. Check texture and object counts return to baseline after 20 transitions. Use actual rendered frames. Record phone results on iPhone Safari and Pixel Chrome before choosing the renderer or expanding production.

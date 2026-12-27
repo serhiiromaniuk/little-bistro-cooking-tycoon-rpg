@@ -38,6 +38,9 @@ export const test = base.extend<{ cleanBrowser: void }>({
   ],
 });
 
+/** WebGL runs in software here and takes over four cores: beside other tests its frames come so late that the game pauses. */
+export const alone = (renderer: 'webgl' | 'canvas') => ({ tag: renderer === 'webgl' ? '@timing' : [] });
+
 /** Change what the page reports, as switching apps or locking the phone does. */
 export function setHidden(page: Page, hidden: boolean) {
   return page.evaluate((value) => {

@@ -1,7 +1,7 @@
-import { expect, startNewGame, test, playMorning } from './fixtures';
+import { alone, expect, startNewGame, test, playMorning } from './fixtures';
 
 for (const renderer of ['webgl', 'canvas'] as const) {
-  test(`${renderer} draws the graybox and survives repeated visits`, async ({ page }) => {
+  test(`${renderer} draws the graybox and survives repeated visits`, alone(renderer), async ({ page }) => {
     await page.goto(`/?renderer=${renderer}`);
     // lifecycle.spec exercises the 20-visit resource check. Here check both renderers on re-entry.
     await playMorning(page);

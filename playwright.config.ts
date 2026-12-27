@@ -21,9 +21,9 @@ export default defineConfig({
   projects: [
     { name: 'chromium', grepInvert: timing, use: { browserName: 'chromium', ...phone } },
     { name: 'webkit', grepInvert: timing, use: { browserName: 'webkit', ...phone } },
-    // Frame-rate measurements need the machine to themselves: after the rest, one at a time.
-    { name: 'chromium-timing', grep: timing, dependencies: ['chromium', 'webkit'], use: { browserName: 'chromium', ...phone } },
-    { name: 'webkit-timing', grep: timing, dependencies: ['chromium-timing'], use: { browserName: 'webkit', ...phone } },
+    // Frame-rate measurements and software WebGL need the machine to themselves: after the rest, one at a time.
+    { name: 'chromium-timing', grep: timing, workers: 1, dependencies: ['chromium', 'webkit'], use: { browserName: 'chromium', ...phone } },
+    { name: 'webkit-timing', grep: timing, workers: 1, dependencies: ['chromium-timing'], use: { browserName: 'webkit', ...phone } },
   ],
   webServer: [
     {

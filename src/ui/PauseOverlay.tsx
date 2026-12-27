@@ -15,6 +15,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
       <button type="button" onClick={() => setHints(!hints)}>Підказки: {hints ? 'увімкнено' : 'вимкнено'}</button>
     </div>
     {showSettings && <div className="graphics-settings" aria-label="Налаштування графіки">
+      <label>Чіткість <select value={settings.sharpness} onChange={event => setSettings({ sharpness: event.target.value as GraphicsSettings['sharpness'] })}><option value="high">Висока</option><option value="economy">Економна</option></select></label>
       <label>Частота кадрів <select value={settings.fps} onChange={event => setSettings({ fps: Number(event.target.value) as 30 | 60 })}><option value={30}>30 кадрів/с</option><option value={60}>60 кадрів/с</option></select></label>
       <label>Рух камери <select value={settings.motion} onChange={event => setSettings({ motion: event.target.value as GraphicsSettings['motion'] })}><option value="system">Як у системі</option><option value="reduce">Менше руху</option><option value="full">Звичайний</option></select></label>
       <label><input type="checkbox" checked={settings.opaque} onChange={event => setSettings({ opaque: event.target.checked })} /> Непрозорі панелі</label>

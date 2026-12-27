@@ -14,8 +14,8 @@ const artId = (id: string) => id.startsWith('table-') ? 'table-1' : id;
 export const artIds = () => [...files.keys()];
 export const artKey = (id: string) => `art-${artId(id)}`;
 
-/** A canvas of 1920 and wider is the 2x trial (`?art=2x`). */
-export const artScale = (scene: Phaser.Scene): 1 | 2 => scene.scale.width >= 1920 ? 2 : 1;
+/** Only the fixed 1080p trial loads 2x sprites. Automatic canvases can also be 1920 wide. */
+export const artScale = (scene: Phaser.Scene): 1 | 2 => scene.scale.height === 1080 ? 2 : 1;
 
 export function loadArt(scene: Phaser.Scene) {
   const scale = artScale(scene);

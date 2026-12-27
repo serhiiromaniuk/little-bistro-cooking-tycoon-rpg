@@ -1,6 +1,6 @@
 // The developer's short day, `?shift=1|2` (Playtest1 (a) 5).
 import type { Page } from '@playwright/test';
-import { expect, playMorning, savedSlots, test } from './fixtures';
+import { alone, expect, playMorning, savedSlots, test } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const saved = async (page: Page) => (await savedSlots(page)).primary?.state;
@@ -25,7 +25,7 @@ test('with ?shift=1 the test build reaches the evening of a one-hour day', async
 test.describe('the normal build', () => {
   test.use({ baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? 4317}` });
 
-  test('ignores ?shift=1', async ({ page }) => {
+  test('ignores ?shift=1', alone('webgl'), async ({ page }) => {
     await page.goto('/?shift=1');
     await playMorning(page);
     await button(page, 'Відкрити').tap();

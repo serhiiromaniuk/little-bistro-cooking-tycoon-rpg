@@ -149,16 +149,20 @@ function busyKitchen() {
   return state;
 }
 
-/** Every control on screen is at least 44 px, inside the safe area and overlaps nothing. */
+/** Every control on screen is at least 44 px, inside the safe area and overlaps nothing. An order counts as one control, for «Дії» or for its two buttons. */
 async function expectHudClear(page: Page, side: 'left' | 'right', controls: number) {
   const rects = (selector: string) => page.locator(selector).evaluateAll(elements => elements.map(element => {
     const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
     // A ticket can extend past the scroll port. Check its full tap size and its visible bounds separately.
     const list = element.closest('.tickets')?.getBoundingClientRect();
     return { name: element.textContent, x, y: Math.max(y, list?.top ?? y), right, bottom: Math.min(bottom, list?.bottom ?? bottom), width, height };
-  }));
-  const buttons = await rects('.hud button, .notice summary, .back-button, .dev-panel > button, .fullscreen-note button');
-  expect(buttons).toHaveLength(controls);
+    // The compact orders keep their actions behind «Дії».
+  }).filter(box => box.width));
+  const readButtons = () => rects('.hud button, .notice summary, .back-button, .dev-panel > button, .fullscreen-note button');
+  // The room is framed anew on the frame after a change, and that may fold or unfold the orders.
+  await expect.poll(async () => (await readButtons()).length - await page.locator('.ticket-buttons:visible').count()).toBe(controls);
+  await cameraSettled(page);
+  const buttons = await readButtons();
   for (const box of buttons) {
     expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
     expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
@@ -204,7 +208,7 @@ for (const side of ['left', 'right'] as const) {
     // The room is framed beside the tickets: nothing covers a kitchen station.
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
-    await expectHudClear(page, side, 14);
+    await expectHudClear(page, side, 12);
     for (const block of ['end', 'start'] as const) {
       const ticket = block === 'end' ? tickets.last() : tickets.first();
       const clipped = await ticket.evaluate((el, block) => {
@@ -215,21 +219,26 @@ for (const side of ['left', 'right'] as const) {
       }, block);
       // Scroll offsets round to whole pixels even when a line of text has fractional height.
       expect(clipped).toBeLessThan(1);
-      await expectHudClear(page, side, 14);
+      await expectHudClear(page, side, 12);
     }
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
     const counter = await targetPoint(page, 'counter');
     await page.touchscreen.tap(counter.x, counter.y);
     await expect(page.locator('.task-panel')).toBeVisible();
-    await expectHudClear(page, side, 17);
+    await expectHudClear(page, side, 15);
 
-    await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
+    const act = (name: string) => tickets.first().getByRole('button', { name }).tap();
+    // In a compact HUD the buttons of an order wait behind «Дії».
+    const openActions = async () => { if (await page.locator('.hud[data-compact="actions"]').count()) await act('Дії'); };
+    await openActions();
+    await act('Відмовити');
     await expect(tickets.first().getByRole('button', { name: 'Так, відмовити' })).toBeVisible();
-    await expectHudClear(page, side, 17);
-    await tickets.first().getByRole('button', { name: 'Ні' }).tap();
+    await expectHudClear(page, side, 16);
+    await act('Ні');
     await expect(tickets).toHaveCount(2);
-    await tickets.first().getByRole('button', { name: 'Відмовити' }).tap();
-    await tickets.first().getByRole('button', { name: 'Так, відмовити' }).tap();
+    await openActions();
+    await act('Відмовити');
+    await act('Так, відмовити');
     await expect(tickets).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Викинути з рук Міри' }).tap();
@@ -237,7 +246,7 @@ for (const side of ['left', 'right'] as const) {
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
-    await expectHudClear(page, side, 14);
+    await expectHudClear(page, side, 13);
   });
 }
 

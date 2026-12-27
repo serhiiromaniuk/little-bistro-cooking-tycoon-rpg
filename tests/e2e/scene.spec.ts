@@ -1,4 +1,4 @@
-import { cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning } from './fixtures';
+import { alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import type { Page } from '@playwright/test';
@@ -15,7 +15,7 @@ async function zoomAfterDraw(page: Page) {
 
 for (const renderer of ['webgl', 'canvas'] as const) {
   for (const scene of ['base', 'stress'] as const) {
-    test(`${renderer} ${scene}: touch selects frontmost targets and HUD consumes taps`, async ({ page }) => {
+    test(`${renderer} ${scene}: touch selects frontmost targets and HUD consumes taps`, alone(renderer), async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&scene=${scene}`);
       await playMorning(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 2 : 22);
@@ -26,6 +26,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
       await page.getByRole('button', { name: 'Огляд' }).tap();
       for (const id of ['fridge', 'table-2', 'hero-1']) {
+        if (id === 'hero-1') await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
         const point = await targetPoint(page, id);
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(id);
@@ -56,7 +57,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
 }
 
 for (const renderer of ['webgl', 'canvas'] as const) {
-  test(`${renderer}: room in both focus views and overview`, async ({ page }, testInfo) => {
+  test(`${renderer}: room in both focus views and overview`, alone(renderer), async ({ page }, testInfo) => {
     await page.goto(`/?renderer=${renderer}`);
     await playMorning(page);
     await cameraSettled(page);

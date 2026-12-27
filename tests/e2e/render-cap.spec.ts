@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
+import { alone, expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -100,9 +100,9 @@ test.describe('on a DPR 3 screen', () => {
   test.use({ deviceScaleFactor: 3 });
 
   for (const renderer of ['webgl', 'canvas'] as const) {
-    test(`${renderer} keeps the profile canvas size and the same framing`, async ({ page }) => {
+    test(`${renderer} keeps the profile canvas size and the same framing`, alone(renderer), async ({ page }) => {
       const points = [];
-      for (const [query, width, height] of [['', 960, 540], ['&size=1280x720', 1280, 720]] as const) {
+      for (const [query, width, height] of [['', 1948, 900], ['&size=1280x720', 1280, 720]] as const) {
         await play(page, `?renderer=${renderer}${query}`);
         expect(await page.evaluate(() => devicePixelRatio)).toBe(3);
         const canvas = page.locator('canvas');
@@ -115,10 +115,32 @@ test.describe('on a DPR 3 screen', () => {
         points.push(point);
         await test.info().attach(`${renderer}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       }
+      // The 16:9 trial letterboxes on this phone. Its image is centred on the same point.
       expect(Math.abs(points[0]!.x - points[1]!.x)).toBeLessThan(1);
       expect(Math.abs(points[0]!.y - points[1]!.y)).toBeLessThan(1);
     });
   }
+});
+
+test('sharpness changes the automatic canvas and survives a reload', async ({ page }) => {
+  await play(page, '?renderer=canvas');
+  const canvas = page.locator('canvas');
+  const size = () => canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
+  await page.getByRole('button', { name: 'Пауза' }).tap();
+  await page.getByRole('button', { name: 'Графіка' }).tap();
+  const sharpness = page.getByLabel('Чіткість');
+  await expect(sharpness).toHaveValue('high');
+  await sharpness.selectOption('economy');
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(size).toEqual([1558, 720]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('button', { name: 'Графіка' }).tap();
+  await expect(sharpness).toHaveValue('economy');
+  await expect.poll(size).toEqual([1558, 720]);
+  await sharpness.selectOption('high');
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(size).toEqual([1948, 900]);
 });
 
 test.describe('normal build', () => {
@@ -127,6 +149,6 @@ test.describe('normal build', () => {
   test('ignores the profile query', async ({ page }) => {
     await page.goto('/?size=1280x720&fps=30');
     await playMorning(page);
-    await expect.poll(() => page.locator('canvas').evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([960, 540]);
+    await expect.poll(() => page.locator('canvas').evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([1948, 900]);
   });
 });

@@ -4,21 +4,103 @@ import { view } from './grayboxAtlas';
 
 export type Framing = 'kitchen' | 'dining' | 'overview';
 export type CameraTransform = { x: number; y: number; zoom: number };
-export type Insets = { top: number; bottom: number; left: number; right: number };
+export type Box = { top: number; bottom: number; left: number; right: number };
 
-/** Fit projected zone corners, with room for the tallest station and its hit area. */
-export function frameCamera(frame: Framing, width: number, height: number, inset: Insets, layout: Layout = startLayout): CameraTransform {
+/** A station's hit area includes six units beyond the sprite. */
+export function hitBox(x: number, y: number, width: number, height: number): Box {
+  return { left: x - width / 2 - 6, right: x + width / 2 + 6, top: y - height - 6, bottom: y + 6 };
+}
+
+/** The nearest horizontal shift outside the forbidden intervals at this height. */
+function horizontal(blocked: Box[], y: number, min: number, max: number) {
+  const spans = blocked.filter(b => b.top < y && y < b.bottom);
+  let left = Math.min(0, max), right = Math.max(0, min);
+  for (const span of spans.sort((a, b) => b.right - a.right)) {
+    if (span.left < left && left < span.right) left = span.left;
+  }
+  for (const span of spans.reverse()) {
+    if (span.left < right && right < span.right) right = span.right;
+  }
+  if (left < min) return right <= max ? right : undefined;
+  if (right > max) return left;
+  return -left <= right ? left : right;
+}
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/** What a view has to show, in world units: its floor and everything a tap can hit there. */
+function contents(frame: Framing, layout: Layout, guests: Box[]) {
   const { terrace, zones } = layout;
-  // The terrace is seen with the hall. With it the floor is no rectangle, so the overview fits the floors themselves.
-  const areas = frame === 'overview' ? (terrace ? [zones.kitchen, zones.dining, terrace] : [{ x: 0, y: 0, ...layout.size }])
-    : frame === 'dining' && terrace ? [zones.dining, terrace] : [zones[frame]];
+  const areas = frame === 'overview' ? [zones.kitchen, zones.dining] : [zones[frame]];
+  if (frame !== 'kitchen' && terrace) areas.push(terrace);
   const points = areas.flatMap(({ x, y, w, h }) => [project({ x, y }, view), project({ x: x + w, y }, view), project({ x, y: y + h }, view), project({ x: x + w, y: y + h }, view)]);
-  const left = Math.min(...points.map(p => p.x)) - 48, right = Math.max(...points.map(p => p.x)) + 48;
-  const top = Math.min(...points.map(p => p.y)) - 82, bottom = Math.max(...points.map(p => p.y)) + 12;
-  const availableWidth = Math.max(1, width - inset.left - inset.right);
-  const availableHeight = Math.max(1, height - inset.top - inset.bottom);
-  const zoom = Math.min(availableWidth / (right - left), availableHeight / (bottom - top));
-  return { x: (left + right) / 2 + (inset.right - inset.left) / (2 * zoom), y: (top + bottom) / 2 + (inset.bottom - inset.top) / (2 * zoom), zoom };
+  const floor = { left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)), top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) };
+  const objects = layout.entries.filter(entry => frame === 'overview' || entry.zone === frame || entry.id === 'pass').map(({ position, footprint }) => {
+    const foot = project({ x: position.x + footprint.w, y: position.y + footprint.h }, view);
+    return hitBox(foot.x, foot.y, 96, 76);
+  });
+  if (frame !== 'kitchen') objects.push(...guests);
+  return { floor, objects };
+}
+
+/** Whether this view still shows every station, table and guest whole and clear of the HUD. */
+export function viewClear({ x, y, zoom }: CameraTransform, frame: Framing, width: number, height: number, hud: Box[], layout: Layout = startLayout, guests: Box[] = []) {
+  return contents(frame, layout, guests).objects.every(object => {
+    const box = { left: width / 2 + (object.left - x) * zoom, right: width / 2 + (object.right - x) * zoom, top: height / 2 + (object.top - y) * zoom, bottom: height / 2 + (object.bottom - y) * zoom };
+    return box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height && hud.every(panel => overlap(box, panel) < 0.01);
+  });
+}
+
+/**
+ * Fits in CSS pixels, then moves the room around the single HUD boxes. With `shrink` it also tries
+ * smaller sizes down to the acceptance limit, and there takes the view with the least covered.
+ */
+export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout?: Layout, guests?: Box[], shrink?: true): CameraTransform;
+export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout: Layout | undefined, guests: Box[] | undefined, shrink: false): CameraTransform | null;
+export function frameCamera(frame: Framing, width: number, height: number, hud: Box[], layout: Layout = startLayout, guests: Box[] = [], shrink = true) {
+  const { floor, objects } = contents(frame, layout, guests);
+  const { left, right, top, bottom } = floor;
+  // Leave room above the back row for the signs and below the floor for the front feet.
+  const cx = (left + right) / 2, cy = (top + bottom - 104 + 20) / 2;
+  const full = Math.min(width / (right - left + 96), height / (bottom - top + 124));
+  const minimum = frame === 'overview' ? full * 0.7 : Math.min(full, (height >= 390 ? 1.08 : 0.78) * (bottom - top > 224 ? 0.86 : 1));
+  const limit = shrink ? minimum : full;
+  for (let zoom = full; ; zoom = Math.max(limit, zoom * 0.98)) {
+    const x = (value: number) => width / 2 + (value - cx) * zoom;
+    const y = (value: number) => height / 2 + (value - cy) * zoom;
+    /** How far the room may move with these boxes still on the screen. */
+    const range = (boxes: Box[]) => ({
+      minX: 4 - x(Math.min(...boxes.map(b => b.left))), maxX: width - 4 - x(Math.max(...boxes.map(b => b.right))),
+      minY: 4 - y(Math.min(...boxes.map(b => b.top))), maxY: height - 4 - y(Math.max(...boxes.map(b => b.bottom))),
+    });
+    // Each pair excludes a rectangle of translations. The closest free point is at
+    // zero or on an edge, so there is no need to sample a grid of camera positions.
+    const blocked = objects.flatMap(obj => hud.map(panel => ({
+      left: panel.left - x(obj.right), right: panel.right - x(obj.left),
+      top: panel.top - y(obj.bottom), bottom: panel.bottom - y(obj.top),
+    })));
+    let best: { dx: number; dy: number } | undefined;
+    // Bare floor leaves the screen before the room shrinks; what can be tapped never does.
+    for (const { minX, maxX, minY, maxY } of [range([floor, ...objects]), range(objects)]) {
+      if (best) break;
+      for (const dy of [0, minY, maxY, ...blocked.flatMap(b => [b.top, b.bottom])]) {
+        if (dy < minY || dy > maxY || (best && Math.abs(dy) >= Math.hypot(best.dx, best.dy))) continue;
+        const dx = horizontal(blocked, dy, minX, maxX);
+        if (dx !== undefined && (!best || Math.hypot(dx, dy) < Math.hypot(best.dx, best.dy))) best = { dx, dy };
+      }
+    }
+    if (!best && zoom === limit) {
+      if (!shrink) return null;
+      // Nothing is free: here a grid is enough to find where the HUD covers the least.
+      const { minX, maxX, minY, maxY } = range(objects);
+      let least = Infinity;
+      for (let dy = Math.min(minY, maxY); dy <= Math.max(minY, maxY); dy += 3) for (let dx = Math.min(minX, maxX); dx <= Math.max(minX, maxX); dx += 3) {
+        const cost = Math.hypot(dx, dy) / 100 + objects.reduce((sum, obj) => sum + hud.reduce((part, panel) => part + overlap({ left: x(obj.left) + dx, right: x(obj.right) + dx, top: y(obj.top) + dy, bottom: y(obj.bottom) + dy }, panel), 0), 0);
+        if (cost < least) { least = cost; best = { dx, dy }; }
+      }
+    }
+    if (best) return { x: cx - best.dx / zoom, y: cy - best.dy / zoom, zoom };
+  }
 }
 
 /** Retarget from the current transform, never from an obsolete starting point. */
