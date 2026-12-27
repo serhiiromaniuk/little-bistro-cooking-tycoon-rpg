@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { devShiftOption } from '../app/harness';
 import { runMinutes } from '../platform/perfRun';
 import { renderProfile } from '../scene/profile';
 import type { SaveErrorActions } from './SaveError';
@@ -10,6 +11,7 @@ const groups = [
   { key: 'size', label: 'Розмір', options: [['960x540', '960×540'], ['1280x720', '1280×720']] },
   { key: 'fps', label: 'Ліміт', options: [['60', '60 FPS'], ['30', '30 FPS']] },
   { key: 'scene', label: 'Сцена', options: [['base', 'Звичайна · 10'], ['stress', 'Стрес · 20']] },
+  { key: 'shift', label: 'Зміна', options: [['', 'Звичайна'], ['1', '1 год'], ['2', '2 год']] },
   { key: 'run', label: 'Запис', options: [['', 'Без запису'], ['0.2', 'Проба · 12 с'], ['1', '1 хв'], ['10', '10 хв'], ['30', '30 хв']] },
 ] as const;
 
@@ -23,6 +25,7 @@ function readSettings(search: string): Settings {
     size: `${profile.width}x${profile.height}`,
     fps: String(profile.fps),
     scene: query.get('scene') === 'stress' ? 'stress' : 'base',
+    shift: String(devShiftOption(search) ?? ''),
     run: String(runMinutes(search) ?? ''),
   };
 }

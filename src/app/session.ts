@@ -13,7 +13,7 @@ import { fullPatience } from '../core/guests';
 import { burnerOf, stoveSign, type StoveSign } from '../core/heat';
 import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
-import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks } from '../core/shift';
+import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
 import { orderTickets } from '../core/orders';
 import { findExplanation } from '../content/story';
@@ -106,8 +106,10 @@ export interface Kitchen {
   pass: string[];
 }
 
-export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; writer?: SaveWriter; restored?: boolean } = {}) {
-  const state = options.state ? structuredClone(options.state) : createGameState(options.seed ?? 0);
+export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; writer?: SaveWriter; restored?: boolean } = {}) {
+  // The developer's option shapes a new game and every next morning; a loaded day keeps its own.
+  const devShift = options.devShift ?? null;
+  const state = options.state ? structuredClone(options.state) : createGameState(options.seed ?? 0, devShift);
   const checkpoints = options.writer && createCheckpoints(state, options.writer, () => saveFailed());
   let left = false;
   let leaving: Promise<void> | undefined;
@@ -759,7 +761,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     nameVariant: (sequence: number, name: string) => send({ type: 'NAME_VARIANT', sequence, name }),
     setFamilyDish: (dishId: string | null) => send({ type: 'SET_FAMILY_DISH', dishId }),
     nightSnapshot: () => JSON.stringify({
-      bistro: committedState.bistro, shiftHours: committedState.shiftHours, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
+      bistro: committedState.bistro, shiftHours: committedState.shiftHours, devShift, breaks: committedState.breaks, reputation: committedState.reputation, built: committedState.built, works: committedState.works,
       day: committedState.day, seed: committedState.seed, batches: committedState.batches, deliveries: committedState.deliveries, supplierId, items: committedState.items, menu: committedState.menu, prices: committedState.prices, skills: committedState.skills, book: committedState.book, regular: committedState.regular, criticPraiseDay: committedState.criticPraiseDay, dishwasher: committedState.dishwasher, stations: committedState.stations, fitted: committedState.fitted, mastery: committedState.mastery, preps: committedState.preps, wroteOff: committedState.wroteOff,
       resaleMinor: daySums(committedState.ledger).resaleMinor,
       debtMinor: committedState.loan?.owedMinor ?? 0,
@@ -782,7 +784,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     reputation: () => committedState.reputation,
     worldHeld,
     goToNight: () => send({ type: 'GO_TO_NIGHT' }),
-    startNextDay: () => send({ type: 'START_NEXT_DAY' }),
+    startNextDay: () => send({ type: 'START_NEXT_DAY', devShift }),
     /** The committed sum, in minor units. */
     cash: () => shownCash,
     pause: () => send({ type: 'PAUSE' }),

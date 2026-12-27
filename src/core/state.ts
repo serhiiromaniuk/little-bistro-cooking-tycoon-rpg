@@ -4,7 +4,7 @@ import { startBook, startRegular, type Book, type Regular } from './book.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { startingBatches, type Batch, type Delivery, type Prep } from './stock.ts';
 import type { Order } from './orders.ts';
-import type { ShiftHours } from './shift.ts';
+import type { DevShift, ShiftHours } from './shift.ts';
 import type { WorkerJob, WorkerOperation } from '../content/staff.ts';
 import type { Ledger, Loan } from './ledger.ts';
 import { emptyTally, type DayRecord, type Tally } from './day.ts';
@@ -189,6 +189,8 @@ export interface GameState {
   earlyCloseTicks: number | null;
   /** The length of the days after the first, as chosen at night (T26). */
   shiftHours: ShiftHours;
+  /** The developer's length of today, set when the day begins; null in a normal day. */
+  devShift: DevShift | null;
   /** Tick at which Lev began today's break (F11); null when he has had none. */
   breakTick: number | null;
   /** Tick at which today's breakdown was repaired (T36); null while it has not been. */
@@ -246,7 +248,7 @@ export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
   'hero-2': { x: 9, y: 3 },
 };
 
-export function createGameState(seed: number): GameState {
+export function createGameState(seed: number, devShift: DevShift | null = null): GameState {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) {
     throw new RangeError('Seed must be an unsigned 32-bit integer');
   }
@@ -279,6 +281,7 @@ export function createGameState(seed: number): GameState {
     seatingStopped: false,
     earlyCloseTicks: null,
     shiftHours: 6,
+    devShift,
     breakTick: null,
     repairTick: null,
     patchTicks: [],

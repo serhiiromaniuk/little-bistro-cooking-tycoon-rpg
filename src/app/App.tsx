@@ -36,7 +36,7 @@ import { HarnessStart } from '../ui/HarnessStart';
 import { RunResult } from '../ui/RunResult';
 import { DataNote, OfflineNote, StartButtons, type Copies, type SlotStatus, type StartChoice } from '../ui/StartButtons';
 import { createSessionCoordinator } from './checkpoints';
-import { harnessSeed } from './harness';
+import { devShiftOption, harnessSeed } from './harness';
 import { createSession, type Kitchen, type PrepOffer, type Queue, type Session, type ShiftOffer, type CookState, type Stove, type RepairOffer } from './session';
 
 let previousDestruction: Promise<void> = Promise.resolve();
@@ -215,7 +215,7 @@ export function App() {
     // An unreadable slot or unavailable storage is never written over: that game is not saved.
     const observed = read?.kind === 'saved' ? read.snapshot : read?.kind === 'empty' ? null : undefined;
     setSlot(undefined);
-    void sessions.start(() => createSession(setMinute, { state, seed: newSeed(), restored: state !== undefined, writer: observed === undefined ? undefined : createSaveWriter(store, observed) }))
+    void sessions.start(() => createSession(setMinute, { state, seed: newSeed(), devShift: devShiftOption(location.search), restored: state !== undefined, writer: observed === undefined ? undefined : createSaveWriter(store, observed) }))
       .then((session) => {
         setMinute(ticksToGameMinutes(session.snapshot().tick));
         setGame({ session, fullscreen });
@@ -248,7 +248,7 @@ export function App() {
     const revision = 1_000_000_000 + bytes[0];
     setSlot(undefined);
     try {
-      const fresh = createSnapshot(createGameState(newSeed()), revision);
+      const fresh = createSnapshot(createGameState(newSeed(), devShiftOption(location.search)), revision);
       if (slot?.kind === 'mixed') await store.replace(fresh, slot);
       else await store.restartUnreadable(fresh);
     } catch {

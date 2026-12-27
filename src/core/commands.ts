@@ -97,7 +97,7 @@ export type Command =
   /** From the evening report. */
   | { type: 'GO_TO_NIGHT' }
   /** From the night, into the next morning. */
-  | { type: 'START_NEXT_DAY' }
+  | { type: 'START_NEXT_DAY'; devShift?: GameState['devShift'] }
   /** «Зрозуміло» on the hint card. */
   | { type: 'SKIP_HINT'; lessonId: string }
   /** Also from the pause screen. */
@@ -398,7 +398,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     }
     case 'START_NEXT_DAY': {
       if (isPaused(pause)) return rejected('paused');
-      return startNextDay(state) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
+      return startNextDay(state, command.devShift) ? accepted([{ type: 'DAY_STARTED' }]) : rejected('wrong-phase');
     }
     case 'SKIP_HINT': {
       if (isPaused(pause)) return rejected('paused');

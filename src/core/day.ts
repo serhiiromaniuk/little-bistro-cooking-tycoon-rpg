@@ -356,10 +356,11 @@ export function goToNight(state: GameState, events: Sink<GrowthEvent>): boolean 
 }
 
 /** The finished day joins the history and the next morning begins, in one change. */
-export function startNextDay(state: GameState): boolean {
+export function startNextDay(state: GameState, devShift: GameState['devShift'] = null): boolean {
   if (state.phase !== 'night') return false;
   state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
   state.day += 1;
+  state.devShift = devShift;
   openRooms(state);
   trimOrders(state.book, state.day);
   state.ledger = { openingMinor: state.cashMinor, entries: [] };

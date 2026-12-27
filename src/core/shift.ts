@@ -8,6 +8,9 @@ export const SHIFT_HOURS = [4, 6, 8, 10, 13, 15] as const;
 export type ShiftHours = typeof SHIFT_HOURS[number];
 /** 20 ticks a game minute. */
 export const TICKS_PER_GAME_HOUR = 1200;
+/** The developer's short days for testing (`?shift=`, Playtest1 (a) 5). */
+export const DEV_SHIFT_HOURS = [1, 2] as const;
+export type DevShift = typeof DEV_SHIFT_HOURS[number];
 /** Day 1 is the short shift of the story. */
 export const FIRST_DAY_HOURS = 5;
 const DEFAULT_HOURS = 6;
@@ -64,7 +67,9 @@ export function shiftOf(state: Kitchen & Pick<GameState, 'shiftHours'>): ShiftHo
 const TICKS_PER_GAME_MINUTE = TICKS_PER_GAME_HOUR / 60;
 
 /** The only source of a day's length: the clock, the demand plan and closing ask it. */
-export function serviceTicks(state: Kitchen & Pick<GameState, 'day' | 'shiftHours' | 'works'>): number {
+export function serviceTicks(state: Kitchen & Pick<GameState, 'day' | 'shiftHours' | 'works' | 'devShift'>): number {
+  // The developer's day is exact, also on Day 1 and during works.
+  if (state.devShift) return state.devShift * TICKS_PER_GAME_HOUR;
   const ticks = (state.day === 1 ? FIRST_DAY_HOURS : shiftOf(state)) * TICKS_PER_GAME_HOUR;
   return cutByWorks(state.works, ticks);
 }
@@ -76,7 +81,7 @@ export function cutByWorks(works: GameState['works'], ticks: number): number {
   return Math.floor(left / TICKS_PER_GAME_MINUTE) * TICKS_PER_GAME_MINUTE;
 }
 
-type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'menu' | 'training' | 'shiftHours' | 'works' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
+type Day = Pick<GameState, 'day' | 'skills' | 'staff' | 'menu' | 'training' | 'shiftHours' | 'works' | 'devShift' | 'phase' | 'tick' | 'phaseStartTick' | 'breakTick'>;
 
 /**
  * The tick of service at which Lev stops. A break adds its return to the budget, or, taken when

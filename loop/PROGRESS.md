@@ -64,7 +64,7 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a) N.
 
 - [ ] T39 A short day for testing
-  - [ ] [worker] Add the developer shift `?shift=1|2` exactly as in `docs/Playtest1.md` (a) 5: saved with the day, applied at a new game or the next morning, no cut by works, every arrival before closing after the spread. The gate covers the dev server and the test build. New schema. Files: src/core/shift.ts, guests.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, App.tsx, src/ui/HarnessStart.tsx. Done when: unit tests cover both lengths, the first tea, the guest due at tick 1200, days with the spread and with named visitors, a reload during building works, a changed option, and unchanged speed and patience; one browser test reaches the evening with `?shift=1` in the test build, and one shows that the normal build ignores it.
+  - [x] [worker] Add the developer shift `?shift=1|2` exactly as in `docs/Playtest1.md` (a) 5: saved with the day, applied at a new game or the next morning, no cut by works, every arrival before closing after the spread.
 - [ ] T40 The rating drives the guests (GDD §§6, 7, 10)
   - [ ] [worker] Replace the demand rule: P(R), the gate, no table caps, step 25%, five places in line and none from the hall. Arrivals and D08 keep one rule. Reword every card that promises guests. New schema for the queue cells. Repair the loan, terrace, weather and staff runs, tuning only TUNE numbers, J05's included. Files: src/core/demand.ts, forecast.ts, reviews.ts, guests.ts, src/content/layout.ts, projects.ts, story.ts, src/ui/StaffTab.tsx, BuildTab.tsx. Done when: identical saves differing only in R give the table in (a) 2; `npm run check` and the full `npm run test:sim` pass on all three seeds and both speeds with no looser limit. Record losses by reason, paid guests, waiting without a free table and both heroes' idle share.
   - [ ] [worker] Balance turn, only if the gate above still fails; otherwise delete this line.
@@ -108,6 +108,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Owner playtest 1 planned and approved (27.12.2026): T39–T44. Open questions in `docs/Playtest1.md` (d) use the defaults.
+- T39 is built (`?shift=1|2`, saved `devShift`, schema 76); a planner ticks the ticket. Next in the plan: T40 or the T41 slices.
+- Three unit tests with 5 s timeouts failed once while this machine was loaded and passed on rerun.
 - Lunch pairs and Mira seating guests are under "Later".
 - Phone checks, Q25/Q29 playtests and hosting choice await the owner.

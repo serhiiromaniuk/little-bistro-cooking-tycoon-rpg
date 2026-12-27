@@ -33,7 +33,7 @@ import { closedTables, type Works } from '../core/works.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
 import { TICKS_PER_CELL } from '../core/movement.ts';
-import { breakLeftTicks, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
+import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, isPlated, nextStep } from '../core/recipes.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { wareOf, waresInUse } from '../core/wares.ts';
@@ -44,7 +44,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 75;
+export const SCHEMA_VERSION = 76;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -571,7 +571,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'cashMinor', 'wares', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'devShift', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -638,6 +638,7 @@ function readState(value: unknown): GameState | null {
     seatingStopped: false,
     earlyCloseTicks: null,
     shiftHours: 6,
+    devShift: null,
     breakTick: null,
     repairTick: null,
     patchTicks: [],
@@ -722,6 +723,9 @@ function readState(value: unknown): GameState | null {
   const shiftHours = SHIFT_HOURS.find(hours => hours === value.shiftHours);
   if (!shiftHours) return null;
   state.shiftHours = shiftHours;
+  const devShift = value.devShift === null ? null : DEV_SHIFT_HOURS.find(hours => hours === value.devShift);
+  if (devShift === undefined) return null;
+  state.devShift = devShift;
   // At night the choice is already for tomorrow, and from the evening a cook paid short is off the
   // shift: either may be shorter than the day just closed.
   const played = phase === 'night' || phase === 'evening' ? maxPhaseTicks.service : serviceTicks(state);

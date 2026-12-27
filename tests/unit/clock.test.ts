@@ -48,6 +48,7 @@ describe('new game state', () => {
       seatingStopped: false,
       earlyCloseTicks: null,
       shiftHours: 6,
+      devShift: null,
       breakTick: null,
       breaks: 0,
       guests: [],

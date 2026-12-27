@@ -122,6 +122,8 @@ export function planDay(state: GameState): void {
   addVisitor(state, 'regular', regularVisit(state, serviceTicks(state)));
   for (const visit of familiarVisits(state, serviceTicks(state))) addVisitor(state, visit.type, visit);
   addVisitor(state, 'critic', criticVisit(state.seed, state.day, serviceTicks(state)));
+  // A developer's day plans nobody at or after closing. Cut last, so the draws above stay the same.
+  if (state.devShift) state.arrivals = state.arrivals.filter(({ tick }) => tick < state.phaseStartTick + serviceTicks(state));
 }
 
 /** The regular and the critic are each one guest more, on a tick nobody else has. */

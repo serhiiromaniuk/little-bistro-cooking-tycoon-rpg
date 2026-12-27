@@ -452,6 +452,7 @@ The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, 
 - **Production build.** Use Vite preview of a production build for E2E, not only dev/HMR.
 - **Fixtures.** Include empty start, first customer, simultaneous tasks, stockout, dirty plates, day-end, prior schema, corrupt primary, staff shift, construction day 2/5, stress 20 NPC and late-game skill graph. Use stable seeds and a deterministic clock.
 - **Harness build.** A separate `build:harness` build (Vite production mode plus a compile-time flag) includes test hooks, profile selection and the dev panel; use it for E2E and phone runs. The normal build excludes this code, as verified by a smoke test.
+- **Short day.** `?shift=1|2` (dev server and harness build, [Playtest1](Playtest1.md) (a) 5) is the saved `devShift`, set at a new game and at each next morning; it overrides the chosen length, Day 1 and works.
 - **Test-only controls** may load fixtures or step time; do not use them to replace user actions. Debug mutations are unavailable in production.
 - **Artifacts.** Playwright traces and screenshots only on failure or for a specific check; keep artifacts bounded.
 - **Canvas E2E.** Tap a known fixture point using the actual transform, not just a direct `dispatch()` call.

@@ -1,3 +1,5 @@
+import { DEV_SHIFT_HOURS, type DevShift } from '../core/shift';
+
 declare const __HARNESS__: boolean;
 declare const __BUILD_COMMIT__: string;
 
@@ -12,6 +14,13 @@ declare global {
 export function harnessSeed(search: string): number {
   const seed = Number(new URLSearchParams(search).get('seed'));
   return Number.isInteger(seed) && seed >= 0 && seed <= 0xffff_ffff ? seed : 0;
+}
+
+/** The short day asked for with `?shift=1|2`. Only the dev server and the test build listen. */
+export function devShiftOption(search: string): DevShift | null {
+  if (!(__HARNESS__ || import.meta.env.DEV)) return null;
+  const asked = new URLSearchParams(search).get('shift');
+  return DEV_SHIFT_HOURS.find(hours => String(hours) === asked) ?? null;
 }
 
 if (__HARNESS__) {
