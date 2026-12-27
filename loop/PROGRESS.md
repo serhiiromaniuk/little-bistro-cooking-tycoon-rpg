@@ -88,7 +88,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
   - [x] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts.
   - [x] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size.
   - [x] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures.
-  - [ ] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game. Pack through art/game.py and expose the sheet to the DOM without loading it as a room texture. Use it beside the heroes in Hud.tsx and in the guest book and staff screens. Done when art.test.ts checks the cast against the portrait IDs and the browser shows the right faces and intact controls at both sizes. Leave the look choice to T47.
+  - [x] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game.
   - [ ] [worker] Give all 19 ingredients, 18 items and 16 dishes their own icons with the portrait sheet's DOM treatment. Render through art/game.py, reuse the food art where legible, and use the pictures in stock, shop, menu and order rows. Keep Ukrainian labels and prices. Done when art.test.ts enumerates each content ID, including family variants, and the shop and recipe browser cases show the right icons at 667×320. Next plan covers skill, status and section icons and the 17 comic panels in two batches.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
@@ -128,13 +128,13 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `art/title.py` holds the title and icon sets; the title lives in `src/ui/art/`, outside the scene's glob, so Phaser never loads it. A portrait sheet for the DOM needs a place outside that glob too. `draft` renders in seconds.
-- `person()` takes a pose for free arms; a hero seen large needs the head tilted up about 0.3 (`hero()` in title.py), or the brows look angry.
+- The icons slice can copy the portraits: add its sheet to `SHEETS` in game.py and `PAGE_SHEETS` in pack.py, and generalise `Portrait.tsx`, which cuts a frame by percentages, so it works at any size. `on_screen()` in preview.py assumes the 32 px portrait for every page sheet and needs a size for icons.
+- `heroRoles[id].frame` names a hero's picture for the room and the page. Never model plates or cups into furniture: every visible piece of ware is counted.
+- A seeded save with an illegal state (skills without their prerequisites, ware counted twice) shows only as a missing «Продовжити».
 - `python3 art/preview.py -- sheets` puts 667×320 pages of every packed frame in `art/out/contact/`; a new `-carry-` frame is mirrored there by itself.
 - `roomSignals()` in the harness lists the shown marks; `signsClearOfTickets` uses them. The pickup tag can touch the tag at table 1.
 - Still drawn with graphics: lines to station names, the line through a dish off the menu, the backing of container rows. The fault sign is a text label.
 - Browser specs are sensitive to load: eight at once pause the game and fail departures, room-signals and scene taps. Four passed.
-- At 667×320 zone views hide the board, name sign and some preps behind buttons; Lev covers the counter's name (T49).
+- At 667×320 zone views hide the board, name sign and some preps behind buttons; Lev covers the counter's name (T49). The bottom row is full there with an alert and a lined up job (portraits.spec.ts).
 - The purchased knife floats off the left front edge of the cutting board; it still needs a placement fix.
-- Never model plates or cups into furniture: every visible piece of ware is counted.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

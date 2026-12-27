@@ -1,4 +1,5 @@
 import { allDishes, masteryStages } from '../content/dishes';
+import { Portrait } from './Portrait';
 import { useDishOf } from './familyBook';
 import { heroRoles } from '../content/heroes';
 import { findSkill, payersOf } from '../content/skills';
@@ -69,8 +70,10 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
       const due = upkeepOf(data) + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
       const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) act(); }}>{label}</button>;
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
-        <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
-        <p>{worker.about}</p>
+        <div className="portrait-head"><Portrait who={worker.frame} /><div>
+          <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
+          <p>{worker.about}</p>
+        </div></div>
         {worker.demandPercent && <p>Поки {worker.name} на зміні, за доброго рейтингу гостей приходить до <strong>{worker.demandPercent - 100}% більше</strong>. Платня окупається, коли є «{findProject('larger-hall')!.name}» й довгі дні; у маленькому бістро вона з’їдає касу.</p>}
         <p>Найм безкоштовний, плата — увечері, після утримання.</p>
         {hired && <p>Рівень {hired.level} · досвід {hired.xp} · швидкість {Math.round(workerSpeed(hired.xp) * 100)}%</p>}

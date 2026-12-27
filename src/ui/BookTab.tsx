@@ -1,4 +1,5 @@
 import { tagNames } from '../content/dishes';
+import { Portrait } from './Portrait';
 import { useDishOf } from './familyBook';
 import { guestTypes } from '../content/guests';
 import { BOOK_DAYS, isCheapVisit, isFastVisit, MAX_LOYALTY, nextVisitDay, typical } from '../core/book';
@@ -15,8 +16,10 @@ export function BookTab({ data }: { data: NightData & Partial<Pick<BistroData, '
       const facts = Object.entries(guest.factLines);
       const known = facts.filter(([kind]) => data.book.facts[`${guest.id}:${kind}`]);
       return <section key={guest.id} aria-label={guest.name}>
-        <h3>{guest.name}</h3>
-        <p>«{guest.line}»</p>
+        <div className="portrait-head"><Portrait who={guest.id} /><div>
+          <h3>{guest.name}</h3>
+          <p>«{guest.line}»</p>
+        </div></div>
         {guest.id === 'regular' && <>
           <p>Лояльність: {data.regular.loyalty} з {MAX_LOYALTY} · добрий візит додає, поганий забирає</p>
           <p>{data.regular.favorite ? `Як завжди: ${dishOf(data.regular.favorite)!.name}` : 'Ще не знаємо, що тут «як завжди».'}</p>

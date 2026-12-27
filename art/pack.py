@@ -12,7 +12,10 @@ from game import OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 # The title and the icons are pictures of the page, so the game's scene never loads them.
-TITLE = OUT.parents[1] / 'src' / 'ui' / 'art' / 'title.webp'
+PAGE = OUT.parents[1] / 'src' / 'ui' / 'art'
+TITLE = PAGE / 'title.webp'
+# Sheets the page shows as CSS backgrounds.
+PAGE_SHEETS = ('portraits',)
 PUBLIC = OUT.parents[1] / 'public'
 # file: render, side, rounded corners. Launchers and iOS cut the other two themselves.
 ICONS = {'icon-192.png': ('icon', 192, True), 'icon-512.png': ('icon', 512, True),
@@ -21,6 +24,10 @@ SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2
 ROOMS = ('room', 'room-large')
+
+
+def home(sheet, dest=DEST):
+    return PAGE if sheet in PAGE_SHEETS else dest
 
 
 def rect(x, y, w, h):
@@ -42,6 +49,11 @@ def sprite(source, name, spec, animated=False):
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
+    if name in SHEETS['portraits']:
+        # The chest runs off the bottom. Only a pair's shoulders may touch the sides.
+        left, top, right, bottom = render.getbbox()
+        if not top or bottom != render.height or (name != 'portrait-couple' and (not left or right == render.width)):
+            raise ValueError(f'Badly framed portrait: {path.name}')
     if spec['shadow'] is None:
         return render
     (x, y), (rx, ry) = spec['shadow']
@@ -152,7 +164,7 @@ def pack(source, dest):
                 tint_mask(source, sheet, data).save(staging / f'{sheet}-mask.webp', quality=50, alpha_quality=70, method=6)
             (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))
         for path in staging.iterdir():
-            path.replace(dest / path.name)
+            path.replace(home(path.stem, dest) / path.name)
     print(f'Packed {len(run)} sheets: {", ".join(run)}')
 
 
@@ -239,7 +251,7 @@ def check_sheets():
         with Image.open(PUBLIC / file) as icon:
             assert icon.format == 'PNG' and icon.size == (side, side), file
     for sheet, names in SHEETS.items():
-        webp, metadata = DEST / f'{sheet}.webp', DEST / f'{sheet}.json'
+        webp, metadata = home(sheet) / f'{sheet}.webp', home(sheet) / f'{sheet}.json'
         art += webp.stat().st_size + metadata.stat().st_size
         data = json.loads(metadata.read_text())
         assert data['frames'].keys() == set(names), sheet
@@ -254,7 +266,7 @@ def check_sheets():
                 masks = max(masks, mask.width * mask.height)
         if sheet in ROOMS:
             room = max(room, pixels)
-        else:
+        elif sheet not in PAGE_SHEETS:
             textures += pixels
         placed = []
         for name, frame in data['frames'].items():

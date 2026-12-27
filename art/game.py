@@ -1,5 +1,6 @@
 """Render complete sheets into art/out/ for pack.py. No names means all sheets."""
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -47,6 +48,8 @@ SHEETS = {
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dish-return'),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
+    # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.
+    'portraits': tuple(f'portrait-{name}' for name in PEOPLE),
     'room': ('room',),
     'room-large': ('room-large',),
     'terrace': ('terrace', 'terrace-closed'),
@@ -56,16 +59,16 @@ PADDING = {'pass': (0, 4, 0, 0),
            'terrace': (4, 0, 4, 0), 'terrace-closed': (4, 0, 4, 0)}
 
 
-def couple():
+def couple(apart=0.24):
     import bpy
     from mathutils import Vector
     from people import CAST, person
 
     pair = bpy.data.objects.new('couple', None)
     bpy.context.collection.objects.link(pair)
-    for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -0.24),
+    for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -apart),
                     (dict(CAST['grandma'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
-                          skirt='#8E5663'), 0.24)):
+                          skirt='#8E5663'), apart)):
         pivot = person(**spec)
         pivot.parent = pair
         pivot.location = (x * 0.707, x * 0.707, 0)
@@ -90,6 +93,56 @@ def figure(name, frame=None):
     pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3
     return pivot
+
+
+def bust(name):
+    """The figure of the room leaning back towards the camera, as if seen from eye height, and its picture:
+    the span in units and the point in the middle. All hair and hats fit; only the chest leaves the frame."""
+    import bpy
+    from mathutils import Matrix, Vector
+
+    model = couple(0.17) if name == 'couple' else figure(name)
+    stage = bpy.data.objects.new('stage', None)
+    bpy.context.collection.objects.link(stage)
+    model.parent = stage
+    stage.matrix_basis = Matrix.Rotation(-0.46, 4, Vector((1, 1, 0)))
+    bpy.context.view_layer.update()
+    # The camera of corner.shoot: right and up on the screen.
+    right = Vector((1, 1, 0)).normalized()
+    up = Vector((-0.5, 0.5, 0)).normalized() * 0.5 + Vector((0, 0, math.cos(math.radians(30))))
+    seen = bpy.context.evaluated_depsgraph_get()
+    points = []
+    for skull in (obj for obj in bpy.data.objects if obj.name.startswith('head')):
+        for obj in skull.children:
+            solid = obj.evaluated_get(seen)
+            shape = solid.to_mesh()
+            points += [solid.matrix_world @ vertex.co for vertex in shape.vertices]
+            solid.to_mesh_clear()
+    top = max(point.dot(up) for point in points)
+    chin = min((stage.matrix_basis @ model.matrix_basis @ Vector(model['chin'])).dot(up), top)
+    sides = [point.dot(right) for point in points]
+    # The head and a third of its height again for the collar, but never less wide than the shoulders.
+    span = max((top - chin) * 1.42, max(sides) - min(sides) + 0.08, 0.76)
+    middle = (max(sides) + min(sides)) / 2
+    return span, right * middle + up * (top + 0.05 * span - span / 2)
+
+
+def render_portrait(frame):
+    import bpy
+    from corner import matte, pastel, shoot
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    random.seed(3)
+    span, aim = bust(frame.removeprefix('portrait-'))
+    matte()
+    pastel()
+    side = 64 * SCALE
+    path = OUT / f'{frame}@{SCALE}x.png'
+    path.unlink(missing_ok=True)
+    shoot(100, path.name, span, (side, side), aim, samples=64, view='Standard', exposure=0.1)
+    if not path.is_file():
+        raise RuntimeError(f'Missing render: {path.name}')
+    return dict(size=(side, side), foot=(side // 2, side), shadow=None)
 
 
 def shoot_mask(name):
@@ -200,6 +253,8 @@ def main():
                 frames[name] = render(name, model, size, foot, radii and (foot, radii), at_origin=True, view='Standard', exposure=-0.2)
             elif sheet == 'signals':
                 frames[name] = render(name, *SIGNALS[name], at_origin=True, view='Standard', exposure=-0.2)
+            elif sheet == 'portraits':
+                frames[name] = render_portrait(name)
             elif sheet in PEOPLE:
                 frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:

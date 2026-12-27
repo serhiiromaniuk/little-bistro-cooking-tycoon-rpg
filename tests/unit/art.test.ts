@@ -2,20 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
+import { heroRoles } from '../../src/content/heroes';
 import { items } from '../../src/content/items';
 import { modifications } from '../../src/content/modifications';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { WARE_SUPPLY } from '../../src/core/state';
 import { artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
+import portraits from '../../src/ui/art/portraits.json';
 
-const people = ['lev', 'mira', ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
+const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...guestTypes.map(({ id }) => id), ...staff.map(({ frame }) => frame)];
 const stations = wholeRoom.entries.map(({ id }) => id);
 
 describe('rendered art', () => {
   it('has a picture for everyone, every station, both rooms and both states of the terrace', () => {
     const wanted = [...people, ...stations, 'room', 'room-large', 'terrace', 'terrace-closed'];
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
+  });
+
+  it('has a whole portrait of everyone, apart from the sheets the room loads', () => {
+    expect(Object.keys(portraits.frames).sort()).toEqual(people.map(id => `portrait-${id}`).sort());
+    for (const [id, { frame, sourceSize }] of Object.entries(portraits.frames)) {
+      expect(sourceSize, id).toEqual({ w: 64 * 3, h: 64 * 3 });
+      expect({ w: frame.w, h: frame.h }, id).toEqual(sourceSize);
+      expect(frame.x + frame.w, id).toBeLessThanOrEqual(portraits.meta.size.w);
+      expect(frame.y + frame.h, id).toBeLessThanOrEqual(portraits.meta.size.h);
+    }
+    expect(sheets.has('portraits')).toBe(false);
+    expect(people.filter(id => artPlace(`portrait-${id}`))).toEqual([]);
   });
 
   it('has a picture of every dish, served and after each earlier step of its recipe', () => {

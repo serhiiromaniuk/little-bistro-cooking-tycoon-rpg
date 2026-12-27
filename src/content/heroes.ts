@@ -13,13 +13,15 @@ export interface HeroRole {
   dative: string;
   /** For «готова» or «готовий». */
   gender: 'f' | 'm';
+  /** Their picture in the atlas. */
+  frame: string;
   /** The only zone this hero walks and works in. */
   zone: ZoneId;
 }
 
 export const heroRoles: Readonly<Record<HeroId, HeroRole>> = {
-  'hero-1': { name: 'Лев', genitive: 'Лева', accusative: 'Лева', dative: 'Леву', gender: 'm', zone: 'kitchen' },
-  'hero-2': { name: 'Міра', genitive: 'Міри', accusative: 'Міру', dative: 'Мірі', gender: 'f', zone: 'dining' },
+  'hero-1': { name: 'Лев', genitive: 'Лева', accusative: 'Лева', dative: 'Леву', gender: 'm', zone: 'kitchen', frame: 'lev' },
+  'hero-2': { name: 'Міра', genitive: 'Міри', accusative: 'Міру', dative: 'Мірі', gender: 'f', zone: 'dining', frame: 'mira' },
 };
 
 /** The one layout entry both heroes use, each from their own side: food crosses here. */

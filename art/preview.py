@@ -13,6 +13,8 @@ from game import PEOPLE, OUT, ROOM_SCALE, SCALE, figure
 ZOOM = 0.78 * 0.86
 # A dish on the pass or a table is smaller than its frame (FOOD.lying in BistroScene).
 LYING = 0.9
+# CSS px of a portrait's side in the smallest HUD (--portrait in main.css).
+PORTRAIT = 32
 SCREEN = (667, 320)
 # The hall's boards and the kitchen's floor.
 FLOORS = ('#B59A7C', '#DED9CD')
@@ -21,17 +23,19 @@ FLOORS = ('#B59A7C', '#DED9CD')
 def packed(sheet):
     """A packed sheet as the game reads it: its frames and its picture."""
     from PIL import Image
-    from pack import DEST
+    from pack import home
 
-    frames = json.loads((DEST / f'{sheet}.json').read_text())['frames']
-    with Image.open(DEST / f'{sheet}.webp') as art:
+    frames = json.loads((home(sheet) / f'{sheet}.json').read_text())['frames']
+    with Image.open(home(sheet) / f'{sheet}.webp') as art:
         return frames, art.convert('RGBA')
 
 
 def on_screen(sheet):
     """CSS px for one pixel of this sheet."""
-    from pack import ROOMS
+    from pack import PAGE_SHEETS, ROOMS
 
+    if sheet in PAGE_SHEETS:
+        return PORTRAIT / (64 * SCALE)
     return ZOOM * (LYING if sheet == 'food' else 1) / (ROOM_SCALE if sheet in ROOMS else SCALE)
 
 
@@ -136,7 +140,7 @@ def contact_sheets():
     """Every frame of every packed sheet at the size of the game, in colour and in grey. The carry poses
     are shown a second time mirrored, as the game turns them."""
     from PIL import Image, ImageDraw, ImageFont, ImageOps
-    from pack import DEST
+    from pack import DEST, PAGE_SHEETS
 
     dest = OUT / 'contact'
     dest.mkdir(parents=True, exist_ok=True)
@@ -145,7 +149,7 @@ def contact_sheets():
     font = ImageFont.load_default(size=9)
     wanted, drawn = Counter(), {'colour': Counter(), 'grey': Counter()}
     pages = 0
-    for sheet in sorted(path.stem for path in DEST.glob('*.json')):
+    for sheet in sorted([*(path.stem for path in DEST.glob('*.json')), *PAGE_SHEETS]):
         frames, art = packed(sheet)
         entries = [(name, mirrored) for name in frames for mirrored in (False, True)
                    if not mirrored or '-carry-' in name]

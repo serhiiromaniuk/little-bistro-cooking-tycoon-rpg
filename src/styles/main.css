@@ -45,6 +45,13 @@ button:disabled { opacity: .6; cursor: default; }
 .hud-top > div:last-child { display: flex; gap: .25rem; }
 .hud-bottom button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
 .hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
+/* A face from the portrait sheet on a warm plate, so dark hair and white hats both stand out. */
+.portrait { display: block; flex: none; width: var(--portrait, 36px); aspect-ratio: 1; border-radius: .5rem; background-color: #d9c199; background-repeat: no-repeat; }
+.portrait-head { display: flex; align-items: center; gap: .75rem; --portrait: 64px; }
+.portrait-head > div { min-width: 0; }
+.night-content .portrait-head p { margin: .2rem 0; }
+.hud-bottom .hero > button:first-child { display: flex; align-items: center; gap: .5rem; padding-left: .4rem; text-align: left; }
+.hero-text { min-width: 0; }
 /* D11: what to do next, apart from the portraits. */
 .hud .queue-button { border: 2px dashed #ffdf71; font-size: .85rem; }
 .hud .queue-button.queued { border-style: solid; }
@@ -174,7 +181,7 @@ p.prep-count { justify-content: center; }
   .hud-bottom { gap: .25rem; right: calc(var(--safe-right) + .5rem); }
   .game-screen:has(.dev-panel) .hud-bottom { right: calc(var(--safe-right) + 9rem); }
   .hud-bottom .hero { min-width: 0; }
-  .hud-bottom .hero > button:first-child { min-width: 44px; padding: .25rem .4rem; font-size: .9rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .hud-bottom .hero > button:first-child { --portrait: 32px; min-width: 44px; gap: .3rem; padding: .25rem .4rem .25rem .3rem; font-size: .9rem; line-height: 1.15; overflow-wrap: anywhere; }
   .hud-bottom .hero-step, .hud-bottom .hero-signal { display: inline; }
   .hud-bottom .hero > button:not(:first-child) { flex-shrink: 0; }
   .hud-bottom > button { min-width: 44px; padding: .25rem .4rem; }

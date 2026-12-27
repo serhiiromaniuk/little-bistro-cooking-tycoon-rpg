@@ -9,6 +9,7 @@ import type { CookState, Kitchen, Queue } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
 import { OrderTickets } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
+import { Portrait } from './Portrait';
 import { PrepPanel, type PrepChooser } from './PrepPanel';
 import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
@@ -73,7 +74,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       // The place at the counter is Lev's.
       const aside = id === 'hero-1' ? kitchen.aside : null;
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br />{signal ? <small className={`hero-signal hero-signal-${signal.urgency}`}><span aria-hidden="true">{symbol}</span> {signal.reason}</small> : <small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small>}</button>
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}><Portrait who={hero.frame} /><span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br />{signal ? <small className={`hero-signal hero-signal-${signal.urgency}`}><span aria-hidden="true">{symbol}</span> {signal.reason}</small> : <small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small>}</span></button>
         {id === 'hero-1' && cook?.offer && <button type="button" className="break" disabled={paused || cook.busy} onClick={takeBreak}>Перерва</button>}
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
         {aside?.put && <button type="button" className="aside" disabled={paused || !!cook?.resting} onClick={setAside}>Відкласти</button>}

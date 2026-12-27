@@ -3,6 +3,7 @@ import { graphics } from '../platform/settings';
 import { allDishes } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
+import { heroRoles } from '../content/heroes';
 import { errands, findWorker } from '../content/staff';
 import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout';
 import { decorSpots, floorColours, wallColours } from '../content/decor';
@@ -283,7 +284,7 @@ export class BistroScene extends Phaser.Scene {
       const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
       const p = project({ x: baseX, y: baseY }, view);
       this.feet.set(id, { x: baseX, y: baseY });
-      const frame = hero ? (hero.id === 'hero-1' ? 'lev' : 'mira') : ['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!;
+      const frame = hero ? heroRoles[hero.id].frame : ['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!;
       const image = addArt(this, p.x, p.y, frame);
       const actor = { id, image, moving: true, baseX, baseY };
       this.actors.push(actor);
