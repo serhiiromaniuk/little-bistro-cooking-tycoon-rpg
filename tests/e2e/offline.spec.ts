@@ -22,7 +22,7 @@ const root = join(import.meta.dirname, '../..');
 const dist = join(root, 'dist');
 const types: Record<string, string> = {
   '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
-  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json',
 };
 
 type Site = { url: string; publish: (directory: string) => void; lose: (path: RegExp | null) => void; stop: () => Promise<void> };
@@ -79,17 +79,41 @@ const canvas = (page: Page) => page.locator('.game-area canvas');
 /** No fullscreen, as on an iPhone, so every run shows the same screens. */
 const noFullscreen = (page: Page) => page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
 
+const pauseMenu = (page: Page) => page.getByRole('dialog', { name: 'Пауза' });
+
+/** Opens a page nobody has played on: it says nothing about offline play and registers nothing. */
+async function firstVisit(page: Page) {
+  await page.goto('/');
+  await expect(button(page, 'Грати')).toBeEnabled();
+  await expect(page.locator('.offline-note')).toHaveCount(0);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined)).toBe(true);
+}
+
+/** A fresh install: the first morning starts it, and the pause menu says when it is done. Ends paused in that morning. */
+async function install(page: Page) {
+  await firstVisit(page);
+  await playMorning(page);
+  await expect(button(page, 'Відкрити')).toBeVisible();
+  await button(page, 'Пауза').tap();
+  await expect(pauseMenu(page).getByText('Офлайн готово')).toBeVisible({ timeout: 30_000 });
+}
+
+/** From the paused game to the title, which knows the installed worker. */
+async function toTitle(page: Page) {
+  await button(page, 'Назад').tap();
+  await expect(button(page, 'Нова гра')).toBeVisible();
+  await ready(page);
+}
+
 test('the game opens, continues and starts anew with its server stopped', alone('webgl'), async ({ page, site, request }) => {
   await noFullscreen(page);
-  await page.goto('/');
-  await ready(page);
-  await page.screenshot({ path: test.info().outputPath('title-ready.png') });
+  await install(page);
+  await page.screenshot({ path: test.info().outputPath('pause-ready.png') });
   await site.stop();
   await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
 
-  // Still the first page: the chunk with the scene was not asked for until now.
-  await playMorning(page);
-  await expect(canvas(page)).toBeVisible();
+  // Still the first page and its first morning.
+  await pauseMenu(page).getByRole('button', { name: 'Продовжити' }).tap();
   await button(page, 'Відкрити').tap();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
   await button(page, 'Назад').tap();
@@ -116,38 +140,52 @@ test('the game opens, continues and starts anew with its server stopped', alone(
 cutShort('a lost file claims nothing, leaves the game playable and is fetched again', async ({ page, site }) => {
   await noFullscreen(page);
   site.lose(/apple-touch-icon/);
-  await page.goto('/');
-  const status = page.getByRole('status');
-  await expect(status).toContainText('Офлайн ще не готово');
-  await expect(page.getByText('Офлайн готово')).toHaveCount(0);
-  await page.screenshot({ path: cutShort.info().outputPath('title-failed.png') });
+  await firstVisit(page);
   await playMorning(page);
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
+  await button(page, 'Пауза').tap();
+  const status = page.locator('.offline-note');
+  await expect(status).toContainText('Офлайн ще не готово', { timeout: 30_000 });
+  await page.screenshot({ path: cutShort.info().outputPath('pause-failed.png') });
   await button(page, 'Назад').tap();
+  await expect(button(page, 'Нова гра')).toBeVisible();
   await expect(status).toContainText('Офлайн ще не готово');
+  await expect(page.getByText('Офлайн готово')).toHaveCount(0);
 
-  site.lose(null);
-  await button(page, 'Спробувати ще раз').tap();
-  await ready(page);
-});
-
-cutShort('a first load without the scene says so and recovers on reload', async ({ page, site }) => {
-  await noFullscreen(page);
-  site.lose(/\/assets\/game-/);
-  await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('Офлайн ще не готово');
-  await button(page, 'Грати').tap();
-  await expect(page.getByRole('alert')).toContainText('Гру завантажено не повністю');
-
-  site.lose(null);
-  await button(page, 'Оновити сторінку').tap();
-  await ready(page);
+  // The failed install left nothing behind, so the next visit starts it from the game again.
+  await page.reload();
+  await expect(button(page, 'Продовжити')).toBeVisible();
+  await expect(status).toHaveCount(0);
   await button(page, 'Продовжити').tap();
-  await skipComic(page);
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(canvas(page)).toBeVisible();
+  await expect(status).toContainText('Офлайн ще не готово', { timeout: 30_000 });
+  site.lose(null);
+  await status.getByRole('button', { name: 'Спробувати ще раз' }).tap();
+  await expect(status).toHaveText('Офлайн готово', { timeout: 30_000 });
 });
+
+for (const [what, file] of [['the scene', /\/assets\/game-/], ['a picture of the room', /\/assets\/stations-/]] as const) {
+  cutShort(`a first load without ${what} says so, registers nothing and recovers on reload`, async ({ page, site }) => {
+    await noFullscreen(page);
+    site.lose(file);
+    await firstVisit(page);
+    await button(page, 'Грати').tap();
+    await expect(page.getByRole('alert')).toContainText('Гру завантажено не повністю');
+    await expect(canvas(page)).toHaveCount(0);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined)).toBe(true);
+
+    site.lose(null);
+    await button(page, 'Оновити сторінку').tap();
+    await expect(button(page, 'Продовжити')).toBeVisible();
+    await expect(page.locator('.offline-note')).toHaveCount(0);
+    await button(page, 'Продовжити').tap();
+    await skipComic(page);
+    await expect(canvas(page)).toBeVisible();
+    await expect(pauseMenu(page).getByText('Офлайн готово')).toBeVisible({ timeout: 30_000 });
+    await pauseMenu(page).getByRole('button', { name: 'Продовжити' }).tap();
+    await expect(button(page, 'Відкрити')).toBeVisible();
+  });
+}
 
 /** A newer build: the same game with the scene in a file of another name, and a mark in its page. */
 async function nextBuild(directory: string, mark = 2) {
@@ -206,8 +244,8 @@ test('a newer build waits for the evening, then comes with the same save', async
       return put.call(this, value, key);
     };
   });
-  await page.goto('/');
-  await ready(page);
+  await install(page);
+  await toTitle(page);
   await seedSave(page, lastMinutes());
   await page.reload();
   await ready(page);
@@ -297,8 +335,8 @@ async function newerSchemaBuild(directory: string) {
 test('an update to a newer save version refuses the old save and lets it be downloaded', async ({ page, site }) => {
   test.setTimeout(90_000);
   await noFullscreen(page);
-  await page.goto('/');
-  await ready(page);
+  await install(page);
+  await toTitle(page);
   const state = createGameState(0);
   state.phase = 'night';
   await seedSave(page, state);
@@ -331,8 +369,8 @@ test('an update to a newer save version refuses the old save and lets it be down
 // The lost file is a console error by design.
 cutShort('an update cut off halfway leaves the old build working offline', async ({ page, site }) => {
   await noFullscreen(page);
-  await page.goto('/');
-  await ready(page);
+  await install(page);
+  await toTitle(page);
   const build = await nextBuild(cutShort.info().outputPath('build-2'));
   site.publish(build.directory);
   site.lose(/\/assets\/game-/);
@@ -344,7 +382,8 @@ cutShort('an update cut off halfway leaves the old build working offline', async
   await ready(page);
   await expect(newBuild(page)).toHaveCount(0);
   await expect(offer(page)).toHaveCount(0);
-  await playMorning(page);
+  await button(page, 'Продовжити').tap();
+  await pauseMenu(page).getByRole('button', { name: 'Продовжити' }).tap();
   await expect(canvas(page)).toBeVisible();
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
@@ -352,8 +391,8 @@ cutShort('an update cut off halfway leaves the old build working offline', async
 test('a populated late-game save survives an update and an offline reload', alone('webgl'), async ({ page, site, request }) => {
   test.setTimeout(60_000);
   await noFullscreen(page);
-  await page.goto('/');
-  await ready(page);
+  await install(page);
+  await toTitle(page);
   await seedSave(page, fullNight());
   await page.reload();
   await ready(page);

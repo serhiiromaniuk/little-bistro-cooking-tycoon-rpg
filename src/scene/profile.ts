@@ -16,10 +16,10 @@ const sizes = new Map([
   ['1280x720', { width: 1280, height: 720 }],
 ]);
 
-/** Only a known harness size or the 2x art trial fixes the backing resolution. */
+/** Only a known harness size fixes the backing resolution. */
 export function renderProfile(search: string, fps: FpsCap = 60): RenderProfile {
   const query = new URLSearchParams(search);
-  const size = sizes.get(query.get('size') ?? '') ?? (query.get('art') === '2x' ? { width: 1920, height: 1080 } : undefined);
+  const size = sizes.get(query.get('size') ?? '');
   const override = query.get('fps');
   return { fps: override === '30' ? 30 : override === '60' ? 60 : fps, size };
 }

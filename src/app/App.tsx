@@ -7,6 +7,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'r
 import { ticksToGameMinutes } from '../core/clock';
 import { enterFullscreen, isStandalone } from '../platform/fullscreen';
 import { watchViewport } from '../platform/viewport';
+import { offline } from '../platform/offline';
 import { graphics } from '../platform/settings';
 import { watchLifecycle } from '../platform/lifecycle';
 import { FullscreenNote } from '../ui/FullscreenNote';
@@ -84,6 +85,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [note, setNote] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const graphicsSettings = useSyncExternalStore(graphics.subscribe, graphics.get);
   const paused = useSyncExternalStore(session.subscribe, session.paused);
   const activeHero = useSyncExternalStore(session.subscribe, session.activeHero);
@@ -136,6 +138,24 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
     let cancelled = false;
     let game: import('phaser').Game | undefined;
     let drawn: import('phaser').Game | undefined;
+    const destroy = () => {
+      drawn = undefined;
+      if (!game) return;
+      const current = game;
+      game = undefined;
+      previousDestruction = new Promise<void>((resolve) => {
+        current.events.once('destroy', () => {
+          if (__HARNESS__ && window.__bistro) {
+            window.__bistro.games--;
+            window.__bistro.renderer = null;
+          }
+          resolve();
+        });
+        current.destroy(true);
+        // Phaser destroys on its next step, which a sleeping (paused) loop never takes.
+        if (current.loop.started) current.loop.wake();
+      });
+    };
     // Signals count from the first moment, also while the game is still loading.
     const unwatchLifecycle = watchLifecycle(session);
     const unwatchViewport = watchViewport(shell.current!, (portrait) => {
@@ -147,7 +167,11 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
     void Promise.all([import('../scene/game'), previousDestruction]).then(([{ createGame }]) => {
       if (cancelled || !parent.current) return;
       const requested = __HARNESS__ && new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : 'webgl';
-      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : '', graphics.get().fps), session, __HARNESS__ ? finish : undefined);
+      game = createGame(parent.current, requested, renderProfile(__HARNESS__ ? location.search : '', graphics.get().fps), session, {
+        ready: () => { if (!cancelled) setSceneReady(true); },
+        failed: () => { if (!cancelled) setLoadFailed(true); destroy(); },
+        runDone: __HARNESS__ ? finish : undefined,
+      });
       const created = game;
       // The shell may have changed size since the game measured it.
       created.events.once('postrender', () => { drawn = created; created.scale.refresh(); });
@@ -163,24 +187,13 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
       cancelled = true;
       unwatchLifecycle();
       unwatchViewport();
-      drawn = undefined;
-      if (game) {
-        const current = game;
-        previousDestruction = new Promise<void>((resolve) => {
-          current.events.once('destroy', () => {
-            if (__HARNESS__ && window.__bistro) {
-              window.__bistro.games--;
-              window.__bistro.renderer = null;
-            }
-            resolve();
-          });
-          current.destroy(true);
-          // Phaser destroys on its next step, which a sleeping (paused) loop never takes.
-          if (current.loop.started) current.loop.wake();
-        });
-      }
+      destroy();
     };
   }, [session]);
+  // A first visit downloads the whole build only now, when the morning can be played (RL (c)).
+  useEffect(() => {
+    if (!__HARNESS__ && sceneReady && !comic) void offline.start();
+  }, [sceneReady, comic]);
   const conversation = scene && <StoryLines sceneId={scene} />;
   // The morning paper already reserves room beside the hall, even when a new project opens.
   const story = clock.phase === 'morning' && clock.day >= DISTRICT_FROM_DAY
@@ -208,6 +221,14 @@ export function App() {
       .then((read) => { if (!cancelled) setSlot(read); });
     return () => { cancelled = true; };
   }, [screen, readAttempt]);
+  useEffect(() => {
+    if (__HARNESS__) return;
+    void offline.resume();
+    // A download cut short is taken up again when the network returns.
+    const retry = () => { if (offline.status() === 'failed') void offline.start(); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
   const play = (choice: StartChoice) => {
     // First, while the tap still counts as a user gesture.
     const fullscreen = enterFullscreen();

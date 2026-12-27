@@ -1,6 +1,5 @@
 import { startLayout, type Layout } from '../content/layout';
-import { project } from './iso';
-import { view } from './grayboxAtlas';
+import { project, view } from './iso';
 
 export type Framing = 'kitchen' | 'dining' | 'overview';
 export type CameraTransform = { x: number; y: number; zoom: number };

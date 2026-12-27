@@ -96,9 +96,13 @@ test('the works are bought at night, finish after five days and a new table serv
   await page.getByRole('button', { name: 'До ночі' }).or(page.getByRole('button', { name: 'Запаси' })).first().tap();
   await page.getByRole('button', { name: 'Будівництво' }).tap();
   await expect(hall).toContainText('нові кімнати відкриються зранку');
+  const rooms = () => page.evaluate(() => window.__bistro!.rooms!());
+  expect(await rooms()).toEqual(['room']);
   await page.getByRole('button', { name: 'Перейти до ранку' }).tap();
   await expect(page.getByRole('button', { name: 'Відкрити' })).toBeVisible();
   await expect.poll(async () => (await saved(page)).built).toEqual(['larger-hall']);
+  // The larger picture is downloaded only now, and the smaller one is dropped.
+  await expect.poll(rooms).toEqual(['room-large']);
   await expect(page.locator('[data-scene="larger-hall"]')).toBeVisible();
 
   await page.getByRole('button', { name: 'Міра, готова' }).tap();

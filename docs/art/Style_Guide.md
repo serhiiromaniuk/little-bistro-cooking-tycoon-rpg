@@ -30,7 +30,7 @@ The image suggests an orthographic view and a 2:1 floor slope. It cannot establi
 
 ## Projection and scale
 
-Use logical pixels at zoom 1. In [iso.ts](../../src/scene/iso.ts) the tile dimensions come from the view. [grayboxAtlas.ts](../../src/scene/grayboxAtlas.ts) sets **64×32**, origin **(400, 105)** and projection zoom **1**.
+Use logical pixels at zoom 1. The `view` in [iso.ts](../../src/scene/iso.ts) sets **64×32**, origin **(400, 105)** and projection zoom **1**.
 
 - Project a grid point to `(400 + 32(x − y), 105 + 16(x + y))` before the camera. Each +x step goes right 32 and down 16. Each +y step goes left 32 and down 16.
 - Floor edges run **26.565°** above or below horizontal, with slope 1:2. Keep verticals vertical. In Blender use an orthographic camera on the grid diagonal, 45° around vertical and 30° above the floor. Align the axes to the steps above. The 30° elevation gives a vertical scale of half the horizontal scale on the floor.
@@ -178,7 +178,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `plant`, `lamp`, `record-player`, `pro-knife` | 32×48, 32×48, 40×48, 34×14 | Floor pieces and board tool |
 | C | `ficus`, `sideboard`, `garland`, `painting`, `family-photos` | 40×60, 44×50, 168×100, 34×44, 40×46 | Keep wall pieces aligned with the wall slope. |
 
-Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [atlas](../../src/scene/grayboxAtlas.ts). The scene enlarges food to 1.5× during work. Keep the core shape readable at both sizes.
+Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. The scene enlarges food to 1.5× during work. Keep the core shape readable at both sizes.
 
 The board, name sign, containers, progress, heat and patience use scene graphics or text. Style them together with the atlas. Keep the player’s name and prices dynamic. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
 
@@ -195,7 +195,7 @@ python3 art/pack.py
 python3 art/pack.py --check
 ```
 
-- Use `stations` for all equipment and tables, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `art/sheets/` during the transition. Commit the WebP and JSON together.
+- Use `stations` for all equipment and tables, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
 - Render directly at 3×. Keep the base pose under its existing name and use suffixes such as `lev-walk-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin` and `crown`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
 - Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check`.
 

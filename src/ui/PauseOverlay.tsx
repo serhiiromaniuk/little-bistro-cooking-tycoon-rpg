@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OfflineNote } from './StartButtons';
 import type { GraphicsSettings } from '../platform/settings';
 import { strips } from '../content/comics';
 import { explanations, lessons, type Lesson } from '../content/story';
@@ -14,6 +15,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
       <button type="button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>Графіка</button>
       <button type="button" onClick={() => setHints(!hints)}>Підказки: {hints ? 'увімкнено' : 'вимкнено'}</button>
     </div>
+    <OfflineNote />
     {showSettings && <div className="graphics-settings" aria-label="Налаштування графіки">
       <label>Чіткість <select value={settings.sharpness} onChange={event => setSettings({ sharpness: event.target.value as GraphicsSettings['sharpness'] })}><option value="high">Висока</option><option value="economy">Економна</option></select></label>
       <label>Частота кадрів <select value={settings.fps} onChange={event => setSettings({ fps: Number(event.target.value) as 30 | 60 })}><option value={30}>30 кадрів/с</option><option value={60}>60 кадрів/с</option></select></label>

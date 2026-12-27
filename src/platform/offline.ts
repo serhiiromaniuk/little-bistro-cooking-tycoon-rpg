@@ -23,7 +23,7 @@ function complete(worker: ServiceWorker): Promise<boolean> {
   });
 }
 
-export function createOffline(container: Pick<ServiceWorkerContainer, 'register'> | undefined, reload: () => void = () => location.reload()) {
+export function createOffline(container: Pick<ServiceWorkerContainer, 'register' | 'getRegistration'> | undefined, reload: () => void = () => location.reload()) {
   let registration: ServiceWorkerRegistration | undefined;
   let status: OfflineStatus = 'off';
   let busy = false;
@@ -81,6 +81,10 @@ export function createOffline(container: Pick<ServiceWorkerContainer, 'register'
       } finally {
         busy = false;
       }
+    },
+    /** For a page that opens: goes on only where an earlier visit has registered. A first visit calls `start` once it can be played. */
+    async resume() {
+      if (await container?.getRegistration().catch(() => undefined)) await this.start();
     },
     updateReady: () => waiting() !== null,
     /** Asks the server for a newer version, which then downloads and waits. Without a network, nothing happens. */

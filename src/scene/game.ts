@@ -3,7 +3,7 @@ import { graphics } from '../platform/settings';
 import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
-import { BistroScene } from './BistroScene';
+import { BistroScene, SCENE_FAILED, SCENE_READY } from './BistroScene';
 import { canvasSize, slowFrames, type RenderProfile } from './profile';
 import type { Session } from '../app/session';
 
@@ -13,7 +13,15 @@ let eased = false;
 
 export type RendererKind = 'webgl' | 'canvas';
 
-export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, session: Session, onRunDone?: (report: RunReport) => void): Phaser.Game {
+export type GameEvents = {
+  /** The room stands on the screen and can be played. */
+  ready: () => void;
+  /** A picture of the room did not arrive, so there is no scene. */
+  failed: () => void;
+  runDone?: ((report: RunReport) => void) | undefined;
+};
+
+export function createGame(parent: HTMLElement, renderer: RendererKind, profile: RenderProfile, session: Session, { ready, failed, runDone }: GameEvents): Phaser.Game {
   let preference = graphics.get().sharpness;
   let sharpness = eased ? 'economy' as const : preference;
   slow.reset();
@@ -31,6 +39,8 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session)],
   });
+  game.events.once(SCENE_READY, ready);
+  game.events.once(SCENE_FAILED, failed);
   const override = __HARNESS__ && ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? '');
   const resize = () => {
     slow.reset();
@@ -121,7 +131,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
       if (!run || run.done) return;
       started ??= { at: new Date().toISOString(), frame: game.loop.frame };
       run.draw(now);
-      if (run.done) onRunDone?.({ ...details(), startedAt: started.at, finishedAt: new Date().toISOString(), callbacks: game.loop.frame - started.frame, ...run.result() });
+      if (run.done) runDone?.({ ...details(), startedAt: started.at, finishedAt: new Date().toISOString(), callbacks: game.loop.frame - started.frame, ...run.result() });
     });
     window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
     window.__bistro.perf = () => ({

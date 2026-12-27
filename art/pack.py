@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from game import OUT, PEOPLE, SCALE, SHEETS
 
-DEST = OUT.parent / 'sheets'
+DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2

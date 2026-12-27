@@ -14,6 +14,9 @@ export interface IsoView {
   zoom: number;
 }
 
+/** The world of the game, 960×540 units. The art is rendered on this grid. */
+export const view: IsoView = { tileW: 64, tileH: 32, offsetX: 400, offsetY: 105, zoom: 1 };
+
 export function project(world: Point, view: IsoView): Point {
   return {
     x: view.offsetX + ((world.x - world.y) * view.tileW / 2) * view.zoom,

@@ -11,11 +11,6 @@ describe('renderProfile', () => {
     expect(renderProfile('?fps=60&size=960x540')).toEqual({ fps: 60, size: { width: 960, height: 540 } });
   });
 
-  it('gives the 2x art trial a canvas of its size', () => {
-    expect(renderProfile('?art=2x')).toEqual({ fps: 60, size: { width: 1920, height: 1080 } });
-    expect(renderProfile('?art=2x&size=1280x720').size).toEqual({ width: 1280, height: 720 });
-  });
-
   it('uses saved FPS unless a valid harness cap overrides it', () => {
     expect(renderProfile('', 30).fps).toBe(30);
     expect(renderProfile('?fps=60', 30).fps).toBe(60);

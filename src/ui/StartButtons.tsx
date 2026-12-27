@@ -128,16 +128,10 @@ export function DataNote() {
   return first && <p className="data-note">Гра зберігається лише в цьому браузері: якщо очистити його дані, вона зникне. Час від часу зберігайте копію.</p>;
 }
 
-/** Puts the game in the offline cache from the title, and says how far that got. */
+/** How far the game is in the offline cache, on the title and in the pause menu. Nothing before the first morning. */
 export function OfflineNote() {
-  const status = useSyncExternalStore(offline.subscribe, offline.status);
-  useEffect(() => {
-    const start = () => { void offline.start(); };
-    start();
-    // A download cut short is taken up again when the network returns.
-    window.addEventListener('online', start);
-    return () => window.removeEventListener('online', start);
-  }, []);
+  const status = useSyncExternalStore(offline.subscribe, offline.status, offline.status);
+  if (status === 'off') return null;
   return <div className="offline-note" role="status">
     {status === 'caching' && <p>Готуємо гру для офлайну…</p>}
     {status === 'ready' && <p>Офлайн готово</p>}

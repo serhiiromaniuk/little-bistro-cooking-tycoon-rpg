@@ -44,7 +44,8 @@ function fakeWorker(state: ServiceWorkerState, answer: () => boolean) {
 /** A registration is an event target too: `updatefound` tells of a newer version. */
 const fakeRegistration = (parts: { active?: unknown; installing?: unknown; waiting?: unknown }) =>
   Object.assign(new EventTarget(), { active: null, installing: null, waiting: null, update: async () => {} }, parts) as EventTarget & Record<string, any>;
-const container = (register: () => Promise<unknown>) => ({ register: register as ServiceWorkerContainer['register'] });
+const container = (register: () => Promise<unknown>, known: unknown = undefined) =>
+  ({ register: register as ServiceWorkerContainer['register'], getRegistration: (async () => known) as ServiceWorkerContainer['getRegistration'] });
 
 describe('offline status', () => {
   it('stays off where the page has no workers, or the test runner blocks them', async () => {
@@ -52,6 +53,20 @@ describe('offline status', () => {
       await offline.start();
       expect(offline.status()).toBe('off');
     }
+  });
+
+  it('leaves a first visit alone until it is started, and takes up what an earlier visit registered', async () => {
+    let registered = 0;
+    const registration = fakeRegistration({ active: fakeWorker('activated', () => true) });
+    const register = async () => { registered++; return registration; };
+    const first = createOffline(container(register));
+    await first.resume();
+    expect([registered, first.status()]).toEqual([0, 'off']);
+    await first.start();
+    expect([registered, first.status()]).toEqual([1, 'ready']);
+    const later = createOffline(container(register, registration));
+    await later.resume();
+    expect([registered, later.status()]).toEqual([2, 'ready']);
   });
 
   it('says ready only after the install is done and the worker confirms its cache', async () => {
