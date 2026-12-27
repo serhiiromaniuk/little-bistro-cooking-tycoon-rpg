@@ -310,7 +310,7 @@ Use one scene and camera views, with offscreen culling and no offscreen NPC rend
 - **Effects.** Use static shadows and minimal particles; no dynamic lighting, shaders, blur, refraction, full-screen transparent layers or 3D.
 - **Forbidden in the loop.** Do not call `getImageData` or take canvas screenshots in the game loop, or reload textures every shift.
 - **Atlas.** Start at 1024/2048 px and choose after profiling.
-- **Resolution.** Do not use native 3×/4× DPR without a cap: use a 960×540 canvas baseline and 1280×720 quality candidate, scale the logical viewport and maintain aspect ratio and safe layout.
+- **Resolution.** Do not use native 3×/4× DPR without a cap: from T45 the canvas has the shape of the viewport and is 900 px high, or 720 to save power, at most 2000×900 ([Release_Look_UI_Sound.md](Release_Look_UI_Sound.md) (a)). The world stays 960×540 units.
 - **Sizing.** Use `FIT` or equivalent, or controlled sizing with a cap; do not allocate a GPU buffer at full physical resolution [S04].
 - **Quality.** Sprites must be sufficiently clear; HUD text belongs in the DOM.
 - **FPS modes.** Explicitly cap 60/30 FPS modes; do not redraw the world at night, and stop the loop after a static frame on pause. Use DOM transitions only when needed.
@@ -364,7 +364,8 @@ A manifest and service worker precache the core shell, fonts, initial sprites an
 | Simulation | 10 Hz; p95 core step ≤3 ms on the stress fixture; do not skip accounting events |
 | Startup | Cold load to Start-ready ≤5 s on controlled Wi-Fi; cached/offline ≤2.5 s, measured on both phones |
 | Initial payload | ≤5 MB transfer for core and initial art; total MVP offline cache ≤15 MB; actual gzip/Brotli transfer size |
-| Canvas | 960×540 / 1280×720 candidate, capped; not native 3× DPR |
+| Canvas | At most 2000×900, 720 px high to save power (T45); not native 3× DPR |
+| Textures and sound in memory | 96 MB of textures, 32 MB of decoded sound (Release_Look_UI_Sound.md) |
 | Scene | 2 heroes + ≤20 simultaneous NPCs in the stress fixture; do not increase without new tests |
 | Memory | No monotonic growth over three repeated 10-minute cycles; after 20 switch/pan/scene transitions, live game instances, listeners and textures return to baseline |
 | Save | Dirty snapshots at intervals ≤2 s; async save write p95 target ≤100 ms; no long main-thread serialization stalls |
@@ -490,7 +491,7 @@ The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, 
 | Q18 | Staff task priority, training, shift salary | Passive only, valid capability, no conflicts, correct wages | Integration | unit/staff, unit/cook, unit/waiter, unit/assistant, e2e/worker-priorities, e2e/staff, e2e/cook |
 | Q19 | Buy item, sell, stock expiry, COGS vs cash | Integer money, no negative resources, report arithmetic exact | Unit + integration | unit/stock, unit/items, unit/ledger, unit/expiry, unit/dayReport, unit/suppliers, unit/breakdowns, e2e/suppliers |
 | Q20 | Browser fullscreen rejected/rotate both directions | No stuck overlay, safe-area HUD visible, game usable without fullscreen | E2E + device | unit/fullscreen, e2e/fullscreen, e2e/viewport; phone |
-| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Device | owner (sound postponed) |
+| Q21 | Audio unlock denied / lock/unlock | Playable muted, no background audio, no piled-up cues | Browser from T51, device | T51 for the browser; owner listens on phones |
 | Q22 | Offline reload after cache / offline during day | Continue/new game works after cached, no remote calls; clear first-load message | E2E + device | e2e/offline, e2e/fixtures; phone |
 | Q23 | SW update mid-day, offline update interrupted | No forced reload, safe version switch after save, old save refused clearly (§4.2) | E2E | unit/offline, e2e/offline |
 | Q24 | 30-min normal + stress on both devices | §6 budgets, stable pacing, no thermal warning; actual evidence | Device | phone |
@@ -579,6 +580,22 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 | T34 P1 | T22,T25–T29,T33 | Content expansion, family lab, 15h shifts, original art/story, graph navigation | Q25/Q28–Q30; different restaurant builds, no new performance regression; split by feature |
 | T35 P0 | T24,T28,T32,T33,T34 | Release candidate checks, offline/upgrade, save compatibility (§4.2), README | Applicable automated Q checks pass, known limitations documented. Phone, sound and owner playtests remain release checks outside the loop |
 
+### Release: look, interface, sound
+
+Design, limits and numbered acceptance: [Release_Look_UI_Sound.md](Release_Look_UI_Sound.md), below "RL"; "RL 1" is point 1 of its release acceptance. Built in this order.
+
+| ID / priority | Dependencies | Implement | Acceptance / evidence |
+|---|---|---|---|
+| T45 P0 | T28 | Framing, canvas, 3× sheets, art scripts, larger figures, richer room, budget trial (RL (a)) | RL 1 without orders; only the new sheets are loaded; one changed sheet is rebuilt alone with `art/out/` empty and with stale files; hall repaint and both renderers work; projected budgets hold |
+| T46 P0 | T45 | Everything else drawn: food, ware, signals, decor and bought things, icons, portraits, title, comics (RL (a) «Coverage») | RL 2; dishes and clean, dirty and ready told apart in grayscale at 667×320 |
+| T47 P1 | T45 | Four looks for each ordinary guest type (RL (b)) | RL 3; the type is still recognised in the smallest view |
+| T48 P1 | T46,T47 | Poses, clips, chairs, moving objects, loading by need (RL (c)) | RL 4; stress scene and 20 scene changes within the memory limit |
+| T49 P0 | T46,T48 | Shared interface parts, the shift screen, station names on demand (RL (d)) | RL 1, RL 5, RL 6 for the shift; a new player gets from the first guest to payment with hints on |
+| T50 P1 | T49 | Night, «Бістро», report, title, pause, settings, comics (RL (d)) | RL 6 for every screen; each section reachable in one tap; no lost information, only moved |
+| T51 P1 | T50 | Sound discussion until both agree, then the player, controls and scripts (RL (e)) | RL (e) rewritten and agreed; Q21 except on phones; pause and mute parts of RL 7 |
+| T52 P1 | T51 | All effects, ambience, music, mix, listening page (RL (e)) | RL 7; every listed sound is wired to its event and has a licence note |
+| T53 P0 | T45–T52 | Final pass: play a day and a late-game day, look at every screen, fix what falls short, README and phone checks | RL 1–9; README no longer says there is no sound; one list of what the owner should judge |
+
 ### Cross-cutting (R0 onward)
 
 | ID / priority | Dependencies | Implement | Acceptance / evidence |
@@ -605,7 +622,7 @@ Earliest start: T30 and T31 in R0, T32 in R1, T33 in R3. T28 starts in R3. All a
 | GD-09, §10 | Economy and reports | T15, T16, T25, T33 | Q15, Q19, Q26 |
 | GD-10, §3 and §10 | Construction | T27 | Q16 |
 | GD-11, §11 | Onboarding, events | T19, T22, T36, T37 | Q25 |
-| GD-12, §12 | UX, art, audio | T10, T12, T28 | Q20, Q21, Q28 |
+| GD-12, §12 | UX, art, audio | T10, T12, T28, T45–T53 | Q20, Q21, Q28 |
 
 ## 10. Sample task brief for agents (copy into issue/PR)
 

@@ -1,0 +1,164 @@
+# Release: look, interface, sound
+
+Tickets T45–T53 in TR §9 point here. The style itself is in [Style_Guide.md](art/Style_Guide.md) and [style-target.jpg](art/style-target.jpg). Where TR, the GDD or the Style Guide says otherwise, this document wins, and the slice that builds the thing corrects them. All numbers are TUNE unless they are a limit.
+
+## Goals
+
+1. The room fills the phone and is as rich and sharp as the style target.
+2. Nothing the player sees is a flat placeholder.
+3. Guests differ, and everybody walks, works and eats with real motion.
+4. The screen shows only what the next decision needs.
+5. The bistro can be heard, and can be silenced.
+
+No game rule, balance number or saved field changes. `SCHEMA_VERSION` stays.
+
+**Order:** art, variations, animation, interface, sound, final pass. No slice of a later stage starts while an earlier stage is open.
+
+## Where we start
+
+Measured on 2026-12-27 at 844×390, density 3:
+
+- Lev is about 31 CSS px from sole to crown, without his hat, and his head 9. One world unit is 0.77 CSS px in the kitchen view, and a sprite is stretched about 2.3 times on each axis.
+- The kitchen view zooms only 1.06 against 0.82 in the overview: the camera keeps full-width strips free for a HUD that sits in the corners.
+- Ten station signs, two ware signs and a three-line status box stand on the screen before the first guest.
+- One figure takes about 2.5 s to build and render on this machine's CPU.
+
+## (a) Art quality and coverage — T45, T46
+
+**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1.
+
+**Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
+
+**Sprites.** One size only: 3× of the logical frame, rendered directly at that size. `?art=2x` and the 1x and 2x files go.
+
+**Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food and ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 3×, cropped to its bounds (the larger one is about 2,280 px wide, the only texture allowed over 2048); only the current one is in memory, and wall and floor colours are still multiplied in.
+
+**Figures.** Scale 1.05 instead of 0.9 and a head 1.2 times larger, in a 64×72 frame with room for swinging arms. The feet stay where they are.
+
+**Coverage.** Each line ends with no canvas-drawn picture left behind it:
+
+| Where | What |
+|---|---|
+| Room | Brick, window, wall lamps with baked warm light, shelves, plinths, both sizes, both terrace states |
+| Food | 16 dishes in a 36×27 frame; each recognisable on the pass, in hands and on a table; raw and half-made food where it is carried |
+| Ware | Clean and dirty plates and cups; the stacks at the sink and the counter follow the counts |
+| Signals | Bubbles, heat stages, progress, patience, order tags, selection and hint frames in one set of shapes |
+| Bought things | Every decor piece, containers, chalkboard, name sign, and any other item the player buys for the room |
+| Interface | Hero, staff and guest portraits, 19 ingredients, 18 shop items, dishes, skills, status and section icons |
+| Story | Title picture, app icons, the 17 comic panels re-rendered with the same figures and sets |
+
+Ukrainian lettering is never baked into a picture. State shapes from the Style Guide stay: colour is never the only sign.
+
+## (b) Character variations — T47
+
+- **Ordinary guests** (`student`, `grandma`, `office`, `couple`, `gourmet`, `freelancer`): four looks each. Looks differ in at least three of hair, skin, build, age, clothes and accessory, and include women and men; `grandma` stays a grandmother. The type's own silhouette and accessory remain, so a type is still known at a glance.
+- **Named people** (heroes, staff, `regular`, `oksana`, `taras`, `critic`): one look each, never shared with a passer-by.
+- **Choice.** A pure function of the guest's type and ID (`g<day>-<number>`): the number plus an offset from day and type, modulo 4. So neighbours in number never look alike within a type, and a reload changes nothing. The same look may return when others came in between. Nothing new is saved.
+- **Couple.** Four paired designs in the `couple()` builder; still one seat, one foot and one order.
+- **Data.** Looks are entries of `CAST` in `art/people.py`, named `student-1` … `student-4`. A look's portrait comes from the same entry. The guest book shows the type's name and first look.
+
+## (c) Animation — T48
+
+**Making frames.** `person()` takes a pose: hips, knees, shoulders, elbows, lean, head turn and height. A clip is a small function from phase to pose. The body is rebuilt for each frame; there is no rig. Render two directions, front and back three-quarter, and mirror them for the other two.
+
+| Who | Clips (frames) | Total |
+|---|---|---|
+| Hero | idle 2 and walk 8 and carry 8, each in 2 directions; four kinds of work, 6 each | 60 |
+| Staff | idle 2, walk 8, carry 8, in 2 directions; two kinds of work, 6 each | 48 |
+| Guest look | idle 2; walk 8 in 2 directions; sit 2; eat 4; pleased 2 | 26 |
+
+Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash. About 1,040 frames, some 45 minutes of rendering in all; keep one slice under 300. Objects add about 60.
+
+**What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling, pleased. A guest returning ware carries it. Heroes and staff:
+
+| Operation | Clip |
+|---|---|
+| `chop`, `wash`, `clear` | the same name |
+| `mix`, `assemble`, `heat` | stir, at the counter or the stove |
+| `order`, `board` | write |
+| `warn`, greeting | talk |
+| `pickup`, `deliver`, `return`, `pass`, putting on and taking off the stove, payment | reach; who has no such clip stands in the first carry frame |
+
+Greetings, orders, handoffs and payments end in the core at once. `session.ts` turns their events into a short cue for one person, which the scene shows for about 0.5 s, or until that person walks or starts other work; it is not saved and the core never waits for it. `GUEST_GREETED` is Mira's. `ORDER_TAKEN` and `ORDER_PAID` go to their `characterId`; with null there is no hero to move. `FOOD_SERVED` marked `byStaff` is the waiter's, whatever its `characterId`. `WORKER_DONE` cues the worker, which also tells the waiter's order from an electronic one. Handoffs without an event come from the change in that person's hands. Unit tests check each cue after the task is gone. At work a person faces the station.
+
+`session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
+
+**Playing.** A walk frame comes from the distance covered, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
+
+**Loading.** Heroes and objects load first, today's staff and guest looks next, others when they arrive, two at a time. One small sheet with a standing figure, front and back, of all ten guest types is always in memory and stands in while a look loads, fails, or has no place. At most 12 look sheets are in memory; only one nobody in the room uses is dropped. A guest who leaves before the picture is ready causes no error.
+
+**First visit.** The page loads only what the title and the first shift need. The service worker, which downloads the whole build, is registered on a first visit only when the first morning can be played, not on the title; a returning player has it already. Until then the title shows no offline status. The same note, with its progress, failure and retry, stands on the title and in the pause menu, and «Офлайн готово» still appears only after the check. If the scene itself fails to load, the player sees that error and nothing is registered until a morning works.
+
+## (d) Interface — T49, T50
+
+**Shift screen.** What stands there without a tap:
+
+| Corner | Content |
+|---|---|
+| Top left | One line: time, cash, rating. Tap: the day so far, shift, stop list, all notices. |
+| Top right | «Бістро» and pause; «Відкрити» in the morning |
+| Left | Up to three orders: number, dish picture, table, patience. The first also says its next step. Tap one for its guest, price, substitution, warning, «Першим», «Попередити», «Відмовити», which still asks once more. |
+| Bottom left | Two portraits with a status icon and at most three words; the other hero's most urgent need; «Огляд» |
+| Bottom right | At most three actions that are possible now: break, throw away, queue, repair, set aside |
+
+More orders or actions than three show as «+2», and one tap opens the full list. A critical alert stays visible during hand work.
+
+**Removed from the permanent screen:** station signs, ware signs, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
+
+- A station's name shows while it is selected, hinted or broken, and in the overview. Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass. The pause menu has «Назви станцій завжди».
+- Ware appears as a small picture with a number only when one clean kind is down to 1 or something is dirty.
+- One hint at a time, at most two lines and one button. A hint, a message and a context panel never show together: panel first, then message, then hint.
+
+**Other screens.** Night and «Бістро»: a rail of sections with icon and name on the left, one content column, one main button. Shop, stock, menu and staff are cards: picture, name, price, one line of effect; the rest opens on tap. The evening report starts with three numbers (result, guests, rating) and one piece of advice; tables sit under «Докладніше». Title, pause, settings, comics, save errors and the rotate hint use the same parts.
+
+**Parts.** One small set in `src/ui/` used everywhere: button (main, quiet, danger), icon button, chip, card, panel, tab rail, meter, toast. One filled main button per screen; the rest are quiet. Colours, spacing (4, 8, 12, 16), radii and type sizes are CSS variables. Reading surfaces are paper #F4EAD8 with ink #3E3028; the HUD is slate. Headings and numbers use one bundled OFL font with full Ukrainian letters, at most 60 KB, licence beside it; body text stays the system font. Transitions last at most 200 ms, transform and opacity only.
+
+**Accessibility.** Text at least 14 px, 13 for secondary; «Великий текст» makes it 1.2 times larger. Contrast 4.5:1, 3:1 for icons and borders. Touch areas 44×44. Visible focus, keyboard order and a spoken name for every control and icon. Shape or word beside every colour. A tap alternative to every gesture. Stations, tables and heroes are also reachable as a list of buttons that appears on keyboard focus and to screen readers and does what a tap on the room does. A panel keeps the focus inside and gives it back when closed. Reduced motion and opaque panels stay. Every word is Ukrainian, short and in the words the game already uses.
+
+## (e) Sound — T51, T52
+
+This is the starting position. The first two slices of T51 are the Opus and Sol discussion: one agent tests and rewrites this section, the other checks that revision. Building starts only when the model that did not write the last revision approves it (`loop/PLAN.md`). Neither can hear: judge by loudness, peaks, length and spectrogram pictures, and never write that something sounds good.
+
+- **Effects.** Recorded CC0 sounds where the ear expects a real object (knife, plates, door, coins, steps); synthesis for sizzle, boil, steam, signals and interface taps. Kenney's audio packs are CC0 and need no account; check the licence of each file when downloading. No Freesound: its originals need an account.
+- **Music.** Our own short pieces, written as notes in a script and rendered with synthesised plucked strings, soft keys, bass and brushes: one for the shift, one for evening and night, and one that replaces the shift music once the record player is bought. No imitation of an existing song.
+- **Building.** `sound/make.ts` runs with Node alone and `ffmpeg` encodes; numpy is not installed. Used originals lie in `sound/src/` and `sound/SOURCES.md` gives file, author, address, licence and date. Results are committed to `src/assets/sound/`. Nothing is fetched at run time.
+- **Format.** MP3: Safari, Chrome and the test browsers all decode it. Effects mono 64–96 kbps, music 96–128. Loops carry 0.1 s of repeated sound at each end and play between loop points, so encoder padding is not heard.
+- **Playing.** One Web Audio context in `src/platform/audio.ts`; Phaser's audio stays off. T51 writes one table that maps every sound to a command result, a tick event or a change between two states: the core has no event for a dish getting ready or burning, a breakdown or low patience. A restored save sets the starting point silently. Nothing here changes the state. At most 8 sources at once, music and ambience included; signals (ready, burning, guest losing patience) push out steps and ware. Two or three versions of frequent sounds with small pitch changes.
+- **Mix.** Effects peak between −9 and −3 dBFS, music near −20 LUFS, ambience near −28. The loudest eight sources mixed together by the script stay under −1 dBTP. Loop seams are checked in the decoded file. Music drops 6 dB under a critical signal.
+- **Control.** «Звук» in pause and on the title: one mute switch and sliders «Ефекти», «Музика», «Атмосфера», kept with the graphics preferences. Defaults 80, 45 and 50%. Sound starts with the first tap on «Грати» or «Продовжити».
+- **Silence.** Pause, a hidden page and a lock stop everything, and no old sound plays on return. A refused context, a file that fails to decode or one that finishes decoding after a pause leaves the game playable and quiet. Every sound has a visible twin.
+- **Listening page.** `?sounds=1` in the harness lists every sound with a play button, so the owner can name the ones to change.
+
+**Sounds needed:** door, steps, chop, stir, sizzle, boil, dish ready, burning, plate, cup, wash, clear, order taken, payment, guest pleased, guest leaving, breakdown, tap, buy, new skill, day opened, day closed; quiet room, street or rain outside.
+
+## Budgets
+
+| What | Limit |
+|---|---|
+| Download before the title and first shift can start | 5 MB |
+| Offline cache of one version | 15 MB: art 9, sound 3, the rest code and fonts. The kept previous version is reported separately. |
+| Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, with the room's source and repaint surface, two loads in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. |
+| Decoded sound | 32 MB: effects 8, ambience 4, one piece of music 20, which is at most 50 s in stereo or 100 s in mono |
+| Draws | 60 FPS and frame limits of TR §6.1, with 2 heroes and 20 people |
+
+**Projection.** The last T45 slice scales its trial clips up to complete sheets (60, 48 and 26 frames), adds the object sheets, icons, portraits and comics, and for memory the larger room's source picture and repaint surface and two loads in flight. A broken limit is met by these cuts, in order, and the projection is run again; the cast is not expanded before every limit holds.
+
+- **5 MB start.** Loaded later, when first needed: staff, looks not due on Day 1, the larger room and terrace, night pictures, comics after the first, music. Then WebP quality from 85 to 75 for the sheets that remain.
+- **9 MB art.** WebP quality 75 for people and comics; walk and carry from 8 to 6 frames; guest sheets at 2.5×; comics at 2×.
+- **96 MB textures.** The order in the table.
+
+Phone results stay pending until the owner tests; never claim them.
+
+## Release acceptance
+
+Browser checks at 667×320, 844×390, 926×428 and 915×412 unless said otherwise. Pictures come from the same seeded scenes each time: kitchen, starting hall, larger hall with terrace, all with three orders.
+
+1. **Size.** With three orders open, a hero from sole to crown and the head from chin to crown, both without the hat and from points the renderer stores in the sheet, measure at least 56 and 18 CSS px at 844×390 and 40 and 13 at 667×320. In the larger hall with the terrace 48 and 16, and 34 and 11. Safe insets are included; large text uses the compact HUD.
+2. **Coverage.** A test lists every frame ID the scene and content can ask for and finds each in a sheet, uncut and with its foot point; no drawing code for placeholders remains. Contact sheets at game size, in colour and grey, exist for every sheet.
+3. **Variety.** A run over 30 days shows all 24 ordinary looks; neighbours in number of one type differ; a reload keeps every look, also after guests left without a review.
+4. **Motion.** Every phase of a hero, worker and guest has its clip; a pause and reduced motion hold a frame; feet stay within one logical pixel of the core's position, and carried food in the mirrored hand. The stress scene plays real clips with 2 heroes, 4 staff and more than 12 looks; failed loads and 20 scene changes leave no error and no growth.
+5. **Calm screen.** With three orders and no hint the HUD covers at most 18% of 844×390 and 26% of 667×320, and no station, table or guest of the active zone.
+6. **Access.** Automatic checks for contrast, real hit areas of 44 px, clipping, focus return, names and Ukrainian-only text on every screen, at both text sizes. One test plays a whole day by keyboard and one by taps alone, without harness commands.
+7. **Sound.** Unit tests for the choice, limit and priority of sounds; browser tests for a refused unlock, pause, hidden page, resume and mute after a reload; a script that checks length, peak, loudness and licence notes of every file.
+8. **Budgets.** A script prints the sizes above and fails over a limit.
+9. `npm run check` and the whole browser suite pass, and each agent has compared the contact sheets and seeded pictures with the style target and named in its commit message what it looked at and which defects it found. Whether it is beautiful is for the owner to say.
