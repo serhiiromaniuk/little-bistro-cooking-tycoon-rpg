@@ -97,14 +97,14 @@ def paint(obj, made):
     return obj
 
 
-RED = lambda: photo('red', 'dark_wood', '#F2D6CC', 1.7, 0.75, 0.55)
-GREEN = lambda: photo('green', 'kitchen_wood', '#97AE66', 2.6, 0.9, 0.8, 0.6, True)
-GREEN_DARK = lambda: photo('green-dark', 'kitchen_wood', '#7C9152', 1.7, 0.9, 0.85, 0.6, True)
+RED = lambda: photo('red', 'dark_wood', '#FFD0BC', 2.35, 0.75, 0.55, 0.14)
+GREEN = lambda: photo('green', 'kitchen_wood', '#A6B875', 3.0, 0.9, 0.8, 0.35, True)
+GREEN_DARK = lambda: photo('green-dark', 'kitchen_wood', '#8C9F60', 2.1, 0.9, 0.85, 0.35, True)
 BEAM = lambda: photo('beam', 'wood_table_001', '#FFE0C0', 2.2, 0.7, 0.7)
-PLASTER = lambda: photo('plaster', 'painted_plaster_wall', '#FFEA9E', 1.6, 0.35, 1.0, 0.3)
+PLASTER = lambda: photo('plaster', 'painted_plaster_wall', '#FFF0A6', 1.6, 0.35, 1.0, 0.12, True)
 STEEL = lambda: surface('steel', '#6E7880', '#AEB8BD', 2, 0.25, (1, 1, 9), metallic=0.85)
 IRON = lambda: surface('iron', '#23282B', '#454E52', 9, 0.4, bump=0.2, metallic=0.6)
-STONES = [lambda c=c, i=i: surface(f'stone{i}', c[0], c[1], 14, 0.75, bump=1.0) for i, c in enumerate(
+STONES = [lambda c=c, i=i: surface(f'stone{i}', c[0], c[1], 14, 0.75, bump=0.55) for i, c in enumerate(
     (('#6E5B48', '#B29C80'), ('#8A745C', '#CDB797'), ('#5C4E41', '#96816A'), ('#94795C', '#D5C09E')))]
 
 
@@ -139,7 +139,7 @@ def stones(low, high, size=0.2):
                 mid, z = a + width / 2, z0 + step * (row + 0.5)
                 at = (mid, fixed + 0.035, z) if axis == 0 else (fixed - 0.035, mid, z)
                 dims = (width - 0.022, 0.1, step - 0.022) if axis == 0 else (0.1, width - 0.022, step - 0.022)
-                roughen(slab(at, dims, random.choice(STONES)(), 0.035))
+                roughen(slab(at, dims, random.choice(STONES)(), 0.023))
                 a += width
 
 
@@ -152,10 +152,10 @@ def top(x0, x1, y0, y1, z):
     for i in range(planks):
         if along_x:
             w = (y1 - y0 - 0.08) / planks
-            slab(((x0 + x1) / 2, y0 + 0.04 + w * (i + 0.5), z + 0.008), (x1 - x0 - 0.08, w - 0.008, 0.02), RED(), 0.006)
+            slab(((x0 + x1) / 2, y0 + 0.04 + w * (i + 0.5), z + 0.008), (x1 - x0 - 0.08, w - 0.003, 0.02), RED(), 0.003)
         else:
             w = (x1 - x0 - 0.08) / planks
-            slab((x0 + 0.04 + w * (i + 0.5), (y0 + y1) / 2, z + 0.008), (w - 0.008, y1 - y0 - 0.08, 0.02), RED(), 0.006)
+            slab((x0 + 0.04 + w * (i + 0.5), (y0 + y1) / 2, z + 0.008), (w - 0.003, y1 - y0 - 0.08, 0.02), RED(), 0.003)
 
 
 def door(face, mid, z, width, height, brace=True):
@@ -192,6 +192,7 @@ def turned_leg(x, y, height):
 
 def jar(x, y, z, color, r=0.075, h=0.19):
     cylinder((x, y, z + h / 2), r, h, color, bevel=0.035, roughness=0.12)
+    ring((x, y, z + h - 0.035), r * 0.94, 0.008, '#E9D8B3', roughness=0.8, metallic=0)
     cylinder((x, y, z + h + 0.02), r * 0.7, 0.045, '#B78A4A', roughness=0.35, metallic=0.5)
 
 
@@ -243,7 +244,7 @@ def sconce(x, y, z):
 
 
 def room():
-    slab((3, 3, -0.13), (6.04, 6.04, 0.26), photo('floor', 'marble_01', '#E6F2EC', 1.9, 0.3, 0.22, 0.2), 0.015)
+    slab((3, 3, -0.13), (6.04, 6.04, 0.26), photo('floor', 'marble_01', '#F2F6E8', 2.55, 0.3, 0.22, 0.10, True), 0.015)
     # Left wall: plaster with a timber rail. Right wall: plaster, then brick.
     slab((-0.13, 3.0, 1.4), (0.26, 6.0, 3.1), PLASTER(), 0.015)
     slab((2.0, 6.13, 1.4), (4.0, 0.26, 3.1), PLASTER(), 0.015)
@@ -461,8 +462,8 @@ def matte():
         for wire in list(rough.links):
             made.node_tree.links.remove(wire)
         metal = shader.inputs['Metallic'].default_value > 0.3
-        rough.default_value = 0.55 if metal else 0.88
-        shader.inputs['Specular IOR Level'].default_value = 0.5 if metal else 0.15
+        rough.default_value = 0.38 if made.name == 'steel' else (0.48 if metal else 0.84)
+        shader.inputs['Specular IOR Level'].default_value = 0.5 if metal else 0.23
 
 
 def pastel():
@@ -483,7 +484,13 @@ def pastel():
         haze.inputs['Factor'].default_value = 0.05
         link(soft.outputs['Color'], haze.inputs[6])
         haze.inputs[7].default_value = linear('#D8CDB8')
-        link(haze.outputs[2], base)
+        ao, contact = nodes.new('ShaderNodeAmbientOcclusion'), nodes.new('ShaderNodeMix')
+        ao.inputs['Distance'].default_value = 0.18
+        contact.data_type, contact.blend_type = 'RGBA', 'MULTIPLY'
+        contact.inputs['Factor'].default_value = 0.3
+        link(haze.outputs[2], contact.inputs[6])
+        link(ao.outputs['Color'], contact.inputs[7])
+        link(contact.outputs[2], base)
 
 
 def shoot(percent):
@@ -497,16 +504,16 @@ def shoot(percent):
     eye.location = Vector((3, 3, 1.45)) + back * 20
     scene.camera = eye
     sun = bpy.data.lights.new('sun', 'SUN')
-    sun.energy, sun.color, sun.angle = 2.2, (1, 0.9, 0.74), math.radians(40)
+    sun.energy, sun.color, sun.angle = 2.6, (1, 0.95, 0.86), math.radians(24)
     lamp = bpy.data.objects.new('sun', sun)
     scene.collection.objects.link(lamp)
-    lamp.rotation_euler = (math.radians(42), math.radians(12), math.radians(12))
+    lamp.rotation_euler = (math.radians(38), math.radians(7), math.radians(-10))
     world = bpy.data.worlds.new('fill')
     scene.world = world
     world.use_nodes = True
     fill = world.node_tree.nodes['Background']
-    fill.inputs['Color'].default_value = (0.72, 0.68, 0.7, 1)
-    fill.inputs['Strength'].default_value = 0.7
+    fill.inputs['Color'].default_value = (0.72, 0.77, 0.84, 1)
+    fill.inputs['Strength'].default_value = 0.6
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'None'
     scene.view_settings.exposure = 0.55
