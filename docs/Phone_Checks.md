@@ -159,3 +159,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T42 portrait signal and shift line: check on a real phone; automated 667×320 browser test only.
 - T43: at night, check that «Нове» on a tab reads clearly and that the map under «Герої» is easy to reach by scrolling.
+- T43 stock basket control: real-phone check pending; only an 844×390 browser screenshot was inspected.

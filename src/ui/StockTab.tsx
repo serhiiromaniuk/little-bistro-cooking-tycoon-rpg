@@ -3,7 +3,7 @@ import { variants } from '../content/variants';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { suppliers, type Supplier } from '../content/suppliers';
 import { knownDishes } from '../core/items';
-import { BULK_COUNT, goodOn, holdsSupplies, MAX_LINE_COUNT, stockOn } from '../core/stock';
+import { BULK_COUNT, goodOn, holdsSupplies, MAX_LINE_COUNT, missingForRecipes, stockOn } from '../core/stock';
 import { listPrice, quoteFor, supplierExpiry, supplierPrice, type Quote } from '../core/suppliers';
 import type { Session } from '../app/session';
 import { money, type NightData } from './NightScreen';
@@ -44,6 +44,7 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
   const bulk = data.skills.includes('D07');
   const dishOf = useDishOf();
   const known = knownDishes({ ...data, phase: 'night' });
+  const missing = missingForRecipes(data, known.filter(dish => data.menu.includes(dish.id)).map(dish => dish.ingredients), data.basket);
   // With the laboratory open, what a trial swaps in can be bought before any book cooks with it.
   const trials = data.skills.includes('J01') ? variants.filter(({ base }) => known.some(({ id }) => id === base)) : [];
   const supplier = suppliers.find(({ id }) => id === data.supplierId)!;
@@ -83,6 +84,8 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
         <strong>{suppliers.find(({ id }) => id === supplierId)!.name}</strong> · прибуде зранку Дня {day}: {batches.map(({ ingredientId, count }) => `${nameOf(ingredientId)} — ${count} шт.`).join(', ')}
       </li>)}</ul>
     </section>}
+    <p>На чотири порції кожної страви в меню, з урахуванням завтрашніх запасів і кошика.</p>
+    <button type="button" disabled={data.pending || missing.length === 0} onClick={() => { for (const line of missing) session.changeBasket(line.ingredientId, line.count); }}>Додати потрібні продукти до кошика</button>
     <Suppliers quotes={quotes} chosen={supplier} filled={data.basket.length > 0} pending={data.pending} choose={session.chooseSupplier} />
     {listed.map(i => {
       const count = data.basket.find(line => line.ingredientId === i.id)?.count ?? 0;
