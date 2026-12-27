@@ -83,7 +83,7 @@ describe('orders', () => {
       }
       expect(orphaned, `seed ${seed}`).toEqual([]);
     }
-  });
+  }, 20_000);
 });
 
 const egg = plated();

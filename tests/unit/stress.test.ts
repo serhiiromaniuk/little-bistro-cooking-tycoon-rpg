@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { dishes, findDish } from '../../src/content/dishes';
+import { isShared } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
 import { findOperation } from '../../src/content/operations';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
+import { standApart } from '../../src/core/movement';
 import { createPauseController } from '../../src/core/pause';
 import { levelCost } from '../../src/core/growth';
 import { heatOf } from '../../src/core/heat';
@@ -133,11 +135,13 @@ function invariants(state: GameState, seed: number, tick: number) {
     // A walk and task to the same station are the same owner.
     const held = new Set([hero.walk?.targetId, task?.targetId]);
     for (const station of held) {
-      if (!station || Object.hasOwn(startLayout.guestCells.seats, station)) continue;
+      // Tables, the pass and the rack are held cell by cell.
+      if (!station || Object.hasOwn(startLayout.guestCells.seats, station) || isShared(station)) continue;
       if (owners.has(station)) throw Error(`duplicate owner ${station}: seed ${seed}, tick ${tick}`);
       owners.add(station);
     }
   }
+  if (['morning', 'service', 'closing'].includes(state.phase) && !standApart(state)) throw Error(`two in one cell: seed ${seed}, tick ${tick}`);
   if (manual > 1) throw Error(`multiple manual tasks: seed ${seed}, tick ${tick}`);
   const owing = state.guests.filter(({ phase }) => ['waiting-food', 'eating', 'to-desk', 'paying'].includes(phase)).map(({ id }) => id);
   if (owing.sort().join() !== state.orders.map(({ guestId }) => guestId).sort().join()) throw Error(`orders: seed ${seed}, tick ${tick}`);

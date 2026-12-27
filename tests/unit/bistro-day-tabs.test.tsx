@@ -54,7 +54,7 @@ const late = () => today(state => {
   state.day = 9;
   state.skills = ['D01', 'D06', 'D08', 'D09', 'D11', 'D12', 'F07', 'F09', 'F10', 'J01', 'J02'];
   state.items = ['second-burner'];
-  state.staff = [{ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook', 'wash'], carrying: null, task: null } as unknown as GameState['staff'][number]];
+  state.staff = [{ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook', 'wash'], cell: { x: 3, y: 4 }, carrying: null, task: null } as unknown as GameState['staff'][number]];
   state.works = { projectId: 'larger-hall', daysLeft: 2 };
 });
 /** What every button is called, in the order they stand. */

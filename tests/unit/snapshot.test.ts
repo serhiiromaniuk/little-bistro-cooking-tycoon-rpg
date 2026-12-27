@@ -9,6 +9,7 @@ import type { TaskEvent } from '../../src/core/tasks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { addSupplies, expiryOf } from '../../src/core/stock';
 import { createSnapshot, readSnapshot, SCHEMA_VERSION, type SaveEnvelope } from '../../src/platform/snapshot';
+import { roomOf } from '../../src/core/room';
 import { closeBooks } from '../../src/core/ledger';
 import { startLayout } from '../../src/content/layout';
 import { buyStock } from '../../src/core/suppliers';
@@ -249,10 +250,24 @@ describe('saved walks', () => {
     ['a step into a station', (walk) => { walk.path.push({ x: 3, y: 0 }); }],
     ['an unknown target', (walk) => { walk.targetId = 'piano'; }],
     ['another target than the path leads to', (walk) => { walk.targetId = 'sink'; }],
-    ['a cancelled walk with more than the begun step', (walk) => { walk.targetId = null; }],
-    ['a cancelled walk with no begun step', (walk) => { Object.assign(walk, { targetId: null, stepTicks: 0, path: walk.path.slice(0, 1) }); }],
+    ['a cancelled walk that waits', (walk) => { Object.assign(walk, { targetId: null, since: 0 }); }],
+    ['a wait from the future', (walk) => { walk.since = 2; }],
+    ['a step begun by somebody who stands and waits', (walk) => { Object.assign(walk, { path: [], since: 0 }); }],
+    ['a walk to nowhere', (walk) => { Object.assign(walk, { path: [], stepTicks: 0 }); }],
   ])('rejects %s', (_, damage) => {
     expectCorrupt((first) => damage(first.walk));
+  });
+
+  it('rejects two people with one place to stand', () => {
+    // Mira's walk now ends on the cell where a guest sits.
+    const data = walking();
+    data.state.phase = 'service';
+    data.state.guests[0].path = [];
+    const walk = data.state.characters[1].walk;
+    const seat = data.state.guests[0].cell;
+    expect(readSnapshot(structuredClone(data)).ok).toBe(true);
+    Object.assign(walk, { targetId: null, path: roomOf({ built: [] }).paths.findPath(walk.path[0], seat, 'dining') });
+    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
   });
 
   it('rejects two owners of one target', () => {
@@ -522,8 +537,9 @@ describe('saved food and cash', () => {
     state.tick++;
     advanceGuests(state);
     expect(state.guests[0]).toMatchObject({ phase: 'to-desk', tableId: null });
+    // One who has finished may still be seated, waiting for a place to pay.
     data.state.tick++;
-    expect(readSnapshot(data)).toEqual({ ok: false, reason: 'corrupt' });
+    expect(readSnapshot(data).ok).toBe(true);
   });
 
   it.each<[string, (state: any) => void]>([
@@ -535,7 +551,6 @@ describe('saved food and cash', () => {
     ['food with an owner', (state) => { state.pass[0].orderId = 'g1-1'; }],
     ['negative cash', (state) => { state.cashMinor = -1; }],
     ['fractional cash', (state) => { state.cashMinor = 1.5; }],
-    ['a meal that should be over', (state) => { state.tick = 210; }],
     ['a meal from the future', (state) => { state.guests[0].sinceTick = 51; }],
     ['a timed guest who is not timed', (state) => { state.guests[0].phase = 'waiting-food'; }],
     ['a payer at a table', (state) => { state.guests[1].tableId = 'table-2'; }],

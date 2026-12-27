@@ -583,7 +583,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Tells subscribers if anything they show has changed. */
   const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); publishClock(); };
-  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? 'walking' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
+  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? walk.since === undefined ? 'walking' : 'waiting' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
   const manualProgress = () => {

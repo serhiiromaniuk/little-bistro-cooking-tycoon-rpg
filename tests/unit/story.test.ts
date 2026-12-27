@@ -359,7 +359,7 @@ describe('the later milestones', () => {
     ['critic-blame', state => { state.phase = 'evening'; state.reviews = [{ guestId: 'critic', type: 'critic', score: 84, scores: { quality: 84 } }]; }],
     ['larger-hall', state => { state.built = ['larger-hall']; }],
     ['terrace-open', state => { state.built = ['terrace']; }],
-    ['first-late-shift', state => { state.phase = 'service'; state.shiftHours = 13; state.skills = ['F10', 'D12']; state.staff = [{ id: 'cook-1', works: true }, { id: 'waiter-1', works: true }] as GameState['staff']; }],
+    ['first-late-shift', state => { state.phase = 'service'; state.shiftHours = 13; state.skills = ['F10', 'D12']; state.staff = [{ id: 'cook-1', works: true, cell: { x: 3, y: 4 } }, { id: 'waiter-1', works: true, cell: { x: 7, y: 6 } }] as GameState['staff']; }],
     ['first-named-sale', state => {
       state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Мрія' }];
       state.book.orders = [{ id: 'order', type: 'grandma', day: 8, dishId: 'toast-cheese-mozzarella', priceMinor: 100, budgetMinor: 1000, orderedTick: 0, servedTick: 1 }];

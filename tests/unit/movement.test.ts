@@ -113,25 +113,12 @@ describe('tick-based walks', () => {
 });
 
 describe('target reservations (Q06)', () => {
-  // The pass is the one place both heroes go to, so it is where a claim can be refused.
-  it('rejects a second claimant until the owner arrives', () => {
-    const { state, hero, walk, run } = game();
-    walk('hero-1', 'pass');
-    expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
-    run(TICKS_PER_CELL * 2 - 1);
-    expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
-
-    run(1);
-    expect(walk('hero-2', 'pass').accepted).toBe(true);
-    expect(hero('hero-2').walk!.targetId).toBe('pass');
-  });
-
-  it('reserves the two sides of the dirty rack apart', () => {
+  it.each([['pass', at(4, 3), at(6, 3)], ['rack', at(4, 4), at(6, 4)]] as const)('lets both heroes use the %s at once, each from their side', (target, left, right) => {
     const { walk, run, hero } = game();
-    expect(walk('hero-1', 'rack').accepted).toBe(true);
-    expect(walk('hero-2', 'rack').accepted).toBe(true);
+    expect(walk('hero-1', target).accepted).toBe(true);
+    expect(walk('hero-2', target).accepted).toBe(true);
     run(TICKS_PER_CELL * 12);
-    expect([hero('hero-1').cell, hero('hero-2').cell]).toEqual([at(4, 4), at(6, 4)]);
+    expect([hero('hero-1').cell, hero('hero-2').cell]).toEqual([left, right]);
   });
 
   it('rejects a duplicate tap, in the same tick and later', () => {
@@ -180,10 +167,12 @@ describe('target reservations (Q06)', () => {
 
   it('keeps the old walk and reservation when the redirect is rejected', () => {
     const { state, walk, run } = game();
+    state.staff.push({ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook'], cell: at(1, 4), walk: null, carrying: null,
+      task: { operationId: 'assemble', targetId: 'counter', stage: 'working', progress: 0, dishId: 'tea' } });
     walk('hero-1', 'stove');
     walk('hero-2', 'pass');
     run(1);
-    expectRejected(state, () => walk('hero-1', 'pass'), 'target-reserved');
+    expectRejected(state, () => walk('hero-1', 'counter'), 'target-reserved');
     expectRejected(state, () => walk('hero-2', 'stove'), 'other-hero');
   });
 

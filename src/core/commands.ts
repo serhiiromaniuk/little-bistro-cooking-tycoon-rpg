@@ -20,6 +20,7 @@ import type { SupplierId } from '../content/suppliers.ts';
 import type { HeatEvent } from './heat.ts';
 import { ASIDE_ID, asideRejection, discardFood, ENTRANCE_ID, refuseOrder, useAside, type AsideRejection, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
+import { withRoutes } from './crowd.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
 import { startProject, type ProjectEvent, type ProjectRejection } from './works.ts';
@@ -154,7 +155,7 @@ const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'C
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
   const tasks = state.characters.map(({ task }) => task);
-  const result = apply(state, pause, command);
+  const result = withRoutes(state, () => apply(state, pause, command));
   if (DROPS.has(command.type)) state.characters.forEach(({ id, task }, i) => {
     const before = tasks[i];
     if (before && before !== task && before.progress > 0) result.events.push({ type: 'STEP_DROPPED', characterId: id, operationId: before.operationId });
@@ -270,7 +271,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const events = discardFood(state, character);
       if (typeof events === 'string') return rejected(events);
       // There is nothing left to plate.
-      return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(character) : [])]);
+      return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(state, character) : [])]);
     }
     case 'ALLOCATE_SKILL': {
       if (isPaused(pause)) return rejected('paused');
@@ -367,11 +368,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return { accepted: false, reason: 'paused', changed: false, events: [] };
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
-      const targetId = cancelWalk(character);
+      const targetId = cancelWalk(state, character);
       if (targetId === null) return { accepted: false, reason: 'not-walking', changed: false, events: [] };
       const events: DomainEvent[] = [{ type: 'WALK_CANCELLED', characterId: character.id, targetId }];
       // A task still on its way cannot go on without the walk.
-      if (character.task?.stage === 'walking') events.push(...cancelTask(character));
+      if (character.task?.stage === 'walking') events.push(...cancelTask(state, character));
       return accepted(events);
     }
     case 'ASSIGN_TASK':
@@ -394,7 +395,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
         : command.type === 'CANCEL_QUEUED' ? cancelQueued(character)
         : command.type === 'GESTURE_PROGRESS' ? stroke(character, state)
           : command.type === 'SET_PASSIVE' ? setPassive(character)
-            : cancelTask(character);
+            : cancelTask(state, character);
       if (typeof events === 'string') return rejected(events);
       // Sent to write the board where they already stand, a hero has arrived at the door all the same.
       const atDoor = command.type === 'ASSIGN_TASK' && character.task?.targetId === ENTRANCE_ID && !character.walk;

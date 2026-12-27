@@ -127,7 +127,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 - **A standing cell belongs to one person.** It is reserved when they set out. If it is taken they use the next listed cell, or wait where they are and try again.
 - **Nobody waits for somebody who walks.** Two people may cross; the scene moves them a quarter of a cell apart so that they pass side by side. This is deliberately not collision physics: it cannot deadlock.
 - Routes go round people who stand, when there is a way. When a place becomes free or taken, routes are checked again.
-- Somebody who has finished steps aside when another needs their place; the longest waiting goes first.
+- Somebody who has finished, or only waits for another place, steps aside when their place is needed; the longest waiting goes first.
 - **Chairs are furniture.** The seat cell becomes the cell where the chair is drawn: table 1 (8,1), table 2 (8,4), table 3 (7,7), table 5 (7,9); the others already match. The side of the chair is written down so the seated art does not change. Nobody else may walk there; the guest takes one last step onto the chair.
 - Mira serves table 2 from (7,5) or (8,6). Mira's start cell moves from (8,4) to (7,4). Cell (9,5) stays free as the way out from the till.
 - **Till** (10,6): Mira behind it at (10,5). Payers at (9,6), (9,7), (8,7); only the first pays. A guest reserves a place before leaving the chair, and with a dish to return also the rack; until both are free they stay seated and show the coin there.

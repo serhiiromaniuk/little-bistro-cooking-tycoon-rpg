@@ -4,7 +4,8 @@ import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { inArea, startLayout, type Cell } from '../content/layout.ts';
-import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
+import { cancelWalk, routeRound, spotOf, standingCells, TICKS_PER_CELL } from './movement.ts';
+import { cellKey } from './paths.ts';
 import { roomOf } from './room.ts';
 import { closedTables, openProjects } from './works.ts';
 import { findProject } from '../content/projects.ts';
@@ -163,11 +164,28 @@ function scripted(arrival: Arrival): Arrival {
 /** Where guests who return their dishes hand them in: the hall side of the dirty rack. */
 export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(startLayout, 'dining', cell))!;
 
-/** A begun step is finished first, so a guest never jumps. */
+/** Round whoever stands on the way, and past the rack with a dish to return. Both ends are included. */
+export function guestWay(state: GameState, guest: Guest, from: Cell, to: Cell, standing = standingCells(state)): Cell[] {
+  const leg = (start: Cell, end: Cell) => routeRound(state, start, end, 'dining', standing)!;
+  return guest.phase === 'to-desk' && guest.ware ? [...leg(from, HATCH_CELL), ...leg(HATCH_CELL, to).slice(1)] : leg(from, to);
+}
+/** The end of the route is the guest's from now on. A begun step is finished first, so a guest never jumps. */
 function route(state: GameState, guest: Guest, destination: Cell): void {
   const begun = guest.stepTicks > 0;
-  const found = roomOf(state).paths.findPath(begun ? guest.path[0]! : guest.cell, destination, 'dining')!;
+  const found = guestWay(state, guest, begun ? guest.path[0]! : guest.cell, destination);
   guest.path = begun ? found : found.slice(1);
+}
+/** The first free place at the desk, or none while those who finished eating earlier need them all. */
+function deskPlace(state: GameState, guest: Guest): Cell | undefined {
+  const { desk, deskNext } = roomOf(state).layout.guestCells;
+  // Only payers ever have a place there.
+  const payers = state.guests.filter(({ phase }) => phase === 'to-desk' || phase === 'paying');
+  if (payers.length > deskNext.length) return undefined;
+  const taken = payers.map(payer => cellKey(spotOf(payer)));
+  const free = [desk, ...deskNext].filter(cell => !taken.includes(cellKey(cell)));
+  const doneAt = ({ sinceTick, type }: Guest) => sinceTick + mealTicks(type);
+  const ahead = state.guests.filter(other => other.phase === 'eating' && doneAt(other) < doneAt(guest)).length;
+  return free.length > ahead ? free[0] : undefined;
 }
 function walk(guest: Guest): boolean {
   if (guest.path.length && ++guest.stepTicks === TICKS_PER_CELL) {
@@ -216,15 +234,14 @@ export function warnGuest(state: GameState, guestId: string): GuestEvent[] {
 export function callOffWarning(state: GameState, guestId: string): void {
   for (const hero of state.characters) {
     if (hero.task?.guestId !== guestId) continue;
-    if (hero.task.stage === 'walking') cancelWalk(hero);
+    if (hero.task.stage === 'walking') cancelWalk(state, hero);
     hero.task = null;
   }
 }
 
 export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   const events: (GuestEvent | GrowthEvent)[] = [];
-  const { paths, layout } = roomOf(state);
-  const { door, queue, seats, desk } = layout.guestCells;
+  const { door, queue, seats } = roomOf(state).layout.guestCells;
   const closed = closedTables(state);
   while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
     const arrival = state.arrivals.shift()!;
@@ -275,6 +292,9 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
     } else if (guest.phase === 'eating') {
       // Eating costs no patience, and frees the table only when it is over.
       if (state.tick - guest.sinceTick < mealTicks(guest.type)) continue;
+      // With nowhere to stand and pay, they stay on their chair.
+      const place = deskPlace(state, guest);
+      if (!place) continue;
       if (guest.ware && !guest.returnsDishes) {
         events.push(...observe(state, `${guest.type}:leaves`));
         state.tableWares[guest.tableId!] = guest.ware;
@@ -283,8 +303,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       guest.phase = 'to-desk';
       guest.sinceTick = 0;
       guest.tableId = null;
-      route(state, guest, guest.ware ? HATCH_CELL : desk);
-      if (guest.ware) guest.path.push(...paths.findPath(HATCH_CELL, desk, 'dining')!.slice(1));
+      route(state, guest, place);
     } else if (guest.phase === 'to-desk') {
       const arrived = walk(guest);
       if (guest.ware && guest.cell.x === HATCH_CELL.x && guest.cell.y === HATCH_CELL.y) {

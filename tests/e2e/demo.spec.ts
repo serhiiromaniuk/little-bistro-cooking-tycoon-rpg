@@ -133,10 +133,10 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   expect(sprite.y).toBeCloseTo(105 + (foot.x + foot.y) * 16, 5);
   const arrival = watchArrival(page, 1);
   await button(page, 'Продовжити').tap();
-  // The restored walk still holds the shared pass against the hero on its other side.
+  // The restored walk holds a cell before the pass, and the hero on its other side has cells of his own.
   await button(page, /^Лев,/).tap();
   await tapTarget(page, 'pass');
-  await expect(page.getByText('Станція зайнята')).toBeVisible();
+  await page.waitForFunction(() => { const { cell, walk } = window.__bistro!.heroes!()[0]!; return !walk && cell.x === 4; });
   const { lastWalking, arrived, cell } = await arrival;
   expect(lastWalking).toBeLessThan(away + ticksLeft(walk));
   expect(arrived).toBeGreaterThanOrEqual(away + ticksLeft(walk));

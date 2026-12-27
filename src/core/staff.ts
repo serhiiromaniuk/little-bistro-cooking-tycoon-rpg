@@ -10,15 +10,14 @@ import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { post, writeOff } from './ledger.ts';
-import { ownerOf } from './movement.ts';
-import { roomOf } from './room.ts';
+import { ownerOf, setOut } from './movement.ts';
 import { freeUnits, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
 import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf } from './tasks.ts';
 import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
-import { PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
+import { inZone, PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
 
@@ -145,19 +144,25 @@ const openJob: Record<'clear' | 'wash', (state: GameState) => string | undefined
 
 /** A task that is on its way, or already there when he stands where it is done. False when there is no way. */
 function setOff(state: GameState, worker: WorkerState, move: Move): boolean {
-  const path = roomOf(state).paths.pathToEntry(worker.cell, move.targetId, findWorker(worker.id)!.zone)?.slice(1);
-  if (!path) return false;
-  worker.walk = path.length ? { targetId: move.targetId, path, stepTicks: 0 } : null;
-  worker.task = { ...move, stage: path.length ? 'walking' : 'working', progress: 0 };
+  if (!setOut(state, worker, move.targetId)) return false;
+  worker.task = { ...move, stage: worker.walk ? 'walking' : 'working', progress: 0 };
   return true;
 }
+
+/** How many others are on their way to the pass with food for it, or from the hall for what lies there. */
+const comingToPass = (state: GameState, worker: WorkerState, withFood: boolean): number =>
+  [...state.characters, ...state.staff].filter(other => other !== worker && other.walk?.targetId === PASS_ID
+    && !!other.carrying === withFood && (withFood || inZone('dining', other.cell))).length;
+
+/** Whether one more dish will find a place on the pass. */
+const passHasRoom = (state: GameState, worker: WorkerState) => state.pass.length + comingToPass(state, worker, true) < PASS_PLACES;
 
 type Move = Pick<WorkerTask, 'operationId' | 'targetId' | 'dishId'>;
 
 /** Where a step of a recipe is done now, if it can be: a station nobody else holds. Null is the pass. */
 function placeFor(state: GameState, worker: WorkerState, step: Step | null, dishId: string): Move | null {
   const free = (targetId: string) => { const owner = ownerOf(state, targetId); return !owner || owner === worker; };
-  if (step === null) return state.pass.length < PASS_PLACES && free(PASS_ID) ? { operationId: 'pass', targetId: PASS_ID } : null;
+  if (step === null) return passHasRoom(state, worker) ? { operationId: 'pass', targetId: PASS_ID } : null;
   if (step === 'heat') {
     const slot = workingStoves(state).find(slot => !state.stations[slot] && free(slot));
     return slot ? { operationId: 'heat', targetId: slot } : null;
@@ -293,9 +298,9 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
       const food = worker.carrying;
       const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
       const tableId = order && state.guests.find(g => g.id === order.guestId)!.tableId!;
-      const owner = ownerOf(state, PASS_ID);
-      const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : state.pass.length < PASS_PLACES && (!owner || owner === worker) ? { operationId: 'return', targetId: PASS_ID } : null)
-        : state.pass.some(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food'))) && (!owner || owner === worker) ? { operationId: 'pickup', targetId: PASS_ID } : null;
+      const awaited = state.pass.filter(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
+      const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : passHasRoom(state, worker) ? { operationId: 'return', targetId: PASS_ID } : null)
+        : awaited.length > comingToPass(state, worker, false) ? { operationId: 'pickup', targetId: PASS_ID } : null;
       if (move && setOff(state, worker, move)) return !worker.walk ? waiterArrives(state, worker) : [];
     } else if (job === 'order') {
       const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));

@@ -151,10 +151,10 @@ export function assignPrep(state: GameState, character: CharacterState, dishId: 
 }
 
 /** Drops the task and its progress, which releases the station. A begun step is still finished. */
-export function cancelTask(character: CharacterState): TaskEvent[] {
+export function cancelTask(state: GameState, character: CharacterState): TaskEvent[] {
   const { task } = character;
   if (!task) return [];
-  if (task.stage === 'walking') cancelWalk(character);
+  if (task.stage === 'walking') cancelWalk(state, character);
   character.task = null;
   delete character.queued;
   return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId }];

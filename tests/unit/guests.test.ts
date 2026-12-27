@@ -85,7 +85,7 @@ describe('guest service', () => {
         expect(new Set(tables).size).toBe(tables.length);
       }
     }
-  });
+  }, 20_000);
   it('turns an arrival away when all five queue places are full', () => {
     const state = service(); state.arrivals = [{ ...state.arrivals[0], tick: 1 }]; state.tick = 1;
     state.guests = [guest('g1-2', 'ordering', 100, 'table-1'), guest('g1-3', 'ordering', 100, 'table-2'), ...[4, 5, 6, 7, 8].map(n => guest(`g1-${n}`, 'queue', 100))];

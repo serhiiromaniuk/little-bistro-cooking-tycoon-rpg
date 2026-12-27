@@ -27,14 +27,19 @@ export type HeroId = 'hero-1' | 'hero-2';
 export type View = 'focus' | 'overview';
 
 export interface Walk {
-  /** Layout entry this hero reserves; null once cancelled, while the begun step is finished. */
+  /** Layout entry this hero reserves; null once cancelled, or while stepping aside for somebody. */
   targetId: string | null;
-  /** Cells still to reach, in order. The first is next to the hero's cell. */
+  /**
+   * Cells still to reach, in order. The first is next to the hero's cell. The last is where they will
+   * stand, and is theirs from the moment they set out. Empty only for somebody who stands and waits.
+   */
   path: Cell[];
   /** Ticks already spent on the step to the first of them. */
   stepTicks: number;
   /** Lev goes to the counter to set his dish aside or take it back; any other order replaces the walk. */
   errand?: Errand;
+  /** Tick since which they wait for a free cell at the target; the path then only leads to where they wait. */
+  since?: number;
 }
 
 export type Errand = 'put' | 'take';
@@ -103,7 +108,7 @@ export interface WorkerState {
   level: number;
   jobs: WorkerJob[];
   cell: Cell;
-  /** Only on the way to his task. */
+  /** On the way to his task, or stepping aside without one. */
   walk: Walk | null;
   task: WorkerTask | null;
   /** The food in a cook's hands (TR §3.3 «T26 staff»). */

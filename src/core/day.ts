@@ -9,6 +9,7 @@ import { SUBSTITUTES_SKILL } from './substitutes.ts';
 import { collectPayment, type OrderEvent } from './orders.ts';
 import { criticColumn, dayScores, reputationAfter, reviewGroups, START_REPUTATION, type CriticColumn, type ReviewGroup } from './reviews.ts';
 import { heroStartCells, type GameState } from './state.ts';
+import { endWalks } from './movement.ts';
 import { allDishes, dishes, findDish, masteryOf } from '../content/dishes.ts';
 import { trimOrders } from './book.ts';
 import { findWorker, type WorkerJob } from '../content/staff.ts';
@@ -326,15 +327,13 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent 
 
 /** Once, on the way into the evening: work stops, the books are closed, the rating moves and a profit is rewarded. */
 export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent | GrowthEvent>): void {
+  // Nobody stops halfway, where somebody else may stand.
+  endWalks(state);
   for (const hero of state.characters) {
-    hero.walk = null;
     hero.task = null;
     delete hero.queued;
   }
-  for (const worker of state.staff) {
-    worker.walk = null;
-    worker.task = null;
-  }
+  for (const worker of state.staff) worker.task = null;
   events.push(...closeBooks(state));
   // After the upkeep, so that new rooms cost nothing on the day they are finished.
   countWorkDay(state);

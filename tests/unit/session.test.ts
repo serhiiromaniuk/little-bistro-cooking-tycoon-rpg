@@ -259,11 +259,12 @@ test('the scene is told the ware counts and what lies on each table', () => {
 });
 
 test('rejected orders explain the reason until the next accepted order', () => {
-  const session = createSession(() => {});
-  session.walkTo('pass');
+  const state = createGameState(0);
+  state.stations.stove = pan(0);
+  const session = createSession(() => {}, { state });
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 12 с');
   session.selectHero('hero-2');
-  session.walkTo('pass');
-  expect(session.rejection()).toBe('Станція зайнята');
   session.walkTo('table-1');
   expect(session.rejection()).toBeNull();
   expect(session.heroes()[1]!.walk?.targetId).toBe('table-1');
@@ -272,7 +273,8 @@ test('rejected orders explain the reason until the next accepted order', () => {
 test('a refusal gives way to news and goes away by itself', () => {
   const state = createGameState(0);
   state.tick = 110;
-  state.stations.stove = pan(0);
+  state.items = ['second-burner'];
+  state.stations = { stove: pan(0), stove2: pan(105) };
   const session = createSession(() => {}, { state });
   const shown: (string | null)[] = [];
   session.subscribe(() => shown.push(session.rejection()));
@@ -285,12 +287,10 @@ test('a refusal gives way to news and goes away by itself', () => {
   expect(session.rejection()).toBeNull();
   expect(shown).toEqual(['Яєчня ще готується · ще 1 с', null]);
 
-  session.walkTo('pass');
-  session.selectHero('hero-2');
-  session.walkTo('pass');
-  expect(session.rejection()).toBe('Станція зайнята');
+  session.walkTo('stove2');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 11 с');
   for (let i = 0; i < 39; i++) session.frame(now += 100);
-  expect(session.rejection()).toBe('Станція зайнята');
+  expect(session.rejection()).toBe('Яєчня ще готується · ще 11 с');
   session.frame(now += 100);
   expect(session.rejection()).toBeNull();
   expect(shown.at(-1)).toBeNull();

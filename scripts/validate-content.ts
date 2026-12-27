@@ -67,7 +67,9 @@ export function validateLayout(layout: Layout): string[] {
     }
   }
 
-  const cells = [layout.guestCells.door, ...layout.guestCells.queue, ...Object.values(layout.guestCells.seats), layout.guestCells.desk];
+  const cells = [layout.guestCells.door, ...layout.guestCells.queue, ...Object.values(layout.guestCells.seats), layout.guestCells.desk, ...layout.guestCells.deskNext];
+  // Nobody can be asked to step out of a guest's cell.
+  for (const { id, anchors } of layout.entries) for (const { x, y } of anchors) if (cells.some(cell => cell.x === x && cell.y === y)) errors.push(`${id}: anchor ${x},${y} is a guest cell`);
   const free = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && onFloor(cell) && !occupied.has(`${cell.x},${cell.y}`);
   const visited = new Set<string>();
   const todo = free(layout.guestCells.door) ? [layout.guestCells.door] : [];
@@ -160,8 +162,8 @@ export function validateProjects(list: readonly Project[]): string[] {
         }
       }
     }
-    const { door, queue, seats, desk } = layout.guestCells;
-    const guests = [door, ...queue, ...Object.values(seats), desk];
+    const { door, queue, seats, desk, deskNext } = layout.guestCells;
+    const guests = [door, ...queue, ...Object.values(seats), desk, ...deskNext];
     if (new Set(guests.map(({ x, y }) => `${x},${y}`)).size !== guests.length) found.push('two guest cells in one place');
     const paths = createPaths(layout);
     // Guests stay in the hall, the hall side of the dirty rack included.

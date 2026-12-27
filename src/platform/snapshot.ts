@@ -9,7 +9,7 @@ import { BREAKS_NEEDED, competingKeystone, findSkill, FUTURE_TIP, KEYSTONE_TIPS,
 import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
 import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
-import { heroRoles, RACK_ENTRY_ID } from '../content/heroes.ts';
+import { heroRoles, isShared } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
@@ -25,7 +25,7 @@ import { levelCost, startGrowth, type Growth } from '../core/growth.ts';
 import { findExplanation, findLesson, findScene } from '../content/story.ts';
 import { isLaterSection, type Story } from '../core/story.ts';
 import type { NewRecipes } from '../core/newRecipes.ts';
-import { canWarn, PATIENCE_CAP, HATCH_CELL, mealTicks, type Arrival, type Guest } from '../core/guests.ts';
+import { canWarn, PATIENCE_CAP, HATCH_CELL, type Arrival, type Guest } from '../core/guests.ts';
 import { allDishes, findDish, labDishes, type Dish, type WareKind } from '../content/dishes.ts';
 import { STOVE_SLOTS, type Cell } from '../content/layout.ts';
 import { findProject } from '../content/projects.ts';
@@ -33,7 +33,8 @@ import { findEntry, isTable, roomOf } from '../core/room.ts';
 import { closedTables, type Works } from '../core/works.ts';
 import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
-import { TICKS_PER_CELL } from '../core/movement.ts';
+import { isTimedPhase } from '../core/clock.ts';
+import { standApart, TICKS_PER_CELL } from '../core/movement.ts';
 import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, heatAhead, isPlated, nextStep } from '../core/recipes.ts';
 import { ASIDE_ID } from '../core/orders.ts';
@@ -46,7 +47,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 81;
+export const SCHEMA_VERSION = 82;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -110,15 +111,19 @@ function readCell(value: unknown, { paths }: Room): Cell | null {
   return isInteger(x, 0) && isInteger(y, 0) && paths.isFree({ x, y }) ? { x, y } : null;
 }
 
-/** A walk from `from`: single steps over free cells that end where the reserved target is used. */
-function readWalk(value: unknown, from: Cell, room: Room): Walk | null {
-  const runs = typeof value === 'object' && value !== null && Object.hasOwn(value, 'errand');
-  if (!isRecord(value, ['targetId', 'path', 'stepTicks', ...(runs ? ['errand'] as const : [])])) return null;
+/** A walk from `from`: single steps over free cells that end where the reserved target is used, or where they wait for it. */
+function readWalk(value: unknown, from: Cell, tick: number, room: Room): Walk | null {
+  const has = (key: string) => typeof value === 'object' && value !== null && Object.hasOwn(value, key);
+  const runs = has('errand'), waits = has('since');
+  if (!isRecord(value, ['targetId', 'path', 'stepTicks', ...(runs ? ['errand'] as const : []), ...(waits ? ['since'] as const : [])])) return null;
+  const since = waits ? (value as Record<string, unknown>).since : undefined;
+  if (waits && !isInteger(since, 0, tick)) return null;
   const errand = runs ? (value as Record<string, unknown>).errand : undefined;
   if (runs && ((errand !== 'put' && errand !== 'take') || value.targetId !== ASIDE_ID)) return null;
   const { targetId, stepTicks } = value;
   if (!isInteger(stepTicks, 0, TICKS_PER_CELL - 1)) return null;
-  if (!Array.isArray(value.path) || value.path.length < 1 || value.path.length > maxPathLength(room)) return null;
+  if (!Array.isArray(value.path) || value.path.length < (waits ? 0 : 1) || value.path.length > maxPathLength(room)) return null;
+  if (!value.path.length && stepTicks) return null;
   const path: Cell[] = [];
   for (const item of value.path) {
     const cell = readCell(item, room);
@@ -126,12 +131,12 @@ function readWalk(value: unknown, from: Cell, room: Room): Walk | null {
     if (!cell || Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1) return null;
     path.push(cell);
   }
-  // A cancelled walk only finishes the step it had begun.
-  if (targetId === null) return path.length === 1 && stepTicks > 0 ? { targetId, path, stepTicks } : null;
+  // A cancelled walk ends at the nearest free cell, and so does stepping aside for somebody.
+  if (targetId === null) return waits ? null : { targetId, path, stepTicks };
   const entry = room.layout.entries.find(({ id }) => id === targetId);
-  const end = path.at(-1)!;
-  if (!entry?.anchors.some(({ x, y }) => x === end.x && y === end.y)) return null;
-  return { targetId: entry.id, path, stepTicks, ...(runs && { errand: errand as Errand }) };
+  const end = path.at(-1) ?? from;
+  if (!entry || (!waits && !entry.anchors.some(({ x, y }) => x === end.x && y === end.y))) return null;
+  return { targetId: entry.id, path, stepTicks, ...(runs && { errand: errand as Errand }), ...(waits && { since: since as number }) };
 }
 
 /** Where the entry is used; a cell of a room not built is refused when it is read. */
@@ -229,7 +234,7 @@ function readHero(value: unknown, tick: number, owned: readonly string[], room: 
   if (!isRecord(value, ['id', 'cell', 'walk', 'task', 'carrying', ...(queues ? ['queued'] as const : [])]) || !isHeroId(value.id)) return null;
   const cell = readCell(value.cell, room);
   if (!cell) return null;
-  const walk = value.walk === null ? null : readWalk(value.walk, cell, room);
+  const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
   if (value.walk !== null && !walk) return null;
   // Only Lev runs an errand, and in place of any task.
   if (walk?.errand && (value.id !== 'hero-1' || value.task !== null)) return null;
@@ -257,11 +262,9 @@ function readHeroes(value: unknown, tick: number, owned: readonly string[], room
 
 /** A target has one owner among heroes and workers, whether by walk or by task (Q06). */
 function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boolean {
-  // The rack is two targets, one on each side.
-  const targets = holders.flatMap(({ cell, walk, task }) =>
-    [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]
-      .map(target => target === RACK_ENTRY_ID ? `${target}:${inZone('kitchen', walk?.path.at(-1) ?? cell)}` : target));
-  const exclusive = targets.filter(target => !isTable(target));
+  const targets = holders.flatMap(({ walk, task }) => [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
+  // The cells at a table, the pass and the rack are held one by one.
+  const exclusive = targets.filter(target => !isTable(target) && !isShared(target));
   // Two may walk to a table, but only one of them clears it. A waiter's errand is only a walk:
   // he looks again on arrival, so Mira may be warning the same guest.
   const tasked = holders.flatMap(({ task }) => task && task.operationId !== 'order' && task.operationId !== 'deliver' ? [task.targetId] : []);
@@ -328,10 +331,11 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   }
   const inKitchen = (step: Cell) => !worker.zone || inZone(worker.zone, step);
   if (!inKitchen(cell)) return null;
-  if (value.task === null) return value.walk === null ? { id: worker.id, works, xp, level, jobs, cell, walk: null, task: null, carrying } : null;
-  if (!shift) return null;
-  const walk = value.walk === null ? null : readWalk(value.walk, cell, room);
+  const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
   if ((value.walk !== null && !walk) || walk?.errand || (walk && !walk.path.every(inKitchen))) return null;
+  // Without a task he only steps aside for somebody, which can also happen in the morning.
+  if (value.task === null) return !walk || (walk.targetId === null && works && (shift || phase === 'morning')) ? { id: worker.id, works, xp, level, jobs, cell, walk, task: null, carrying } : null;
+  if (!shift) return null;
   if (worker.jobs.includes('order')) {
     if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
     const { operationId, targetId, stage, progress } = value.task;
@@ -464,11 +468,9 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     const seated = seatedPhases[phase];
     const tableId = item.tableId;
     if (seated ? typeof tableId !== 'string' || !Object.hasOwn(room.layout.guestCells.seats, tableId) : tableId !== null) return null;
-    // A meal that is over has already ended.
-    const duration = mealTicks(arrival.type);
     const sinceTick = item.sinceTick;
     const timed = phase === 'waiting-food' || phase === 'eating' || phase === 'paying';
-    if (!isInteger(sinceTick, phase === 'eating' ? Math.max(0, tick - duration + 1) : 0, timed ? tick : 0)) return null;
+    if (!isInteger(sinceTick, 0, timed ? tick : 0)) return null;
     // Only a guest who was served has a quality.
     const quality = item.quality;
     const served = phase === 'eating' || phase === 'to-desk' || phase === 'paying' || phase === 'leaving';
@@ -483,10 +485,10 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     }
     const still = phase === 'ordering' || phase === 'waiting-food' || phase === 'eating' || phase === 'paying';
     if ((!path.length && item.stepTicks !== 0) || (still && path.length)) return null;
-    const { seats, desk, door } = room.layout.guestCells;
-    const target = seated ? seats[tableId as string] : phase === 'to-desk' || phase === 'paying' ? desk : phase === 'leaving' ? door : null;
+    const { seats, desk, deskNext, door } = room.layout.guestCells;
+    const targets = seated ? [seats[tableId as string]!] : phase === 'to-desk' || phase === 'paying' ? [desk, ...deskNext] : phase === 'leaving' ? [door] : null;
     const end = path.at(-1) ?? cell;
-    if (target && (target.x !== end.x || target.y !== end.y)) return null;
+    if (targets && !targets.some(target => target.x === end.x && target.y === end.y)) return null;
     guests.push({ ...arrival, substituted, greeted, warned, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
   return guests.filter(g => g.phase === 'queue').length <= room.layout.guestCells.queue.length ? guests : null;
@@ -827,6 +829,8 @@ function readState(value: unknown): GameState | null {
   if (tables.some(table => closed.includes(table))) return null;
   state.arrivals = arrivals;
   state.guests = guests;
+  // Evening and night have nobody on their feet, and a worker hired then may find a hero on his starting cell.
+  if (isTimedPhase(phase) && !standApart(state)) return null;
   const reviews = readReviews(value.reviews, day);
   // Only somebody who is leaving or gone has judged the visit.
   const inside = new Set([...state.arrivals, ...state.guests.filter(guest => guest.phase !== 'leaving')].map(({ id }) => id));

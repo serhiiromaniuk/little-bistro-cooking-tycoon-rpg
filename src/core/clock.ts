@@ -7,6 +7,7 @@ import type { GrowthEvent } from './growth.ts';
 import type { HeatEvent } from './heat.ts';
 import { learn } from './story.ts';
 import type { BooksEvent } from './ledger.ts';
+import { withRoutes } from './crowd.ts';
 import { advanceWalks } from './movement.ts';
 import { advanceStaff, type StaffEvent } from './staff.ts';
 import type { RecipeEvent } from './recipes.ts';
@@ -102,7 +103,7 @@ export function step(state: GameState, pause: PauseController, events: StepEvent
   const first = events.length;
   // A state already standing on a phase boundary ends the phase before time moves.
   advancePhase(state, events);
-  if (isTimedPhase(state.phase)) tick(state, events);
+  if (isTimedPhase(state.phase)) withRoutes(state, () => tick(state, events));
   countEvents(state.tally, events.slice(first));
   learn(state.story, events.slice(first));
   return true;

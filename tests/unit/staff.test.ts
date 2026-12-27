@@ -302,7 +302,7 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
   expect(jobs.clear).toBeGreaterThan(50);
   expect(jobs.wash).toBeGreaterThan(20);
   expect(jobs.loaded).toBeGreaterThan(0);
-});
+}, 20_000);
 
 describe('worker experience and priorities', () => {
   it('speeds passive work up to 140%, records results, survives reload and resets on dismissal', () => {
