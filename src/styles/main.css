@@ -130,6 +130,7 @@ button:disabled { opacity: .6; cursor: default; }
 .hud[data-compact="actions"] .ticket-buttons { display: none; }
 .hud[data-compact="actions"] .ticket-buttons[data-open="true"] { display: flex; flex-direction: column; flex: 1; }
 .hud[data-compact="actions"] .ticket:has(.ticket-buttons[data-open="true"]) .ticket-text { display: none; }
+.compact-story { display: none; }
 .notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
 .notice-critical { border-color: #ff8d7e; }
 .notice-info { border-color: #a9d5f7; }
@@ -187,6 +188,10 @@ p.prep-count { justify-content: center; }
 .game-screen:has(.fullscreen-note) .task-panel { right: calc(var(--safe-right) + 9.5rem); }
 
 @media (max-width: 740px) {
+  .hud:has(.tickets) .toast-story { display: none; }
+  .compact-story { display: block; flex: 0 1 auto; width: 100%; min-height: 44px; overflow-y: auto; pointer-events: auto; touch-action: pan-y; border: 2px solid #efc997; border-radius: .6rem; background: #172126; }
+  .compact-story summary { min-height: 40px; padding: .6rem; cursor: pointer; }
+  .compact-story .story-lines { border: 0; }
   .hud .toasts, .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4.75rem); }
   .hud:has(.tickets) .toasts { left: calc(var(--safe-left) + 18.5rem); }
   .hud:has(.tickets) .toasts { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }

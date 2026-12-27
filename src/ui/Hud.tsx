@@ -99,13 +99,14 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       {/* With tickets the camera frames the room beside this column; without them the room leaves the right edge free.
           Two orders fill the column by themselves, so then the hint waits. */}
       {kitchen.tickets.length === 1 && hintCard}
+      {story && kitchen.tickets.length > 0 && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
       {alert && <details className={`notice notice-${alert.urgency}`}><summary><span aria-hidden="true">⚠</span> {alert.urgency === 'critical' ? 'Терміново' : alert.urgency === 'warning' ? 'Увага' : 'Повідомлення'} · {alert.reasons.length}</summary><ul>{alert.reasons.map(({ id, reason }) => <li key={id}>{reason}</li>)}</ul></details>}
     </div>
     {kitchen.tickets.length === 0 && hintCard}
     <div className="toasts">
       {(rejection || message) && <div className={rejection ? "order-rejection" : "order-message"} role="status">{rejection || message}</div>}
       {switchPrompt && <div className="switch-prompt" role="status">Це робота {heroRoles[switchPrompt].genitive}.<button type="button" onClick={() => selectHero(switchPrompt)}>Перемкнути</button></div>}
-      {story}
+      <div className="toast-story">{story}</div>
     </div>
   </div>;
 }

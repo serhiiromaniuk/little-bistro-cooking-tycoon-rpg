@@ -89,7 +89,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
   - [x] [worker] Inspect seeded rooms at the four RL sizes and record the results.
   - [x] [worker] Fix clipped kitchen station signs at 667×320, including «Плита 2», and verify them at the four RL sizes.
-  - [ ] [worker] Fix overlapping guest tags and the terrace story bubble obscuring the room and dirty count at 667×320; verify seeded rooms at the four RL sizes.
+  - [x] [worker] Fix overlapping guest tags and the terrace story bubble obscuring the room and dirty count at 667×320; verify seeded rooms at the four RL sizes.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -128,7 +128,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `tests/e2e/seeded-rooms.spec.ts` shoots the seeded rooms (add `--fully-parallel` to run it faster) and fails on a kitchen sign cut by the screen or a button.
-- Only signs cut by the edge or HUD move (`clearSigns`); «Дошка» still lies under stove2's pan tag while it cooks, with no free place for it at 667×320.
-- Still open at 667×320: guest tags overlap, the terrace story bubble hides room content, pass dishes are hard to tell in the full room.
-- Budget projection after the build: see RL (a). Renderer and phone checks remain provisional.
+- Seeded rooms pass at all four RL sizes in Chromium and WebKit; the compact conversation opens in the side column at 667×320.
+- At 667×320 «Дошка» remains under stove2's pan tag; pass dishes are hard to identify in the full room.
+- Phone checks and renderer choice remain provisional.

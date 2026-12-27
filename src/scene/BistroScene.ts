@@ -499,12 +499,15 @@ export class BistroScene extends Phaser.Scene {
     const soft = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
     return { hard, soft };
   }
-  /** Those who have arrived; the room does not move after a guest who walks through it. */
+  /** Frame seated guests and the dirty count; walking guests do not move the room. */
   private standingGuests() {
-    return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
+    if (this.framing === 'kitchen') return [];
+    const guests = this.session.guests().filter(guest => !guest.walking).map(({ foot }) => {
       const p = project(foot, view);
       return hitBox(p.x, p.y, FIGURE.w, BUBBLE + 9);
     });
+    const dirty = this.counts.get('dirty');
+    return dirty ? [...guests, dirty.getBounds()] : guests;
   }
   /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
   private extras(): Box[] {
@@ -937,7 +940,17 @@ export class BistroScene extends Phaser.Scene {
     const words = value ? text.width : 0, picture = dishId ? 36 * FOOD.tag : 0;
     const width = words + picture + (words && picture ? 2 : 0) + 10;
     const height = value.includes('\n') ? text.height + 4 : 20;
-    const left = from === 'left' ? x : x - width / 2, top = y - height / 2;
+    let left = from === 'left' ? x : x - width / 2, top = y - height / 2;
+    if (key.startsWith('guest-') && this.framing !== 'kitchen') {
+      const box = this.screenBox({ left, top, right: left + width, bottom: top + height });
+      const { width: screenWidth, height: screenHeight } = this.canvasBox();
+      const occupied = this.tags.slice(0, this.usedTags - 1).filter(other => other.key.startsWith('guest-')).map(other => this.screenBox(other.box));
+      const { dx, dy } = clearShift(box, screenWidth, screenHeight, [...this.hud, ...occupied]);
+      const onScreen = this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
+      left += dx / onScreen;
+      top += dy / onScreen;
+      y += dy / onScreen;
+    }
     tag.box = { left, top, right: left + width, bottom: top + height };
     panel({ left, top, width, height }, `tag-${kind}`);
     text.setPosition(left + 5, y).setVisible(true);
@@ -954,8 +967,8 @@ export class BistroScene extends Phaser.Scene {
       const p = project(guest.foot, view);
       const gone = over.find(({ guestId }) => guestId === guest.id);
       if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, gone.text, null, gone.paid ? 'paid' : 'lost');
-      if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '', guest.dishId);
-      if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '● ₴', null);
+      else if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '● ₴', null);
+      else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - GUEST_TAG, '', guest.dishId);
     }
     const entrance = this.station('entrance');
     door.forEach(({ paid, text, count }, place) => {

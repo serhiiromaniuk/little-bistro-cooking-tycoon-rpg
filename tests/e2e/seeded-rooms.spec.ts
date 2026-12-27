@@ -54,6 +54,29 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       await cameraSettled(page);
       await expect(page.locator('.ticket')).toHaveCount(room === 'terrace' ? 3 : 2);
       expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
+      if (room !== 'kitchen') {
+        const guests = await page.evaluate(() => Object.entries(window.__bistro!.roomSignals!().boxes)
+          .filter(([key]) => key.startsWith('guest-')).map(([, box]) => box));
+        expect(guests).toHaveLength(room === 'terrace' ? 3 : 2);
+        for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) {
+          const a = guests[i]!, b = guests[j]!;
+          expect(a.left >= b.right - 0.5 || b.left >= a.right - 0.5 || a.top >= b.bottom - 0.5 || b.top >= a.bottom - 0.5).toBe(true);
+        }
+      }
+      if (width === 667 && room === 'terrace') {
+        const story = page.locator('.compact-story');
+        await expect(story).toBeVisible();
+        const overlap = await page.evaluate(() => {
+          const story = document.querySelector('.compact-story')!.getBoundingClientRect();
+          const count = window.__bistro!.roomSignals!().boxes['count-dirty']!;
+          return count.left < 0 || count.top < 0 || count.right > innerWidth || count.bottom > innerHeight
+            || story.left < count.right && count.left < story.right && story.top < count.bottom && count.top < story.bottom;
+        });
+        expect(overlap).toBe(false);
+        await story.locator('summary').tap();
+        await expect(story.locator('.story-lines')).toContainText('Тераса готова');
+        await story.locator('summary').tap();
+      }
       await page.screenshot({ path: info.outputPath(`${room}.png`) });
       if (room === 'kitchen') expect(await cutSigns(page)).toEqual([]);
       if (width === 667) {
