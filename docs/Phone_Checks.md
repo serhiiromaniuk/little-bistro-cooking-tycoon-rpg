@@ -156,3 +156,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T41 room signals: real-phone visibility and patience-bar clearance remain unchecked; renderer choice remains provisional.
 
 - T42 departure signs: check on both phones that the stars and reasons over leaving guests and at the entrance are readable and tell paid from lost in 3 s; only an 844×390 browser screenshot was inspected.
+
+- T42 portrait signal and shift line: check on a real phone; automated 667×320 browser test only.

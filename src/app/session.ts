@@ -558,12 +558,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return JSON.stringify({ queued: hero.queued ?? null, options: followUps(state, hero) } satisfies Queue);
   };
   let announcedQueue = queueSnapshot();
+  const dayTally = () => `${Object.values(state.tally.served).reduce((sum, n) => sum + n, 0)},${Object.values(state.tally.lost).reduce((sum, n) => sum + n, 0)}`;
+  let announcedDayTally = dayTally();
   const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
-    if (nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
+    if (nextDayTally === announcedDayTally && nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && shownCash === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+    announcedDayTally = nextDayTally;
     announcedShift = nextShift;
     announcedCook = nextCook;
     announcedRepair = nextRepair;
@@ -724,6 +727,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       return [...new Set(targets)];
     },
     shiftSnapshot,
+    dayTally,
     /** Whether the sign hangs on the door, to draw. */
     seatingStopped: () => state.seatingStopped,
     setSeating: (stopped: boolean) => send({ type: 'SET_SEATING', stopped }),

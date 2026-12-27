@@ -49,6 +49,9 @@ button:disabled { opacity: .6; cursor: default; }
 .hero { display: flex; gap: .25rem; }
 .hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
 .hud .hero .break { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }
+.hero-signal { display: inline-block; max-width: 9.5rem; line-height: 1.15; color: #a9d5f7; }
+.hero-signal-warning { color: #ffe28b; }
+.hero-signal-critical { color: #ffb4a8; }
 .hero-strength { font-size: .75rem; color: #d6f3c8; white-space: nowrap; }
 .hero-strength[data-spent] { color: #ffb4a2; }
 .hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
@@ -73,9 +76,10 @@ button:disabled { opacity: .6; cursor: default; }
 .hero-idle { color: #d6f3c8; }
 .hero-moving { color: #ffe28b; }
 /* Tickets and the notice share the left strip. The camera frames the room to the right of the tickets. */
-.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 4rem); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem); }
+.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 4.75rem); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
 /* About two and a quarter rows: the edge of a third shows that the list scrolls. */
 .tickets { flex: 0 1 auto; width: 100%; min-height: 3rem; max-height: 7.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.side-column:has(.notice[open]) .tickets { max-height: 3rem; }
 .ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
 .ticket:last-child { margin-bottom: 0; }
 .ticket-text { min-width: 0; overflow-wrap: anywhere; }
