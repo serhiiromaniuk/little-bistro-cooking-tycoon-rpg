@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 
-from render import OUT, ball, box, cylinder, lev, linear, material, ring
+from render import OUT, ball, box, cylinder, linear, material, ring
 
 random.seed(7)
 
@@ -44,25 +44,81 @@ def surface(name, dark, light, scale, roughness, stretch=(1, 1, 1), bump=0.0, me
     return made
 
 
+TEXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures')
+
+
+def photo(name, source, tint='#FFFFFF', gain=1.0, scale=1.0, rough=1.0, bump=0.25, grey=False):
+    """A CC0 photo texture (art/textures.py) projected on the faces in world space, tinted to the palette."""
+    found = bpy.data.materials.get(name)
+    if found:
+        return found
+    made = bpy.data.materials.new(name)
+    made.use_nodes = True
+    nodes, link = made.node_tree.nodes, made.node_tree.links.new
+    shader = nodes['Principled BSDF']
+    place, mapping = nodes.new('ShaderNodeNewGeometry'), nodes.new('ShaderNodeMapping')
+    mapping.inputs['Scale'].default_value = (scale,) * 3
+    link(place.outputs['Position'], mapping.inputs['Vector'])
+
+    def image(kind):
+        node = nodes.new('ShaderNodeTexImage')
+        node.image = bpy.data.images.load(os.path.join(TEXTURES, f'{source}-{kind}.jpg'), check_existing=True)
+        node.projection, node.projection_blend = 'BOX', 0.15
+        link(mapping.outputs['Vector'], node.inputs['Vector'])
+        return node
+
+    color, gloss = image('color'), image('rough')
+    gloss.image.colorspace_settings.name = 'Non-Color'
+    mix = nodes.new('ShaderNodeMix')
+    mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
+    mix.inputs['Factor'].default_value = 1
+    tone = color.outputs['Color']
+    if grey:  # keep the grain only, so the tint alone decides a painted colour
+        flat = nodes.new('ShaderNodeRGBToBW')
+        link(tone, flat.inputs['Color'])
+        tone = flat.outputs['Val']
+    link(tone, mix.inputs[6])
+    mix.inputs[7].default_value = tuple(v * gain for v in linear(tint)[:3]) + (1,)
+    link(mix.outputs[2], shader.inputs['Base Color'])
+    times = nodes.new('ShaderNodeMath')
+    times.operation = 'MULTIPLY'
+    times.inputs[1].default_value = rough
+    link(gloss.outputs['Color'], times.inputs[0])
+    link(times.outputs[0], shader.inputs['Roughness'])
+    relief = nodes.new('ShaderNodeBump')
+    relief.inputs['Strength'].default_value, relief.inputs['Distance'].default_value = bump, 0.02
+    link(color.outputs['Color'], relief.inputs['Height'])
+    link(relief.outputs['Normal'], shader.inputs['Normal'])
+    return made
+
+
 def paint(obj, made):
     obj.data.materials[0] = made
     return obj
 
 
-RED_X = lambda: surface('red-x', '#76281A', '#B4502F', 3, 0.28, (0.7, 7, 7), 0.15)
-RED_Y = lambda: surface('red-y', '#76281A', '#B4502F', 3, 0.28, (7, 0.7, 7), 0.15)
-GREEN = lambda: surface('green', '#4F5C2E', '#8A9452', 2.5, 0.5, (5, 5, 0.8), 0.35)
-GREEN_DARK = lambda: surface('green-dark', '#333E1E', '#5B6636', 2.5, 0.55, (5, 5, 0.8), 0.35)
-BOARDS = lambda: surface('boards', '#8A5730', '#C08A55', 2, 0.35, (6, 0.6, 6), 0.1)
-PLASTER = lambda: surface('plaster', '#E2C886', '#F3E0A6', 1.6, 0.85, bump=0.2)
+RED = lambda: photo('red', 'dark_wood', '#FFD9C8', 1.9, 0.75, 0.55)
+GREEN = lambda: photo('green', 'kitchen_wood', '#97AE66', 2.6, 0.9, 0.8, 0.6, True)
+GREEN_DARK = lambda: photo('green-dark', 'kitchen_wood', '#7C9152', 1.7, 0.9, 0.85, 0.6, True)
+BEAM = lambda: photo('beam', 'wood_table_001', '#FFE0C0', 2.2, 0.7, 0.7)
+PLASTER = lambda: photo('plaster', 'painted_plaster_wall', '#FFE0A0', 1.6, 0.35, 1.0, 0.3)
 STEEL = lambda: surface('steel', '#6E7880', '#AEB8BD', 2, 0.25, (1, 1, 9), metallic=0.85)
 IRON = lambda: surface('iron', '#23282B', '#454E52', 9, 0.4, bump=0.2, metallic=0.6)
-STONES = [lambda c=c, i=i: surface(f'stone{i}', c[0], c[1], 9, 0.8, bump=0.7) for i, c in enumerate(
-    (('#7E6B58', '#B09A80'), ('#97826A', '#C9B496'), ('#6C5D4F', '#9A866F'), ('#A08A6E', '#D2BF9F')))]
+STONES = [lambda c=c, i=i: surface(f'stone{i}', c[0], c[1], 14, 0.75, bump=1.0) for i, c in enumerate(
+    (('#6E5B48', '#B29C80'), ('#8A745C', '#CDB797'), ('#5C4E41', '#96816A'), ('#94795C', '#D5C09E')))]
 
 
 def slab(at, size, made, bevel=0.02, turn=0.0):
     return paint(box(at, size, '#808080', bevel=bevel, turn=turn), made)
+
+
+def roughen(obj):
+    cuts = obj.modifiers.new('cuts', 'SUBSURF')
+    cuts.subdivision_type, cuts.levels, cuts.render_levels = 'SIMPLE', 3, 3
+    grain = bpy.data.textures.get('rock') or bpy.data.textures.new('rock', 'CLOUDS')
+    grain.noise_scale = 0.11
+    dent = obj.modifiers.new('dent', 'DISPLACE')
+    dent.texture, dent.strength, dent.texture_coords = grain, 0.035, 'GLOBAL'
 
 
 def stones(low, high, size=0.2):
@@ -83,7 +139,7 @@ def stones(low, high, size=0.2):
                 mid, z = a + width / 2, z0 + step * (row + 0.5)
                 at = (mid, fixed + 0.035, z) if axis == 0 else (fixed - 0.035, mid, z)
                 dims = (width - 0.022, 0.1, step - 0.022) if axis == 0 else (0.1, width - 0.022, step - 0.022)
-                slab(at, dims, random.choice(STONES)(), 0.035)
+                roughen(slab(at, dims, random.choice(STONES)(), 0.035))
                 a += width
 
 
@@ -96,10 +152,10 @@ def top(x0, x1, y0, y1, z):
     for i in range(planks):
         if along_x:
             w = (y1 - y0 - 0.08) / planks
-            slab(((x0 + x1) / 2, y0 + 0.04 + w * (i + 0.5), z + 0.008), (x1 - x0 - 0.08, w - 0.008, 0.02), RED_X(), 0.006)
+            slab(((x0 + x1) / 2, y0 + 0.04 + w * (i + 0.5), z + 0.008), (x1 - x0 - 0.08, w - 0.008, 0.02), RED(), 0.006)
         else:
             w = (x1 - x0 - 0.08) / planks
-            slab((x0 + 0.04 + w * (i + 0.5), (y0 + y1) / 2, z + 0.008), (w - 0.008, y1 - y0 - 0.08, 0.02), RED_Y(), 0.006)
+            slab((x0 + 0.04 + w * (i + 0.5), (y0 + y1) / 2, z + 0.008), (w - 0.008, y1 - y0 - 0.08, 0.02), RED(), 0.006)
 
 
 def door(face, mid, z, width, height, brace=True):
@@ -180,34 +236,20 @@ def sconce(x, y, z):
     shader.inputs['Emission Strength'].default_value = 5
     ball((x + 0.19, y, z + 0.14), 0.11, '#FFE59A', roughness=0.2)
     light = bpy.data.lights.new('glow', 'POINT')
-    light.energy, light.color, light.shadow_soft_size = 14, (1, 0.62, 0.25), 0.15
+    light.energy, light.color, light.shadow_soft_size = 30, (1, 0.55, 0.2), 0.1
     lamp = bpy.data.objects.new('glow', light)
     bpy.context.collection.objects.link(lamp)
     lamp.location = (x + 0.38, y, z + 0.14)
 
 
 def room():
-    slab((3, 3, -0.16), (6.04, 6.04, 0.2), surface('grout', '#8F9686', '#A5AB9B', 5, 0.8), 0.01)
-    for i in range(6):
-        for j in range(6):
-            tile = ('#D3D9C9', '#E9ECDF') if (i + j) % 2 else ('#C6D0BE', '#E0E6D5')
-            slab((i + 0.5, j + 0.5, -0.05), (0.975, 0.975, 0.1), surface(f'tile{(i + j) % 2}', *tile, 2.2, 0.16), 0.012)
+    slab((3, 3, -0.13), (6.04, 6.04, 0.26), photo('floor', 'marble_01', '#F4F6E8', 1.55, 0.3, 0.22, 0.2), 0.015)
     # Left wall: plaster with a timber rail. Right wall: plaster, then brick.
     slab((-0.13, 3.0, 1.4), (0.26, 6.0, 3.1), PLASTER(), 0.015)
     slab((2.0, 6.13, 1.4), (4.0, 0.26, 3.1), PLASTER(), 0.015)
-    slab((5.0, 6.16, 1.4), (2.0, 0.22, 3.1), surface('brick-mortar', '#8C7A64', '#A8957C', 9, 0.95), 0.01)
-    bricks = [surface(f'brick{i}', *c, 11, 0.85, bump=0.6) for i, c in enumerate(
-        (('#7C4C34', '#A86E4B'), ('#946142', '#BE8A62'), ('#6E4A38', '#94684D')))]
-    for row in range(22):
-        x = 4.0 - (row % 2) * 0.17
-        while x < 6.0:
-            a, b = max(x, 4.0), min(x + 0.34, 6.0)
-            if b - a > 0.05:
-                slab(((a + b) / 2, 6.02, -0.08 + row * 0.14), (b - a - 0.022, 0.08, 0.118), random.choice(bricks), 0.014)
-            x += 0.34
-    beam = surface('beam', '#4E2F1C', '#7A4B2C', 3, 0.55, (6, 6, 0.8), 0.3)
-    slab((4.0, 5.99, 1.45), (0.14, 0.1, 3.0), beam)
-    slab((0.02, 3.0, 0.07), (0.05, 6.0, 0.16), beam, 0.012)
+    slab((5.0, 6.12, 1.4), (2.0, 0.3, 3.1), photo('brick', 'red_brick_03', '#FFE6D0', 1.5, 0.55, 1.0, 0.8), 0.012)
+    slab((4.0, 5.99, 1.45), (0.14, 0.1, 3.0), BEAM())
+    slab((0.02, 3.0, 0.07), (0.05, 6.0, 0.16), BEAM(), 0.012)
 
 
 def larder():
@@ -228,7 +270,7 @@ def hearth():
     stones((0.0, 2.05, 0.0), (0.62, 2.45, 1.95))
     stones((0.0, 3.85, 0.0), (0.62, 4.25, 1.95))
     stones((0.0, 2.05, 1.95), (0.7, 4.25, 2.35))
-    slab((0.34, 3.15, 2.4), (0.76, 2.3, 0.1), surface('mantel', '#4E2F1C', '#7A4B2C', 3, 0.45, (6, 0.8, 6), 0.3), 0.025)
+    slab((0.34, 3.15, 2.4), (0.76, 2.3, 0.1), BEAM(), 0.025)
     slab((0.06, 3.15, 1.3), (0.1, 1.4, 1.3), surface('soot', '#3A312A', '#5C4F43', 4, 0.9, bump=0.4), 0.01)
     slab((0.34, 3.15, 0.42), (0.62, 1.38, 0.84), STEEL(), 0.03)
     for y in (2.82, 3.48):
@@ -286,8 +328,9 @@ def run_of_counters():
     for z in (1.5, 2.02, 2.55):
         slab((1.6, 5.8, z), (2.5, 0.36, 0.06), GREEN(), 0.015)
     slab((1.6, 5.78, 2.66), (2.62, 0.42, 0.09), GREEN(), 0.035)
-    for i in range(6):
-        cylinder((0.59 + i * 0.175, 5.83, 1.75), 0.2, 0.025, '#F4F1E8', roughness=0.15, rotation=(math.pi / 2, 0, 0.45))
+    for x in (0.63, 1.0, 1.37):
+        cylinder((x, 5.86, 1.73), 0.19, 0.025, '#F4F1E8', roughness=0.12, rotation=(math.pi / 2, 0, 0))
+        ring((x, 5.84, 1.73), 0.14, 0.012, '#4C6F8C', roughness=0.15, metallic=0)
     for i in range(5):
         jar(1.78 + i * 0.21, 5.78, 1.53, ('#C94532', '#D9A441', '#6E8F4A', '#3E8E98', '#E6D4B9')[i])
         jar(0.56 + i * 0.22, 5.78, 2.05, ('#E6D4B9', '#8A5A34', '#B4502F', '#D9A441', '#5E8C38')[i])
@@ -299,11 +342,11 @@ def run_of_counters():
 
 
 def window():
-    slab((5.05, 5.98, 1.75), (1.15, 0.06, 1.75), surface('frame', '#4E2F1C', '#7A4B2C', 3, 0.4, (6, 6, 0.8)), 0.02)
+    slab((5.05, 5.98, 1.75), (1.15, 0.06, 1.75), BEAM(), 0.02)
     box((5.05, 5.94, 1.75), (0.95, 0.02, 1.55), '#2C525C', bevel=0.004, roughness=0.06)
     for x in (4.73, 5.05, 5.37):
-        slab((x, 5.92, 1.75), (0.035, 0.03, 1.55), surface('frame', '', '', 1, 1), 0.006)
-    slab((5.05, 5.92, 1.95), (0.95, 0.03, 0.035), surface('frame', '', '', 1, 1), 0.006)
+        slab((x, 5.92, 1.75), (0.035, 0.03, 1.55), BEAM(), 0.006)
+    slab((5.05, 5.92, 1.95), (0.95, 0.03, 0.035), BEAM(), 0.006)
     for side in (-1, 1):
         for i in range(3):
             cylinder((5.05 + side * (0.54 + i * 0.075), 5.85, 1.72), 0.055, 1.8, '#E0A03C', bevel=0.02, roughness=0.8)
@@ -357,6 +400,57 @@ def serving_table():
     cylinder((5.15, 1.52, 0.98), 0.028, 0.22, '#FFF8EB', roughness=0.5)
 
 
+def flame(x, y, z, energy):
+    made = material('#FFB347', 0.5)
+    shader = made.node_tree.nodes['Principled BSDF']
+    shader.inputs['Emission Color'].default_value = linear('#FF9A2E')
+    shader.inputs['Emission Strength'].default_value = 9
+    ball((x, y, z), 0.022, '#FFB347', scale=(1, 1, 2), roughness=0.5)
+    glow(x, y, z + 0.06, energy)
+
+
+def glow(x, y, z, energy, color=(1, 0.5, 0.18)):
+    light = bpy.data.lights.new('glow', 'POINT')
+    light.energy, light.color, light.shadow_soft_size = energy, color, 0.08
+    lamp = bpy.data.objects.new('glow', light)
+    bpy.context.collection.objects.link(lamp)
+    lamp.location = (x, y, z)
+
+
+def cozy():
+    # A woven runner before the cooker.
+    weave = surface('rug', '#7E2A20', '#B04A34', 40, 0.95, bump=0.6)
+    slab((1.25, 3.15, 0.012), (0.95, 1.9, 0.02), weave, 0.006)
+    for x in (0.86, 0.98, 1.52, 1.64):
+        slab((x, 3.15, 0.025), (0.055, 1.9, 0.01), surface('rug-line', '#C79A55', '#E8C27E', 40, 0.95), 0.003)
+    for i in range(16):
+        for y in (2.16, 4.14):
+            box((0.82 + i * 0.058, y, 0.012), (0.02, 0.12, 0.012), '#E6D4B9', bevel=0.004, roughness=0.95)
+    # Fire under the pots, and candles.
+    glow(0.45, 3.15, 1.65, 9)
+    flame(5.15, 1.52, 1.12, 3)
+    for x, y in ((3.0, 5.75), (4.15, 2.55)):
+        cylinder((x, y, 1.02), 0.04, 0.18, '#F2E3C0', roughness=0.4)
+        flame(x, y, 1.155, 3)
+    # Bread on a board, and garlic with herbs hanging by the hearth.
+    box((4.75, 1.25, 0.865), (0.4, 0.26, 0.03), '#B98552', bevel=0.012)
+    for x, y in ((4.68, 1.21), (4.84, 1.3)):
+        ball((x, y, 0.93), 0.085, '#B8742F', scale=(1.35, 0.9, 0.7), roughness=0.55)
+    for y in (4.45, 4.62, 4.78):
+        slab((0.06, y, 2.0), (0.02, 0.012, 0.5), BEAM(), 0.002)
+        for i in range(14):
+            ball((0.09, y + random.uniform(-.05, .05), 1.8 - random.uniform(0, 0.3)), 0.035,
+                 '#EDE3CC' if y == 4.62 else random.choice(('#4F6B2E', '#6F8A3C')), scale=(1, 0.8, 1.2))
+    # A wicker basket of vegetables and a sack on the floor.
+    cylinder((0.55, 5.0, 0.18), 0.26, 0.36, '#9C6B34', bevel=0.09, roughness=0.8)
+    for z in (0.08, 0.18, 0.28):
+        ring((0.55, 5.0, z), 0.26, 0.022, '#B98A4A', roughness=0.8, metallic=0)
+    for _ in range(16):
+        ball((0.55 + random.uniform(-.15, .15), 5.0 + random.uniform(-.15, .15), 0.38 + random.uniform(0, 0.07)), 0.07,
+             random.choice(('#C94532', '#D9822B', '#7FA746', '#D9A441')), roughness=0.4)
+    paint(ball((0.5, 4.55, 0.24), 0.24, '#C6AA78', scale=(1, 1, 1.15)), surface('sack', '#A88B5E', '#D2B787', 30, 1.0, bump=0.8))
+
+
 def shoot(percent):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
@@ -368,7 +462,7 @@ def shoot(percent):
     eye.location = Vector((3, 3, 1.45)) + back * 20
     scene.camera = eye
     sun = bpy.data.lights.new('sun', 'SUN')
-    sun.energy, sun.color, sun.angle = 2.7, (1, 0.91, 0.76), math.radians(14)
+    sun.energy, sun.color, sun.angle = 3.6, (1, 0.8, 0.55), math.radians(8)
     lamp = bpy.data.objects.new('sun', sun)
     scene.collection.objects.link(lamp)
     lamp.rotation_euler = (math.radians(42), math.radians(12), math.radians(12))
@@ -376,12 +470,24 @@ def shoot(percent):
     scene.world = world
     world.use_nodes = True
     fill = world.node_tree.nodes['Background']
-    fill.inputs['Color'].default_value = (0.62, 0.72, 0.85, 1)
-    fill.inputs['Strength'].default_value = 0.6
-    scene.view_settings.view_transform = 'Standard'
+    fill.inputs['Color'].default_value = (0.72, 0.68, 0.7, 1)
+    fill.inputs['Strength'].default_value = 0.42
+    scene.view_settings.view_transform = 'AgX'
+    scene.view_settings.look = 'AgX - Medium High Contrast'
+    scene.view_settings.exposure = 0.55
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 48
     scene.cycles.use_denoising = True
+    cycles = bpy.context.preferences.addons['cycles'].preferences
+    try:
+        cycles.compute_device_type = 'OPTIX'
+        cycles.get_devices()
+        for device in cycles.devices:
+            device.use = device.type == 'OPTIX'
+        if any(device.use for device in cycles.devices):
+            scene.cycles.device = 'GPU'
+    except TypeError:
+        pass  # no OptiX here: render on the CPU
     scene.render.film_transparent = True
     scene.render.resolution_x, scene.render.resolution_y = 1920, 1560
     scene.render.resolution_percentage = percent
@@ -400,9 +506,5 @@ island()
 serving_table()
 sconce(0.0, 1.85, 2.05)
 sconce(0.0, 4.6, 2.05)
-before = set(bpy.data.objects)
-lev()
-figure = bpy.data.objects['lev']
-figure.location, figure.scale = (2.45, 1.55, 0), (1.25,) * 3
-figure.rotation_euler.z = math.radians(30)
+cozy()
 shoot(int(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else 100)
