@@ -1,3 +1,4 @@
+import { isShared } from '../content/heroes';
 import { startLayout, type Layout } from '../content/layout';
 import { project, view } from './iso';
 
@@ -59,7 +60,7 @@ function contents(frame: Framing, layout: Layout, guests: Box[]) {
   if (frame !== 'kitchen' && terrace) areas.push(terrace);
   const points = areas.flatMap(({ x, y, w, h }) => [project({ x, y }, view), project({ x: x + w, y }, view), project({ x, y: y + h }, view), project({ x: x + w, y: y + h }, view)]);
   const floor = { left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)), top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) };
-  const objects = layout.entries.filter(entry => frame === 'overview' || entry.zone === frame || entry.id === 'pass').map(({ position, footprint }) => {
+  const objects = layout.entries.filter(entry => frame === 'overview' || entry.zone === frame || isShared(entry.id)).map(({ position, footprint }) => {
     const foot = project({ x: position.x + footprint.w, y: position.y + footprint.h }, view);
     return hitBox(foot.x, foot.y, 96, 76);
   });

@@ -26,8 +26,8 @@ function busyRoom(): GameState {
 
 describe('the other hero\'s work', () => {
   it.each([
-    ['hero-1', ['table-1', 'table-2', 'entrance', 'cash-desk', 'dish-return']],
-    ['hero-2', ['fridge', 'cutting-board', 'stove', 'sink', 'counter']],
+    ['hero-1', ['table-1', 'table-2', 'entrance', 'cash-desk']],
+    ['hero-2', ['dry-shelf', 'fridge', 'cutting-board', 'stove', 'sink', 'drainer', 'counter', 'tea-corner', 'shelf']],
   ] as const)('is refused to %s by walk, task and use, changing nothing', (characterId, foreign) => {
     const state = busyRoom();
     const before = structuredClone(state);
@@ -45,7 +45,7 @@ describe('the other hero\'s work', () => {
     }
     expect(tasks).toBeGreaterThan(0);
     expect(state).toStrictEqual(before);
-    // Every other entry is this hero's, the pass among them.
+    // Every other entry is this hero's, the pass and the rack among them.
     for (const { id: targetId } of startLayout.entries.filter(({ id }) => id !== 'stove2' && !(foreign as readonly string[]).includes(id))) {
       expect(dispatch(structuredClone(before), pause, { type: 'WALK', characterId, targetId }), targetId).not.toMatchObject({ reason: 'other-hero' });
     }

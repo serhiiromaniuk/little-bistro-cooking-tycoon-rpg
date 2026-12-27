@@ -2,7 +2,7 @@
 import { KEYSTONES, payersOf, skills, type Skill } from '../src/content/skills.ts';
 import { items, type Item } from '../src/content/items.ts';
 import { decorCategories, decorSpots, floorColours, wallColours } from '../src/content/decor.ts';
-import { heroRoles } from '../src/content/heroes.ts';
+import { heroRoles, isShared, RACK_ENTRY_ID } from '../src/content/heroes.ts';
 import { BASE_ATMOSPHERE, MAX_ATMOSPHERE, reviewTexts } from '../src/content/reviews.ts';
 import { lessons, scenes, type Lesson } from '../src/content/story.ts';
 import { ingredients } from '../src/content/ingredients.ts';
@@ -92,7 +92,7 @@ export function validateApproaches(layout: Layout): string[] {
   const errors: string[] = [];
   for (const entry of layout.entries) {
     for (const anchor of entry.anchors) {
-      const zone = entry.id === 'pass'
+      const zone = isShared(entry.id)
         ? (['kitchen', 'dining'] as const).find(side => inArea(layout, side, anchor))
         : entry.zone;
       if (!zone || !paths.findPath(starts[zone], anchor, zone)) {
@@ -164,8 +164,8 @@ export function validateProjects(list: readonly Project[]): string[] {
     const guests = [door, ...queue, ...Object.values(seats), desk];
     if (new Set(guests.map(({ x, y }) => `${x},${y}`)).size !== guests.length) found.push('two guest cells in one place');
     const paths = createPaths(layout);
-    // Guests stay in the hall, the dish return included.
-    const hatch = layout.entries.find(entry => entry.id === 'dish-return')!.anchors[0]!;
+    // Guests stay in the hall, the hall side of the dirty rack included.
+    const hatch = layout.entries.find(entry => entry.id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(layout, 'dining', cell))!;
     for (const cell of [...guests, hatch]) if (!paths.findPath(door, cell, 'dining')) found.push(`guests cannot reach ${cell.x},${cell.y} inside the dining zone`);
     // Each hero walks only their own zone: every new entry is reached from where the zone is entered.
     for (const project of set) {

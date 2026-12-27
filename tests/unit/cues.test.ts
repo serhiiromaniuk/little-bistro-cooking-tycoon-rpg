@@ -63,7 +63,7 @@ describe('cues of work that ends at once', () => {
 
   it('shows her talking after a greeting at the door', () => {
     const state = service('queue');
-    state.characters[1]!.cell = { x: 10, y: 3 };
+    state.characters[1]!.cell = { x: 9, y: 3 };
     const game = play(state);
     game.send('hero-2', 'entrance');
     lasts(game, () => game.mira().cue, 'greeting', 'entrance');

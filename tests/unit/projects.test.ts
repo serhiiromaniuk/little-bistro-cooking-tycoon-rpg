@@ -46,7 +46,7 @@ describe('the larger hall', () => {
 
   it('lets guests reach every seat, the desk and the dish return inside the hall', () => {
     const { door, queue, seats, desk } = grown.guestCells;
-    const hatch = grown.entries.find(({ id }) => id === 'dish-return')!.anchors[0]!;
+    const hatch = grown.entries.find(({ id }) => id === 'rack')!.anchors[1]!;
     for (const cell of [...queue, ...Object.values(seats), desk, hatch]) expect(paths.findPath(door, cell, 'dining')).not.toBeNull();
     for (const seat of Object.values(seats)) {
       expect(paths.findPath(seat, hatch, 'dining')).not.toBeNull();

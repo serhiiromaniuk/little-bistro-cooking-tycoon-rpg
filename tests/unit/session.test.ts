@@ -692,12 +692,15 @@ test('a tap on a station with nothing to do says what the place is for', () => {
   let now = 0;
   while (session.walking() !== '') session.frame(now += 100);
   session.selectHero('hero-2');
-  expect(tap('dish-return')).toEqual(['Гості лишають тут посуд', null]);
+  expect(tap('rack')).toEqual(['Гості лишають тут посуд', null]);
   // Another hero's station still offers the switch and explains nothing.
   session.selectHero('hero-1');
   for (let i = 0; i < 40; i++) session.frame(now += 100);
-  expect(tap('dish-return')).toEqual([null, null]);
-  expect(session.switchPrompt()).toBe('hero-2');
+  expect(tap('tea-corner')).toEqual(['Чайний куток: чайник і заварка', null]);
+  session.selectHero('hero-2');
+  for (let i = 0; i < 40; i++) session.frame(now += 100);
+  expect(tap('shelf')).toEqual([null, null]);
+  expect(session.switchPrompt()).toBe('hero-1');
 });
 
 test('the pass explains nothing to a hero who has something to take or to put there', () => {

@@ -48,11 +48,12 @@ const PATIENCE_DEPTH = 100010;
 
 /**
  * Where the ware stands on the furniture of art/stations.py and where its counts hang, from the
- * station's foot. The clean count is on the front of the counter. Lev stands at the sink and before it,
- * so the dirty count hangs over it, above its name and left of its frame.
+ * station's foot. Lev stands before the counter and the sink, so the clean count hangs on the near side
+ * of the counter, inside what the view keeps clear of the tickets, and the dirty one over the sink,
+ * above its name and left of its frame.
  */
 const wareSpots = {
-  counter: { state: 'clean', title: 'Чисті', plate: { x: 5, y: -40 }, cup: { x: -7, y: -44 }, sign: { x: -13, y: -15 } },
+  counter: { state: 'clean', title: 'Чисті', plate: { x: -5, y: -37 }, cup: { x: -15, y: -42 }, sign: { x: -29, y: -8 } },
   sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: -44, y: -107 } },
 } as const satisfies Record<string, { state: WareState; title: string } & Record<WareKind | 'sign', { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
@@ -68,9 +69,9 @@ function dirtyCountBox(): Box {
 const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
 /** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
-const floorMiddle = (id: string) => id === 'counter' ? { x: 16, y: -24 } : { x: 0, y: -16 };
-/** Where the dishwasher stands beside the sink, from the sink's foot. */
-const DISHWASHER = { x: -30, y: 12 };
+const FLOOR_MIDDLE = { x: 0, y: -16 };
+/** The dishwasher stands under the drainer, drawn this much smaller so that it fits below the top. */
+const DISHWASHER_SIZE = 0.75;
 
 /** How far in front of the back wall a decoration on the floor stands. */
 const DECOR_ROW = 0.35;
@@ -87,7 +88,7 @@ function terraceBox() {
 
 /**
  * Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner.
- * The step keeps a plate clear of its neighbour's food, and the row clear of the dish return in front.
+ * The step keeps a plate clear of its neighbour's food, and the row clear of the rack in front.
  */
 const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 11 - (place - 1) * 21, y: y - 47 + (place - 1) * 8 });
 
@@ -124,7 +125,7 @@ const PICKUP_PER_LINE = 3;
  * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
-const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { x: -28, y: -98 }, counter: { x: 46, y: -70 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
+const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
 /** How high over a stove's foot the tag of its pan hangs, above the stage sign, and the tag over that one. */
 const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
 
@@ -135,12 +136,12 @@ const MOVED_SIGN_DEPTH = 99980;
 /**
  * Where the middle of a station's sign is, from the station's foot: on free wall or floor, so signs of
  * a readable size do not lie on each other in the zone views. The back row stands too close for that,
- * so its signs are fanned out over the wall, each tied to its station by a line. The counter's lies on the
- * floor to its right: the view keeps the counter itself clear of the tickets, but nothing to its left.
+ * so its signs are fanned out over the wall, each tied to its station by a line. Those of the left wall lie
+ * on the floor to their right: the view keeps the stations clear of the tickets, but nothing to their left.
  */
 const signSpots: Record<string, { x: number; y: number; line?: true }> = {
-  fridge: { x: 57, y: -110, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
-  sink: { x: 9, y: -71 }, counter: { x: 78, y: -13 }, pass: { x: -74, y: -55 }, 'dish-return': { x: -58, y: 22 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
+  'dry-shelf': { x: -44, y: -72 }, fridge: { x: 57, y: -110, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
+  sink: { x: 9, y: -71 }, drainer: { x: -44, y: -80, line: true }, counter: { x: 66, y: -3 }, 'tea-corner': { x: 40, y: 3 }, shelf: { x: 44, y: -3 }, pass: { x: -74, y: -55 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
 };
 /** Tables, the desk and whatever has no spot of its own: on the floor in front. */
 const SIGN_BELOW = { x: 0, y: 12 } as const;
@@ -944,7 +945,7 @@ export class BistroScene extends Phaser.Scene {
         // A dish is shown as this work will leave it: chopped, assembled, mixed or on its plate. At the
         // counter it lies on the cloth, behind the clean ware.
         const atCounter = working.targetId === 'counter';
-        wanted.set(key, { x: station.x + (atCounter ? 32 : 0), y: station.y - (atCounter ? 55 : 48) - beat * 4, frame: foodFrame(working.dishId, (carrying?.stepsDone ?? 0) + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
+        wanted.set(key, { x: station.x + (atCounter ? 8 : 0), y: station.y - 48 - beat * 4, frame: foodFrame(working.dishId, (carrying?.stepsDone ?? 0) + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
       } else if (working.operationId === 'wash') {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
@@ -964,7 +965,7 @@ export class BistroScene extends Phaser.Scene {
     const { aside } = this.session.roomMarks();
     if (aside) {
       const counter = this.station('counter');
-      wanted.set('aside', { x: counter.x + 42, y: counter.y - 45, frame: foodFrame(aside.dishId, aside.stepsDone), depth: counter.depth + 0.18, size: FOOD.box + 0.1 });
+      wanted.set('aside', { x: counter.x + 10, y: counter.y - 38, frame: foodFrame(aside.dishId, aside.stepsDone), depth: counter.depth + 0.18, size: FOOD.box + 0.1 });
     }
     const pass = this.station('pass');
     this.session.passFood().forEach((dishId, place) => {
@@ -998,16 +999,15 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const { image } of this.chairs.values()) setArt(image, owned.includes('comfy-chairs') ? 'comfy-chairs' : 'chair');
     if (owned.includes('dishwasher')) {
-      const sink = this.station('sink');
-      wanted.set('dishwasher', { x: sink.x + DISHWASHER.x, y: sink.y + DISHWASHER.y, frame: 'dishwasher', depth: sink.depth + 0.1 });
+      const drainer = this.station('drainer');
+      wanted.set('dishwasher', { x: drainer.x + FLOOR_MIDDLE.x, y: drainer.y + FLOOR_MIDDLE.y, frame: 'dishwasher', depth: drainer.depth + 0.1, size: DISHWASHER_SIZE });
     }
     // Over its station or machine, and under the ware, the dish and the washing up there.
     for (const [id, fitting] of Object.entries(this.session.fitted())) {
       const machine = id === 'dishwasher';
-      const station = this.station(machine ? 'sink' : id);
+      const station = this.station(machine ? 'drainer' : id);
       if (!station.visible) continue;
-      const { x, y } = machine ? DISHWASHER : floorMiddle(id);
-      wanted.set(`fitting-${id}`, { x: station.x + x, y: station.y + y, frame: fitting, depth: station.depth + 0.15 });
+      wanted.set(`fitting-${id}`, { x: station.x + FLOOR_MIDDLE.x, y: station.y + FLOOR_MIDDLE.y, frame: fitting, depth: station.depth + 0.15, ...machine && { size: DISHWASHER_SIZE } });
     }
     if (owned.includes('pro-knife')) {
       // On the right of the top: the food of the work hides the middle and a fitted blade swings on the left.
@@ -1091,7 +1091,7 @@ export class BistroScene extends Phaser.Scene {
     const { aside } = this.session.roomMarks();
     if (aside) {
       const counter = this.station('counter');
-      this.tag('aside', counter.x + 22, counter.y + 12, aside.number === null ? 'Відкладено' : `Відкладено №${aside.number}`, aside.dishId);
+      this.tag('aside', counter.x + 6, counter.y + 16, aside.number === null ? 'Відкладено' : `Відкладено №${aside.number}`, aside.dishId);
     }
     const payment = this.session.payment();
     if (payment !== null) {

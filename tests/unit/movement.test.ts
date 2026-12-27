@@ -38,7 +38,7 @@ describe('tick-based walks', () => {
     const { state } = game();
     expect(state.characters).toEqual([
       { id: 'hero-1', cell: at(2, 3), walk: null, task: null, carrying: null },
-      { id: 'hero-2', cell: at(8, 4), walk: null, task: null, carrying: null },
+      { id: 'hero-2', cell: at(7, 4), walk: null, task: null, carrying: null },
     ]);
     for (const { cell } of state.characters) expect(roomOf(state).paths.isFree(cell)).toBe(true);
   });
@@ -118,12 +118,20 @@ describe('target reservations (Q06)', () => {
     const { state, hero, walk, run } = game();
     walk('hero-1', 'pass');
     expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
-    run(TICKS_PER_CELL * 3 - 1);
+    run(TICKS_PER_CELL * 2 - 1);
     expectRejected(state, () => walk('hero-2', 'pass'), 'target-reserved');
 
     run(1);
     expect(walk('hero-2', 'pass').accepted).toBe(true);
     expect(hero('hero-2').walk!.targetId).toBe('pass');
+  });
+
+  it('reserves the two sides of the dirty rack apart', () => {
+    const { walk, run, hero } = game();
+    expect(walk('hero-1', 'rack').accepted).toBe(true);
+    expect(walk('hero-2', 'rack').accepted).toBe(true);
+    run(TICKS_PER_CELL * 12);
+    expect([hero('hero-1').cell, hero('hero-2').cell]).toEqual([at(4, 4), at(6, 4)]);
   });
 
   it('rejects a duplicate tap, in the same tick and later', () => {

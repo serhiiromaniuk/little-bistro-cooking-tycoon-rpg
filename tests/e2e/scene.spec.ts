@@ -129,7 +129,7 @@ test('zoomed taps order the active hero and feet follow interpolated core positi
   verify(moving);
   expect(await page.evaluate(() => window.__bistro!.spriteFrame!('hero-1'))).toBe('lev');
   expect(moving[1]!.walk).toBeNull();
-  expect(moving[1]!.cell).toEqual({ x: 8, y: 4 });
+  expect(moving[1]!.cell).toEqual({ x: 7, y: 4 });
   await expect.poll(async () => (await sample())[0]!.walk, { timeout: 5000 }).toBeNull();
   const arrived = await sample();
   verify(arrived);

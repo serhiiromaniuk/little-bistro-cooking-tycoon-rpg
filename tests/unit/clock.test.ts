@@ -27,7 +27,7 @@ describe('new game state', () => {
       view: 'focus',
       characters: [
         { id: 'hero-1', cell: { x: 2, y: 3 }, walk: null, task: null, carrying: null },
-        { id: 'hero-2', cell: { x: 8, y: 4 }, walk: null, task: null, carrying: null },
+        { id: 'hero-2', cell: { x: 7, y: 4 }, walk: null, task: null, carrying: null },
       ],
       staff: [],
       training: { taught: [], learning: null },

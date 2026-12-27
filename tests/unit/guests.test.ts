@@ -213,7 +213,7 @@ describe('greeting', () => {
 
   it('also happens when she is there to write the board', () => {
     const state = crowded(); state.items = ['chalkboard'];
-    state.characters[1]!.cell = { x: 10, y: 3 };
+    state.characters[1]!.cell = { x: 9, y: 3 };
     const result = dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board' });
     expect(hellos(result.events)).toHaveLength(2);
     const walking = crowded(); walking.items = ['chalkboard'];

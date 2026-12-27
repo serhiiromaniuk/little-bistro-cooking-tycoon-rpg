@@ -21,7 +21,7 @@ describe('session walking', () => {
     expect(first.walk?.stepTicks).toBe(1);
     expect(first.foot).toEqual({ x: 1.5, y: 3 });
     expect(first.step).toEqual({ dx: -1, dy: 0, distance: 0.5 });
-    expect(second.foot).toEqual({ x: 8, y: 4 });
+    expect(second.foot).toEqual({ x: 7, y: 4 });
     expect(second.walk).toBeNull();
     session.selectHero('hero-2');
     session.walkTo('table-1');
@@ -58,7 +58,7 @@ describe('session walking', () => {
   it.each([false, true])('names whose work a foreign tap is and offers the switch, moving nobody (overview %s)', (overview) => {
     const session = createSession(() => {});
     if (overview) session.toggleOverview();
-    for (const target of ['table-2', 'entrance', 'cash-desk', 'dish-return']) {
+    for (const target of ['table-2', 'entrance', 'cash-desk']) {
       session.walkTo(target);
       expect(session.switchPrompt(), target).toBe('hero-2');
     }
@@ -70,7 +70,7 @@ describe('session walking', () => {
     expect(session.switchPrompt()).toBeNull();
     expect(session.heroes().map(({ walk }) => walk?.targetId ?? null)).toEqual(['pass', null]);
     session.selectHero('hero-2');
-    for (const target of ['fridge', 'cutting-board', 'stove', 'sink', 'counter']) {
+    for (const target of ['dry-shelf', 'fridge', 'cutting-board', 'stove', 'sink', 'drainer', 'counter', 'tea-corner', 'shelf']) {
       session.walkTo(target);
       expect(session.switchPrompt(), target).toBe('hero-1');
     }

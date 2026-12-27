@@ -23,8 +23,8 @@ describe('layout paths', () => {
 
   it('selects the reachable pass anchor on the actor side', () => {
     const paths = createPaths();
-    expect(paths.pathToEntry({ x: 1, y: 3 }, 'pass')?.at(-1)).toEqual({ x: 4, y: 2 });
-    expect(paths.pathToEntry({ x: 10, y: 4 }, 'pass')?.at(-1)).toEqual({ x: 6, y: 2 });
+    expect(paths.pathToEntry({ x: 1, y: 3 }, 'pass')?.at(-1)).toEqual({ x: 4, y: 3 });
+    expect(paths.pathToEntry({ x: 10, y: 4 }, 'pass')?.at(-1)).toEqual({ x: 6, y: 3 });
     expect(paths.pathToEntry({ x: 1, y: 3 }, 'missing')).toBeNull();
   });
 

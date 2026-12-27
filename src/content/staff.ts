@@ -49,7 +49,7 @@ export const staff: readonly Worker[] = [
     wageMinor: 20_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
     about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',
-    wageMinor: 18_000, demandPercent: 115, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 4, y: 4 }, frame: 'assistant' },
+    wageMinor: 18_000, demandPercent: 115, requires: 'F10', jobs: ['chop', 'wash'], zone: 'kitchen', startCell: { x: 3, y: 5 }, frame: 'assistant' },
 ];
 
 /** What is said over a worker on the way to each job, and at it. */

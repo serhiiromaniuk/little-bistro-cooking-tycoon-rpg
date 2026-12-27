@@ -51,7 +51,7 @@ test('the paused first frame places heroes by ID even when the save lists hero-2
   await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
   const positions = await page.evaluate(() => window.__bistro!.heroes!().map(({ id }) =>
     window.__bistro!.spritePosition!(id)));
-  expect(positions).toEqual([{ x: 528, y: 297 }, { x: 368, y: 185 }]);
+  expect(positions).toEqual([{ x: 496, y: 281 }, { x: 368, y: 185 }]);
 });
 
 test('a reload between autosaves and a cancelled new game restore the last autosave without catch-up', async ({ page }) => {

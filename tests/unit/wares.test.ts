@@ -171,7 +171,7 @@ describe('wares in use', () => {
     const read = readSnapshot(createSnapshot(state, 1));
     expect(read.ok && read.snapshot.state).toEqual(state);
     run(() => state.wares.plate.dirty === 1);
-    expect(state.guests[0]).toMatchObject({ phase: 'to-desk', ware: null, cell: { x: 7, y: 4 } });
+    expect(state.guests[0]).toMatchObject({ phase: 'to-desk', ware: null, cell: { x: 6, y: 4 } });
     run(() => state.guests[0]!.phase === 'paying');
     expect(state.guests[0]!.cell).toEqual({ x: 9, y: 6 });
   });

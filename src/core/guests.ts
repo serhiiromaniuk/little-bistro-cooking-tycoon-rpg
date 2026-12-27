@@ -2,7 +2,8 @@ import { allDishes } from '../content/dishes.ts';
 import { hasBoard, stopListOf } from './board.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
-import { startLayout, type Cell } from '../content/layout.ts';
+import { RACK_ENTRY_ID } from '../content/heroes.ts';
+import { inArea, startLayout, type Cell } from '../content/layout.ts';
 import { cancelWalk, TICKS_PER_CELL } from './movement.ts';
 import { roomOf } from './room.ts';
 import { closedTables, openProjects } from './works.ts';
@@ -159,8 +160,8 @@ function scripted(arrival: Arrival): Arrival {
     patience: fullPatience(firstGuest.type, 1) };
 }
 
-/** Where guests who return their dishes hand them in. */
-export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === 'dish-return')!.anchors[0]!;
+/** Where guests who return their dishes hand them in: the hall side of the dirty rack. */
+export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(startLayout, 'dining', cell))!;
 
 /** A begun step is finished first, so a guest never jumps. */
 function route(state: GameState, guest: Guest, destination: Cell): void {

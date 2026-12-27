@@ -201,3 +201,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T48 guests: on both phones check that eating, smiling and the plate on its way to the hatch can be seen in the full hall. Desktop browsers only, renderer provisional.
 - T48 hall and bars: on both phones check the lamps' warm light over each wall colour (canvas blend modes) and the small patience bars in the line. Desktop browser only.
 - T48 new guest clips: inspect office workers, freelancers, the regular and Oksana seated on both phones; desktop views only, renderer provisional.
+- T54 kitchen places: on both phones check that the dry shelf, drainer, tea corner, shelf and dirty rack are told apart and can each be tapped (grey layout; final art is T60).

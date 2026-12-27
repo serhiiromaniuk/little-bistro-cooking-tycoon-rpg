@@ -142,6 +142,8 @@ export interface RoomMarks {
 
 /** The stations of the kitchen that show what Lev would do there. */
 const PREVIEWED = ['cutting-board', 'counter', ...STOVE_SLOTS];
+/** Places nothing is done at yet: a walk there only says what they are for. */
+const IDLE_WALKS = [BOARD_ID, 'dry-shelf', 'fridge', 'drainer', 'tea-corner', 'shelf', 'rack'];
 
 export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; shelf?: boolean; writer?: SaveWriter; restored?: boolean } = {}) {
   // The developer's option shapes a new game and every next morning; a loaded day keeps its own.
@@ -417,13 +419,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       : reason === 'broken' ? faultText(activeBreakdown(state)!) : refusals[reason];
   /**
    * What a station is for, said to a tap that finds nothing to do there (Playtest1 (a) 7), or
-   * undefined. A walk to the board, the fridge or the returns never has anything to do.
+   * undefined. A walk to one of `IDLE_WALKS` never has anything to do.
    */
   const idleWords = (command: Command, refused: string | null, emptyPass: boolean): string | undefined => {
     if (command.type !== 'WALK' && command.type !== 'ASSIGN_TASK') return undefined;
     const { targetId } = command;
     const nothing = refused ? refused === 'nothing-to-cook' || refused === 'nothing-to-wash'
-      : command.type === 'WALK' && (targetId === BOARD_ID || targetId === 'fridge' || targetId === 'dish-return' || emptyPass);
+      : command.type === 'WALK' && (IDLE_WALKS.includes(targetId!) || emptyPass);
     return nothing && targetId ? findEntry(targetId)?.idle : undefined;
   };
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */

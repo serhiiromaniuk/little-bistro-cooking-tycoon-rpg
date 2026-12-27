@@ -9,7 +9,7 @@ import { BREAKS_NEEDED, competingKeystone, findSkill, FUTURE_TIP, KEYSTONE_TIPS,
 import { BOOK_DAYS, countOrder, MAX_LOYALTY, type Regular, factIds, startBook, startRegular, type Book, type BookVisit } from '../core/book.ts';
 import { DISTRICT_FROM_DAY } from '../core/district.ts';
 import { items, PREP_TIP } from '../content/items.ts';
-import { heroRoles } from '../content/heroes.ts';
+import { heroRoles, RACK_ENTRY_ID } from '../content/heroes.ts';
 // Versioned save envelope (TR §4.2). Stored or imported data is unknown until readSnapshot accepts it.
 import { cashDirection, isOnce, LOAN_MINOR, REPAYMENT_FROM_DAY, type DaySums, type Ledger, type LedgerKind, type Loan } from '../core/ledger.ts';
 import { emptyTally, HISTORY_DAYS, wasteCauses, type DayRecord, type LossReason, type Tally } from '../core/day.ts';
@@ -46,7 +46,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 80;
+export const SCHEMA_VERSION = 81;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -257,8 +257,10 @@ function readHeroes(value: unknown, tick: number, owned: readonly string[], room
 
 /** A target has one owner among heroes and workers, whether by walk or by task (Q06). */
 function oneOwnerEach(holders: readonly (CharacterState | WorkerState)[]): boolean {
-  const targets = holders.flatMap(({ walk, task }) =>
-    [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]);
+  // The rack is two targets, one on each side.
+  const targets = holders.flatMap(({ cell, walk, task }) =>
+    [...new Set([walk?.targetId ?? [], task?.targetId ?? []].flat())]
+      .map(target => target === RACK_ENTRY_ID ? `${target}:${inZone('kitchen', walk?.path.at(-1) ?? cell)}` : target));
   const exclusive = targets.filter(target => !isTable(target));
   // Two may walk to a table, but only one of them clears it. A waiter's errand is only a walk:
   // he looks again on arrival, so Mira may be warning the same guest.

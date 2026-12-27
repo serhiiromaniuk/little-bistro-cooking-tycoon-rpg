@@ -1,3 +1,4 @@
+import { isShared } from '../content/heroes.ts';
 import { inArea, startLayout, type Cell, type Layout, type ZoneId } from '../content/layout.ts';
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
@@ -54,13 +55,13 @@ export function createPaths(layout: Layout = startLayout) {
     return path ? copy(path) : null;
   }
 
-  /** Pick the shortest reachable anchor; for the pass, stay on the side of `within`, or else of the actor's zone. */
+  /** Pick the shortest reachable anchor; for the pass and the rack, stay on the side of `within`, or else of the actor's zone. */
   function pathToEntry(from: Cell, entryId: string, within?: ZoneId): Cell[] | null {
     const entry = entries.find((candidate) => candidate.id === entryId);
     if (!entry) return null;
     const side = within ?? zoneIds.find((zone) => inArea(floor, zone, from));
-    if (entryId === 'pass' && !side) return null;
-    const anchors = entryId === 'pass' ? entry.anchors.filter((anchor) => inArea(floor, side!, anchor)) : entry.anchors;
+    if (isShared(entryId) && !side) return null;
+    const anchors = isShared(entryId) ? entry.anchors.filter((anchor) => inArea(floor, side!, anchor)) : entry.anchors;
     let best: Cell[] | null = null;
     for (const anchor of anchors) {
       const path = findPath(from, anchor, within);

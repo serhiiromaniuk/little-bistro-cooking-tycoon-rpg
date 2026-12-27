@@ -19,12 +19,12 @@ describe('start layout', () => {
   it('has the GDD §4 stations in their zones', () => {
     const ids = (zone: string) => startLayout.entries.filter((entry) => entry.zone === zone).map((entry) => entry.id);
 
-    expect(ids('kitchen')).toEqual(['fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass']);
-    expect(ids('dining')).toEqual(['table-1', 'table-2', 'entrance', 'cash-desk', 'dish-return']);
+    expect(ids('kitchen')).toEqual(['dry-shelf', 'fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'drainer', 'counter', 'tea-corner', 'shelf', 'pass', 'rack']);
+    expect(ids('dining')).toEqual(['table-1', 'table-2', 'entrance', 'cash-desk']);
   });
 
-  it('lets both sides reach the pass', () => {
-    const { anchors } = startLayout.entries.find((entry) => entry.id === 'pass')!;
+  it.each(['pass', 'rack'])('lets both sides reach the %s', (id) => {
+    const { anchors } = startLayout.entries.find((entry) => entry.id === id)!;
     const { kitchen, dining } = startLayout.zones;
 
     expect(anchors.some((anchor) => anchor.x < kitchen.x + kitchen.w)).toBe(true);
@@ -56,7 +56,7 @@ describe('layout validator', () => {
     ['an empty footprint', { footprint: { w: 0, h: 1 } }, 'out of bounds'],
     ['a fractional position', { position: { x: 3.5, y: 0 } }, 'out of bounds'],
     ['overlapping footprints', { position: { x: 2, y: 0 } }, 'stove: footprint overlaps cutting-board at 2,0'],
-    ['a partial overlap', { position: { x: 0, y: 5 } }, 'counter: footprint overlaps stove at 0,5'],
+    ['a partial overlap', { position: { x: 5, y: 1 }, footprint: { w: 1, h: 2 } }, 'pass: footprint overlaps stove at 5,2'],
     ['no anchor', { anchors: [] }, 'stove: no anchor'],
     ['an anchor off the grid', { anchors: [{ x: 3, y: -1 }] }, 'anchor 3,-1 is off the grid'],
     ['an anchor on another station', { anchors: [{ x: 2, y: 0 }] }, 'anchor 2,0 is on cutting-board'],

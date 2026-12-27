@@ -8,7 +8,7 @@ from corner import (BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, bottle, door, fla
                     surface, top, turned_leg)
 from render import ball, box, cylinder, ring
 
-PORCELAIN, BRASS = '#F4F1E8', '#C79A45'
+PORCELAIN, BRASS, IRON_DARK = '#F4F1E8', '#C79A45', '#3B4448'
 
 
 def cabinet(half_x=0.44, half_y=0.42, height=0.62, side_door=True):
@@ -144,39 +144,106 @@ def sink():
     small_plant(-0.38, 0.35, z, '#A9C77A', 0.06)
 
 
-def long_run(open_shelf):
-    """The 1x2 pieces run along grid y."""
+def long_run():
+    """The 1x2 piece runs along grid y."""
     for y in (-0.54, 0.54):
         stones((-0.3, y - 0.11, 0.0), (0.3, y + 0.11, 0.56), 0.17)
-    if open_shelf:
-        for z in (0.1, 0.33):
-            slab((0, 0, z), (0.54, 0.96, 0.045), GREEN(), 0.012)
-        # Bread and folded linen. No plates here: every plate the player sees is one that is counted.
-        for y in (-0.27, 0.27):
-            basket(0, y, 0.123)
-        for y, color in ((-0.3, 'green'), (0.02, 'red'), (0.32, 'green')):
-            for i in range(3):
-                cloth(0.05, y, 0.353 + i * 0.022, 0.3, 0.24, color=color)
-    else:
-        slab((0, 0, 0.3), (0.54, 0.9, 0.52), GREEN(), 0.015)
-        for y in (-0.22, 0.22):
-            door('x', (0.275, y), 0.31, 0.4, 0.42)
+    for z in (0.1, 0.33):
+        slab((0, 0, z), (0.54, 0.96, 0.045), GREEN(), 0.012)
+    # Bread and folded linen. No plates here: every plate the player sees is one that is counted.
+    for y in (-0.27, 0.27):
+        basket(0, y, 0.123)
+    for y, color in ((-0.3, 'green'), (0.02, 'red'), (0.32, 'green')):
+        for i in range(3):
+            cloth(0.05, y, 0.353 + i * 0.022, 0.3, 0.24, color=color)
     top(-0.33, 0.33, -0.65, 0.65, 0.62)
 
 
+def wall_cabinet():
+    """A cupboard of the left wall. Its top spans the whole cell along the wall, so neighbours make one run."""
+    slab((0, 0, 0.05), (0.76, 0.96, 0.1), GREEN_DARK(), 0.01)
+    slab((0, 0, 0.335), (0.84, 0.96, 0.47), GREEN(), 0.02)
+    door('x', (0.425, 0), 0.335, 0.76, 0.37)
+    door('y', (0, -0.485), 0.335, 0.68, 0.37, brace=False)
+    top(-0.45, 0.45, -0.5, 0.5, 0.62)
+
+
 def counter():
-    long_run(False)
-    jar(-0.2, 0.36, 0.645, '#E6D4B9', 0.075, 0.18)
-    jar(-0.2, 0.54, 0.645, '#C94532', 0.065, 0.14)
-    jar(-0.03, 0.55, 0.645, '#6E8F4A', 0.055, 0.12)
-    candle(0.2, 0.54, 0.645)
+    wall_cabinet()
+    crock(-0.3, 0.34, 0.645)
+    jar(-0.31, 0.06, 0.645, '#C94532', 0.065, 0.14)
     # The clean ware stands at the near end (art/ware.py), and the dish being made on the cloth.
-    cloth(0.02, 0.1, 0.638, 0.44, 0.3, 0.05)
-    bottle(-0.24, 0.2, 0.645, '#35502C')
+    cloth(0.02, 0.14, 0.638, 0.44, 0.34, 0.05)
+
+
+def tea_corner():
+    wall_cabinet()
+    z = 0.645
+    # A kettle with its spout to the room, a red tea tin and a jug of bottled water.
+    ball((0.0, 0.06, z + 0.13), 0.17, '#3E8E98', scale=(1, 1, 0.85), roughness=0.2)
+    cylinder((0.0, 0.06, z + 0.275), 0.075, 0.03, BRASS, metallic=0.9)
+    ball((0.0, 0.06, z + 0.31), 0.025, '#3B2E28')
+    ring((0.0, 0.06, z + 0.27), 0.14, 0.018, '#3B2E28', metallic=0).rotation_euler.x = math.pi / 2
+    cylinder((0.19, 0.06, z + 0.17), 0.028, 0.18, '#3E8E98', rotation=(0, math.pi / 3.2, 0))
+    cylinder((-0.26, 0.3, z + 0.11), 0.09, 0.22, '#B0392F', roughness=0.35)
+    cylinder((-0.26, 0.3, z + 0.235), 0.095, 0.035, BRASS, metallic=0.9)
+    # The same bottled water as on the dry shelf: nothing here may read as a cup.
+    cylinder((-0.22, -0.28, z + 0.13), 0.085, 0.26, '#8FC3D9', bevel=0.04, roughness=0.08)
+    cylinder((-0.22, -0.28, z + 0.29), 0.035, 0.07, '#8FC3D9', roughness=0.08)
+    cylinder((-0.22, -0.28, z + 0.34), 0.042, 0.035, '#2C525C')
+
+
+def drainer():
+    """A slatted shelf on two stone piers; the bought dishwasher stands between them."""
+    for y in (-0.43, 0.43):
+        stones((-0.38, y - 0.07, 0.0), (0.38, y + 0.07, 0.56), 0.17)
+    slab((-0.4, 0, 0.3), (0.05, 0.86, 0.56), GREEN_DARK(), 0.01)
+    top(-0.45, 0.45, -0.5, 0.5, 0.62)
+    # Two rails, the slats between them and a row of pegs for the washed plates.
+    for x in (-0.28, 0.3):
+        cylinder((x, 0, 0.69), 0.022, 0.86, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
+    for i in range(7):
+        box((0.01, -0.36 + i * 0.12, 0.68), (0.58, 0.045, 0.03), '#C99B66', bevel=0.01)
+    for i in range(6):
+        cylinder((-0.2, -0.3 + i * 0.12, 0.78), 0.018, 0.17, '#B98552')
+
+
+def dry_shelf():
+    """Open shelves of what keeps without the cold, facing the kitchen from the corner."""
+    slab((0, 0.37, 0.57), (0.88, 0.06, 1.12), GREEN_DARK(), 0.012)
+    for x in (-0.42, 0.42):
+        slab((x, 0.07, 0.57), (0.06, 0.66, 1.12), GREEN(), 0.014)
+    for z in (0.08, 0.44, 0.78):
+        slab((0, 0.06, z), (0.8, 0.64, 0.045), BEAM(), 0.01)
+    top(-0.47, 0.47, -0.3, 0.42, 1.16)
+    # Sacks of flour and potatoes, bread and water, jars and oil.
+    for x, color in ((-0.2, '#E6D4B9'), (0.18, '#B99462')):
+        ball((x, -0.06, 0.22), 0.15, color, scale=(1, 0.85, 1), roughness=0.95)
+        cylinder((x, -0.06, 0.38), 0.05, 0.07, color, roughness=0.95)
+    basket(-0.19, -0.08, 0.46)
+    for x in (0.11, 0.27):
+        cylinder((x, -0.1, 0.57), 0.065, 0.22, '#8FC3D9', bevel=0.03, roughness=0.08)
+        cylinder((x, -0.1, 0.7), 0.028, 0.05, '#2C525C')
+    for x, color in ((-0.25, '#D9A441'), (-0.05, '#A8432F')):
+        jar(x, -0.1, 0.8, color, 0.08, 0.18)
+    bottle(0.2, -0.08, 0.8, '#8A8A2C')
+
+
+def shelf():
+    """A free board to put one load on, a higher one for the containers and the scrap bin beside."""
+    for y in (-0.44, 0.44):
+        slab((-0.38, y, 0.56), (0.09, 0.08, 1.12), BEAM(), 0.014)
+        slab((0.12, y, 0.31), (0.08, 0.07, 0.62), BEAM(), 0.012)
+    top(-0.45, 0.22, -0.5, 0.5, 0.62)
+    top(-0.45, -0.1, -0.5, 0.5, 1.06)
+    for y, color in ((-0.22, 'red'), (0.2, 'green')):
+        cloth(-0.14, y, 0.62, 0.28, 0.26, color=color)
+    cylinder((0.3, -0.24, 0.19), 0.15, 0.38, '#6E7C80', bevel=0.03, metallic=0.6)
+    cylinder((0.3, -0.24, 0.39), 0.165, 0.035, IRON_DARK, metallic=0.6)
 
 
 def serving_pass():
-    long_run(True)
+    long_run()
     for y in (-0.6, 0.6):
         cylinder((-0.26, y, 0.83), 0.022, 0.4, BRASS, metallic=0.9)
     cylinder((-0.26, 0, 1.03), 0.022, 1.22, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
@@ -254,26 +321,28 @@ def cash_desk():
     small_plant(-0.33, 0.26, z, '#D96BA0', 0.06)
 
 
-def dish_return():
-    """The hatch to the sink: an empty steel tray on rails and a flap in a frame. What is put here is washed next door."""
-    z = cabinet(height=0.52)
-    for y in (-0.4, 0.4):
-        slab((-0.36, y, z + 0.2), (0.07, 0.07, 0.4), BEAM(), 0.012)
-    slab((-0.36, 0, z + 0.42), (0.1, 0.94, 0.07), BEAM(), 0.014)
-    slab((-0.37, 0, z + 0.27), (0.03, 0.72, 0.2), GREEN(), 0.01)
-    for y in (-0.36, 0.36):
-        box((0.06, y, z + 0.012), (0.72, 0.03, 0.024), BRASS, bevel=0.006, metallic=0.9)
-    slab((0.06, 0, z + 0.03), (0.62, 0.66, 0.025), STEEL(), 0.01)
-    for x, y, w, d in ((0.06, -0.33, 0.66, 0.03), (0.06, 0.33, 0.66, 0.03), (-0.255, 0, 0.03, 0.66), (0.375, 0, 0.03, 0.66)):
-        slab((x, y, z + 0.055), (w, d, 0.06), STEEL(), 0.01)
-    cloth(0.2, -0.12, z + 0.044, 0.2, 0.26, 0.25, 'red')
+def rack():
+    """Low and open from both sides: a tray of slats and pegs for every plate and cup that is dirty."""
+    for x in (-0.34, 0.34):
+        for y in (-0.38, 0.38):
+            turned_leg(x, y, 0.5)
+    slab((0, 0, 0.2), (0.76, 0.84, 0.04), GREEN_DARK(), 0.008)
+    slab((0, 0, 0.53), (0.86, 0.94, 0.06), BEAM(), 0.012)
+    slab((0, 0, 0.57), (0.72, 0.8, 0.025), STEEL(), 0.008)
+    for x, y, w, d in ((0, -0.43, 0.86, 0.04), (0, 0.43, 0.86, 0.04), (-0.39, 0, 0.04, 0.86), (0.39, 0, 0.04, 0.86)):
+        slab((x, y, 0.62), (w, d, 0.09), RED(), 0.012)
+    for x in (-0.18, 0.12):
+        for i in range(5):
+            cylinder((x, -0.28 + i * 0.14, 0.65), 0.018, 0.15, '#B98552')
+    cloth(0.24, -0.16, 0.585, 0.2, 0.28, 0.25, 'red')
 
 
 # id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels)
 ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (63, 56), (27, 13))
 STATIONS = {
     'fridge': (fridge, *ONE), 'cutting-board': (cutting_board, *ONE), 'stove': (stove, *ONE), 'stove2': (stove2, *ONE),
-    'sink': (sink, *ONE), 'counter': (counter, *TWO), 'pass': (serving_pass, *TWO), 'table-1': (table, *ONE),
-    'entrance': (entrance, *ONE), 'cash-desk': (cash_desk, *ONE), 'dish-return': (dish_return, *ONE),
+    'sink': (sink, *ONE), 'counter': (counter, *ONE), 'pass': (serving_pass, *TWO), 'table-1': (table, *ONE),
+    'entrance': (entrance, *ONE), 'cash-desk': (cash_desk, *ONE), 'dry-shelf': (dry_shelf, *ONE), 'drainer': (drainer, *ONE),
+    'tea-corner': (tea_corner, *ONE), 'shelf': (shelf, *ONE), 'rack': (rack, *ONE),
 }
 random.seed(3)

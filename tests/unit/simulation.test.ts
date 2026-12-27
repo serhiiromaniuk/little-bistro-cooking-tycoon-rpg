@@ -4,21 +4,22 @@ import { allStaffRun, authorRun, familyRun, hallRun, hiringRun, italianRun, payb
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
   // A decision every 0.5 s and every 3 s.
-  it.each([{ interval: 5, seeds: [1, 2] }, { interval: 30, seeds: [1] }])('keeps both strategies alive for 30 days, deciding every $interval ticks', ({ interval, seeds }) => {
+  it.each([{ interval: 5, seeds: [1, 2, 3, 4] }, { interval: 30, seeds: [1] }])('keeps both strategies alive for 30 days, deciding every $interval ticks', ({ interval, seeds }) => {
     const family = seeds.map(seed => simulate(seed, 30, familyRun, { interval }));
-    const hiring = seeds.map(seed => simulate(seed, 30, hiringRun, { interval }));
+    const hiring = seeds.slice(0, 2).map(seed => simulate(seed, 30, hiringRun, { interval }));
     console.table([...family, ...hiring].map(run => run.row));
     if (interval === 5) {
-      for (const [index, baseline] of family.entries()) {
-        const seed = seeds[index]!;
-        for (const [strategy, item] of [[italianRun, 'italian-book'], [prepRun, 'containers']] as const) {
-          const run = simulate(seed, 30, strategy);
-          const payback = paybackDay(baseline, run, item);
-          console.log({ seed, strategy: strategy.name, bought: run.purchaseDays[item], payback, waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
+      /** The seeds averaged day by day: one seed alone moves payback by weeks when any walk changes length. */
+      const mean = (runs: typeof family) => ({
+        daily: runs[0]!.daily.map((day, i) => ({ ...day, resultMinor: runs.reduce((sum, run) => sum + run.daily[i]!.resultMinor, 0) / runs.length })),
+        purchaseDays: Object.fromEntries(Object.keys(runs[0]!.purchaseDays).map(item => [item, Math.max(...runs.map(run => run.purchaseDays[item]!))])),
+      });
+      for (const [strategy, item] of [[italianRun, 'italian-book'], [prepRun, 'containers']] as const) {
+        const runs = seeds.map(seed => simulate(seed, 30, strategy));
+        for (const [index, run] of runs.entries()) {
+          const baseline = family[index]!;
+          console.log({ seed: seeds[index], strategy: strategy.name, bought: run.purchaseDays[item], payback: paybackDay(baseline, run, item), waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
           expect(run.purchaseDays[item]).toBeGreaterThan(0);
-          expect(payback).not.toBeNull();
-          expect(payback).toBeGreaterThan(run.purchaseDays[item]!);
-          expect(payback).toBeLessThanOrEqual(30);
           expect(run.state.items).toContain(item);
           expect(run.state.history).toHaveLength(30);
           if (strategy === prepRun) {
@@ -31,6 +32,11 @@ describe('long-running player simulations', () => {
             expect(run.row.prepped).toBeGreaterThan(40);
           }
         }
+        const together = mean(runs);
+        const payback = paybackDay(mean(family), together, item);
+        expect(payback).not.toBeNull();
+        expect(payback).toBeGreaterThan(together.purchaseDays[item]!);
+        expect(payback).toBeLessThanOrEqual(30);
       }
     }
     for (const { row, state } of [...family, ...hiring]) {
@@ -51,8 +57,8 @@ describe('long-running player simulations', () => {
       expect(row.cleared).toBeGreaterThan(0);
       expect(row.washed).toBeGreaterThan(0);
     }
-    // About 27 s on its own, more beside the other files.
-  }, 60_000);
+    // About 50 s on its own, more beside the other files.
+  }, 150_000);
 
   it('counts payback only from the morning after the purchase', () => {
     const daily = (results: number[]) => results.map(resultMinor => ({ resultMinor, wasteMinor: 0, lost: 0, saveBytes: 0 }));

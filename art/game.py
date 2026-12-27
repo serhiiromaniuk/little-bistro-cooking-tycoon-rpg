@@ -86,7 +86,7 @@ SHEETS = {
                 'tag-plain', 'tag-paid', 'tag-lost', 'count-clean', 'count-dirty',
                 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
-                 'table-1', 'entrance', 'cash-desk', 'dish-return'),
+                 'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack'),
     'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back')),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
     # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.

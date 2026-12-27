@@ -13,7 +13,7 @@ test('a pause freezes the stride and reduced motion keeps its first frame as the
   Object.assign(state, { tick: 619, phase: 'service', phaseStartTick: 600 });
   planDay(state);
   state.arrivals = [{ ...state.arrivals[1]!, type: 'student', tick: 640 }];
-  state.characters[0]!.cell = { x: 1, y: 6 };
+  state.characters[0]!.cell = { x: 1, y: 7 };
   expect(orderWalk(state, state.characters[0]!, 'pass')).toBe(true);
   await seedSave(page, state);
   await page.reload();

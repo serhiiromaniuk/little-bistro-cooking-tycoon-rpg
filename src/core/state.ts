@@ -14,7 +14,7 @@ import { startGrowth, type Growth } from './growth.ts';
 import { startStory, type Story } from './story.ts';
 import type { NewRecipes } from './newRecipes.ts';
 import { allDishes, dishes, type WareKind } from '../content/dishes.ts';
-import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
+import { heroRoles, isShared } from '../content/heroes.ts';
 import { inArea, startLayout, STOVE_SLOTS, type Cell, type StoveSlot, type ZoneId } from '../content/layout.ts';
 import { findEntry, roomOf, wholeRoom } from './room.ts';
 import type { Works } from './works.ts';
@@ -260,7 +260,7 @@ export const START_CASH_MINOR = 90_000;
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
   'hero-1': { x: 2, y: 3 },
   // Between the tables, where Mira covers no place setting.
-  'hero-2': { x: 8, y: 4 },
+  'hero-2': { x: 7, y: 4 },
 };
 
 export function createGameState(seed: number, devShift: DevShift | null = null): GameState {
@@ -354,7 +354,7 @@ export function stoveSlots(items: readonly string[]): StoveSlot[] {
 /** Whether work at this layout entry is this hero's (TR §3.3 «T19 roles»). An unknown target is nobody's to refuse. */
 export function worksAt(heroId: HeroId, targetId: string): boolean {
   const entry = findEntry(targetId);
-  return !entry || targetId === SHARED_ENTRY_ID || entry.zone === heroRoles[heroId].zone;
+  return !entry || isShared(targetId) || entry.zone === heroRoles[heroId].zone;
 }
 
 /** Where a hero last arrived, not where it is heading. */

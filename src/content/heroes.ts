@@ -27,5 +27,9 @@ export const heroRoles: Readonly<Record<HeroId, HeroRole>> = {
 /** What a hero's button can picture besides an operation of content/operations.ts. */
 export const HERO_STATES = ['ready', 'moving', 'carrying', 'resting', 'spent'] as const;
 
-/** The one layout entry both heroes use, each from their own side: food crosses here. */
-export const SHARED_ENTRY_ID = 'pass';
+/** Food crosses here: one reservation for both sides. */
+export const PASS_ENTRY_ID = 'pass';
+/** Dirty ware crosses here: each side is reserved apart. */
+export const RACK_ENTRY_ID = 'rack';
+/** The layout entries both heroes use, each from their own side. */
+export const isShared = (entryId: string) => entryId === PASS_ENTRY_ID || entryId === RACK_ENTRY_ID;

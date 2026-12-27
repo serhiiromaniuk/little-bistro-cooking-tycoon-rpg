@@ -23,10 +23,10 @@ import { wareOf } from './wares.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
-import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
+import { heroRoles, PASS_ENTRY_ID } from '../content/heroes.ts';
 import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Errand, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
 
-export const PASS_ID = SHARED_ENTRY_ID;
+export const PASS_ID = PASS_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
 export const ENTRANCE_ID = 'entrance';
 /** Where Lev sets a dish aside. */

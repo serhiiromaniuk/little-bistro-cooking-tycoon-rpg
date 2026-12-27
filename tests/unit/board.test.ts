@@ -28,7 +28,7 @@ describe('chalkboard', () => {
     state.phase = 'night';
     dispatch(state, pause, { type: 'BUY_ITEM', itemId: 'chalkboard' });
     startNextDay(state);
-    state.characters[1]!.cell = { x: 10, y: 3 };
+    state.characters[1]!.cell = { x: 9, y: 3 };
     state.batches.find(b => b.ingredientId === 'tea')!.count = 0;
     expect(dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board' }).accepted).toBe(true);
     for (let i = 0; i < 40; i++) step(state, pause);

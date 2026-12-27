@@ -82,7 +82,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
   - [x] [hard] Write the rules.
   - [x] [worker] Validate every current station approach in all room combinations.
-  - [ ] [worker] New kitchen places. `layout.ts` gets the dry shelf, drainer, tea corner, shelf and the rack at (5,4), second approaches at the pass and table 2, and Mira's start and entrance cells; `dish-return` goes. The counter shrinks to 1×1. The rack has separate kitchen and hall approaches with their own owners, like the pass; `HATCH_CELL`, routing, `validateLayout`, camera, session and snapshot change together, while returning a dish still works the old way until T55. Olia starts at (3,5). Draw missing models from existing ones or plain blocks until T60. Every station texts, content validation and both projects follow. Raise `SCHEMA_VERSION`. Done when: `validate:content` proves every approach reachable in all four room combinations and a screenshot at 844×390 and 667×320 shows the unbroken left wall.
+  - [x] [worker] New kitchen places.
   - [ ] [hard] Prove touch and framing before any render. In a harness scene with this layout, polygons from the present alphas and no signs, let `camera.ts` frame silhouettes instead of 96×76 boxes. Measure the largest square each place really wins, with HUD, guests and heroes, in all four room combinations. Done when: a browser test checks 36 px at 844×390 and 30 at 667×320 in zone views, also with Lev standing at each place, and lists the places under 28 px in the overview (T59 lets a tap there open the zone). If a zone view fails, move that place now and record it in Playtest2.
   - [ ] [hard] One person per standing cell. A saved reservation made when somebody sets out, for heroes, staff and guests; next listed cell or retry; routes round standing people, rechecked when a reservation changes; whoever is idle steps aside for the longest waiting. Walking people never block. Done when: a unit test with two heroes, four staff and a full hall runs 20 seeded shifts without two standing people in one cell, and two workers who need each other's places both get them.
   - [ ] [worker] Chairs are furniture. Seat cells become the chair cells with an explicit side, blocked for everybody else; the guest makes the last step onto the chair and the first one off it. Done when: the test of all eight tables finds the drawn chair inside its seat cell and a free floor cell beside it, no route crosses a chair, and the seated pictures at both phone sizes have not changed.
@@ -147,10 +147,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T54 approach validation now checks each anchor from its zone's hero start in all four room combinations. Update its shared-entry ownership when the rack is added.
-- Next: New kitchen places; the layout, guest dish return and saved state are still unchanged.
-- Playtest2 §3 records the starting numbers and paper run; T58 measures the new chains in game.
-- Planners slice T55 onward from Playtest2 §7; no `(free)` slice from another ticket.
-- T48 remaining guest clips follow T62. `art/budget.py` projects 95.31/96 MB; T60 starts with the budget.
-- Render only changed sheets before packing; `art/out/` may contain stale renders.
-- Phone checks and the renderer choice remain provisional.
+- New places are in (schema 81). The rack alone has one owner per side; the pass is still one reservation until the per-cell slice.
+- Next: touch and framing proof. Drainer, tea, shelf and rack signs and the two ware counts are placed by hand and go in T55/T59; dishwasher is drawn at 0.75 under the drainer (T60).
+- Chromium suite on the parent commit already fails: `day.spec` late-game days, `portraits.spec` bottom row, `recipes.spec` pictures (both expect old page sheets), `terrace.spec` build; seeded terrace flakes. Planner: add a fix slice.
+- With 8 workers `looks`, `camera` FPS cap and `motion` can flake; they pass with 2.
+- `art/budget.py` 95.16/96 MB; the station sheet is now trimmed. T60 starts with the budget.
+- Planners slice T55 onward from Playtest2 §7. Phone checks and the renderer choice remain provisional.

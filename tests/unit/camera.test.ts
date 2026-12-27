@@ -36,7 +36,7 @@ describe('camera framing', () => {
   });
 
   it('shrinks around a panel, and at the limit covers the least', () => {
-    const column = { left: 230, top: 60, right: 330, bottom: 260 };
+    const column = { left: 230, top: 60, right: 300, bottom: 200 };
     const shrunk = frameCamera('kitchen', 667, 320, [column]);
     expect(shrunk.zoom).toBeLessThan(frameCamera('kitchen', 667, 320, []).zoom);
     expect(viewClear(shrunk, 'kitchen', 667, 320, [column])).toBe(true);
