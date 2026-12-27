@@ -83,7 +83,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [hard] Load pictures by need (RL (c) «Loading»).
   - [x] [hard] Guests sit, eat and smile, for the four looks each of `student` and `grandma`: the 26 frames of RL (c), with the scene playing them for every guest phase, including the ware a guest returns, in their hand.
   - [x] [worker] Fix C1 and C2 of `docs/Review_2026-12-27.md`: a small HUD sheet instead of the whole icon and portrait pages, `art/budget.py` reads the real page sheets and passes under 96 MB with the full cast; leaving while a person's sheet loads throws nothing.
-  - [ ] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`. Render portraits of Lev, Mira and four guests first and look at them at display size, then re-render every packed person, portrait, comic and title. Pick the best and record it; the owner judges later.
+  - [x] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`.
   - [ ] [worker] A3 and A4 of `docs/Review_2026-12-27.md`: the dish stays visible in its pan on the stove, burnt when burnt; the yellow screen rectangles become a soft floor marking under people, with a full outline only on the selected station.
   - [ ] [worker] C3, C4 and C6-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, a plating cook shows one dish, the weak tests assert what is painted, comics count in the art limit.
   - [ ] [worker] A6, A8, A10, A12 and A13 of `docs/Review_2026-12-27.md`: a taller entrance, whole shadows, smaller food and ware on the pass, a held name sign, patience bars just above each guest.
@@ -129,7 +129,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48: `art/pack.py --hud` derives the compact shift atlas from packed icons and portraits; repacking either page refreshes it.
-- The 96 MB projection is 93.72 MB with eight looks and the largest animated guest standing in for future looks; it now counts the real HUD sheet.
-- Seated frames have the table cut out: judge them in the room. Types without clips still stand beside chairs.
+- T48: every person, portrait, comic panel and the title were rendered again with new faces, woven cloth and closed skirts. The chosen look and the rules for its materials are in `Style_Guide.md` «People and motion». The owner has not judged it yet.
+- Each new guest look needs only its clips in `CLIPS` of `art/game.py`; build and face are already set by `look`, `shoulders`, `belly` and `part` in `CAST`.
+- `person()` now stores `left` and `right` palms on its pivot; comics place props with them.
+- Rendering is on the CPU: about 5 minutes for all people in 5 parallel Blender runs (`-t 3`, each with its own `OUT` and manifest), about 4 minutes for one full comic panel.
+- Seated frames keep a tiny dark speck on the left from the table cut; the table hides it in the room.
 - Phone checks and the renderer choice remain provisional.

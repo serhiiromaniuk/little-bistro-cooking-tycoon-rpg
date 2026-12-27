@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+from mathutils import Matrix, Vector
 
 from corner import jar, plant
 from decor import family_photos, garland
@@ -182,14 +183,8 @@ def person_at(name, x, y, turn, arms=(REST, REST), *, seated=False, tilt=-0.08, 
     hero(name, x, y, turn, arms, seated=seated, tilt=tilt, look=look)
     pivot = next(obj for obj in set(bpy.data.objects) - before if obj.name.startswith('person'))
     pivot.scale, pivot.location.z = (1.05 * size,) * 3, z
-    width, drop, angle, hands = CAST[name].get('width', 1.0), -0.13 if seated else 0.0, math.radians(turn), []
-    for side, (swing, bend) in zip((-1, 1), arms):
-        ex, ey, ez = side * 0.234 * width, -0.16 * math.sin(swing), 0.755 - 0.16 * math.cos(swing)
-        hx, hy = ex - side * 0.018 * width, ey - 0.15 * math.sin(swing + bend) - 0.008
-        hz = ez - 0.15 * math.cos(swing + bend) - 0.052 + drop
-        hx, hy, hz = (v * 1.05 * size for v in (hx, hy, hz))
-        hands.append((x + hx * math.cos(angle) - hy * math.sin(angle), y + hx * math.sin(angle) + hy * math.cos(angle), z + hz))
-    return hands
+    turned = Matrix.Rotation(math.radians(turn), 3, 'Z')
+    return [tuple(turned @ Vector(pivot[hand]) * 1.05 * size + Vector((x, y, z))) for hand in ('left', 'right')]
 
 
 def bricks(x0, x1, z0, z1):

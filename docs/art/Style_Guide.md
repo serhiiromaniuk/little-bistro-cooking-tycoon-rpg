@@ -140,6 +140,8 @@ Figures come from one detailed body in [people.py](../../art/people.py): a face 
 
 The reference gives no character model. Start with rounded figures about three heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
+Chosen on 2026-12-27, for the owner to judge: large dark eyes with a coloured glow, a catch light and hardly any white, thin raised brows, a button nose, soft cheeks and a thin smile a shade darker than the skin. The `look` of an entry in `CAST` varies them, `shoulders`, `belly` and `part` vary the build and the parting. Cloth, hair and skin use `textured()`, never the plain `material()`: its pattern follows the limb, while `surface()` stays fixed in the room and would swim from frame to frame. Skirts and aprons hang through `over_legs()`, so a knee cannot come through.
+
 - **Lev** is a sturdy retired chef. Give him a broad stance, white toque, silver side hair, wide moustache, cream sleeves and a brick apron #C2553F. Keep his working hand clear on the right. His work stays in the kitchen.
 - **Mira** is alert and inventive. Use a high bun, gold clip, round glasses, green #4F8A73 dress and sand apron. Keep her silhouette narrow with an open serving hand. She runs the hall. Show the transfer between them at the pass.
 - **Staff** wear simpler aprons and lower headwear. Give the cook a flat cap and dark jacket, the waiter a light apron, the assistant rolled sleeves and the helper a green cap. Keep the helper distinct from the guest `taras`.
