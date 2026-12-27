@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 
 /**
  * The only place that sleeps and wakes a game's loop.
- * A hold placed before the first draw waits for it, so there is a static frame to show.
- * Call once right after creating the game, so that the first draw is seen.
+ * A hold placed before the scene's first draw waits for it: there is a static frame to show, and Phaser's
+ * loader, which starts waiting files only from a running loop, gets every picture.
+ * Call right after creating the game. `ready` is the game event of a scene that has all its pictures.
  */
-export function createLoopHold(game: Phaser.Game): (held: boolean) => void {
+export function createLoopHold(game: Phaser.Game, ready: string): (held: boolean) => void {
   let held = false;
   let drawn = false;
   const apply = () => {
@@ -16,7 +17,7 @@ export function createLoopHold(game: Phaser.Game): (held: boolean) => void {
       game.loop.wake();
     }
   };
-  game.events.once('postrender', () => { drawn = true; apply(); });
+  game.events.once(ready, () => game.events.once('postrender', () => { drawn = true; apply(); }));
   return (value) => {
     held = value;
     apply();

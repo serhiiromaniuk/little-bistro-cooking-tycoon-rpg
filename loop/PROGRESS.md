@@ -78,17 +78,15 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
-- [ ] T47 Guests who differ (RL (b)), 4 turns
-  - [x] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game.
-  - [x] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above.
-  - [x] [worker] Prove the 30-day crowd variety and neighbouring visits.
-  - [x] [worker] Prove reload stability in a full larger hall, including after a guest left without a review.
-  - [x] [worker] Inspect mixed guests in the seeded rooms at all four RL sizes against the style target; fix clothes lost in floors or chairs, clipped hats or bags, and dark faces.
-- [ ] T48 People and objects that move (RL (c)), 12 turns
-  - [x] [hard] Lev works with real motion.
-  - [x] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees.
-  - [x] [worker] Show the work that ends at once.
-  - [x] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player.
+- [x] T47 Guests who differ (RL (b)), 4 turns
+- [ ] T48 People and objects that move (RL (c)), 12 turns; 4 spent on heroes, cues and staff
+  - [ ] [hard] Load pictures by need (RL (c) «Loading»). Heroes and object sheets first, then today's staff and looks, others when they arrive, two at a time. A new small sheet has a standing figure, front and back, of the ten guest types; it is always in memory and stands in while a look loads or fails. At most 8 look sheets in memory; drop only one nobody in the room uses. `artLoaded` and `SCENE_READY` wait only for what the first frame needs; an unready staff member stands in the same way. Files: `src/scene/art.ts`, `BistroScene.ts`, `art/game.py`. Done when: unit tests cover the choice, order and eviction; browser tests pass for a failed look, a guest who leaves before the picture is ready and a paused restore; a first visit requests no unneeded sheet.
+  - [ ] [hard] Guests sit, eat and smile, for the four looks each of `student` and `grandma`: the 26 frames of RL (c), with the scene playing them for every guest phase, including the ware a guest returns, in their hand. Take the chair out of the sit pose and draw it as an object at every seat, empty ones too, terrace included. The guests of tables 3–6 now stand in one crowd: move each with the chair to their own table, facing it. Types without clips keep standing on the floor by their chair. Done when: unit tests map every guest phase to a clip, a browser test sees a guest eat, stop in a pause and hold in reduced motion, and pictures of the full larger hall at 844×390 and 667×320 show who sits where.
+  - [ ] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips. Skirts, briefcase, headphones, newspaper and basket stay whole when seated and never cross the table. Inspect a strip of every clip and the seated guests in the larger hall at 844×390 and 667×320, in grey too. Done when: the art unit test asks for all clips of these looks and `python3 art/budget.py` stays within the limits; if not, cut in the order of RL "Budgets".
+  - [ ] [worker] Give the 26 frames to `couple`, `gourmet`, `critic` and `taras` (10 sheets). `couple()` poses both people; they share one seat, one foot and one dish, on a bench or two chairs that suit the table. Remove the standing fallback for types without clips. Inspect strips and a hall with all ten types at 844×390 and 667×320. Done when: the art unit test asks for the 26 frames of all 28 looks and `python3 art/budget.py`, reading the real sheets instead of the student's, stays within the limits.
+  - [ ] [worker] Objects move (RL (c) «Playing»): steam over hot food and pans, flame, sizzle, sink water while someone washes, the fridge and the entrance opening when used; at most 4 frames each, rendered in `art/` into one sheet, played by game ticks from the state the scene already has. Nothing plays off screen; a pause stops it and reduced motion holds the first frame. No effect may hide a heat sign, a tag or hands. Done when: a unit test maps state to effect and frame, one browser test sees the flame and the water start and stop, and you compared the kitchen at 844×390 with the style target.
+  - [ ] [worker] Prove RL 4 and finish the ticket. The stress scene plays real clips with 2 heroes, 4 staff and more than 12 looks; 20 scene changes with some failed loads leave no error and no growth in textures, objects or listeners; `budget.py` or the perf summary checks the real texture sizes against 96 MB. Feet stay within one logical pixel and carried food in the mirrored hand for heroes, staff and guests. Measure frame times on this machine and fix what is slow. Done when: these browser tests pass and the seeded rooms at the four RL sizes were compared with the style target.
+  - [ ] [worker] (free) Prove that nobody is ever without a picture: a headless 30-day run with all four staff (`staffedRun` in `tests/unit/simulation.ts`) feeds the state of every hero, worker and guest, with cues from `createCues`, to `playClip` every few ticks, and finds each frame in a packed sheet. It also reports which clips of `cast` were never played; explain or fix each. Only new test files and small fixes in `src/app/cues.ts` or `src/scene/motion.ts`. Done when: the test passes in under 30 s.
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
 - [ ] T50 The other screens (RL (d)), 12 turns
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
@@ -125,10 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48 still needs guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
-- Staff use four carry/work frames, with eight walk frames; station labels crowd the kitchen in the overview.
-- The texture projection is 94.98 of 96 MB; run `art/budget.py` after new sheets and cut in the order of RL "Budgets".
-- T47: middle seats of tables 3–6 are crowded in the larger hall.
-- T49: signs under pan tags, sink frame crosses Lev, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
-- After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.
+- Fixed in this review: with more than 32 sheets a paused restored game never finished loading its room. The loop now sleeps only after the first frame of a ready scene (`loopHold.ts`).
+- T48: 7 slices, about 7 turns. All sheets together hold 69 MB of textures now, and 28 looks of 26 frames do not fit at once, so loading by need comes first.
+- The texture projection is 94.98 of 96 MB; run `art/budget.py` after new sheets and cut in the order of RL "Budgets". `python3 art/pack.py --check` checks the packed sheets.
+- T49: signs under pan tags, sink frame crosses Lev, station labels and staff captions cover heads and each other in the overview (RL (d) now removes both), third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
+- After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers.
 - Phone checks and renderer choice remain provisional.

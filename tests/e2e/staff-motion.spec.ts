@@ -14,7 +14,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     const fresh = createGameState(1);
     fresh.day = 8;
     const state = awaitEggs(fresh, 2);
-    Object.assign(state, { day: 8, built: ['larger-hall'], tick: 1000, phase: 'service', phaseStartTick: 1000, skills: ['D03', 'D11', 'D12', 'F07', 'F09', 'F10'], wroteOff: true, story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
+    Object.assign(state, { day: 8, built: ['larger-hall'], tick: 1000, phase: 'service', phaseStartTick: 1000, skills: ['D03', 'D11', 'D12', 'F07', 'F09', 'F10'], wroteOff: true, view: 'overview', story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
     for (const id of Object.keys(roomOf(state).layout.guestCells.seats)) state.tableWares[id] = null;
     state.tableWares['table-3'] = 'plate';
     state.wares.plate.clean -= 2;
@@ -35,13 +35,14 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await seedSave(page, state);
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-    await page.getByRole('button', { name: 'Огляд' }).tap();
-    await cameraSettled(page);
+    // The first frame stands still behind the pause menu, so the waiter is still on the way.
+    await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
     for (const [id, clip] of [['helper-1', 'helper-clear'], ['cook-1', 'cook-stir'], ['assistant-1', 'assistant-wash']] as const) {
       expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toContain(clip);
     }
     expect(await page.evaluate(() => window.__bistro!.spriteClip!('waiter-1'))).toMatch(/^waiter-walk-(front|back)-01$/);
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await cameraSettled(page);
     await page.screenshot({ path: info.outputPath('staff-at-work.png') });
   });
 }

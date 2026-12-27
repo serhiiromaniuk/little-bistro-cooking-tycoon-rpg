@@ -254,7 +254,7 @@ def check_packing():
 
         for run, error in [({'unknown': {}}, 'Unknown sheet'),
                            ({'stations': {'stove': spec}}, 'Incomplete'),
-                           ({'lev': dict.fromkeys(SHEETS['lev'], spec), 'mira': {'mira': spec}}, 'Missing render')]:
+                           ({'lev': dict.fromkeys(SHEETS['lev'], spec), 'mira': dict.fromkeys(SHEETS['mira'], spec)}, 'Missing render')]:
             (source / 'mira@3x.png').unlink(missing_ok=True)
             manifest.write_text(json.dumps(run))
             try:

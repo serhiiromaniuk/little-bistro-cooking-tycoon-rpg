@@ -83,9 +83,9 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 `session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
 
-**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
+**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. The chair is a picture of its own, drawn also when it is empty, and no sit or eat frame contains one. In the larger hall the seats of tables 3–6 lie side by side, so the scene moves chair and guest towards their own table; the core cell stays. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
 
-**Loading.** Heroes and objects load first, today's staff and guest looks next, others when they arrive, two at a time. One small sheet with a standing figure, front and back, of all ten guest types is always in memory and stands in while a look loads, fails, or has no place. At most 8 look sheets are in memory; only one nobody in the room uses is dropped. A guest who leaves before the picture is ready causes no error.
+**Loading.** Heroes and objects load first, today's staff and guest looks next, others when they arrive, two at a time. One small sheet with a standing figure, front and back, of all ten guest types is always in memory and stands in while a look loads, fails, or has no place. At most 8 look sheets are in memory; only one nobody in the room uses is dropped. A guest who leaves before the picture is ready causes no error. Phaser's loader starts waiting files only from a running loop, and a paused game sleeps after its first full frame, so what is still missing then must start by itself or wait for the resume without an error.
 
 **First visit.** The page loads only what the title and the first shift need. The service worker, which downloads the whole build, is registered on a first visit only when the first morning can be played, not on the title; a returning player has it already. Until then the title shows no offline status. The same note, with its progress, failure and retry, stands on the title and in the pause menu, and «Офлайн готово» still appears only after the check. If the scene or any of its pictures fails to load, the player sees that error and nothing is registered until a morning works.
 
@@ -103,9 +103,9 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 More orders or actions than three show as «+2», and one tap opens the full list. A critical alert stays visible during hand work.
 
-**Removed from the permanent screen:** station signs, ware signs, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
+**Removed from the permanent screen:** station signs, ware signs, the captions over the staff, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
 
-- A station's name shows while it is selected, hinted or broken, and in the overview. Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass. The pause menu has «Назви станцій завжди».
+- A station's name shows while it is selected, hinted or broken, and in the overview. Tables keep a small number. It is the table's own and looks different from an order's place in the cooking line, which changes with «Першим». A full pass says so at the pass. The pause menu has «Назви станцій завжди». A worker's name and job follow the same rule in one short line: with that switch on, or while they cannot go on; their clip tells the rest.
 - Ware appears as a small picture with a number only when one clean kind is down to 1 or something is dirty.
 - One hint at a time, at most two lines and one button. A hint, a message and a context panel never show together: panel first, then message, then hint.
 
@@ -149,7 +149,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
-Current projection: start 3.76/5 MB, art 5.63/9 MB, offline 12.22/15 MB and textures 94.98/96 MB.
+Current projection: start 3.76/5 MB, art 5.63/9 MB, offline 12.27/15 MB and textures 94.98/96 MB.
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T49 must keep their names in the order list. A pan's tag still covers the signs of the board and the fridge until T49 removes those signs.
 

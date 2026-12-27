@@ -63,7 +63,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     }
   });
   game.events.once(Phaser.Core.Events.DESTROY, unsettings);
-  const hold = createLoopHold(game);
+  const hold = createLoopHold(game, SCENE_READY);
   // A long gap pauses inside PRE_STEP: the scene sees it before its update, and that step still draws.
   game.events.on(Phaser.Core.Events.PRE_STEP, () => {
     // Resize before the next draw, so the previous frame stays visible until then.
@@ -125,14 +125,15 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
       hide: () => { sampler.pause(); run?.hide(performance.now()); },
       show: () => run?.show(performance.now()),
     });
-    game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+    // Frames of a scene that is still loading its pictures show nothing.
+    game.events.once(SCENE_READY, () => game.events.on(Phaser.Core.Events.POST_RENDER, () => {
       const now = performance.now();
       sampler.draw(now);
       if (!run || run.done) return;
       started ??= { at: new Date().toISOString(), frame: game.loop.frame };
       run.draw(now);
       if (run.done) runDone?.({ ...details(), startedAt: started.at, finishedAt: new Date().toISOString(), callbacks: game.loop.frame - started.frame, ...run.result() });
-    });
+    }));
     window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
     window.__bistro.perf = () => ({
       ...details(), ...sampler.summary(), draws: sampler.draws, callbacks: game.loop.frame,

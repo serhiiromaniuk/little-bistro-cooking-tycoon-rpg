@@ -69,7 +69,7 @@ test('plates and cups are taken, come back dirty and are washed', async ({ page 
   await stacksFollow(page, { 'dirty-plate': 3, 'dirty-cup': 0 });
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await tap(page, 'table-2');
-  await advanceUntil(page, async () => (await ware(page)).shown['work-hero-2']).toBe('work-clear');
+  await advanceUntil(page, () => page.evaluate(() => window.__bistro!.spriteClip!('hero-2'))).toMatch(/^mira-clear-/);
   await shot(page, 'clearing');
   await advanceUntil(page, () => count(page, 'dirty-cup')).toBe(1);
   expect((await ware(page)).shown).not.toHaveProperty('dirty-table-2');
