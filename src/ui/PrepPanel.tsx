@@ -2,6 +2,7 @@ import { useDishOf } from './familyBook';
 import { money } from '../content/money';
 import type { PrepOffer } from '../app/session';
 import { portionSwapTexts } from './swaps';
+import { Icon } from './Icon';
 
 export type PrepChooser = { offer: PrepOffer; choose: (dishId: string) => void; change: (delta: number) => void; confirm: () => void; close: () => void };
 
@@ -16,7 +17,7 @@ export function PrepPanel({ offer, choose, change, confirm, close }: PrepChooser
   return <section className="prep-panel" role="dialog" aria-label="Заготовка">
     <div className="prep-dishes">
       <h2>Нарізати наперед</h2>
-      {dishes.map(id => <button type="button" key={id} aria-pressed={id === dishId} onClick={() => choose(id)}>{dishOf(id)!.name}</button>)}
+      {dishes.map(id => <button type="button" key={id} aria-pressed={id === dishId} onClick={() => choose(id)}><Icon of="dish" id={id} />{dishOf(id)!.name}</button>)}
     </div>
     <div className="prep-quote">
       {freePlaces === null ? <p className="prep-count">1 порція — в руки Лева</p> : <div className="prep-count">

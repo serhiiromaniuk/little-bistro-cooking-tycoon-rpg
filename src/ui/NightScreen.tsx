@@ -24,6 +24,7 @@ import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
 import { finishedProjects } from '../core/works';
 import { recipeCards } from '../core/newRecipes';
+import { Icon } from './Icon';
 
 export { money };
 export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'newRecipes' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
@@ -90,6 +91,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     {/* A new tab starts from its top. */}
     <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       {recipeCards(night).map(({ id, name }) => <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
+        <Icon of="dish" id={id} />
         <p><strong>Новий рецепт: {name}</strong></p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail > 1) return; session.acceptRecipe(id); setWanted(null); setTab('stock'); }}>Додати в меню й до кошика</button>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.declineRecipe(id); }}>Не зараз</button>
