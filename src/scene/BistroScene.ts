@@ -83,7 +83,8 @@ export class BistroScene extends Phaser.Scene {
   private heatTimes = new Map<string, Phaser.GameObjects.Text>();
   /** The order of work: a number and a dish over a station, a pan or a table, and by the pass. */
   private markBoxes!: Phaser.GameObjects.Graphics;
-  private tags = new Map<string, { image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text }>();
+  private tags: { key: string; image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text }[] = [];
+  private usedTags = 0;
   /** A plate for each station with its name and, in the zone views, what is done there. */
   private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
   private signLines!: Phaser.GameObjects.Graphics;
@@ -138,7 +139,7 @@ export class BistroScene extends Phaser.Scene {
     this.guests.clear();
     this.staff.clear();
     this.props.clear();
-    this.tags.clear();
+    this.tags = [];
     this.heatTimes.clear();
     this.signs.clear();
     this.wareCounts = [];
@@ -203,6 +204,9 @@ export class BistroScene extends Phaser.Scene {
     this.heat = this.add.graphics().setDepth(100002);
     // Under the patience bars, which nothing may cover.
     this.markBoxes = this.add.graphics().setDepth(99995);
+    // A Phaser text owns a texture. Reuse these by position in the draw, never by guest ID.
+    // Start with room for the stress scene's 20 guests and the station and pass signs.
+    for (let i = 0; i < 20 + wholeRoom.entries.length; i++) this.addTag();
     for (const slot of STOVE_SLOTS) this.heatTimes.set(slot, this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setDepth(100003));
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.session.paused()) return;
@@ -255,7 +259,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
       window.__bistro.roomSignals = () => ({ work: this.session.workTargets(), patienceFront: this.children.list.every(object => object === this.patience || !('depth' in object) || (object.depth as number) < this.patience.depth) });
       window.__bistro.marks = () => [
-        ...[...this.tags].filter(([, { text }]) => text.visible).map(([key, { image, text }]) => ({ key, text: text.text, dish: image.visible ? image.frame.name.replace('food-', '') : null })),
+        ...this.tags.slice(0, this.usedTags).map(({ key, image, text }) => ({ key, text: text.text, dish: image.visible ? image.frame.name.replace('food-', '') : null })),
         ...[...this.heatTimes].filter(([, text]) => text.visible).map(([slot, text]) => ({ key: `time-${slot}`, text: text.text, dish: null })),
       ];
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
@@ -571,13 +575,19 @@ export class BistroScene extends Phaser.Scene {
     const wares = this.session.wares();
     for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }
+  private addTag() {
+    const tag = {
+      key: '',
+      image: this.add.image(0, 0, atlasKey, 'food-tea').setOrigin(0, 0.5).setDepth(99996).setVisible(false),
+      text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5).setDepth(99996).setVisible(false),
+    };
+    this.tags.push(tag);
+    return tag;
+  }
   /** A tag in a box: its text, then the dish. */
   private tag(key: string, x: number, y: number, value: string, dishId: string | null, kind: keyof typeof tagStyles = 'plain') {
-    let tag = this.tags.get(key);
-    if (!tag) this.tags.set(key, tag = {
-      image: this.add.image(0, 0, atlasKey, 'food-tea').setOrigin(0, 0.5).setDepth(99996),
-      text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5).setDepth(99996),
-    });
+    const tag = this.tags[this.usedTags++] ?? this.addTag();
+    tag.key = key;
     const { image, text } = tag;
     const style = tagStyles[kind];
     if (text.style.color !== style.color) text.setColor(style.color);
@@ -594,10 +604,8 @@ export class BistroScene extends Phaser.Scene {
   private syncMarks() {
     const { stations, pans, pass, served } = this.session.roomMarks();
     this.markBoxes.clear();
-    for (const { image, text } of this.tags.values()) {
-      image.setVisible(false);
-      text.setVisible(false);
-    }
+    const previous = this.usedTags;
+    this.usedTags = 0;
     const { over, door } = this.session.departures();
     for (const guest of this.session.guests()) {
       const p = project(guest.foot, view);
@@ -653,6 +661,11 @@ export class BistroScene extends Phaser.Scene {
       const target = this.targets.find(item => item.id === id)!, b = this.bounds(target);
       this.markBoxes.lineStyle(4, 0xffdf71).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
       this.tag(`table-${id}`, target.image.x, target.image.y + 6, '▲', served!.dishId);
+    }
+    for (let i = this.usedTags; i < previous; i++) {
+      const { image, text } = this.tags[i]!;
+      image.setVisible(false);
+      text.setVisible(false);
     }
   }
   private drawPatience(x: number, y: number, share: number) {

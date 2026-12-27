@@ -128,7 +128,7 @@ async function closeNote(page: Page) {
 }
 
 /** Opens each tab, unfolds what folds, checks it and then its far end. */
-async function auditTabs(page: Page, tabs: readonly string[], size: { width: number; height: number }) {
+async function auditTabs(page: Page, tabs: readonly string[], size: { width: number; height: number }, capture = false) {
   const found: Record<string, string[]> = {};
   for (const name of tabs) {
     const tab = page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true });
@@ -140,9 +140,9 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
     await body.evaluate(el => el.scrollTo(0, el.scrollHeight));
     problems.push(...(await layoutProblems(page)).filter(problem => !problems.includes(problem)));
     if (problems.length) found[name] = problems;
-    await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}-end.png`) });
+    if (capture || problems.length) await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}-end.png`) });
     await body.evaluate(el => el.scrollTo(0, 0));
-    await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}.png`) });
+    if (capture || problems.length) await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}.png`) });
   }
   return found;
 }
@@ -150,19 +150,13 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
 for (const size of sizes) {
-  test(`late game night tabs hold all their content at ${size.width}×${size.height}`, async ({ page }) => {
+  test(`late game night tabs and skill details fit at ${size.width}×${size.height}`, async ({ page }) => {
     test.slow();
     await openNight(page, size, fullNight());
     expect(await auditTabs(page, [...tabs, 'Лабораторія'], size), 'with the note').toEqual({});
     await closeNote(page);
-    expect(await auditTabs(page, [...tabs, 'Лабораторія'], size)).toEqual({});
+    expect(await auditTabs(page, [...tabs, 'Лабораторія'], size, true)).toEqual({});
     await expect(page.getByRole('region', { name: 'Сімейна лабораторія' })).toContainText('Тепла мрія');
-  });
-
-  test(`late game skill details fit at ${size.width}×${size.height}`, async ({ page }) => {
-    test.slow();
-    await openNight(page, size, fullNight());
-    await closeNote(page);
     await page.getByRole('button', { name: 'Герої', exact: true }).tap();
     await page.locator('.skill-tab').scrollIntoViewIfNeeded();
     const found: Record<string, string[]> = {};

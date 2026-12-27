@@ -28,9 +28,9 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 - [x] T15 Cash ledger, costs, payment
 - [x] T16 Morning/service/closing/evening/night transitions
 - [x] T17 Menu, stock, shop, chalkboard
-- [x] T18 Reputation dimensions/weights (contract: TR §3.3 «T18 reputation»)
-- [x] T19 Tutorial story (contract: TR §3.3 «T19 growth», «T19 story»)
-- [x] T20 Minimal skills graph + guest book (contract: TR §3.3 «T20 skills»)
+- [x] T18 Reputation dimensions/weights (contract: Built_Contracts.md «T18 reputation»)
+- [x] T19 Tutorial story (contract: Built_Contracts.md «T19 growth», «T19 story»)
+- [x] T20 Minimal skills graph + guest book (contract: Built_Contracts.md «T20 skills»)
 - [x] T21 Offline cache/manifest (contract: TR §5.4 «T21»)
 
 ## R3: 0.1
@@ -63,30 +63,12 @@ Planners add slices under a ticket, tagged `[simple]`, `[worker]` or `[hard]`. B
 
 Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a) N.
 
-- [ ] T39 A short day for testing
-  - [x] [worker] Add the developer shift `?shift=1|2` exactly as in `docs/Playtest1.md` (a) 5: saved with the day, applied at a new game or the next morning, no cut by works, every arrival before closing after the spread.
-- [ ] T40 The rating drives the guests (GDD §§6, 7, 10)
-  - [x] [worker] Replace the demand rule: P(R), the gate, no table caps, step 25%, five places in line and none from the hall.
-- [ ] T41 Clear cooking (GDD §§4, 5, 12)
-  - [x] [worker] Number waiting tickets, provide «Першим» and show patience; place served tickets below without a number.
-  - [x] [worker] Finish showing the order of work: show who is on each ticket; the preview at each station, with its order number, and the next dish at the pass with the tables it suits, all as defined in (a) 6; the dish in the pan with time left; Lev's step in words; a message when a half-done step is dropped.
-  - [x] [worker] Name the board «Дошка» and use «стільниця» for the counter throughout player text.
-  - [x] [worker] Explain the kitchen with second lines and idle texts from (a) 7, preserving the board's prep choice.
-  - [x] [worker] In the room show the wanted dish, the coin, payment after it is saved, and marks on stations with work for the active hero, also with hints off.
-- [ ] T42 A day that shows its results (GDD §§7, 12)
-  - [x] [worker] Show why guests leave: stars or a reason over them, a full door at the entrance, a paid guest unlike a lost one.
-  - [x] [worker] Put the other hero's most urgent signal on the portrait with word, shape and colour; the others stay one tap away.
-- [ ] T43 Sections open as they are learned and can be viewed by day (GDD §12)
-  - [x] [worker] One core function returns the open sections by the table in (a) 1, with «Нове», the saved 1800 ₴ mark and focus after a respec.
-  - [x] [worker] Add a stock control to fill the basket for four portions of each dish on the menu.
-  - [x] [worker] Announce new recipes as in (a) 1.
-  - [x] [worker] Add the daytime «Бістро» pause and session controls as in (a) 3.
-  - [x] [worker] Add the live daytime «Бістро» data from (a) 3: today's menu, usable stock and separate deliveries, mastery, experience and guest book, with only saved money.
-  - [x] [worker] Prepare read-only daytime menu and stock views with today's data and supplier cards.
-  - [x] [worker] Make the remaining daytime sections read-only as in (a) 3, preserving navigation and skill details and putting owned shop items first.
-  - [x] [worker] Connect the daytime «Бістро» screen and HUD as in (a) 3 using the session view controls, live data and read-only tabs; add the requested browser test for all sections, rotation and failed saves.
-- [ ] T44 Prototype: set one dish aside
-  - [x] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked.
+- [x] T39 A short day for testing
+- [x] T40 The rating drives the guests (GDD §§6, 7, 10)
+- [x] T41 Clear cooking (GDD §§4, 5, 12)
+- [x] T42 A day that shows its results (GDD §§7, 12)
+- [x] T43 Sections open as they are learned and can be viewed by day (GDD §12)
+- [x] T44 Prototype: set one dish aside
 
 ## Owner decisions
 
@@ -104,7 +86,7 @@ Planners keep this section and apply it to every slice they write.
 
 Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`.
 
-- T44: play with and without `?shelf=1` (`npm run dev`), then decide whether the set-aside place stays (`docs/Playtest1.md` (a) 6).
+- The next playtest sets the scope of the next work. Try the same shift with and without `?shelf=1` in `npm run dev` and decide whether to keep the shelf (Playtest1 (a) 6).
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 - Q25: play the seven days on a real phone and note unclear controls, guest intent and blockers; not done, only automated runs.
 - Q29: play a late shift and judge whether the staff coverage and early close are clear. Only automated runs so far.
@@ -116,5 +98,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T44's prototype is built (`state.aside`, `walk.errand`, schema 80). Build nothing on it until the owner has played with and without `?shelf=1`.
-- Hints and bots never set a dish aside, by choice: it may only add taps.
+- Playtest 1 ends at T44. The owner’s next playtest determines what to build next.
+- All 45 balance checks passed with the existing limits. See GDD §15 for the results.
+- Schema 80. The shelf is optional in dev and harness builds. Hints and bots never use it.
+- The daytime view follows the saved shift. A changed `?shift=` takes effect next morning.
+- The HUD fits the browser checks and the scene reuses guest labels across days. Phone checks are pending.

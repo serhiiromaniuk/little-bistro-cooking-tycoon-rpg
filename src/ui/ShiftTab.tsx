@@ -45,7 +45,7 @@ function Radar({ data, day, when }: { data: NightData; day: number; when: 'Сь�
   const dishOf = useDishOf();
   return <section className="radar" aria-label="Районний радар">
     <h3>{when} чекаємо ≈{guestCount(total)} гостей</h3>
-    <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню та столами.'
+    <p>{tomorrow.day < DISTRICT_FROM_DAY ? 'Перший тиждень тихий, без погоди й новин: це орієнтир за репутацією, меню, приміщеннями та персоналом.'
       : `Враховано: «${weather.headline}»${event ? `, «${event.headline}»` : ''}${praiseHolds(data.criticPraiseDay, tomorrow.day) ? ', похвалу критика' : ''}.`} Зміна 09:00–{clockAt(ticks)}. Числа середні, тож гостей може бути трохи більше чи менше.{when === 'Сьогодні' && ' Це план на весь день: дехто вже міг зайти.'}</p>
     <ClosedRooms finished={finishedProjects(data)} seed={data.seed} day={tomorrow.day} when={when === 'Сьогодні' ? 'сьогодні' : 'завтра'} />
     {regular && <p>Ще зазирне сусід Марко, близько {clockAt(regular.tick)}{usual ? ` · «як завжди»: ${dishOf(usual)!.name}` : ''}.</p>}
@@ -80,10 +80,10 @@ export function ShiftTab({ data, session }: { data: NightData; session?: Session
   return <div className="night-panel"><h3>Довжина зміни</h3>
     <p>З 09:00{session && ', з наступного дня'}. Утримання й зарплата не залежать від довжини; більше гостей — більше продуктів.</p>
     <Upkeep data={data} />
-    {works && <p className="staff-warning" role="status">Тривають роботи, ще {daysText(works.daysLeft)}: зміни коротші на {findProject(works.projectId)!.shiftCutPercent}%.</p>}
-    {runs !== data.shiftHours && <p className="staff-warning" role="status">{data.shiftHours > 10 ? `Обрано ${data.shiftHours} год. ${lateReason} Зміна ${lasts} ${runs} год.` : `Обрано ${data.shiftHours} год, але зараз Лев стільки не витягне: зміна ${lasts} ${runs} год.`}</p>}
+    {works && !data.devShift && <p className="staff-warning" role="status">Тривають роботи, ще {daysText(works.daysLeft)}: зміни коротші на {findProject(works.projectId)!.shiftCutPercent}%.</p>}
+    {!data.devShift && runs !== data.shiftHours && <p className="staff-warning" role="status">{data.shiftHours > 10 ? `Обрано ${data.shiftHours} год. ${lateReason} Зміна ${lasts} ${runs} год.` : `Обрано ${data.shiftHours} год, але зараз Лев стільки не витягне: зміна ${lasts} ${runs} год.`}</p>}
     <p>{session ? 'Фактично завтра' : 'Сьогодні'}: до {clockAt(serviceTicks({ ...data, day }))}.</p>
-    <div className="shift-options">{SHIFT_HOURS.map(hours => {
+    {!data.devShift && <div className="shift-options">{SHIFT_HOURS.map(hours => {
       const allowed = shiftAllowed(data, hours);
       const ticks = cutByWorks(data.works, hours * TICKS_PER_GAME_HOUR);
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
@@ -94,7 +94,7 @@ export function ShiftTab({ data, session }: { data: NightData; session?: Session
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
           : runs === hours && <p><strong>✓ Обрано: {hours} год</strong></p>}
       </section>;
-    })}</div>
+    })}</div>}
     {data.skills.includes('D08') && <Radar data={data} day={day} when={session ? 'Завтра' : 'Сьогодні'} />}
   </div>;
 }

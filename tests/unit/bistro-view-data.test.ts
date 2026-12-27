@@ -127,6 +127,13 @@ test('the view cannot open while a new phase is being saved, and then shows that
   expect(look().phase).toBe('service');
 });
 
+test('the daytime view keeps the saved shift when the next morning has a different option', () => {
+  const state = started(state => { state.devShift = 1; });
+  const session = createSession(() => {}, { state, devShift: 2 });
+  expect(session.openBistroView()).toBe(true);
+  expect(JSON.parse(session.bistroSnapshot()).devShift).toBe(1);
+});
+
 test('by day the menu knows today\'s recipes, and what is on its way is apart from the stock', () => {
   const state = started(change => {
     change.phase = 'service';
