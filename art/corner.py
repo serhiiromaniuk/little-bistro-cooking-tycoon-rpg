@@ -493,10 +493,10 @@ def pastel():
         link(contact.outputs[2], base)
 
 
-def shoot(percent):
+def shoot(percent, name='corner.png', span=9.1, size=(1920, 1560)):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
-    camera.type, camera.sensor_fit, camera.ortho_scale = 'ORTHO', 'HORIZONTAL', 9.1
+    camera.type, camera.sensor_fit, camera.ortho_scale = 'ORTHO', 'HORIZONTAL', span
     eye = bpy.data.objects.new('iso', camera)
     scene.collection.objects.link(eye)
     eye.rotation_euler = (math.radians(60), 0, math.radians(45))
@@ -531,24 +531,25 @@ def shoot(percent):
     except TypeError:
         pass  # no OptiX here: render on the CPU
     scene.render.film_transparent = True
-    scene.render.resolution_x, scene.render.resolution_y = 1920, 1560
+    scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.resolution_percentage = percent
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.filepath = os.path.join(OUT, 'corner.png')
+    scene.render.filepath = os.path.join(OUT, name)
     bpy.ops.render.render(write_still=True)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-room()
-larder()
-hearth()
-run_of_counters()
-window()
-island()
-serving_table()
-sconce(0.0, 1.85, 2.05)
-sconce(0.0, 4.6, 2.05)
-cozy()
-matte()
-pastel()
-shoot(int(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else 100)
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    room()
+    larder()
+    hearth()
+    run_of_counters()
+    window()
+    island()
+    serving_table()
+    sconce(0.0, 1.85, 2.05)
+    sconce(0.0, 4.6, 2.05)
+    cozy()
+    matte()
+    pastel()
+    shoot(int(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else 100)
