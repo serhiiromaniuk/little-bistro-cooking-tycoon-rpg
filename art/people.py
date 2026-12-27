@@ -256,7 +256,9 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
            (0.72, 0.19 * w, 0.122 * w), (0.78, 0.165 * w, 0.105 * w), (0.81, 0.07, 0.065)], top)
     ball((0, 0, 0.41), 0.14 * w, legs, scale=(1.05, 0.8, 0.6))
     if skirt:
-        lathe([(0.1, 0.235 * w, 0.2 * w), (0.3, 0.19 * w, 0.155 * w), (0.5, 0.154 * w, 0.12 * w)], skirt, folds=0.05,
+        # Short figures keep the hem above the floor when their torso is lowered.
+        hem = 0.1 + max(0, -height)
+        lathe([(hem, 0.235 * w, 0.2 * w), (0.3, 0.19 * w, 0.155 * w), (0.5, 0.154 * w, 0.12 * w)], skirt, folds=0.05,
               thickness=0.008)
     ring((0, 0, 0.455), 0.152 * w, 0.014, '#4E2F1C', roughness=0.6, metallic=0)
     bpy.context.object.scale = (1, 0.78, 1)

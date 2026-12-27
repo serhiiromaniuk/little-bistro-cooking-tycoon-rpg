@@ -11,6 +11,7 @@ import { fullPatience, type Arrival } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState } from '../../src/core/state';
 import { openRooms } from '../../src/core/works';
+import { awaitEggs } from '../unit/waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const TYPES: readonly GuestTypeId[] = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer',
@@ -81,3 +82,47 @@ test('a full larger hall keeps every look through a reload, also after a guest l
   await cameraSettled(page);
   await page.screenshot({ path: info.outputPath('full-hall.png') });
 });
+
+for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
+  test(`mixed guests in the seeded rooms at ${width}×${height}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.goto('/?renderer=canvas');
+    const state = fullHall();
+    state.works = { projectId: 'terrace', daysLeft: 0 };
+    openRooms(state);
+    state.activeCharacterId = 'hero-2';
+    for (const guest of state.guests.filter(guest => guest.tableId).slice(0, 3)) {
+      guest.phase = 'waiting-food';
+      state.orders.push({ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 });
+    }
+    await seedSave(page, state);
+    await page.reload();
+    await resume(page);
+    await looks(page, state.guests.map(guest => guest.id));
+    const note = page.getByRole('button', { name: 'Зрозуміло' });
+    if (await note.isVisible()) await note.tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: info.outputPath(`large-hall-${width}.png`) });
+    await page.getByRole('button', { name: /^Лев,/ }).tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: info.outputPath(`kitchen-${width}.png`) });
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: info.outputPath(`overview-${width}.png`) });
+
+    const start = awaitEggs(createGameState(1), 2);
+    Object.assign(start, { phase: 'service', activeCharacterId: 'hero-2', story: state.story });
+    start.guests[1]!.type = 'grandma';
+    start.characters[1]!.cell = { x: 7, y: 4 };
+    await page.getByRole('button', { name: 'Назад' }).tap();
+    await seedSave(page, start);
+    await page.reload();
+    await resume(page);
+    await looks(page, start.guests.map(guest => guest.id));
+    if (await note.isVisible()) await note.tap();
+    await cameraSettled(page);
+    await page.screenshot({ path: info.outputPath(`starting-hall-${width}.png`) });
+  });
+}

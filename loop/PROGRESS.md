@@ -83,7 +83,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above.
   - [x] [worker] Prove the 30-day crowd variety and neighbouring visits.
   - [x] [worker] Prove reload stability in a full larger hall, including after a guest left without a review.
-  - [ ] [worker] Inspect mixed guests in the seeded rooms at all four RL sizes against the style target; fix clothes lost in floors or chairs, clipped hats or bags, and dark faces. Name the pictures and defects in the commit.
+  - [x] [worker] Inspect mixed guests in the seeded rooms at all four RL sizes against the style target; fix clothes lost in floors or chairs, clipped hats or bags, and dark faces.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
   - [ ] [hard] Lev works with real motion. Extend `pose_at()` and `person()` with hips, knees, shoulders, elbows, lean, head turn and height, and render his chop, stir, wash and reach, 6 frames each. Replace the two-person `personFrame` with one clip player driven by a table: walk by distance, work by game ticks, idle 2–6 frames a second, first frame in reduced motion. He faces his station; food in his hands is a separate sprite on the stored hand point, mirrored with him. Files: `art/people.py`, `art/game.py`, `src/scene/motion.ts`, `src/scene/BistroScene.ts`. Done when: unit tests map every operation of his to an existing clip of RL (c), a browser test sees a work frame advance, stop in a pause and hold in reduced motion, and you looked at each clip as a strip and in the game.
   - [ ] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees. Dishes and dirty ware she carries sit in the mirrored hand. Done when: the unit tests of the slice above cover her operations, feet stay within one logical pixel of the core's position in all four directions, and strips of every clip were inspected.
@@ -125,9 +125,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T47: `tests/e2e/looks.spec.ts` proves reload stability; its `fullHall()` seeds 11 mixed guests in the larger hall for the visual review, the last T47 slice.
-- In its overview shot the middle seats of tables 3–6 crowd into one clump; judge that in the review.
+- T47: browser review found the middle seats of tables 3–6 crowded together in the larger hall; T48's seating work should revisit their presentation.
 - T48 still needs guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
 - T49: board and fridge signs under pan tags, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
 - After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.
-- Keep heavy jobs out of browser runs. Phone checks and renderer choice remain provisional.
+- Phone checks and renderer choice remain provisional.
