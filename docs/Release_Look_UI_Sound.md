@@ -55,7 +55,7 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 - **Named people** (heroes, staff, `regular`, `oksana`, `taras`, `critic`): one look each, never shared with a passer-by.
 - **Choice.** A pure function of the guest's type and ID (`g<day>-<number>`): the number plus an offset from day and type, modulo 4. So neighbours in number never look alike within a type, and a reload changes nothing. The same look may return when others came in between. Nothing new is saved.
 - **Couple.** Four paired designs in the `couple()` builder; still one seat, one foot and one order.
-- **Data.** Looks are entries of `CAST` in `art/people.py`, named `student-1` … `student-4`. A look's portrait comes from the same entry. The guest book shows the type's name and first look.
+- **Data.** Looks are entries of `CAST` in `art/people.py` (pairs in `COUPLES`), named `student-1` … `student-4`. A look's portrait comes from the same entry. The guest book shows the type's name and first look.
 
 ## (c) Animation — T48
 

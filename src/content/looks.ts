@@ -1,7 +1,7 @@
 import type { GuestTypeId } from './guests';
 
-// The position in this list offsets the first visit of each type.
-const varied: readonly GuestTypeId[] = ['student', 'grandma', 'office'];
+// The ordinary types have four looks each; a named person has one face. The position offsets the first visit of each type.
+const varied: readonly GuestTypeId[] = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'];
 
 export function firstLook(type: GuestTypeId) {
   return varied.includes(type) ? `${type}-1` : type;

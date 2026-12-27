@@ -18,11 +18,12 @@ import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 
 const guests = guestTypes.flatMap(({ id }) => [1, 2, 3, 4].map(n => lookOf(id, `g1-${n}`)));
-const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...new Set(guests), ...staff.map(({ frame }) => frame)];
+const looks = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`));
+const people = [...new Set([...Object.values(heroRoles).map(({ frame }) => frame), ...looks, ...guests, ...staff.map(({ frame }) => frame)])];
 const stations = wholeRoom.entries.map(({ id }) => id);
 
 describe('guest looks', () => {
-  it.each(['student', 'grandma', 'office'] as const)('rotates all four %s looks by visit and day', type => {
+  it.each(['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'] as const)('rotates all four %s looks by visit and day', type => {
     const visits = (day: number) => [9, 10, 11, 12, 13].map(n => lookOf(type, `g${day}-${n}`));
     const first = visits(12);
     expect(first.slice(0, 4).sort()).toEqual([1, 2, 3, 4].map(n => `${type}-${n}`));
@@ -32,10 +33,10 @@ describe('guest looks', () => {
     expect(firstLook(type)).toBe(`${type}-1`);
   });
 
-  it('offsets types independently and keeps one face for guests without variants', () => {
-    expect((['student', 'grandma', 'office'] as const).map(type => lookOf(type, 'g1-1')))
-      .toEqual(['student-1', 'grandma-2', 'office-3']);
-    for (const type of ['couple', 'gourmet', 'freelancer', 'regular', 'oksana', 'taras', 'critic'] as const) {
+  it('offsets types independently and keeps one face for the named people', () => {
+    expect((['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'] as const).map(type => lookOf(type, 'g1-1')))
+      .toEqual(['student-1', 'grandma-2', 'office-3', 'couple-4', 'gourmet-1', 'freelancer-2']);
+    for (const type of ['regular', 'oksana', 'taras', 'critic'] as const) {
       expect(lookOf(type, 'g12-9')).toBe(type);
       expect(firstLook(type)).toBe(type);
     }

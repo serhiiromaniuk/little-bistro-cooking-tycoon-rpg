@@ -10,8 +10,9 @@ SCALE = 3
 ROOM_SCALE = 2.5
 # The packer checks this catalogue independently of the run manifest, without importing Blender.
 STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
-PEOPLE = ('lev', 'mira', *STUDENTS, *(f'{kind}-{n}' for kind in ('grandma', 'office') for n in range(1, 5)),
-          'gourmet', 'freelancer', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper', 'couple')
+# The four looks of every ordinary guest type, then the named people, who have one each.
+LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
+PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
 CLIPS = {
     'lev': {'idle': 2, 'walk': 8, 'carry': 8},
     **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
@@ -76,16 +77,14 @@ PADDING = {'pass': (0, 4, 0, 0),
            'terrace': (4, 4, 4, 0), 'terrace-closed': (4, 4, 4, 0)}
 
 
-def couple(apart=0.24):
+def couple(name, apart=0.24):
     import bpy
     from mathutils import Vector
-    from people import CAST, person
+    from people import COUPLES, person
 
     pair = bpy.data.objects.new('couple', None)
     bpy.context.collection.objects.link(pair)
-    for spec, x in ((dict(CAST['freelancer'], prop=None, top='#629C89', hair_color='#51403A', skin='light', style='short'), -apart),
-                    (dict(CAST['grandma-1'], glasses=False, scarf=None, hair_color='#A75E3E', style='bob', top='#CE8996',
-                          skirt='#8E5663'), apart)):
+    for spec, x in zip(COUPLES[name], (-apart, apart)):
         pivot = person(**spec)
         pivot.parent = pair
         pivot.location = (x * 0.707, x * 0.707, 0)
@@ -97,9 +96,10 @@ def couple(apart=0.24):
 
 
 def figure(name, frame=None):
-    if name == 'couple':
-        return couple()
-    from people import CAST, person, pose_at
+    from people import CAST, COUPLES, person, pose_at
+
+    if name in COUPLES:
+        return couple(name)
 
     pose = None
     if name == 'lev' and frame in (None, name):
@@ -117,8 +117,9 @@ def bust(name):
     the span in units and the point in the middle. All hair and hats fit; only the chest leaves the frame."""
     import bpy
     from mathutils import Matrix, Vector
+    from people import COUPLES
 
-    model = couple(0.17) if name == 'couple' else figure(name)
+    model = couple(name, 0.17) if name in COUPLES else figure(name)
     stage = bpy.data.objects.new('stage', None)
     bpy.context.collection.objects.link(stage)
     model.parent = stage
@@ -282,14 +283,14 @@ def main():
     from decor import DECOR, VIVID
     from food import FOOD
     from icons import ICONS
-    from people import CAST
+    from people import CAST, COUPLES
     from rooms import ROOMS
     from signals import SIGNALS
     from stations import STATIONS
     from ware import WARE
 
     rooms = set(SHEETS['terrace']) | {'room', 'room-large'}
-    if (set(PEOPLE) != CAST.keys() | {'couple'} or set(SHEETS['stations']) != STATIONS.keys()
+    if (set(PEOPLE) != CAST.keys() | COUPLES.keys() or set(SHEETS['stations']) != STATIONS.keys()
             or set(SHEETS['decor']) != DECOR.keys() or set(SHEETS['food']) != FOOD.keys() or set(SHEETS['ware']) != WARE.keys()
             or set(SHEETS['signals']) != SIGNALS.keys() or set(SHEETS['icons']) != ICONS.keys()
             or rooms != ROOMS.keys()):

@@ -45,14 +45,14 @@ def sprite(source, name, spec, animated=False):
         render = image.convert('RGBA')
     if not render.getbbox():
         raise ValueError(f'Blank render: {path.name}')
-    if animated or name.startswith('food-') or name in SHEETS['terrace'] + SHEETS['ware'] + SHEETS['decor'] + SHEETS['signals']:
+    if animated or name.startswith('food-') or name in PEOPLE or name in SHEETS['terrace'] + SHEETS['ware'] + SHEETS['decor'] + SHEETS['signals']:
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
     if name in SHEETS['portraits']:
         # The chest runs off the bottom. Only a pair's shoulders may touch the sides.
         left, top, right, bottom = render.getbbox()
-        if not top or bottom != render.height or (name != 'portrait-couple' and (not left or right == render.width)):
+        if not top or bottom != render.height or (not name.startswith('portrait-couple') and (not left or right == render.width)):
             raise ValueError(f'Badly framed portrait: {path.name}')
     if name in SHEETS['icons']:
         left, top, right, bottom = render.getbbox()

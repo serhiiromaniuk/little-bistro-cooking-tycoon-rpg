@@ -136,14 +136,14 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 
 ## People and motion
 
-Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. Run `python3 art/preview.py -- phone` for the packed cast in colour and grey at 667×320, `-- sheets` for contact sheets of every packed frame at that size in `art/out/contact/`, and `-- page` for the title, app icons and lettered comic panels there. A new comic sign must hold its words in Noto Serif Bold, which Android shows for Georgia. The owner has not approved the figures yet.
+Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `/snap/blender/current/blender -b -P art/preview.py` renders the whole cast for review. Run `python3 art/preview.py -- phone` for the packed cast at 667×320, in grey (`art/out/phone.png`) and colour (`phone-colour.png`) with the named people in the last row, `-- sheets` for contact sheets of every packed frame at that size in `art/out/contact/`, and `-- page` for the title, app icons and lettered comic panels there. A new comic sign must hold its words in Noto Serif Bold, which Android shows for Georgia. The owner has not approved the figures yet.
 
 The reference gives no character model. Start with rounded figures about three heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
 - **Lev** is a sturdy retired chef. Give him a broad stance, white toque, silver side hair, wide moustache, cream sleeves and a brick apron #C2553F. Keep his working hand clear on the right. His work stays in the kitchen.
 - **Mira** is alert and inventive. Use a high bun, gold clip, round glasses, green #4F8A73 dress and sand apron. Keep her silhouette narrow with an open serving hand. She runs the hall. Show the transfer between them at the pass.
 - **Staff** wear simpler aprons and lower headwear. Give the cook a flat cap and dark jacket, the waiter a light apron, the assistant rolled sleeves and the helper a green cap. Keep the helper distinct from the guest `taras`.
-- **Guests** get one strong accessory each. Students carry backpacks, grandmothers wear scarves with their long skirts and office guests carry briefcases. Keep the couple in one frame with one shared foot point and one order.
+- **Guests** get one strong accessory each. Students carry backpacks, grandmothers wear scarves with their long skirts and office guests carry briefcases. Gourmets wear tall dark hats and freelancers big headphones that contrast with the hair. Keep the couple in one frame with one shared foot point and one order.
 
 Use the clips in RL (c). Pause holds the current pose, reduced motion holds the first. Each student’s seat is part of the sit render until T48 adds chairs to the room.
 
@@ -161,7 +161,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `stove2`, `table-3`, `table-4`, `table-5`, `table-6`, `table-7`, `table-8` | 96×76 | Second burner, larger hall and terrace. Reuse geometry, keep distinct names. |
 | A | `lev` | 64×72 | `hero-1` |
 | B | `mira`, `student-1`…`4`, `grandma-1`…`4` | 64×72 | `hero-2` and opening guests |
-| C | `office-1`…`4`, `couple`, `gourmet`, `freelancer`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
+| C | `office-1`…`4`, `couple-1`…`4`, `gourmet-1`…`4`, `freelancer-1`…`4`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
 | B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
 | B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |

@@ -157,7 +157,7 @@ def hair(z, color, style, rnd, covered=False):
             ball((math.sin(a) * wide, -math.cos(a) * wide, z + up), rnd.uniform(0.028, 0.044), color)
 
 
-def hat(z, kind, color):
+def hat(z, kind, color, band):
     if kind == 'toque':
         lathe([(z + 0.11, 0.169, 0.173), (z + 0.2, 0.155, 0.16)], color, thickness=0.01)
         ring((0, 0, z + 0.12), 0.169, 0.017, '#D0BA98', metallic=0)
@@ -176,7 +176,7 @@ def hat(z, kind, color):
     elif kind == 'tall':
         cylinder((0, 0, z + 0.13), 0.231, 0.032, color)
         cylinder((0, 0, z + 0.244), 0.144, 0.216, color)
-        cylinder((0, 0, z + 0.185), 0.147, 0.058, '#B2563B')
+        cylinder((0, 0, z + 0.185), 0.147, 0.058, band)
 
 
 def pose_at(clip, direction, phase):
@@ -223,7 +223,7 @@ def pose_at(clip, direction, phase):
 def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, hat_color='#FFF8EB',
            top='#FFF8EB', legs='#47545C', shoes='#3B2E28', skirt=None, apron=None, sleeves=None, width=1.0,
            moustache=None, glasses=False, scarf=None, collar='#FFF8EB', buttons='#C79A45', prop=None, seed=1,
-           rolled=False, clip=False, bow=False, stature=0, pose=None):
+           hat_band='#B2563B', phones=None, bag='#B46A3C', straps='#65402C', rolled=False, clip=False, bow=False, stature=0, pose=None):
     """One figure about 1.3 units tall with its feet at the origin. Returns the pivot that moves it."""
     rnd = random.Random(seed)
     before = set(bpy.data.objects)
@@ -318,11 +318,13 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     if clip:
         ring((0, 0.03, head + 0.195), 0.093, 0.018, '#EAB550', metallic=0)
     if prop == 'headphones':
-        ring((0, 0, head + 0.028), 0.205, 0.023, '#363143', metallic=0)
-        bpy.context.object.rotation_euler.x = math.pi / 2
+        # A wide band over the hair and big cups: the freelancer's outline, so it contrasts with each head.
+        shell, pad = phones
+        tube([(-0.215, 0, head), (-0.18, -0.01, head + 0.17), (0, -0.02, head + 0.252), (0.18, -0.01, head + 0.17),
+              (0.215, 0, head)], [0.031] * 5, shell, 0.5)
         for side in (-1, 1):
-            ball((side * 0.195, 0, head), 0.068, '#363143', scale=(0.65, 1, 1.12))
-            ball((side * 0.228, 0, head), 0.053, '#DA7252', scale=(0.6, 1, 1.1))
+            ball((side * 0.205, 0, head - 0.005), 0.098, shell, scale=(0.62, 1, 1.15))
+            ball((side * 0.248, 0, head - 0.005), 0.07, pad, scale=(0.55, 1, 1.12))
     if moustache:
         for side in (-1, 1):
             tube([(0, -0.188, head - 0.061), (side * 0.055, -0.18, head - 0.078), (side * 0.126, -0.13, head - 0.053)],
@@ -334,7 +336,7 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
             tube([(side * 0.116, -0.18, head + 0.012), (side * 0.17, -0.02, head + 0.012)], [0.009, 0.009], '#3C2E29')
         tube([(-0.02, -0.182, head + 0.012), (0, -0.192, head + 0.024), (0.02, -0.182, head + 0.012)], [0.009] * 3, '#3C2E29')
     if hat_kind:
-        hat(head, hat_kind, hat_color)
+        hat(head, hat_kind, hat_color, hat_band)
     skull = bpy.data.objects.new('head', None)
     bpy.context.collection.objects.link(skull)
     for obj in set(bpy.data.objects) - before_head - {skull}:
@@ -345,13 +347,15 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         skull.rotation_euler.z = pose['head']
         skull.rotation_euler.x = pose['lean'] * 0.6
     if prop == 'backpack':
-        box((0, 0.18, 0.64), (0.46, 0.21, 0.37), '#B46A3C', bevel=0.065)
+        # Wider than the back and up over the shoulders, so that it shows from the front too.
+        box((0, 0.19, 0.67), (0.58, 0.23, 0.43), bag, bevel=0.075)
+        cylinder((0, 0.19, 0.915), 0.068, 0.5, straps, rotation=(0, math.pi / 2, 0), bevel=0.02)
         if pose:
-            box((0, 0.292, 0.58), (0.32, 0.06, 0.15), '#9D5536', bevel=0.028)
-            box((0, 0.322, 0.625), (0.3, 0.014, 0.022), '#E5BC81', bevel=0.006)
-            box((0, 0.286, 0.725), (0.085, 0.022, 0.056), '#F0C086', bevel=0.009)
+            box((0, 0.302, 0.59), (0.38, 0.06, 0.17), bag, bevel=0.028)
+            box((0, 0.336, 0.645), (0.36, 0.014, 0.022), '#E5BC81', bevel=0.006)
+            box((0, 0.306, 0.78), (0.085, 0.022, 0.056), '#F0C086', bevel=0.009)
         for side in (-1, 1):
-            tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.032] * 3, '#65402C')
+            tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.032] * 3, straps)
     elif prop == 'briefcase':
         box((0.32, -0.07, 0.268), (0.11, 0.34, 0.21), '#573522', bevel=0.025)
         ring((0.32, -0.07, 0.375), 0.065, 0.017, '#4E2F1C', metallic=0)
@@ -403,19 +407,19 @@ CAST = {
                 width=1.16, prop='ladle'),
     'mira': dict(style='bun', clip=True, hair_color='#6B3F28', glasses=True, top='#4F8A73', skirt='#4F8A73', apron='#E2C292',
                  legs='#8A6A55', width=0.9, seed=2),
-    'student-1': dict(style='curly', hair_color='#3B2A20', top='#5F86A8', legs='#3E4A5E', prop='backpack', seed=3),
+    'student-1': dict(style='curly', hair_color='#3B2A20', top='#5F86A8', legs='#3E4A5E', prop='backpack', bag='#D8743C', straps='#F0C58A', seed=3),
     'student-2': dict(style='puffs', hair_color='#302120', skin='deep', top='#E8B34F', legs='#4F5768',
-                      width=0.91, stature=-0.035, prop='backpack'),
+                      width=0.91, stature=-0.035, prop='backpack', bag='#3F6FA8', straps='#2C4668'),
     'student-3': dict(style='swept', hair_color='#BD7038', skin='rosy', top='#4B886B', sleeves='#E6DAC1',
-                      legs='#443F4C', shoes='#A4533D', width=1.12, stature=0.075, prop='backpack'),
+                      legs='#443F4C', shoes='#A4533D', width=1.12, stature=0.075, prop='backpack', bag='#7A4A78', straps='#4E2F50'),
     'student-4': dict(style='ponytail', hair_color='#53362A', skin='golden', top='#B85766', legs='#34495D',
-                      width=0.96, stature=0.035, prop='backpack'),
+                      width=0.96, stature=0.035, prop='backpack', bag='#E2B04A', straps='#F6DFA5'),
     'grandma-1': dict(style='bun', hair_color='#D5D0C8', glasses=True, top='#A76C80', skirt='#7E4E63', scarf='#D78473', seed=4),
     'grandma-2': dict(style='waves', hair_color='#BDB8AE', skin='tan', top='#526989', skirt='#354966',
                       scarf='#F4C15E', width=1.19, stature=-0.075),
     'grandma-3': dict(style='bob', hair_color='#CFD0CB', skin='rosy', glasses=True, top='#648653', skirt='#493E36',
                       scarf='#EBD7AE', width=0.94, stature=-0.04),
-    'grandma-4': dict(style='braid', hair_color='#A9A7A2', skin='brown', top='#B65A43', skirt='#694051',
+    'grandma-4': dict(style='curly', hair_color='#D5D0C8', skin='brown', top='#B65A43', skirt='#694051',
                       scarf='#86BBB1', width=1.09, stature=0.025),
     'office-1': dict(style='short', hair_color='#4A362B', top='#667B79', legs='#394B50', scarf='#BD6554', prop='briefcase', seed=5),
     'office-2': dict(style='long', hair_color='#8B4229', skin='rosy', top='#454B69', skirt='#454B69',
@@ -424,9 +428,22 @@ CAST = {
                      scarf='#91C1BE', width=1.2, stature=0.08, prop='briefcase'),
     'office-4': dict(style='bob', hair_color='#312425', skin='golden', top='#B18B67', legs='#483942',
                      scarf='#5A395A', width=1.06, stature=-0.035, prop='briefcase'),
-    'gourmet': dict(style='short', hair_color='#5E4030', moustache='#6B4936', hat_kind='tall', hat_color='#393B37',
-                    top='#718E65', width=1.2, seed=6),
-    'freelancer': dict(style='bob', hair_color='#2F2A28', skin='tan', top='#C99A3B', legs='#4B4F5C', prop='headphones', seed=7),
+    'gourmet-1': dict(style='short', hair_color='#5E4030', moustache='#6B4936', hat_kind='tall', hat_color='#393B37',
+                      top='#718E65', width=1.2, seed=6),
+    'gourmet-2': dict(style='long', hair_color='#2A201D', skin='golden', hat_kind='tall', hat_color='#6E3045',
+                      hat_band='#E5B651', top='#A8485C', skirt='#6E3045', scarf='#F1D27A', width=0.94, stature=0.0),
+    'gourmet-3': dict(style='short', hair_color='#E4E1D8', skin='brown', glasses=True, hat_kind='tall', hat_color='#5A3A26',
+                      hat_band='#E9DCC0', top='#C9A06A', legs='#4B372B', scarf='#2F5D62', width=1.0, stature=0.0),
+    'gourmet-4': dict(style='waves', hair_color='#C4662E', hat_kind='tall', hat_color='#2F3F63', hat_band='#E2795F',
+                      top='#3F8C93', skirt='#6E4434', width=1.18, stature=-0.06),
+    'freelancer-1': dict(style='bob', hair_color='#2F2A28', skin='tan', top='#C99A3B', legs='#4B4F5C', prop='headphones',
+                         phones=('#F4ECDB', '#E2654A'), seed=7),
+    'freelancer-2': dict(style='swept', hair_color='#E2B45E', top='#3F8C93', legs='#5A5148', width=1.1, stature=0.06,
+                         prop='headphones', phones=('#2C2836', '#E2654A')),
+    'freelancer-3': dict(style='bald', skin='brown', moustache='#B5B0A8', top='#C8674F', legs='#39404C', width=1.18,
+                         prop='headphones', phones=('#F4ECDB', '#3F8C93')),
+    'freelancer-4': dict(style='ponytail', hair_color='#9A4C7C', skin='rosy', glasses=True, top='#5B7FA6', skirt='#37415A',
+                         width=0.9, stature=-0.045, prop='headphones', phones=('#F4ECDB', '#EFB755')),
     'regular': dict(style='short', hair_color='#BDB8AE', moustache='#C9C6BF', hat_kind='flat', hat_color='#734A2F',
                     top='#3F6B5A', scarf='#C2453A', prop='newspaper', seed=8),
     'critic': dict(style='short', hair_color='#B9B4AD', glasses=True, top='#4B3A5C', legs='#2B2730', scarf='#B0392F',
@@ -441,4 +458,18 @@ CAST = {
                       apron='#F5EDDA', skin='brown', seed=14),
     'helper': dict(style='short', hair_color='#2E231C', hat_kind='cap', hat_color='#2F7D4F', top='#4F6D8F',
                    apron='#B79761', legs='#27384F', seed=15),
+}
+
+# A couple is one guest: the two stand on one foot point, the first on the left (`couple()` in game.py).
+COUPLES = {
+    'couple-1': (dict(hair_color='#51403A', top='#629C89', legs='#4B4F5C', seed=7),
+                 dict(style='bob', hair_color='#A75E3E', top='#CE8996', skirt='#8E5663', seed=4)),
+    'couple-2': (dict(style='bald', skin='tan', moustache='#D5D0C8', glasses=True, top='#9A6B45', legs='#3D3A36',
+                      width=1.14, stature=0.03),
+                 dict(style='waves', hair_color='#D5D0C8', top='#8F7FB0', skirt='#625580', stature=-0.055)),
+    'couple-3': (dict(style='puffs', hair_color='#302120', skin='deep', top='#E3AE3F', skirt='#B9822F', stature=-0.04),
+                 dict(style='long', hair_color='#2A201D', skin='golden', top='#3D5A80', legs='#E2D6BE', stature=0.07)),
+    'couple-4': (dict(style='curly', hair_color='#C4662E', skin='rosy', top='#C4553F', legs='#34495D', width=0.94,
+                      stature=0.085, seed=3),
+                 dict(skin='brown', hair_color='#231A16', top='#E9DFC8', legs='#5B6E4E', width=1.2, stature=-0.04)),
 }

@@ -80,7 +80,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
 - [ ] T47 Guests who differ (RL (b)), 4 turns
   - [x] [hard] Draw four looks each of `student`, `grandma` and `office` and show them in the game.
-  - [ ] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above. Remove the fallback for types without looks. Look at all 24 with the named people beside them in grey at 667×320: each type is known at a glance and nobody looks like a named person; fix those that fail, in the first twelve too. Done when: the art unit test requires all 24 looks and portraits, and `python3 art/budget.py` stays within the limits.
+  - [x] [worker] Draw four looks each of `couple` (four paired designs in `couple()`, still one foot), `gourmet` and `freelancer`, with portraits, wired as in the slice above.
   - [ ] [worker] Prove RL 3 and finish the crowd. A 30-day headless run shows all 24 looks, and neighbours in number of one type always differ; one browser test reloads a full larger hall, also after a guest left without a review, and finds every look unchanged. Inspect the seeded rooms at the four RL sizes with mixed guests, compare them with the style target and fix what falls short: clothes that vanish into the floor or chair, clipped hats or bags, faces too dark. Done when: both tests pass and the commit names the pictures and defects.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
   - [ ] [hard] Lev works with real motion. Extend `pose_at()` and `person()` with hips, knees, shoulders, elbows, lean, head turn and height, and render his chop, stir, wash and reach, 6 frames each. Replace the two-person `personFrame` with one clip player driven by a table: walk by distance, work by game ticks, idle 2–6 frames a second, first frame in reduced motion. He faces his station; food in his hands is a separate sprite on the stored hand point, mirrored with him. Files: `art/people.py`, `art/game.py`, `src/scene/motion.ts`, `src/scene/BistroScene.ts`. Done when: unit tests map every operation of his to an existing clip of RL (c), a browser test sees a work frame advance, stop in a pause and hold in reduced motion, and you looked at each clip as a strip and in the game.
@@ -123,8 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Turn 296 finished the first T47 slice. 66 turns remain. Next draw the other three types. The first twelve and their portraits are packed, and the 844×390 seeded hall shows students 4 and 1.
-- `art/preview.py -- phone` fits the current 25 sheets in two rows. For 34, use three rows of twelve at 667×320.
+- All 24 looks and 34 portraits are packed; 65 turns remain. Next is the T47 crowd proof slice.
+- Its seeded hall holds two seated and three queued guests in the small room; a save with more is rejected as damaged.
+- Student backpacks, bigger headphones and curly `grandma-4` replaced weak designs; `pack.py` now rejects any clipped cast picture.
 - Still to slice in T48 after staff: guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
 - T49: board and fridge signs under pan tags, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
 - After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.

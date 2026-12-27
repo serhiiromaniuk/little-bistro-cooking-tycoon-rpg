@@ -63,33 +63,37 @@ def lineup():
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for index, name in enumerate(PEOPLE):
-        row, column = divmod(index, 8)
+        row, column = divmod(index, 12)
         pivot = figure(name)
         # Along the screen's own right and down, so the rows lie flat in the picture.
-        across, down = (column - 3.5) * 0.92, (row - 1) * 2.35
+        across, down = (column - 5.5) * 0.92, (row - 1) * 2.35
         pivot.location = (3 + (across + down) / math.sqrt(2), 3 + (across - down) / math.sqrt(2), 0.95)
     box((3, 3, 0.9), (14, 14, 0.04), '#CFC8B8')
     matte()
     pastel()
-    shoot(75, 'people.png', 8.4, (1920, 1550), samples=24)
+    shoot(75, 'people.png', 11.6, (2560, 1550), samples=24)
 
 
 def phone():
     from PIL import Image, ImageOps
 
-    # The cast on both floor colours, in colour above and in grey below.
+    # The whole cast in grey on both floor colours, and in colour: three types of four looks to a row,
+    # the named people in the last one.
     width, height = SCREEN
-    sheet = Image.new('RGB', SCREEN, FLOORS[1])
-    sheet.paste(FLOORS[0], (0, height // 4, width, height // 2))
-    columns = math.ceil(len(PEOPLE) / 2)
+    columns, band = 12, height // 4
+    sheet = Image.new('RGB', (width, 3 * band), FLOORS[0])
     for index, name in enumerate(PEOPLE):
         row, column = divmod(index, columns)
+        if row == 1 and not column:
+            sheet.paste(FLOORS[1], (0, band, width, 2 * band))
         frames, art = packed(name)
         sprite, left, top = restore(art, frames[name], on_screen(name))
-        foot = round((column + 0.5) * width / columns), 66 + row * height // 4
+        foot = round((column + 0.5) * width / columns), 66 + row * band
         sheet.paste(sprite, (foot[0] + left, foot[1] + top), sprite)
-    sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, width, height // 2))), (0, height // 2))
-    sheet.save(OUT / 'phone.png')
+    for picture, name in ((sheet, 'phone-colour'), (ImageOps.grayscale(sheet), 'phone')):
+        page = Image.new(picture.mode, SCREEN, '#808080')
+        page.paste(picture, (0, (height - picture.height) // 2))
+        page.save(OUT / f'{name}.png')
 
 
 def food():
