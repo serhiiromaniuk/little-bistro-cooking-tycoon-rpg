@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { agree } from '../content/dishes';
-import { heroRoles } from '../content/heroes';
+import { HERO_STATES, heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
 import { START_REPUTATION } from '../core/reviews';
@@ -10,6 +10,7 @@ import { aggregateNotices, type Notice } from './notices';
 import { OrderTickets } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
 import { Portrait } from './Portrait';
+import { Icon } from './Icon';
 import { PrepPanel, type PrepChooser } from './PrepPanel';
 import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
@@ -63,7 +64,8 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const ready = agree(hero, 'готова', 'готовий');
       const moving = walking.split(',').includes(id);
       // The status of a hero at work names the operation.
-      const verb = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '')?.verb;
+      const operation = findOperation(status.split(',').find(part => part.startsWith(`${id}:`))?.split(':')[1] ?? '');
+      const verb = operation?.verb;
       const held = kitchen.hands[index] ? dishOf(kitchen.hands[index])!.name : null;
       // Lev says his step with its dish.
       const step = id === 'hero-1' ? kitchen.step : null;
@@ -71,10 +73,13 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;
       const symbol = signal?.urgency === 'critical' ? '▲' : signal?.urgency === 'warning' ? '◆' : '●';
+      // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
+      const state: (typeof HERO_STATES)[number] = held ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
+      const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.id ?? state;
       // The place at the counter is Lev's.
       const aside = id === 'hero-1' ? kitchen.aside : null;
       return <div className="hero" key={id}>
-        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}><Portrait who={hero.frame} /><span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br />{signal ? <small className={`hero-signal hero-signal-${signal.urgency}`}><span aria-hidden="true">{symbol}</span> {signal.reason}</small> : <small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small>}</span></button>
+        <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}><span className="hero-face"><Portrait who={hero.frame} /><Icon of="status" id={doing} /></span><span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br />{signal ? <small className={`hero-signal hero-signal-${signal.urgency}`}><span aria-hidden="true">{symbol}</span> {signal.reason}</small> : <small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small>}</span></button>
         {id === 'hero-1' && cook?.offer && <button type="button" className="break" disabled={paused || cook.busy} onClick={takeBreak}>Перерва</button>}
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
         {aside?.put && <button type="button" className="aside" disabled={paused || !!cook?.resting} onClick={setAside}>Відкласти</button>}

@@ -1,4 +1,4 @@
-"""The icons of the page: every ingredient, item and dish, one square picture each.
+"""The icons of the page: every ingredient, item and dish, one square picture each, and the marks of art/marks.py.
 
 A dish is the served plate of the food sheet. An item is its own model from the decor sheet or the room.
 The ingredients are modelled here with the shapes and units of art/food.py. The camera in game.py frames
@@ -9,6 +9,7 @@ from corner import paint
 from decor import BRASS, DECOR, VIVID, facing, knife, lit
 from food import (BASIL, CARROT, CHEESE, CRUMB, CRUST, CUCUMBER, FOOD, PASTA, POTATO, TOMATO, U, WHITE, at, blob, block,
                   bread_slice, deep_bowl, disc, flag, hoop, jug, leaf, mushroom, prism, rod)
+from marks import MARKS
 from render import PX, ball, box, finish
 from stations import PORCELAIN, STATIONS
 
@@ -293,4 +294,5 @@ ICONS = {
     **{f'ingredient-{name}': build for name, build in INGREDIENTS.items()},
     **{f'item-{name}': build for name, build in ITEMS.items()},
     **{f'dish-{name.removeprefix("food-")}': build for name, build in FOOD.items() if not name[-1].isdigit()},
+    **MARKS,
 }

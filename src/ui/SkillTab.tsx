@@ -11,6 +11,7 @@ import { RESPEC_MINOR, respecQuote, type RespecHold, type RespecQuote } from '..
 import { hasHappened, isShown, STABLE_SERVINGS, type Unlocks } from '../core/skills';
 import type { HeroId } from '../core/state';
 import type { NightData } from './NightScreen';
+import { Icon } from './Icon';
 
 /** At the smallest a node is still 44 px high (TR §5.2). */
 export const ZOOMS = [0.85, 1, 1.3, 1.7] as const;
@@ -122,7 +123,7 @@ const once = (act: () => void) => (event: { detail: number }) => { if (event.det
 function SkillLink({ skill, data, follow }: { skill: Skill; data: NightData; follow: (id: string) => void }) {
   const state = skillState(skill, data.skills, data);
   return <button type="button" className="skill-link" aria-label={`Перейти: ${skill.name}, ${states[state]}`} onClick={once(() => follow(skill.id))}>
-    <StateMark state={state} /><span>«{skill.name}»</span>
+    <StateMark state={state} /><Icon of="skill" id={skill.id} /><span>«{skill.name}»</span>
   </button>;
 }
 
@@ -162,7 +163,7 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
       ? `Віддати за ${money(RESPEC_MINOR)}? Повернеться ${points(skill)}.${shoes ? ' Гроші за взуття не повернуться.' : ''}`
       : `Вивчити? Спишеться ${points(skill)}${skill.costMinor ? ` і ${money(skill.costMinor)}` : ''}.${skill.gains ? ` ${skill.gains}` : ''}${skill.upkeepMinor ? ` Утримання подорожчає на ${money(skill.upkeepMinor)} за день.` : ''}`}</p>}
     <div className="skill-text" aria-live="polite">
-      <h3>{skill.name}</h3>
+      <h3><Icon of="skill" id={skill.id} />{skill.name}</h3>
       {owned && <p><strong>✓ Вивчено</strong></p>}
       {quote && <>
         <p>Віддати: {money(quote.priceMinor)} з каси, повернеться {points(skill)}.{shoes && ' Гроші за взуття не повертаються.'}</p>
@@ -194,7 +195,7 @@ export function Heroes({ data }: { data: Pick<NightData, 'growth' | 'sp' | 'skil
       <p><strong>{heroRoles[id].name} · рівень {level}</strong><br />досвід {xp} з {levelCost(level)} · очок: {data.sp[id]}</p>
       {learned.length ? <details>
         <summary>Вивчено: {learned.map(skill => skill.name).join(', ')}</summary>
-        <ul>{learned.map(skill => <li key={skill.id}><strong>{skill.name}.</strong> {skill.text}</li>)}</ul>
+        <ul>{learned.map(skill => <li key={skill.id}><Icon of="skill" id={skill.id} /><span><strong>{skill.name}.</strong> {skill.text}</span></li>)}</ul>
       </details> : <p>Навичок ще немає.</p>}
     </section>;
   })}</div>;
@@ -247,7 +248,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
         {shownSkills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); const onRoute = route?.includes(node.id); return <button type="button" className="skill-node" key={node.id}
           style={{ left: x, top: y, width: NODE.width * scale, height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
           data-route={onRoute || undefined} aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}${onRoute ? ', на шляху' : ''}`} aria-pressed={selected === node.id} onClick={() => select(selected === node.id ? null : node.id)}>
-          <StateMark state={state} /><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>
+          <span className="skill-pictures"><Icon of="skill" id={node.id} /><StateMark state={state} /></span><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>
         </button>; })}
       </div>
     </div>

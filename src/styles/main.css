@@ -50,6 +50,9 @@ button:disabled { opacity: .6; cursor: default; }
 /* An ingredient, item or dish from the icon sheet, on the portraits' plate. */
 .icon { display: block; flex: none; width: var(--icon, 40px); aspect-ratio: 1; border-radius: .5rem; background-color: #d9c199; background-repeat: no-repeat; }
 .night-row > .icon { align-self: flex-start; }
+/* What the hero is doing, on the corner of the face: it takes no width from the busy HUD. */
+.hero-face { position: relative; flex: none; }
+.hero-face > .icon { position: absolute; top: -10px; left: -8px; --icon: 24px; box-shadow: 0 0 0 1px #4f3527; }
 .night-row > .icon + * { flex: 1; min-width: 0; }
 .night-preps li > .icon, .portions > .icon { display: inline-block; --icon: 28px; margin-right: .4rem; vertical-align: middle; }
 /* Two lines of an order's words high, so the third runs the full width under it. */
@@ -302,8 +305,11 @@ p.prep-count { justify-content: center; }
 .strategy-content .night-tabs button { padding: .2rem .15rem; font-size: .85rem; }
 @media (max-width: 760px) { .strategy-content .night-tabs button { font-size: .75rem; } }
 .night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
+.strategy-content .night-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-block: 1px; line-height: 1.1; }
+.night-tabs .icon { --icon: 26px; border-radius: .35rem; }
 /* The mark is a second line inside its tab: the row grows no wider and the mark covers nothing. */
-.tab-new { display: block; color: #ffdf71; font-size: .65rem; font-weight: 700; line-height: 1.1; }
+/* A sticker over the foot of the picture, so a new tab is no taller than the others. */
+.tab-new { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 0 .2rem; border-radius: .25rem; background: #2b1d14; color: #ffdf71; font-size: .6rem; font-weight: 700; line-height: 1.1; }
 .night-panel { margin-top: .5rem; }
 .report-bistro { margin: 0; font: italic 1rem Georgia, serif; color: #efc997; }
 .decor-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

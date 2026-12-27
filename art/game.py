@@ -37,6 +37,10 @@ INGREDIENTS = ('tea', 'water', 'bread', 'cheese', 'eggs', 'butter', 'tomato', 'c
 ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus',
          'lamp', 'garland', 'family-photos', 'painting', 'record-player', 'sideboard', 'pro-knife', 'dishwasher',
          'second-burner', 'e-queue')
+# Skills, what a hero is doing and the sections of the night (art/marks.py).
+SKILLS = (*(f'F{n:02}' for n in range(1, 15)), *(f'D{n:02}' for n in range(1, 13)), *(f'J{n:02}' for n in range(1, 6)))
+STATUSES = ('ready', 'moving', 'carrying', 'resting', 'spent', 'chop', 'board', 'wash', 'mix', 'clear', 'assemble', 'warn')
+SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills', 'book', 'lab')
 # CSS px are 48 to a side; the page never shows one larger.
 ICON_SIDE = 48
 SHEETS = {
@@ -57,9 +61,11 @@ SHEETS = {
     **{name: tuple(frames_of(name)) for name in PEOPLE},
     # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.
     'portraits': tuple(f'portrait-{name}' for name in PEOPLE),
-    # What can be bought, stocked and cooked, also for the interface only (art/icons.py).
+    # What can be bought, stocked and cooked, and the marks of skills, heroes and sections, also for the
+    # interface only (art/icons.py).
     'icons': (*(f'ingredient-{name}' for name in INGREDIENTS), *(f'item-{name}' for name in ITEMS),
-              *(f'dish-{dish}' for dish in STAGES)),
+              *(f'dish-{dish}' for dish in STAGES), *(f'skill-{name}' for name in SKILLS),
+              *(f'status-{name}' for name in STATUSES), *(f'section-{name}' for name in SECTIONS)),
     'room': ('room',),
     'room-large': ('room-large',),
     'terrace': ('terrace', 'terrace-closed'),

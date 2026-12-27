@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
-import { heroRoles } from '../../src/content/heroes';
+import { HERO_STATES, heroRoles } from '../../src/content/heroes';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
 import { modifications } from '../../src/content/modifications';
+import { operations } from '../../src/content/operations';
+import { skills } from '../../src/content/skills';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
+import { sectionRow } from '../../src/core/story';
 import { WARE_SUPPLY } from '../../src/core/state';
 import { artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
 import icons from '../../src/ui/art/icons.json';
@@ -34,8 +37,9 @@ describe('rendered art', () => {
     expect(people.filter(id => artPlace(`portrait-${id}`))).toEqual([]);
   });
 
-  it('has its own icon of every ingredient, item and dish, the family variants too', () => {
-    const wanted = [...ingredients.map(({ id }) => `ingredient-${id}`), ...items.map(({ id }) => `item-${id}`), ...allDishes.map(({ id }) => `dish-${id}`)];
+  it('has its own icon of every ingredient, item, dish (the family variants too), skill, hero state and section', () => {
+    const wanted = [...ingredients.map(({ id }) => `ingredient-${id}`), ...items.map(({ id }) => `item-${id}`), ...allDishes.map(({ id }) => `dish-${id}`),
+      ...skills.map(({ id }) => `skill-${id}`), ...[...HERO_STATES, ...operations.map(({ id }) => id)].map(id => `status-${id}`), ...sectionRow.map(id => `section-${id}`)];
     expect(allDishes.filter(dish => dish.base)).not.toEqual([]);
     expect(Object.keys(icons.frames).sort()).toEqual(wanted.sort());
     const places = Object.values(icons.frames).map(({ frame, sourceSize }) => {

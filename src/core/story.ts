@@ -290,7 +290,7 @@ const morning = (day: number) => (state: GameState) => state.day === day && stat
 const shortages = ({ missing, lost }: Tally) => Math.max(lost.stockout ?? 0, Object.values(missing).reduce((sum, count) => sum + count, 0));
 
 /** The night's sections in the order of their row, which a choice of the evening opens. */
-const sectionRow = ['stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills', 'book', 'lab'] as const;
+export const sectionRow = ['stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills', 'book', 'lab'] as const;
 export type NightTab = (typeof sectionRow)[number];
 /** The sections that are not there from the first night. */
 export type LaterSection = 'staff' | 'build' | 'book' | 'lab';

@@ -33,6 +33,11 @@ export type BistroData = NightData & Pick<GameState, 'phase'>;
 
 const sectionNames: Record<NightTab, string> = { stock: 'Запаси', shop: 'Магазин', menu: 'Меню', staff: 'Персонал', shift: 'Зміна', build: 'Будівництво', decor: 'Декор', skills: 'Герої', book: 'Книга', lab: 'Лабораторія' };
 
+/** A tab's picture over its word; a new one says so under both. */
+function SectionFace({ id, newId }: { id: NightTab; newId: string | undefined }) {
+  return <><Icon of="section" id={id} />{sectionNames[id]}{newId && <small id={newId} className="tab-new">Нове</small>}</>;
+}
+
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
 
 function payback({ equipmentMinor, paid, salesToCover }: SpendingReport): string {
@@ -71,7 +76,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   // The mark is read out as a description, so a tab keeps its name.
   const tabButton = ({ id, isNew }: (typeof sections)[number]) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `new-${id}` : undefined}
     aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => { setWanted(null); setTab(id); }}>
-    {sectionNames[id]}{isNew && <small id={`new-${id}`} className="tab-new">Нове</small>}
+    <SectionFace id={id} newId={isNew ? `new-${id}` : undefined} />
   </button>;
   // The story and the day's spending lead their tabs, but in the shop they would push everything for sale off a low screen.
   const asides = <>
@@ -133,7 +138,7 @@ export function BistroScreen({ data, cash, session }: { data: BistroData; cash: 
     <div className="strategy-content night-content night-head">
       <div className="night-title"><div><h2 id="bistro-title">Бістро · День {data.day} · перегляд</h2><p>Змінити можна вночі · Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`}</p></div>
         <button type="button" onClick={session.closeBistroView}>Закрити</button></div>
-      <nav className="night-tabs" aria-label="Бістро">{sections.map(({ id, isNew }) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `day-new-${id}` : undefined} aria-pressed={tab === id} onClick={() => { setWanted(null); setTab(id); }}>{sectionNames[id]}{isNew && <small id={`day-new-${id}`} className="tab-new">Нове</small>}</button>)}</nav>
+      <nav className="night-tabs" aria-label="Бістро">{sections.map(({ id, isNew }) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `day-new-${id}` : undefined} aria-pressed={tab === id} onClick={() => { setWanted(null); setTab(id); }}><SectionFace id={id} newId={isNew ? `day-new-${id}` : undefined} /></button>)}</nav>
     </div>
     <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
       {tab === 'stock' && <DayStockTab data={data} cash={cash} />}
