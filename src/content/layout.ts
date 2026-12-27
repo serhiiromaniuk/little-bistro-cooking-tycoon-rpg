@@ -57,11 +57,11 @@ export const startLayout: Layout = {
   guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }, { x: 11, y: 0 }, { x: 10, y: 0 }], seats: { 'table-1': { x: 9, y: 2 }, 'table-2': { x: 9, y: 5 } }, desk: { x: 9, y: 6 } },
   entries: [
     { id: 'fridge', name: 'Холодильник', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
-    { id: 'cutting-board', name: 'Нарізання', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
+    { id: 'cutting-board', name: 'Дошка', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
     { id: 'stove', name: 'Плита', zone: 'kitchen', position: { x: 3, y: 0 }, footprint: one, anchors: [{ x: 3, y: 1 }] },
     { id: 'stove2', name: 'Плита 2', zone: 'kitchen', position: { x: 4, y: 0 }, footprint: one, anchors: [{ x: 4, y: 1 }], item: 'second-burner' },
     { id: 'sink', name: 'Мийка', zone: 'kitchen', position: { x: 0, y: 2 }, footprint: one, anchors: [{ x: 1, y: 2 }] },
-    { id: 'counter', name: 'Стійка', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 1, y: 4 }] },
+    { id: 'counter', name: 'Стільниця', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 1, y: 4 }] },
     // The pass is the shared border: the first anchor is the kitchen side, the second the dining side.
     { id: 'pass', name: 'Видача', zone: 'kitchen', position: { x: 5, y: 2 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 4, y: 2 }, { x: 6, y: 2 }] },
     { id: 'table-1', name: 'Стіл 1', zone: 'dining', position: { x: 8, y: 2 }, footprint: one, anchors: [{ x: 7, y: 2 }] },

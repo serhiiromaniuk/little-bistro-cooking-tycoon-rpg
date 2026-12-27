@@ -17,7 +17,7 @@ import { useDishOf } from './familyBook';
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null };
 const emptyQueue: Queue = { queued: null, options: [] };
 const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
-  chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стійка', full: 'стати за стійку' }, wash: { short: 'мити', full: 'помити посуд' },
+  chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стільниця', full: 'стати за стільницю' }, wash: { short: 'мити', full: 'помити посуд' },
 };
 /** A job as the queue buttons name it (D11, F09): short on the button, in full for a screen reader. */
 const job = ({ operationId, targetId }: QueuedTask) => {

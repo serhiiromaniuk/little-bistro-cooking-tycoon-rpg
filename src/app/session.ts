@@ -283,7 +283,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const move = kitchenMove(state, target);
       if (!move) return null;
       const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
-      if (move.kind === 'put') return `несе ${thing(move.dishId)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стійки'}`;
+      if (move.kind === 'put') return `несе ${thing(move.dishId)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`;
       const going = move.kind === 'take' ? 'знімати' : stove ? 'готувати' : board ? 'різати' : findDish(move.dishId)!.steps[0] === 'mix' ? 'замішувати' : 'збирати';
       return `іде ${going} ${thing(move.dishId)}`;
     }
@@ -356,7 +356,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
-    'not-plated': 'Спершу виклади страву на стійці', 'needs-heat': 'Спершу приготуй на плиті',
+    'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
     'spent': 'Лев відпрацював своє', 'on-break': 'У Лева перерва', 'hero-busy': 'Спершу хай дороблять почате',
     'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати', 'bad-count': 'Стільки порцій не нарізати',
   };

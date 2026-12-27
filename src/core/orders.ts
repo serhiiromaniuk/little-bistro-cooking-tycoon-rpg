@@ -66,10 +66,10 @@ type Covered = { at: Cover; next: string; swapped?: IngredientId[];
   by?: string };
 
 /** Where an order goes next, by that step of its recipe. */
-const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стійці', assemble: 'Зібрати на стійці', heat: 'Поставити на плиту', plate: 'Викласти на стійці' };
+const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
 
 /** Where a portion from the containers goes: what it says is ready to cook. */
-const portionAt: Record<Step, string> = { chop: '', mix: 'Є порція: на стійку', assemble: 'Є порція: на стійку', heat: 'Є порція: на плиту', plate: 'Є порція: на стійку' };
+const portionAt: Record<Step, string> = { chop: '', mix: 'Є порція: на стільницю', assemble: 'Є порція: на стільницю', heat: 'Є порція: на плиту', plate: 'Є порція: на стільницю' };
 
 /** What a ticket says of food that is in a cook's charge. */
 const cooks = (state: GameState) => `Готує ${findWorker(state.staff.find(({ id }) => findWorker(id)!.jobs.includes('cook'))!.id)!.name}`;
@@ -93,11 +93,11 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     ...state.pass.map(food => ({ of: food, by: 'pass', dishId: food.dishId, swapped: food.swapped, at: 'pass' as const, next: 'Подати гостю' })),
     // Plated, or off the stove. A cook brings his own to the pass.
     ...holders.flatMap(({ by, food }) => isPlated(food) ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: state.staff.some(({ carrying, id }) => carrying === food && findWorker(id)?.jobs.includes('cook')) ? cooks(state) : 'Подати гостю' }]
-      : food.doneness !== null ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стійці' }] : []),
+      : food.doneness !== null ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: food.byStaff ? cooks(state) : 'Викласти на стільниці' }] : []),
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...holders.flatMap(({ by, food }) => isPlated(food) || food.doneness !== null ? []
-      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стійці' }]),
+      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стільниці' }]),
     ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
     ...workInProgress(state).held.map(({ holderId, dish, swapped }) => ({ of: holderId, by: holderId, dishId: dish.id, swapped, at: 'cooking' as const, next: isHero(holderId) ? startAt[dish.steps[0]!] : cooks(state) })),
   ];

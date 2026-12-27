@@ -133,3 +133,8 @@ it('validates guest cells and tuning', () => {
   const isolated = { ...startLayout, entries: [...startLayout.entries, { id: 'wall', name: 'Стіна', zone: 'dining' as const, position: { x: 7, y: 0 }, footprint: { w: 1, h: 8 }, anchors: [{ x: 6, y: 0 }] }], guestCells: { ...startLayout.guestCells, desk: { x: 6, y: 7 } } };
   expect(validateLayout(isolated)).toContain('guest cell 6,7: blocked or unreachable');
 });
+
+it('names the board and worktop consistently in the room', () => {
+  expect(startLayout.entries.find(({ id }) => id === 'cutting-board')!.name).toBe('Дошка');
+  expect(startLayout.entries.find(({ id }) => id === 'counter')!.name).toBe('Стільниця');
+});

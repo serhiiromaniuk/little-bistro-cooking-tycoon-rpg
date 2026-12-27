@@ -33,7 +33,7 @@ function Progress({ project, daysLeft }: { project: Project; daysLeft: number })
 }
 
 const stationNames: Record<ModStation, string> = {
-  stove: 'Плита', stove2: 'Друга конфорка', 'cutting-board': 'Обробна дошка', counter: 'Стійка', sink: 'Мийка', dishwasher: 'Посудомийка',
+  stove: 'Плита', stove2: 'Друга конфорка', 'cutting-board': 'Обробна дошка', counter: 'Стільниця', sink: 'Мийка', dishwasher: 'Посудомийка',
 };
 const statNames: Record<ModEffect['stat'], string> = {
   hand: 'час роботи під дотиками', left: 'час роботи без дотиків', heating: 'час нагрівання', window: 'час, поки страва не зіпсується', cycle: 'час миття', load: 'посуду за раз',

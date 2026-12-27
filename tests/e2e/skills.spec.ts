@@ -98,7 +98,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   }
   // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
   expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
-  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стійка', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
+  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стільниця', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
   await expect(scene(page)).toHaveAttribute('data-scene', 'first-payment');
   await expect.poll(async () => (await saved(page))?.tally.paid).toBe(1);
 

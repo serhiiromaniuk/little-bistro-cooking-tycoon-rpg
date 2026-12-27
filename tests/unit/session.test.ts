@@ -658,7 +658,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.manualWork() === null);
   expect(session.message()).toBe('Тост із сиром: зібрано');
   session.walkTo('pass');
-  expect(session.rejection()).toBe('Спершу виклади страву на стійці');
+  expect(session.rejection()).toBe('Спершу виклади страву на стільниці');
   session.walkTo('counter');
   expect(session.rejection()).toBe('Спершу приготуй на плиті');
   session.walkTo('stove');

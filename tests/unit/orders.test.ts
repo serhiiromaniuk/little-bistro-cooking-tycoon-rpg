@@ -335,7 +335,7 @@ it('names the next step at each stage and identifies stock lost to a burnt dish'
   const next = () => orderTickets(state)[0]!.next;
   expect(next()).toBe('Поставити на плиту');
   state.orders[0]!.dishId = 'toast';
-  expect(next()).toBe('Зібрати на стійці');
+  expect(next()).toBe('Зібрати на стільниці');
   state.orders[0]!.dishId = 'fried-eggs';
   state.stations.stove = pan(0);
   expect(next()).toBe('Зачекати біля плити');
@@ -343,7 +343,7 @@ it('names the next step at each stage and identifies stock lost to a burnt dish'
   expect(next()).toBe('Зняти з плити');
   state.stations.stove = null;
   state.characters[0]!.carrying = cooked();
-  expect(next()).toBe('Викласти на стійці');
+  expect(next()).toBe('Викласти на стільниці');
   state.characters[0]!.carrying = plated();
   expect(next()).toBe('Подати гостю');
   state.pass = [state.characters[0]!.carrying]; state.characters[0]!.carrying = null;

@@ -298,7 +298,7 @@ describe('using a prepared portion', () => {
     state.batches = [];
     state.phase = 'service';
     ordered(state, 'hot-sandwich');
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на стійку' });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на стільницю' });
     counter(state);
     expect(hero(state).carrying).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 2 });
     go(state, 'stove');

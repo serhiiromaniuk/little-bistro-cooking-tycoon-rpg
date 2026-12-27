@@ -43,8 +43,8 @@ test('the cook is hired at night and brings his tea to the pass by himself, whil
   await page.touchscreen.tap(sink.x, sink.y);
   await expect(button(page, 'Потім: нарізати')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('cook-queue-offers.png') });
-  await button(page, 'Потім: стати за стійку').tap();
-  await expect(button(page, 'Прибрати з черги: стати за стійку')).toBeVisible();
+  await button(page, 'Потім: стати за стільницю').tap();
+  await expect(button(page, 'Прибрати з черги: стати за стільницю')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('cook-queue.png') });
   await button(page, 'Відкрити').tap();
 

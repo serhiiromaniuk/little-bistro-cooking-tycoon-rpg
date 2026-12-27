@@ -367,7 +367,7 @@ describe('a dish begun and not yet paid for', () => {
     go(state, 'table-2', 'hero-2');
     expect(state.orders).toMatchObject([{ guestId: 'g1-8', dishId: 'toast' }]);
     expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
-    expect(nextSteps(state)).toEqual([['g1-8', 'Зібрати на стійці']]);
+    expect(nextSteps(state)).toEqual([['g1-8', 'Зібрати на стільниці']]);
     // The work is spoken for now, so the next guest finds nothing.
     ordering(state, 'table-1');
     expect(go(state, 'table-1', 'hero-2')).toContainEqual(expect.objectContaining({ type: 'DISH_UNAVAILABLE', dishId: 'toast' }));
@@ -377,9 +377,9 @@ describe('a dish begun and not yet paid for', () => {
   it('follows the order put first, with the same stock spoken for', () => {
     const state = begin(lastToast('toast'));
     const [first, second] = state.orders.map(({ id }) => id);
-    expect(nextSteps(state)).toEqual([[first, 'Зібрати на стійці'], [second, 'Немає продуктів']]);
+    expect(nextSteps(state)).toEqual([[first, 'Зібрати на стільниці'], [second, 'Немає продуктів']]);
     expect(dispatch(state, pause, { type: 'PRIORITIZE_ORDER', orderId: second! }).accepted).toBe(true);
-    expect(nextSteps(state)).toEqual([[second, 'Зібрати на стійці'], [first, 'Немає продуктів']]);
+    expect(nextSteps(state)).toEqual([[second, 'Зібрати на стільниці'], [first, 'Немає продуктів']]);
     expect(orderTickets(state).map(ticket => ticket.state)).toEqual(['cooking', 'waiting']);
     expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([1, 1]);
   });
