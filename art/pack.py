@@ -295,10 +295,20 @@ def check_sheets():
             box = frame['frame']
             x, y, w, h = box['x'], box['y'], box['w'], box['h']
             assert 0 <= x < x + w <= page.width and 0 <= y < y + h <= page.height, name
+            trim, source = frame['spriteSourceSize'], frame['sourceSize']
+            assert (w, h) == (trim['w'], trim['h']), name
+            assert 0 <= trim['x'] < trim['x'] + w <= source['w'], name
+            assert 0 <= trim['y'] < trim['y'] + h <= source['h'], name
+            assert not frame['rotated'], name
+            if not frame['trimmed']:
+                assert trim == rect(0, 0, source['w'], source['h']), name
             for a, b, c, d in placed:
                 assert x + w + GAP <= a or c + GAP <= x or y + h + GAP <= b or d + GAP <= y, name
             placed.append((x, y, x + w, y + h))
-            assert 'foot' in frame, name
+            fx, fy = frame['foot']
+            assert 0 <= fx <= source['w'] and 0 <= fy, name
+            # Wall pictures hang above their floor anchor, outside the rendered frame.
+            assert fy <= source['h'] or name in ('painting', 'family-photos'), name
             if sheet in PEOPLE:
                 assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= frame['sourceSize']['h'], name
                 if '-carry-' in name:

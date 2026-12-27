@@ -192,3 +192,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 marks: on both phones see whether the skill, hero-state and section pictures are told apart (24–28 px), and that the face badge and the «Нове» sticker read well. Browser checks only.
 - T46 intro: check the signs, savings labels and tap targets on both phones. Browser checks only, renderer provisional.
 - T46 comics: on both phones replay all six strips and read the signs on every rendered panel; only desktop browser screenshots have been inspected.
+- T46 frame bounds: packed sheet geometry is checked automatically; phone rendering remains untested.

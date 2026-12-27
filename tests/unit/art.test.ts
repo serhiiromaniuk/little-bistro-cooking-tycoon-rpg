@@ -12,7 +12,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { WARE_SUPPLY } from '../../src/core/state';
-import { artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
+import { artFrame, artPlace, foodFrame, SIGN_EDGE, sheets, stackFrame } from '../../src/scene/art';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 
@@ -20,6 +20,35 @@ const people = [...Object.values(heroRoles).map(({ frame }) => frame), ...guestT
 const stations = wholeRoom.entries.map(({ id }) => id);
 
 describe('rendered art', () => {
+  it('keeps every packed frame and trim within its sheet and source, including clips', () => {
+    const ids = new Set<string>();
+    for (const [sheet, data] of [...sheets, ['portraits', portraits] as const, ['icons', icons] as const]) {
+      const size = (data as typeof icons).meta.size;
+      for (const [id, frame] of Object.entries(data.frames)) {
+        expect(ids.has(id), id).toBe(false);
+        ids.add(id);
+        const { frame: box, spriteSourceSize: trim, sourceSize: source, foot } = frame;
+        expect(box.x, id).toBeGreaterThanOrEqual(0);
+        expect(box.y, id).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.w, id).toBeLessThanOrEqual(size.w);
+        expect(box.y + box.h, id).toBeLessThanOrEqual(size.h);
+        expect([box.w, box.h], id).toEqual([trim.w, trim.h]);
+        expect(trim.x, id).toBeGreaterThanOrEqual(0);
+        expect(trim.y, id).toBeGreaterThanOrEqual(0);
+        expect(trim.x + trim.w, id).toBeLessThanOrEqual(source.w);
+        expect(trim.y + trim.h, id).toBeLessThanOrEqual(source.h);
+        expect(foot[0], id).toBeGreaterThanOrEqual(0);
+        expect(foot[0], id).toBeLessThanOrEqual(source.w);
+        expect(foot[1], id).toBeGreaterThanOrEqual(0);
+        if (!['painting', 'family-photos'].includes(id)) expect(foot[1], id).toBeLessThanOrEqual(source.h);
+        if (sheet !== 'portraits' && sheet !== 'icons') expect(artPlace(id)?.sheet, id).toBe(sheet);
+      }
+    }
+    for (const id of stations.filter(id => id.startsWith('table-'))) {
+      expect(artFrame(id), id).toBe('table-1');
+      expect(artPlace(id)).toEqual(artPlace('table-1'));
+    }
+  });
   it('has a picture for everyone, every station, both rooms and both states of the terrace', () => {
     const wanted = [...people, ...stations, 'room', 'room-large', 'terrace', 'terrace-closed'];
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);

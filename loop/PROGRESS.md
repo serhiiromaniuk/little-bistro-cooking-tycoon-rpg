@@ -85,7 +85,9 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Draw and pack the skill, status and section icons with the existing icon sheet.
   - [x] [hard] (free) Render the four intro panels in Blender with the cast and the bistro set from art/title.py, using only its materials.
   - [x] [worker] Render the other 13 panels with the same cast and sets, remove the old SVG drawings and keep all Ukrainian sign and ledger text live, including both paths in the first-week choice.
-  - [ ] [worker] Close the RL 2 gaps. Extend art/preview.py to include the title, app icons and comics in colour and grey at display size. Check all packed frame bounds, trim and foot points against the actual sheets in art/pack.py and art.test.ts, including clip IDs and the shared table. Inspect all contact pages and the seeded rooms at the four RL sizes, fix any clipped pictures or unreadable states. Done when: the checks and art/budget.py pass and the handoff records what can be told apart at 667×320.
+  - [x] [worker] Check packed frame bounds, trim and foot points against the actual sheets, including clip IDs and the shared table.
+  - [ ] [worker] Extend art/preview.py to include the title, app icons and comics in colour and grey at display size; inspect all contact pages and fix clipped pictures.
+  - [ ] [worker] Inspect seeded rooms at the four RL sizes, fix clipped pictures or unreadable states, run art/budget.py and record what can be told apart at 667×320.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -124,8 +126,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All 17 comic panels are WebPs from `art/comic.py`; it prints each sign's place for `comics.ts`. Without names it renders all 17 (about 15 min on the CPU), so pass only the changed ones.
-- `art/preview.py` does not show the comics yet: that is part of the next slice (RL 2 gaps).
-- At 667×320 the «Плита 2» sign is cut, neighbouring guest tags overlap and a story bubble can hide the dirty count. T49 should also address the crowded ticket column.
+- All 17 comic panels are WebPs from `art/comic.py`; pass changed panel names to avoid rendering all 17.
+- `art/preview.py` still omits title, launcher icons and comics; the next slice covers them.
+- Earlier browser review at 667×320 found a cut «Плита 2» sign, overlapping guest tags and a story bubble hiding the dirty count; the seeded-room review remains open.
 - The canvas can be 389.9375 CSS px high at 844×390. Use four browser workers and alone('webgl') for software WebGL.
-- Schema 80 stays. A missing «Продовжити» can mean an illegal seeded save (F12 with a hand-built state is one). A fitting needs D09 and Day 8.
+- Schema 80 stays. A missing «Продовжити» can mean an illegal seeded save; a fitting needs D09 and Day 8.
