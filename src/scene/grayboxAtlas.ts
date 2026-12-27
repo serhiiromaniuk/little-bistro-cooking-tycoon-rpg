@@ -14,17 +14,19 @@ const ENTRIES_ACROSS = 11;
 type Shades = readonly [string, string];
 
 /** The name stands on a plate of its own, over a 96x76 station frame; a long one takes a line for each word. */
-function paintSign(ctx: CanvasRenderingContext2D, name: string, x: number, y: number) {
-  ctx.font = '10px sans-serif';
+function paintSign(ctx: CanvasRenderingContext2D, { id, name }: { id: string; name: string }, x: number, y: number) {
+  // The pass stands behind the dish return: its sign ends higher, clear of the other one.
+  const bottom = y + (id === 'pass' ? 18 : 29);
+  ctx.font = 'bold 11px sans-serif';
   const lines = ctx.measureText(name).width > SIGN_TEXT ? name.split(' ') : [name];
   const width = Math.min(SIGN_TEXT, Math.max(...lines.map(line => ctx.measureText(line).width))) + 6;
-  const height = lines.length * 11 + 3, top = y + 29 - height;
+  const height = lines.length * 12 + 3, top = bottom - height;
   ctx.fillStyle = '#29343a';
   ctx.fillRect(x + 48 - width / 2, top, width, height);
   ctx.fillStyle = '#fbf8ee';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 7.5 + n * 11, SIGN_TEXT));
+  lines.forEach((line, n) => ctx.fillText(line, x + 48, top + 8 + n * 12, SIGN_TEXT));
 }
 
 /**
@@ -45,7 +47,7 @@ function paintLargeArt(scene: Phaser.Scene) {
     const entry = wholeRoom.entries.find(item => item.id === id);
     if (entry) {
       texture.context.scale(2, 2);
-      paintSign(texture.context, entry.name, 0, 0);
+      paintSign(texture.context, entry, 0, 0);
     }
     texture.add(id, 0, 0, 0, image.width, image.height);
     texture.refresh();
@@ -231,7 +233,7 @@ export function createGrayboxAtlas(scene: Phaser.Scene, floor: Shades, wall: Sha
         }
       }
     }
-    paintSign(ctx, entry.name, x, y);
+    paintSign(ctx, entry, x, y);
     texture.add(entry.id, 0, x, y, 96, 76);
   });
   drawCharacters(texture);

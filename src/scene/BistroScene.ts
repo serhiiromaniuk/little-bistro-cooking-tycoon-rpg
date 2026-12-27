@@ -149,7 +149,7 @@ export class BistroScene extends Phaser.Scene {
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
     const door = this.targets.find(target => target.id === 'entrance')!.image;
     // Reaches to the right, past the room's edge: to the left it would cover the first table.
-    this.nameSign = this.add.text(door.x, door.y - 80, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
+    this.nameSign = this.add.text(door.x + 12, door.y - 80, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff3d0', backgroundColor: '#6b4026', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0.15, 1).setDepth(99996);
     this.patience = this.add.graphics().setDepth(99999);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })

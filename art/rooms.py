@@ -3,7 +3,7 @@ left pale so that the game can tint them with the colours the player chose."""
 import math
 import random
 
-from corner import BEAM, GREEN, GREEN_DARK, IRON, jar, pan, photo, plant, slab, stones, window
+from corner import BEAM, GREEN, IRON, glow, jar, photo, slab
 from render import ball, box, cylinder, ring
 
 WALL = 1.58  # 62 px
@@ -14,8 +14,8 @@ def walls(depth):
     slab((6.0, 0.11, WALL / 2 - 0.1), (12.0, 0.22, WALL + 0.2), plaster(), 0.012)
     slab((-0.11, -depth / 2, WALL / 2 - 0.1), (0.22, depth, WALL + 0.2), plaster(), 0.012)
     # Caps, skirting and posts of timber.
-    slab((6.0, 0.11, WALL + 0.03), (12.2, 0.3, 0.07), BEAM(), 0.015)
-    slab((-0.11, -depth / 2, WALL + 0.03), (0.3, depth + 0.1, 0.07), BEAM(), 0.015)
+    slab((5.92, 0.11, WALL + 0.03), (12.36, 0.3, 0.07), BEAM(), 0.015)
+    slab((-0.11, -depth / 2 - 0.045, WALL + 0.03), (0.3, depth + 0.01, 0.07), BEAM(), 0.015)
     slab((6.0, -0.02, 0.06), (12.0, 0.05, 0.14), BEAM(), 0.01)
     slab((0.02, -depth / 2, 0.06), (0.05, depth, 0.14), BEAM(), 0.01)
     for x in (0.06, 6.0, 11.94):
@@ -66,6 +66,7 @@ def room(depth):
     floor(depth)
     walls(depth)
     kitchen_dressing()
+    glow(9.5, -0.45, 1.2, 12)
 
 
 def terrace(closed):

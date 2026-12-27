@@ -136,7 +136,7 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 
 ## People and motion
 
-**Open:** the approved target has no people. Simple modelled figures look like clay toys beside the textured room, and the trial Lev was rejected from the target. Choose a source for characters (bought or commissioned models, or painted 2D) before making more. The proportions and costumes below still apply.
+Figures come from one detailed body in [people.py](../../art/people.py): a face with eyes, brows, nose, mouth and ears, hair strands, hands with fingers, clothes and one accessory each. `blender -b -P art/preview.py` renders the whole cast for review. The owner has not approved the figures yet.
 
 The reference gives no character model. Start with rounded figures about 2.7 heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
@@ -213,7 +213,7 @@ Spend about four hours on **one table, one station and one hero**. Use the exist
 3. **75 min** — Build a single idle `lev` from simple rounded shapes. Check the toque, moustache, apron, feet and carrying position. Render at 48×54.
 4. **45 min** — Insert the three frames and play the first tea order. Use Mira to take the order, Lev to heat at the stove, collect, plate at the counter and leave it at the pass. Switch back to Mira for delivery.
 
-The trial `table-1`, `stove` and `lev` sprites predate the approved target and must be remade with its materials and light. They are built with `blender -b -P art/render.py && python3 art/pack.py` and load from `src/scene/art/`. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger set. The room stays at 1× in both.
+Stations, figures, rooms and the terrace are built with `blender -b -P art/game.py && python3 art/pack.py` (run `python3 art/textures.py` once first) and load from `src/scene/art/`. Food, icons, decor pieces and the board are still graybox. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger stations and figures. The rooms stay at 1× in both.
 
 ### 2× resolution test
 
