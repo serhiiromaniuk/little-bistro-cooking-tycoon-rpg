@@ -85,7 +85,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Fix C1 and C2 of `docs/Review_2026-12-27.md`: a small HUD sheet instead of the whole icon and portrait pages, `art/budget.py` reads the real page sheets and passes under 96 MB with the full cast; leaving while a person's sheet loads throws nothing.
   - [x] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`.
   - Later (playtest 2: T56, T59, T60): A3 and A4 of `docs/Review_2026-12-27.md`.
-  - [ ] [worker] C3 and C5-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, cleanup is tested while a sheet is pending, the weak tests assert what is painted, comics count in the art limit, the unused frame goes.
+  - [x] [worker] C3 and C5-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, cleanup is tested while a sheet is pending, the weak tests assert what is painted, comics count in the art limit, the unused frame goes.
   - [ ] [worker] A8, A11, A13 and A14 of `docs/Review_2026-12-27.md`: whole shadows, a warmer hall, patience bars just above each guest, livelier comic panels.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
   - [ ] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips. Skirts, briefcase, headphones, newspaper and basket stay whole when seated and never cross the table. Inspect a strip of every clip and the seated guests in the larger hall at 844×390 and 667×320, in grey too. Done when: the art unit test asks for all clips of these looks and `python3 art/budget.py` stays within the limits; if not, cut in the order of RL "Budgets".
@@ -129,9 +129,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48: every person, portrait, comic panel and the title were rendered again with new faces, woven cloth and closed skirts. The chosen look and the rules for its materials are in `Style_Guide.md` «People and motion». The owner has not judged it yet.
-- Each new guest look needs only its clips in `CLIPS` of `art/game.py`; build and face are already set by `look`, `shoulders`, `belly` and `part` in `CAST`.
-- `person()` now stores `left` and `right` palms on its pivot; comics place props with them.
-- Rendering is on the CPU: about 5 minutes for all people in 5 parallel Blender runs (`-t 3`, each with its own `OUT` and manifest), about 4 minutes for one full comic panel.
-- Seated frames keep a tiny dark speck on the left from the table cut; the table hides it in the room.
+- T48: the new people and comics are rendered; their style is in `Style_Guide.md` «People and motion», pending owner judgment.
+- Seated frames keep a tiny dark speck from the table cut, hidden by the table in the room.
 - Phone checks and the renderer choice remain provisional.

@@ -79,7 +79,7 @@ SHEETS = {
     # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
                   for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2', 'plate-icon', 'cup-icon'))
-            + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup', 'work-clear'),
+            + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup'),
     # Every mark over the furniture and the people. The game cuts tags and frames to size (art/signals.py).
     'signals': ('bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
                 'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',

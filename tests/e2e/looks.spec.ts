@@ -101,17 +101,19 @@ test('a shift prepares its worker and planned looks while the restored room stan
   await expect.poll(worker).toMatch(/^helper(-idle-front-02)?$/);
 });
 
-test('a failed look leaves a playable room and a standing guest', async ({ page }) => {
+test('a failed look leaves a playable room and is retried', async ({ page }) => {
   let attempts = 0;
   await page.route('**/student-1-*.webp', route => {
     attempts++;
-    return route.fulfill({ status: 200, contentType: 'image/webp', body: 'broken' });
+    return attempts === 1 ? route.fulfill({ status: 200, contentType: 'image/webp', body: 'broken' }) : route.continue();
   });
   const clip = await restoreGuest(page);
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(2);
   expect(await clip()).toBe('standing-student-front');
   expect(attempts).toBe(1);
+  await expect.poll(clip, { timeout: 10_000 }).toMatch(/^student-1-sit-front-0[12]$/);
+  expect(attempts).toBe(2);
 });
 
 for (const leaves of [false, true]) {
@@ -203,7 +205,10 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     await seedSave(page, state);
     await page.reload();
     await resume(page);
-    await looks(page, state.guests.map(guest => guest.id));
+    const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
+    const first = new Set(chosen.slice(0, 8));
+    const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
+    await expect.poll(() => looks(page, state.guests.map(guest => guest.id))).toEqual(expected);
     const note = page.getByRole('button', { name: 'Зрозуміло' });
     if (await note.isVisible()) await note.tap();
     await cameraSettled(page);
@@ -223,7 +228,8 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     await seedSave(page, start);
     await page.reload();
     await resume(page);
-    await looks(page, start.guests.map(guest => guest.id));
+    await expect.poll(() => looks(page, start.guests.map(guest => guest.id))).toEqual(
+      Object.fromEntries(start.guests.map(guest => [guest.id, lookOf(guest.type, guest.id)])));
     if (await note.isVisible()) await note.tap();
     await cameraSettled(page);
     await page.screenshot({ path: info.outputPath(`starting-hall-${width}.png`) });

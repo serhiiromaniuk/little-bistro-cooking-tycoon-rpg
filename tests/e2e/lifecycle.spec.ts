@@ -15,6 +15,16 @@ test('20 staffed visits clean up loaded and pending people sheets', async ({ pag
   state.story = { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false };
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const original = HTMLImageElement.prototype.removeAttribute;
+    HTMLImageElement.prototype.removeAttribute = function(name) {
+      if (name === 'src' && /student-1-.*\.webp/.test(this.src)) {
+        (window as unknown as { cancelledPeople: number }).cancelledPeople++;
+      }
+      return original.call(this, name);
+    };
+    (window as unknown as { cancelledPeople: number }).cancelledPeople = 0;
+  });
   await page.goto('/?renderer=canvas');
   let baseline: { liveObjects: number; textures: number } | undefined;
   let hold = false;
@@ -64,6 +74,7 @@ test('20 staffed visits clean up loaded and pending people sheets', async ({ pag
     expect(await page.evaluate(() => window.__bistro?.spriteClip)).toBeUndefined();
     release?.();
     if (hold) {
+      expect(await page.evaluate(() => (window as unknown as { cancelledPeople: number }).cancelledPeople)).toBe(1);
       await completed;
       await page.waitForTimeout(300);
       expect(errors).toEqual([]);

@@ -96,7 +96,8 @@ describe('pictures by need', () => {
     return { art, held, requests, order };
   }
 
-  it('starts staff, then present and expected guests, two at a time, without retrying a failed sheet', () => {
+  it('starts staff, then present and expected guests, two at a time, retrying a failed sheet after five seconds', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0);
     const { art, requests, order } = loader();
     const sync = () => art.sync(['cook', 'waiter'], ['student-3', 'student-3'], ['grandma-1', 'student-3', 'office-2']);
     sync();
@@ -111,8 +112,18 @@ describe('pictures by need', () => {
     expect(order()).toEqual(['cook', 'waiter', 'student-3', 'grandma-1', 'office-2']);
     expect(art.picture('student-3')).toBe('standing-student-front');
     expect(art.picture('cook')).toBe('cook');
+    requests[3]!.onload!();
+    requests[4]!.onload!();
+    vi.spyOn(performance, 'now').mockReturnValue(4999);
+    sync();
+    expect(order()).toHaveLength(5);
+    vi.spyOn(performance, 'now').mockReturnValue(5000);
+    sync();
+    expect(order()).toHaveLength(6);
+    requests[5]!.onload!();
+    expect(art.picture('student-3')).toBe('student-3');
     art.destroy();
-    expect(requests[3]!.onload).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('reserves eight places, protects shared looks and replaces only a departed look', () => {
@@ -212,7 +223,7 @@ describe('rendered art', () => {
       ...states.flatMap(state => [`${state}-${kind}-icon`, ...Array.from({ length: WARE_SUPPLY[kind] }, (_, i) => stackFrame(state, kind, i + 1)!)]),
       `dirty-${kind}`, `work-wash-${kind}`,
     ]);
-    expect([...wanted, 'work-clear'].sort()).toEqual(Object.keys(sheets.get('ware')!.frames).sort());
+    expect(wanted.sort()).toEqual(Object.keys(sheets.get('ware')!.frames).sort());
     for (const kind of kinds) for (const state of states) expect(stackFrame(state, kind, 0)).toBeNull();
   });
 

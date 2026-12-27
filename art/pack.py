@@ -293,7 +293,9 @@ def check_packing():
 
 
 def check_sheets():
-    art, textures, room, masks = TITLE.stat().st_size, 0, 0, 0
+    art = TITLE.stat().st_size + sum((PAGE / f'{strip}-{i}.webp').stat().st_size
+                                  for strip, count in COMICS.items() for i in range(1, count + 1))
+    textures, room, masks = 0, 0, 0
     for file, (_, side, _) in ICONS.items():
         with Image.open(PUBLIC / file) as icon:
             assert icon.format == 'PNG' and icon.size == (side, side), file

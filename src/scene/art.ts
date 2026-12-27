@@ -77,7 +77,7 @@ const isLook = (person: string) => !staffSheets.has(person);
 export class PeopleArt {
   private readonly held = new Set<string>();
   private readonly pending = new Map<string, HTMLImageElement>();
-  private readonly failed = new Set<string>();
+  private readonly failed = new Map<string, number>();
   private wanted = new Set<string>();
   private guests = new Set<string>();
 
@@ -85,6 +85,7 @@ export class PeopleArt {
 
   /** In room order, then arrival order. A shared look costs one place, even while loading. */
   sync(workers: string[], guests: string[], arrivals: string[]) {
+    for (const [name, time] of this.failed) if (performance.now() >= time) this.failed.delete(name);
     this.guests = new Set(guests);
     const looks = [...new Set([...guests, ...arrivals])].filter(name => !this.failed.has(name));
     this.wanted = new Set([...workers, ...looks.slice(0, 8)]);
@@ -121,7 +122,7 @@ export class PeopleArt {
 
   private finish(person: string, image?: HTMLImageElement) {
     this.pending.delete(person);
-    if (!image) this.failed.add(person);
+    if (!image) this.failed.set(person, performance.now() + 5000);
     else if (this.wanted.has(person)) {
       this.textures.addAtlas(sheetKey(person), image, sheets.get(person)!);
       this.held.add(person);

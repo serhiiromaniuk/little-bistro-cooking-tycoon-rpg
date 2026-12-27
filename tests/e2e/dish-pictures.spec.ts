@@ -1,3 +1,4 @@
+import { paintedIcons } from './icons';
 import { expect, seedSave, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { ingredients } from '../../src/content/ingredients';
@@ -16,6 +17,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     const card = page.getByRole('region', { name: 'Новий рецепт: Овочевий салат' });
     await expect(card.locator('[data-icon="dish-salad"]')).toBeInViewport({ ratio: 1 });
+    expect(await paintedIcons(card)).toContain('dish-salad');
     await expect(card.getByRole('button', { name: 'Додати в меню й до кошика' })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: test.info().outputPath(`recipe-${viewport.width}.png`) });
 
@@ -34,6 +36,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
     const salad = chooser.getByRole('button', { name: 'Овочевий салат' });
     await expect(salad).toHaveAttribute('aria-pressed', 'true');
     await expect(salad.locator('[data-icon="dish-salad"]')).toBeInViewport({ ratio: 1 });
+    expect(await paintedIcons(salad, 'hud')).toEqual(['dish-salad']);
     await expect(chooser.getByRole('button', { name: 'Нарізати 1 порцію' })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: test.info().outputPath(`chooser-${viewport.width}.png`) });
   });

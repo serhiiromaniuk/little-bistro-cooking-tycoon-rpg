@@ -160,40 +160,6 @@ def washing(kind):
     blob(4, 6, 13, 2, FOAM)
 
 
-def wiping():
-    """A crumpled striped cloth and the suds it leaves behind."""
-    import bpy
-    from render import finish
-
-    columns, rows = 29, 21
-    corners, faces, stripes = [], [], []
-    for j in range(rows):
-        for i in range(columns):
-            u, v = i / (columns - 1) * 2 - 1, j / (rows - 1) * 2 - 1
-            lift = 1.3 + 1.5 * math.sin(u * 4.2 + v * 1.6) + 1.1 * math.sin(v * 5 - u) + 2.4 * math.exp(-3 * (u * u + v * v))
-            corners.append(at(u * 11 + v * 2.2, v * 9 - u * 2.5, max(0.3, lift)))
-    for j in range(rows - 1):
-        for i in range(columns - 1):
-            n = j * columns + i
-            faces.append((n, n + columns, n + columns + 1, n + 1))
-            stripes.append(1 if i in (4, 5, 6, 21, 22, 23) else 0)
-    mesh = bpy.data.meshes.new('cloth')
-    mesh.from_pydata(corners, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new('cloth', mesh)
-    bpy.context.collection.objects.link(obj)
-    from render import material
-
-    finish(obj, LINEN, 0.9, 0, 0)
-    mesh.materials.append(material('#F2EBDD', 0.9))
-    for polygon, stripe in zip(mesh.polygons, stripes):
-        polygon.material_index = stripe
-    solid = obj.modifiers.new('thick', 'SOLIDIFY')
-    solid.thickness = 0.8 * U
-    for right, front, size in ((-13.5, 3, 1.3), (-12, -3, 1.0), (12, 6, 1.2)):
-        blob(right, front, 0.7, size, FOAM)
-
-
 def icon(kind, dirty):
     if kind == 'cup':
         cup(-1, 0, 0, dirty, 6.4, 10)
@@ -209,8 +175,8 @@ def icon(kind, dirty):
 # The most of each there can be at one place (WARE_SUPPLY in src/core/state.ts).
 MOST = dict(plate=6, cup=2)
 # Frame size, foot, and the radii of the shadow under it.
-STACK, LEFT, WASH, WIPE, ICON = ((32, 32), (16, 24), (10.5, 5.2)), ((40, 44), (20, 33), (15, 7.5)), ((40, 38), (20, 27), None), \
-    ((34, 24), (17, 15), (12, 5)), ((22, 18), (11, 12), None)
+STACK, LEFT, WASH, ICON = ((32, 32), (16, 24), (10.5, 5.2)), ((40, 44), (20, 33), (15, 7.5)), ((40, 38), (20, 27), None), \
+    ((22, 18), (11, 12), None)
 
 WARE = {}
 for state in ('clean', 'dirty'):
@@ -221,4 +187,3 @@ for state in ('clean', 'dirty'):
 WARE['dirty-plate'], WARE['dirty-cup'] = (left_plate, *LEFT), (left_cup, *LEFT)
 for kind in MOST:
     WARE[f'work-wash-{kind}'] = (lambda kind=kind: washing(kind), *WASH)
-WARE['work-clear'] = (wiping, *WIPE)
