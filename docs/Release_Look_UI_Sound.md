@@ -29,9 +29,9 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 **Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
 
-**Sprites.** One size only: 3× of the logical frame, rendered directly at that size. Tap areas use 96×76 for stations and 64×72 for heroes, plus 6 units on each side.
+**Sprites.** Render sprites directly at 3× of the logical frame. Tap areas use 96×76 for stations and 64×72 for heroes, plus 6 units on each side.
 
-**Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food and ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 3×, cropped to its bounds (the larger one is about 2,280 px wide, the only texture allowed over 2048); only the current one is loaded and in memory, the other comes when the hall grows, and the hall's wall and floor colours are multiplied in where its half-size mask (`room-mask.webp`) is opaque. The kitchen always keeps the plaster and brick of the style target.
+**Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food and ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 2.5×, cropped to its bounds (1,670 px wide); only the current one is loaded and in memory, the other comes when the hall grows, and the hall's wall and floor colours are multiplied in where its half-size mask (`room-mask.webp`) is opaque. The kitchen always keeps the plaster and brick of the style target.
 
 **Figures.** Scale 1.05 instead of 0.9 and a head 1.2 times larger, in a 64×72 frame with room for swinging arms. Keep the feet at the core position and use (32, 67) in the frame. The bare crown is 52.3 units above the foot and the head measures 17.5 units.
 
@@ -64,10 +64,10 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 | Who | Clips (frames) | Total |
 |---|---|---|
 | Hero | idle 2 and walk 8 and carry 8, each in 2 directions; four kinds of work, 6 each | 60 |
-| Staff | idle 2, walk 8, carry 8, in 2 directions; two kinds of work, 6 each | 48 |
+| Staff | idle 2, walk 8, carry 4, in 2 directions; two kinds of work, 4 each | 36 |
 | Guest look | idle 2; walk 8 in 2 directions; sit 2; eat 4; pleased 2 | 26 |
 
-Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash. About 1,040 frames, some 45 minutes of rendering in all; keep one slice under 300. Objects add about 60.
+Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
 
 **What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling, pleased. A guest returning ware carries it. Heroes and staff:
 
@@ -83,9 +83,9 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 `session.ts` gives the scene what it lacks: walking direction of heroes, workers and guests, and the ware a guest returns. In the harness `spriteFrame(id)` keeps answering with the character (`lev`, `student`) and the new `spriteClip(id)` with the animated frame, so tests of identity stay valid.
 
-**Playing.** A walk frame comes from the distance covered, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
+**Playing.** A walk frame comes from the distance covered, two cycles per cell, so feet do not slide and a pause stops them. Work frames follow game ticks. Idle and eating run at 2–6 frames a second. Food in hands is a separate sprite on a hand point stored with the frame and mirrored with it. Guests sit on a chair that stands at each seat. Objects get at most 4 frames: steam, flame, sizzle, sink water, fridge and entrance opening. Reduced motion holds the first frame and keeps every state sign. Nothing animates off screen.
 
-**Loading.** Heroes and objects load first, today's staff and guest looks next, others when they arrive, two at a time. One small sheet with a standing figure, front and back, of all ten guest types is always in memory and stands in while a look loads, fails, or has no place. At most 12 look sheets are in memory; only one nobody in the room uses is dropped. A guest who leaves before the picture is ready causes no error.
+**Loading.** Heroes and objects load first, today's staff and guest looks next, others when they arrive, two at a time. One small sheet with a standing figure, front and back, of all ten guest types is always in memory and stands in while a look loads, fails, or has no place. At most 8 look sheets are in memory; only one nobody in the room uses is dropped. A guest who leaves before the picture is ready causes no error.
 
 **First visit.** The page loads only what the title and the first shift need. The service worker, which downloads the whole build, is registered on a first visit only when the first morning can be played, not on the title; a returning player has it already. Until then the title shows no offline status. The same note, with its progress, failure and retry, stands on the title and in the pause menu, and «Офлайн готово» still appears only after the check. If the scene or any of its pictures fails to load, the player sees that error and nothing is registered until a morning works.
 
@@ -146,6 +146,8 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 - **5 MB start.** Loaded later, when first needed: staff, looks not due on Day 1, the larger room and terrace, night pictures, comics after the first, music. Then WebP quality from 85 to 75 for the sheets that remain.
 - **9 MB art.** WebP quality 75 for people and comics; walk and carry from 8 to 6 frames; guest sheets at 2.5×; comics at 2×.
 - **96 MB textures.** The order in the table.
+
+**T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
 Phone results stay pending until the owner tests; never claim them.
 

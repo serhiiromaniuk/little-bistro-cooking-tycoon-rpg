@@ -591,11 +591,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return task ? `${task.operationId}:${task.dishId ?? ''}` : null;
   };
   let announcedWork = manualWork();
-  /** Where a walker is drawn: between its cell and the next one of its path. */
-  const footOf = (cell: Cell, path: readonly Cell[], stepTicks: number) => {
-    const next = path[0] ?? cell;
-    const fraction = path.length ? (stepTicks + driver.fraction()) / TICKS_PER_CELL : 0;
-    return { x: cell.x + (next.x - cell.x) * fraction, y: cell.y + (next.y - cell.y) * fraction };
+  /** The foot and the stride use the same fraction, including between ticks. */
+  const motionOf = (cell: Cell, path: readonly Cell[], stepTicks: number) => {
+    const next = path[0];
+    if (!next) return { foot: { ...cell }, step: null };
+    const distance = (stepTicks + driver.fraction()) / TICKS_PER_CELL;
+    const dx = next.x - cell.x, dy = next.y - cell.y;
+    return { foot: { x: cell.x + dx * distance, y: cell.y + dy * distance }, step: { dx, dy, distance } };
   };
   /** What is lined up behind the active hero's task, and what could be (D11). */
   const queueSnapshot = () => {
@@ -877,13 +879,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     queueTask: ({ operationId, targetId }: QueuedTask) => send({ type: 'QUEUE_TASK', characterId: state.activeCharacterId, operationId, targetId }),
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
-      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
     /** The staff on the shift, to draw. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (
-      { id, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, foot: footOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))
@@ -905,7 +907,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The guests to draw. `patience` is the share left, from 1 down to 0. */
     guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience }) => (
-      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, foot: footOf(cell, path, stepTicks), walking: path.length > 0, patience: Math.min(1, patience / fullPatience(type, state.day)),
+      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, patience: Math.min(1, patience / fullPatience(type, state.day)),
         smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),

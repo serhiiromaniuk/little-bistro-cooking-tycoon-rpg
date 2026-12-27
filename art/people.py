@@ -156,21 +156,79 @@ def hat(z, kind, color):
         cylinder((0, 0, z + 0.185), 0.147, 0.058, '#B2563B')
 
 
+def pose_at(clip, direction, phase):
+    """One cycle per half cell. The planted shoe moves back as the other swings through."""
+    angle = math.tau * phase
+    stride = clip in ('walk', 'carry')
+    seated = clip == 'sit'
+    carrying = clip == 'carry'
+    turn = 174 if direction == 'back' else 75 if stride else 34
+    if seated:
+        turn = 2
+    height = -0.13 if seated else 0.0
+    if stride:
+        height += 0.014 * math.sin(angle) ** 2
+    elif phase:
+        height += 0.009
+    lean = 0.035 if stride else 0.02 * math.cos(angle)
+    head = 0.06 * math.cos(angle) if stride else 0.09 * math.sin(angle + math.pi / 2)
+    legs, arms = {}, {}
+    for side in (-1, 1):
+        step = (phase + (0.5 if side == 1 else 0)) % 1
+        lift = max(0, -math.sin(math.tau * step))
+        # Forward is local -Y. Give the knee room to bend on the passing step.
+        travel = 0.25 - step if step < 0.5 else -0.25 * math.cos(math.tau * (step - 0.5))
+        if seated:
+            legs[side] = (0.08, 0.19, 0)
+        elif stride:
+            legs[side] = (travel * 0.5, travel * 0.34 + 0.13 * lift, 0.085 * lift)
+        else:
+            legs[side] = (0, 0.008, 0)
+        swing = side * math.cos(angle)
+        if carrying:
+            arms[side] = (0.14 + 0.04 * swing, 1.42 - 0.04 * swing)
+        elif seated:
+            arms[side] = (0.42, 0.85 + 0.08 * math.cos(angle))
+        elif stride:
+            arms[side] = (-0.83 * swing, 0.42)
+        else:
+            arms[side] = (0.04 * math.cos(angle), 0.42)
+    return dict(turn=turn, height=height, lean=lean, head=head, legs=legs, arms=arms,
+                seated=seated, carrying=carrying)
+
+
 def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, hat_color='#FFF8EB',
            top='#FFF8EB', legs='#47545C', shoes='#3B2E28', skirt=None, apron=None, sleeves=None, width=1.0,
            moustache=None, glasses=False, scarf=None, collar='#FFF8EB', buttons='#C79A45', prop=None, seed=1,
-           rolled=False, clip=False, bow=False):
+           rolled=False, clip=False, bow=False, pose=None):
     """One figure about 1.3 units tall with its feet at the origin. Returns the pivot that moves it."""
     rnd = random.Random(seed)
     before = set(bpy.data.objects)
     skin = SKINS[skin]
     sleeves = sleeves or top
     w = width
+    height = pose['height'] if pose else 0
+    if pose and pose['seated']:
+        # A low wooden seat and a curved top rail behind the schoolbag.
+        box((0, 0.04, 0.235), (0.46, 0.43, 0.06), '#A65336', bevel=0.025)
+        for side in (-1, 1):
+            box((side * 0.16, -0.08, 0.11), (0.05, 0.05, 0.22), '#765039')
+            box((side * 0.19, 0.235, 0.31), (0.05, 0.05, 0.62), '#765039')
+        box((0, 0.235, 0.58), (0.46, 0.06, 0.1), '#A65336')
     for side in (-1, 1):
         x = side * 0.075 * w
-        tube([(x, 0, 0.44), (x * 1.08, -0.008, 0.25), (x * 1.12, 0, 0.08)], [0.075, 0.058, 0.048], legs)
-        ball((x * 1.12, -0.035, 0.052), 0.068, shoes, scale=(0.95, 1.5, 0.72), roughness=0.5)
-        box((x * 1.12, -0.035, 0.012), (0.12, 0.19, 0.024), '#2A201B', bevel=0.01)
+        foot, knee, lift = pose['legs'][side] if pose else (0, 0.008, 0)
+        knee_z = 0.3 if pose and pose['seated'] else 0.25 + (height + lift) / 2
+        tube([(x, 0, 0.44 + height), (x * 1.08, -knee, knee_z), (x * 1.12, -foot, 0.08 + lift)],
+             [0.075, 0.058, 0.048], legs)
+        # Roll the toe up at heel strike. Keep the sole inside the five units below the foot.
+        toe = -0.012 if pose else -0.035
+        pitch = 0.42 if pose and foot > 0.04 else -0.38 if foot < -0.04 else 0
+        shoe = (x * 1.12, -foot + toe, 0.052 + lift)
+        ball(shoe, 0.068, shoes, scale=(0.95, 1.38, 0.72), rotation=(-pitch, 0, 0), roughness=0.5)
+        sole = box((shoe[0], shoe[1], 0.012 + lift + 0.07 * abs(pitch)), (0.11, 0.17, 0.024), '#2A201B', bevel=0.01)
+        sole.rotation_euler.x = -pitch
+    before_body = set(bpy.data.objects)
     lathe([(0.4, 0.15 * w, 0.115 * w), (0.5, 0.152 * w, 0.118 * w), (0.62, 0.17 * w, 0.125 * w),
            (0.72, 0.19 * w, 0.122 * w), (0.78, 0.165 * w, 0.105 * w), (0.81, 0.07, 0.065)], top)
     ball((0, 0, 0.41), 0.14 * w, legs, scale=(1.05, 0.8, 0.6))
@@ -183,11 +241,20 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         shoulder = (side * 0.17 * w, 0, 0.755)
         elbow = (side * 0.248 * w, 0.005, 0.605)
         wrist = (side * 0.26 * w, -0.06, 0.47)
+        if pose:
+            swing, bend = pose['arms'][side]
+            elbow = Vector(shoulder) + Vector((side * 0.064 * w, -0.16 * math.sin(swing), -0.16 * math.cos(swing)))
+            wrist = elbow + Vector((-side * 0.018 * w, -0.15 * math.sin(swing + bend), -0.15 * math.cos(swing + bend)))
         tube([shoulder, elbow], [0.071, 0.057], sleeves)
         tube([elbow, wrist], [0.056, 0.045], skin if rolled else sleeves)
         cuff = elbow if rolled else wrist
         ring(cuff, 0.058 if rolled else 0.047, 0.018, collar, roughness=0.8, metallic=0)
-        hand((wrist[0], wrist[1] - 0.008, wrist[2] - 0.052), side, skin)
+        if pose and pose['carrying']:
+            hand(wrist + Vector((0, -0.055, 0)), side, skin)
+            if side == (-1 if pose['turn'] > 90 else 1):
+                hold = wrist + Vector((0, -0.055, 0.04))
+        else:
+            hand((wrist[0], wrist[1] - 0.008, wrist[2] - 0.052), side, skin)
         # Collar points.
         mesh('collar', [(0, -0.084, 0.79), (side * 0.085, -0.082, 0.805), (side * 0.06, -0.12, 0.745)], [(0, 1, 2)],
              collar, thickness=0.012)
@@ -196,7 +263,8 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     cylinder((0, 0, 0.84), 0.075, 0.13, skin)
     if apron:
         front = (math.radians(-68), math.radians(68))
-        lathe([(0.2, 0.178 * w, 0.158 * w), (0.46, 0.162 * w, 0.132 * w), (0.56, 0.168 * w, 0.138 * w)], apron,
+        hem = 0.27 if pose else 0.2
+        lathe([(hem, 0.178 * w, 0.17 * w), (0.46, 0.162 * w, 0.132 * w), (0.56, 0.168 * w, 0.138 * w)], apron,
               arc=front, thickness=0.012, folds=0.025)
         lathe([(0.55, 0.168 * w, 0.14 * w), (0.73, 0.19 * w, 0.134 * w)], apron,
               arc=(math.radians(-36), math.radians(36)), thickness=0.012)
@@ -204,7 +272,7 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         bpy.context.object.scale = (1, 0.83, 1)
         for side in (-1, 1):
             tube([(side * 0.09 * w, -0.128 * w, 0.72), (side * 0.085, -0.09, 0.8), (side * 0.04, 0, 0.83)], [0.012] * 3, apron)
-        lathe([(0.34, 0.182 * w, 0.158 * w), (0.43, 0.175 * w, 0.148 * w)], apron,
+        lathe([(0.34, 0.182 * w, 0.164 * w), (0.43, 0.175 * w, 0.148 * w)], apron,
               arc=(math.radians(-30), math.radians(30)), thickness=0.022)
     if scarf:
         ring((0, -0.005, 0.805), 0.075, 0.028, scarf, roughness=0.9, metallic=0)
@@ -245,8 +313,15 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         obj.parent = skull
     skull.location.z = 1.07
     skull.scale = (1.2,) * 3
+    if pose:
+        skull.rotation_euler.z = pose['head']
+        skull.rotation_euler.x = pose['lean'] * 0.6
     if prop == 'backpack':
         box((0, 0.18, 0.64), (0.46, 0.21, 0.37), '#B46A3C', bevel=0.065)
+        if pose:
+            box((0, 0.292, 0.58), (0.32, 0.06, 0.15), '#9D5536', bevel=0.028)
+            box((0, 0.322, 0.625), (0.3, 0.014, 0.022), '#E5BC81', bevel=0.006)
+            box((0, 0.286, 0.725), (0.085, 0.022, 0.056), '#F0C086', bevel=0.009)
         for side in (-1, 1):
             tube([(side * 0.11, 0.1, 0.76), (side * 0.13, -0.11, 0.73), (side * 0.12, -0.12, 0.56)], [0.032] * 3, '#65402C')
     elif prop == 'briefcase':
@@ -270,18 +345,28 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         tube([(0.31, -0.09, 0.44), (0.42, -0.12, 0.065)], [0.027, 0.022], '#4B3223', 0.5)
         ring((0.28, -0.09, 0.45), 0.04, 0.019, '#4B3223', metallic=0)
         bpy.context.object.rotation_euler.x = math.pi / 2
-    elif prop == 'ladle':
+    elif prop == 'ladle' and not pose:
         tube([(0.295, -0.09, 0.42), (0.4, -0.12, 0.66)], [0.018, 0.018], '#754727', 0.5)
         ball((0.407, -0.123, 0.69), 0.058, '#996033', scale=(1, 0.6, 1.2))
+    # Tilt the torso about the hips, keeping the shoes and chair on the floor.
+    body = bpy.data.objects.new('torso', None)
+    bpy.context.collection.objects.link(body)
+    for obj in set(bpy.data.objects) - before_body - {body}:
+        if obj.parent is None:
+            obj.parent = body
+            obj.location.z -= 0.44
+    body.location.z = 0.44 + height
+    body.rotation_euler.x = pose['lean'] if pose else 0
     pivot = bpy.data.objects.new('person', None)
-    # Bare head landmarks in the pivot's local space, before the figure is posed or scaled.
-    pivot['chin'] = skull.matrix_basis @ Vector((0, -0.03, -0.17))
-    pivot['crown'] = skull.matrix_basis @ Vector((0, 0, 0.168))
+    pivot['chin'] = body.matrix_basis @ skull.matrix_basis @ Vector((0, -0.03, -0.17))
+    pivot['crown'] = body.matrix_basis @ skull.matrix_basis @ Vector((0, 0, 0.168))
+    if pose and pose['carrying']:
+        pivot['hand'] = body.matrix_basis @ (hold - Vector((0, 0, 0.44)))
     bpy.context.collection.objects.link(pivot)
     for obj in set(bpy.data.objects) - before - {pivot}:
         if obj.parent is None:
             obj.parent = pivot
-    pivot.rotation_euler.z = math.radians(34)
+    pivot.rotation_euler.z = math.radians(pose['turn'] if pose else 34)
     return pivot
 
 

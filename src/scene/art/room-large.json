@@ -1,1 +1,1 @@
-{"frames":{"room-large":{"rotated":false,"trimmed":true,"sourceSize":{"w":2880,"h":1620},"spriteSourceSize":{"x":396,"y":96,"w":2004,"h":1354},"foot":[0,0],"frame":{"x":0,"y":0,"w":2004,"h":1354}}},"meta":{"image":"room-large.webp","size":{"w":2004,"h":1354},"scale":"1"}}
+{"frames":{"room-large":{"rotated":false,"trimmed":true,"sourceSize":{"w":2400,"h":1350},"spriteSourceSize":{"x":330,"y":80,"w":1670,"h":1130},"foot":[0,0],"frame":{"x":0,"y":0,"w":1670,"h":1130}}},"meta":{"image":"room-large.webp","size":{"w":1670,"h":1130},"scale":"1"}}

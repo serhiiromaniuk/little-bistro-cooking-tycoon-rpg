@@ -4,13 +4,14 @@ import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
 import { wholeRoom } from '../core/room';
 import { project, view, type Point } from './iso';
+import { worldSize } from './profile';
 
 /** Pixels of a sheet for one unit of the world. */
 const SCALE = 3;
 
 type Rect = { x: number; y: number; w: number; h: number };
 /** Points and `sourceSize` are in the pixels of the untrimmed picture. */
-export type ArtFrame = { frame: Rect; spriteSourceSize: Rect; sourceSize: { w: number; h: number }; foot: [number, number]; chin?: [number, number]; crown?: [number, number] };
+export type ArtFrame = { frame: Rect; spriteSourceSize: Rect; sourceSize: { w: number; h: number }; foot: [number, number]; chin?: [number, number]; crown?: [number, number]; hand?: [number, number] };
 type Sheet = { frames: Record<string, ArtFrame> };
 export type RoomId = 'room' | 'room-large';
 /** Walls and floor each have two shades. */
@@ -28,6 +29,7 @@ const sheetKey = (sheet: string) => `art-${sheet}`;
 /** Opaque where the player's colours go, at half the size of the room. */
 const maskOf = (room: RoomId) => `${room}-mask`;
 const paintedKey = (room: RoomId) => `${room}-painted`;
+const roomScale = (room: RoomId) => sheets.get(room)!.frames[room]!.sourceSize.w / worldSize.width;
 const places = new Map([...sheets].flatMap(([sheet, { frames }]) => Object.keys(frames).map(id => [id, { sheet, frame: frames[id]! }] as const)));
 
 /** Every table is the same piece of furniture. */
@@ -36,7 +38,7 @@ export const artPlace = (id: string) => places.get(artFrame(id));
 
 export const roomFor = (layout: Layout): RoomId => layout.size.h > startLayout.size.h ? 'room-large' : 'room';
 
-/** Queues every sheet, but only one of the rooms: each takes over 12 MB, twice that with its painted copy. */
+/** Queues every sheet, but only one room and its painted copy. */
 export function loadArt(scene: Phaser.Scene, room: RoomId) {
   for (const [sheet, url] of urls) {
     if (isRoom(sheet)) continue;
@@ -72,6 +74,7 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   const picture = (file: string) => scene.textures.get(sheetKey(file)).getSourceImage() as HTMLImageElement;
   const art = picture(room);
   const { x: left, y: top } = sheets.get(room)!.frames[room]!.spriteSourceSize;
+  const scale = roomScale(room);
   const key = paintedKey(room);
   const texture = scene.textures.exists(key) ? scene.textures.get(key) as Phaser.Textures.CanvasTexture : scene.textures.createCanvas(key, art.width, art.height)!;
   const ctx = texture.context;
@@ -84,7 +87,7 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   const tint = (points: Point[], color: string) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    for (const { x, y } of points) ctx.lineTo(x * SCALE - left, y * SCALE - top);
+    for (const { x, y } of points) ctx.lineTo(x * scale - left, y * scale - top);
     ctx.fill();
   };
   tint([point(x, y), point(x + w, y), point(x + w, h), point(x, h)], floor[1]);
@@ -103,7 +106,8 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
 export function showRoom(scene: Phaser.Scene, image: Phaser.GameObjects.Image, room: RoomId, floor: Shades, wall: Shades) {
   paintRoom(scene, room, floor, wall);
   const { x, y } = sheets.get(room)!.frames[room]!.spriteSourceSize;
-  image.setTexture(paintedKey(room)).setOrigin(0).setPosition(x / SCALE, y / SCALE).setScale(1 / SCALE);
+  const scale = roomScale(room);
+  image.setTexture(paintedKey(room)).setOrigin(0).setPosition(x / scale, y / scale).setScale(1 / scale);
   const other = room === 'room' ? 'room-large' : 'room';
   for (const key of [paintedKey(other), sheetKey(other), sheetKey(maskOf(other))]) if (scene.textures.exists(key)) scene.textures.remove(key);
 }

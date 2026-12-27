@@ -20,6 +20,7 @@ describe('session walking', () => {
     const [first, second] = session.heroes();
     expect(first.walk?.stepTicks).toBe(1);
     expect(first.foot).toEqual({ x: 1.5, y: 3 });
+    expect(first.step).toEqual({ dx: -1, dy: 0, distance: 0.5 });
     expect(second.foot).toEqual({ x: 9, y: 3 });
     expect(second.walk).toBeNull();
     session.selectHero('hero-2');

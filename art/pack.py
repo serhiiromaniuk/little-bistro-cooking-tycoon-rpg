@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from game import OUT, PEOPLE, SCALE, SHEETS
+from game import OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 SHADOW = (0x41, 0x35, 0x2B)
@@ -20,16 +20,21 @@ def rect(x, y, w, h):
     return dict(x=x, y=y, w=w, h=h)
 
 
-def sprite(source, name, spec):
-    path = source / f'{name}@3x.png'
+def sprite(source, name, spec, animated=False):
+    scale = ROOM_SCALE if name in ROOMS else SCALE
+    path = source / f'{name}@{scale}x.png'
     if not path.is_file():
         raise ValueError(f'Missing render: {path.name}')
     with Image.open(path) as image:
-        if image.size != tuple(spec['size']) or any(n % SCALE for n in image.size):
+        if image.size != tuple(spec['size']) or any(n % scale for n in image.size):
             raise ValueError(f'Wrong render size: {path.name}')
         render = image.convert('RGBA')
     if not render.getbbox():
         raise ValueError(f'Blank render: {path.name}')
+    if animated:
+        left, top, right, bottom = render.getbbox()
+        if not left or not top or right == render.width or bottom == render.height:
+            raise ValueError(f'Clipped figure: {path.name}')
     if spec['shadow'] is None:
         return render
     (x, y), (rx, ry) = spec['shadow']
@@ -37,41 +42,65 @@ def sprite(source, name, spec):
     ImageDraw.Draw(alpha).ellipse([(x - rx) * SCALE, (y - ry) * SCALE,
                                    (x + rx) * SCALE, (y + ry) * SCALE], fill=72)
     shadow = Image.new('RGBA', render.size, SHADOW)
-    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(2 * SCALE)))
+    alpha = alpha.filter(ImageFilter.GaussianBlur(2 * SCALE))
+    if animated:
+        # Drop the faintest part of the floor shadow to keep its transparent margins off the sheet.
+        alpha = alpha.point(lambda a: max(0, a - 8))
+    shadow.putalpha(alpha)
     return Image.alpha_composite(shadow, render)
 
 
+def layout(sizes, compact):
+    """Use the tightest row count for clips. Other sheets keep their near-square layout."""
+    def rows(columns):
+        width = height = x = row_height = 0
+        points = []
+        for i, (w, h) in enumerate(sizes):
+            if x and (i % columns == 0 or x + w > row_width):
+                height += row_height + GAP
+                x = row_height = 0
+            points.append((x, height))
+            width = max(width, x + w)
+            row_height = max(row_height, h)
+            x += w + GAP
+        return width, height + row_height, points
+
+    row_width = min(LIMIT, math.ceil(math.sqrt(sum((w + GAP) * (h + GAP) for w, h in sizes))))
+    if not compact:
+        return rows(len(sizes))
+    row_width = LIMIT
+    options = (rows(n) for n in range(1, len(sizes) + 1))
+    return min((option for option in options if option[1] <= LIMIT),
+               key=lambda option: (option[0] * option[1], max(option[:2])),
+               default=rows(len(sizes)))
+
+
 def atlas(source, sheet, specs):
-    # Keep the sprite frames intact. Only the room needs the transparent surround removed.
+    # The full logical frame still defines the origin, including on trimmed animation frames.
     images = {}
     frames = {}
+    animated = sheet in PEOPLE and len(specs) > 1
     for name in SHEETS[sheet]:
         spec = specs[name]
-        image = sprite(source, name, spec)
+        image = sprite(source, name, spec, animated)
         width, height = image.size
-        left, top, right, bottom = image.getbbox() if sheet in ROOMS else (0, 0, width, height)
+        trim = sheet in ROOMS or animated
+        left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2
         images[name] = image.crop((left, top, right, bottom))
-        frame = frames[name] = dict(rotated=False, trimmed=sheet in ROOMS,
+        frame = frames[name] = dict(rotated=False, trimmed=trim,
                                     sourceSize=dict(w=width, h=height),
                                     spriteSourceSize=rect(left, top, right - left, bottom - top),
                                     foot=spec['foot'])
-        if name in PEOPLE:
+        if sheet in PEOPLE:
             frame.update(chin=spec['chin'], crown=spec['crown'])
+            if 'hand' in spec:
+                frame['hand'] = spec['hand']
 
-    # Pack rows near a square, with no padding around the outside.
-    area = sum((im.width + GAP) * (im.height + GAP) for im in images.values())
-    row_width = min(LIMIT, math.ceil(math.sqrt(area)))
-    x = y = row_height = width = 0
-    for name, image in images.items():
-        if x and x + image.width > row_width:
-            x, y, row_height = 0, y + row_height + GAP, 0
+    width, height, points = layout([im.size for im in images.values()], animated)
+    for (name, image), (x, y) in zip(images.items(), points):
         frames[name]['frame'] = rect(x, y, *image.size)
-        width = max(width, x + image.width)
-        row_height = max(row_height, image.height)
-        x += image.width + GAP
-    height = y + row_height
     if height > LIMIT or (width > LIMIT and sheet not in ROOMS):
         raise ValueError(f'{sheet} exceeds the texture limit: {width}×{height}')
     page = Image.new('RGBA', (width, height))
@@ -84,7 +113,7 @@ def atlas(source, sheet, specs):
 def tint_mask(source, room, data):
     """Where the game paints the player's colours: the room's crop at half the size, all in the alpha."""
     box = data['frames'][room]['spriteSourceSize']
-    with Image.open(source / f'{room}-mask@3x.png') as image:
+    with Image.open(source / f'{room}-mask@{ROOM_SCALE}x.png') as image:
         alpha = image.convert('RGBA').getchannel('A')
     if [2 * n for n in alpha.size] != list(data['frames'][room]['sourceSize'].values()):
         raise ValueError(f'Wrong mask size: {room}')
@@ -127,8 +156,11 @@ def check_packing():
         spec = dict(size=[192, 216], foot=[96, 201], chin=[96, 95], crown=[96, 44], shadow=None)
 
         def render(name, color):
-            Image.new('RGBA', spec['size'], color).save(source / f'{name}@3x.png')
-            manifest.write_text(json.dumps({name: {name: spec}}))
+            for frame in SHEETS[name]:
+                image = Image.new('RGBA', spec['size'])
+                image.paste(color, (1, 1, 191, 215))
+                image.save(source / f'{frame}@3x.png')
+            manifest.write_text(json.dumps({name: dict.fromkeys(SHEETS[name], spec)}))
             pack(source, dest)
 
         def files():
@@ -157,7 +189,7 @@ def check_packing():
 
         for run, error in [({'unknown': {}}, 'Unknown sheet'),
                            ({'stations': {'stove': spec}}, 'Incomplete'),
-                           ({'lev': {'lev': spec}, 'mira': {'mira': spec}}, 'Missing render')]:
+                           ({'lev': dict.fromkeys(SHEETS['lev'], spec), 'mira': {'mira': spec}}, 'Missing render')]:
             (source / 'mira@3x.png').unlink(missing_ok=True)
             manifest.write_text(json.dumps(run))
             try:
@@ -199,8 +231,11 @@ def check_sheets():
                 assert x + w + GAP <= a or c + GAP <= x or y + h + GAP <= b or d + GAP <= y, name
             placed.append((x, y, x + w, y + h))
             assert 'foot' in frame, name
-            if name in PEOPLE:
-                assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= h, name
+            if sheet in PEOPLE:
+                assert 0 < frame['crown'][1] < frame['chin'][1] < frame['foot'][1] <= frame['sourceSize']['h'], name
+                if '-carry-' in name:
+                    hx, hy = frame['hand']
+                    assert 0 < hx < frame['sourceSize']['w'] and 0 < hy < frame['sourceSize']['h'], name
     memory = 4 * (textures + 2 * room + masks)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
     print(f'Textures (all sprites, larger room, its mask and repaint): {memory / 1e6:.2f} / 96 MB')

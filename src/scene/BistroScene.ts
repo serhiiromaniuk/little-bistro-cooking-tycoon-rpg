@@ -9,6 +9,7 @@ import { decorSpots, floorColours, wallColours } from '../content/decor';
 import { wholeRoom } from '../core/room';
 import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
+import { personFrame } from './motion';
 import type { Session } from '../app/session';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, hitBox, viewClear, type CameraTransform, type Framing } from './camera';
@@ -290,7 +291,11 @@ export class BistroScene extends Phaser.Scene {
         const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
-      window.__bistro.spriteFrame = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
+      window.__bistro.spriteClip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
+      window.__bistro.spriteFrame = (id) => {
+        const clip = window.__bistro?.spriteClip?.(id);
+        return clip ? artPlace(clip)!.sheet : null;
+      };
       window.__bistro.figureSize = (id) => {
         const image = this.actors.find(actor => actor.id === id)?.image;
         if (!image) return null;
@@ -324,7 +329,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.actorCount = this.actors.length;
       window.__bistro.selected = null;
       this.events.once('shutdown', () => {
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       });
     }
     this.game.events.emit(SCENE_READY);
@@ -473,6 +478,19 @@ export class BistroScene extends Phaser.Scene {
       if (spot.line) this.signLines.lineBetween(station.x, station.y - 45, x, y);
     }
   }
+  private pose(image: Phaser.GameObjects.Image, person: 'lev' | 'student',
+               step: ReturnType<Session['heroes']>[number]['step'], state: { carrying?: boolean; seated?: boolean }) {
+    const { x, y, zoom } = this.cameraMotion.current();
+    const halfWidth = this.scale.width / (2 * zoom), halfHeight = this.scale.height / (2 * zoom);
+    if (Math.abs(image.x - x) > halfWidth + FIGURE.w / 2 ||
+        image.y < y - halfHeight - 5 || image.y > y + halfHeight + FIGURE.h) return;
+    const previous = { frame: image.frame.name, flip: image.flipX };
+    const { frame, flip } = personFrame(person, step, this.session.snapshot().tick, {
+      ...state, reduced: graphics.reducedMotion(), previous,
+    });
+    if (frame !== previous.frame) image.setFrame(frame);
+    image.setFlipX(flip);
+  }
   /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
   private syncGuests() {
     const guests = this.session.guests();
@@ -498,6 +516,10 @@ export class BistroScene extends Phaser.Scene {
         sprite.image.setPosition(p.x, p.y);
         sprite.bubble.setPosition(p.x, p.y - BUBBLE);
         moved = true;
+      }
+      if (guest.type === 'student') {
+        const seated = guest.phase === 'ordering' || guest.phase === 'waiting-food' || guest.phase === 'eating';
+        this.pose(sprite.image, 'student', guest.step, { seated });
       }
       sprite.bubble.setFrame(guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
       if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - PATIENCE, guest.patience);
@@ -602,7 +624,10 @@ export class BistroScene extends Phaser.Scene {
   private syncKitchen() {
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number }>();
     const carry = (id: string, image: Phaser.GameObjects.Image, dishId: string) => {
-      wanted.set(id, { x: image.x + 18, y: image.y - 22, frame: `food-${dishId}`, depth: image.depth + 0.5 });
+      const { hand, foot } = artPlace(image.frame.name)!.frame;
+      const dx = hand ? (hand[0] - foot[0]) * image.scaleX : 18;
+      const dy = hand ? (hand[1] - foot[1]) * image.scaleY : -22;
+      wanted.set(id, { x: image.x + (image.flipX ? -dx : dx), y: image.y + dy, frame: `food-${dishId}`, depth: image.depth + 0.5 });
     };
     for (const { id, carrying, task } of this.session.heroes()) {
       const hero = this.actors.find(actor => actor.id === id)?.image;
@@ -891,6 +916,7 @@ export class BistroScene extends Phaser.Scene {
         actor.image.setPosition(p.x, p.y);
         moved = true;
       }
+      if (hero?.id === 'hero-1') this.pose(actor.image, 'lev', hero.step, { carrying: !!hero.carrying });
     }
     if (moved) this.sortDepth();
     this.syncKitchen();

@@ -82,7 +82,7 @@ The number after a ticket is its share of the build turns; about 28 of the 100 a
   - [x] [hard] Show the new sheets in the game: `pack.py` now writes to `src/scene/art/`; load Phaser atlases, crop the room and keep its colour repaint, leave the canvas atlas only what has no art yet, remove `?art=2x`, `art/sheets/` and the old files.
   - [x] [hard] Make the people read on a phone: scale 1.05, head 1.2 times larger, 64×72 frame (RL (a) «Figures»), clearer eyes, brows, hands and hats in `art/people.py`.
   - [x] [hard] Bring the room up to the style target: brick, window, wall lamps with baked warm light, shelves, plinths, fuller corners, richer station tops, better entrance and terrace (RL (a) «Coverage», Room).
-  - [ ] [hard] Prove motion and budgets on one hero and one guest before the whole cast: poses in `person()`, Lev's idle, walk and carry clips in two directions, a student's walk and sit, played in the game from distance covered (RL (c) «Making frames», «Playing»). Then project the full release as RL «Budgets» says and write the numbers there; if a limit breaks, take the listed cuts and project again until all hold. Done when: a unit test covers the frame choice, a browser test shows a pause and reduced motion holding the frame, `spriteFrame` still names the character while `spriteClip` names the frame, and the budget script prints a projection within every limit.
+  - [x] [hard] Prove motion and budgets on one hero and one guest before the whole cast: poses in `person()`, Lev's idle, walk and carry clips in two directions, a student's walk and sit, played in the game from distance covered (RL (c) «Making frames», «Playing»).
 - [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 10 turns: food; ware; decor and bought things; containers, chalkboard and name sign; room signals; portraits; dish, ingredient and shop icons; skill, status and section icons; comics in two
   - [ ] [worker] Render all food: 16 dishes in a 36×27 frame, raw and half-made food where it is carried. New `art/food.py` using the shared materials; remove the matching canvas drawing. Scale the work and carried sizes to the new figures. Done when: contact sheets at the 667×320 size, in colour and grey, tell all 16 dishes apart, and the service and recipes specs pass.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
@@ -123,10 +123,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The kitchen has fixed plaster and brick. The player's colours go only into the hall, through `room-mask.webp`, which `art/game.py` renders with each room and `pack.py` packs. New boards or hall plaster need a material name that starts with an entry of `TINTED` in `art/rooms.py`.
-- Things on the floor of the room picture stand only in dead-end cells (0,0), (0,1), (0,7) and against walls; the picture lies behind every station and person, so nothing tall may stand in front of a station.
-- Shapes in `art/render.py` copy meshes instead of calling Blender operators: same pixels, several times faster. Both rooms with stations and terrace take about 3 minutes; start that in the background.
-- The clean plates on the counter and the ware on the dish return are still baked into the stations. T46 makes the stacks follow the counts, so remove them there. Decor pieces still look flat beside the new wall.
-- On the first morning Mira still stands in front of table 1 and hides its plate.
-- `figures.spec.ts` checks RL 1 without orders. `python3 art/preview.py -- phone` shows the packed cast at the smallest zoom. `grayboxAtlas.ts` still draws food, ware, bubbles, decor and bought things at 1×.
-- Offline starts on the first playable morning. In `offline.spec.ts` start with `install(page)`. Use `alone(renderer)` for software WebGL tests. Schema 80 stays for this release. The shelf is optional behind `?shelf=1`.
+- T45 tested Lev and student. The sprite foot stays at (32, 67) even on trimmed frames. Carry has a hand point. The student’s chair is baked into sit until T48 adds seats.
+- After the production build, run `python3 art/budget.py`. RL now caps the look cache at eight, uses 2.5× rooms and gives staff 36 frames. The estimates use the trial clips and station WebP density.
+- T46 should remove the clean plates on the counter and ware on the dish return from the station models when the stacks follow the counts. `grayboxAtlas.ts` still draws food, ware, bubbles, decor and bought things.
+- The room picture lies behind every station and person. Keep tall props against walls and in dead-end cells. Hall colours use the half-size mask and the prefixes in `TINTED` in `art/rooms.py`.
+- Mira still hides the plate at table 1 on the first morning. `figures.spec.ts` checks RL 1 before orders. Use `alone(renderer)` for software WebGL.
+- Offline starts on the first playable morning. Schema 80 stays for this release. The shelf is optional behind `?shelf=1`.

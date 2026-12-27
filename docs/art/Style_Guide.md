@@ -145,7 +145,7 @@ The reference gives no character model. Start with rounded figures about three h
 - **Staff** wear simpler aprons and lower headwear. Give the cook a flat cap and dark jacket, the waiter a light apron, the assistant rolled sleeves and the helper a green cap. Keep the helper distinct from the guest `taras`.
 - **Guests** get one strong accessory each. Use a backpack, bun, briefcase, paired heads, tall hat, headphones, scarf, bread basket, cane or notebook. Keep the couple in one frame with one shared foot point and one order.
 
-Start with one idle pose, two alternating walk poses and one work or serving pose. Reuse idle for pauses. Add a seated pose for guests only if the table still reads. Use the carried dish as a separate layer. Keep work motion tied to progress, as with the current bobbing props. Stop on pause and offscreen. In reduced motion hold a stable pose and retain state marks. The current scene moves single character frames. Pose changes need explicit wiring.
+Use the clips in RL (c). Pause holds the current pose, reduced motion holds the first. Lev and the student are the trial sheets. The student’s seat is part of the sit render until T48 adds chairs to the room.
 
 ## Asset list and order
 
@@ -196,8 +196,8 @@ python3 art/pack.py --check
 ```
 
 - Use `stations` for all equipment and tables, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
-- Render directly at 3×. Keep the base pose under its existing name and use suffixes such as `lev-walk-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin` and `crown`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
-- Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check`.
+- Render sprites at 3× and rooms at 2.5×. Keep the base pose under its existing name and use suffixes such as `lev-walk-front-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin`, `crown` and the carrying `hand`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
+- Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check` and project the release with `python3 art/budget.py` after the production build.
 
 ### Budgets from the technical requirements
 

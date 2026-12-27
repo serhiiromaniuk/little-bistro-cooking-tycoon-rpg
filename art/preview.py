@@ -38,10 +38,14 @@ def phone():
         row, column = divmod(index, 8)
         frame = json.loads((DEST / f'{name}.json').read_text())['frames'][name]
         with Image.open(DEST / f'{name}.webp') as art:
-            sprite = art.resize(tuple(round(n * zoom / SCALE) for n in art.size), Image.Resampling.LANCZOS)
+            box = frame['frame']
+            piece = art.crop((box['x'], box['y'], box['x'] + box['w'], box['y'] + box['h']))
+            sprite = piece.resize(tuple(round(n * zoom / SCALE) for n in piece.size), Image.Resampling.LANCZOS)
+        x_offset = frame['spriteSourceSize']['x'] * zoom / SCALE
+        y_offset = frame['spriteSourceSize']['y'] * zoom / SCALE
         x = round((column + 0.5) * sheet.width / 8 - frame['foot'][0] * zoom / SCALE)
         y = 66 + row * 80 - round(frame['foot'][1] * zoom / SCALE)
-        sheet.paste(sprite, (x, y), sprite)
+        sheet.paste(sprite, (x + round(x_offset), y + round(y_offset)), sprite)
     sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, 667, 160))), (0, 160))
     sheet.save(OUT / 'phone.png')
 

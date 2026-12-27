@@ -1,4 +1,4 @@
-"""Render complete 3× sheets into art/out/ for pack.py. No names means all sheets."""
+"""Render complete sheets into art/out/ for pack.py. No names means all sheets."""
 import json
 import random
 import sys
@@ -6,13 +6,31 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / 'out'
 SCALE = 3
+ROOM_SCALE = 2.5
 # The packer checks this catalogue independently of the run manifest, without importing Blender.
 PEOPLE = ('lev', 'mira', 'student', 'grandma', 'office', 'gourmet', 'freelancer', 'regular',
           'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper', 'couple')
+CLIPS = {
+    'lev': {'idle': 2, 'walk': 8, 'carry': 8},
+    'student': {'walk': 8, 'sit': 2},
+}
+
+
+def frames_of(person):
+    yield person
+    for clip, count in CLIPS.get(person, {}).items():
+        directions = ('front',) if clip == 'sit' else ('front', 'back')
+        for direction in directions:
+            for i in range(count):
+                if clip == 'idle' and direction == 'front' and i == 0:
+                    continue  # The original frame doubles as the first idle.
+                yield f'{person}-{clip}-{direction}-{i + 1:02}'
+
+
 SHEETS = {
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dish-return'),
-    **{name: (name,) for name in PEOPLE},
+    **{name: tuple(frames_of(name)) for name in PEOPLE},
     'room': ('room',),
     'room-large': ('room-large',),
     'terrace': ('terrace', 'terrace-closed'),
@@ -42,12 +60,18 @@ def couple():
     return pair
 
 
-def figure(name):
+def figure(name, frame=None):
     if name == 'couple':
         return couple()
-    from people import CAST, person
+    from people import CAST, person, pose_at
 
-    pivot = person(**CAST[name])
+    pose = None
+    if name == 'lev' and frame in (None, name):
+        pose = pose_at('idle', 'front', 0)
+    elif frame and frame != name:
+        _, clip, direction, index = frame.split('-')
+        pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip])
+    pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3
     return pivot
 
@@ -67,7 +91,7 @@ def shoot_mask(name):
     scene = bpy.context.scene
     scene.render.resolution_percentage = 50
     scene.cycles.samples, scene.cycles.use_denoising = 16, False
-    scene.render.filepath = str(OUT / f'{name}-mask@3x.png')
+    scene.render.filepath = str(OUT / f'{name}-mask@{ROOM_SCALE}x.png')
     bpy.ops.render.render(write_still=True)
 
 
@@ -87,9 +111,10 @@ def render(name, model, size, origin, shadow=None):
     left, top, right, bottom = PADDING.get(name, (0, 0, 0, 0))
     width, height = size[0] + left + right, size[1] + top + bottom
     ox, oy = origin[0] + left, origin[1] + top
-    pixels = (width * SCALE, height * SCALE)
+    scale = ROOM_SCALE if name in ('room', 'room-large') else SCALE
+    pixels = (int(width * scale), int(height * scale))
     # The origin of the grid lands on pixel (ox, oy) of the logical frame.
-    path = OUT / f'{name}@3x.png'
+    path = OUT / f'{name}@{scale}x.png'
     path.unlink(missing_ok=True)
     shoot(100, path.name, width / PX, pixels, (0, 0, 0),
           ((width / 2 - ox) / width, (oy - height / 2) / width), samples=32)
@@ -99,17 +124,19 @@ def render(name, model, size, origin, shadow=None):
         shoot_mask(name)
 
     # Points are in untrimmed source pixels, relative to the top left.
-    if name in PEOPLE:
-        foot = (ox * SCALE, oy * SCALE)
+    if pivot is not None:
+        foot = (ox * scale, oy * scale)
     else:
-        foot = (pixels[0] // 2, pixels[1] - bottom * SCALE) if shadow else (left * SCALE, top * SCALE)
+        foot = (pixels[0] // 2, pixels[1] - bottom * scale) if shadow else (left * scale, top * scale)
     if shadow:
         (x, y), radii = shadow
         shadow = ((x + left, y + top), radii)
     frame = dict(size=pixels, foot=foot, shadow=shadow)
-    if name in PEOPLE:
+    if pivot is not None:
         scene = bpy.context.scene
-        for point in ('chin', 'crown'):
+        for point in ('chin', 'crown', 'hand'):
+            if point not in pivot:
+                continue
             world = pivot.matrix_world @ Vector(pivot[point])
             pos = world_to_camera_view(scene, scene.camera, world)
             frame[point] = (round(pos.x * pixels[0], 2), round((1 - pos.y) * pixels[1], 2))
@@ -140,8 +167,8 @@ def main():
             if name in STATIONS:
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, (centre, radii))
-            elif name in PEOPLE:
-                frames[name] = render(name, lambda: figure(name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
+            elif sheet in PEOPLE:
+                frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:
                 frames[name] = render(name, *ROOMS[name])
     manifest.write_text(json.dumps(run))
