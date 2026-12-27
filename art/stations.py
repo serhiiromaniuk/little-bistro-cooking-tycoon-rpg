@@ -196,9 +196,12 @@ def table():
     slab((0, 0, 0.19), (0.05, 0.62, 0.04), GREEN(), 0.01)
     paint(cylinder((0, 0, 0.6), 0.54, 0.065, '#808080', bevel=0.022), RED())
     ring((0, 0, 0.625), 0.52, 0.016, '#73301F', roughness=0.8, metallic=0)
-    cylinder((0, 0, 0.636), 0.3, 0.006, '#E6D4B9', bevel=0.002, roughness=0.95)
-    ring((0, 0, 0.64), 0.25, 0.008, '#B0563F', roughness=0.9, metallic=0)
-    ring((0, 0, 0.64), 0.285, 0.005, '#6F8A5A', metallic=0)
+    # A square woven placemat, with coarse crossing threads visible at phone size.
+    box((0, 0, 0.636), (0.55, 0.44, 0.008), '#D6C2A0', bevel=0.005)
+    for offset in range(-4, 5):
+        box((offset * 0.055, 0, 0.642), (0.012, 0.42, 0.004), '#A78D6A', bevel=0.001)
+    for offset in range(-3, 4):
+        box((0, offset * 0.055, 0.645), (0.53, 0.01, 0.004), '#F0DFC0', bevel=0.001)
     # Cutlery beside the mat, along the seat's own side, clear of the meal in the middle.
     for along, side, length in ((-0.05, -0.38, 0.2), (0.02, 0.38, 0.22)):
         box((along, side, 0.642), (length, 0.022, 0.01), '#DCE4E3', bevel=0.004, metallic=0.9)

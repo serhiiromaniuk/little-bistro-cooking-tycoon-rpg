@@ -371,8 +371,11 @@ def salad_cucumber_basil():
 
 
 def soup_water_milk():
-    deep_bowl('#A9492C', '#FFF3D6')
-    hoop(0, 0, 9.4, 13.8, 0.7, '#F2C9A8')
+    # A handled crock gives the family soup a different outline from the spoon bowl.
+    deep_bowl('#A9492C', '#FFF3D6', 13)
+    for side in (-1, 1):
+        hoop(side * 13, 0, 6, 3.4, 1.2, '#A9492C', standing=True)
+    hoop(0, 0, 9.4, 11.3, 0.7, '#F2C9A8')
     for right, front in ((-6, -1), (1, 3), (5, -3)):
         rounds([(right, front)], 9.6, '#FFA438', '#E07414', 2.2)
     for right, front in ((-1, -3), (-5, 4), (6, 2), (0, 0)):
@@ -393,12 +396,14 @@ def toast_cheese_mozzarella():
 
 def pancakes_milk_cream():
     plate()
-    for i in range(3):
-        disc(-1, 0, 3 + i * 2.9, 12, 2.4, '#C98A38', bevel=1.1)
-        disc(-1, 0, 3.9 + i * 2.9, 10.5, 1.2, '#F6D58C', bevel=0.4)
-    for radius, up in ((7.4, 10.5), (5.4, 13.5), (3.4, 16)):
+    # Folded pancakes fan out around the cream, unlike the tall round stack.
+    for points in ([(-14, -3), (-2, -8), (-4, 6)],
+                   [(-3, -8), (12, -5), (4, 6)],
+                   [(-8, 2), (7, 0), (2, 10)]):
+        prism(points, 2.2, 2.4, '#C98A38')
+    for radius, up in ((6.8, 5.5), (4.8, 8), (2.8, 10)):
         blob(-1, 0, up, radius, WHITE, high=0.62)
-    blob(-1, 0, 18.4, 2, TOMATO)
+    blob(-1, 0, 12, 2, TOMATO)
     heart()
 
 

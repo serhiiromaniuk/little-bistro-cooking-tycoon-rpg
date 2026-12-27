@@ -66,7 +66,7 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   Object.assign(state.tableWares, { 'table-3': 'plate', 'table-4': 'cup', 'table-5': null, 'table-6': null });
   state.items.push('second-burner');
   state.skills = ['F01', 'F02', 'F03', 'F04'];
-  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
+  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
   // The first pan is ready, the second has just gone on.
   state.stations.stove = pan(1000 - 125);
   state.stations.stove2 = pan(1000);
@@ -127,7 +127,7 @@ function crowdedKitchen() {
   state.items.push('second-burner', 'pro-knife');
   state.skills = ['F01', 'D09'];
   state.fitted = { 'cutting-board': 'pendulum-knife' };
-  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
+  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
   state.stations.stove = pan(1000 - 125);
   state.stations.stove2 = pan(1000);
   state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
@@ -171,7 +171,16 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
     await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'count-clean', 'count-dirty', 'station-cutting-board']);
     await signsClearOfTickets(page);
+    for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
+      expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
+    }
+    expect(await signals(page)).toEqual(expect.arrayContaining(['heat-ready', 'frame-pick', 'count-clean', 'count-dirty']));
+    const ware = await page.evaluate(() => window.__bistro!.ware!());
+    expect(ware.counts['dirty-plate']).toBe(2);
+    expect(ware.counts['clean-plate']).toBeGreaterThan(0);
     await page.screenshot({ path: test.info().outputPath('crowded.png') });
+    await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+    await page.screenshot({ path: test.info().outputPath('pass-grey.png') });
 
     await tap(page, 'cutting-board');
     await advanceUntil(page, () => page.evaluate(() => window.__bistro!.decorProp!('work-hero-1')?.frame ?? null)).toBe('food-salad-1');

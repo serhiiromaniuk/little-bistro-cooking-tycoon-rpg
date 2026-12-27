@@ -111,6 +111,27 @@ def food():
     sheet.save(OUT / 'food.png')
 
 
+def served():
+    """Served dishes at the actual tag and table sizes, on both surfaces in grey."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from game import STAGES
+
+    frames, art = packed('food')
+    sheet = Image.new('RGB', SCREEN, FLOORS[0])
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=9)
+    for index, name in enumerate(STAGES):
+        row, column = divmod(index, 4)
+        x, y = column * 166, row * 78
+        draw.text((x + 4, y + 2), name, font=font, fill='#1F1712')
+        for side, factor in enumerate((0.75, LYING)):
+            bg = FLOORS[side]
+            draw.rectangle((x + 4 + side * 72, y + 16, x + 70 + side * 72, y + 70), fill=bg)
+            sprite = restore(art, frames[f'food-{name}'], ZOOM * factor / SCALE)[0]
+            sheet.paste(sprite, (x + 37 + side * 72 - sprite.width // 2, y + 43 - sprite.height // 2), sprite)
+    ImageOps.grayscale(sheet).save(OUT / 'served-grey.png')
+
+
 def paginate(cells, font):
     """Sets (picture, left, top, label) in rows with their feet on one line, and yields pages of the
     screen's size. A picture is never shrunk: a row too tall for the screen makes its page taller."""
@@ -192,7 +213,7 @@ def contact_sheets():
 
 
 if __name__ == '__main__':
-    views = {'phone': phone, 'food': food, 'sheets': contact_sheets}
+    views = {'phone': phone, 'food': food, 'served': served, 'sheets': contact_sheets}
     asked = [view for name, view in views.items() if name in sys.argv]
     if asked:
         OUT.mkdir(exist_ok=True)
