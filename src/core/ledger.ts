@@ -98,7 +98,7 @@ function repayLoan(state: GameState): void {
 }
 
 /**
- * The end of a day (TR §3.3 «T15 ledger»): the food left on the stove, in hands and on the pass is
+ * The end of a day (TR §3.3 «T15 ledger»): the food left on the stove, in hands, on the pass and set aside is
  * thrown away, what is left of the emergency supplies expires, the upkeep is paid as far as the till goes, then the wages and then the loan. A second call for a day
  * does nothing.
  */
@@ -125,6 +125,8 @@ export function closeBooks(state: GameState): BooksEvent[] {
   }
   for (const food of state.pass) writeOff(state, food);
   state.pass = [];
+  if (state.aside) writeOff(state, state.aside);
+  state.aside = null;
   state.batches = state.batches.filter(batch => !batch.emergency);
   const wasteMinor = state.ledger.entries.slice(first).reduce((sum, entry) => sum + entry.amountMinor, 0);
   const upkeepMinor = Math.min(state.cashMinor, upkeepOf(state));

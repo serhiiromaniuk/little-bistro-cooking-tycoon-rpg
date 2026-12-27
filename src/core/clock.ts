@@ -10,7 +10,7 @@ import type { BooksEvent } from './ledger.ts';
 import { advanceWalks } from './movement.ts';
 import { advanceStaff, type StaffEvent } from './staff.ts';
 import type { RecipeEvent } from './recipes.ts';
-import { takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
+import { takeSeatedOrders, useAside, useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, startQueued, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
@@ -75,10 +75,10 @@ function advancePhase(state: GameState, events: StepEvent[]): void {
 function tick(state: GameState, events: StepEvent[]): void {
   state.tick += 1;
   advanceDishwasher(state);
-  const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId }] : []);
+  const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId, errand: hero.walk.errand }] : []);
   advanceWalks(state);
   // Whoever arrived uses the station, so the result is judged at this tick.
-  for (const { hero, targetId } of bound) if (!hero.walk) events.push(...useTarget(state, hero, targetId));
+  for (const { hero, targetId, errand } of bound) if (!hero.walk) events.push(...errand ? useAside(state, hero, errand) : useTarget(state, hero, targetId));
   events.push(...advanceTasks(state));
   // Arrivals due on the opening tick come in on it.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) openBistro(state);

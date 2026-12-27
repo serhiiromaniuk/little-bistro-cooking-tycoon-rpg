@@ -33,7 +33,11 @@ export interface Walk {
   path: Cell[];
   /** Ticks already spent on the step to the first of them. */
   stepTicks: number;
+  /** Lev goes to the counter to set his dish aside or take it back; any other order replaces the walk. */
+  errand?: Errand;
 }
+
+export type Errand = 'put' | 'take';
 
 export type TaskStage = 'walking' | 'working';
 export type TaskMode = 'manual' | 'passive';
@@ -204,6 +208,8 @@ export interface GameState {
   orders: Order[];
   /** Food on the pass, oldest first. */
   pass: Food[];
+  /** The one dish Lev set aside at the counter, a prototype behind `?shelf=1` (Playtest1 (a) 6). */
+  aside: Food | null;
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;
   /** Whether the till ever held the price of the cheapest building project; it stays true. */
@@ -297,6 +303,7 @@ export function createGameState(seed: number, devShift: DevShift | null = null):
     guests: [],
     orders: [],
     pass: [],
+    aside: null,
     cashMinor: START_CASH_MINOR,
     reachedBuildMoney: false,
     ledger: { openingMinor: START_CASH_MINOR, entries: [] },

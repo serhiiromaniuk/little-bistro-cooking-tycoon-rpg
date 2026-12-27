@@ -54,6 +54,7 @@ describe('new game state', () => {
       guests: [],
       orders: [],
       pass: [],
+      aside: null,
       cashMinor: 90_000,
       reachedBuildMoney: false,
       ledger: { openingMinor: 90_000, entries: [] },

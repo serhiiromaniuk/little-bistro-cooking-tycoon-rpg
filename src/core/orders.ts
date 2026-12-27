@@ -18,19 +18,23 @@ import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
 import { wareOf } from './wares.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, SHARED_ENTRY_ID } from '../content/heroes.ts';
-import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
+import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Errand, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
 
 export const PASS_ID = SHARED_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
 export const ENTRANCE_ID = 'entrance';
+/** Where Lev sets a dish aside. */
+export const ASIDE_ID = 'counter';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number; tipMinor?: number }
+
+export type AsideRejection = 'nothing-to-set-aside' | 'aside-taken' | 'nothing-aside' | 'hands-full';
 
 export type UseRejection = HeatRejection | 'other-hero' | 'broken' | 'pass-full' | 'not-plated' | 'target-reserved';
 
@@ -44,9 +48,9 @@ export type OrderEvent =
   | { type: 'FOOD_SERVED'; orderId: string; guestId: string; characterId: HeroId; dishId: string; quality: number; byStaff?: true; warned?: true }
   /** `characterId` is null for a guest who paid at the deadline of closing, without the desk. */
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
-  | { type: 'FOOD_PASSED' | 'FOOD_PICKED'; characterId: HeroId; dishId: string }
+  | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_SET_ASIDE' | 'FOOD_TAKEN_BACK'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
-  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection | PrepRejection };
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | AsideRejection | UseRejection | PrepRejection };
 
 const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
 
@@ -98,6 +102,8 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     // Begun and still to be heated or finished cold, or being begun now.
     ...holders.flatMap(({ by, food }) => isPlated(food) || food.doneness !== null ? []
       : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стільниці' }]),
+    // Set aside, its order still counts as being cooked.
+    ...(state.aside ? [{ of: state.aside, by: 'aside', dishId: state.aside.dishId, swapped: state.aside.swapped, at: 'cooking' as const, next: 'Забрати зі стільниці' }] : []),
     ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
     ...workInProgress(state).held.map(({ holderId, dish, swapped }) => ({ of: holderId, by: holderId, dishId: dish.id, swapped, at: 'cooking' as const, next: isHero(holderId) ? startAt[dish.steps[0]!] : cooks(state) })),
   ];
@@ -206,6 +212,7 @@ function whoIsOn(state: GameState, cover: Covered | null, number: number, move: 
   if (!by || by === 'prep') return undefined;
   if (by === 'pass') return 'На видачі';
   if (by === 'pan') return 'На плиті';
+  if (by === 'aside') return 'Відкладено';
   const hero = state.characters.find(({ id }) => id === by);
   if (hero) {
     if (hero.walk?.targetId) return `${heroRoles[hero.id].name} несе`;
@@ -278,7 +285,8 @@ export function orderTickets(state: GameState): Ticket[] {
   const { free } = workInProgress(state);
   let number = 0;
   const lev = state.characters.find(({ id }) => id === 'hero-1')!;
-  const at = lev.walk?.targetId ?? (lev.task?.stage === 'working' ? lev.task.targetId : null);
+  // An errand to the counter is no tap on it, so it has no preview.
+  const at = lev.walk?.errand ? null : lev.walk?.targetId ?? (lev.task?.stage === 'working' ? lev.task.targetId : null);
   const move = at ? kitchenMove(state, at) : null;
   const sorted = [...state.orders.filter(order => waitsForFood(state, order)), ...state.orders.filter(order => !waitsForFood(state, order))];
   return sorted.map(order => {
@@ -497,6 +505,28 @@ export function discardFood(state: GameState, hero: CharacterState): OrderEvent[
   writeOff(state, hero.carrying);
   hero.carrying = null;
   return [{ type: 'FOOD_DISCARDED', characterId: hero.id, dishId, costMinor }];
+}
+
+/** Why Lev cannot set his dish aside or take it back, or null. Judged at the tap and again on arrival. */
+export function asideRejection(state: GameState, hero: CharacterState, errand: Errand): AsideRejection | 'other-hero' | null {
+  if (!worksAt(hero.id, ASIDE_ID)) return 'other-hero';
+  if (errand === 'put') {
+    if (!hero.carrying || !heatAhead(hero.carrying)) return 'nothing-to-set-aside';
+    return state.aside ? 'aside-taken' : null;
+  }
+  if (!state.aside) return 'nothing-aside';
+  return hero.carrying ? 'hands-full' : null;
+}
+
+/** What Lev does on arriving at the counter with an errand. */
+export function useAside(state: GameState, hero: CharacterState, errand: Errand): OrderEvent[] {
+  const characterId = hero.id;
+  const reason = asideRejection(state, hero, errand);
+  if (reason) return [{ type: 'ACTION_SKIPPED', characterId, targetId: ASIDE_ID, reason }];
+  const food = (errand === 'put' ? hero.carrying : state.aside)!;
+  state.aside = errand === 'put' ? food : null;
+  hero.carrying = errand === 'put' ? null : food;
+  return [{ type: errand === 'put' ? 'FOOD_SET_ASIDE' : 'FOOD_TAKEN_BACK', characterId, dishId: food.dishId }];
 }
 
 export function refuseOrder(state: GameState, orderId: string): GuestEvent[] | 'unknown-order' {

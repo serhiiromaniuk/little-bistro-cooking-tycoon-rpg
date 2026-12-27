@@ -610,6 +610,12 @@ export class BistroScene extends Phaser.Scene {
     door.forEach(({ paid, text, count }, place) => {
       this.tag(`door-${place}`, entrance.x, entrance.y - entrance.height - 40 - place * 24, count > 1 ? `${text} ×${count}` : text, null, paid ? 'paid' : 'lost');
     });
+    // The dish set aside lies at the counter with its ticket, clear of the work on it.
+    const { aside } = this.session.roomMarks();
+    if (aside) {
+      const counter = this.station('counter');
+      this.tag('aside', counter.x - 4, counter.y - 24, aside.number === null ? 'Відкладено' : `Відкладено №${aside.number}`, aside.dishId);
+    }
     const payment = this.session.payment();
     if (payment !== null) {
       const desk = this.station('cash-desk');

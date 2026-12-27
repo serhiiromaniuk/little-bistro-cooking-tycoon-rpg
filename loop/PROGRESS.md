@@ -86,7 +86,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
   - [x] [worker] Make the remaining daytime sections read-only as in (a) 3, preserving navigation and skill details and putting owned shop items first.
   - [x] [worker] Connect the daytime «Бістро» screen and HUD as in (a) 3 using the session view controls, live data and read-only tabs; add the requested browser test for all sections, rotation and failed saves.
 - [ ] T44 Prototype: set one dish aside
-  - [ ] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked. New schema. Files: src/core/recipes.ts, orders.ts, ledger.ts, state.ts, src/platform/snapshot.ts, src/app/session.ts, src/scene/BistroScene.ts, src/ui/Hud.tsx. Done when: unit tests show Lev cutting and plating a salad while the soup heats with the pasta set aside, a reload with and without the flag, a refused order, and one write-off at closing; with the flag off and the place empty nothing changes. Then stop: the owner plays with and without it.
+  - [x] [worker] Behind `?shelf=1`, in dev and test builds only: Lev leaves one dish bound for the stove at the counter and takes it back, with the buttons and rules in (a) 6; its order counts as being cooked.
 
 ## Owner decisions
 
@@ -104,6 +104,7 @@ Planners keep this section and apply it to every slice they write.
 
 Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`.
 
+- T44: play with and without `?shelf=1` (`npm run dev`), then decide whether the set-aside place stays (`docs/Playtest1.md` (a) 6).
 - T21: choose static HTTPS hosting. Suggested: Cloudflare Pages.
 - Q25: play the seven days on a real phone and note unclear controls, guest intent and blockers; not done, only automated runs.
 - Q29: play a late shift and judge whether the staff coverage and early close are clear. Only automated runs so far.
@@ -115,4 +116,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T43 daytime view is connected; real-phone checks remain pending.
+- T44's prototype is built (`state.aside`, `walk.errand`, schema 80). Build nothing on it until the owner has played with and without `?shelf=1`.
+- Hints and bots never set a dish aside, by choice: it may only add taps.

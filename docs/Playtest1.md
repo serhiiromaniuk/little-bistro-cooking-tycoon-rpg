@@ -150,6 +150,7 @@ So: mostly weak presentation, plus one real gap.
 - **Put and take** are buttons under Lev's portrait beside «Викинути»: «Відкласти» while he holds such a dish and the place is free, «Забрати: Паста» while his hands are empty. He walks to the counter and it is checked again on arrival. A tap on the counter itself keeps its present meaning.
 - **The question it must answer** is whether he gets useful work done *while* the soup heats, such as cutting a salad. The swap afterwards already works.
 - **Without the flag** nothing new can be put down, but food already there stays in the save and can be taken or thrown away. At closing it is written off once, like food in hands.
+- Either button drops Lev's task, like any other order. Throwing away the set-aside dish is «Забрати», then «Викинути».
 
 **Rejected:** carrying each product and plate by hand. A dish already takes 2–4 station taps plus the pass, table and till, for two heroes on a phone. GDD §1 rules out superhuman speed and §4 sets one tap for one action. Plates stay a counted resource.
 

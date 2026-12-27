@@ -50,6 +50,7 @@ button:disabled { opacity: .6; cursor: default; }
 .hero { display: flex; gap: .25rem; }
 .hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
 .hud .hero .break { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }
+.hud .hero .aside { min-width: 44px; max-width: 7rem; padding: .2rem .4rem; font-size: .75rem; line-height: 1.15; }
 .hero-signal { display: inline-block; max-width: 9.5rem; line-height: 1.15; color: #a9d5f7; }
 .hero-signal-warning { color: #ffe28b; }
 .hero-signal-critical { color: #ffb4a8; }

@@ -16,7 +16,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, type KitchenMove } from '../core/orders';
+import { asideRejection, cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -121,6 +121,8 @@ export interface Kitchen {
   pass: string[];
   /** What Lev is doing to which dish, or where he takes it; null when that needs no words. */
   step: string | null;
+  /** The buttons of the place at the counter: whether his dish can be left there, and the dish he can take back. */
+  aside: { put: boolean; take: string | null };
 }
 /** What the room shows of the order of work. Nothing here is saved, and hints do not hide it. */
 export interface RoomMarks {
@@ -132,15 +134,20 @@ export interface RoomMarks {
   pass: ReturnType<typeof passPreview>;
   /** The tables that suit the dish in Mira's hands. */
   served: { dishId: string; tableIds: string[] } | null;
+  /** The dish set aside at the counter, with its ticket. */
+  aside: { dishId: string; number: number | null } | null;
 }
 
 /** The stations of the kitchen that show what Lev would do there. */
 const PREVIEWED = ['cutting-board', 'counter', ...STOVE_SLOTS];
 
-export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; writer?: SaveWriter; restored?: boolean } = {}) {
+export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; shelf?: boolean; writer?: SaveWriter; restored?: boolean } = {}) {
   // The developer's option shapes a new game and every next morning; a loaded day keeps its own.
   const devShift = options.devShift ?? null;
   const state = options.state ? structuredClone(options.state) : createGameState(options.seed ?? 0, devShift);
+  // Without the flag nothing new is put down, also by an errand saved on its way.
+  const shelf = options.shelf ?? false;
+  if (!shelf) for (const { walk } of state.characters) if (walk?.errand === 'put') delete walk.errand;
   const checkpoints = options.writer && createCheckpoints(state, options.writer, () => saveFailed());
   let left = false;
   let leaving: Promise<void> | undefined;
@@ -308,6 +315,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const levStep = (): string | null => {
     const { walk, task, carrying } = cook();
     const target = walk?.targetId;
+    if (walk?.errand === 'put' && carrying) return `несе ${thing(carrying.dishId)} до стільниці`;
+    if (walk?.errand === 'take' && state.aside) return `іде забрати ${thing(state.aside.dishId)}`;
     if (target) {
       if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
       if (target === 'sink') return 'іде мити посуд';
@@ -335,6 +344,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }),
       pass: mira.carrying ? null : passPreview(state),
       served: mira.carrying ? { dishId: mira.carrying.dishId, tableIds: tablesFor(state, mira.carrying.dishId) } : null,
+      aside: state.aside && { dishId: state.aside.dishId, number: ticketFor(state, state.aside) },
     };
   };
   /** Worked out once for all the frames between two changes. */
@@ -345,6 +355,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
     pass: state.pass.map(({ dishId }) => dishId),
     step: levStep(),
+    aside: {
+      put: shelf && isTimedPhase(state.phase) && !asideRejection(state, cook(), 'put'),
+      take: isTimedPhase(state.phase) && !asideRejection(state, cook(), 'take') ? state.aside!.dishId : null,
+    },
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
   const shiftSnapshot = () => JSON.stringify(state.phase === 'service' && state.skills.includes('D05') ? {
@@ -388,6 +402,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
+    'nothing-to-set-aside': 'Це не відкласти', 'aside-taken': 'Місце для відкладеного зайняте', 'nothing-aside': 'Відкладеного вже нема',
     'spent': 'Лев відпрацював своє', 'on-break': 'У Лева перерва', 'hero-busy': 'Спершу хай дороблять почате',
     'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати', 'bad-count': 'Стільки порцій не нарізати',
   };
@@ -419,6 +434,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const dishNews: Record<string, (dishId: string) => string> = {
     FOOD_PASSED: (id) => `${nameOf(id)} на видачі`,
     FOOD_PICKED: (id) => `${nameOf(id)} в руках`,
+    FOOD_SET_ASIDE: (id) => `${nameOf(id)}: відкладено на стільниці`,
+    FOOD_TAKEN_BACK: (id) => `${nameOf(id)} знову в руках`,
     DISH_LOADED: (id) => `${nameOf(id)} на плиті`,
     DISH_MIXED: (id) => `${nameOf(id)}: перемішано`,
     DISH_CHOPPED: (id) => `${nameOf(id)}: нарізано`,
@@ -663,12 +680,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       && (heroRoles[command.characterId as HeroId]?.zone !== 'dining' || !state.pass.length);
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
+    const errand = command.type === 'SET_ASIDE' || command.type === 'TAKE_BACK';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
     const foreign = order && !result.accepted && result.reason === 'other-hero';
     if (foreign) setPrompt((Object.keys(heroRoles) as HeroId[]).find(id => id !== command.characterId)!);
     if (foreign) rejection = null;
-    else if (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
-    if (rejection && (order || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
+    else if (order || errand || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    if (rejection && (order || errand || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
     const idle = idleWords(command, result.accepted ? null : result.reason, emptyPass);
     if (idle) setMessage(idle);
     let notify = false;
@@ -899,6 +917,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: WARN_ID, targetId: tableId });
     },
     discardFood: (characterId: string) => send({ type: 'DISCARD_FOOD', characterId }),
+    setAside: () => { if (shelf) { closePrep(); send({ type: 'SET_ASIDE', characterId: cook().id }); } },
+    takeBack: () => { closePrep(); send({ type: 'TAKE_BACK', characterId: cook().id }); },
     buyStock: (lines: BasketLine[], from: SupplierId = 'market') => send({ type: 'BUY_STOCK', supplierId: from, lines }),
     changeBasket(id: IngredientId, delta: number) {
       if (nightPending || isPaused(pause) || state.phase !== 'night' || !ingredients.some(i => i.id === id)) return;

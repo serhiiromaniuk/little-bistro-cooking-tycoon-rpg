@@ -162,3 +162,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T43 stock basket control: real-phone check pending; only an 844×390 browser screenshot was inspected.
 - T43 new-recipe card: check on both phones that its two buttons are easy to tell apart and hit; only an 844×390 browser screenshot was inspected.
 - T43 daytime Bistro: phone checks pending; only an 844×390 browser screenshot was inspected. Renderer choice remains provisional.
+- T44 (`?shelf=1`): check that «Відкласти»/«Забрати» and the «Відкладено» tag are readable and easy to hit, also at 667×320; only an 844×390 browser screenshot was inspected.

@@ -115,6 +115,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     const ordered = orderWalk(state, character, stationId);
     if (typeof ordered === 'string') return ordered;
   }
+  // Work at the counter replaces an errand there.
+  delete character.walk?.errand;
   // Other work in place of the current one also drops what was to follow it.
   delete character.queued;
   const working = !character.walk;
