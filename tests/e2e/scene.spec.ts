@@ -1,4 +1,4 @@
-import { alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning } from './fixtures';
+import { alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import type { Page } from '@playwright/test';
@@ -57,10 +57,29 @@ for (const renderer of ['webgl', 'canvas'] as const) {
 }
 
 for (const renderer of ['webgl', 'canvas'] as const) {
-  test(`${renderer}: room in both focus views and overview`, alone(renderer), async ({ page }, testInfo) => {
+  test(`${renderer} draws all three views and survives re-entry`, alone(renderer), async ({ page }, testInfo) => {
     await page.goto(`/?renderer=${renderer}`);
+    // lifecycle.spec exercises the 20-visit resource check. Here check both renderers on re-entry.
     await playMorning(page);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.renderer)).toBe(renderer);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(1);
+    await expect(page.locator('canvas')).toHaveCount(1);
     await cameraSettled(page);
+    const screenshot = await page.locator('canvas').screenshot();
+    const colors = await page.evaluate(async (base64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${base64}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const colors = new Set<string>();
+      for (let i = 0; i < data.length; i += 40) colors.add(`${data[i]},${data[i + 1]},${data[i + 2]}`);
+      return colors.size;
+    }, screenshot.toString('base64'));
+    expect(colors).toBeGreaterThan(20);
     await page.screenshot({ path: testInfo.outputPath('kitchen-focus.png') });
     await page.getByRole('button', { name: 'Міра, готова' }).tap();
     await cameraSettled(page);
@@ -68,6 +87,13 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     await page.getByRole('button', { name: 'Огляд' }).tap();
     await cameraSettled(page);
     await page.screenshot({ path: testInfo.outputPath('overview.png') });
+    await page.getByRole('button', { name: 'Назад' }).tap();
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(0);
+    await startNewGame(page);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.renderer)).toBe(renderer);
+    await expect(page.locator('canvas')).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(1);
   });
 }
 

@@ -44,7 +44,7 @@ function terraceBox() {
 }
 
 /** Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner. */
-const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 14 - (place - 1) * 21, y: y - 45 + (place - 1) * 11 });
+const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 16 - (place - 1) * 16, y: y - 47 + (place - 1) * 8 });
 
 const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
   [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;

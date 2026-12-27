@@ -74,17 +74,18 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
 
 Design and limits: `docs/Release_Look_UI_Sound.md` ("RL"). Keep the order of the tickets.
 
-The number after a ticket is its share of the build turns; about 28 of the 100 are left for planning and corrections. Planners compare it with what is spent and shift the rest. Main turns run from 262 to 362 (`loop/PLAN.md`).
+The number after a ticket is its share of the build turns; 27 of the 100 are left for planning and corrections. Planners compare it with what is spent and shift the rest. Main turns run from 262 to 362 (`loop/PLAN.md`).
 
-- [ ] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 7 turns
-  - [x] [hard] Let the room fill the screen: canvas and zone views by RL (a) «Framing» and «Canvas».
-  - [x] [hard] Build the art as 3× WebP sheets (RL (a) «Sprites», «Files»): `art/game.py` renders a whole sheet by name at 3× and stores foot, chin and crown points; `art/pack.py` packs only the sheets of that run.
-  - [x] [hard] Show the new sheets in the game: `pack.py` now writes to `src/scene/art/`; load Phaser atlases, crop the room and keep its colour repaint, leave the canvas atlas only what has no art yet, remove `?art=2x`, `art/sheets/` and the old files.
-  - [x] [hard] Make the people read on a phone: scale 1.05, head 1.2 times larger, 64×72 frame (RL (a) «Figures»), clearer eyes, brows, hands and hats in `art/people.py`.
-  - [x] [hard] Bring the room up to the style target: brick, window, wall lamps with baked warm light, shelves, plinths, fuller corners, richer station tops, better entrance and terrace (RL (a) «Coverage», Room).
-  - [x] [hard] Prove motion and budgets on one hero and one guest before the whole cast: poses in `person()`, Lev's idle, walk and carry clips in two directions, a student's walk and sit, played in the game from distance covered (RL (c) «Making frames», «Playing»).
-- [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 10 turns: food; ware; decor and bought things; containers, chalkboard and name sign; room signals; portraits; dish, ingredient and shop icons; skill, status and section icons; comics in two
-  - [x] [worker] Render all food: 16 dishes in a 36×27 frame, raw and half-made food where it is carried.
+- [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
+- [ ] T46 Everything the player sees is drawn (RL (a) «Coverage»), 12 turns including food and two for comics
+  - [ ] [hard] Draw ware and make counts visible on the furniture. In art/stations.py remove baked stacks, add a ware sheet via art/game.py and swap grayboxAtlas.ts for it in BistroScene.ts. Show clean and dirty cups and plates at the counter and sink, empty when zero, dirty ware on tables, foam and cloth at work. Keep counts legible beside the stacks. Fix Mira hiding table 1's place setting on the first morning through the art or staging, keeping feet and paths true. Done when art.test.ts covers all variants and a browser shift shows taking, returning and washing both kinds at 667×320 in grey.
+  - [ ] [worker] Replace all bought decor and equipment drawings in grayboxAtlas.ts and BistroScene.ts with a decor sheet in art/game.py. Use decorSpots, keep the knife clear of food, and give the dishwasher, fittings and purchases visible homes wherever they appear. Keep the wall repaint and the window, lamps and people readable with everything owned. Done when art.test.ts checks the content IDs and decor.spec.ts shows the furnished hall after reload and sale, with no floating pieces.
+  - [ ] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts. Keep the contents, portions, prices and Ukrainian name live. Show the dish set aside on the counter without hiding the work or clean stack. Done when the prep, shelf and decor browser cases show the boxes, a full board and the longest accepted name at 667×320 with both hall sizes.
+  - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
+  - [ ] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size. Preserve the phone and food views. Read packed JSON and WebPs directly, restore trim offsets and feet, and paginate without shrinking. Done when a run on the committed sheets accounts for every frame once per colour mode, including the mirrored carry poses, and the 667×320 food view shows served and partial dishes on the two floor colours. Keep output in art/out/.
+  - [ ] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures. Pack the title WebP and generate all public icons, including the maskable safe area and Apple size, replacing the old SVG reference in index.html. Show it beside the live name in App.tsx and title CSS, leaving controls reachable. Done when smoke.spec.ts checks the loaded picture and play button at 667×320 and the manifest icons open offline. Keep the full interface redesign for T50.
+  - [ ] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game. Pack through art/game.py and expose the sheet to the DOM without loading it as a room texture. Use it beside the heroes in Hud.tsx and in the guest book and staff screens. Done when art.test.ts checks the cast against the portrait IDs and the browser shows the right faces and intact controls at both sizes. Leave the look choice to T47.
+  - [ ] [worker] Give all 19 ingredients, 18 items and 16 dishes their own icons with the portrait sheet's DOM treatment. Render through art/game.py, reuse the food art where legible, and use the pictures in stock, shop, menu and order rows. Keep Ukrainian labels and prices. Done when art.test.ts enumerates each content ID, including family variants, and the shop and recipe browser cases show the right icons at 667×320. Next plan covers skill, status and section icons and the 17 comic panels in two batches.
 - [ ] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T48 People and objects that move (RL (c)), 12 turns
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -123,9 +124,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Food is the `food` sheet (`art/food.py`, `STAGES` in `art/game.py`), drawn through `foodFrame`/`setFood` in `src/scene/art.ts` at the `FOOD` sizes of `BistroScene.ts`. A new dish or step needs frames; `art.test.ts` catches it.
-- T46 ware should remove the clean plates on the counter and ware on the dish return from the station models when the stacks follow the counts. `grayboxAtlas.ts` still draws ware, bubbles, work effects, decor and bought things.
-- After the production build, run `python3 art/budget.py`. RL caps the look cache at eight, uses 2.5× rooms and gives staff 36 frames.
-- The room picture lies behind every station and person. Keep tall props against walls and in dead-end cells. Hall colours use the half-size mask and the prefixes in `TINTED` in `art/rooms.py`.
-- Mira still hides the plate at table 1 on the first morning. `figures.spec.ts` checks RL 1 before orders. Use `alone(renderer)` for software WebGL.
-- Offline starts on the first playable morning. Schema 80 stays for this release. The shelf is optional behind `?shelf=1`.
+- Turn 270 of 362. T45 used six builds. T46 has one done and eight open. Next plan adds skill, status and section icons, then comics in two batches.
+- Food uses foodFrame and setFood. The three pass spots now follow the runner. Check the pickup label, counter and ware signs with orders open.
+- Use art/pack.py --check and art/budget.py after the build. The trial has just 2.53 MB of texture headroom. Keep DOM art out of loadArt.
+- The hall repaint uses a half-size mask and TINTED in art/rooms.py. Keep tall pieces clear of walking cells.
+- Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

@@ -13,7 +13,8 @@ test('a guest turned away at a full door is shown at the entrance', async ({ pag
   Object.assign(state.guests[0]!, { phase: 'paying', tableId: null, quality: 90, cell: { ...desk } });
   Object.assign(state, { phase: 'service', phaseStartTick: state.tick, tableWares: { 'table-1': 'plate', 'table-2': 'plate' } });
   for (const [place, cell] of queue.entries()) {
-    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 206 : 2000, cell: { ...cell } } satisfies Guest);
+    // Leave room for the ten-tick polling step between the full door and the last guest leaving it.
+    state.guests.push({ ...state.guests[0]!, id: `g1-${place + 2}`, phase: 'queue', quality: null, patience: place === 4 ? 216 : 2000, cell: { ...cell } } satisfies Guest);
   }
   state.arrivals = [{ id: 'g1-7', tick: state.tick + 200, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
   takeWares(state);

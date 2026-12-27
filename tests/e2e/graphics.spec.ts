@@ -13,7 +13,7 @@ async function draws(page: Page) {
   }));
 }
 
-test('graphics modes change draws and motion, survive reload and preserve the save', async ({ page }) => {
+test('graphics modes change draws and motion, survive reload and preserve the save', { tag: '@timing' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?renderer=canvas');
   await playMorning(page);
@@ -55,7 +55,7 @@ test('graphics modes change draws and motion, survive reload and preserve the sa
   await expect(page.getByLabel('Непрозорі панелі')).toBeChecked();
 });
 
-test('denied preference storage leaves the game playable and harness cap wins', async ({ page }) => {
+test('denied preference storage leaves the game playable and harness cap wins', { tag: '@timing' }, async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });
   });

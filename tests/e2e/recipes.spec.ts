@@ -163,7 +163,8 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   Object.assign(service, { phase: 'service', phaseStartTick: service.tick });
   Object.assign(service.orders[0]!, { dishId: 'pancakes', priceMinor: 9500 });
   await page.goto('about:blank');
-  await page.goto('/?renderer=canvas');
+  // The clock skips most of the shift. Keep the backing canvas small for the repeated draws.
+  await page.goto('/?renderer=canvas&size=960x540');
   await seedSave(page, service);
   await page.reload();
   await resume(page);

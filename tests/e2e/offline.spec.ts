@@ -137,7 +137,7 @@ test('the game opens, continues and starts anew with its server stopped', alone(
   await expect(button(page, 'Відкрити')).toBeVisible();
 });
 
-cutShort('a lost file claims nothing, leaves the game playable and is fetched again', async ({ page, site }) => {
+cutShort('a lost file claims nothing, leaves the game playable and is fetched again', alone('webgl'), async ({ page, site }) => {
   await noFullscreen(page);
   site.lose(/apple-touch-icon/);
   await firstVisit(page);
@@ -233,7 +233,7 @@ function lastMinutes() {
   return state;
 }
 
-test('a newer build waits for the evening, then comes with the same save', async ({ page, context, site, request }) => {
+test('a newer build waits for the evening, then comes with the same save', alone('webgl'), async ({ page, context, site, request }) => {
   test.setTimeout(90_000);
   await noFullscreen(page);
   // A full disk, on demand: the primary slot cannot be written.
@@ -332,7 +332,7 @@ async function newerSchemaBuild(directory: string) {
   return directory;
 }
 
-test('an update to a newer save version refuses the old save and lets it be downloaded', async ({ page, site }) => {
+test('an update to a newer save version refuses the old save and lets it be downloaded', alone('webgl'), async ({ page, site }) => {
   test.setTimeout(90_000);
   await noFullscreen(page);
   await install(page);
@@ -367,7 +367,7 @@ test('an update to a newer save version refuses the old save and lets it be down
 });
 
 // The lost file is a console error by design.
-cutShort('an update cut off halfway leaves the old build working offline', async ({ page, site }) => {
+cutShort('an update cut off halfway leaves the old build working offline', alone('webgl'), async ({ page, site }) => {
   await noFullscreen(page);
   await install(page);
   await toTitle(page);
