@@ -72,50 +72,73 @@ export type WareState = 'clean' | 'dirty';
 /** The stack of this many plates or cups, or null when there are none (art/ware.py). */
 export const stackFrame = (state: WareState, kind: WareKind, count: number) => count ? `${state}-${kind}s-${count}` : null;
 
-/** A picture of ware, or of the work on it, standing on this point of the world. */
-export function setWare(image: Phaser.GameObjects.Image, frame: string) {
-  const { foot, sourceSize } = artPlace(frame)!.frame;
-  return image.setTexture(sheetKey('ware'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
+/** Turns an image into this picture, standing on the foot stored in its frame. */
+export function setArt(image: Phaser.GameObjects.Image, id: string) {
+  const { sheet, frame: { foot, sourceSize } } = artPlace(id)!;
+  return image.setTexture(sheetKey(sheet), artFrame(id)).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
 }
 
-/** A purchased object placed at the origin stored in its decor frame. */
-export function setDecor(image: Phaser.GameObjects.Image, frame: string) {
-  const { foot, sourceSize } = artPlace(frame)!.frame;
-  return image.setTexture(sheetKey('decor'), frame).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
-}
+/** A picture whose foot stands at this point of the world. */
+export const addArt = (scene: Phaser.Scene, x: number, y: number, id: string) =>
+  setArt(scene.add.image(x, y, sheetKey(artPlace(id)!.sheet), artFrame(id)), id);
 
 /** How wide a corner of the board and the name sign is, in units of the world (art/decor.py). */
 export const SIGN_EDGE = 10;
 
 /**
- * A rendered board of any size: its corners keep their size, its edges and middle stretch. Made of nine
- * pictures, as the canvas renderer has no nine-slice of its own. Call the result to place it.
+ * How a rendered panel is cut: its corners this wide and high keep their size, its edges and middle
+ * stretch. One of a fixed height has none across, and a frame leaves out its open middle.
  */
-export function addPanel(scene: Phaser.Scene, id: 'chalkboard' | 'name-sign', depth: number) {
-  const texture = scene.textures.get(sheetKey('decor'));
-  const { x, y, w, h } = artPlace(id)!.frame.frame;
-  const edge = SIGN_EDGE * SCALE;
-  const cuts = (from: number, length: number) => [[from, edge], [from + edge, length - 2 * edge], [from + length - edge, edge]] as const;
-  const parts = cuts(y, h).flatMap(([top, high], row) => cuts(x, w).map(([left, wide], column) => {
-    const name = `${id}-${row}${column}`;
-    if (!texture.has(name)) texture.add(name, 0, left, top, wide, high);
-    return { row, column, image: scene.add.image(0, 0, sheetKey('decor'), name).setOrigin(0).setDepth(depth).setVisible(false) };
-  }));
-  return (box: { left: number; top: number; width: number; height: number } | null) => {
+const TAG_CUT = { x: 10, y: 0, open: false }, FRAME_CUT = { x: 16, y: 16, open: true };
+const panelCuts = {
+  chalkboard: { x: SIGN_EDGE, y: SIGN_EDGE, open: false }, 'name-sign': { x: SIGN_EDGE, y: SIGN_EDGE, open: false },
+  'tag-plain': TAG_CUT, 'tag-paid': TAG_CUT, 'tag-lost': TAG_CUT,
+  'frame-select': FRAME_CUT, 'frame-refused': FRAME_CUT, 'frame-work': FRAME_CUT, 'frame-hint': FRAME_CUT,
+} as const;
+export type PanelId = keyof typeof panelCuts;
+export type PanelBox = { left: number; top: number; width: number; height: number };
+
+/** The two corners and the middle of a side, as start and length. */
+const thirds = (from: number, length: number, edge: number) =>
+  edge ? [[from, edge], [from + edge, length - 2 * edge], [from + length - edge, edge]] as const : [[from, length]] as const;
+
+/**
+ * A panel of any size, made of up to nine pictures, as the canvas renderer has no nine-slice of its own.
+ * Call the result to place it, with another picture cut the same way if need be, or with null to hide it.
+ */
+export function addPanel(scene: Phaser.Scene, first: PanelId, depth: number) {
+  const { x: edgeX, y: edgeY, open } = panelCuts[first];
+  const { sheet } = artPlace(first)!, texture = scene.textures.get(sheetKey(sheet));
+  /** Makes the frames of this picture's parts once. */
+  const cut = (id: PanelId) => {
+    if (texture.has(`${id}-00`)) return;
+    const { x, y, w, h } = artPlace(id)!.frame.frame;
+    thirds(y, h, edgeY * SCALE).forEach(([top, high], row) => thirds(x, w, edgeX * SCALE).forEach(([left, wide], column) => {
+      texture.add(`${id}-${row}${column}`, 0, left, top, wide, high);
+    }));
+  };
+  cut(first);
+  const parts = thirds(0, 0, edgeY).flatMap((_, row) => [0, 1, 2].filter(column => !(open && row === 1 && column === 1)).map(column => (
+    { row, column, image: scene.add.image(0, 0, sheetKey(sheet), `${first}-${row}${column}`).setOrigin(0).setDepth(depth).setVisible(false) })));
+  let shown = first;
+  return (box: PanelBox | null, id = shown) => {
+    if (id !== shown) cut(id);
     for (const { image, row, column } of parts) {
       image.setVisible(!!box);
       if (!box) continue;
-      const spans = (from: number, length: number) => [[from, SIGN_EDGE], [from + SIGN_EDGE, length - 2 * SIGN_EDGE], [from + length - SIGN_EDGE, SIGN_EDGE]] as const;
-      const [px, width] = spans(box.left, box.width)[column]!, [py, height] = spans(box.top, box.height)[row]!;
+      if (id !== shown) image.setFrame(`${id}-${row}${column}`);
+      const [px, width] = thirds(box.left, box.width, edgeX)[column]!, [py, height] = thirds(box.top, box.height, edgeY)[row]!;
       image.setPosition(px, py).setDisplaySize(width, height);
     }
+    // A hidden panel takes the new picture when it is shown.
+    if (box) shown = id;
   };
 }
 
-/** A picture whose foot stands at this point of the world. */
-export function addArt(scene: Phaser.Scene, x: number, y: number, id: string) {
-  const { sheet, frame: { foot, sourceSize } } = artPlace(id)!;
-  return scene.add.image(x, y, sheetKey(sheet), artFrame(id)).setOrigin(foot[0] / sourceSize.w, foot[1] / sourceSize.h).setScale(1 / SCALE);
+/** Shows the left part of a bar's filling, `share` of it. Its picture has a margin of one unit. */
+export function setFill(image: Phaser.GameObjects.Image, id: string, share: number) {
+  const { w, h } = artPlace(id)!.frame.sourceSize;
+  return setArt(image, id).setCrop(0, 0, SCALE + (w - 2 * SCALE) * Math.min(1, Math.max(0, share)), h);
 }
 
 /** Where `art/rooms.py` puts the rail between the two shades of the hall's wall, in units above the floor. */

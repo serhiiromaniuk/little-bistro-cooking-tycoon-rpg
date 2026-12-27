@@ -243,3 +243,19 @@ export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
     return value;
   }, { timeout: 30_000, intervals: [10] });
 }
+
+/** The marks the room shows now, by the names of their pictures. */
+export const signals = (page: Page) => page.evaluate(() => window.__bistro!.roomSignals!().shown);
+
+type Rect = { left: number; top: number; right: number; bottom: number };
+export const apart = (a: Rect, b: Rect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+
+/** The names and counts of the counter and the sink stay clear of the orders on the screen. */
+export async function signsClearOfTickets(page: Page) {
+  await cameraSettled(page);
+  const { boxes, tickets } = await page.evaluate(() => {
+    const list = document.querySelector('.tickets')!.getBoundingClientRect();
+    return { boxes: window.__bistro!.roomSignals!().boxes, tickets: { left: list.left, top: list.top, right: list.right, bottom: list.bottom } };
+  });
+  for (const key of ['name-counter', 'name-sink', 'count-clean', 'count-dirty']) expect(apart(boxes[key]!, tickets), `${key} ${JSON.stringify([boxes[key], tickets])}`).toBe(true);
+}

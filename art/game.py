@@ -39,6 +39,11 @@ SHEETS = {
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
                   for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2', 'plate-icon', 'cup-icon'))
             + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup', 'work-clear'),
+    # Every mark over the furniture and the people. The game cuts tags and frames to size (art/signals.py).
+    'signals': ('bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
+                'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
+                'tag-plain', 'tag-paid', 'tag-lost', 'count-clean', 'count-dirty',
+                'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dish-return'),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
@@ -164,12 +169,14 @@ def main():
     from food import FOOD
     from people import CAST
     from rooms import ROOMS
+    from signals import SIGNALS
     from stations import STATIONS
     from ware import WARE
 
     rooms = set(SHEETS['terrace']) | {'room', 'room-large'}
     if (set(PEOPLE) != CAST.keys() | {'couple'} or set(SHEETS['stations']) != STATIONS.keys()
             or set(SHEETS['decor']) != DECOR.keys() or set(SHEETS['food']) != FOOD.keys() or set(SHEETS['ware']) != WARE.keys()
+            or set(SHEETS['signals']) != SIGNALS.keys()
             or rooms != ROOMS.keys()):
         sys.exit('Sheet catalogue does not match the models')
     OUT.mkdir(exist_ok=True)
@@ -191,6 +198,8 @@ def main():
             elif sheet == 'ware':
                 model, size, foot, radii = WARE[name]
                 frames[name] = render(name, model, size, foot, radii and (foot, radii), at_origin=True, view='Standard', exposure=-0.2)
+            elif sheet == 'signals':
+                frames[name] = render(name, *SIGNALS[name], at_origin=True, view='Standard', exposure=-0.2)
             elif sheet in PEOPLE:
                 frames[name] = render(name, lambda: figure(sheet, name), (64, 72), (32, 67), ((32, 67.5), (18, 4)))
             else:

@@ -1,9 +1,9 @@
 // The order of work, shown in the room with hints off: «Першим» changes what the stove shows, and a
 // dish is followed from the pass to either table that ordered it. Only the waiting is hurried.
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, heroes, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
-import { awaitEggs } from '../unit/waiting';
+import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks!());
@@ -44,6 +44,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await expect.poll(() => mark(page, 'station-stove')).toEqual(['1', 'tea']);
   await button(page, /^Першим: Яєчня, стіл 3/).tap();
   await expect.poll(() => mark(page, 'station-stove')).toEqual(['1', 'fried-eggs']);
+  await signsClearOfTickets(page);
   await page.screenshot({ path: test.info().outputPath('preview.png') });
 
   await tap(page, 'stove');
@@ -74,4 +75,44 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await advanceUntil(page, () => carried(page, 1)).toBeNull();
   await expect(page.locator('.ticket-eating')).toContainText('Стіл 2');
   expect((await marks(page)).filter(({ key }) => key.startsWith('table-'))).toEqual([]);
+});
+
+test('each of the three places on the pass is marked, with its tables beside the frame of a tap', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const dishes = ['tea', 'fried-eggs', 'salad'];
+  await page.goto('/?renderer=canvas');
+  const picks: { x: number; y: number }[] = [];
+  for (const [place, dishId] of dishes.entries()) {
+    // Both guests want the dish in this place and nobody the others.
+    const state = awaitEggs(createGameState(1), 2);
+    for (const order of state.orders) order.dishId = dishId;
+    state.pass = dishes.map(id => ({ ...plated(100, id), doneness: id === 'salad' ? null : 100 }));
+    Object.assign(state, { phase: 'service', phaseStartTick: state.tick, activeCharacterId: 'hero-2', story: { learned: [], opened: [], hints: false } });
+    takeWares(state);
+    await seedSave(page, state);
+    await page.reload();
+    await button(page, 'Продовжити').tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await button(page, 'Зрозуміло').tap();
+    await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+    await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл 1, 2', null]);
+    await cameraSettled(page);
+    expect(await signals(page)).toEqual(expect.arrayContaining(['frame-pick', 'frame-work', 'tag-plain']));
+    const { label, pick, shelf } = await page.evaluate(() => {
+      const { boxes } = window.__bistro!.roomSignals!();
+      return { label: boxes.pass!, pick: boxes.pick!, shelf: window.__bistro!.targetRect!('pass')! };
+    });
+    expect(apart(label, shelf)).toBe(true);
+    expect(pick.left >= shelf.left && pick.right <= shelf.right && pick.top >= shelf.top && pick.bottom <= shelf.bottom).toBe(true);
+    picks.push({ x: pick.left, y: pick.top });
+    await page.screenshot({ path: test.info().outputPath(`place-${place + 1}.png`) });
+    await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+  }
+  // From the far end of the shelf to the near one.
+  for (const [a, b] of [[0, 1], [1, 2]] as const) {
+    expect(picks[b]!.x).toBeLessThan(picks[a]!.x - 10);
+    expect(picks[b]!.y).toBeGreaterThan(picks[a]!.y + 5);
+  }
 });

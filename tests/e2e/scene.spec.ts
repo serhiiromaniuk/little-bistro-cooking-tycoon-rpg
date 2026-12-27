@@ -248,7 +248,7 @@ test('guests are drawn from the state, and the sprites of one who left are destr
   const seat = await sprite('g1-1');
   await expect.poll(() => sprite('g1-1'), { timeout: 15_000 }).not.toEqual(seat);
   await expect.poll(() => sprite('g1-1'), { timeout: 15_000 }).toBeNull();
-  // The body and the bubble are both gone.
-  expect(await objects()).toBe(before - 2);
+  // The body, the bubble and the two parts of the patience bar are gone.
+  expect(await objects()).toBe(before - 4);
   expect(await sprite('g1-2')).not.toBeNull();
 });

@@ -180,3 +180,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 fittings: with each fitting in turn, tell which one is on its station on the small phone. Browser checks only.
 - T46 purchases: check the books, availability display, ordering terminal and chairs on a real phone; renderer choice remains provisional.
 - T46 signs and boxes: read the menu board, the bistro's name and the containers in «Огляд» on the small phone, and find the set-aside dish on the counter with `?shelf=1`. Browser checks only.
+- T46 signals: on the small phone tell the pan stages, low patience, the next dish on the pass with its tables, and a refused tap from a chosen one. Browser checks only.

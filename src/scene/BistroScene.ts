@@ -4,7 +4,7 @@ import { allDishes } from '../content/dishes';
 import { workOf } from '../core/tasks';
 import { findOperation } from '../content/operations';
 import { errands, findWorker } from '../content/staff';
-import { startLayout, STOVE_SLOTS } from '../content/layout';
+import { startLayout, STOVE_SLOTS, type StoveSlot } from '../content/layout';
 import { decorSpots, floorColours, wallColours } from '../content/decor';
 import { wholeRoom } from '../core/room';
 import { PREP_PLACES } from '../core/stock';
@@ -15,8 +15,7 @@ import type { WareKind } from '../content/dishes';
 import { cameraTransition, frameCamera, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { atlasKey, createGrayboxAtlas } from './grayboxAtlas';
-import { addArt, addPanel, SIGN_EDGE, artLoaded, artPlace, foodFrame, setFood, setWare, setDecor, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
+import { addArt, addPanel, SIGN_EDGE, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, type RoomId, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -25,7 +24,15 @@ const STATION = { w: 96, h: 76 }, FIGURE = { w: 64, h: 72 };
 const PATIENCE = FIGURE.h + 3, BUBBLE = PATIENCE + 10, GUEST_TAG = BUBBLE + 14;
 const STAFF_LABEL = FIGURE.h - 5;
 
-type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image };
+/** A dark track and as much of its filling as is left or done (art/signals.py). */
+type Bar = { track: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image };
+type GuestSprite = { id: string; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image; patience: Bar };
+type Tag = { key: string; box: Box; panel: ReturnType<typeof addPanel>; image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text };
+
+/** Phaser's own empty picture, for an image that gets its texture later. */
+const BLANK = '__DEFAULT';
+/** Nothing in the room may cover a guest's patience. */
+const PATIENCE_DEPTH = 100010;
 
 /**
  * Where the ware stands on the furniture of art/stations.py and where its counts hang on the front of it,
@@ -69,7 +76,7 @@ const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
  */
 const FOOD = { held: 0.85, lying: 0.9, work: 1.2, tag: 0.75, box: 0.65 } as const;
 
-/** Below this share of patience the bar turns into a red saw with a warning mark. */
+/** Below this share of patience the bar turns into a red saw with a warning mark, and below half it is amber. */
 const LOW_PATIENCE = 0.25;
 
 /** Where the containers stand: the free floor of the kitchen, below the counter. */
@@ -78,14 +85,15 @@ const containerSpot = { x: 2.5, y: 4.9 };
 const CONTAINER_ROW = 27;
 
 /**
- * The boxes of the tags. A paid guest's is a green pill and a lost one's a red square-cornered box, so
- * they differ by shape and by the mark in the text as well as by colour.
+ * The colour of the words in each tag. A paid guest's box is a green pill and a lost one's a red
+ * square-cornered one, so they differ by shape and by the mark in the text as well as by colour.
  */
-const tagStyles = {
-  plain: { fill: 0x29343a, line: 0xfbf8ee, lineWidth: 1, radius: 5, color: '#ffdf71' },
-  paid: { fill: 0x24633a, line: 0x8edb83, lineWidth: 2, radius: 10, color: '#fbf8ee' },
-  lost: { fill: 0x9c2a12, line: 0xfbf8ee, lineWidth: 2, radius: 0, color: '#fff9df' },
-} as const;
+const tagColors = { plain: '#ffdf71', paid: '#fbf8ee', lost: '#fff9df' } as const;
+/**
+ * Where the tables that want the dish are named, from the foot of the pass: the left end of the tag.
+ * Beside the frame of a tap, over the hall, where no ticket reaches when the pass itself is clear.
+ */
+const PICKUP = { x: 63, y: -61 };
 
 /**
  * Where the tag of what Lev would do hangs, from the foot of its station: clear of the signs, the
@@ -98,11 +106,12 @@ const SIGN_DEPTH = 0.9;
 /**
  * Where the middle of a station's sign is, from the station's foot: on free wall or floor, so signs of
  * a readable size do not lie on each other in the zone views. The back row stands too close for that,
- * so its signs are fanned out over the wall, each tied to its station by a line.
+ * so its signs are fanned out over the wall, each tied to its station by a line. The counter's lies on the
+ * floor to its right: the view keeps the counter itself clear of the tickets, but nothing to its left.
  */
 const signSpots: Record<string, { x: number; y: number; line?: true }> = {
   fridge: { x: 57, y: -110, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
-  sink: { x: 9, y: -71 }, counter: { x: -60, y: -68 }, pass: { x: -74, y: -55 }, 'dish-return': { x: -58, y: 22 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
+  sink: { x: 9, y: -71 }, counter: { x: 78, y: -13 }, pass: { x: -74, y: -55 }, 'dish-return': { x: -58, y: 22 }, entrance: { x: -16, y: 11 }, 'table-2': { x: -70, y: 12 },
 };
 /** Tables, the desk and whatever has no spot of its own: on the floor in front. */
 const SIGN_BELOW = { x: 0, y: 12 } as const;
@@ -127,15 +136,21 @@ export const SCENE_READY = 'scene-ready', SCENE_FAILED = 'scene-failed';
 export class BistroScene extends Phaser.Scene {
   private targets: Target[] = [];
   private actors: Target[] = [];
-  private outline!: Phaser.GameObjects.Graphics;
-  private hintMark!: Phaser.GameObjects.Graphics;
-  private progress!: Phaser.GameObjects.Graphics;
-  private heat!: Phaser.GameObjects.Graphics;
+  /** The frame of a tap, of the hint's station with its arrow, and of everything there is work at. */
+  private outline!: ReturnType<typeof addPanel>;
+  private hintFrame!: ReturnType<typeof addPanel>;
+  private hintArrow!: Phaser.GameObjects.Image;
+  private workFrames: ReturnType<typeof addPanel>[] = [];
+  /** Marks the dish on the pass that goes next. */
+  private pick!: Phaser.GameObjects.Image;
+  /** One for each hero or worker busy with their hands. */
+  private progress: Bar[] = [];
+  /** The stage sign of each stove. */
+  private heat = new Map<StoveSlot, Phaser.GameObjects.Image>();
   /** The seconds left, in the stage sign of each stove. */
   private heatTimes = new Map<string, Phaser.GameObjects.Text>();
   /** The order of work: a number and a dish over a station, a pan or a table, and by the pass. */
-  private markBoxes!: Phaser.GameObjects.Graphics;
-  private tags: { key: string; image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text }[] = [];
+  private tags: Tag[] = [];
   private usedTags = 0;
   /** A plate for each station with its name and, in the zone views, what is done there. */
   private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
@@ -153,7 +168,6 @@ export class BistroScene extends Phaser.Scene {
   private extrasAimed = '';
   /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
-  private patience!: Phaser.GameObjects.Graphics;
   private containerBoxes!: Phaser.GameObjects.Graphics;
   private containerTitle!: Phaser.GameObjects.Text;
   private containerRows: { box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
@@ -162,7 +176,8 @@ export class BistroScene extends Phaser.Scene {
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
   private props = new Map<string, Phaser.GameObjects.Image>();
-  /** The numbers on the ware signs. */
+  /** The two ware signs and the numbers on them. */
+  private counts = new Map<WareState, Phaser.GameObjects.Image>();
   private wareCounts: { state: WareState; kind: WareKind; text: Phaser.GameObjects.Text }[] = [];
   private selected: Target | undefined;
   /** The last tap asked for the other hero's work, so its frame says no. */
@@ -202,7 +217,6 @@ export class BistroScene extends Phaser.Scene {
       this.game.events.emit(SCENE_FAILED);
       return;
     }
-    createGrayboxAtlas(this);
     // Painted anew, also when the scene restarts.
     this.roomKey = this.paintKey = '';
     this.framing = this.desiredFraming();
@@ -229,14 +243,18 @@ export class BistroScene extends Phaser.Scene {
     this.staff.clear();
     this.props.clear();
     this.tags = [];
+    this.workFrames = [];
+    this.progress = [];
+    this.heat.clear();
     this.heatTimes.clear();
     this.signs.clear();
     this.wareCounts = [];
+    this.counts.clear();
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     this.scale.on('resize', resize);
     this.events.once('shutdown', () => this.scale.off('resize', resize));
-    this.roomImage = this.add.image(0, 0, atlasKey);
+    this.roomImage = this.add.image(0, 0, BLANK);
     this.syncRoomPicture();
     const deck = terraceBox();
     // Above the room's picture and under everything that stands on a floor.
@@ -271,7 +289,6 @@ export class BistroScene extends Phaser.Scene {
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
-    this.patience = this.add.graphics().setDepth(100010);
     this.brokenSign = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 4, y: 2 }, resolution: 2 })
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
     this.syncGuests();
@@ -279,16 +296,17 @@ export class BistroScene extends Phaser.Scene {
     this.sortDepth();
     this.addWareSigns();
     this.syncKitchen();
-    this.hintMark = this.add.graphics().setDepth(99997);
-    this.outline = this.add.graphics().setDepth(100000);
-    this.progress = this.add.graphics().setDepth(100001);
-    this.heat = this.add.graphics().setDepth(100002);
-    // Under the patience bars, which nothing may cover.
-    this.markBoxes = this.add.graphics().setDepth(99995);
+    this.pick = addArt(this, 0, 0, 'frame-pick').setDepth(99994).setVisible(false);
+    this.hintFrame = addPanel(this, 'frame-hint', 99997);
+    this.hintArrow = addArt(this, 0, 0, 'hint-arrow').setDepth(99997).setVisible(false);
+    this.outline = addPanel(this, 'frame-select', 100000);
     // A Phaser text owns a texture. Reuse these by position in the draw, never by guest ID.
     // Start with room for the stress scene's 20 guests and the station and pass signs.
     for (let i = 0; i < 20 + wholeRoom.entries.length; i++) this.addTag();
-    for (const slot of STOVE_SLOTS) this.heatTimes.set(slot, this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setDepth(100003));
+    for (const slot of STOVE_SLOTS) {
+      this.heat.set(slot, addArt(this, 0, 0, 'heat-heating').setDepth(100002).setVisible(false));
+      this.heatTimes.set(slot, this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setDepth(100003));
+    }
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.session.paused()) return;
       // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
@@ -318,9 +336,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.targetRect = (id) => {
         const target = this.targets.find(item => item.id === id);
         if (!target) return null;
-        const bounds = this.bounds(target);
-        const from = this.screenPoint(bounds.left, bounds.top), to = this.screenPoint(bounds.right, bounds.bottom);
-        return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+        return this.screenBox(this.bounds(target));
       };
       window.__bistro.overlap = () => {
         for (let y = 60; y < 500; y += 2) for (let x = 100; x < 850; x += 2) {
@@ -350,7 +366,23 @@ export class BistroScene extends Phaser.Scene {
         return { height: y(foot) - y(crown), head: y(chin) - y(crown) };
       };
       window.__bistro.staff = () => [...this.staff.values()].map(({ id, label }) => ({ id, says: label.text }));
-      window.__bistro.roomSignals = () => ({ work: this.session.workTargets(), patienceFront: this.children.list.every(object => object === this.patience || !('depth' in object) || (object.depth as number) < this.patience.depth) });
+      window.__bistro.roomSignals = () => {
+        const bars = new Set<unknown>([...this.guests.values()].flatMap(({ patience }) => [patience.track, patience.fill]));
+        const images = this.children.list.filter(object => object instanceof Phaser.GameObjects.Image && object.visible) as Phaser.GameObjects.Image[];
+        // A part of a panel is named after the panel.
+        const names = images.map(image => image.frame.name.replace(/-\d\d$/, '')).filter(name => artPlace(name)?.sheet === 'signals');
+        return {
+          work: this.session.workTargets(),
+          patienceFront: this.children.list.every(object => bars.has(object) || !('depth' in object) || (object.depth as number) < PATIENCE_DEPTH),
+          shown: [...new Set(names)].sort(),
+          boxes: Object.fromEntries([
+            ...this.tags.slice(0, this.usedTags).map(({ key, box }) => [key, box] as const),
+            ...[...this.counts].map(([state, image]) => [`count-${state}`, image.getBounds()] as const),
+            ...this.pick.visible ? [['pick', this.pick.getBounds()] as const] : [],
+            ...[...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [`name-${id}`, plate.getBounds()] as const),
+          ].map(([key, { left, top, right, bottom }]) => [key, this.screenBox({ left, top, right, bottom })])),
+        };
+      };
       window.__bistro.marks = () => [
         ...this.tags.slice(0, this.usedTags).map(({ key, image, text }) => ({ key, text: text.text, dish: image.visible ? image.frame.name.replace('food-', '') : null })),
         ...[...this.heatTimes].filter(([, text]) => text.visible).map(([slot, text]) => ({ key: `time-${slot}`, text: text.text, dish: null })),
@@ -374,10 +406,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.brokenSign = () => this.brokenSign.visible ? this.brokenSign.text : null;
       window.__bistro.signs = () => {
-        const screen = ({ left, top, right, bottom }: Box) => {
-          const from = this.screenPoint(left, top), to = this.screenPoint(right, bottom);
-          return { left: from.x, top: from.y, right: to.x, bottom: to.y };
-        };
+        const screen = (box: Box) => this.screenBox(box);
         const { board, name } = this.signBoxes!;
         return {
           name: screen(name),
@@ -535,7 +564,7 @@ export class BistroScene extends Phaser.Scene {
       const text = (value: string, size: number, color: string) => this.add.text(0, 0, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: '#29343a', align: 'center', padding: { x: 5, y: 1 } });
       // A long name takes a line for each word.
       const title = text(name.length > 12 ? name.replace(' ', '\n') : name, SIGN_FONT, '#fbf8ee');
-      const second = does ? text(does, SIGN_FONT * 0.9, '#ffdf71') : undefined;
+      const second = does ? text(does.replace(', ', ',\n'), SIGN_FONT * 0.9, '#ffdf71') : undefined;
       const width = Math.max(title.width, second?.width ?? 0);
       for (const line of [title, second]) line?.setFixedSize(width, line.height);
       const plate = this.add.container(0, 0, second ? [title, second] : [title]).setDepth(SIGN_DEPTH);
@@ -577,11 +606,10 @@ export class BistroScene extends Phaser.Scene {
   private syncGuests() {
     const guests = this.session.guests();
     let moved = false;
-    this.patience.clear();
     for (const [id, sprite] of this.guests) {
       if (guests.some(guest => guest.id === id)) continue;
       sprite.image.destroy();
-      sprite.bubble.destroy();
+      for (const part of [sprite.bubble, sprite.patience.track, sprite.patience.fill]) part.destroy();
       this.guests.delete(id);
       this.feet.delete(id);
     }
@@ -589,7 +617,7 @@ export class BistroScene extends Phaser.Scene {
       const p = project(guest.foot, view);
       let sprite = this.guests.get(guest.id);
       if (!sprite) {
-        sprite = { id: guest.id, image: addArt(this, p.x, p.y, guest.type), bubble: this.add.image(p.x, p.y - BUBBLE, atlasKey, 'bubble-order').setOrigin(0.5, 1).setDepth(99998) };
+        sprite = { id: guest.id, image: addArt(this, p.x, p.y, guest.type), bubble: addArt(this, p.x, p.y - BUBBLE, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
         this.guests.set(guest.id, sprite);
       }
       const previous = this.feet.get(guest.id);
@@ -603,8 +631,8 @@ export class BistroScene extends Phaser.Scene {
         const seated = guest.phase === 'ordering' || guest.phase === 'waiting-food' || guest.phase === 'eating';
         this.pose(sprite.image, 'student', guest.step, { seated });
       }
-      sprite.bubble.setFrame(guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
-      if (guest.phase !== 'leaving') this.drawPatience(p.x, p.y - PATIENCE, guest.patience);
+      setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
+      this.showPatience(sprite.patience, p.x, p.y - PATIENCE, guest.phase === 'leaving' ? null : guest.patience);
     }
     return moved;
   }
@@ -649,15 +677,12 @@ export class BistroScene extends Phaser.Scene {
   private addWareSigns() {
     for (const [id, { state, title, sign }] of Object.entries(wareSpots)) {
       const { x: foot, y: floor } = this.station(id), x = foot + sign.x, y = floor + sign.y;
-      const clean = state === 'clean', color = '#fbf1e4';
-      this.add.graphics().setDepth(99990)
-        .fillStyle(clean ? 0x29343a : 0x5a3f2c, 0.96).fillRoundedRect(x - 33, y - 16, 66, 32, 5)
-        .lineStyle(2, clean ? 0xf4f6f4 : 0xffc35a).strokeRoundedRect(x - 33, y - 16, 66, 32, 5);
-      const text = (dx: number, dy: number, size: number, value: string) => this.add.text(x + dx, y + dy, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, resolution: 2 })
+      this.counts.set(state, addArt(this, x, y, `count-${state}`).setDepth(99990));
+      const text = (dx: number, dy: number, size: number, value: string) => this.add.text(x + dx, y + dy, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color: '#fbf1e4', resolution: 2 })
         .setOrigin(0.5).setDepth(99991);
       text(0, -8, 10, title);
       for (const [kind, dx] of [['plate', -21], ['cup', 11]] as const) {
-        setWare(this.add.image(x + dx, y + 7, atlasKey), `${state}-${kind}-icon`).setOrigin(0.5).setDepth(99991);
+        addArt(this, x + dx, y + 7, `${state}-${kind}-icon`).setOrigin(0.5).setDepth(99991);
         this.wareCounts.push({ state, kind, text: text(dx + 15, 6, 15, '') });
       }
     }
@@ -670,8 +695,8 @@ export class BistroScene extends Phaser.Scene {
     this.containerTitle = this.add.text(x, y, '', { ...style, backgroundColor: '#29343a', padding: { x: 5, y: 2 } }).setOrigin(0.5, 0).setDepth(0.7);
     // `syncContainers` puts each where it belongs.
     this.containerRows = Array.from({ length: PREP_PLACES }, () => ({
-      box: setDecor(this.add.image(x, y, atlasKey), 'container').setDepth(0.8),
-      image: setFood(this.add.image(x, y, atlasKey), foodFrame('salad'), FOOD.box).setDepth(0.81),
+      box: addArt(this, x, y, 'container').setDepth(0.8),
+      image: setFood(this.add.image(x, y, BLANK), foodFrame('salad'), FOOD.box).setDepth(0.81),
       label: this.add.text(x, y, '', style).setOrigin(0, 0.5).setDepth(0.81),
     }));
   }
@@ -823,44 +848,46 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const [key, { x, y, frame, depth, size }] of wanted) {
       let prop = this.props.get(key);
-      if (!prop) this.props.set(key, prop = this.add.image(x, y, atlasKey));
+      if (!prop) this.props.set(key, prop = this.add.image(x, y, BLANK));
       if (size) setFood(prop, frame, size);
-      else if (artPlace(frame)?.sheet === 'ware') setWare(prop, frame);
-      else setDecor(prop, frame);
+      else setArt(prop, frame);
       prop.setPosition(x, y).setDepth(depth);
     }
     this.syncContainers();
     for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }
+  private addBar(track: string, fill: string, depth: number): Bar {
+    return { track: addArt(this, 0, 0, track).setDepth(depth), fill: setFill(this.add.image(0, 0, BLANK), fill, 1).setDepth(depth + 1) };
+  }
   private addTag() {
-    const tag = {
-      key: '',
-      image: setFood(this.add.image(0, 0, atlasKey), foodFrame('tea'), FOOD.tag).setOrigin(0, 0.5).setDepth(99996).setVisible(false),
+    const tag: Tag = {
+      key: '', box: { left: 0, top: 0, right: 0, bottom: 0 },
+      panel: addPanel(this, 'tag-plain', 99995),
+      image: setFood(this.add.image(0, 0, BLANK), foodFrame('tea'), FOOD.tag).setOrigin(0, 0.5).setDepth(99996).setVisible(false),
       text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5).setDepth(99996).setVisible(false),
     };
     this.tags.push(tag);
     return tag;
   }
-  /** A tag in a box: its text, then the dish. */
-  private tag(key: string, x: number, y: number, value: string, dishId: string | null, kind: keyof typeof tagStyles = 'plain') {
+  /** A tag in a box: its text, then the dish. It hangs with its middle at `x`, or starts there. */
+  private tag(key: string, x: number, y: number, value: string, dishId: string | null, kind: keyof typeof tagColors = 'plain', from: 'middle' | 'left' = 'middle') {
     const tag = this.tags[this.usedTags++] ?? this.addTag();
     tag.key = key;
-    const { image, text } = tag;
-    const style = tagStyles[kind];
-    if (text.style.color !== style.color) text.setColor(style.color);
+    const { image, text, panel } = tag, color = tagColors[kind];
+    if (text.style.color !== color) text.setColor(color);
     if (text.text !== value) text.setText(value);
     const words = value ? text.width : 0, picture = dishId ? 36 * FOOD.tag : 0;
-    const width = words + picture + (words && picture ? 2 : 0) + 8;
-    const left = x - width / 2;
-    this.markBoxes.fillStyle(style.fill, 0.96).fillRoundedRect(left, y - 10, width, 20, style.radius).lineStyle(style.lineWidth, style.line).strokeRoundedRect(left, y - 10, width, 20, style.radius);
-    text.setPosition(left + 4, y).setVisible(true);
+    const width = words + picture + (words && picture ? 2 : 0) + 10;
+    const left = from === 'left' ? x : x - width / 2;
+    tag.box = { left, top: y - 10, right: left + width, bottom: y + 10 };
+    panel({ left, top: y - 10, width, height: 20 }, `tag-${kind}`);
+    text.setPosition(left + 5, y).setVisible(true);
     image.setVisible(!!dishId);
-    if (dishId) image.setFrame(foodFrame(dishId)).setPosition(left + width - picture - 4, y);
+    if (dishId) image.setFrame(foodFrame(dishId)).setPosition(left + width - picture - 5, y);
   }
   /** The order of work as the room shows it, with hints on or off. */
   private syncMarks() {
     const { stations, pans, pass, served } = this.session.roomMarks();
-    this.markBoxes.clear();
     const previous = this.usedTags;
     this.usedTags = 0;
     const { over, door } = this.session.departures();
@@ -886,12 +913,11 @@ export class BistroScene extends Phaser.Scene {
       const desk = this.station('cash-desk');
       this.tag('payment', desk.x, desk.y - STATION.h - 25, `+${payment / 100} ₴`, null);
     }
-    for (const id of this.session.workTargets()) {
-      const target = this.targets.find(t => t.id === id && t.image.visible);
-      if (!target) continue;
-      const b = this.bounds(target);
-      this.markBoxes.lineStyle(3, 0xffdf71, 0.9).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
-    }
+    // Every place there is work at, and the tables that wait for the dish in hand.
+    const work = [...new Set([...this.session.workTargets(), ...served?.tableIds ?? []])]
+      .flatMap(id => this.targets.filter(target => target.id === id && target.image.visible));
+    while (this.workFrames.length < work.length) this.workFrames.push(addPanel(this, 'frame-work', 99989));
+    this.workFrames.forEach((frame, i) => frame(work[i] ? this.around(work[i], 2) : null));
     const numbered = (number: number | null) => number === null ? '' : String(number);
     for (const text of this.heatTimes.values()) text.setVisible(false);
     for (const { slot, dishId, number, seconds } of pans) {
@@ -909,18 +935,19 @@ export class BistroScene extends Phaser.Scene {
       // Above the pan's tag, when what he holds would change places with it.
       this.tag(`station-${stationId}`, station.x + spot.x, station.y + spot.y - (pan ? 45 : 0), numbered(number), dishId);
     }
+    this.pick.setVisible(!!pass);
     if (pass) {
       const shelf = this.station('pass'), { x, y } = passSpot(shelf, pass.place);
-      this.markBoxes.lineStyle(3, 0xffdf71).strokeRoundedRect(x - 16, y - 13, 32, 26, 4);
-      if (pass.tableIds.length) this.tag('pass', shelf.x + 14, shelf.y - 80, `→ стіл ${pass.tableIds.map(id => id.split('-')[1]).join(', ')}`, null);
+      this.pick.setPosition(x, y);
+      if (pass.tableIds.length) this.tag('pass', shelf.x + PICKUP.x, shelf.y + PICKUP.y, `→ стіл ${pass.tableIds.map(id => id.split('-')[1]).join(', ')}`, null, 'plain', 'left');
     }
     for (const id of served?.tableIds ?? []) {
-      const target = this.targets.find(item => item.id === id)!, b = this.bounds(target);
-      this.markBoxes.lineStyle(4, 0xffdf71).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
-      this.tag(`table-${id}`, target.image.x, target.image.y + 6, '▲', served!.dishId);
+      const { x, y } = this.station(id);
+      this.tag(`table-${id}`, x, y + 6, '▲', served!.dishId);
     }
     for (let i = this.usedTags; i < previous; i++) {
-      const { image, text } = this.tags[i]!;
+      const { image, text, panel } = this.tags[i]!;
+      panel(null);
       image.setVisible(false);
       text.setVisible(false);
     }
@@ -956,19 +983,14 @@ export class BistroScene extends Phaser.Scene {
       board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
     };
   }
-  private drawPatience(x: number, y: number, share: number) {
-    const bar = this.patience, left = x - 15, width = 30 * share;
-    if (share >= LOW_PATIENCE) {
-      bar.fillStyle(0x29343a, 0.95).fillRoundedRect(left - 2, y - 2, 34, 9, 3);
-      bar.fillStyle(share >= 0.5 ? 0x8edb83 : 0xffc35a).fillRect(left, y, width, 5);
-      return;
-    }
-    bar.fillStyle(0x29343a, 0.95).fillRect(left - 2, y - 5, 34, 13);
-    bar.lineStyle(2, 0xff7d70).strokeRect(left - 2, y - 5, 34, 13);
-    bar.fillStyle(0xff7d70);
-    for (let tooth = 0; tooth < width; tooth += 6) bar.fillTriangle(left + tooth, y + 6, left + tooth + 3, y - 3, left + tooth + 6, y + 6);
-    bar.fillStyle(0xff7d70).fillTriangle(left - 9, y - 7, left - 17, y + 8, left - 1, y + 8);
-    bar.fillStyle(0x29343a).fillRect(left - 10, y - 2, 2, 5).fillRect(left - 10, y + 5, 2, 2);
+  /** The bar over a guest, `null` for one who is on the way out. */
+  private showPatience({ track, fill }: Bar, x: number, y: number, share: number | null) {
+    track.setVisible(share !== null);
+    fill.setVisible(share !== null);
+    if (share === null) return;
+    const low = share < LOW_PATIENCE;
+    setArt(track, low ? 'patience-track-low' : 'patience-track').setPosition(x, y + 2);
+    setFill(fill, low ? 'patience-low' : share >= 0.5 ? 'patience-good' : 'patience-fair', share).setPosition(x, y + 2);
   }
   private sortDepth() {
     const objects = [...new Set([...this.targets, ...this.actors]), ...this.guests.values(), ...this.staff.values()];
@@ -980,6 +1002,11 @@ export class BistroScene extends Phaser.Scene {
   private bounds(target: Target) {
     const { image, moving } = target, { w, h } = moving ? FIGURE : STATION;
     return { ...hitBox(image.x, image.y, w, h), height: h + 12 };
+  }
+  /** The box of a target for a frame round it, this much larger on every side. */
+  private around(target: Target, more: number) {
+    const { left, top, right, height } = this.bounds(target);
+    return { left: left - more, top: top - more, width: right - left + 2 * more, height: height + 2 * more };
   }
   private hits(x: number, y: number) {
     return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => b.image.depth - a.image.depth);
@@ -1000,27 +1027,27 @@ export class BistroScene extends Phaser.Scene {
     const rect = this.game.canvas.getBoundingClientRect();
     return { x: rect.left + point.x * rect.width / this.scale.width, y: rect.top + point.y * rect.height / this.scale.height };
   }
+  private screenBox({ left, top, right, bottom }: Box): Box {
+    const from = this.screenPoint(left, top), to = this.screenPoint(right, bottom);
+    return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+  }
   private select(target: Target | undefined) {
     this.selected = target;
     if (__HARNESS__ && window.__bistro) window.__bistro.selected = target?.id ?? null;
     this.drawOutline();
   }
   private drawOutline() {
-    this.outline.clear();
-    if (!this.selected) return;
-    const b = this.bounds(this.selected);
-    this.outline.lineStyle(3, this.refused ? 0xff7d70 : 0xffdf71).strokeRect(b.left + 3, b.top + 3, b.right - b.left - 6, b.height - 6);
+    this.outline(this.selected ? this.around(this.selected, -2) : null, this.refused ? 'frame-refused' : 'frame-select');
   }
   /** A second frame, unlike the one of a tap, around the station the hint is about, with an arrow over it. */
   private drawHintMark() {
-    this.hintMark.clear();
     const id = this.session.hintTarget();
     const target = id && this.targets.find(item => item.id === id);
+    this.hintArrow.setVisible(!!target);
+    this.hintFrame(target ? this.around(target, 6) : null);
     if (!target) return;
-    const b = this.bounds(target), x = (b.left + b.right) / 2;
-    this.hintMark.lineStyle(7, 0x172126, 0.9).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
-    this.hintMark.lineStyle(3, 0x6fe0ff).strokeRoundedRect(b.left, b.top, b.right - b.left, b.height, 8);
-    this.hintMark.fillStyle(0x6fe0ff).fillTriangle(x - 10, b.top - 16, x + 10, b.top - 16, x, b.top - 3);
+    const { left, right, top } = this.bounds(target);
+    this.hintArrow.setPosition((left + right) / 2, top - 7);
   }
   update(_time: number, delta: number) {
     this.syncRoom();
@@ -1035,31 +1062,27 @@ export class BistroScene extends Phaser.Scene {
       const { x, y } = this.station(broken.targetId);
       this.brokenSign.setText(broken.out ? '⚠ Зламано' : '⚠ Барахлить').setPosition(x, y + (broken.targetId in wareSpots ? 15 : -14));
     }
-    this.heat.clear();
-    for (const slot of STOVE_SLOTS) {
+    for (const [slot, sign] of this.heat) {
       const stage = this.session.stoveStage(slot);
+      sign.setVisible(!!stage);
       if (!stage) continue;
       const stove = this.station(slot);
-      const x = stove.x, y = stove.y - STATION.h - 14;
-      this.heat.fillStyle(0x29343a, 0.95).fillCircle(x, y, 14);
       // The seconds left stand in the disc, and almost ready in a green ring.
-      if (stage === 'heating') this.heat.fillStyle(0x83c9f4).fillCircle(x, y, 12);
-      else if (stage === 'soon') this.heat.lineStyle(3, 0x8edb83).strokeCircle(x, y, 12);
-      else if (stage === 'ready') this.heat.fillStyle(0x8edb83).fillTriangle(x, y - 9, x - 9, y + 7, x + 9, y + 7);
-      else if (stage === 'overcooking') this.heat.fillStyle(0xffc35a).fillRect(x - 8, y - 8, 16, 16);
-      else this.heat.lineStyle(4, 0xff7d70).lineBetween(x - 7, y - 7, x + 7, y + 7).lineBetween(x + 7, y - 7, x - 7, y + 7);
+      setArt(sign, `heat-${stage}`).setPosition(stove.x, stove.y - STATION.h - 14);
     }
     const heroes = this.session.heroes();
-    this.progress.clear();
-    for (const hero of [...heroes, ...this.session.workers()]) {
-      // A pan has its own sign, and a worker's way to the pass takes no work.
-      if (hero.task?.stage !== 'working' || !findOperation(hero.task.operationId)) continue;
-      const station = this.targets.find(({ id }) => id === hero.task?.targetId);
-      if (!station) continue;
-      const x = station.image.x - 25, y = station.image.y - STATION.h - 12;
-      this.progress.fillStyle(0x29343a, 0.95).fillRoundedRect(x - 2, y - 2, 54, 10, 3);
-      this.progress.fillStyle(0xffdf71).fillRoundedRect(x, y, 50 * hero.task.progress / workOf(hero.task.operationId, this.session.equipment(), 'portions' in hero.task ? hero.task.portions : 1), 6, 2);
-    }
+    // A pan has its own sign, and a worker's way to the pass takes no work.
+    const busy = [...heroes, ...this.session.workers()].flatMap(({ task }) => task?.stage === 'working' && findOperation(task.operationId) ? [task] : []);
+    while (this.progress.length < busy.length) this.progress.push(this.addBar('progress-track', 'progress-fill', 100001));
+    this.progress.forEach(({ track, fill }, i) => {
+      const task = busy[i];
+      track.setVisible(!!task);
+      fill.setVisible(!!task);
+      if (!task) return;
+      const station = this.station(task.targetId), y = station.y - STATION.h - 9;
+      track.setPosition(station.x, y);
+      setFill(fill, 'progress-fill', task.progress / workOf(task.operationId, this.session.equipment(), 'portions' in task ? task.portions : 1)).setPosition(station.x, y);
+    });
     this.drawHintMark();
     this.syncMarks();
     if (this.session.paused()) return;

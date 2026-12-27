@@ -85,7 +85,7 @@ The number after a ticket is its share of the build turns; 27 of the 100 are lef
   - [x] [worker] Give all six fittings rendered art at their fitted stations, including either burner and the dishwasher; show and remove them with the fitted state without hiding work or counted ware.
   - [x] [worker] Give remaining purchases rendered art and visible homes wherever they appear: the books, auto-stop-list, comfy chairs and electronic queue; keep containers, chalkboard and name sign for the next slice.
   - [x] [worker] Give containers, chalkboard and name sign their own art in art/game.py and BistroScene.ts.
-  - [ ] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts. Cover bubbles, heat, patience, progress, order and departure tags, selection and hints per Style Guide. Move the pickup label clear of the selection outline and the counter and ware signs out from under tickets. Keep all state shapes, text and moving fills, leave station names until T49. Remove grayboxAtlas.ts. Done when room-signals, order-of-work and departures show the states, including all three pass spots and ready versus dirty in grey at 667×320.
+  - [x] [hard] Replace the last placeholders with one signals sheet via art/game.py, art.ts and BistroScene.ts.
   - [ ] [worker] (free) Make art/preview.py produce RL 2 contact sheets for every packed atlas, including rooms and every clip and food stage, in colour and grey at actual game size. Preserve the phone and food views. Read packed JSON and WebPs directly, restore trim offsets and feet, and paginate without shrinking. Done when a run on the committed sheets accounts for every frame once per colour mode, including the mirrored carry poses, and the 667×320 food view shows served and partial dishes on the two floor colours. Keep output in art/out/.
   - [ ] [hard] (free) Give the production title and app icons a shared original bistro motif with a small Blender set in art/title.py using render.py and the cast, without room textures. Pack the title WebP and generate all public icons, including the maskable safe area and Apple size, replacing the old SVG reference in index.html. Show it beside the live name in App.tsx and title CSS, leaving controls reachable. Done when smoke.spec.ts checks the loaded picture and play button at 667×320 and the manifest icons open offline. Keep the full interface redesign for T50.
   - [ ] [hard] Render the 16 portraits from CAST and couple() in art/people.py with 64×64 frames and the same faces as the game. Pack through art/game.py and expose the sheet to the DOM without loading it as a room texture. Use it beside the heroes in Hud.tsx and in the guest book and staff screens. Done when art.test.ts checks the cast against the portrait IDs and the browser shows the right faces and intact controls at both sizes. Leave the look choice to T47.
@@ -128,9 +128,13 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Menu board and name sign are decor frames cut in nine (`addPanel`), placed at `BOARD` right of the hall; `extras()` asks the camera to show them and the containers, and they must exist before the first aim in `create()`.
-- In zone views at 667×320 the signs are partly behind buttons; «Огляд» shows them whole. Five or six different preps also reach under the buttons. T49 can take both into the HUD.
-- Fixed 11 px board text is about 6 CSS px in the small overview.
+- Every mark in the room is a frame of `signals` (art/signals.py). `addPanel` cuts tags and frames to size by `panelCuts`, `setFill` shows part of a bar, and `setArt` replaces setWare and setDecor.
+- `roomSignals()` in the harness lists the shown marks and the screen boxes of tags, counts and station names; `signsClearOfTickets` in the e2e fixtures uses them.
+- The tables for a dish on the pass are named to the right of the pass (`PICKUP`), over the hall. With three or more tables the tag can touch the one of the guest at table 1.
+- The counter's name now lies on the floor to its right, so Lev hides part of it while he works there. T49 replaces station names.
+- Still drawn with graphics: lines to station names, the line through a dish off the menu, and the backing of the container rows. The fault sign is a text label.
+- Browser specs are sensitive to load: with eight at once the game pauses itself and departures, room-signals and scene taps can fail. Four at once passed.
+- In zone views at 667×320 the board, the name sign and five or six preps are partly behind buttons; «Огляд» shows them whole (T49).
 - The purchased knife floats off the left front edge of the cutting board; it still needs a placement fix.
 - Never model plates or cups into furniture: every visible piece of ware is counted.
 - Use alone('webgl') for software WebGL. Schema 80 stays. The shelf is optional behind ?shelf=1.

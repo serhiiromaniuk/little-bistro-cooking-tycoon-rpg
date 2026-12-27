@@ -104,7 +104,7 @@ Keep the warm button treatment in [main.css](../../src/styles/main.css). Use a s
 | Title, paper and reports | Paper #F4EAD8, ink #3E3028, headings #805B42 |
 | Controls | Top #A16C4D to base #79462F, rim #F4DDB6 at 50%, lip #402C21, hover #6F402E |
 | Active and focused | Gold #FFDF71 inset ring and pressed state. Use a 3 px outer focus ring with a contrasting gap. |
-| Tutorial and selection | Cyan #6FE0FF double outline with arrow for a hint. Gold rectangle for a selection. Coral #FF7D70 plus a reason for a refused action. |
+| Tutorial and selection | Cyan #6FE0FF double outline with arrow for a hint. Gold rectangle for a selection. Coral #FF7D70 with a cross in its corner plus a reason for a refused action. |
 | Disabled and destructive | Muted #B9C3C1 on slate with a reason. Deep red #9C2A12 with cream text and an explicit action for discard. |
 
 Use the system sans for Ukrainian labels and tabular numbers. Use Georgia for large titles. Aim for 14–16 CSS px for actions and 13 px minimum for secondary text. Check contrast at 4.5:1 for normal text. Darken the button top behind small lettering if needed. Keep 44×44 CSS px touch areas, safe insets and room for long Ukrainian names.
@@ -117,13 +117,13 @@ Use the following marks on a dark backing. Pair them with Ukrainian text in the 
 |---|---|---|
 | Clean | #F4F6F4 | Clear rim, empty center, small glint and «Чисті» count |
 | Dirty | #8A5A2B | Uneven brown smear, three rising curls on the table and «Брудні» count |
-| Heating | #83C9F4 | Filled circle and cooking status |
-| Almost ready | #8EDB83 | Hollow triangle with skill `F04` |
+| Heating | #83C9F4 | Filled circle with the seconds left and cooking status |
+| Almost ready | #8EDB83 | Ring round the seconds left, with skill `F04` |
 | Ready | #8EDB83 | Solid triangle and ready text on the ticket |
 | Warning | #FFC35A | Square for overcooking. Shortening bar for impatience. |
 | Urgent | #FF7D70 | Cross for burnt food, sawtooth bar and exclamation triangle for low patience, warning sign and reason for a fault |
 
-The scene already draws the heat shapes and changes the patience bar below 25%. Keep these cues visible above new art. Give normal, attention and urgent portrait signals distinct icons and words. Use drawn marks for final graphics.
+The scene already draws the heat shapes and changes the patience bar below 25%. Keep these cues visible above new art. They are the frames of the signals sheet ([signals.py](../../art/signals.py)), whose enamel keeps the colours above exactly; the clean count has round corners and the dirty one cut corners. Give normal, attention and urgent portrait signals distinct icons and words. Use drawn marks for final graphics.
 
 ### GDD wording to change
 
@@ -167,7 +167,8 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |
 | B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Count signs on the front of the counter and the sink |
 | B | `dirty-plate`, `dirty-cup` | 40×44 | Left on a table, with curls. The cup lies on its side, or the curls look like the steam of a fresh tea |
-| B | `bubble-order`, `bubble-smile` | 34×34 | Order pad and greeting |
+| B | `bubble-order`, `bubble-smile`, `heat-<stage>`, `patience-*`, `progress-*`, `count-clean`, `count-dirty`, `frame-pick`, `hint-arrow` | by [signals.py](../../art/signals.py) | Marks of a fixed size. A bar is a track and a filling, which the game shows from the left |
+| B | `tag-*`, `frame-select`, `frame-refused`, `frame-work`, `frame-hint` | by [signals.py](../../art/signals.py) | Cut and stretched to size (`panelCuts` in [art.ts](../../src/scene/art.ts)), so whatever must not stretch lies within the cut of a corner |
 | B | `work-wash-plate`, `work-wash-cup`, `work-clear` | 40×38, 34×24 | Foam round what is being washed, wiping cloth |
 | B | `room` | 960×540 | Start floor and rear walls |
 | C | `room-large` | 960×540 | Extend the hall to 11 rows. Keep the kitchen at 8. |
@@ -175,9 +176,9 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `plant`, `ficus`, `lamp`, `sideboard`, `record-player`, `pro-knife` | by [decor.py](../../art/decor.py) | Floor pieces and board tool. The packer trims the decor sheet |
 | C | `garland`, `painting`, `family-photos` | by [decor.py](../../art/decor.py) | Modelled on the back wall, height included. Under the hall's window stand only low pieces and its two wall lamps stay bare (`decorSpots`). |
 
-Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts), [decor](../../src/content/decor.ts) and the [placeholders](../../src/scene/grayboxAtlas.ts) still to replace. Food and ware render with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
+Check IDs against [layout](../../src/content/layout.ts), [projects](../../src/content/projects.ts), [dishes](../../src/content/dishes.ts), [guests](../../src/content/guests.ts), [staff](../../src/content/staff.ts) and [decor](../../src/content/decor.ts). Food and ware render with the Standard view at exposure −0.2, since the room's AgX view washes its colours out. `python3 art/preview.py -- food` shows the dishes at phone size in colour and grey.
 
-The `chalkboard`, `name-sign` and `container` are decor frames; the first two are front-facing and cut in nine, so nothing that must not stretch lies farther than `SIGN_EDGE` from a corner. Progress, heat and patience use scene graphics or text. Keep the player’s name, prices and portions live. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
+The `chalkboard`, `name-sign` and `container` are decor frames; the first two are front-facing and cut in nine, so nothing that must not stretch lies farther than `SIGN_EDGE` from a corner. Keep the player’s name, prices and portions live. For B add two proposed 64×64 portrait crops displayed at 32 CSS px. For C use the same faces in the 320×224 [comic panels](../../src/content/comics.ts).
 
 ## Production on Linux
 
@@ -192,7 +193,7 @@ python3 art/pack.py
 python3 art/pack.py --check
 ```
 
-- Use `stations` for all equipment and tables, `ware` for plates and cups, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
+- Use `stations` for all equipment and tables, `ware` for plates and cups, `signals` for the marks, `terrace` for both deck states, `room` or `room-large` for one room, or a character ID for that person's sheet. The texture script only downloads missing maps. The packer reads the last render manifest in `art/out/` and writes just those sheets to `src/scene/art/`, where the game picks them up by name ([art.ts](../../src/scene/art.ts)). Commit the WebP and JSON together.
 - Render sprites at 3× and rooms at 2.5×. Keep the base pose under its existing name and use suffixes such as `lev-walk-front-01` for new poses. The Phaser hash uses untrimmed source pixels for `foot`, `chin`, `crown` and the carrying `hand`. Rooms carry their crop offset in `spriteSourceSize`. Keep 2 px between frames and leave the station labels to the game.
 - Inspect at game size. Check both renderers, the hall repaint, a cold start, offline reload and a return from pause when integrating the sheets. Measure the current art and room memory with `--check` and project the release with `python3 art/budget.py` after the production build.
 

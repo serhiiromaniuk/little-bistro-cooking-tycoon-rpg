@@ -35,6 +35,21 @@ describe('rendered art', () => {
     for (const kind of kinds) for (const state of states) expect(stackFrame(state, kind, 0)).toBeNull();
   });
 
+  it('has a mark for every state of a pan, of patience, of work and of a tag', () => {
+    const wanted = ['bubble-order', 'bubble-smile', ...['heating', 'soon', 'ready', 'overcooking', 'burnt'].map(stage => `heat-${stage}`),
+      'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
+      'tag-plain', 'tag-paid', 'tag-lost', 'count-clean', 'count-dirty', 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'];
+    expect(Object.keys(sheets.get('signals')!.frames).sort()).toEqual(wanted.sort());
+  });
+
+  it('has bar fillings with the margin the game counts on, so that a full bar is shown whole', () => {
+    for (const id of ['patience-good', 'patience-fair', 'patience-low', 'progress-fill']) {
+      const { frame: { sourceSize, spriteSourceSize: { x, w } } } = artPlace(id)!;
+      expect(Math.abs(x - 3), id).toBeLessThanOrEqual(1);
+      expect(Math.abs(sourceSize.w - 3 - (x + w)), id).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('stands each picture on the foot the game was laid out for', () => {
     for (const id of stations) {
       const { frame: { foot, sourceSize } } = artPlace(id)!;

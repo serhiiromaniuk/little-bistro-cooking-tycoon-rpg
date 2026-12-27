@@ -1,6 +1,6 @@
 // The stacks on the counter and at the sink follow the counts through a shift (T46), on the small phone and in grey.
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, heroes, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, cameraSettled, expect, heroes, seedSave, signals, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, pan, raw, takeWares } from '../unit/waiting';
 
@@ -55,7 +55,8 @@ test('plates and cups are taken, come back dirty and are washed', async ({ page 
   await tap(page, 'pass');
   await advanceUntil(page, async () => (await heroes(page))[0]!.carrying).toBeNull();
   await advanceUntil(page, async () => (await page.evaluate(() => window.__bistro!.marks!())).some(({ key, dish }) => key === 'station-stove' || (key === 'pan-stove' && dish === 'fried-eggs'))).toBe(true);
-  await page.evaluate(() => window.__bistro!.advanceFrames!(120));
+  // The pan went on at the start, so it may be ready by now: any longer and it burns.
+  await advanceUntil(page, async () => (await signals(page)).includes('heat-ready')).toBe(true);
   await tap(page, 'stove');
   await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
   await tap(page, 'counter');
