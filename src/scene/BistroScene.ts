@@ -734,6 +734,8 @@ export class BistroScene extends Phaser.Scene {
       sprite.label.destroy();
       this.staff.delete(id);
       this.feet.delete(id);
+      this.atWork.delete(id);
+      moved = true;
     }
     for (const { id, task, carrying, foot, step, cell, cue } of workers) {
       const p = project(foot, view);
@@ -752,6 +754,13 @@ export class BistroScene extends Phaser.Scene {
         moved = true;
       }
       this.pose(sprite.image, findWorker(id)!.frame, { step, cell, task, cue, carrying: !!carrying });
+      const doing = cue ?? (task?.stage === 'working' ? task : null);
+      const at = doing && workClip(findWorker(id)!.frame, doing.operationId) ? doing.targetId : undefined;
+      if (at !== this.atWork.get(id)) {
+        if (at) this.atWork.set(id, at);
+        else this.atWork.delete(id);
+        moved = true;
+      }
       const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
       const dishId = task?.dishId ?? carrying?.dishId;
       const says = [findWorker(id)!.name, job, dishId && this.session.dishName(dishId).toLowerCase()].filter(Boolean).join(' · ');
@@ -857,7 +866,7 @@ export class BistroScene extends Phaser.Scene {
       } else if (working.operationId === 'wash') {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
-      } else if (working.operationId === 'clear' && !workClip(id.startsWith('hero-') ? heroRoles[id as keyof typeof heroRoles]?.frame ?? '' : '', 'clear')) {
+      } else if (working.operationId === 'clear' && !workClip(id.startsWith('hero-') ? heroRoles[id as keyof typeof heroRoles]?.frame ?? '' : findWorker(id)?.frame ?? '', 'clear')) {
         // The cloth goes to and fro on the near side of the table, beside what is being cleared.
         wanted.set(key, { x: station.x + 9 + beat * 8, y: station.y + TABLE_TOP.y + 9 - beat * 3, frame: 'work-clear', depth: station.depth + 0.7 });
       }
@@ -1105,7 +1114,7 @@ export class BistroScene extends Phaser.Scene {
     objects.sort((a, b) => compareDepth(key(a.id), key(b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
     for (const [id, station] of this.atWork) {
-      this.actors.find(actor => actor.id === id)!.image.setDepth(this.station(station).depth + AT_WORK);
+      (this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image)?.setDepth(this.station(station).depth + AT_WORK);
     }
   }
   private bounds(target: Target) {

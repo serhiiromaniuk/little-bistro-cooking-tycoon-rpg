@@ -1,0 +1,47 @@
+import { createGameState, type WorkerState } from '../../src/core/state';
+import { strips } from '../../src/content/comics';
+import { explanations, lessons, scenes } from '../../src/content/story';
+import { staff } from '../../src/content/staff';
+import { roomOf } from '../../src/core/room';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { awaitEggs } from '../unit/waiting';
+import { cameraSettled, expect, seedSave, test } from './fixtures';
+
+for (const [width, height] of [[844, 390], [667, 320]] as const) {
+  test(`staff work in the larger hall at ${width}×${height}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const fresh = createGameState(1);
+    fresh.day = 8;
+    const state = awaitEggs(fresh, 2);
+    Object.assign(state, { day: 8, built: ['larger-hall'], tick: 1000, phase: 'service', phaseStartTick: 1000, skills: ['D03', 'D11', 'D12', 'F07', 'F09', 'F10'], wroteOff: true, story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
+    for (const id of Object.keys(roomOf(state).layout.guestCells.seats)) state.tableWares[id] = null;
+    state.tableWares['table-3'] = 'plate';
+    state.wares.plate.clean -= 2;
+    state.wares.plate.dirty += 1;
+    const tasks = [
+      { operationId: 'clear', targetId: 'table-3', cell: { x: 6, y: 8 } },
+      { operationId: 'order', targetId: 'table-1', cell: { x: 7, y: 6 } },
+      { operationId: 'assemble', targetId: 'counter', cell: { x: 1, y: 4 }, dishId: 'toast' },
+      { operationId: 'wash', targetId: 'sink', cell: { x: 1, y: 2 } },
+    ] as const;
+    state.staff = staff.map((person, i): WorkerState => {
+      const { cell, ...task } = tasks[i]!;
+      const path = person.id === 'waiter-1' ? roomOf(state).paths.pathToEntry(cell, task.targetId, 'dining')!.slice(1) : null;
+      return { id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell, walk: path ? { targetId: task.targetId, path, stepTicks: 0 } : null, carrying: null, task: { ...task, stage: path ? 'walking' : 'working', progress: 0 } };
+    });
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    for (const [id, clip] of [['helper-1', 'helper-clear'], ['cook-1', 'cook-stir'], ['assistant-1', 'assistant-wash']] as const) {
+      expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toContain(clip);
+    }
+    expect(await page.evaluate(() => window.__bistro!.spriteClip!('waiter-1'))).toMatch(/^waiter-walk-(front|back)-01$/);
+    await page.screenshot({ path: info.outputPath('staff-at-work.png') });
+  });
+}

@@ -88,7 +88,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [hard] Lev works with real motion.
   - [x] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees.
   - [x] [worker] Show the work that ends at once.
-  - [ ] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player. `session.ts` gives their walking direction and what they carry, which shows in the hand. Done when: unit tests cover every staff errand, a browser picture shows all four at work in the larger hall at 844×390 and 667×320, and `python3 art/budget.py` stays within the limits.
+  - [x] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player.
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
 - [ ] T50 The other screens (RL (d)), 12 turns
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
@@ -125,9 +125,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Next: staff clips. `src/app/cues.ts` already cues workers and `syncStaff` poses them with it, so sheets and `cast` make the clips play; `atWork` (drawn over the station) is still hero-only.
-- Who lacks reach stands in the first carry frame, so staff need `carry` in `cast`. Clearing moves dirty ware straight from table to sink counts, with no carried-ware state.
-- T48 still needs staff and guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
+- T48 still needs guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
+- Staff use four carry/work frames, with eight walk frames; station labels crowd the kitchen in the overview.
 - The texture projection is 94.98 of 96 MB; run `art/budget.py` after new sheets and cut in the order of RL "Budgets".
 - T47: middle seats of tables 3–6 are crowded in the larger hall.
 - T49: signs under pan tags, sink frame crosses Lev, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.

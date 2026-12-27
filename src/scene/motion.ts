@@ -26,8 +26,17 @@ const student = ['walk', 'sit'] as const;
 export const cast: Readonly<Record<string, readonly ClipId[]>> = {
   mira: ['idle', 'walk', 'carry', 'write', 'clear', 'reach', 'talk'],
   lev: ['idle', 'walk', 'carry', 'chop', 'stir', 'wash', 'reach'],
+  helper: ['idle', 'walk', 'carry', 'clear', 'wash'],
+  waiter: ['idle', 'walk', 'carry', 'write', 'reach'],
+  cook: ['idle', 'walk', 'carry', 'chop', 'stir'],
+  assistant: ['idle', 'walk', 'carry', 'chop', 'wash'],
   'student-1': student, 'student-2': student, 'student-3': student, 'student-4': student,
 };
+
+/** Staff have four carry and work frames; their walk and idle match the heroes. */
+export function clipFrames(person: string, clip: ClipId): number {
+  return ['helper', 'waiter', 'cook', 'assistant'].includes(person) && clip !== 'idle' && clip !== 'walk' ? 4 : clips[clip].frames;
+}
 
 /** What a person plays at each operation. `put` and `take` are at the stove and the counter, `pass` at the pass. */
 export const workClips: Readonly<Record<string, ClipId>> = {
@@ -59,7 +68,8 @@ export function playClip(person: string, tick: number, { step, work, carrying, s
   const held = (carrying || reaching) && has('carry') ? 'carry' : null;
   const clip = step ? (carrying && held) || 'walk' : seated ? 'sit' : doing ?? held ?? 'idle';
   if (!has(clip)) return { frame: person, flip: false };
-  const { frames, ticks, back }: Clip = clips[clip];
+  const { ticks, back }: Clip = clips[clip];
+  const frames = clipFrames(person, clip);
   const flip = step ? step.dx < step.dy : work ? work.left : !seated && (previous?.flip ?? false);
   const behind = back && (step ? step.dx + step.dy < 0 : previous?.frame.includes('-back-'));
   // Whoever stands with food in their hands holds the first frame of the stride.

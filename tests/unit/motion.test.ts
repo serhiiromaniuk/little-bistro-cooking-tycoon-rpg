@@ -5,7 +5,7 @@ import { operations } from '../../src/content/operations';
 import { worksAt } from '../../src/core/state';
 import { artPlace, sheets } from '../../src/scene/art';
 import { project, view } from '../../src/scene/iso';
-import { cast, clips, facesLeft, playClip, workClip, type ClipId } from '../../src/scene/motion';
+import { cast, clipFrames, clips, facesLeft, playClip, workClip, type ClipId } from '../../src/scene/motion';
 
 const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
 
@@ -14,7 +14,8 @@ describe('clips', () => {
     for (const [person, played] of Object.entries(cast)) {
       const frames = new Set([person]);
       for (const clip of played) {
-        const { frames: count, back } = { back: false, ...clips[clip] };
+        const { back } = { back: false, ...clips[clip] };
+        const count = clipFrames(person, clip);
         for (const direction of back ? ['front', 'back'] : ['front']) for (let i = 1; i <= count; i++) {
           if (clip !== 'idle' || direction !== 'front' || i > 1) frames.add(`${person}-${clip}-${direction}-0${i}`);
         }
@@ -93,10 +94,35 @@ describe('clips', () => {
     }
   });
 
+  it('plays every staff errand, with a held pose for handoffs without reach', () => {
+    const jobs = {
+      helper: { clear: 'clear', wash: 'wash' },
+      waiter: { order: 'write', pickup: 'reach', deliver: 'reach', return: 'reach' },
+      cook: { chop: 'chop', mix: 'stir', assemble: 'stir', heat: 'stir', pass: 'carry' },
+      assistant: { chop: 'chop', wash: 'wash' },
+    } as const;
+    for (const [person, errands] of Object.entries(jobs)) {
+      for (const [operationId, clip] of Object.entries(errands)) {
+        for (const left of [false, true]) for (let i = 0; i < 4; i++) {
+          const tick = clip === 'stir' ? i * 2 : i;
+          const pose = playClip(person, tick, { work: { operationId, left } });
+          expect(pose).toEqual({ frame: `${person}-${clip}-front-0${clip === 'carry' ? 1 : i + 1}`, flip: left });
+        }
+      }
+      for (const [dx, dy, direction, flip] of [[1, 0, 'front', false], [0, 1, 'front', true], [0, -1, 'back', false], [-1, 0, 'back', true]] as const) {
+        for (let i = 0; i < 4; i++) {
+          const pose = playClip(person, 0, { step: { dx, dy, distance: i / 8 }, carrying: true });
+          expect(pose).toEqual({ frame: `${person}-carry-${direction}-0${i + 1}`, flip });
+          expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
+        }
+      }
+    }
+  });
+
   it('leaves whoever has no clips in the one picture they have', () => {
     const step = { dx: 0, dy: 1, distance: 0.5 };
     for (const state of [{}, { step }, { seated: true }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
-      expect(playClip('helper', 7, state)).toEqual({ frame: 'helper', flip: false });
+      expect(playClip('grandma-1', 7, state)).toEqual({ frame: 'grandma-1', flip: false });
     }
   });
 });

@@ -20,6 +20,10 @@ HANDED = ('carry', 'chop', 'stir', 'wash', 'reach')
 CLIPS = {
     'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 6, 'talk': 6},
     'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 6},
+    'helper': {'idle': 2, 'walk': 8, 'carry': 4, 'clear': 4, 'wash': 4},
+    'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 4},
+    'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4},
+    'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
     **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
 }
 
@@ -107,7 +111,7 @@ def figure(name, frame=None):
         return couple(name)
 
     pose = None
-    if name in ('lev', 'mira') and frame in (None, name):
+    if name in CLIPS and 'idle' in CLIPS[name] and frame in (None, name):
         pose = pose_at('idle', 'front', 0)
     elif frame and frame != name:
         _, clip, direction, index = frame.rsplit('-', 3)
