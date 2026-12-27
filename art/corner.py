@@ -97,7 +97,7 @@ def paint(obj, made):
     return obj
 
 
-RED = lambda: photo('red', 'dark_wood', '#FFD9C8', 1.9, 0.75, 0.55)
+RED = lambda: photo('red', 'dark_wood', '#F2D6CC', 1.7, 0.75, 0.55)
 GREEN = lambda: photo('green', 'kitchen_wood', '#97AE66', 2.6, 0.9, 0.8, 0.6, True)
 GREEN_DARK = lambda: photo('green-dark', 'kitchen_wood', '#7C9152', 1.7, 0.9, 0.85, 0.6, True)
 BEAM = lambda: photo('beam', 'wood_table_001', '#FFE0C0', 2.2, 0.7, 0.7)
@@ -451,6 +451,20 @@ def cozy():
     paint(ball((0.5, 4.55, 0.24), 0.24, '#C6AA78', scale=(1, 1, 1.15)), surface('sack', '#A88B5E', '#D2B787', 30, 1.0, bump=0.8))
 
 
+def matte():
+    """The reference has no gloss: every surface gets a flat roughness, metals a little less."""
+    for made in bpy.data.materials:
+        shader = made.node_tree.nodes.get('Principled BSDF')
+        if not shader:
+            continue
+        rough = shader.inputs['Roughness']
+        for wire in list(rough.links):
+            made.node_tree.links.remove(wire)
+        metal = shader.inputs['Metallic'].default_value > 0.3
+        rough.default_value = 0.55 if metal else 0.88
+        shader.inputs['Specular IOR Level'].default_value = 0.5 if metal else 0.15
+
+
 def shoot(percent):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
@@ -462,7 +476,7 @@ def shoot(percent):
     eye.location = Vector((3, 3, 1.45)) + back * 20
     scene.camera = eye
     sun = bpy.data.lights.new('sun', 'SUN')
-    sun.energy, sun.color, sun.angle = 3.6, (1, 0.8, 0.55), math.radians(8)
+    sun.energy, sun.color, sun.angle = 3.0, (1, 0.85, 0.66), math.radians(24)
     lamp = bpy.data.objects.new('sun', sun)
     scene.collection.objects.link(lamp)
     lamp.rotation_euler = (math.radians(42), math.radians(12), math.radians(12))
@@ -471,9 +485,9 @@ def shoot(percent):
     world.use_nodes = True
     fill = world.node_tree.nodes['Background']
     fill.inputs['Color'].default_value = (0.72, 0.68, 0.7, 1)
-    fill.inputs['Strength'].default_value = 0.42
+    fill.inputs['Strength'].default_value = 0.5
     scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.look = 'AgX - Medium High Contrast'
+    scene.view_settings.look = 'None'
     scene.view_settings.exposure = 0.55
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 48
@@ -507,4 +521,5 @@ serving_table()
 sconce(0.0, 1.85, 2.05)
 sconce(0.0, 4.6, 2.05)
 cozy()
+matte()
 shoot(int(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else 100)
