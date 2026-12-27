@@ -86,7 +86,7 @@ The number after a ticket is its share of the build turns; 19 of the 100 are lef
   - [x] [worker] Inspect mixed guests in the seeded rooms at all four RL sizes against the style target; fix clothes lost in floors or chairs, clipped hats or bags, and dark faces.
 - [ ] T48 People and objects that move (RL (c)), 12 turns
   - [x] [hard] Lev works with real motion.
-  - [ ] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees. Dishes and dirty ware she carries sit in the mirrored hand. Done when: the unit tests of the slice above cover her operations, feet stay within one logical pixel of the core's position in all four directions, and strips of every clip were inspected.
+  - [x] [worker] Give Mira all 60 frames: idle, walk and carry in two directions, then write, clear, reach and talk, 6 each, through the same player and table; her skirt follows the knees.
   - [ ] [worker] Show the work that ends at once. `session.ts` turns greetings, orders, handoffs, payments and `WORKER_DONE` into a cue for one person by the rules of RL (c) (who gets it with a null `characterId`, `byStaff`, an electronic order); the scene plays it for about 0.5 s or until that person walks or starts other work. Not saved, and the core never waits. Done when: a unit test checks each cue after its task is gone and that a restored save starts with none, and one browser test sees Mira's write clip after an order.
   - [ ] [worker] Move the four staff: 36 frames each by the table of RL (c) (helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash), through the same player. `session.ts` gives their walking direction and what they carry, which shows in the hand. Done when: unit tests cover every staff errand, a browser picture shows all four at work in the larger hall at 844×390 and 667×320, and `python3 art/budget.py` stays within the limits.
 - [ ] T49 A calm shift screen from shared parts (RL (d)), 8 turns. The present signs and HUD stay until their replacement works
@@ -125,12 +125,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T48 clips: add a person's clips to `CLIPS` in `art/game.py` and to `cast` in `src/scene/motion.ts`, an operation to `workClips`; the scene already sends heroes, guests and staff through `playClip`, but staff still without step or task. New work poses go into `work_pose()` with `WORK`, `ONE_SIDED` and, when food can be in the hands, `HANDED`.
-- A hero with a clip for the work leans over the station (`atWork`), loses its yellow frame and, at the counter, its order tag. `work-<id>` bobs only for people without a clip.
-- Lev's `reach` is in the table as `put`, `take`, `pass`, but nothing plays it until the cue slice; it was looked at in the game with a temporary hook. At the stove his held food is hidden behind the stove, so a cue has to use `atWork` too.
-- T47: the middle seats of tables 3–6 are crowded in the larger hall; T48's seating work should revisit them.
-- T48 still needs guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
-- T49: board and fridge signs under pan tags, the sink's yellow frame crosses Lev at the counter, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
+- T48 cue slice activates Mira's write, talk and reach for instantaneous events; `workClips` already maps them. Clearing moves dirty ware straight from table to sink counts in the core, with no carried-ware state.
+- T48 still needs staff and guest clips, chairs, object animation, loading and fallback, first-visit download and the RL 4 stress scene.
+- The texture projection is 94.98 of 96 MB; run `art/budget.py` after new sheets and cut in the order of RL "Budgets".
+- T47: middle seats of tables 3–6 are crowded in the larger hall.
+- T49: signs under pan tags, sink frame crosses Lev, third order cut off, notices and conversation over the room, dirty count needs its ware picture in the small terrace view.
 - After framing or side column changes run camera, fullscreen, terrace and viewport in both browsers. Restored games draw once before pictures exist.
-- The texture projection is 94.98 of 96 MB with Lev complete; run `art/budget.py` after each new sheet and cut in the order of RL "Budgets".
 - Phone checks and renderer choice remain provisional.

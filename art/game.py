@@ -14,10 +14,11 @@ STUDENTS = tuple(f'student-{n}' for n in range(1, 5))
 LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
 PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
 # Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
-ONE_SIDED = ('sit', 'chop', 'stir', 'wash', 'reach')
+ONE_SIDED = ('sit', 'chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
 # Food can lie in the hands of these, so each frame stores the point.
 HANDED = ('carry', 'chop', 'stir', 'wash', 'reach')
 CLIPS = {
+    'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 6, 'talk': 6},
     'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 6},
     **{name: {'walk': 8, 'sit': 2} for name in STUDENTS},
 }
@@ -106,7 +107,7 @@ def figure(name, frame=None):
         return couple(name)
 
     pose = None
-    if name == 'lev' and frame in (None, name):
+    if name in ('lev', 'mira') and frame in (None, name):
         pose = pose_at('idle', 'front', 0)
     elif frame and frame != name:
         _, clip, direction, index = frame.rsplit('-', 3)

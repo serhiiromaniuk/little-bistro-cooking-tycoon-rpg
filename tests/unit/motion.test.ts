@@ -30,7 +30,7 @@ describe('clips', () => {
     ] as const) {
       for (let i = 0; i < 16; i++) {
         const step = { dx, dy, distance: i / 16 };
-        for (const [person, clip] of [['lev', 'walk'], ['lev', 'carry'], ['student-1', 'walk'], ['student-4', 'walk']] as const) {
+        for (const [person, clip] of [['lev', 'walk'], ['lev', 'carry'], ['mira', 'walk'], ['mira', 'carry'], ['student-1', 'walk'], ['student-4', 'walk']] as const) {
           const pose = playClip(person, 999, { step, carrying: clip === 'carry' });
           expect(pose).toEqual({ frame: `${person}-${clip}-${direction}-0${1 + i % 8}`, flip });
           if (clip === 'carry') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
@@ -52,6 +52,20 @@ describe('clips', () => {
       expect(playClip('lev', 3 * ticks, { work: { operationId, left: true }, reduced: true })).toEqual({ frame: `lev-${clip}-front-01`, flip: true });
     }
     expect(workClip('mira', 'chop')).toBeNull();
+  });
+
+  it('gives Mira her operations and handoffs in both facings', () => {
+    const hers = operations.filter(({ stationIds }) => stationIds.some(id => worksAt('hero-2', id))).map(({ id }) => id);
+    expect(hers.sort()).toEqual(['board', 'clear', 'warn']);
+    for (const [operationId, clip] of Object.entries({ board: 'write', order: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', pass: 'reach', payment: 'reach' })) {
+      expect(workClip('mira', operationId)).toBe(clip);
+      for (const left of [false, true]) for (let tick = 0; tick < 6; tick++) {
+        const pose = playClip('mira', tick, { work: { operationId, left } });
+        expect(pose).toEqual({ frame: `mira-${clip}-front-0${tick + 1}`, flip: left });
+        if (clip === 'reach') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
+      }
+    }
+    expect(heroRoles['hero-2'].frame).toBe('mira');
   });
 
   it('turns Lev to the station he stands at', () => {

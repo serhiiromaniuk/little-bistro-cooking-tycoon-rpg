@@ -196,3 +196,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T46 guest tags and compact conversation: check readability and the dirty count on both phones; browser checks only, renderer provisional.
 - T47: check the 24 guest looks (backpacks, tall hats, headphones, pairs) and seated students on both phones. Desktop previews only, renderer provisional.
 - T47 mixed rooms: inspect guest hems, accessories and faces on both phones; four desktop browser sizes only, renderer provisional.
+- T48 Mira: check her walking, carrying and work poses on both phones; desktop strips and an 844×390 browser view only.

@@ -179,7 +179,7 @@ def hat(z, kind, color, band):
         cylinder((0, 0, z + 0.185), 0.147, 0.058, band)
 
 
-WORK = ('chop', 'stir', 'wash', 'reach')
+WORK = ('chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
 
 
 def work_pose(clip, phase):
@@ -216,6 +216,18 @@ def work_pose(clip, phase):
         hips = (0.014 * math.sin(angle), 0.02)
         arms = {-1: (1.42 + 0.26 * rub, 0.4, -0.15, 0.6 + 0.25 * math.sin(angle)), 1: (1.2 - 0.2 * rub, 0.5, 0, 0.4)}
         tool = 'sponge', 0
+    elif clip == 'write':
+        lean = 0.15 + 0.02 * math.cos(angle)
+        arms = {-1: (0.9 + 0.15 * math.sin(angle), 0.85, 0, 0.35), 1: (0.7, 0.9, 0, 0.4)}
+        tool = 'pencil', 0
+    elif clip == 'clear':
+        lean = 0.28 + 0.04 * math.cos(angle)
+        arms = {-1: (1.15 + 0.3 * math.sin(angle), 0.55, 0, 0.45), 1: (0.8, 0.8, 0, 0.4)}
+        tool = 'cloth', 0
+    elif clip == 'talk':
+        lean = 0.04 + 0.03 * math.sin(angle)
+        nod = 0.08 * math.cos(angle)
+        arms = {-1: (0.55 + 0.25 * math.sin(angle), 1.0, 0.2, 0.1), 1: (0.2, 0.55, 0, 0)}
     else:
         # Out with both hands and back again.
         out = math.sin(math.pi * (phase * 6 + 1) / 7)
@@ -291,6 +303,10 @@ def held_tool(kind, pitch, at):
         top, low = at + Vector((0, 0.05 + 0.05 * pitch, 0.13)), at + Vector((0, -0.08 - 0.14 * pitch, -0.12))
         tube([top, low], [0.017, 0.017], '#8A5A30', 0.5)
         ball(low, 0.045, '#A56C3B', scale=(1, 0.75, 1.2))
+    elif kind == 'pencil':
+        tube([at + Vector((0, 0.04, 0.07)), at + Vector((0, -0.07, -0.09))], [0.012, 0.006], '#754727')
+    elif kind == 'cloth':
+        box(at + Vector((0, -0.04, -0.035)), (0.16, 0.15, 0.035), '#D6E5D5', bevel=0.01)
     else:
         box(at + Vector((0, -0.04, -0.06)), (0.13, 0.15, 0.06), '#F0BC4F', bevel=0.02, roughness=0.9)
         box(at + Vector((0, -0.04, -0.095)), (0.13, 0.15, 0.02), '#5E8F5A', bevel=0.006, roughness=0.9)
@@ -335,8 +351,14 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     if skirt:
         # Short figures keep the hem above the floor when their torso is lowered.
         hem = 0.1 + max(0, -height)
-        lathe([(hem, 0.235 * w, 0.2 * w), (0.3, 0.19 * w, 0.155 * w), (0.5, 0.154 * w, 0.12 * w)], skirt, folds=0.05,
-              thickness=0.008)
+        skirt_obj = lathe([(hem, 0.235 * w, 0.2 * w), (0.3, 0.19 * w, 0.155 * w), (0.5, 0.154 * w, 0.12 * w)], skirt, folds=0.05,
+                          thickness=0.008)
+        if pose:
+            for vertex in skirt_obj.data.vertices:
+                if vertex.co.z < 0.31:
+                    side = 1 if vertex.co.x >= 0 else -1
+                    knee = pose['legs'][side][1]
+                    vertex.co.y -= knee * max(0, (0.5 - vertex.co.z) / 0.4) * 0.65
     ring((0, 0, 0.455), 0.152 * w, 0.014, '#4E2F1C', roughness=0.6, metallic=0)
     bpy.context.object.scale = (1, 0.78, 1)
     for side in (-1, 1):

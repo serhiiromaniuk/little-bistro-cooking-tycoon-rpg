@@ -852,7 +852,7 @@ export class BistroScene extends Phaser.Scene {
       } else if (working.operationId === 'wash') {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
-      } else if (working.operationId === 'clear') {
+      } else if (working.operationId === 'clear' && !workClip(id.startsWith('hero-') ? heroRoles[id as keyof typeof heroRoles]?.frame ?? '' : '', 'clear')) {
         // The cloth goes to and fro on the near side of the table, beside what is being cleared.
         wanted.set(key, { x: station.x + 9 + beat * 8, y: station.y + TABLE_TOP.y + 9 - beat * 3, frame: 'work-clear', depth: station.depth + 0.7 });
       }

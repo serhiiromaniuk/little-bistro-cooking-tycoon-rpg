@@ -15,18 +15,23 @@ export const clips = {
   stir: { frames: 6, ticks: 2 },
   wash: { frames: 6, ticks: 1 },
   reach: { frames: 6, ticks: 1 },
+  write: { frames: 6, ticks: 1 },
+  clear: { frames: 6, ticks: 1 },
+  talk: { frames: 6, ticks: 1 },
 } as const satisfies Record<string, Clip>;
 export type ClipId = keyof typeof clips;
 
 /** The clips in each person's sheet, as in art/game.py. Whoever is not here has one standing picture. */
 const student = ['walk', 'sit'] as const;
 export const cast: Readonly<Record<string, readonly ClipId[]>> = {
+  mira: ['idle', 'walk', 'carry', 'write', 'clear', 'reach', 'talk'],
   lev: ['idle', 'walk', 'carry', 'chop', 'stir', 'wash', 'reach'],
   'student-1': student, 'student-2': student, 'student-3': student, 'student-4': student,
 };
 
 /** What a person plays at each operation. `put` and `take` are at the stove and the counter, `pass` at the pass. */
 export const workClips: Readonly<Record<string, ClipId>> = {
+  order: 'write', board: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', payment: 'reach',
   chop: 'chop', wash: 'wash', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach',
 };
 
