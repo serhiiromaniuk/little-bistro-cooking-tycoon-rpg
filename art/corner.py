@@ -101,7 +101,7 @@ RED = lambda: photo('red', 'dark_wood', '#F2D6CC', 1.7, 0.75, 0.55)
 GREEN = lambda: photo('green', 'kitchen_wood', '#97AE66', 2.6, 0.9, 0.8, 0.6, True)
 GREEN_DARK = lambda: photo('green-dark', 'kitchen_wood', '#7C9152', 1.7, 0.9, 0.85, 0.6, True)
 BEAM = lambda: photo('beam', 'wood_table_001', '#FFE0C0', 2.2, 0.7, 0.7)
-PLASTER = lambda: photo('plaster', 'painted_plaster_wall', '#FFE0A0', 1.6, 0.35, 1.0, 0.3)
+PLASTER = lambda: photo('plaster', 'painted_plaster_wall', '#FFEA9E', 1.6, 0.35, 1.0, 0.3)
 STEEL = lambda: surface('steel', '#6E7880', '#AEB8BD', 2, 0.25, (1, 1, 9), metallic=0.85)
 IRON = lambda: surface('iron', '#23282B', '#454E52', 9, 0.4, bump=0.2, metallic=0.6)
 STONES = [lambda c=c, i=i: surface(f'stone{i}', c[0], c[1], 14, 0.75, bump=1.0) for i, c in enumerate(
@@ -118,7 +118,7 @@ def roughen(obj):
     grain = bpy.data.textures.get('rock') or bpy.data.textures.new('rock', 'CLOUDS')
     grain.noise_scale = 0.11
     dent = obj.modifiers.new('dent', 'DISPLACE')
-    dent.texture, dent.strength, dent.texture_coords = grain, 0.035, 'GLOBAL'
+    dent.texture, dent.strength, dent.texture_coords = grain, 0.022, 'GLOBAL'
 
 
 def stones(low, high, size=0.2):
@@ -236,14 +236,14 @@ def sconce(x, y, z):
     shader.inputs['Emission Strength'].default_value = 5
     ball((x + 0.19, y, z + 0.14), 0.11, '#FFE59A', roughness=0.2)
     light = bpy.data.lights.new('glow', 'POINT')
-    light.energy, light.color, light.shadow_soft_size = 30, (1, 0.55, 0.2), 0.1
+    light.energy, light.color, light.shadow_soft_size = 18, (1, 0.55, 0.2), 0.1
     lamp = bpy.data.objects.new('glow', light)
     bpy.context.collection.objects.link(lamp)
     lamp.location = (x + 0.38, y, z + 0.14)
 
 
 def room():
-    slab((3, 3, -0.13), (6.04, 6.04, 0.26), photo('floor', 'marble_01', '#F4F6E8', 1.55, 0.3, 0.22, 0.2), 0.015)
+    slab((3, 3, -0.13), (6.04, 6.04, 0.26), photo('floor', 'marble_01', '#E6F2EC', 1.9, 0.3, 0.22, 0.2), 0.015)
     # Left wall: plaster with a timber rail. Right wall: plaster, then brick.
     slab((-0.13, 3.0, 1.4), (0.26, 6.0, 3.1), PLASTER(), 0.015)
     slab((2.0, 6.13, 1.4), (4.0, 0.26, 3.1), PLASTER(), 0.015)
@@ -465,6 +465,27 @@ def matte():
         shader.inputs['Specular IOR Level'].default_value = 0.5 if metal else 0.15
 
 
+def pastel():
+    """Less saturation, and every colour pulled a little to a warm light grey, so darks and lights sit closer."""
+    for made in bpy.data.materials:
+        shader = made.node_tree.nodes.get('Principled BSDF')
+        if not shader:
+            continue
+        nodes, link = made.node_tree.nodes, made.node_tree.links.new
+        base = shader.inputs['Base Color']
+        soft, haze = nodes.new('ShaderNodeHueSaturation'), nodes.new('ShaderNodeMix')
+        soft.inputs['Saturation'].default_value = 0.93
+        if base.links:
+            link(base.links[0].from_socket, soft.inputs['Color'])
+        else:
+            soft.inputs['Color'].default_value = tuple(base.default_value)
+        haze.data_type = 'RGBA'
+        haze.inputs['Factor'].default_value = 0.05
+        link(soft.outputs['Color'], haze.inputs[6])
+        haze.inputs[7].default_value = linear('#D8CDB8')
+        link(haze.outputs[2], base)
+
+
 def shoot(percent):
     scene = bpy.context.scene
     camera = bpy.data.cameras.new('iso')
@@ -476,7 +497,7 @@ def shoot(percent):
     eye.location = Vector((3, 3, 1.45)) + back * 20
     scene.camera = eye
     sun = bpy.data.lights.new('sun', 'SUN')
-    sun.energy, sun.color, sun.angle = 3.0, (1, 0.85, 0.66), math.radians(24)
+    sun.energy, sun.color, sun.angle = 2.2, (1, 0.9, 0.74), math.radians(40)
     lamp = bpy.data.objects.new('sun', sun)
     scene.collection.objects.link(lamp)
     lamp.rotation_euler = (math.radians(42), math.radians(12), math.radians(12))
@@ -485,7 +506,7 @@ def shoot(percent):
     world.use_nodes = True
     fill = world.node_tree.nodes['Background']
     fill.inputs['Color'].default_value = (0.72, 0.68, 0.7, 1)
-    fill.inputs['Strength'].default_value = 0.5
+    fill.inputs['Strength'].default_value = 0.7
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'None'
     scene.view_settings.exposure = 0.55
@@ -522,4 +543,5 @@ sconce(0.0, 1.85, 2.05)
 sconce(0.0, 4.6, 2.05)
 cozy()
 matte()
+pastel()
 shoot(int(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else 100)
