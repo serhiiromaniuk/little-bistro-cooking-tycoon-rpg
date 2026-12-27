@@ -81,6 +81,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T47 Guests who differ (RL (b)), 4 turns
 - [ ] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
   - [x] [hard] Write the rules.
+  - [x] [worker] Validate every current station approach in all room combinations.
   - [ ] [worker] New kitchen places. `layout.ts` gets the dry shelf, drainer, tea corner, shelf and the rack at (5,4), second approaches at the pass and table 2, and Mira's start and entrance cells; `dish-return` goes. The counter shrinks to 1×1. The rack has separate kitchen and hall approaches with their own owners, like the pass; `HATCH_CELL`, routing, `validateLayout`, camera, session and snapshot change together, while returning a dish still works the old way until T55. Olia starts at (3,5). Draw missing models from existing ones or plain blocks until T60. Every station texts, content validation and both projects follow. Raise `SCHEMA_VERSION`. Done when: `validate:content` proves every approach reachable in all four room combinations and a screenshot at 844×390 and 667×320 shows the unbroken left wall.
   - [ ] [hard] Prove touch and framing before any render. In a harness scene with this layout, polygons from the present alphas and no signs, let `camera.ts` frame silhouettes instead of 96×76 boxes. Measure the largest square each place really wins, with HUD, guests and heroes, in all four room combinations. Done when: a browser test checks 36 px at 844×390 and 30 at 667×320 in zone views, also with Lev standing at each place, and lists the places under 28 px in the overview (T59 lets a tap there open the zone). If a zone view fails, move that place now and record it in Playtest2.
   - [ ] [hard] One person per standing cell. A saved reservation made when somebody sets out, for heroes, staff and guests; next listed cell or retry; routes round standing people, rechecked when a reservation changes; whoever is idle steps aside for the longest waiting. Walking people never block. Done when: a unit test with two heroes, four staff and a full hall runs 20 seeded shifts without two standing people in one cell, and two workers who need each other's places both get them.
@@ -146,10 +147,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T54 rules are written: TR §3-§5 and §8, RL, Playtest1 and the Style Guide follow `docs/Playtest2.md`. The code still works the old way; `Built_Contracts.md` changes with each slice. Next: "New kitchen places".
-- Playtest2 §3 has the starting numbers and a paper run. Hand work must not exceed 6 s, or an 8 s ready window is missed. 20 guests on two tables without staff lose about 1.5 more than now; T58 loosens hand work to 5 s first. The model was a throwaway script, not the game.
+- T54 approach validation now checks each anchor from its zone's hero start in all four room combinations. Update its shared-entry ownership when the rack is added.
+- Next: New kitchen places; the layout, guest dish return and saved state are still unchanged.
+- Playtest2 §3 records the starting numbers and paper run; T58 measures the new chains in game.
 - Planners slice T55 onward from Playtest2 §7; no `(free)` slice from another ticket.
-- T48 rest: couple, gourmet, critic, Taras clips, after T62.
-- `art/budget.py` projects 95.31/96 MB of textures; T60 starts with the budget.
+- T48 remaining guest clips follow T62. `art/budget.py` projects 95.31/96 MB; T60 starts with the budget.
 - Render only changed sheets before packing; `art/out/` may contain stale renders.
 - Phone checks and the renderer choice remain provisional.

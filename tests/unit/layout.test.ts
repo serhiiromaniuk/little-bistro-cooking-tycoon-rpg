@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentTexts, validateBudgets, validateDishes, validateNames, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
+import { contentTexts, validateApproaches, validateBudgets, validateDishes, validateNames, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
 import { guestTypes } from '../../src/content/guests';
 import { heroRoles } from '../../src/content/heroes';
 import { dishes, type Dish } from '../../src/content/dishes';
@@ -33,6 +33,21 @@ describe('start layout', () => {
 });
 
 describe('layout validator', () => {
+  it('reaches every approach in each room combination', () => {
+    for (const finished of [[], [projects[0]!], [projects[1]!], [...projects]]) {
+      expect(validateApproaches(layoutWith(finished))).toEqual([]);
+    }
+  });
+
+  it('rejects an isolated second approach even when the first remains reachable', () => {
+    const layout: Layout = { ...startLayout, entries: [
+      ...startLayout.entries.map(entry => entry.id === 'counter' ? { ...entry, anchors: [...entry.anchors, { x: 4, y: 4 }] } : entry),
+      { id: 'wall', name: 'Стіна', zone: 'kitchen', position: { x: 3, y: 1 }, footprint: { w: 1, h: 7 }, anchors: [{ x: 2, y: 2 }] },
+    ] };
+    expect(validateApproaches(layout)).toContain('counter: approach 4,4 unreachable in kitchen');
+    expect(validateApproaches(layout)).not.toContain('counter: approach 1,4 unreachable in kitchen');
+  });
+
   it.each<[string, Partial<LayoutEntry>, string]>([
     ['a repeated ID', { id: 'fridge' }, 'fridge: duplicate ID'],
     ['a position off the grid', { position: { x: -1, y: 0 } }, 'out of bounds'],

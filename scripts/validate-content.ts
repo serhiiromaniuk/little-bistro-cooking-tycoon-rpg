@@ -14,6 +14,7 @@ import { inArea, startLayout, type Cell, type Layout, type Size, type ZoneId } f
 import { operations, type Operation } from '../src/content/operations.ts';
 import { layoutWith, projects, type Project } from '../src/content/projects.ts';
 import { createPaths } from '../src/core/paths.ts';
+import { heroStartCells } from '../src/core/state.ts';
 import { districtEvents, MAX_DEMAND_PERCENT, MIN_DEMAND_PERCENT, QUIET_WEATHER, weathers, type DistrictEvent, type Weather } from '../src/content/district.ts';
 import { demandPercent } from '../src/core/district.ts';
 import { suppliers, type Supplier } from '../src/content/suppliers.ts';
@@ -84,6 +85,24 @@ export function validateLayout(layout: Layout): string[] {
   return errors;
 }
 
+/** Check each approach independently, inside the zone of the person using it. */
+export function validateApproaches(layout: Layout): string[] {
+  const paths = createPaths(layout);
+  const starts: Record<ZoneId, Cell> = { kitchen: heroStartCells['hero-1'], dining: heroStartCells['hero-2'] };
+  const errors: string[] = [];
+  for (const entry of layout.entries) {
+    for (const anchor of entry.anchors) {
+      const zone = entry.id === 'pass'
+        ? (['kitchen', 'dining'] as const).find(side => inArea(layout, side, anchor))
+        : entry.zone;
+      if (!zone || !paths.findPath(starts[zone], anchor, zone)) {
+        errors.push(`${entry.id}: approach ${anchor.x},${anchor.y} unreachable in ${zone ?? 'either zone'}`);
+      }
+    }
+  }
+  return errors;
+}
+
 function overlap(a: Cell & Size, b: Cell & Size): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -124,7 +143,7 @@ export function validateProjects(list: readonly Project[]): string[] {
   for (const set of combinations(list)) {
     const name = set.map(project => project.id).join('+');
     const layout = layoutWith(set);
-    const found = validateLayout(layout);
+    const found = [...validateLayout(layout), ...validateApproaches(layout)];
     const terraces = set.filter(project => project.adds.floor.zone === 'terrace');
     // A layout holds one terrace, and no other floor may run into it.
     if (terraces.length > 1) found.push('two terraces');
@@ -484,7 +503,7 @@ export function validateNames(texts: readonly (readonly [owner: string, text: st
 if (import.meta.main) {
   const ingredientErrors = new Set(ingredients.map(item => item.id)).size !== ingredients.length || ingredients.some(item => !Number.isSafeInteger(item.unitCostMinor) || item.unitCostMinor < 0
     || (item.shelfDays !== null && (!Number.isInteger(item.shelfDays) || item.shelfDays < 1))) ? ['invalid ingredients'] : [];
-  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(allDishes), ...validateReach(), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes), ...validateModifications(modifications)];
+  const errors = [...validateSkills(skills), ...validateSubstitutes(substitutes), ...validateNames(contentTexts()), ...validateItems(items), ...ingredientErrors, ...validateLayout(startLayout), ...validateApproaches(startLayout), ...validateProjects(projects), ...validateDistrict(weathers, districtEvents), ...validateOperations(operations, layoutWith(projects)), ...validateDishes(allDishes), ...validateReach(), ...validateGuestTypes(guestTypes), ...validateBudgets(guestTypes, dishes), ...validateRelease(skills, items, dishes), ...validateModifications(modifications)];
   if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
