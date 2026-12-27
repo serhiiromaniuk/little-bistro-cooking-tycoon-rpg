@@ -4,6 +4,16 @@ Make the bistro feel like a small, well-used model restaurant. From across the r
 
 The sizes, IDs and camera behavior below come from the game. The material choices, character proportions, production steps and visual checks are proposed art rules. Use English for production notes and Ukrainian for every player-facing word, including signs, portraits, comic lettering and accessibility labels. Keep IDs internal.
 
+## Approved style target
+
+The owner approved this look on 2026-12-27. New art must match it.
+
+![Approved kitchen corner](style-target.jpg)
+
+[corner.py](../../art/corner.py) builds it and is the source of truth for materials and light. Run `python3 art/textures.py` once, then `blender -b -P art/corner.py`. It shows style only: the game layout and the station grid stay as they are.
+
+In short: matte surfaces, real wood, brick and plaster textures, pale neutral floor, olive painted cabinetry, red hardwood tops, stone masonry, soft pastel colour and lived-in small props. No gloss and no flat plastic fills.
+
 ## What to take from the reference
 
 The owner supplied a Manor Cafe promotional render by Gamegos / RetroStyleGames. Use it as a study of light, scale and materials only. Build from Little Bistro’s own floor plan, story and equipment. Design original silhouettes, patterns and lettering. Leave out the reference’s room arrangement, individual object designs, logos and branding.
@@ -14,7 +24,7 @@ The owner supplied a Manor Cafe promotional render by Gamegos / RetroStyleGames.
 | Pale kitchen tiles and warmer dining tiles separate the work areas. Broad reddish tops sit over muted green fronts. | Give each zone a different floor pattern and value. Keep the shared pass easy to find even after the player changes the hall colors. |
 | Table and counter tops sit low enough to show dishes. Tall storage hugs the walls. Small bright objects draw attention against quiet surfaces. | Keep work surfaces low and clear. Reserve the strongest accents for food, hands and task signals. Leave walking lanes empty. |
 | Soft shadows gather under legs and in corners. Metal catches narrow highlights, wood shows grain and lamps have warm halos. | Bake contact shadows and use one broad highlight per material. Reduce grain to a few marks and keep lamp halos still. |
-| The large render has individual stones, rows of vessels, thin rails, tiny clock marks and a raised level. | Group details into large shapes. Drop tiny repeats and extra levels. At overview size they turn into noise or hide targets. |
+| The large render has individual stones, rows of vessels, thin rails, tiny clock marks and a raised level. | Keep stones, jars, grain and panel frames: they carry the style and still read at phone size. Drop only extra floor levels and marks under one game pixel. Never let decoration hide a target. |
 
 The image suggests an orthographic view and a 2:1 floor slope. It cannot establish the original camera settings, software, source colors, lighting setup, sprite resolution or runtime cost. It shows no people, motion, touch controls or game states. The following choices for those areas belong to Little Bistro.
 
@@ -49,7 +59,7 @@ Phone size in CSS px = logical size × camera zoom × displayed canvas height / 
 
 ## Palette and surfaces
 
-Use these sRGB swatches as starting colors. Judge the rendered result against them under the shared light. Keep the floor quieter than the food and the people.
+The swatches below set hue for props, interface and the player's decor choices. For wood, floor, plaster, brick and stone the textured materials in [corner.py](../../art/corner.py) win: match the approved render, not a flat swatch. Keep the floor quieter than the food and the people.
 
 | Material | Base | Light | Shade |
 |---|---|---|---|
@@ -74,11 +84,15 @@ Keep the editable shade pairs from [decor.ts](../../src/content/decor.ts). Use t
 
 ### Light, edges and texture
 
-- Use one large warm light from upper left, a soft neutral fill and a gentle rim on dark hair. Make the top brightest, the left face lighter than the right. Keep this direction across every view and pose.
-- Bake soft shadows down and right. Start with a 3–5 px offset and 3 px feather in warm charcoal #41352B at 20% opacity. Darken the first 1–2 px under feet, legs and vessels. Keep the shadow inside the frame. A moving figure needs only a small contact shadow.
-- Round exposed edges with a 1–2 px bevel at output size. Use a darker local edge where two similar values meet. Avoid a continuous black outline. Reserve strong outlines for interaction and state marks.
-- Give wood two or three broad grain streaks along the board. Use a soft highlight on glazed tile, a crisp band on metal and a bright rim on porcelain. Keep grout low contrast. Break up flat walls with broad variations in tone.
-- Use antialiased edges and smooth downsampling. Inspect against both pale tile and dark slate. Reject white fringes, jagged diagonals and seams. Bake lamp glows into the art. Keep the game free of live lights, shaders, blur and refraction.
+- **Key light:** sun from upper left, strength 2.6, colour (1.0, 0.95, 0.86), 24° soft angle, rotation (38°, 7°, −10°).
+- **Fill:** colour (0.72, 0.77, 0.84), strength 0.60. View transform AgX, no look, exposure 0.55.
+- **Lamps and candles:** warm point lights near the walls give the cosy accents. Bake them into the art.
+- **Matte:** roughness 0.84 and specular 0.23. Other metals 0.48, brushed steel 0.38, both with specular 0.5.
+- **Pastel:** saturation 0.93, then 5% toward #D8CDB8.
+- **Contact shadows:** ambient occlusion within 0.18 units, at 30% strength.
+- **Textures:** CC0 photo textures from Poly Haven, listed in [textures.py](../../art/textures.py), tinted to the palette. Painted wood keeps only the grain from its photo. The game ships rendered pixels, not the textures.
+- **Edges:** small bevels catch light. Stones have uneven faces and clear joints. No black outlines; keep strong outlines for interaction and state marks.
+- Keep the game free of live lights, shaders, blur and refraction.
 
 ## UI and state language
 
@@ -121,6 +135,8 @@ The [GDD](../Little_Bistro_GDD.md) §12 glass rule fits this world if it applies
 - **§12 line 583, Modes.** Name reduced motion and opaque mode separately. Keep §1’s 2D runtime and Ukrainian labels, §11’s comic direction and §12’s originality rule.
 
 ## People and motion
+
+**Open:** the approved target has no people. Simple modelled figures look like clay toys beside the textured room, and the trial Lev was rejected from the target. Choose a source for characters (bought or commissioned models, or painted 2D) before making more. The proportions and costumes below still apply.
 
 The reference gives no character model. Start with rounded figures about 2.7 heads tall, a 17–19 px head, broad hands, short legs and substantial shoes. Show a three-quarter face, two dark eye marks and one readable expression. Use distinct hair shapes and varied skin tones. Save fine expression and fabric detail for portraits.
 
@@ -197,7 +213,7 @@ Spend about four hours on **one table, one station and one hero**. Use the exist
 3. **75 min** — Build a single idle `lev` from simple rounded shapes. Check the toque, moustache, apron, feet and carrying position. Render at 48×54.
 4. **45 min** — Insert the three frames and play the first tea order. Use Mira to take the order, Lev to heat at the stove, collect, plate at the counter and leave it at the pass. Switch back to Mira for delivery.
 
-The trial sprites are built with `blender -b -P art/render.py && python3 art/pack.py` and load from `src/scene/art/`. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger set. The room stays at 1× in both.
+The trial `table-1`, `stove` and `lev` sprites predate the approved target and must be remade with its materials and light. They are built with `blender -b -P art/render.py && python3 art/pack.py` and load from `src/scene/art/`. In the harness build (`npm run preview:phone`), add `?art=2x` to the address for the larger set. The room stays at 1× in both.
 
 ### 2× resolution test
 
