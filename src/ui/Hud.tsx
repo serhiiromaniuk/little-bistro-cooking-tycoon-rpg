@@ -86,6 +86,8 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       {queue.queued && <button type="button" className="queue-button queued" disabled={paused} onClick={cancelQueued} aria-label={`Прибрати з черги: ${job(queue.queued).full}`}>Далі: {job(queue.queued).short} ✕</button>}
       {queue.options.map(option => <button type="button" className="queue-button" key={`${option.operationId}:${option.targetId}`} disabled={paused} onClick={() => queueTask(option)} aria-label={`Потім: ${job(option).full}`}>+ {job(option).short}</button>)}
     </div>
+    {/* Where the work panel opens, for the camera to leave free beforehand. */}
+    <div className="panel-spot" />
     {/* The chooser takes the place of the hand work; a pause covers both. */}
     {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
     {shiftOpen && <ShiftPanel {...shift} close={() => setShiftDay(null)} />}

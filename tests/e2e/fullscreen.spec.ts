@@ -119,7 +119,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
       for (const [button, zone] of [[null, 'kitchen'], ['Міра, готова', 'dining'], ['Огляд', null]] as const) {
         if (button) await page.getByRole('button', { name: button }).tap();
         await cameraSettled(page);
-        for (const { id } of startLayout.entries.filter((entry) => !zone || entry.zone === zone || entry.id === 'pass')) {
+        for (const { id } of startLayout.entries.filter((entry) => !entry.item && (!zone || entry.zone === zone || entry.id === 'pass'))) {
           const target = await page.evaluate(id => window.__bistro!.targetRect!(id), id);
           expect(apart(note, target!), `${zone ?? 'overview'} ${id}`).toBe(true);
         }

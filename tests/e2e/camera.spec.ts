@@ -1,5 +1,6 @@
+import { awaitEggs } from '../unit/waiting';
 import {
-  cameraSettled, expect, gateFrames, heroes, holdMidSwitch, releaseFrames,
+  advanceUntil, cameraSettled, expect, gateFrames, heroes, holdMidSwitch, releaseFrames,
   playMorning, savedSlots, seedSave, targetPoint, test, ticksLeft, watchArrival,
 } from './fixtures';
 import { startLayout } from '../../src/content/layout';
@@ -15,7 +16,7 @@ test('the kitchen fills the phone and its stations clear the HUD', async ({ page
     const game = window.__bistro!;
     const canvas = document.querySelector('canvas')!;
     const bounds = canvas.getBoundingClientRect();
-    const hud = [...document.querySelectorAll('.hud-info, .hud button, .back-button, .dev-panel > button, .hint-card, .toasts > *, .side-column > *, .fullscreen-note')].map(el => el.getBoundingClientRect());
+    const hud = [...document.querySelectorAll('.hud-info, .hud button, .back-button, .dev-panel > button, .hint-card, .toasts > *, .side-column > *, .fullscreen-note')].map(el => el.getBoundingClientRect()).filter(box => box.width && box.height);
     return {
       scale: game.camera!().zoom * bounds.height / canvas.height,
       covered: ids.filter(id => {
@@ -73,6 +74,38 @@ for (const size of ['', '960x540', '1280x720']) {
     expect(restored.y).toBeCloseTo(resized.y, 3);
     expect(restored.zoom).toBeCloseTo(resized.zoom, 3);
     expect((await page.evaluate(() => window.__bistro!.loopCounts!())).draws).toBe(1);
+  });
+}
+
+for (const [width, height] of [[844, 390], [667, 320]] as const) {
+  test(`the room stands still while panels open over it at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.goto('/?renderer=canvas');
+    const state = awaitEggs(createGameState(1));
+    state.wares.plate.dirty = 2;
+    state.wares.plate.clean -= 2;
+    Object.assign(state, { phase: 'service', phaseStartTick: state.tick, story: { learned: [], opened: [], hints: false } });
+    await seedSave(page, state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+    await cameraSettled(page);
+    const camera = () => page.evaluate(() => { const { x, y, zoom } = window.__bistro!.camera!(); return { x, y, zoom }; });
+    const still = await camera();
+    // Mira's work asked of Lev brings the offer to switch, and the washing its panel.
+    const table = await targetPoint(page, 'table-1');
+    await page.touchscreen.tap(table.x, table.y);
+    await expect(page.locator('.switch-prompt')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await camera()).toEqual(still);
+    const sink = await targetPoint(page, 'sink');
+    await page.touchscreen.tap(sink.x, sink.y);
+    await advanceUntil(page, () => page.locator('.task-panel').isVisible()).toBe(true);
+    await page.waitForTimeout(300);
+    expect(await camera()).toEqual(still);
+    await page.screenshot({ path: test.info().outputPath('panel.png') });
   });
 }
 
@@ -199,10 +232,10 @@ for (const fps of [60, 30]) {
       // One frame each, so the camera keeps being retargeted on its way.
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     }
-    // Let the 19th switch get well towards the dining room, then turn back with the 20th.
+    // Let the 19th switch get on its way to the dining room, with the fridge still on the screen, then turn back with the 20th.
     await page.waitForFunction((x) => {
       const { framing, x: now } = window.__bistro!.camera!();
-      return framing === 'dining' && now > x + 60;
+      return framing === 'dining' && now > x + 30;
     }, kitchen.x);
     await holdMidSwitch(page, 'kitchen', kitchen.x, () => tapAt(centres[0]!));
 

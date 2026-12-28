@@ -19,10 +19,8 @@ export interface Size {
 
 export interface LayoutEntry {
   id: string;
-  /** What its sign says and what hints call it. */
+  /** What it is called when the active hero arrives, and by hints. */
   name: string;
-  /** The sign's second line: what is done there. */
-  does?: string;
   /** What a tap says when the hero has nothing to do there. */
   idle?: string;
   zone: ZoneId;
@@ -64,17 +62,17 @@ export const startLayout: Layout = {
   entries: [
     // Food along the back wall, then the left wall in one run: sink, drainer, counter, tea corner, shelf.
     { id: 'dry-shelf', name: 'Продукти', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 0, y: 0 }, footprint: one, anchors: [{ x: 0, y: 1 }] },
-    { id: 'fridge', name: 'Продукти', does: 'взяти', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
-    { id: 'cutting-board', name: 'Дошка', does: 'нарізати', idle: 'Тут нарізають. Зараз нічого різати', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
-    { id: 'stove', name: 'Плита', does: 'готувати', idle: 'Тут готують гаряче', zone: 'kitchen', position: { x: 3, y: 0 }, footprint: one, anchors: [{ x: 3, y: 1 }] },
-    { id: 'stove2', name: 'Плита 2', does: 'готувати', idle: 'Тут готують гаряче', zone: 'kitchen', position: { x: 4, y: 0 }, footprint: one, anchors: [{ x: 4, y: 1 }], item: 'second-burner' },
-    { id: 'sink', name: 'Мийка', does: 'помити', idle: 'Тут миють брудний посуд', zone: 'kitchen', position: { x: 0, y: 2 }, footprint: one, anchors: [{ x: 1, y: 2 }] },
+    { id: 'fridge', name: 'Продукти', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
+    { id: 'cutting-board', name: 'Дошка', idle: 'Тут нарізають. Зараз нічого різати', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
+    { id: 'stove', name: 'Плита', idle: 'Тут готують гаряче', zone: 'kitchen', position: { x: 3, y: 0 }, footprint: one, anchors: [{ x: 3, y: 1 }] },
+    { id: 'stove2', name: 'Плита 2', idle: 'Тут готують гаряче', zone: 'kitchen', position: { x: 4, y: 0 }, footprint: one, anchors: [{ x: 4, y: 1 }], item: 'second-burner' },
+    { id: 'sink', name: 'Мийка', idle: 'Тут миють брудний посуд', zone: 'kitchen', position: { x: 0, y: 2 }, footprint: one, anchors: [{ x: 1, y: 2 }] },
     { id: 'drainer', name: 'Сушарка', idle: 'Тут сохне помитий посуд', zone: 'kitchen', position: { x: 0, y: 3 }, footprint: one, anchors: [{ x: 1, y: 3 }] },
-    { id: 'counter', name: 'Стільниця', does: 'зібрати, викласти', idle: 'Тут збирають страву й викладають на тарілку', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: one, anchors: [{ x: 1, y: 4 }] },
+    { id: 'counter', name: 'Стільниця', idle: 'Тут збирають страву й викладають на тарілку', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: one, anchors: [{ x: 1, y: 4 }] },
     { id: 'tea-corner', name: 'Чай', idle: 'Чайний куток: чайник і заварка', zone: 'kitchen', position: { x: 0, y: 5 }, footprint: one, anchors: [{ x: 1, y: 5 }] },
     { id: 'shelf', name: 'Полиця', idle: 'Сюди можна відкласти ще не викладену страву', zone: 'kitchen', position: { x: 0, y: 6 }, footprint: one, anchors: [{ x: 1, y: 6 }] },
     // The pass and the rack stand on the shared border: kitchen-side anchors first, then the dining side.
-    { id: 'pass', name: 'Видача', does: 'Лев → Міра', idle: 'Сюди Лев ставить готове, звідси забирає Міра', zone: 'kitchen', position: { x: 5, y: 2 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 4, y: 2 }, { x: 4, y: 3 }, { x: 6, y: 2 }, { x: 6, y: 3 }] },
+    { id: 'pass', name: 'Видача', idle: 'Сюди Лев ставить готове, звідси забирає Міра', zone: 'kitchen', position: { x: 5, y: 2 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 4, y: 2 }, { x: 4, y: 3 }, { x: 6, y: 2 }, { x: 6, y: 3 }] },
     { id: 'rack', name: 'Брудне', idle: 'Гості лишають тут посуд', zone: 'kitchen', position: { x: 5, y: 4 }, footprint: one, anchors: [{ x: 4, y: 4 }, { x: 6, y: 4 }] },
     { id: 'table-1', name: 'Стіл 1', zone: 'dining', position: { x: 8, y: 2 }, footprint: one, anchors: [{ x: 7, y: 2 }] },
     { id: 'table-2', name: 'Стіл 2', zone: 'dining', position: { x: 8, y: 5 }, footprint: one, anchors: [{ x: 7, y: 5 }, { x: 8, y: 6 }] },

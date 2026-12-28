@@ -156,7 +156,8 @@ button:disabled { opacity: .6; cursor: default; }
 .order-message { border-color: #d6f3c8; }
 
 /* In the right-hand strip between «Пауза» and the dev panel; the whole card stops taps from reaching the room. */
-.task-panel { position: absolute; display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); width: 12rem; height: min(14rem, calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem)); padding: .375rem; border-radius: .6rem; background: #29343af5; }
+.task-panel, .panel-spot { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); width: 12rem; height: min(14rem, calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem)); }
+.task-panel { display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; padding: .375rem; border-radius: .6rem; background: #29343af5; }
 .task-progress { flex: none; height: .6rem; overflow: hidden; border-radius: .3rem; background: #5b676d; }
 .task-progress span { display: block; height: 100%; background: #ffdf71; }
 .hud .task-pad { flex: 1; min-height: 44px; border: 2px dashed #ffdf71; }
@@ -185,7 +186,7 @@ p.prep-count { justify-content: center; }
 .night-preps ul { margin: 0; padding-left: 1.2rem; }
 .night-preps mark { background: #ffdf71; color: #172126; padding: 0 .2rem; border-radius: .2rem; }
 /* The fullscreen note takes the right edge until it is closed. */
-.game-screen:has(.fullscreen-note) .task-panel { right: calc(var(--safe-right) + 9.5rem); }
+.game-screen:has(.fullscreen-note) :is(.task-panel, .panel-spot) { right: calc(var(--safe-right) + 9.5rem); }
 
 @media (max-width: 740px) {
   .hud:has(.tickets) .toast-story { display: none; }
@@ -208,7 +209,7 @@ p.prep-count { justify-content: center; }
   .hud-bottom .hero-step, .hud-bottom .hero-signal { display: inline; }
   .hud-bottom .hero > button:not(:first-child) { flex-shrink: 0; }
   .hud-bottom > button { min-width: 44px; padding: .25rem .4rem; }
-  .game-screen:has(.fullscreen-note) .task-panel { width: 11rem; }
+  .game-screen:has(.fullscreen-note) :is(.task-panel, .panel-spot) { width: 11rem; }
 }
 
 .dev-panel { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); z-index: 3; color: #fffaf0; font-size: .75rem; }

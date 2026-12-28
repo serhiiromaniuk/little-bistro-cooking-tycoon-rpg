@@ -19,18 +19,24 @@ import { Passing } from './passing';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clearShift, frameCamera, frameSilhouettes, hiddenArea, hitBox, viewClear, type Box, type CameraTransform, type Framing } from './camera';
-import { bounds, picker, silhouette } from './touch';
+import { cameraTransition, clearShift, frameSilhouettes, hiddenArea, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
 import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, stackFrame, tubFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
-/** What a tap can hit and where signs hang, in units of the world. A picture may be larger. */
+/** How large a station and a person are drawn, in units of the world, for the marks over them. */
 const STATION = { w: 96, h: 76 }, FIGURE = { w: 64, h: 72 };
-/** The highest a guest and the bubble over them reach, for the views that keep them on the screen. */
-const GUEST_REACH = FIGURE.h + 22;
+/** A guest with the bar over them, for the views that keep every place of theirs on the screen. */
+const GUEST = { w: 40, h: 84 };
+/** The dry shelf and the fridge are one place for a tap, and so are the sink and its drainer. */
+const placeOf = (id: string) => id === 'dry-shelf' ? 'fridge' : id === 'drainer' ? 'sink' : id;
+/** A place that owns a smaller square than this in the overview, in CSS px, opens its zone instead (Playtest2 §5). */
+const OVERVIEW_TAP = 28;
+/** How small the room may get, of its full size, to keep the guests' places clear of the HUD and not only what is tapped. */
+const SHRINK_FIRST = 0.8;
 /** How far above a guest's head their bubble and their ticket hang: over the bar, or in its place when it is hidden. */
 const BUBBLE = 19, BARE_BUBBLE = 2, GUEST_TAG = 31, BARE_TAG = 14;
 
@@ -144,24 +150,12 @@ const PAN_TAG = 116;
 
 /** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
 const SIGN_DEPTH = 0.9;
-/** A sign that had to leave its spot: over the furniture, under the frames and tags. */
-const MOVED_SIGN_DEPTH = 99980;
-/**
- * Where the middle of a station's sign is, from the station's foot: on free wall or floor, so signs of
- * a readable size do not lie on each other in the zone views. The back row stands too close for that,
- * so its signs are fanned out over the wall, each tied to its station by a line. Those of the left wall lie
- * on the floor to their right: the view keeps the stations clear of the tickets, but nothing to their left.
- */
-const signSpots: Record<string, { x: number; y: number; line?: true }> = {
-  fridge: { x: -78, y: -95, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
-  sink: { x: 9, y: -71 }, drainer: { x: -44, y: -80, line: true }, counter: { x: 66, y: -3 }, 'tea-corner': { x: 61, y: 15 }, shelf: { x: 44, y: -3 }, pass: { x: -74, y: -55 }, entrance: { x: -46, y: 0 }, 'table-2': { x: -70, y: 12 },
-};
-/** Tables, the desk and whatever has no spot of its own: on the floor in front. */
-const SIGN_BELOW = { x: 0, y: 12 } as const;
-/** Sign texts are made at this size and scaled to the camera. */
-const SIGN_FONT = 20;
-/** The smallest a sign's name may be, in world units and in CSS px on the screen. */
-const SIGN_SIZE = 10;
+/** The name of a place on arrival, in CSS px, and the smallest number of a table, there and in the world. */
+const NAME_SIZE = 14, NUMBER_SIZE = 12;
+/** Words are made at this size and scaled to the camera. */
+const WORDS_FONT = 28;
+/** Where a table's number is, from its foot: on the near rim of the top, on the side away from the chair. */
+const TABLE_NUMBER = { x: 17, y: -33 };
 /**
  * The top left corner of the menu board: past the right end of the hall's back wall, beside the entrance,
  * where neither hall has floor. The bistro's name hangs over it.
@@ -177,7 +171,6 @@ export const SCENE_READY = 'scene-ready', SCENE_FAILED = 'scene-failed';
 
 /** The room with core-driven heroes. */
 export class BistroScene extends Phaser.Scene {
-  private readonly touchScene = __HARNESS__ && new URLSearchParams(location.search).get('touch') === '1';
   private targets: Target[] = [];
   private actors: Target[] = [];
   /** The frame of a tap, of the hint's station with its arrow, and of everything there is work at. */
@@ -198,11 +191,14 @@ export class BistroScene extends Phaser.Scene {
   /** The order of work: a number and a dish over a station, a pan or a table, and by the pass. */
   private tags: Tag[] = [];
   private usedTags = 0;
-  /** A plate for each station with its name and, in the zone views, what is done there. */
-  private signs = new Map<string, { plate: Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; does: Phaser.GameObjects.Text | undefined }>();
-  private signLines!: Phaser.GameObjects.Graphics;
+  /** The name of the place the active hero has just reached. */
+  private placeName!: Phaser.GameObjects.Text;
+  private namedPlace = '';
+  private tableNumbers = new Map<string, Phaser.GameObjects.Text>();
   /** The HUD as it was last measured, in CSS px from the canvas corner. */
   private hud: Box[] = [];
+  /** The panels and messages open over the room now, measured with it. */
+  private panels: Box[] = [];
   private boardPanel!: ReturnType<typeof addPanel>;
   /** The line through a dish that is off the menu for now. */
   private boardInk!: Phaser.GameObjects.Graphics;
@@ -289,10 +285,6 @@ export class BistroScene extends Phaser.Scene {
     this.addContainers();
     this.syncContainers();
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
-    if (!this.touchScene) {
-      this.aimCamera(true, false);
-      this.applyCamera();
-    }
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
     this.chairs.clear();
@@ -314,8 +306,8 @@ export class BistroScene extends Phaser.Scene {
     this.progress = [];
     this.heat.clear();
     this.heatTimes.clear();
-    this.signs.clear();
-    this.cameraSize = this.viewKey();
+    this.tableNumbers.clear();
+    this.fitted = undefined;
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     this.scale.on('resize', resize);
     const cleanupResize = () => {
@@ -345,13 +337,17 @@ export class BistroScene extends Phaser.Scene {
       if (!seat) continue;
       // The place is laid towards the chair, and a round table may be mirrored.
       image.setFlipX(seat.left);
+      this.tableNumbers.set(entry.id, this.words(entry.id.split('-')[1]!).setStroke('#29343a', 8).setPosition(p.x + (seat.left ? 1 : -1) * TABLE_NUMBER.x, p.y + TABLE_NUMBER.y));
       const id = `chair-${entry.id}`, at = project(seat.chair, view);
       this.feet.set(id, seat.chair);
       this.chairs.set(entry.id, { id, image: addArt(this, at.x, at.y, 'chair').setFlipX(seat.left) });
     }
-    if (!this.touchScene) this.addSigns();
+    this.placeName = this.words('').setBackgroundColor('#29343a').setPadding(12, 4).setDepth(100004).setVisible(false);
     this.syncRoom();
-    this.syncSigns();
+    // The view fits the models, and a restored game is drawn only once.
+    this.aimCamera(true, false);
+    this.applyCamera();
+    this.cameraSize = this.viewKey();
     // Decorative NPCs only load the harness's stress scene and timed runs.
     const stress = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
     const count = stress ? 22 : __HARNESS__ && runMinutes(location.search) !== null ? 12 : 2;
@@ -374,10 +370,6 @@ export class BistroScene extends Phaser.Scene {
     this.syncPeople();
     this.sortDepth();
     this.syncKitchen();
-    if (this.touchScene) {
-      this.aimCamera(true, false);
-      this.applyCamera();
-    }
     this.pick = addArt(this, 0, 0, 'frame-pick').setDepth(99994).setVisible(false);
     this.hintFrame = addPanel(this, 'frame-hint', 99997);
     this.hintArrow = addArt(this, 0, 0, 'hint-arrow').setDepth(99997).setVisible(false);
@@ -396,17 +388,24 @@ export class BistroScene extends Phaser.Scene {
       const target = this.hit(p.x, p.y);
       // What the finger landed on; the frame round it can be dropped again at once.
       if (__HARNESS__ && window.__bistro) window.__bistro.tapped = target?.id ?? null;
+      // Too small to be meant for sure: the tap opens its zone and starts nothing.
+      if (target && !target.moving && this.session.overview() && this.ownedSquare(target.id) < OVERVIEW_TAP) {
+        this.session.openZone(target.id);
+        this.refused = false;
+        return this.select(undefined);
+      }
       if (target?.id.startsWith('hero-')) this.session.selectHero(target.id);
       else if (target) this.session.walkTo(target.id);
       this.refused = this.session.switchPrompt() !== null;
       this.select(target);
     });
     if (__HARNESS__ && window.__bistro) {
-      if (this.touchScene) {
-        const harness = window.__bistro;
-        harness.touch = (cell) => this.touchView(cell);
-        this.events.once('shutdown', () => { harness.touch = undefined; });
-      }
+      window.__bistro.touch = (cell) => this.touchView(cell);
+      window.__bistro.placeName = () => {
+        const { visible, text, alpha } = this.placeName;
+        return visible ? { id: this.namedPlace, text, alpha, box: this.screenBox(this.placeName.getBounds()) } : null;
+      };
+      window.__bistro.words = () => this.children.list.flatMap(object => object instanceof Phaser.GameObjects.Text && object.visible && object.text ? [object.text] : []);
       window.__bistro.targetPoint = (id) => {
         const target = this.targets.find(item => item.id === id);
         if (!target) return null;
@@ -475,11 +474,8 @@ export class BistroScene extends Phaser.Scene {
           patienceFront: this.children.list.every(object => bars.has(object) || !('depth' in object) || (object.depth as number) < PATIENCE_DEPTH),
           shown: [...new Set(names)].sort(),
           boxes: Object.fromEntries([
-            ...this.tags.slice(0, this.usedTags).map(({ key, box }) => [key, box] as const),
-            ...[...this.guests.values()].filter(({ patience }) => patience.track.visible).map(({ id, patience }) => [`patience-${id}`, patience.track.getBounds()] as const),
-            ...[...this.heat].filter(([, sign]) => sign.visible).map(([slot, sign]) => [`heat-${slot}`, sign.getBounds()] as const),
-            ...this.pick.visible ? [['pick', this.pick.getBounds()] as const] : [],
-            ...[...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [`name-${id}`, plate.getBounds()] as const),
+            ...this.markBoxes(),
+            ...[...this.tableNumbers].filter(([, text]) => text.visible).map(([id, text]) => [`number-${id}`, text.getBounds()] as const),
           ].map(([key, { left, top, right, bottom }]) => [key, this.screenBox({ left, top, right, bottom })])),
         };
       };
@@ -534,7 +530,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -561,6 +557,7 @@ export class BistroScene extends Phaser.Scene {
           if (closed.includes(target.id)) image.setTint(0x8f9ba6);
           else image.clearTint();
         }
+        this.tableNumbers.get(target.id)?.setVisible(there);
       }
       this.cameraSize = '';
     }
@@ -588,24 +585,40 @@ export class BistroScene extends Phaser.Scene {
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
   }
-  /** The HUD in CSS px from the canvas corner. `soft` boxes are passing messages: they may cover the room when there is no other place. */
+  /**
+   * The HUD in CSS px from the canvas corner. The view keeps clear of the `hard` boxes, and of a `talk` of the
+   * heroes unless that would make the room much smaller. It would like to leave free the `soft` ones, where
+   * answers and the work panel come up, so that the room stands still when they do.
+   * `panels` open and close over the room and never move it.
+   */
   private hudBoxes(padding = 3) {
     const origin = this.game.canvas.getBoundingClientRect();
     const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
       .filter(box => box.width && box.height)
       .map(box => ({ left: Math.round(box.left - origin.left) - padding, top: Math.round(box.top - origin.top) - padding, right: Math.round(box.right - origin.left) + padding, bottom: Math.round(box.bottom - origin.top) + padding }));
-    const hard = boxes('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *, .hud > .hint-card, .task-panel, .story-lines, .switch-prompt, .fullscreen-note, .dev-panel > button');
-    // A line stays free for the answer to a tap, so that the room stands still when it comes.
+    const hard = boxes('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > :not(details), .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
-    const soft = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
-    return { hard, soft };
+    const line = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
+    return { hard, talk: boxes('.toast-story > .story-lines'), soft: [...line, ...boxes('.panel-spot')], panels: boxes('.task-panel, .prep-panel, .shift-panel, .repair-panel, .toasts > [role="status"], .side-column > details') };
   }
-  /** Those who have arrived; the room does not move after a guest who walks through it. */
-  private standingGuests() {
-    return this.framing === 'kitchen' ? [] : this.session.guests().filter(guest => !guest.walking).map(guest => {
-      const p = project(guest.tableId ? seats.get(guest.tableId)!.chair : guest.foot, view);
-      return hitBox(p.x, p.y, FIGURE.w, GUEST_REACH);
-    });
+  /**
+   * Every place where a guest sits or pays, taken or not, so that the room stands still while they come and
+   * go. The `line` joins a view that has room for it at full size.
+   */
+  private guestSpots(): { guests: Box[]; line: Box[] } {
+    if (this.framing === 'kitchen') return { guests: [], line: [] };
+    const { seats: chairs, queue, desk, deskNext } = this.session.room().guestCells;
+    const box = (foot: Cell): Box => {
+      const { x, y } = project(foot, view);
+      return { left: x - GUEST.w / 2, right: x + GUEST.w / 2, top: y - GUEST.h, bottom: y };
+    };
+    const standing = ({ x, y }: Cell) => box({ x: x + 0.5, y: y + 0.5 });
+    return { guests: [...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
+  }
+  /** The outlines of everything that stands in the room, for the camera. */
+  private outlines() {
+    const owned = this.session.equipment();
+    return new Map(this.session.room().entries.filter(({ item }) => !item || owned.includes(item)).map(({ id }) => [id, bounds(silhouette(this.station(id)))]));
   }
   /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
   private extras(): Box[] {
@@ -616,14 +629,15 @@ export class BistroScene extends Phaser.Scene {
   /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
   private fitRoom(): CameraTransform {
     const { width, height } = this.canvasBox();
-    const layout = this.session.room(), guests = this.standingGuests();
+    const layout = this.session.room(), places = this.outlines(), { guests, line } = this.guestSpots();
     const hud = document.querySelector<HTMLElement>('.hud');
-    const objects = this.touchScene ? new Map(this.targets.filter(t => !t.moving && t.image.visible).map(t => [t.id, bounds(silhouette(t.image))])) : null;
-    const people = objects ? [...this.guests.values()].map(t => bounds(silhouette(t.image))) : [];
     const fit = () => {
-      const { hard, soft } = this.hudBoxes();
-      if (objects) return frameSilhouettes(this.framing, width, height, hard, layout, objects, people, false);
-      return frameCamera(this.framing, width, height, [...hard, ...soft], layout, guests, false) ?? frameCamera(this.framing, width, height, hard, layout, guests, false);
+      const { hard, talk, soft } = this.hudBoxes(), taken = [...hard, ...talk];
+      for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(0, 1)], taken]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
+        const room = frameSilhouettes(this.framing, width, height, boxes, layout, places, people, 1);
+        if (room) return room;
+      }
+      return null;
     };
     if (hud) delete hud.dataset.compact;
     let target = fit();
@@ -632,15 +646,20 @@ export class BistroScene extends Phaser.Scene {
       hud.dataset.compact = level;
       target = fit();
     }
-    if (objects) return target ?? frameSilhouettes(this.framing, width, height, this.hudBoxes().hard, layout, objects, people, true)!;
-    const room = target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
+    const { hard, talk } = this.hudBoxes(), taken = [...hard, ...talk];
+    const room = target ?? frameSilhouettes(this.framing, width, height, taken, layout, places, guests, SHRINK_FIRST)
+      // Then the tables matter more than the heads of those who sit there.
+      ?? frameSilhouettes(this.framing, width, height, taken, layout, places, [], 0)
+      ?? frameSilhouettes(this.framing, width, height, hard, layout, places, guests);
     // The extras join the view when nothing more that is tapped gets covered and the room stays nearly as
     // large: the overview, which is for looking around, may shrink more than a zone view.
-    const extras = this.extras(), { hard } = this.hudBoxes(), hidden = hiddenArea(room, this.framing, width, height, hard, layout, guests);
+    const extras = this.extras();
     this.extrasShown = [];
     if (!extras.length) return room;
-    const wider = frameCamera(this.framing, width, height, hard, layout, [...guests, ...extras]);
-    if (wider.zoom < room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) || hiddenArea(wider, this.framing, width, height, hard, layout, [...guests, ...extras]) > hidden + 0.01) return room;
+    const all = [...guests, ...extras], least = this.framing === 'overview' ? 0.6 : 0.93;
+    const wider = frameSilhouettes(this.framing, width, height, taken, layout, places, all, 0.6);
+    if (!wider || wider.zoom < room.zoom * least
+      || hiddenArea(wider, this.framing, width, height, taken, layout, places, all) > hiddenArea(room, this.framing, width, height, taken, layout, places, guests) + 0.01) return room;
     this.extrasShown = extras;
     return wider;
   }
@@ -651,22 +670,23 @@ export class BistroScene extends Phaser.Scene {
   private aimCamera(snap: boolean, again: boolean) {
     const { width, height } = this.canvasBox();
     const next = this.fitRoom();
-    // A new word on a button or a guest at a table moves the room only when it would be covered.
+    // A new word on a button or another order moves the room only when it would be covered.
     // A sign that has changed or just gone up is framed as at a fresh start.
     const extras = JSON.stringify(this.extras()), same = extras === this.extrasAimed;
     this.extrasAimed = extras;
-    const kept = this.fitted;
-    const shown = [...this.standingGuests(), ...this.extrasShown];
-    if (!this.touchScene && again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, this.hudBoxes().hard, this.session.room(), shown)) return;
+    const kept = this.fitted, { hard, talk } = this.hudBoxes();
+    const shown = [...this.guestSpots().guests, ...this.extrasShown];
+    if (again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, [...hard, ...talk], this.session.room(), this.outlines(), shown)) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
   }
   /** Changes whenever the room may have to be framed anew for the same view. */
   private viewKey() {
     const { width, height } = this.canvasBox();
-    const boxes = this.hudBoxes();
-    this.hud = boxes.hard;
-    return JSON.stringify([this.scale.width, this.scale.height, width, height, boxes, this.standingGuests(), this.extras()]);
+    const { hard, talk, soft, panels } = this.hudBoxes();
+    this.hud = [...hard, ...talk];
+    this.panels = panels;
+    return JSON.stringify([this.scale.width, this.scale.height, width, height, hard, talk, soft, this.extras()]);
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -684,77 +704,44 @@ export class BistroScene extends Phaser.Scene {
     this.cameraMotion.step(delta);
     this.applyCamera();
   }
-  private addSigns() {
-    this.signLines = this.add.graphics().setDepth(SIGN_DEPTH - 0.01);
-    for (const { id, name, does } of wholeRoom.entries) {
-      if (id === 'dry-shelf') continue;
-      const text = (value: string, size: number, color: string) => this.add.text(0, 0, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: '#29343a', align: 'center', padding: { x: 5, y: 1 } });
-      // A long name takes a line for each word.
-      const title = text(name.length > 12 ? name.replace(' ', '\n') : name, SIGN_FONT, '#fbf8ee');
-      const second = does ? text(does.replace(', ', ',\n'), SIGN_FONT * 0.9, '#ffdf71') : undefined;
-      const width = Math.max(title.width, second?.width ?? 0);
-      for (const line of [title, second]) line?.setFixedSize(width, line.height);
-      const plate = this.add.container(0, 0, second ? [title, second] : [title]).setDepth(SIGN_DEPTH);
-      this.signs.set(id, { plate, name: title, does: second });
-    }
+  /** Bold words in the room, centred on their place. */
+  private words(value: string) {
+    return this.add.text(0, 0, value, { fontFamily: 'sans-serif', fontSize: `${WORDS_FONT}px`, fontStyle: 'bold', color: '#fbf8ee' }).setOrigin(0.5);
   }
-  /** Keeps the signs readable at the camera's zoom. The overview has no room for their second lines. */
-  private syncSigns() {
-    if (this.touchScene) return;
-    // CSS px on the screen for one unit of the world.
-    const onScreen = this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
-    const scale = Math.max(SIGN_SIZE, SIGN_SIZE / onScreen) / SIGN_FONT;
-    this.signLines.clear().lineStyle(1.5 / onScreen, 0x29343a, 0.8);
-    for (const [id, { plate, name, does }] of this.signs) {
-      const station = this.station(id), spot = signSpots[id] ?? SIGN_BELOW;
-      plate.setVisible(station.visible);
-      if (!station.visible) continue;
-      const x = station.x + spot.x, y = station.y + spot.y;
-      const full = !!does && this.framing !== 'overview';
-      does?.setVisible(full).setOrigin(0.5, 0);
-      name.setOrigin(0.5, full ? 1 : 0.5);
-      plate.setPosition(x, y).setScale(scale).setDepth(SIGN_DEPTH);
-    }
-    if (this.framing === 'kitchen') this.clearSigns(onScreen);
-    for (const [id, { plate }] of this.signs) {
-      if (!plate.visible || !signSpots[id]?.line) continue;
-      const station = this.station(id);
-      this.signLines.lineBetween(station.x, station.y - 45, plate.x, plate.y);
-    }
+  /** CSS px on the screen for one unit of the world. */
+  private onScreen() {
+    return this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
   }
-  /**
-   * Moves a kitchen sign that the screen's edge or the HUD would cut to the nearest place clear of them, of
-   * the other signs and of where the marks of the stoves hang. There it lies over the furniture.
-   */
-  private clearSigns(onScreen: number) {
-    const { width, height } = this.canvasBox(), camera = this.cameraMotion.current();
-    const css = ({ left, top, right, bottom }: Box) => ({
-      left: width / 2 + (left - camera.x) * onScreen, right: width / 2 + (right - camera.x) * onScreen,
-      top: height / 2 + (top - camera.y) * onScreen, bottom: height / 2 + (bottom - camera.y) * onScreen,
-    });
-    const around = (x: number, y: number, w: number, h: number) => css({ left: x - w, right: x + w, top: y - h, bottom: y + h });
-    // The places of a stove's marks count whether a pan is on or not, so that no sign jumps when one is.
-    const marks: Box[] = [];
-    for (const slot of STOVE_SLOTS) {
-      const stove = this.station(slot);
-      if (stove.visible) marks.push(around(stove.x + tagSpots[slot]!.x, stove.y - PAN_TAG, 24, 10), around(stove.x, stove.y - STATION.h - 14, 17, 17));
-    }
-    const boxes = new Map([...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [id, css(plate.getBounds())]));
-    for (const { id, zone } of wholeRoom.entries) {
-      const box = boxes.get(id);
-      if (!box || zone !== 'kitchen') continue;
-      // A station that is itself off the screen keeps its sign with it.
-      const station = this.station(id), foot = around(station.x, station.y, 0, 0);
-      if (foot.left < 0 || foot.left > width || foot.top < 0 || foot.top > height) continue;
-      const cut = box.left < 0 || box.top < 0 || box.right > width || box.bottom > height
-        || this.hud.some(panel => box.left < panel.right && panel.left < box.right && box.top < panel.bottom && panel.top < box.bottom);
-      if (!cut) continue;
-      const others = [...boxes].filter(([other]) => other !== id).map(([, taken]) => taken);
-      const { dx, dy } = clearShift(box, width, height, [...this.hud, ...marks, ...others]);
-      boxes.set(id, { left: box.left + dx, right: box.right + dx, top: box.top + dy, bottom: box.bottom + dy });
-      const { plate } = this.signs.get(id)!;
-      plate.setPosition(plate.x + dx / onScreen, plate.y + dy / onScreen).setDepth(MOVED_SIGN_DEPTH);
-    }
+  /** Everything that hangs over the room, in units of the world. */
+  private markBoxes(): (readonly [string, Box])[] {
+    return [
+      ...this.tags.slice(0, this.usedTags).map(({ key, box }) => [key, box] as const),
+      ...[...this.guests.values()].filter(({ patience }) => patience.track.visible).map(({ id, patience }) => [`patience-${id}`, patience.track.getBounds()] as const),
+      ...[...this.heat].filter(([, sign]) => sign.visible).map(([slot, sign]) => [`heat-${slot}`, sign.getBounds()] as const),
+      ...this.pick.visible ? [['pick', this.pick.getBounds()] as const] : [],
+    ];
+  }
+  /** The numbers of the tables and, for a moment, the name of the place the active hero has reached. */
+  private syncWords() {
+    const onScreen = this.onScreen();
+    for (const number of this.tableNumbers.values()) number.setScale(Math.max(NUMBER_SIZE, NUMBER_SIZE / onScreen) / WORDS_FONT);
+    const place = this.session.placeName();
+    this.placeName.setVisible(!!place);
+    if (!place) return;
+    this.namedPlace = place.targetId;
+    const entry = wholeRoom.entries.find(({ id }) => id === place.targetId)!, target = this.targets.find(({ id }) => id === entry.id)!;
+    if (this.placeName.text !== entry.name) this.placeName.setText(entry.name);
+    this.placeName.setScale(NAME_SIZE / WORDS_FONT / onScreen).setAlpha(graphics.reducedMotion() ? 1 : place.strength);
+    const { left, right, top } = this.bounds(target), { displayWidth: w, displayHeight: h } = this.placeName;
+    const x = (left + right) / 2, y = top - 4 - h / 2;
+    // Off the edge of the screen, the HUD, the marks there and the face of whoever has come.
+    const hero = project(this.session.heroes().find(({ id }) => id === this.session.activeHero())!.foot, view);
+    const face = { left: hero.x - 12, right: hero.x + 12, top: hero.y - FIGURE.h, bottom: hero.y - 42 };
+    const bars = this.progress.filter(({ track }) => track.visible).map(({ track }) => track.getBounds());
+    const taken = [face, ...bars, ...this.markBoxes().map(([, box]) => box)].map(box => this.screenBox(box));
+    const { width, height } = this.canvasBox();
+    const { dx, dy } = clearShift(this.screenBox({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 }), width, height, [...this.hud, ...this.panels, ...taken]);
+    this.placeName.setPosition(x + dx / onScreen, y + dy / onScreen);
   }
   /** Shows what a person is doing. The food in their hands follows the picture (`syncKitchen`). */
   private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, ahead = 0, ...state }: {
@@ -1124,9 +1111,9 @@ export class BistroScene extends Phaser.Scene {
       const box = this.screenBox({ left, top, right: left + width, bottom: top + height });
       const { width: screenWidth, height: screenHeight } = this.canvasBox();
       const bars = [...this.guests.values()].filter(({ patience }) => patience.track.visible).map(({ patience }) => this.screenBox(patience.track.getBounds()));
-      const occupied = [...bars, ...this.tags.slice(0, this.usedTags - 1).filter(other => other.key.startsWith('guest-')).map(other => this.screenBox(other.box))];
+      const occupied = [...bars, ...this.tags.slice(0, this.usedTags - 1).filter(other => other.key === 'pass' || other.key.startsWith('guest-')).map(other => this.screenBox(other.box))];
       const { dx, dy } = clearShift(box, screenWidth, screenHeight, [...this.hud, ...occupied]);
-      const onScreen = this.cameras.main.zoom * (this.game.canvas.getBoundingClientRect().height || this.scale.height) / this.scale.height;
+      const onScreen = this.onScreen();
       left += dx / onScreen;
       top += dy / onScreen;
       y += dy / onScreen;
@@ -1142,6 +1129,15 @@ export class BistroScene extends Phaser.Scene {
     const { stations, pans, pass, served } = this.session.roomMarks();
     const previous = this.usedTags;
     this.usedTags = 0;
+    // First, so that the pictures over the guests keep clear of it.
+    this.pick.setVisible(!!pass);
+    if (pass) {
+      const shelf = this.station('pass'), { x, y } = passSpot(shelf, pass.place);
+      this.pick.setPosition(x, y);
+      const numbers = pass.tableIds.map(id => id.split('-')[1]!);
+      const lines = Array.from({ length: Math.ceil(numbers.length / PICKUP_PER_LINE) }, (_, i) => numbers.slice(i * PICKUP_PER_LINE, (i + 1) * PICKUP_PER_LINE).join(', '));
+      if (lines.length) this.tag('pass', shelf.x + PICKUP.x, shelf.y + PICKUP.y, ['→ стіл', ...lines].join('\n'), null, 'plain', 'left');
+    }
     const { over, door } = this.session.departures();
     for (const guest of this.session.guests()) {
       const sprite = this.guests.get(guest.id);
@@ -1195,14 +1191,6 @@ export class BistroScene extends Phaser.Scene {
       if (stationId === 'counter' && this.atWork.get('hero-1') === stationId) continue;
       const station = this.station(stationId), spot = tagSpots[stationId]!;
       this.tag(`station-${stationId}`, station.x + spot.x, station.y + spot.y, numbered(number), dishId);
-    }
-    this.pick.setVisible(!!pass);
-    if (pass) {
-      const shelf = this.station('pass'), { x, y } = passSpot(shelf, pass.place);
-      this.pick.setPosition(x, y);
-      const numbers = pass.tableIds.map(id => id.split('-')[1]!);
-      const lines = Array.from({ length: Math.ceil(numbers.length / PICKUP_PER_LINE) }, (_, i) => numbers.slice(i * PICKUP_PER_LINE, (i + 1) * PICKUP_PER_LINE).join(', '));
-      if (lines.length) this.tag('pass', shelf.x + PICKUP.x, shelf.y + PICKUP.y, ['→ стіл', ...lines].join('\n'), null, 'plain', 'left');
     }
     for (const id of served?.tableIds ?? []) {
       const { x, y } = this.station(id);
@@ -1267,6 +1255,8 @@ export class BistroScene extends Phaser.Scene {
     for (const [id, station] of this.atWork) {
       (this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image)?.setDepth(this.station(station).depth + AT_WORK);
     }
+    // Over the dish and the chair, under whoever stands before the table.
+    for (const [id, number] of this.tableNumbers) number.setDepth(this.station(id).depth + 0.6);
     for (const [id, table] of this.seated) this.guests.get(id)?.image.setDepth(this.station(table).depth + AT_TABLE);
   }
   /** The box round what is drawn of a target: its frames keep to the model and leave the neighbours alone. */
@@ -1300,10 +1290,25 @@ export class BistroScene extends Phaser.Scene {
       this.sortDepth();
     };
     if (cell) stand(cell);
-    // The dry shelf shares the fridge's tap in the measurement, and the drainer the sink's: each pair is one place.
-    const pick = picker(this.tapShapes().map(shape => ({ ...shape, id: shape.id === 'dry-shelf' ? 'fridge' : shape.id === 'drainer' ? 'sink' : shape.id })));
+    const pick = this.placePicker();
     if (cell) stand(foot);
-    return { pick, hud: this.hudBoxes(0).hard };
+    return { pick, hud: this.coveredBoxes() };
+  }
+  /** All that lies over the room now, without a margin. */
+  private coveredBoxes() {
+    const { hard, talk, panels } = this.hudBoxes(0);
+    return [...hard, ...talk, ...panels];
+  }
+  /** Which place a tap at a point of the screen means, with the shared ones as one. */
+  private placePicker() {
+    return picker(this.tapShapes().map(shape => ({ ...shape, id: placeOf(shape.id) })));
+  }
+  /** The side of the largest square on the screen where a tap means this place, up to `OVERVIEW_TAP`. */
+  private ownedSquare(id: string) {
+    const place = placeOf(id), pick = this.placePicker(), hud = this.coveredBoxes();
+    const parts = this.tapShapes().filter(shape => placeOf(shape.id) === place).flatMap(({ points }) => points), { left, right, top, bottom } = bounds(parts);
+    return ownSquare((x, y) => pick(x, y) === place && !hud.some(box => x >= box.left && x < box.right && y >= box.top && y < box.bottom),
+      { left: left - 8, right: right + 8, top: top - 8, bottom: bottom + 8 }, OVERVIEW_TAP);
   }
   /** The frontmost silhouette under the finger, else the nearest within 8 CSS px (TR §3.3). */
   private hit(x: number, y: number) {
@@ -1358,7 +1363,6 @@ export class BistroScene extends Phaser.Scene {
     this.syncRoomPicture();
     this.syncBoard();
     this.updateCamera(delta);
-    this.syncSigns();
     this.fullSign.setVisible(this.session.seatingStopped());
     const broken = this.session.broken();
     this.brokenSign.setVisible(!!broken);
@@ -1388,7 +1392,8 @@ export class BistroScene extends Phaser.Scene {
       setFill(fill, 'progress-fill', task.progress / workOf(task.operationId, this.session.equipment(), 'portions' in task ? task.portions : 1)).setPosition(station.x, y);
     });
     this.drawHintMark();
-    if (!this.touchScene) this.syncMarks();
+    this.syncMarks();
+    this.syncWords();
     this.dropSpentFrame();
     if (this.session.paused()) return;
     const people = this.syncPeople();

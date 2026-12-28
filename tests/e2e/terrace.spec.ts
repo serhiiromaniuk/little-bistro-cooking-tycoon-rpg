@@ -112,7 +112,7 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   const point = await targetPoint(page, 'table-7');
   await page.touchscreen.tap(point.x, point.y);
   await expect.poll(async () => (await saved(page)).guests.find(guest => guest.tableId === 'table-7')?.phase).toBe('waiting-food');
-  await expect(page.locator('.tickets')).toContainText('Тераса 1');
+  await expect(page.locator('.tickets')).toContainText('Стіл 7');
   await page.screenshot({ path: testInfo.outputPath('open.png') });
 
   // The night before a day of rain the paper says so.

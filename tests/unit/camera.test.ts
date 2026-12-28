@@ -1,66 +1,96 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
-import { cameraTransition, clearShift, frameCamera, viewClear } from '../../src/scene/camera';
+import { startLayout } from '../../src/content/layout';
+import { cameraTransition, clearShift, frameSilhouettes, viewClear, type Box, type CameraTransform, type Framing } from '../../src/scene/camera';
+import { project, view as iso } from '../../src/scene/iso';
+
+/** Boxes about as large as the models, in place of the outlines of the pictures. */
+const outlines = (layout = startLayout) => new Map(layout.entries.map(({ id, position, footprint }) => {
+  const { x, y } = project({ x: position.x + footprint.w, y: position.y + footprint.h }, iso);
+  return [id, { left: x - 32, right: x + 32, top: y - 64, bottom: y }];
+}));
+const frame = (framing: Framing, width: number, height: number, hud: Box[], layout = startLayout, others: Box[] = []) => frameSilhouettes(framing, width, height, hud, layout, outlines(layout), others);
+const clear = (view: CameraTransform, framing: Framing, width: number, height: number, hud: Box[], layout = startLayout) => viewClear(view, framing, width, height, hud, layout, outlines(layout));
 
 describe('camera framing', () => {
   it.each([[960, 540], [1280, 720]])('fits each projected view at %ix%i', (width, height) => {
-    const kitchen = frameCamera('kitchen', width, height, [])!;
-    const dining = frameCamera('dining', width, height, [])!;
-    const overview = frameCamera('overview', width, height, [])!;
+    const kitchen = frame('kitchen', width, height, []);
+    const dining = frame('dining', width, height, []);
+    const overview = frame('overview', width, height, []);
     expect(kitchen.x).toBeLessThan(dining.x);
     expect(kitchen.y).toBeLessThan(dining.y);
     expect(kitchen.zoom).toBeGreaterThan(overview.zoom);
-    expect(dining.zoom).toBeCloseTo(kitchen.zoom);
+    // The hall has nothing along its back wall.
+    expect(dining.zoom).toBeGreaterThanOrEqual(kitchen.zoom);
     expect(overview.zoom).toBeGreaterThan(0);
   });
   it('shifts around the clock and the portraits at full height', () => {
     const hud = [{ left: 0, top: 0, right: 390, bottom: 140 }, { left: 0, top: 285, right: 390, bottom: 390 }];
-    const centered = frameCamera('kitchen', 844, 390, [])!;
-    const shifted = frameCamera('kitchen', 844, 390, hud)!;
+    const centered = frame('kitchen', 844, 390, []);
+    const shifted = frame('kitchen', 844, 390, hud);
     expect(shifted.zoom).toBe(centered.zoom);
     expect(shifted.zoom).toBeGreaterThanOrEqual(1.08);
     expect(shifted.x).toBeLessThan(centered.x);
-    // Fridge bounds, including the hit padding.
-    expect(422 + (400 - 54 - shifted.x) * shifted.zoom).toBeGreaterThanOrEqual(390);
+    expect(clear(centered, 'kitchen', 844, 390, hud)).toBe(false);
+    expect(clear(shifted, 'kitchen', 844, 390, hud)).toBe(true);
   });
 
   it('can request compact controls before shrinking the view', () => {
     const hud = [{ left: 0, top: 0, right: 844, bottom: 390 }];
-    expect(frameCamera('kitchen', 844, 390, hud, undefined, [], false)).toBeNull();
-    expect(frameCamera('kitchen', 844, 390, hud).zoom).toBeCloseTo(1.08);
+    expect(frameSilhouettes('kitchen', 844, 390, hud, startLayout, outlines(), [], 1)).toBeNull();
+    expect(frame('kitchen', 844, 390, hud).zoom).toBeCloseTo(1.08);
   });
 
   it('keeps the 390 px zoom limit when the canvas rounds down to a fractional height', () => {
     const hud = [{ left: 0, top: 0, right: 844, bottom: 390 }];
-    expect(frameCamera('dining', 844, 389.9375, hud).zoom).toBeCloseTo(1.08);
+    expect(frame('dining', 844, 389.9375, hud).zoom).toBeCloseTo(1.08);
   });
 
   it('shrinks around a panel, and at the limit covers the least', () => {
     const column = { left: 230, top: 60, right: 300, bottom: 200 };
-    const shrunk = frameCamera('kitchen', 667, 320, [column]);
-    expect(shrunk.zoom).toBeLessThan(frameCamera('kitchen', 667, 320, []).zoom);
-    expect(viewClear(shrunk, 'kitchen', 667, 320, [column])).toBe(true);
+    const shrunk = frame('kitchen', 667, 320, [column]);
+    expect(shrunk.zoom).toBeLessThan(frame('kitchen', 667, 320, []).zoom);
+    expect(clear(shrunk, 'kitchen', 667, 320, [column])).toBe(true);
     // Too wide to pass on either side: the room still moves away from it.
     const wall = { left: 0, top: 60, right: 400, bottom: 260 };
-    const least = frameCamera('kitchen', 667, 320, [wall]);
+    const least = frame('kitchen', 667, 320, [wall]);
     expect(least.zoom).toBeCloseTo(0.78);
-    expect(viewClear(least, 'kitchen', 667, 320, [wall])).toBe(false);
+    expect(clear(least, 'kitchen', 667, 320, [wall])).toBe(false);
     expect(least.x).toBeLessThan(shrunk.x);
+  });
+
+  it('stops shrinking at the share it is given', () => {
+    const column = [{ left: 230, top: 60, right: 300, bottom: 200 }];
+    const full = frame('kitchen', 667, 320, []).zoom, shrunk = frame('kitchen', 667, 320, column).zoom;
+    const least = (share: number) => frameSilhouettes('kitchen', 667, 320, column, startLayout, outlines(), [], share);
+    expect(least(shrunk / full - 0.02)!.zoom).toBeCloseTo(shrunk);
+    expect(least(shrunk / full + 0.02)).toBeNull();
   });
 
   it('lets bare floor leave the screen before it covers a table', () => {
     // The hall with its terrace on the smallest phone, while the heroes talk.
     const { layout } = roomOf({ built: ['terrace'] });
     const hud = [[8, 8, 224, 66], [422, 8, 659, 52], [8, 268, 218, 312], [217, 76, 475, 143]].map(([left, top, right, bottom]) => ({ left: left!, top: top!, right: right!, bottom: bottom! }));
-    const seen = frameCamera('dining', 667, 320, hud, layout);
-    expect(viewClear(seen, 'dining', 667, 320, hud, layout)).toBe(true);
+    const seen = frame('dining', 667, 320, hud, layout);
+    expect(clear(seen, 'dining', 667, 320, hud, layout)).toBe(true);
   });
 
   it('tells a view that still clears the HUD from one that does not', () => {
-    const view = frameCamera('kitchen', 844, 390, []);
-    expect(viewClear(view, 'kitchen', 844, 390, [{ left: 0, top: 0, right: 100, bottom: 60 }])).toBe(true);
-    expect(viewClear(view, 'kitchen', 844, 390, [{ left: 380, top: 150, right: 460, bottom: 200 }])).toBe(false);
-    expect(viewClear({ ...view, x: view.x + 300 }, 'kitchen', 844, 390, [])).toBe(false);
+    const view = frame('kitchen', 844, 390, []);
+    expect(clear(view, 'kitchen', 844, 390, [{ left: 0, top: 0, right: 100, bottom: 60 }])).toBe(true);
+    expect(clear(view, 'kitchen', 844, 390, [{ left: 400, top: 60, right: 480, bottom: 120 }])).toBe(false);
+    expect(clear({ ...view, x: view.x + 300 }, 'kitchen', 844, 390, [])).toBe(false);
+  });
+
+  it('makes room for the places of the guests too', () => {
+    // Somebody in the far corner of the line, under the clock in a view that shows only the tables.
+    const guest = { left: 716, right: 756, top: 190, bottom: 274 };
+    const bare = frame('dining', 844, 390, []);
+    const at = { x: 422 + (guest.left - bare.x) * bare.zoom, y: 195 + (guest.top - bare.y) * bare.zoom };
+    const hud = [{ left: at.x, top: 0, right: at.x + 60, bottom: at.y + 30 }];
+    const seen = frame('dining', 844, 390, hud, startLayout, [guest]);
+    expect(viewClear(seen, 'dining', 844, 390, hud, startLayout, outlines(), [guest])).toBe(true);
+    expect(viewClear(bare, 'dining', 844, 390, hud, startLayout, outlines(), [guest])).toBe(false);
   });
 
   it('moves a cut sign the shortest way onto the screen and off the HUD', () => {

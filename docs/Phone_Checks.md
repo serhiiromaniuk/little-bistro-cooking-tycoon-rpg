@@ -202,7 +202,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T48 hall and bars: on both phones check the lamps' warm light over each wall colour (canvas blend modes) and the small patience bars in the line. Desktop browser only.
 - T48 new guest clips: inspect office workers, freelancers, the regular and Oksana seated on both phones; desktop views only, renderer provisional.
 - T54 kitchen places: on both phones check that the dry shelf, drainer, tea corner, shelf and dirty rack are told apart and can each be tapped (grey layout; final art is T60).
-- T54 touch: try `?touch=1` on both phones with tickets open and Lev at the counter. Desktop Chromium and WebKit only, renderer provisional.
+- T54, T59 touch and words: on both phones tap places with tickets open and Lev at the counter, tap a small place in «Огляд», and read the 2 s names and table numbers. Desktop browsers only, renderer provisional.
 - T54 one person per cell: on a phone, with staff on the shift, check that people stepping aside looks natural and «Чекає місця» is clear.
 - Chair side metadata preserves the existing seating layout; real-phone checks remain pending.
 - T54 passing: on both phones, watch Mira and a couple cross on one line and check that it reads as passing side by side. Desktop Chromium and WebKit only.

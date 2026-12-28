@@ -8,7 +8,7 @@ import { agree, dishPhrase, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { assistantWaits, cookWaits, waiterWaits } from '../core/staff';
-import { heroRoles } from '../content/heroes';
+import { heroRoles, isShared } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience, mealTicks, type LeaveReason } from '../core/guests';
 import { starsText } from '../content/reviews';
@@ -46,6 +46,7 @@ import type { GameState, HeroId, QueuedTask } from '../core/state';
 import { STOVE_SLOTS, type Cell, type StoveSlot } from '../content/layout';
 import { closedTables } from '../core/works';
 import { createCheckpoints } from './checkpoints';
+import { createArrivals } from './arrivals';
 import { createCues } from './cues';
 import { guestNotices } from '../ui/notices';
 import type { BistroData, NightData } from '../ui/NightScreen';
@@ -190,9 +191,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let supplierId: SupplierId = 'market';
   let priorPhase = state.phase;
   const cues = createCues(state);
+  const arrivals = createArrivals(state);
   const driver = createFrameDriver(state, pause, () => isTimedPhase(state.phase) && !phasePending, (events) => {
     checkpoints?.tick();
     cues.note(events);
+    arrivals.note();
     const phaseChanged = state.phase !== priorPhase;
     priorPhase = state.phase;
     if (phaseChanged) commitPhase();
@@ -746,6 +749,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     let notify = false;
     if (result.changed) {
       cues.note(result.events, command.type === 'WALK' ? command : undefined);
+      arrivals.note();
       if (command.type === 'PAUSE' || command.type === 'RESUME') driver.reset();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED' || event.type === 'WALK_ORDERED' || event.type === 'WALK_CANCELLED')) checkpoints?.changed();
       const observation = dishEvents(result.events);
@@ -888,6 +892,15 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     overview: () => state.view === 'overview',
     /** What the camera should frame: the whole room, or the zone of the active hero. */
     framing,
+    /** From the overview to the zone of a place, through its hero; the pass and the rack open that of the active one. */
+    openZone(targetId: string) {
+      const zone = findEntry(targetId)!.zone;
+      setPrompt(null);
+      closePrep();
+      send({ type: 'SELECT_CHARACTER', characterId: isShared(targetId) ? state.activeCharacterId : state.characters.find(({ id }) => heroRoles[id].zone === zone)!.id });
+    },
+    /** The place the active hero has just reached, named for a moment. */
+    placeName: () => arrivals.at(state.tick + driver.fraction()),
     /** Orders the active hero. A tap on the other hero's work moves nobody and offers the switch. */
     walkTo(targetId: string) {
       if (left || isPaused(pause)) return;

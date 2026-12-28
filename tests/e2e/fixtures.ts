@@ -270,14 +270,14 @@ export const signals = (page: Page) => page.evaluate(() => window.__bistro!.room
 type Rect = { left: number; top: number; right: number; bottom: number };
 export const apart = (a: Rect, b: Rect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
-/** The names of the counter and the sink stay clear of the orders on the screen. */
-export async function signsClearOfTickets(page: Page) {
+/** The counter and the sink stay clear of the orders on the screen. */
+export async function placesClearOfTickets(page: Page) {
   await cameraSettled(page);
-  const { boxes, tickets } = await page.evaluate(() => {
+  const { places, tickets } = await page.evaluate(() => {
     const list = document.querySelector('.tickets')!.getBoundingClientRect();
-    return { boxes: window.__bistro!.roomSignals!().boxes, tickets: { left: list.left, top: list.top, right: list.right, bottom: list.bottom } };
+    return { places: ['counter', 'sink'].map(id => window.__bistro!.targetRect!(id)!), tickets: { left: list.left, top: list.top, right: list.right, bottom: list.bottom } };
   });
-  for (const key of ['name-counter', 'name-sink']) expect(apart(boxes[key]!, tickets), `${key} ${JSON.stringify([boxes[key], tickets])}`).toBe(true);
+  for (const place of places) expect(apart(place, tickets), JSON.stringify([place, tickets])).toBe(true);
 }
 
 /** Pictures of a night screen at both phone sizes, with `shown` in view and nothing off the side. */

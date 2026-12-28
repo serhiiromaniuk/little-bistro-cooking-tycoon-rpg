@@ -27,7 +27,7 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
         state.orders.push({ ...state.orders[0]!, id, guestId: id });
       }
       Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
-      await page.goto('/?renderer=canvas&touch=1');
+      await page.goto('/?renderer=canvas');
       await seedSave(page, state);
       await page.reload();
       await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
@@ -35,7 +35,10 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
       if (await note.isVisible()) await note.tap();
       await expect(page.locator('.ticket')).toHaveCount(state.guests.length);
       await page.waitForFunction(() => !!window.__bistro?.touch);
-      expect(await page.evaluate(() => Object.keys(window.__bistro!.roomSignals!().boxes).filter(key => key.startsWith('name-')))).toEqual([]);
+      // No place is named, and every table in the room has its number.
+      expect(await page.evaluate(names => window.__bistro!.words!().filter(word => names.includes(word)), entries.map(({ name }) => name))).toEqual([]);
+      expect(await page.evaluate(() => Object.keys(window.__bistro!.roomSignals!().boxes).filter(key => key.startsWith('number-')).sort()))
+        .toEqual(Object.keys(guestCells.seats).map(id => `number-${id}`).sort());
 
       const stands = entries.filter(e => e.zone === 'kitchen').flatMap(e =>
         e.anchors.filter(c => c.x < 6).map(cell => ({ name: `${e.id} ${cell.x},${cell.y}`, cell })));
@@ -88,7 +91,17 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
         const smallest = ids.map(id => [id, Math.min(...Object.values(results).map(r => r[id]))] as const);
         console.log(frame, smallest.map(([id, px]) => `${id}=${px}`).join(' '));
         if (frame === 'overview') {
-          console.log('Overview below 28 px', smallest.filter(([, px]) => px < 28).map(([id]) => id).join(', ') || 'none');
+          const small = smallest.filter(([, px]) => px < 28).map(([id]) => id);
+          console.log('Overview below 28 px', small.join(', ') || 'none');
+          // Such a place opens its zone and starts nothing. A larger one takes the tap, as below.
+          for (const id of small.slice(0, 2)) {
+            const point = await targetPoint(page, id);
+            await page.touchscreen.tap(point.x, point.y);
+            await expect.poll(() => page.evaluate(() => window.__bistro!.camera!().framing)).toBe('kitchen');
+            expect(await page.evaluate(() => [window.__bistro!.selected, ...window.__bistro!.heroes!().flatMap(({ walk, task }) => [walk, task])])).toEqual([null, null, null, null, null]);
+            await page.getByRole('button', { name: 'Огляд' }).tap();
+            await cameraSettled(page);
+          }
         } else {
           for (const [id, px] of smallest) if (px < minimum) failures.push(`${frame} ${id} ${px}px`);
         }

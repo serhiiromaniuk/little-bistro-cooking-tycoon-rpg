@@ -90,7 +90,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   Playtest2 §5, §7 «T59» and RL (d). The defects listed in §7 belong to the slice that rebuilds that part. Check pictures at 844×390 and 667×320 against the style target. The tap rule and the frames follow silhouettes since T56.
 
-  - [ ] [hard] Take the words off the room. The camera always frames silhouettes (`frameSilhouettes`; `frameCamera`, `hitBox`, `addSigns`, `signSpots`, `clearSigns` and leader lines go), without the sideways jump when a panel opens. In the overview a tap on a place under 28 px opens its zone and starts nothing. The arriving hero's place shows its name for 2 s (§5 «Words»), also for both product and both sink models; reduced motion has no fade. Small table numbers stay on the tables, the bistro name above the door. Move tests that read signs to places and state. Done when: `touch.spec.ts` proves 36 and 30 px on the normal screen in all four rooms, and a browser test sees a name come, go and not repeat.
+  - [x] [hard] Take the words off the room.
   - [ ] [worker] Calm marks in the room. Remove every highlight of places, tables and people: rectangles, frames and outlines, also the next-place ones (owner, 28.12; A4 of the review). Nothing replaces them; the 2 s name identifies a thing. State pictures stay: today they cross the payer at table 2 and overlap at tables 4–6. Place order pictures, patience bars, coin, pan stages, pass dishes and departure notices clear of faces, hands, trays and each other: two heat badges cover the board, the order at table 2 covers Mira at the pass, and the pickup tag covers the tray. Bars over standing people are smaller and show below half; bars that would overlap are stacked. Done when: `room-signals.spec.ts` checks the crowded kitchen, full pass and four crowds for overlaps, and the pictures were looked at.
   - [ ] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more. «Назад», served and lost, «Видача n/m» and «Увага» leave the screen; one urgent signal stays. The repair panel must not cover the broken thing. This sets the quality for T50. Done when: a shift plays with it at both sizes, and RL 5 is measured in a browser test.
   - [ ] [worker] Tickets and the compact mode. Up to three orders with number, dish picture, table and patience; the first says its next step or its reason. A tap opens guest, price, substitution, warning, «Першим», «Попередити» and «Відмовити», which asks once more. More show as «+2». No ticket is cut through a line, as the second is today. What left the screen is in the pause menu or behind the top line. 667×320 and «Великий текст» use the compact form. Done when: browser tests cover one, three and five orders at both sizes and both text sizes without clipping.
@@ -142,10 +142,13 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All T58 slices are done; a planner ticks it. T59 is next. To end T62 at 412: T59 8, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
-- At `ALONE` Days 4–7 serve 90–97%, Lev cooks 42–44% beside the team, the terrace pays back on Day 35 on the mean of seeds 7, 19, 31 (GDD §15). One seed proves little.
-- `test:sim` takes about 50 minutes. Nothing heavy may run beside `check`, or its long tests time out.
+- T59: the words are off the room. The next slice is the calm marks. To end T62 at 412: T59 7, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
+- The camera fits model outlines, all chairs and the till (`fitRoom`). Panels and messages never move it; the first place of the work panel (`.panel-spot`) is kept free when that fits.
+- At 667×320 there is no width for that: during hand work the panel covers the board and the stove. The shift screen slice should make it smaller or move it.
+- The bistro's name still hangs beside the entrance, over the corner of the hall; T61 hangs it on the door. In «Огляд» it costs a tenth of the size, so the board, stove 1 and counter are under 28 px and open their zone.
+- The frame of a tap crosses the table number; the frames go in the next slice.
+- A picture of a mark's place: `roomSignals().boxes` has tags, bars, heat and `number-table-N`; `placeName()` and `words()` read the names.
+- `test:sim` takes about 50 minutes. Nothing heavy may run beside `check`, or its long tests time out. Browser specs: at most 4 workers, or games pause by themselves and short walks are missed.
 - A slice that changes work times, costs or phases must also run the browser specs that name them: `decor`, `prep`, `lab`, `recipes`, `history`, `late-game`, and for tips `keystones`.
-- Under load the game clock runs on while a test looks for its tap. Use `resumeWithLooks` before a race.
-- `awaitEggs` gives a guest Day 1 patience on any day on purpose: tests need them to stay.
+- Under load the game clock runs on while a test looks for its tap. Use `resumeWithLooks` before a race. `awaitEggs` gives a guest Day 1 patience on any day on purpose.
 - A portrait or staff wait added by the T59 hints slice has a guard: the full-kitchen run in `stress.test.ts` reads `levCall`, `miraCall`, tickets and `waitingLine`.

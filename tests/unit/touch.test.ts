@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bounds, outline, picker } from '../../src/scene/touch';
+import { bounds, outline, ownSquare, picker } from '../../src/scene/touch';
 
 it('uses opaque pixels and keeps the outline within twelve corners', () => {
   const data = new Uint8ClampedArray(64 * 64 * 4);
@@ -23,4 +23,15 @@ it('takes the front silhouette, then the nearest edge within eight CSS pixels', 
   expect(pick(10, 25)).toBe('back');
   expect(pick(25, 28)).toBe('front');
   expect(pick(41, 26)).toBeUndefined();
+});
+
+it('measures the largest square of a place that nothing else takes', () => {
+  // 30 px wide and 40 high, with a neighbour over its right third and a button across its foot.
+  const mine = (x: number, y: number) => x > 10 && x < 40 && y > 5 && y < 45 && !(x > 30 && y < 25);
+  const box = { left: 0.4, right: 60, top: 0.4, bottom: 60 };
+  expect(ownSquare(mine, box, 100)).toBe(20);
+  expect(ownSquare((x, y) => mine(x, y) && y < 35, box, 100)).toBe(20);
+  expect(ownSquare((x, y) => mine(x, y) && y < 20, box, 100)).toBe(15);
+  expect(ownSquare(mine, box, 12)).toBe(12);
+  expect(ownSquare(() => false, box, 28)).toBe(0);
 });

@@ -41,11 +41,19 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     for (const person of staff) {
       expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), person.id)).toMatch(new RegExp(`^standing-${person.frame}-(front|back)$`));
     }
+    // The waiter's walk lasts about a second, so every frame of it is looked at from here on.
+    await page.evaluate(() => {
+      const clips = new Set<string>();
+      Object.assign(window, { clips });
+      const look = () => { clips.add(window.__bistro!.spriteClip!('waiter-1') ?? ''); requestAnimationFrame(look); };
+      look();
+    });
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     for (const [id, clip] of [['helper-1', 'helper-clear'], ['cook-1', 'cook-stir'], ['assistant-1', 'assistant-wash']] as const) {
       await expect.poll(() => page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toContain(clip);
     }
-    await expect.poll(() => page.evaluate(() => window.__bistro!.spriteClip!('waiter-1'))).toMatch(/^waiter-walk-(front|back)-01$/);
+    // Reduced motion holds the first frame of the walk.
+    await expect.poll(() => page.evaluate(() => [...(window as unknown as { clips: Set<string> }).clips].filter(clip => clip.startsWith('waiter-walk-')))).toEqual([expect.stringMatching(/^waiter-walk-(front|back)-01$/)]);
     await cameraSettled(page);
     await page.screenshot({ path: info.outputPath('staff-at-work.png') });
   });

@@ -10,19 +10,13 @@ import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
-/**
- * Kitchen station signs that are off the screen in part or lie under a button or a panel. The two that
- * have to move on the smallest screen must not land under a mark of a stove or of the ware either.
- */
-const cutSigns = (page: Page) => page.evaluate(() => {
-  const { boxes } = window.__bistro!.roomSignals!();
+/** Places of the kitchen that are off the screen in part or lie under a button or a panel. */
+const cutPlaces = (page: Page) => page.evaluate(() => {
   const hud = Array.from(document.querySelectorAll('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *'), element => element.getBoundingClientRect());
-  const marks = Object.entries(boxes).filter(([key]) => /^(pan|heat|count)-/.test(key)).map(([, box]) => box);
-  return ['fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass'].filter(id => {
-    const sign = boxes[`name-${id}`]!;
-    const under = id === 'fridge' || id === 'stove2' ? [...hud, ...marks] : hud;
-    return sign.left < 0 || sign.top < 0 || sign.right > innerWidth || sign.bottom > innerHeight
-      || under.some(box => sign.left < box.right - 1 && box.left < sign.right - 1 && sign.top < box.bottom - 1 && box.top < sign.bottom - 1);
+  return ['dry-shelf', 'fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'drainer', 'counter', 'tea-corner', 'shelf', 'pass', 'rack'].filter(id => {
+    const place = window.__bistro!.targetRect!(id)!;
+    return place.left < 0 || place.top < 0 || place.right > innerWidth || place.bottom > innerHeight
+      || hud.some(box => place.left < box.right - 1 && box.left < place.right - 1 && place.top < box.bottom - 1 && box.top < place.bottom - 1);
   });
 });
 
@@ -106,7 +100,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         await cameraSettled(page);
         expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe('kitchen');
         await capture('kitchen');
-        expect(await cutSigns(page)).toEqual([]);
+        expect(await cutPlaces(page)).toEqual([]);
       }
     });
   }

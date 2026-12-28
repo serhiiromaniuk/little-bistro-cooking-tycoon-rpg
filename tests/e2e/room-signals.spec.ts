@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, apart, cameraSettled, expect, heroes, savedSlots, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, apart, cameraSettled, expect, heroes, savedSlots, seedSave, signals, placesClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import { expiryOf } from '../../src/core/stock';
@@ -89,7 +89,7 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
     'bubble-order', 'heat-heating', 'heat-ready',
     'patience-track', 'patience-good', 'patience-fair', 'patience-track-low', 'patience-low',
   ]));
-  await signsClearOfTickets(page);
+  await placesClearOfTickets(page);
   await page.screenshot({ path: test.info().outputPath('kitchen.png') });
   // Left alone, the pans go through every other stage.
   const seen = new Set<string>(), shots = new Set(['heat-soon', 'heat-overcooking', 'heat-burnt']);
@@ -178,7 +178,7 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass']);
     // The salad in his hands goes to the board, which has an outline and no tag.
     expect(await page.evaluate(() => window.__bistro!.roomSignals!().outlined)).toContain('cutting-board');
-    await signsClearOfTickets(page);
+    await placesClearOfTickets(page);
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
       expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
     }

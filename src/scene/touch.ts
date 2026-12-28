@@ -97,3 +97,21 @@ export function picker(shapes: { id: string; depth: number; points: Point[] }[])
     return winner;
   };
 }
+
+/**
+ * The side of the largest square of CSS pixels in `box` where every tap is `mine`, counted up to `enough`.
+ * Each cell holds the largest square that ends there.
+ */
+export function ownSquare(mine: (x: number, y: number) => boolean, box: Box, enough: number) {
+  const left = Math.floor(box.left), width = Math.ceil(box.right) - left;
+  let above = new Array<number>(width + 1).fill(0), largest = 0;
+  for (let y = Math.floor(box.top); y < box.bottom && largest < enough; y++) {
+    const row = [0];
+    for (let i = 1; i <= width; i++) {
+      row[i] = mine(left + i - 0.5, y + 0.5) ? 1 + Math.min(row[i - 1]!, above[i]!, above[i - 1]!) : 0;
+      largest = Math.max(largest, row[i]!);
+    }
+    above = row;
+  }
+  return Math.min(largest, enough);
+}
