@@ -1,10 +1,12 @@
-// One food, one picture (Playtest2 §3): eggs and tea are followed by their sprites from the source to
+// One food, one picture (Playtest2 §3): dishes are followed by their sprites from the source to
 // the pass or the table. Every drawn frame is sampled and holds exactly one picture of each food.
 import type { Page } from '@playwright/test';
 import { advanceUntil, expect, seedSave, targetPoint, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
 import { findDish } from '../../src/content/dishes';
+import { ingredients } from '../../src/content/ingredients';
+import { expiryOf } from '../../src/core/stock';
 import { createPauseController } from '../../src/core/pause';
 import { awaitEggs } from '../unit/waiting';
 
@@ -168,3 +170,75 @@ test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ pa
   await followed(page, 'fried-eggs', ['cook-1 -0', 'pan-stove -1', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-0']);
   await followed(page, 'tea', ['cook-1 -1', 'pan-stove -1', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-1']);
 });
+
+function waitingForDish(dishId: string, day: number): GameState {
+  const state = createGameState(1);
+  state.day = day;
+  awaitEggs(state);
+  state.menu = ['tea', dishId];
+  const dish = findDish(dishId)!;
+  Object.assign(state.orders[0]!, { dishId, priceMinor: dish.priceMinor });
+  state.guests[0]!.patience = 3600;
+  state.story = { learned: [], opened: [], hints: false };
+  for (const ingredientId of dish.ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 3, unitCostMinor: ingredients.find(item => item.id === ingredientId)!.unitCostMinor, expiresDay: expiryOf(ingredientId, day - 1) });
+  return serving(state);
+}
+
+for (const [dishId, day, heat] of [['salad', 2, 0], ['pasta', 3, 200], ['soup', 4, 300]] as const) {
+  test(`Lev carries ${dishId} from products to the table`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await load(page, waitingForDish(dishId, day));
+    await tap(page, 'fridge');
+    await seen(page, dishId, 'hero-1 -0', `${dishId}-tray`);
+    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.task)).toBeNull();
+    await tap(page, 'cutting-board');
+    await seen(page, dishId, 'work-hero-1 -1', `${dishId}-board`);
+    await expect(page.getByText(/Торкайся, щоб різати/)).toBeVisible();
+    await page.getByRole('button', { name: 'Хай робить сам' }).tap();
+    await seen(page, dishId, 'hero-1 -1');
+    await tap(page, 'shelf');
+    await seen(page, dishId, 'aside -1', `${dishId}-shelf`);
+    await tap(page, 'shelf');
+    await seen(page, dishId, 'hero-1 -1');
+    if (heat) {
+      await tap(page, 'stove');
+      await seen(page, dishId, 'pan-stove -2', `${dishId}-pot`);
+      await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), heat);
+      await tap(page, 'stove');
+      await seen(page, dishId, 'hero-1 -2');
+    }
+    await tap(page, 'counter');
+    await seen(page, dishId, 'work-hero-1', `${dishId}-counter`);
+    await expect(page.getByText(dishId === 'soup' ? /Торкайся, щоб налити/ : /Торкайся, щоб викласти/)).toBeVisible();
+    await page.getByRole('button', { name: 'Хай робить сам' }).tap();
+    await seen(page, dishId, 'hero-1', `${dishId}-plate`);
+    await tap(page, 'pass');
+    await seen(page, dishId, 'pass-0', `${dishId}-pass`);
+    await page.getByRole('button', { name: /^Міра,/ }).tap();
+    await tap(page, 'pass');
+    await seen(page, dishId, 'hero-2');
+    await tap(page, 'table-1');
+    await seen(page, dishId, 'meal-table-1', `${dishId}-table`);
+    await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'aside -1', 'hero-1 -1', ...(heat ? ['pan-stove -2', 'hero-1 -2'] : []), 'work-hero-1', 'hero-1', 'pass-0', 'hero-2', 'meal-table-1']);
+  });
+}
+
+for (const [dishId, day] of [['pasta', 3], ['soup', 4]] as const) {
+  test(`${dishId} visibly burns in its pot`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const dish = findDish(dishId)!;
+    await load(page, waitingForDish(dishId, day));
+    await tap(page, 'fridge');
+    await seen(page, dishId, 'hero-1 -0');
+    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.task)).toBeNull();
+    await tap(page, 'cutting-board');
+    await seen(page, dishId, 'work-hero-1 -1');
+    await page.getByRole('button', { name: 'Хай робить сам' }).tap();
+    await seen(page, dishId, 'hero-1 -1');
+    await tap(page, 'stove');
+    await seen(page, dishId, 'pan-stove -2');
+    await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks), dish.heatingTicks + dish.readyTicks + dish.overcookingTicks + 5);
+    await seen(page, dishId, 'pan-stove -burnt', `${dishId}-burnt`);
+    await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'pan-stove -2', 'pan-stove -burnt']);
+  });
+}

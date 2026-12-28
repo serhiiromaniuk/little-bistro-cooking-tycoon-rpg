@@ -562,9 +562,10 @@ def heated_mozzarella_toast():
 
 
 def heated_pasta():
-    frying_pan()
-    nest(PASTA, 6, 11, 18, -3)
-    cubes([(-7, 2), (0, 3), (-2, -3)], 10.5, TOMATO, 3.2)
+    pot('#E8C986')
+    for right, front in ((-4, -2), (2, 2), (5, -3), (-4, 4)):
+        hoop(right, front, 13.6, 3.2, 0.8, PASTA)
+    cubes([(-7, 2), (0, 3), (-2, -3)], 14, TOMATO, 3.2)
 
 
 def heated_mushroom_pasta():

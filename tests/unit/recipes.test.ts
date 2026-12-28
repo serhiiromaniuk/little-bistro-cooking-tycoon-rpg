@@ -161,7 +161,7 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
       if (following) {
         expect(nextStep(hero().carrying!)).toBe(following);
         const next = { chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', heat: 'Поставити на плиту', assemble: 'Зібрати на стільниці', plate: 'Викласти на стільниці', take: 'Взяти продукти' };
-        expect(orderTickets(state)[0]!.next).toBe(next[following]);
+        expect(orderTickets(state)[0]!.next).toBe(dishId === 'soup' && following === 'plate' ? 'Налити суп на стільниці' : next[following]);
       }
     });
     expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });

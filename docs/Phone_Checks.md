@@ -221,3 +221,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T56 first day: on both phones play day 1 by the lesson cards alone and note any card that is unclear, late or needs scrolling (at 667×320 with a ticket only its first two lines show). Desktop Chromium only, renderer provisional.
 - T56 reaction-time bot: real-phone day-one play and touch counts remain pending; renderer provisional.
 - T56 tap areas: on both phones tap the middle of each station, table and the till, also with a hero standing beside it, and note taps that miss or land on a neighbour. Outlines are traced from the pictures; desktop Chromium only, renderer provisional.
+
+- T57 food: check salad, pasta and soup stages and soup wording on both phones; desktop Chromium only, renderer provisional.
