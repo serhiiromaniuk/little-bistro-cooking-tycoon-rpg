@@ -3,9 +3,8 @@ import { hasBoard, stopListOf } from './board.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { putOnRack } from './wares.ts';
-import { RACK_ENTRY_ID } from '../content/heroes.ts';
-import { inArea, startLayout, type Cell } from '../content/layout.ts';
-import { cancelWalk, makeWay, routeRound, spotOf, standingCells, standingPeople, TICKS_PER_CELL } from './movement.ts';
+import { type Cell } from '../content/layout.ts';
+import { cancelWalk, freeRackForGuest, HATCH_CELL, makeWay, routeRound, spotOf, standingCells, standingPeople, TICKS_PER_CELL } from './movement.ts';
 import { cellKey } from './paths.ts';
 import { roomOf } from './room.ts';
 import { closedTables, openProjects } from './works.ts';
@@ -162,8 +161,7 @@ function scripted(arrival: Arrival): Arrival {
     patience: fullPatience(firstGuest.type, 1) };
 }
 
-/** Where guests who return their dishes hand them in: the hall side of the dirty rack. */
-export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(startLayout, 'dining', cell))!;
+export { HATCH_CELL } from './movement.ts';
 
 /** Round whoever stands on the way, heroes and staff before guests, and past the rack with a dish to return. Both ends are included. */
 export function guestWay(state: GameState, guest: Guest, from: Cell, to: Cell, standing = standingCells(state)): Cell[] {
@@ -324,7 +322,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       if (state.tick - guest.sinceTick < mealTicks(guest.type)) continue;
       // With nowhere to stand and pay, they stay on their chair.
       const place = deskPlace(state, guest);
-      if (!place) continue;
+      if (!place || (guest.ware && guest.returnsDishes && !freeRackForGuest(state, guest))) continue;
       if (guest.ware && !guest.returnsDishes) {
         events.push(...observe(state, `${guest.type}:leaves`));
         state.tableWares[guest.tableId!] = guest.ware;

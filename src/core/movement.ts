@@ -1,8 +1,8 @@
 // Walks and standing places (TR §3.3). A walk is plain saved data that ticks advance.
 // The last cell of a walk is the reservation: it belongs to that person from the moment they set out,
 // so no two people ever stand in one cell. People on the way never block each other.
-import { heroRoles, isShared } from '../content/heroes.ts';
-import type { Cell, ZoneId } from '../content/layout.ts';
+import { heroRoles, isShared, RACK_ENTRY_ID } from '../content/heroes.ts';
+import { inArea, startLayout, type Cell, type ZoneId } from '../content/layout.ts';
 import { findWorker } from '../content/staff.ts';
 import { cellKey } from './paths.ts';
 import { isTable, roomOf } from './room.ts';
@@ -39,17 +39,24 @@ const isWaiting = ({ walk }: Person) => walk?.since !== undefined;
 /** Somebody with nothing to do here, or who is only waiting for another place, makes room. */
 const makesRoom = (person: Person) => isWaiting(person) || (!person.task && !person.walk?.targetId);
 
+export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(startLayout, 'dining', cell))!;
+const holdsRack = (guest: GameState['guests'][number]) => guest.phase === 'to-desk' && guest.ware !== null;
+
 /** The cells that somebody other than `person` stands in or is heading for. */
 export function takenSpots(state: GameState, person?: object): Set<string> {
   return new Set([
     ...peopleIn(state).filter(other => other !== person).map(other => cellKey(placeOf(other))),
     ...guestsIn(state).filter(other => other !== person).map(other => cellKey(spotOf(other))),
+    ...guestsIn(state).filter(other => other !== person && holdsRack(other)).map(() => cellKey(HATCH_CELL)),
   ]);
 }
 
 /** Whether everybody has a cell of their own to stand in, which holds after every tick and command. */
-export const standApart = (state: GameState): boolean =>
-  takenSpots(state).size === peopleIn(state).length + guestsIn(state).length;
+export const standApart = (state: GameState): boolean => {
+  const spots = [...peopleIn(state).map(person => [cellKey(placeOf(person))]),
+    ...guestsIn(state).map(guest => [...new Set([cellKey(spotOf(guest)), ...(holdsRack(guest) ? [cellKey(HATCH_CELL)] : [])])])].flat();
+  return new Set(spots).size === spots.length;
+};
 
 /** The cells heroes and staff stand in right now. */
 export const standingPeople = (state: GameState): Set<string> =>
@@ -104,10 +111,11 @@ const begunStep = ({ walk }: Person): Cell[] => walk && walk.stepTicks > 0 ? [wa
  * The way to where a person can stand and be in nobody's way: right here if the cell is nobody's, or
  * else the nearest one, away from stations if possible. Guests' cells are never used.
  */
-function wayToRest(state: GameState, person: Person): Cell[] {
+function wayToRest(state: GameState, person: Person, forbidden?: Cell): Cell[] {
   const { layout, paths } = roomOf(state);
   const { door, queue, desk, deskNext, aisle } = layout.guestCells;
   const taken = takenSpots(state, person);
+  if (forbidden) taken.add(cellKey(forbidden));
   for (const cell of [door, ...queue, desk, ...deskNext, ...aisle]) taken.add(cellKey(cell));
   const begun = begunStep(person), from = begun[0] ?? person.cell;
   if (!taken.has(cellKey(from))) return begun;
@@ -119,9 +127,20 @@ function wayToRest(state: GameState, person: Person): Cell[] {
 }
 
 /** Ends what a person was walking to; they stop at once if they may stand there. */
-function rest(state: GameState, person: Person): void {
-  const path = wayToRest(state, person);
+function rest(state: GameState, person: Person, forbidden?: Cell): void {
+  const path = wayToRest(state, person, forbidden);
   person.walk = path.length ? { targetId: null, path, stepTicks: person.walk?.stepTicks ?? 0 } : null;
+}
+
+/** Claim the hall rack for a returning guest, moving an idle person aside if needed. */
+export function freeRackForGuest(state: GameState, guest: GameState['guests'][number]): boolean {
+  const key = cellKey(HATCH_CELL);
+  if (!takenSpots(state, guest).has(key)) return true;
+  const occupant = peopleIn(state).find(person => cellKey(placeOf(person)) === key);
+  if (!occupant || !makesRoom(occupant)) return false;
+  if (occupant.walk?.since !== undefined) return false;
+  rest(state, occupant, HATCH_CELL);
+  return !takenSpots(state, guest).has(key);
 }
 
 /**

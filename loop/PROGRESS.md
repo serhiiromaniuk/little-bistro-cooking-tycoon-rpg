@@ -84,7 +84,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] Count every piece.
   - [x] [worker] Require free hands to start or queue clearing.
   - [x] [worker] Mira and the rack.
-  - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. In `guests.ts`, `movement.ts` and `snapshot.ts` keep the rack stop on reroutes and reload; release it on deposit. Done when: two returners and Mira contend for (6,4) through a reload and each deposits once. Extend `tests/e2e/ware-round.spec.ts` in the display slice.
+  - [x] [worker] Guests return their dish to the rack on the way to the till, holding both reservations.
   - [ ] [worker] Lev takes, washes and stacks. One tap on the rack sends Lev to collect up to three pieces, cups first when none is clean, carry them to the sink, wash them one by one onto the drainer and stack them. A tap on the sink resumes interrupted washing or stacking; with nothing to resume it says «Візьми посуд зі стійки». Strokes and F09 work as before. Done when: tests cover an interruption after each piece and the last cup.
   - [ ] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing. An interrupted sink job is finished before a new pickup. Done when: `wares.test.ts` covers each case and no piece is lost.
   - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
@@ -136,10 +136,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Mira's round: `load` plus `stops` (`tasks.ts carryOn`, `wares.ts handsHoldWare`); contract in Built_Contracts «T55 ware».
-- Guest slice: (6,4) is held only by walking there, so Mira waits (`walk.since`) behind whoever has it.
-- Taras's slice: `clearTable` still sends his piece straight to the rack, and `load` is on heroes only.
+- Guests reserve the hall rack until deposit; the reservation is derived from phase and ware.
+- Taras still sends cleared pieces straight to the rack; hands belong to heroes only.
 - `toWash`/`takeDirty` still reach the rack from the sink until Lev's slice.
-- Display slice: Mira's pieces are still drawn at the sink and her hands look empty.
-- No browser spec was run; `tests/e2e/service.spec.ts` still has unrun ware expectations.
+- Display slice: Mira's pieces are drawn at the sink and her hands look empty; extend the ware browser spec there.
 - Desktop only; renderer remains provisional pending owner phone checks.

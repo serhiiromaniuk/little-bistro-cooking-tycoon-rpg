@@ -5,6 +5,9 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId, WARE_SUPPLY } from '../../src/core/state';
 import { drawInt } from '../../src/core/rng';
 import { hintOf } from '../../src/core/story';
+import { setOut, standApart } from '../../src/core/movement';
+import { RACK_ENTRY_ID } from '../../src/content/heroes';
+import { startLayout } from '../../src/content/layout';
 import { nextToWash, wareCount, washWare, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, cooked, plated, takeWares } from './waiting';
@@ -170,6 +173,36 @@ describe('wares in use', () => {
     expect(state.guests[0]).toMatchObject({ phase: 'to-desk', ware: null, cell: { x: 6, y: 4 } });
     run(() => state.guests[0]!.phase === 'paying');
     expect(state.guests[0]!.cell).toEqual({ x: 9, y: 6 });
+  });
+
+  it('reserves the rack and till through reload while two guests and Mira return ware', () => {
+    const game = serve(true);
+    const { state, run } = game;
+    const first = state.guests[0]!;
+    state.guests.push({ ...structuredClone(first), id: 'g1-2', tableId: 'table-2', cell: { ...startLayout.guestCells.seats['table-2']! } });
+    state.orders.push({ ...state.orders[0]!, id: 'g1-2', guestId: 'g1-2' });
+    state.wares.plate.clean -= 2;
+    state.characters[1]!.load = ['plate'];
+    run(() => first.phase === 'to-desk');
+    expect(state.guests[1]!.phase).toBe('eating');
+    expect(setOut(state, state.characters[1]!, RACK_ENTRY_ID)).toBe(true);
+    expect(state.characters[1]!.walk?.since).toBeDefined();
+    expect(standApart(state)).toBe(true);
+    const saved = readSnapshot(createSnapshot(state, 1));
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) throw new Error('snapshot rejected');
+    const restored = saved.snapshot.state, pause = createPauseController();
+    let maxRack = 0;
+    for (let i = 0; i < 400 && restored.rack.plate < 3; i++) {
+      step(restored, pause);
+      expect(standApart(restored)).toBe(true);
+      expect(wareCount(restored)).toEqual(WARE_SUPPLY);
+      expect(restored.rack.plate).toBeGreaterThanOrEqual(maxRack);
+      maxRack = restored.rack.plate;
+    }
+    expect(restored.rack.plate).toBe(3);
+    expect(restored.guests.every(guest => guest.ware === null)).toBe(true);
+    expect(restored.characters[1]!.load).toBeUndefined();
   });
 
   it('leaves the dish of the others on the table, where nobody sits until it is cleared', () => {
