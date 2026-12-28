@@ -7,6 +7,8 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { budgetTicks } from '../../src/core/shift';
+import { wareCount } from '../../src/core/wares';
 
 describe('kitchen assistant', () => {
   it('leaves rack ware until somebody brings it to the sink', () => {
@@ -88,6 +90,26 @@ describe('assistant prep assignment', () => {
     expect(state.preps.flatMap(prep => prep.costsMinor)).toHaveLength(2);
     expect(state.preps.every(prep => prep.boosted === 0)).toBe(true);
   });
+  it('visits both sources before cutting the paid portion', () => {
+    const { state, pause } = setup();
+    const visited = new Set<string>();
+    for (let i = 0; i < 1000 && !state.preps.length; i++) {
+      step(state, pause);
+      const task = state.staff[0]!.task;
+      if (task?.operationId === 'take') visited.add(task.targetId);
+    }
+    expect([...visited]).toEqual(['dry-shelf', 'fridge']);
+    expect(state.preps).toHaveLength(1);
+  });
+  it('finishes a paid tray before stacking ware left on the drainer', () => {
+    const { state, pause } = setup();
+    for (let i = 0; i < 500 && !state.staff[0]!.carrying; i++) step(state, pause);
+    expect(state.staff[0]!.carrying?.prep).toBeTruthy();
+    state.wares.plate.clean--; state.drainer.plate++;
+    for (let i = 0; i < 1000 && !state.preps.length; i++) step(state, pause);
+    expect(state.preps).toHaveLength(1);
+    expect(state.drainer.plate).toBe(1);
+  });
   it('dates Olia’s portions a day later with F08', () => {
     const { state, pause } = setup();
     state.skills.push('F08');
@@ -136,5 +158,39 @@ describe('assistant prep assignment', () => {
     for (let i = 0; i < 500; i++) step(state, pause);
     expect(state.wares.plate.dirty).toBe(0);
     expect(state.preps[0]!.costsMinor).toHaveLength(6);
+  });
+  it('yields the sink to Lev on his rack trip and resumes after he leaves', () => {
+    const { state, pause } = setup();
+    state.assistantPrep = null;
+    state.wares.plate = { clean: 4, dirty: 1 }; state.rack.plate = 1;
+    expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+    for (let i = 0; i < 1000 && (state.characters[0]!.task || state.characters[0]!.walk); i++) {
+      step(state, pause);
+      expect(state.staff[0]!.task?.operationId).not.toBe('wash');
+    }
+    expect(dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+    for (let i = 0; i < 1000 && (state.characters[0]!.task || state.characters[0]!.walk); i++) step(state, pause);
+    expect(state.wares.plate.clean).toBe(6);
+    expect(wareCount(state)).toEqual({ plate: 6, cup: 2 });
+    state.wares.plate.clean--; state.wares.plate.dirty++;
+    for (let i = 0; i < 500 && state.wares.plate.clean < 6; i++) step(state, pause);
+    expect(state.wares.plate.clean).toBe(6);
+  });
+  it('does not wait for a spent Lev holding ware and finishes the dishwasher batch', () => {
+    const { state, pause } = setup();
+    state.assistantPrep = null; state.items.push('dishwasher');
+    state.skills.push('F11', 'F12');
+    Object.assign(state, { shiftHours: 8, tick: budgetTicks(state) });
+    state.characters[0]!.load = ['plate'];
+    state.wares.plate = { clean: 4, dirty: 1 };
+    let sawBatch = false;
+    for (let i = 0; i < 1000 && state.wares.plate.clean < 5; i++) {
+      step(state, pause);
+      sawBatch ||= state.dishwasher !== null;
+      expect(wareCount(state)).toEqual({ plate: 6, cup: 2 });
+    }
+    expect(sawBatch).toBe(true);
+    expect(state.dishwasher).toBeNull();
+    expect(state.wares.plate.clean).toBe(5);
   });
 });

@@ -728,6 +728,7 @@ describe('the sink held by the help', () => {
     state.staff = [{ id: 'assistant-1', works: true, xp: 0, level: 1, jobs: ['wash'], cell: { x: 3, y: 5 }, walk: null, task: null, carrying: null }];
     expect(tap('rack').accepted).toBe(true);
     Object.assign(state.wares.plate, { clean: 1, dirty: 1 });
+    state.staff[0]!.task = { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 };
     const events: StepEvent[] = [];
     for (let i = 0; lev.walk; i++) { expect(i).toBeLessThan(200); step(state, createPauseController(), events); }
     expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'rack', reason: 'target-reserved' });

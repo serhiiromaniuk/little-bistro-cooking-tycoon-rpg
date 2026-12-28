@@ -350,7 +350,7 @@ function collect(state: GameState, worker: WorkerState): StaffEvent[] {
 
 function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
   // Finish washing before starting another job.
-  if (worker.id === 'assistant-1' && !nextAtSink(state) && (hasWashedWare(state) || state.dishwasher?.remaining === 0)) {
+  if (worker.id === 'assistant-1' && !worker.carrying && worker.jobs.includes('wash') && sinkAwaits(state) && !nextAtSink(state) && (hasWashedWare(state) || state.dishwasher?.remaining === 0)) {
     if (!ownerOf(state, 'drainer')) setOff(state, worker, { operationId: 'stack', targetId: 'drainer' });
     return [];
   }
@@ -402,8 +402,8 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
         return !worker.walk ? porterArrives(state, worker) : [];
       }
     } else if (nextAtSink(state)) {
-      if (!ownerOf(state, 'sink') && setOff(state, worker, { operationId: 'wash', targetId: 'sink' })) return [];
-    } else if ((hasWashedWare(state) || state.dishwasher?.remaining === 0) && !ownerOf(state, 'drainer')) {
+      if (sinkAwaits(state) && setOff(state, worker, { operationId: 'wash', targetId: 'sink' })) return [];
+    } else if (sinkAwaits(state) && (hasWashedWare(state) || state.dishwasher?.remaining === 0) && !ownerOf(state, 'drainer')) {
       if (setOff(state, worker, { operationId: 'stack', targetId: 'drainer' })) return [];
     }
   }

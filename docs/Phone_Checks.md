@@ -230,3 +230,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T57 later-day service: automated unit runs only; real phone play remains pending.
 - T56–T57 review: on both phones check the tray under the pickup tag, two kettles, the pass and the bread at the counter. Desktop screenshots only, renderer provisional.
+
+- T58 Olia: check her sink handoff and clean stacks on both phones; desktop Chromium only, renderer provisional.
