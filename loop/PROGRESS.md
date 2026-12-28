@@ -91,7 +91,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza.
   - [x] [worker] Prepared portions and substitutes.
   - [x] [worker] Lab dishes, book and night screens.
-  - [ ] [worker] Days 2–7 with each day's new dish, after the four slices above. A bot with a 2 s reaction plays them alone and by hand on several seeds, then play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance numbers stay for T58 unless a day cannot be played. Done when: a test sees each day's new dish served and no day end with stranded food or ware, and the handoff has served and lost guests per day against §3 «paper run».
+  - [x] [worker] Days 2–5 with each day's new dish: a 2 s reaction bot plays five seeds alone and by hand.
+  - [ ] [worker] Play days 6–7 with the 2 s bot alone and by hand across several seeds, and play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance stays for T58 unless a day cannot be played. Verify no day ends with stranded food or ware and record served and lost guests per day against §3 «paper run».
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
@@ -139,8 +140,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `recipePath` (`core/lab.ts`) is the one wording of a recipe's steps: card, menu, lab and family book file.
-- `bothSizes` (`tests/e2e/fixtures.ts`) pictures a night screen at 667×320 and 844×390; `lab.spec.ts` and `recipes.spec.ts` pass.
-- Variants' food pictures, chain and butter costs were already there; tests now cover the critic, the regular and the toast cost.
-- Next: T57 days 2–7 slice.
-- Phone checks remain pending; renderer provisional.
+- T57 bot: days 2–5, 5 seeds, fresh stocked states; each new dish served across the seeds, alone and with strokes.
+- Average served/lost (alone; strokes): day 2 11.4/1.4; 12.2/0.6, day 3 11.4/1.6; 12.6/0.4.
+- Day 4 11.4/2.6; 13/1, day 5 11.2/3.8; 11.8/3. Compare §3 paper run: 12 guests, 0 lost (simplified model).
+- Evening can leave dirty ware on tables, rack or drainer; no food in heroes' hands in these runs. Verify closing and next day in remaining slice/T58.
+- Days 6–7 and taps for days 2, 4 and 5 remain; phone checks pending, renderer provisional.
