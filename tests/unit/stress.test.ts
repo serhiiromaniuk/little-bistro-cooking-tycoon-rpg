@@ -12,8 +12,8 @@ import { heatOf } from '../../src/core/heat';
 import { uncoveredOrders } from '../../src/core/orders';
 import { isPlated, nextStep } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
-import { createGameState, inHomeZone, WARE_SUPPLY, worksAt, type GameState, type HeroId } from '../../src/core/state';
-import { wareOf, waresInUse } from '../../src/core/wares';
+import { createGameState, inHomeZone, worksAt, type GameState, type HeroId } from '../../src/core/state';
+import { hasDirtyWare, wareOf, waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, costOf } from './waiting';
 import { expiryOf } from '../../src/core/stock';
@@ -145,11 +145,8 @@ function invariants(state: GameState, seed: number, tick: number) {
   if (manual > 1) throw Error(`multiple manual tasks: seed ${seed}, tick ${tick}`);
   const owing = state.guests.filter(({ phase }) => ['waiting-food', 'eating', 'to-desk', 'paying'].includes(phase)).map(({ id }) => id);
   if (owing.sort().join() !== state.orders.map(({ guestId }) => guestId).sort().join()) throw Error(`orders: seed ${seed}, tick ${tick}`);
-  const used = waresInUse(state);
-  for (const kind of ['plate', 'cup'] as const) {
-    const { clean, dirty } = state.wares[kind];
-    if (clean < 0 || dirty < 0 || clean + dirty + used[kind] !== WARE_SUPPLY[kind]) throw Error(`${kind}: seed ${seed}, tick ${tick}`);
-  }
+  if (!waresWhole(state)) throw Error(`ware: seed ${seed}, tick ${tick}`);
+  if (state.characters.some(({ carrying, load }) => load && (carrying || !load.length || load.length > 3))) throw Error(`hands: seed ${seed}, tick ${tick}`);
   for (const { level, xp, sp } of Object.values(state.growth)) {
     if (xp < 0 || xp >= levelCost(level) || sp < 0 || sp > level) throw Error(`growth: seed ${seed}, tick ${tick}`);
   }
@@ -162,6 +159,8 @@ function invariants(state: GameState, seed: number, tick: number) {
 function fatherMove(state: GameState): Command | null {
   const father = state.characters[0]!, characterId = father.id;
   const { carrying } = father, pan = state.stations.stove;
+  // Ware in his hands goes to the sink before anything else.
+  if (father.load) return { type: 'ASSIGN_TASK', characterId, operationId: 'wash' };
   const walkTo = (targetId: string): Command => ({ type: 'WALK', characterId, targetId });
   const work = (operationId: string): Command => ({ type: 'ASSIGN_TASK', characterId, operationId });
   if (carrying && isPlated(carrying)) return state.pass.length < 3 ? walkTo('pass') : { type: 'DISCARD_FOOD', characterId };
@@ -169,7 +168,7 @@ function fatherMove(state: GameState): Command | null {
   if (carrying && nextStep(carrying) === 'assemble') return work('assemble');
   if (pan && heatOf(pan, state.tick).stage !== 'heating') return carrying && heatOf(pan, state.tick).stage !== 'burnt' ? { type: 'DISCARD_FOOD', characterId } : walkTo('stove');
   if (carrying) return pan ? null : walkTo('stove');
-  if (state.wares.plate.dirty + state.wares.cup.dirty) return work('wash');
+  if (hasDirtyWare(state)) return work('wash');
   const dish = uncoveredOrders(state)[0]?.dishId;
   if (!dish) return null;
   const first = findDish(dish)!.steps[0];
@@ -202,8 +201,8 @@ function drain(state: GameState): boolean {
   state.arrivals = [];
   // Closing would end the day at the last guest, with the dishes still to wash.
   state.phase = 'service';
-  const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.task)
-    && !Object.values(state.tableWares).some(Boolean) && !(state.wares.plate.dirty + state.wares.cup.dirty);
+  const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.load || hero.task)
+    && !Object.values(state.tableWares).some(Boolean) && !hasDirtyWare(state);
   for (let tick = 0; tick < 4000; tick++) {
     if (clean()) return true;
     // Neither patience nor the end of the shift may do the heroes' work for them.
@@ -224,7 +223,7 @@ function drain(state: GameState): boolean {
 }
 
 it('preserves random sessions across saves without breaking task and station invariants', () => {
-  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, dirtyWare: 0, closing: 0, evening: 0, night: 0, nextDay: 0, office: 0, couple: 0, gourmet: 0 };
+  const counts = { saves: 0, walking: 0, working: 0, boosted: 0, heating: 0, paused: 0, carrying: 0, passed: 0, eating: 0, paying: 0, dirtyTable: 0, returning: 0, clearing: 0, rack: 0, loaded: 0, atSink: 0, closing: 0, evening: 0, night: 0, nextDay: 0, office: 0, couple: 0, gourmet: 0 };
   const happened = new Set<string>();
   const accepted = new Set<Command['type']>();
   const reached: GameState[] = [];
@@ -323,7 +322,9 @@ it('preserves random sessions across saves without breaking task and station inv
         if (Object.values(reloaded.tableWares).some(Boolean)) counts.dirtyTable++;
         if (reloaded.guests.some(({ phase, ware }) => phase === 'to-desk' && ware)) counts.returning++;
         if (reloaded.characters.some(({ task }) => task?.operationId === 'clear')) counts.clearing++;
-        if (reloaded.wares.plate.dirty + reloaded.wares.cup.dirty) counts.dirtyWare++;
+        if (reloaded.rack.plate + reloaded.rack.cup) counts.rack++;
+        if (reloaded.characters.some(({ load }) => load)) counts.loaded++;
+        if (reloaded.wares.plate.dirty + reloaded.wares.cup.dirty) counts.atSink++;
         if (pauseB.latched) counts.paused++;
         if (reloaded.phase === 'closing' || reloaded.phase === 'evening' || reloaded.phase === 'night') counts[reloaded.phase]++;
         if (reloaded.day > 1) counts.nextDay++;
@@ -340,7 +341,7 @@ it('preserves random sessions across saves without breaking task and station inv
   expect([...happened].sort()).toEqual([
     'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_CHOPPED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
     'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STEP_DROPPED', 'STORY_REWARD',
-    'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'no-stock', 'stockout',
+    'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'WARE_TAKEN', 'no-stock', 'stockout',
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(reached.length).toBeGreaterThan(100);

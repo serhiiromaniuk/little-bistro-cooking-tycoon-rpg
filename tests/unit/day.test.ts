@@ -5,6 +5,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, heroStartCells, type HeroId } from '../../src/core/state';
 import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
+import { hasDirtyWare, toWash, waresWhole } from '../../src/core/wares';
 import { uncoveredOrders } from '../../src/core/orders';
 import { dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
 import { adviceOf } from '../../src/core/story';
@@ -64,18 +65,19 @@ function play(seed: number, player: boolean, reloads = false, state = createGame
         else if (food && nextStep(food) === 'plate') {
           const ware = food.dishId === 'tea' ? 'cup' : 'plate';
           if (state.wares[ware].clean) task(cook.id, 'assemble', 'counter');
-          else if (state.wares[ware].dirty) task(cook.id, 'wash', 'sink');
+          else if (toWash(state, ware)) task(cook.id, 'wash', 'sink');
         } else if (!food && pan && heatOf(pan, state.tick).stage !== 'heating') send(cook.id, 'stove');
         else if (!food && !pan && uncoveredOrders(state).length) {
           const order = uncoveredOrders(state)[0]!;
           if (order.dishId === 'toast') task(cook.id, 'assemble', 'counter');
           else send(cook.id, 'stove');
-        } else if (!food && !pan && (state.wares.plate.dirty || state.wares.cup.dirty)) task(cook.id, 'wash', 'sink');
+        } else if (!food && !pan && hasDirtyWare(state)) task(cook.id, 'wash', 'sink');
       }
     }
     const tickEvents: StepEvent[] = [];
     if (!step(state, pause, tickEvents)) break;
     events.push(...tickEvents);
+    if (!waresWhole(state)) throw Error(`seed ${seed}, tick ${state.tick}: a piece of ware is lost`);
     if (phases.at(-1) !== state.phase) phases.push(state.phase);
     // Every tick, so also the last one before each boundary and the first one after it.
     if (reloads) state = reload(state);
@@ -283,8 +285,9 @@ describe('closing', () => {
     expect(events.filter(event => event.type === 'ORDER_PAID')).toEqual(pays
       ? [{ type: 'ORDER_PAID', orderId: 'g1-1', guestId: 'g1-1', characterId: null, priceMinor: 7000 }] : []);
     expect(state.cashMinor).toBe(90_000 + (pays ? 7000 : 0) - 10_000);
-    // The plate they held is dirty now; one already handed in was counted on the way.
-    expect(state.wares.plate).toEqual(phase === 'eating' || phase === 'to-desk' ? { clean: 5, dirty: 1 } : { clean: 6, dirty: 0 });
+    // The plate they held is dirty on the rack; one already handed in was counted on the way.
+    const held = phase === 'eating' || phase === 'to-desk' ? 1 : 0;
+    expect([state.wares.plate.clean, state.rack.plate]).toEqual([6 - held, held]);
     expect(state.tally.paid).toBe(pays ? 1 : 0);
     expect(state.tally.lost).toEqual(pays || phase === 'leaving' ? {} : { closed: 1 });
     reload(state);
@@ -300,7 +303,7 @@ describe('closing', () => {
     const types = tick(reload(state) && state).map(event => event.type);
     expect(types).toEqual(expect.arrayContaining(['FOOD_SERVED', 'ORDER_PAID', 'EVENING_STARTED']));
     expect(state.tally).toMatchObject({ paid: 1, served: { 'fried-eggs': 1 } });
-    expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+    expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
   });
 
   it('gives way to the evening on the tick the last guest is gone', () => {

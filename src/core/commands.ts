@@ -1,7 +1,7 @@
 import { nameBistro, paintHall, type DecorEvent, type DecorRejection } from './decor.ts';
 import { tryVariant, nameVariant, type LabEvent, type LabRejection } from './lab.ts';
 import { changeFitting, type ModificationRejection, type FixRejection } from './modifications.ts';
-import { startDishwasher } from './wares.ts';
+import { startDishwasher, type WareEvent } from './wares.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { patch, repair, type RepairEvent, type RepairRejection } from './repair.ts';
@@ -130,7 +130,7 @@ export type DomainEvent =
   | { type: 'PAUSED'; reason: 'manual' }
   | { type: 'RESUMED' }
   | DecorEvent | LabEvent | RepairEvent | ProjectEvent | SkillEvent | TaskEvent | ShiftEvent | ShiftHoursEvent | BreakEvent
-  | HeatEvent | RecipeEvent | AnnounceEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
+  | WareEvent | HeatEvent | RecipeEvent | AnnounceEvent | OrderEvent | GuestEvent | PurchaseEvent | BooksEvent | DayEvent | ItemEvent | LoanEvent | SuppliesEvent | GrowthEvent | StoryEvent | StaffEvent;
 
 export interface TickResult {
   changed: boolean;

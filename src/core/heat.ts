@@ -105,6 +105,8 @@ const holdsRaw = ({ carrying }: CharacterState) => carrying !== null && nextStep
 
 /** Why a hero can do nothing at the stove now, or null. */
 export function stoveRejection(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatRejection | null {
+  // Nobody cooks with dirty ware in their hands.
+  if (cook.load) return 'hands-full';
   const pan = state.stations[slot];
   if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
   const { stage } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));

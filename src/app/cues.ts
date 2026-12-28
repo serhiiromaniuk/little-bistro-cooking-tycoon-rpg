@@ -58,8 +58,8 @@ export function createCues(state: GameState) {
         else if (event.type === 'ORDER_TAKEN' && event.characterId) show(event.characterId, 'order');
         else if (event.type === 'ORDER_PAID' && event.characterId) show(event.characterId, 'payment');
         // Lev may swap one dish for another at the stove, or throw a burnt one away, with no change to see.
-        else if (event.type === 'DISH_LOADED') show(event.characterId, 'put');
-        else if (event.type === 'DISH_TAKEN' || event.type === 'DISH_DISCARDED') show(event.characterId, 'take');
+        else if (event.type === 'DISH_LOADED' || event.type === 'WARE_PUT') show(event.characterId, 'put');
+        else if (event.type === 'WARE_TAKEN' || event.type === 'DISH_TAKEN' || event.type === 'DISH_DISCARDED') show(event.characterId, 'take');
         // `FOOD_SERVED` names Mira also when the waiter carried the dish, so the hands and this tell them apart.
         else if (event.type === 'WORKER_DONE') show(event.workerId, event.operationId === 'cook' ? 'pass' : event.operationId);
       }

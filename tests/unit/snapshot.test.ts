@@ -588,6 +588,10 @@ describe('ware counts in saves', () => {
     ['a ware missing', (state) => { state.wares.cup.clean--; }],
     ['more wares than are owned', (state) => { state.wares.plate.dirty = 7; }],
     ['a fractional count', (state) => { state.wares.plate.clean = 1.5; }],
+    ['no rack', (state) => { delete state.rack; }],
+    ['a piece on the rack that is also in the stack', (state) => { state.rack.plate++; }],
+    ['fewer than none on the rack', (state) => { state.rack.plate = -1; state.wares.plate.clean++; }],
+    ['an unknown piece on the rack', (state) => { state.rack.bowl = 0; }],
     ['a meal without a ware', (state) => { state.guests[0].ware = null; state.wares.plate.clean++; }],
     ['the wrong ware for the meal', (state) => { state.guests[0].ware = 'cup'; state.wares.cup.clean--; state.wares.plate.clean++; }],
     ['an unknown ware', (state) => { state.guests[0].ware = 'bowl'; }],
@@ -597,6 +601,40 @@ describe('ware counts in saves', () => {
     ['two heroes clearing one table', (state) => { Object.assign(state.characters[0], { cell: state.characters[1].cell, walk: state.characters[1].walk, task: state.characters[1].task }); }],
   ])('rejects %s', (_, damage) => {
     const data = inUse();
+    damage(data.state);
+    expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
+  });
+});
+
+describe('ware in hands and on the rack in saves', () => {
+  /** Lev on his way from the rack to the sink with three pieces, and two more left on the rack. */
+  function loaded(): any {
+    const state = createGameState(1);
+    Object.assign(state, { rack: { plate: 2, cup: 0 }, wares: { plate: { clean: 2, dirty: 0 }, cup: { clean: 1, dirty: 0 } } });
+    state.characters[0]!.load = ['cup', 'plate', 'plate'];
+    state.characters[0]!.cell = { x: 4, y: 4 };
+    dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    return JSON.parse(JSON.stringify(createSnapshot(state, 1, savedAt)));
+  }
+
+  it('round trips both, without sharing the load', () => {
+    const data = loaded();
+    expect(data.state.characters[0]).toMatchObject({ load: ['cup', 'plate', 'plate'], task: { operationId: 'wash', stage: 'walking' } });
+    const { state } = accepted(data);
+    expect(state).toStrictEqual(data.state);
+    expect(state.characters[0]!.load).not.toBe(data.state.characters[0].load);
+  });
+
+  it.each<[string, (state: any) => void]>([
+    ['an empty load', (state) => { state.characters[0].load = []; state.wares.cup.clean++; state.wares.plate.clean += 2; }],
+    ['four pieces in two hands', (state) => { state.characters[0].load.push('plate'); state.rack.plate--; }],
+    ['an unknown piece', (state) => { state.characters[0].load[0] = 'bowl'; state.wares.cup.clean++; }],
+    ['a load that is no list', (state) => { state.characters[0].load = 'cup'; }],
+    ['ware beside food', (state) => { state.characters[0].carrying = cooked(); }],
+    ['a load still in hand at the sink', (state) => { Object.assign(state.characters[0], { cell: { x: 1, y: 2 }, walk: null }); state.characters[0].task.stage = 'working'; }],
+    ['full hands at night', (state) => { state.phase = 'night'; Object.assign(state.characters[0], { walk: null, task: null }); }],
+  ])('rejects %s', (_, damage) => {
+    const data = loaded();
     damage(data.state);
     expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
   });

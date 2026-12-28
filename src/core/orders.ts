@@ -19,14 +19,15 @@ import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
-import { wareOf } from './wares.ts';
+import { putOnRack, takesFromRack, useRack, wareOf, type WareEvent } from './wares.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
-import { heroRoles, PASS_ENTRY_ID } from '../content/heroes.ts';
+import { heroRoles, PASS_ENTRY_ID, RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Errand, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
 
 export const PASS_ID = PASS_ENTRY_ID;
+export const RACK_ID = RACK_ENTRY_ID;
 export const DESK_ID = 'cash-desk';
 export const ENTRANCE_ID = 'entrance';
 /** Where Lev sets a dish aside. */
@@ -56,7 +57,7 @@ const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as rea
 
 /** A walk to one of these is the tap on it: something is done when the hero arrives. */
 export function isUsedOnArrival(targetId: string): boolean {
-  return isTable(targetId) || isStove(targetId) || targetId === PASS_ID || targetId === DESK_ID || targetId === ENTRANCE_ID;
+  return isTable(targetId) || isStove(targetId) || targetId === PASS_ID || targetId === RACK_ID || targetId === DESK_ID || targetId === ENTRANCE_ID;
 }
 
 const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food');
@@ -315,7 +316,7 @@ export function orderTickets(state: GameState): Ticket[] {
   });
 }
 
-/** Why a hero can do nothing at the target now, or null. Besides another hero's work, only a stove, broken or busy, and the pass refuse. */
+/** Why a hero can do nothing at the target now, or null. Besides another hero's work, only a stove, broken or busy, the pass and the rack refuse. */
 export function useRejection(state: GameState, hero: CharacterState, targetId: string): UseRejection | null {
   if (!worksAt(hero.id, targetId)) return 'other-hero';
   // Nothing to say about what is not in the room: the walk there is refused as unknown.
@@ -323,19 +324,22 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   // A cook's stove is his, whether he is on the way to it or watching his pan.
   if (isStove(targetId) && isOut(state, targetId) && !state.stations[targetId]) return 'broken';
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
+  if (targetId === RACK_ID && takesFromRack(state, hero)) return hero.carrying ? 'hands-full' : isSpent(state) ? 'spent' : null;
+  if (targetId === PASS_ID && hero.load) return 'hands-full';
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';
   return state.pass.length >= PASS_PLACES ? 'pass-full' : null;
 }
 
 /** What a hero does on arriving at a target, judged at this tick. */
-export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent)[] {
+export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent | WareEvent)[] {
   // Work of the other hero is refused also where arriving does nothing.
   if (!isInstalled(state, targetId) || (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId))) return [];
   const reason = useRejection(state, hero, targetId);
   if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
   if (isStove(targetId)) return useStove(state, hero, targetId);
   if (targetId === PASS_ID) return usePass(state, hero);
+  if (targetId === RACK_ID) return useRack(state, hero);
   if (targetId === DESK_ID) return useDesk(state, hero);
   if (targetId === ENTRANCE_ID) return greetQueue(state);
   return useTable(state, hero, targetId);
@@ -478,7 +482,7 @@ export function collectPayment(state: GameState, guest: Guest, order: Order, cha
   if (!post(state, 'sale', priceMinor + (tipMinor ?? 0), id)) return [];
   // At last call the guest may still have the dish.
   if (guest.ware) {
-    state.wares[guest.ware].dirty += 1;
+    putOnRack(state, guest.ware);
     guest.ware = null;
   }
   const events: (OrderEvent | GuestEvent | GrowthEvent)[] = [
@@ -515,7 +519,7 @@ export function asideRejection(state: GameState, hero: CharacterState, errand: E
     return state.aside ? 'aside-taken' : null;
   }
   if (!state.aside) return 'nothing-aside';
-  return hero.carrying ? 'hands-full' : null;
+  return hero.carrying || hero.load ? 'hands-full' : null;
 }
 
 /** What Lev does on arriving at the counter with an errand. */

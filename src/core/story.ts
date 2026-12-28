@@ -26,7 +26,7 @@ import { burnerOf, heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
-import { hasDirtyWare } from './wares.ts';
+import { hasDirtyWare, toWash, WARE_KINDS } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 import { unseenRecipes } from './newRecipes.ts';
 
@@ -139,7 +139,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   take: state => {
     const cook = cookOf(state);
     if (!cook) return null;
-    if (!idle(cook)) return null;
+    if (!idle(cook) || cook.load) return null;
     // Food that goes on next is swapped for the dish, when no other burner is free for it.
     if (cook.carrying && (nextStep(cook.carrying) !== 'heat' || workingStoves(state).some(slot => !state.stations[slot] && free(state, slot)))) return null;
     const at = (stage: 'ready' | 'overcooking') => stoveSlots(state.items).find(slot => {
@@ -202,7 +202,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   wash: state => {
     const cook = cookOf(state);
     if (!cook) return null;
-    return !isSpent(state) && hasDirtyWare(state) && idle(cook) && free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
+    return !isSpent(state) && (hasDirtyWare(state) || cook.load) && idle(cook) && free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
   },
 };
 
@@ -402,7 +402,7 @@ const topics: Record<number, (state: GameState) => Advice> = {
       choices: [stockChoice, state.items.includes('chalkboard') ? menuChoice : itemChoice(state, 'chalkboard')] };
   },
   4: (state) => {
-    const dirty = Object.values(state.wares).reduce((sum, ware) => sum + ware.dirty, 0) + Object.values(state.tableWares).filter(Boolean).length;
+    const dirty = WARE_KINDS.reduce((sum, kind) => sum + toWash(state, kind), 0) + Object.values(state.tableWares).filter(Boolean).length;
     return { title: 'Посуд',
       text: dirty ? `Немитого посуду лишилося: ${dirty}. Без чистого страву не викласти: Міра прибирає столи, Лев миє.` : 'Увесь посуд чистий. Коли гостей побільшає, мийка забиратиме в Лева дедалі більше часу.',
       choices: [dishwasherChoice(state) ?? stockChoice, state.skills.includes('D11') ? stockChoice : skillChoice(state, 'D11')] };
@@ -458,7 +458,7 @@ const moments: Record<SceneId, (state: GameState) => boolean> = {
   'first-waste': state => state.phase !== 'morning' && daySums(state.ledger).wasteMinor > 0 && state.history.every(day => !day.wasteMinor),
   // Day 1 teaches the first order and is left in peace.
   'first-shortage': state => state.day > 1 && state.phase !== 'morning' && shortages(state.tally) > 0,
-  'first-dirty': state => state.day > 1 && state.phase !== 'morning' && Object.values(state.wares).some(({ clean, dirty }) => !clean && dirty > 0),
+  'first-dirty': state => state.day > 1 && state.phase !== 'morning' && WARE_KINDS.some(kind => !state.wares[kind].clean && toWash(state, kind) > 0),
   'critic-praise': state => (state.phase === 'evening' || state.phase === 'night') && criticColumn(state.reviews)?.praised === true,
   'critic-blame': state => (state.phase === 'evening' || state.phase === 'night') && criticColumn(state.reviews)?.praised === false,
   'larger-hall': state => state.built.includes('larger-hall'),

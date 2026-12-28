@@ -43,6 +43,7 @@ describe('new game state', () => {
       dishwasher: null,
       fitted: {},
       wares: { plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } },
+      rack: { plate: 0, cup: 0 },
       tableWares: { 'table-1': null, 'table-2': null },
       arrivals: [],
       seatingStopped: false,

@@ -21,6 +21,7 @@ import { BREAK_ID, budgetLeftTicks, isSpent, serviceTicks, shiftAllowed, TICKS_P
 import { cookDishes, lessonRejection } from '../../src/core/staff';
 import { dayForecast } from '../../src/core/guests';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
+import { waresWhole } from '../../src/core/wares';
 import { finishedProjects } from '../../src/core/works';
 import { EMERGENCY_PORTIONS, PREP_PLACES, preparedPortions, unitPrice, type Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
@@ -204,6 +205,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const fail = (what: string): never => { throw Error(`${what}: ${strategy.name}, seed ${seed}, day ${state.day}, tick ${state.tick}, ${state.phase}`); };
   const check = (ok: boolean, what: string) => { if (!ok) fail(what); };
 
+  /** Six plates and two cups, whatever has just happened. */
+  const countWare = () => check(waresWhole(state), 'A piece of ware is lost or doubled');
+
   /** Takes each event into the player's own books. */
   const record = (events: readonly DomainEvent[]) => {
     for (const event of events) {
@@ -313,12 +317,15 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     const outcome = dispatch(state, pause, command);
     record(outcome.events);
     if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
+    countWare();
     state = at?.(state) ?? state;
+    countWare();
     if (command.type === 'ALLOCATE_SKILL' && command.skillId === restoreSkill) {
       const saved = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))));
       if (!saved.ok) fail(`The save does not load (${saved.reason})`);
       else state = saved.snapshot.state;
       restoredAt = state.tick;
+      countWare();
     }
   };
 
@@ -537,12 +544,15 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (prepIds) totals.assistantPrepped += state.preps.filter(prep => !prepIds.has(prep.id)).length;
       // The evening's own entries are reckoned below, after what was paid on its last tick.
       record(events);
+      countWare();
       state = at?.(state) ?? state;
+      countWare();
       if (day === restoreDay && !restoredAt && state.orders.some(order => findDish(order.dishId)!.base)) {
         const saved = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'))));
         if (!saved.ok) fail(`The save does not load (${saved.reason})`);
         else state = saved.snapshot.state;
         restoredAt = state.tick;
+        countWare();
       }
       if ((state.phase as GameState['phase']) !== 'evening' && state.tick % 100 === 0) audit();
     }

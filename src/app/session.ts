@@ -16,7 +16,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { asideRejection, cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, type KitchenMove } from '../core/orders';
+import { asideRejection, cookVerb, kitchenMove, orderTickets, passPreview, tablesFor, ticketFor, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -34,7 +34,8 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { nextToWash } from '../core/wares';
+import { hasDirtyWare, nextToWash, takesFromRack, toWash } from '../core/wares';
+import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
@@ -320,13 +321,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return phrase.charAt(0).toLowerCase() + phrase.slice(1);
   };
   const levStep = (): string | null => {
-    const { walk, task, carrying } = cook();
+    const { walk, task, carrying, load } = cook();
     const target = walk?.targetId;
     if (walk?.errand === 'put' && carrying) return `несе ${thing(carrying.dishId)} до стільниці`;
     if (walk?.errand === 'take' && state.aside) return `іде забрати ${thing(state.aside.dishId)}`;
     if (target) {
       if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
-      if (target === 'sink') return 'іде мити посуд';
+      if (target === 'sink') return load ? 'несе посуд до мийки' : 'іде мити посуд';
+      if (target === RACK_ID) return takesFromRack(state, cook()) ? 'іде по брудний посуд' : load ? 'несе посуд до стійки' : null;
       const move = kitchenMove(state, target);
       if (!move) return null;
       const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
@@ -334,7 +336,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const going = move.kind === 'take' ? 'знімати' : stove ? 'готувати' : board ? 'різати' : findDish(move.dishId)!.steps[0] === 'mix' ? 'замішувати' : 'збирати';
       return `іде ${going} ${thing(move.dishId)}`;
     }
-    if (task?.stage !== 'working') return null;
+    if (task?.stage !== 'working') return load ? 'тримає брудний посуд' : null;
     if (task.operationId === 'wash') return 'миє посуд';
     return task.dishId ? `${cookVerb(state)} ${thing(task.dishId)}` : null;
   };
@@ -524,7 +526,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   const phaseChanges = new Set(['CLOSING_STARTED', 'EVENING_STARTED', 'NIGHT_STARTED', 'DAY_STARTED']);
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
-  const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_')
+  const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_') || event.type.startsWith('WARE_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET' || event.type === 'BREAK_STARTED'
     || event.type === 'REPAIRED' || event.type === 'PATCHED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showMoney = (money: ReturnType<typeof moneyOf>, news = '') => {
@@ -687,6 +689,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     // Judged before the tap: a hero already at the pass takes from it at once.
     const emptyPass = command.type === 'WALK' && command.targetId === PASS_ID && !state.characters.find(({ id }) => id === command.characterId)?.carrying
       && (heroRoles[command.characterId as HeroId]?.zone !== 'dining' || !state.pass.length);
+    // Somebody with ware to take or to put down has something to do at the rack.
+    const mover = command.type === 'WALK' && command.targetId === RACK_ID && state.characters.find(({ id }) => id === command.characterId);
+    const usesRack = !!mover && (!!mover.load || takesFromRack(state, mover));
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     const errand = command.type === 'SET_ASIDE' || command.type === 'TAKE_BACK';
@@ -696,7 +701,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (foreign) rejection = null;
     else if (order || errand || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
     if (rejection && (order || errand || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
-    const idle = idleWords(command, result.accepted ? null : result.reason, emptyPass);
+    const idle = usesRack ? undefined : idleWords(command, result.accepted ? null : result.reason, emptyPass);
     if (idle) setMessage(idle);
     let notify = false;
     if (result.changed) {
@@ -780,7 +785,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (hero.id === 'hero-1') {
         const targets = marksNow().stations.map(m => m.stationId);
         if (hero.carrying && hero.carrying.stepsDone === findDish(hero.carrying.dishId)?.steps.length && state.pass.length < 3) targets.push(PASS_ID);
-        if (Object.values(state.wares).some(ware => ware.dirty > 0)) targets.push('sink');
+        if (hasDirtyWare(state) || hero.load) targets.push('sink');
         return targets;
       }
       const targets = state.guests.flatMap(g => g.phase === 'ordering' && g.tableId ? [g.tableId] : []);
@@ -910,8 +915,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     labBookSnapshot: () => JSON.stringify(state.lab.book),
     /** The family book as a text file holds it. */
     familyBookText: () => familyBookText(committedState),
-    /** The clean and dirty wares not in use, to draw. */
-    wares: () => structuredClone(state.wares),
+    /** The clean stacks and the dirty pieces to draw: until T55 shows the rack and full hands, theirs lie at the sink. */
+    wares: () => {
+      const carried = state.characters.flatMap(({ load }) => load ?? []);
+      const count = (kind: WareKind) => ({ clean: state.wares[kind].clean, dirty: toWash(state, kind) + carried.filter(piece => piece === kind).length });
+      return { plate: count('plate'), cup: count('cup') };
+    },
     /** The kind of ware that whoever is at the sink is washing. */
     washing: () => nextToWash(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
@@ -921,7 +930,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The pictures to prepare for the rest of the shift, in arrival order. */
     arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
-    /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the hatch. */
+    /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the rack. */
     guests: () => state.guests.map((guest) => {
       const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;
       /** Next to pay: at the desk or on the way to it. The others at the till only wait behind. */

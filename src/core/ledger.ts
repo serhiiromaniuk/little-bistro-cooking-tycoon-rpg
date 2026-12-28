@@ -2,7 +2,7 @@ import { ASSEMBLE_ID, isPlated } from './recipes.ts';
 import { STOVE_SLOTS } from '../content/layout.ts';
 import { findWorker } from '../content/staff.ts';
 import { projects } from '../content/projects.ts';
-import { wareOf } from './wares.ts';
+import { putOnRack, returnLoad, wareOf } from './wares.ts';
 import { upkeepOf } from './works.ts';
 import type { Food, GameState } from './state.ts';
 
@@ -67,10 +67,10 @@ export function post(state: GameState, kind: LedgerKind, amountMinor: number, en
   return true;
 }
 
-/** Books food nobody will get as waste; the ware under it becomes dirty. The caller removes it. */
+/** Books food nobody will get as waste; the ware under it goes dirty on the rack. The caller removes it. */
 export function writeOff(state: GameState, food: Food): void {
   if (food.costMinor) post(state, 'waste', food.costMinor, food.dishId);
-  if (isPlated(food)) state.wares[wareOf(food.dishId)].dirty += 1;
+  if (isPlated(food)) putOnRack(state, wareOf(food.dishId));
 }
 
 /** A wage for everyone on the shift, as far as the till goes. Whoever was paid short stays off until asked back. */
@@ -112,6 +112,7 @@ export function closeBooks(state: GameState): BooksEvent[] {
     state.stations[slot] = null;
   }
   for (const hero of state.characters) {
+    returnLoad(state, hero);
     if (!hero.carrying) continue;
     writeOff(state, hero.carrying);
     hero.carrying = null;

@@ -154,7 +154,8 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await page.getByRole('button', { name: 'Пауза' }).tap();
   const state = (await savedSlots(page)).primary!.state;
   expect(state.tableWares['table-2']).toBeNull();
-  expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+  expect(state.wares.plate).toEqual({ clean: 5, dirty: 0 });
+  expect(state.rack).toEqual({ plate: 1, cup: 0 });
   expect(state.wares.cup).toEqual({ clean: 2, dirty: 0 });
   expect(state.cashMinor).toBe(95_500);
   expect(state.batches.find(batch => batch.ingredientId === 'bread')?.count).toBe(5);
@@ -206,5 +207,6 @@ test('the daughter clears a table, then writes the board she lined up, across a 
   const state = (await savedSlots(page)).primary!.state;
   expect(state.characters[1]).not.toHaveProperty('queued');
   expect(state.tableWares['table-1']).toBeNull();
-  expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+  expect(state.wares.plate).toEqual({ clean: 5, dirty: 0 });
+  expect(state.rack).toEqual({ plate: 1, cup: 0 });
 });

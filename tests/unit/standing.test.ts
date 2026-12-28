@@ -13,6 +13,7 @@ import { advanceWalks, setOut, TICKS_PER_CELL } from '../../src/core/movement';
 import { createPauseController } from '../../src/core/pause';
 import { drawInt } from '../../src/core/rng';
 import { roomOf } from '../../src/core/room';
+import { waresWhole } from '../../src/core/wares';
 import { hireWorker } from '../../src/core/staff';
 import { closedTables } from '../../src/core/works';
 import { createGameState, type CharacterState, type GameState, type WorkerState } from '../../src/core/state';
@@ -88,7 +89,7 @@ describe('twenty busy shifts', () => {
       const dice = { rngState: seed + 1 };
       let fullest = 0;
       const shared: string[] = [];
-      const note = () => { const cell = sharedCell(state); if (cell) shared.push(`${state.tick}: ${cell}`); };
+      const note = () => { const cell = sharedCell(state); if (cell) shared.push(`${state.tick}: ${cell}`); if (!waresWhole(state)) throw Error(`seed ${seed}, tick ${state.tick}: ware is lost`); };
       while (state.phase === 'service' || state.phase === 'closing') {
         step(state, pause);
         note();

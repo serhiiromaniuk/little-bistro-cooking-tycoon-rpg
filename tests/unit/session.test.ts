@@ -258,6 +258,24 @@ test('the scene is told the ware counts and what lies on each table', () => {
   ]);
 });
 
+test('a rack tap sends Lev for the dirty ware, says so and shows no piece less', () => {
+  const state = createGameState(0);
+  state.rack = { plate: 4, cup: 0 };
+  const session = createSession(() => {}, { state: takeWares(state) });
+  const step = () => JSON.parse(session.kitchenSnapshot()).step;
+  session.walkTo('rack');
+  expect([session.message(), step()]).not.toContain('Гості лишають тут посуд');
+  expect(step()).toBe('іде по брудний посуд');
+  let now = 0;
+  while (session.walking() !== '') session.frame(now += 100);
+  expect(step()).toBe('тримає брудний посуд');
+  expect(session.wares().plate).toEqual({ clean: 2, dirty: 4 });
+  session.walkTo('stove');
+  expect(session.rejection()).toBe('Руки зайняті');
+  session.walkTo('sink');
+  expect(step()).toBe('несе посуд до мийки');
+});
+
 test('rejected orders explain the reason until the next accepted order', () => {
   const state = createGameState(0);
   state.stations.stove = pan(0);

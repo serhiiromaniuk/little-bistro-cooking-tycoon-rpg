@@ -14,7 +14,7 @@ import { serviceTicks, shiftAllowed } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
 import { followUps } from '../../src/core/tasks';
-import { waresInUse } from '../../src/core/wares';
+import { waresWhole } from '../../src/core/wares';
 import { orderTickets } from '../../src/core/orders';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, costOf, takeWares } from './waiting';
@@ -336,8 +336,7 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
       expect((ticks += 1)).toBeLessThan(20_000);
       if ((state as GameState).phase === 'evening') break;
       expect(value(state), `tick ${state.tick}`).toBe(total);
-      const used = waresInUse(state);
-      for (const [kind, supply] of [['plate', 6], ['cup', 2]] as const) expect(state.wares[kind].clean + state.wares[kind].dirty + used[kind]).toBe(supply);
+      expect(waresWhole(state), `tick ${state.tick}`).toBe(true);
       const held = [...state.characters, ...state.staff].flatMap(({ task }) => task ? [task.targetId] : []);
       expect(new Set(held).size).toBe(held.length);
       const waiting = count(state.orders.filter(order => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food')).map(({ dishId }) => dishId));

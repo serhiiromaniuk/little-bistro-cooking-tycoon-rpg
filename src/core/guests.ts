@@ -2,6 +2,7 @@ import { allDishes } from '../content/dishes.ts';
 import { hasBoard, stopListOf } from './board.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
+import { putOnRack } from './wares.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { inArea, startLayout, type Cell } from '../content/layout.ts';
 import { cancelWalk, makeWay, routeRound, spotOf, standingCells, standingPeople, TICKS_PER_CELL } from './movement.ts';
@@ -35,7 +36,7 @@ export interface Guest extends Arrival {
   sinceTick: number;
   /** Quality of the dish served to this guest, for reputation (T18); null until then. */
   quality: number | null;
-  /** The ware this guest is eating from or taking to the hatch; null otherwise. */
+  /** The ware this guest is eating from or taking to the rack; null otherwise. */
   ware: WareKind | null;
   tableId: string | null;
   cell: Cell;
@@ -337,7 +338,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
       const arrived = walk(guest);
       if (guest.ware && guest.cell.x === HATCH_CELL.x && guest.cell.y === HATCH_CELL.y) {
         events.push(...observe(state, `${guest.type}:returns`));
-        state.wares[guest.ware].dirty++;
+        putOnRack(state, guest.ware);
         guest.ware = null;
       }
       if (arrived && cellKey(guest.cell) === cellKey(places[0]!)) {

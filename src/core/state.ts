@@ -85,6 +85,8 @@ export interface CharacterState {
   queued?: QueuedTask;
   /** The one food in this hero's hands (TR §3.3 «T13 orders»). */
   carrying: Food | null;
+  /** Up to `HANDS_LOAD` dirty pieces in their hands, never together with food; absent when there are none. */
+  load?: WareKind[];
 }
 
 /** What a hired worker is doing: always passive, and nothing by hand (TR §3.3 «T23 helper»). */
@@ -151,7 +153,7 @@ export interface Stations {
   stove2: Pan | null;
 }
 
-/** Wares not in use. The others are under plated food, with a guest or on a table. */
+/** The clean stacks, and the dirty pieces at the sink. `wareCount` in wares.ts names every other place. */
 export type Wares = Record<WareKind, { clean: number; dirty: number }>;
 
 export interface GameState {
@@ -176,6 +178,8 @@ export interface GameState {
   familyDish: string | null;
   stations: Stations;
   wares: Wares;
+  /** The dirty pieces on the rack between the kitchen and the hall. It has a slot for each, so it is never full. */
+  rack: Record<WareKind, number>;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
   fitted: import('./modifications.ts').Fitted;
@@ -258,8 +262,10 @@ export interface GameState {
 const startRecipes = () => dishes.filter(dish => dish.fromDay === 1 && !dish.book).map(dish => dish.id);
 
 export const PASS_PLACES = 3;
-/** How many of each ware the restaurant owns: clean, dirty and in use together. */
+/** How many of each ware the restaurant owns, wherever they are. */
 export const WARE_SUPPLY: Readonly<Record<WareKind, number>> = { plate: 6, cup: 2 };
+/** How many pieces two hands carry at once. */
+export const HANDS_LOAD = 3;
 export const START_CASH_MINOR = 90_000;
 
 export const heroStartCells: Readonly<Record<HeroId, Readonly<Cell>>> = {
@@ -296,6 +302,7 @@ export function createGameState(seed: number, devShift: DevShift | null = null):
     works: null,
     built: [],
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
+    rack: { plate: 0, cup: 0 },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],
     seatingStopped: false,

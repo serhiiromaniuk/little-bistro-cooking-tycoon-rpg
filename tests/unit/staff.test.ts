@@ -11,7 +11,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
 import { followUps } from '../../src/core/tasks';
-import { waresInUse } from '../../src/core/wares';
+import { hasDirtyWare, waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const ID = 'helper-1';
@@ -146,7 +146,7 @@ describe('his work', () => {
   it('clears the tables, then washes, at the passive rate and without XP', () => {
     const state = soil(hired(), 'table-1', 'table-2');
     const growth = structuredClone(state.growth);
-    const events = until(state, () => !state.tableWares['table-1'] && !state.tableWares['table-2'] && state.wares.plate.dirty === 0);
+    const events = until(state, () => !state.tableWares['table-1'] && !state.tableWares['table-2'] && !hasDirtyWare(state));
     expect(events.filter(event => event.type === 'WORKER_DONE').map(event => event.operationId)).toEqual(['clear', 'clear', 'wash', 'wash']);
     expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
     expect(state.growth).toEqual(growth);
@@ -277,8 +277,7 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
         if (event.type === 'WORKER_DONE') jobs[event.operationId] += 1;
         if (event.type === 'DISHWASHER_STARTED') jobs.loaded += 1;
       }
-      const used = waresInUse(state);
-      for (const [kind, supply] of [['plate', 6], ['cup', 2]] as const) expect(state.wares[kind].clean + state.wares[kind].dirty + used[kind]).toBe(supply);
+      expect(waresWhole(state), `tick ${state.tick}`).toBe(true);
       const held = [...state.characters, ...state.staff].flatMap(({ task }) => task ? [task.targetId] : []);
       expect(new Set(held).size).toBe(held.length);
       // Reading checks the rest: the owners of walks, the ledger and the till.

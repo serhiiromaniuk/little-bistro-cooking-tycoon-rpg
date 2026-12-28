@@ -8,7 +8,7 @@ import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.t
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { prepDishes, ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
-import { clearTable, hasDirtyWare, washWare } from './wares.ts';
+import { clearTable, hasDirtyWare, unloadAtSink, washWare } from './wares.ts';
 import { isSpent } from './shift.ts';
 import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
 
@@ -74,7 +74,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   const { task } = character;
   if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
-  if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
+  if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
   if (operationId === 'clear') {
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
@@ -120,6 +120,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   // Other work in place of the current one also drops what was to follow it.
   delete character.queued;
   const working = !character.walk;
+  if (working && operationId === 'wash') unloadAtSink(state, character);
   const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
   character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
@@ -174,7 +175,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
   if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
-  if (operationId === 'wash' && !hasDirtyWare(state)) return 'nothing-to-wash';
+  if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
   if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';
   return null;
@@ -249,6 +250,7 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
     character.task = null;
     return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason: 'spent' };
   }
+  if (task.operationId === 'wash') unloadAtSink(state, character);
   if (task.dishId === null) return null;
   const chops = task.operationId === CHOP_ID;
   // Its own dish would otherwise count as already being made.

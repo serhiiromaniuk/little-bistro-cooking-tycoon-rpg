@@ -184,7 +184,7 @@ export function prepRejection(state: GameState, hero: CharacterState, dishId: st
   if (!state.items.includes(CONTAINERS_ID)) {
     if (portions > 1) return 'no-containers';
   } else if (preparedPortions(state.preps) + portions > PREP_PLACES) return 'containers-full';
-  if (hero.carrying) return 'hands-full';
+  if (hero.carrying || hero.load) return 'hands-full';
   if (isSpent(state)) return 'spent';
   // The new portions cover that many orders of their own dish.
   let covered = 0;
@@ -256,7 +256,7 @@ export function prepQuote(state: GameState, hero: CharacterState, dishId: string
 
 /** Why the board has no dish for this hero to cut, or null. */
 export function chopRejection(state: GameState, hero: CharacterState): StartRejection | 'hands-full' | null {
-  return startRejection(state, 'chop') ?? (hero.carrying ? 'hands-full' : null);
+  return startRejection(state, 'chop') ?? (hero.carrying || hero.load ? 'hands-full' : null);
 }
 
 /** What empty hands can begin at the counter; only a prepared portion starts with plating. */
@@ -264,6 +264,7 @@ const COUNTER_STARTS: readonly Step[] = ['assemble', 'mix', 'plate'];
 
 /** Why the counter has nothing for this hero to do, or null. */
 export function assembleRejection(state: GameState, hero: CharacterState): AssembleRejection | null {
+  if (hero.load) return 'hands-full';
   if (!hero.carrying) {
     const reasons = COUNTER_STARTS.map(step => startRejection(state, step));
     return reasons.includes(null) ? null : reasons.find(reason => reason !== 'nothing-to-cook') ?? 'nothing-to-cook';

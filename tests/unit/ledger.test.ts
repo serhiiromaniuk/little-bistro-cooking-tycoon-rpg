@@ -55,7 +55,7 @@ it('writes off the food on the stove, in hands and on the pass, and dirties the 
   expect(closeBooks(state)).toEqual([{ type: 'BOOKS_CLOSED', day: 1, wasteMinor: 9600, upkeepMinor: 10_000 }]);
   expect(state).toMatchObject({ stations: { stove: null }, pass: [], cashMinor: 80_000 });
   expect(state.characters.map(({ carrying, task }) => [carrying, task])).toEqual([[null, null], [null, null]]);
-  expect(state.wares).toEqual({ plate: { clean: 4, dirty: 2 }, cup: { clean: 1, dirty: 1 } });
+  expect(state).toMatchObject({ wares: { plate: { clean: 4, dirty: 0 }, cup: { clean: 1, dirty: 0 } }, rack: { plate: 2, cup: 1 } });
   expect(state.ledger.entries.map(({ kind, entityId, amountMinor }) => [kind, entityId, amountMinor])).toEqual([
     ['waste', 'fried-eggs', 2400], ['waste', 'fried-eggs', 2400], ['waste', 'tea', 600], ['waste', 'fried-eggs', 2400], ['waste', 'toast', 1800],
     ['upkeep', '1', 10_000],
