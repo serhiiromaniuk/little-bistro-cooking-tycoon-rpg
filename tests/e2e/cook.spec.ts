@@ -62,7 +62,9 @@ test('the cook is hired at night and brings his tea to the pass by himself, whil
     await page.evaluate(() => window.__bistro?.advanceFrames?.(20));
     return (await saved(page))?.pass.map(({ dishId, byStaff }) => [dishId, byStaff]);
   }, { timeout: 30_000 }).toContainEqual(['tea', true]);
-  await expect(page.locator('.hud-info')).toContainText('Видача');
+  await page.locator('.hud-info').tap();
+  await expect(page.locator('.shift-panel')).toContainText('Видача 1/3');
+  await button(page, 'Закрити').tap();
   await dismiss();
   await page.screenshot({ path: test.info().outputPath('cook-pass.png') });
 });

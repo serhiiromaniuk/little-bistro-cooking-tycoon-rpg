@@ -6,7 +6,7 @@ import type { Hint } from '../core/story';
 const stationName = (id: string) => findEntry(id)!.name.toLowerCase();
 
 /** One hint at a time, about who goes where, or else what to press. It stops nothing: both buttons only put it away. */
-export function HintCard({ hint, activeHero, skip, turnOff }: { hint: Hint; activeHero: string; skip: (lessonId: string) => void; turnOff: () => void }) {
+export function HintCard({ hint, activeHero, skip }: { hint: Hint; activeHero: string; skip: (lessonId: string) => void }) {
   const { title, text, at } = (findLesson(hint.lessonId) ?? findExplanation(hint.lessonId))!;
   const { characterId, targetId } = hint;
   return <section className="hint-card" aria-label="Підказка" data-lesson={hint.lessonId}>
@@ -17,7 +17,6 @@ export function HintCard({ hint, activeHero, skip, turnOff }: { hint: Hint; acti
     <div className="hint-actions">
       {/* The next hint takes this one's place, so the second half of a double tap must not skip it too. */}
       <button type="button" onClick={(event) => { if (event.detail <= 1) skip(hint.lessonId); }}>Зрозуміло</button>
-      <button type="button" onClick={turnOff}>Без підказок</button>
     </div>
   </section>;
 }

@@ -22,7 +22,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { 
         const r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
       }));
-      // Two portraits, «Огляд», «Відкрити», «Бістро», «Пауза», «Назад» and the diagnostics.
+      // Two portraits, «Огляд», «Відкрити», «Бістро», «Пауза», the clock and the diagnostics.
       await expect(page.getByRole('button', { name: 'Бістро', exact: true })).toBeVisible();
       expect(boxes).toHaveLength(8);
       for (const box of boxes) {
@@ -51,7 +51,7 @@ async function expectPanelClear(page: Page, side: 'left' | 'right', size: { widt
   }));
   const [panel] = await rects('.task-panel');
   const controls = await rects('.task-panel button');
-  const others = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .ticket, .notice, .fullscreen-note');
+  const others = await rects('.hud-top button, .hud-bottom button, .hud-actions button, .dev-panel > button, .ticket, .fullscreen-note');
   const apart = (a: typeof controls[number], b: typeof controls[number]) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
   expect(controls).toHaveLength(3);
   for (const box of controls) {
@@ -99,7 +99,9 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   };
   await continueSeeded(page, awaitToast(createGameState(1)), side);
   await expect(panel).toHaveCount(0);
-  await page.locator('.notice summary').tap();
+  await page.locator('.hud-info').tap();
+  await expect(page.locator('.shift-panel')).toContainText('Перша причина');
+  await page.getByRole('button', { name: 'Закрити' }).tap();
   await collect(page);
   await tapCounter();
   await expect(panel).toBeVisible();
@@ -163,7 +165,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
     return { name: element.textContent, x, y: Math.max(y, list?.top ?? y), right, bottom: Math.min(bottom, list?.bottom ?? bottom), width, height };
     // The compact orders keep their actions behind «Дії».
   }).filter(box => box.width));
-  const readButtons = () => rects('.hud button, .notice summary, .back-button, .dev-panel > button, .fullscreen-note button');
+  const readButtons = () => rects('.hud button, .dev-panel > button, .fullscreen-note button');
   // The room is framed anew on the frame after a change, and that may fold or unfold the orders.
   await expect.poll(async () => (await readButtons()).length - await page.locator('.ticket-buttons:visible').count()).toBe(controls);
   await cameraSettled(page);
@@ -172,7 +174,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
     expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
     expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
   }
-  const blocks = await rects('.hud-info, .hud-top button, .hud-bottom button, .back-button, .dev-panel > button, .tickets, .notice, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
+  const blocks = await rects('.hud-top button, .hud-bottom button, .hud-actions button, .dev-panel > button, .tickets, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
   for (const box of [...blocks, ...buttons]) {
     expect(box.x, box.name!).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
     expect(box.right, box.name!).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
@@ -207,13 +209,15 @@ for (const side of ['left', 'right'] as const) {
       [name.textContent, next.textContent] = before;
       return found;
     })).toEqual([]);
-    await expect(page.locator('.hud-info')).toContainText('Видача 1/3');
-    await expect(page.locator('.hud-info')).toContainText('Каса: 900 ₴');
+    await page.locator('.hud-info').tap();
+    await expect(page.locator('.shift-panel')).toContainText('Видача 1/3');
+    await page.getByRole('button', { name: 'Закрити' }).tap();
+    await expect(page.locator('.hud-info')).toContainText('900 ₴');
 
     // The room is framed beside the tickets: nothing covers a kitchen station.
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
-    await expectHudClear(page, side, 12);
+    await expectHudClear(page, side, 11);
     for (const block of ['end', 'start'] as const) {
       const ticket = block === 'end' ? tickets.last() : tickets.first();
       const clipped = await ticket.evaluate((el, block) => {
@@ -224,13 +228,13 @@ for (const side of ['left', 'right'] as const) {
       }, block);
       // Scroll offsets round to whole pixels even when a line of text has fractional height.
       expect(clipped).toBeLessThan(1);
-      await expectHudClear(page, side, 12);
+      await expectHudClear(page, side, 11);
     }
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
     const counter = await targetPoint(page, 'counter');
     await page.touchscreen.tap(counter.x, counter.y);
     await expect(page.locator('.task-panel')).toBeVisible();
-    await expectHudClear(page, side, 15);
+    await expectHudClear(page, side, 14);
 
     const act = (name: string) => tickets.first().getByRole('button', { name }).tap();
     // In a compact HUD the buttons of an order wait behind «Дії».
@@ -238,7 +242,7 @@ for (const side of ['left', 'right'] as const) {
     await openActions();
     await act('Відмовити');
     await expect(tickets.first().getByRole('button', { name: 'Так, відмовити' })).toBeVisible();
-    await expectHudClear(page, side, 16);
+    await expectHudClear(page, side, 15);
     await act('Ні');
     await expect(tickets).toHaveCount(2);
     await openActions();
@@ -251,13 +255,13 @@ for (const side of ['left', 'right'] as const) {
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
-    await expectHudClear(page, side, 13);
-    // With the dish plated a lesson is due, but one order, the story and the notice already fill the column.
+    await expectHudClear(page, side, 12);
+    // With the dish plated a lesson is due beside the remaining order and the story.
     await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
     await expect.poll(() => page.evaluate(() => window.__bistro!.roomSignals!().shown)).toContain('hint-arrow');
     await expect(page.locator('.compact-story')).toBeVisible();
-    // The three of the task panel have gone, and the two of the lesson card wait.
-    await expectHudClear(page, side, 10);
+    // The three of the task panel have gone and the lesson has one button.
+    await expectHudClear(page, side, 9);
   });
 }
 
@@ -276,7 +280,7 @@ for (const side of ['left', 'right'] as const) {
     const note = page.getByRole('note').getByRole('button');
     if (await note.isVisible()) await note.tap();
     await expect(page.locator('.hint-card')).toBeVisible();
-    await expectHudClear(page, side, 10);
+    await expectHudClear(page, side, 8);
     await page.screenshot({ path: test.info().outputPath('hint.png') });
   });
 }
@@ -339,10 +343,10 @@ for (const side of ['left', 'right'] as const) {
       (el as HTMLElement).style.setProperty('--safe-top', '12px');
       (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
     }, side);
-    const notice = page.locator('.notice');
-    await expect(notice).toHaveCount(1);
-    await expect(notice.locator('summary')).toContainText('Терміново · 2');
-    await notice.locator('summary').tap();
+    await expect(page.locator('.hero-signal-critical')).toHaveCount(1);
+    await page.locator('.hud-info').tap();
+    const notice = page.locator('.shift-panel');
+    await expect(notice.locator('.day-notices li')).toHaveCount(2);
     await expect(notice.getByText('Перша причина')).toBeVisible();
     await expect(notice.getByText('Друга причина')).toBeVisible();
     const box = (await notice.boundingBox())!;

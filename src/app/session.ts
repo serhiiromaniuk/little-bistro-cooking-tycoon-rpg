@@ -124,6 +124,8 @@ export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
   hands: (string | null)[];
+  /** The trip from stock must finish, and a trip to the bin is already underway. */
+  noDiscard?: HeroId[];
   /** The dishes on the pass, oldest first. */
   pass: string[];
   /** What Lev is doing to which dish, or where he takes it; null when that needs no words. */
@@ -376,6 +378,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const kitchenSnapshot = () => JSON.stringify({
     tickets: orderTickets(state),
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
+    noDiscard: state.characters.filter(({ task, walk }) => task?.operationId === TAKE_ID || walk?.bin).map(({ id }) => id),
     pass: state.pass.map(({ dishId }) => dishId),
     step: levStep(),
     miraStep: miraCall(state),
@@ -824,6 +827,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     departures,
     shiftSnapshot,
     dayTally,
+    serviceEnd: () => (9 * 60 + ticksToGameMinutes(state.earlyCloseTicks ?? serviceTicks(state))) % (24 * 60),
     /** Whether the sign hangs on the door, to draw. */
     seatingStopped: () => state.seatingStopped,
     setSeating: (stopped: boolean) => send({ type: 'SET_SEATING', stopped }),

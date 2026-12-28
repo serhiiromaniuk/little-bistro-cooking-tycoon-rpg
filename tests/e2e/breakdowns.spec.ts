@@ -24,7 +24,7 @@ test('a broken stove keeps its pan, is repaired for money and stays repaired aft
   const sign = () => page.evaluate(() => window.__bistro?.brokenSign?.() ?? null);
   await expect.poll(sign).toBe('⚠ Зламано');
   await page.getByRole('button', { name: 'Ремонт' }).tap();
-  const panel = page.getByRole('region', { name: 'Ремонт' });
+  const panel = page.getByRole('dialog', { name: 'Ремонт' });
   await expect(panel).toContainText('Страва на ній не пропала');
   await page.screenshot({ path: testInfo.outputPath('broken.png') });
   await expect(panel).toContainText(fault.fault.headline);

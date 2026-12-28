@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/platform/snapshot';
-import { expect, savedSlots, test, playMorning } from './fixtures';
+import { leaveShift, expect, savedSlots, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -75,6 +75,7 @@ test('a failed final write offers no new game, and retry from the title keeps th
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
   await expect.poll(() => tick(page)).toBeGreaterThan(22);
 
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
   // The fault and the tap happen together, so the write on leaving is the first to fail.
   const left = await page.evaluate(() => {
     sessionStorage.setItem('quota', 'yes');
@@ -122,7 +123,7 @@ test('unavailable storage blocks normal play and retry restores the existing sav
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(5);
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem('block-storage', 'yes'));
   await page.reload();
@@ -211,7 +212,7 @@ for (const source of ['primary', 'backup'] as const) {
     await page.goto('/?renderer=canvas');
     await playMorning(page);
     await expect.poll(() => tick(page)).toBeGreaterThan(5);
-    await button(page, 'Назад').tap();
+    await leaveShift(page);
     await expect(button(page, 'Продовжити')).toBeVisible();
     const readable = (await savedSlots(page)).primary!;
     const incompatible = { schemaVersion: SCHEMA_VERSION + 1, marker: 'older-build' };

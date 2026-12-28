@@ -1,4 +1,4 @@
-import { expect, skipComic, test } from './fixtures';
+import { leaveShift, expect, skipComic, test } from './fixtures';
 
 test.use({ baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? 4317}` });
 
@@ -22,7 +22,7 @@ test('the title picture stands beside the name and leaves the play button in rea
 
   // With a saved game there are four buttons, and none needs scrolling.
   await skipComic(page);
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   for (const name of ['Продовжити', 'Нова гра', 'Зберегти копію', 'Відкрити копію']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 });
 

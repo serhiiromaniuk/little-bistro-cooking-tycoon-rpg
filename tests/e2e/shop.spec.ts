@@ -181,7 +181,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await advanceUntil(page, () => ticket(page).filter({ hasText: 'Яєчня' }).count()).toBe(1);
   await expect(ticket(page)).toContainText('Яєчня', { timeout: 10_000 });
   await serveAndCharge(page, 'fried-eggs');
-  await expect(page.locator('.hud-info')).toContainText('Каса: 666 ₴');
+  await expect(page.locator('.hud-info')).toContainText('666 ₴');
 
   // The eggs are gone, and there never was bread: the daughter says so on the board.
   await writeBoard(page, ['toast', 'fried-eggs']);
@@ -198,7 +198,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await expect(ticket(page)).toHaveAttribute('aria-label', /31 ₴/);
   await page.screenshot({ path: test.info().outputPath('board.png') });
   await serveAndCharge(page, 'tea');
-  await expect(page.locator('.hud-info')).toContainText('Каса: 697 ₴');
+  await expect(page.locator('.hud-info')).toContainText('697 ₴');
 
   // Now nothing is left, and whoever comes next is turned away by the board.
   await writeBoard(page, ['tea', 'toast', 'fried-eggs']);
@@ -386,7 +386,7 @@ test('after a loan is spent the emergency menu feeds the next day', async ({ pag
   await tap(page, 'table-1');
   await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
   await serveAndCharge(page, 'tea');
-  await expect(page.locator('.hud-info')).toContainText('Каса: 80 ₴');
+  await expect(page.locator('.hud-info')).toContainText('80 ₴');
   const end = await saved(page);
   // The tea was free, so there is money in and no cost of goods.
   expect(end.ledger.entries.map(({ kind }) => kind)).toEqual(['sale']);

@@ -661,7 +661,7 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   });
   const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'], step: null, miraStep: null, shelve: null });
   expect(hud).toContain('Каса: 970 ₴');
-  expect(hud).toContain('Видача 2/3');
+  expect(hud).not.toContain('Видача 2/3');
   expect(hud).toContain('aria-label="Міра, готова, у руках: Яєчня"');
   expect(hud).toContain('Викинути з рук Міри');
   expect(hud).not.toContain('Викинути з рук Лева');
@@ -1108,13 +1108,14 @@ test('a payment scene is saved, expires and is not repeated after reload', () =>
 
 test('the card names the hero and the station, asks for the portrait, and the pause screen lists every hint', () => {
   const hint: Hint = { lessonId: 'serve', characterId: 'hero-2', targetId: 'pass', operationId: null };
-  const card = (activeHero: string, shown = hint) => renderToStaticMarkup(createElement(HintCard, { hint: shown, activeHero, skip: () => {}, turnOff: () => {} }));
+  const card = (activeHero: string, shown = hint) => renderToStaticMarkup(createElement(HintCard, { hint: shown, activeHero, skip: () => {} }));
   expect(card('hero-1')).toContain('Міра → видача');
   expect(card('hero-1')).toContain('Забери страву з видачі. Спершу обери Міру.');
   expect(card('hero-2')).not.toContain('Спершу обери');
   expect(card('hero-2', { ...hint, targetId: 'table-1' })).toContain('Віднеси страву гостю');
   expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');
-  for (const label of ['Зрозуміло', 'Без підказок']) expect(card('hero-2')).toContain(label);
+  expect(card('hero-2')).toContain('Зрозуміло');
+  expect(card('hero-2')).not.toContain('Без підказок');
   const overlay = renderToStaticMarkup(createElement(PauseOverlay, { settings: { fps: 60, sharpness: 'high', motion: 'system', opaque: false }, setSettings: () => {}, resume: () => {}, keepCopy: () => {}, hints: false, setHints: () => {} }));
   expect(overlay).toContain('Підказки: вимкнено');
   for (const { text } of lessons) expect(overlay).toContain(text);

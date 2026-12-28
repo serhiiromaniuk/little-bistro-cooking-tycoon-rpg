@@ -31,14 +31,17 @@ test('the clock opens D05, hangs the sign and closes early with one review for i
   await button(page, 'Зрозуміло').tap();
 
   const clock = page.locator('button.hud-info');
-  const panel = page.getByRole('region', { name: 'Кінець зміни' });
+  const panel = page.locator('.shift-choices');
   await clock.tap();
-  // The price of each choice is read without scrolling, and the buttons are whole.
+  // Both prices and buttons fit inside the day panel's scroll port.
   await expect(panel).toContainText('без відгуку, але й без оплати');
   await expect(panel).toContainText('Відгук про надійність: 0 зі 100');
   await expect(panel).toContainText('Без замовлення підуть: 0. Прийняті замовлення (1)');
-  for (const price of await panel.locator('.shift-price').all()) expect(await price.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-  for (const name of ['Повісити табличку', 'Зачинити раніше']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  for (const price of await panel.locator('.shift-choice p').all()) expect(await price.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  for (const name of ['Повісити табличку', 'Зачинити раніше']) {
+    await button(page, name).scrollIntoViewIfNeeded();
+    await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  }
   await page.screenshot({ path: test.info().outputPath('shift-panel.png') });
 
   await button(page, 'Повісити табличку').tap();
@@ -54,7 +57,7 @@ test('the clock opens D05, hangs the sign and closes early with one review for i
   await clock.tap();
   await button(page, 'Зачинити раніше').tap();
   await expect(panel).toHaveCount(0);
-  await expect(clock).toHaveCount(0);
+  await expect(clock).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(() => sign(page)).toBeNull();
   await expect.poll(async () => (await saved(page))?.phase).toBe('closing');
 

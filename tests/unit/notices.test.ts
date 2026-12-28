@@ -30,12 +30,12 @@ describe('offscreen notices', () => {
     }
   });
 
-  it('renders one expandable summary containing every reason', () => {
+  it('shows just the first signal until the day panel opens', () => {
     const html = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', notices: fixtures.slice(0, 2) }));
-    expect(html.match(/<details/g)).toHaveLength(1);
-    expect(html).toContain('Терміново · 2');
+    expect(html).toContain('hero-signal-critical');
+    expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Перша причина');
-    expect(html).toContain('Друга причина');
+    expect(html).not.toContain('Друга причина');
   });
 });
 
@@ -98,11 +98,11 @@ describe('guest notices', () => {
       { id: 'f', phase: 'leaving', patience: 0 },
     ];
     expect(guestNotices(guests, 'kitchen')).toEqual([
-      { id: 'a-order', urgency: 'warning', reason: 'Гість хоче замовити' },
-      { id: 'b-pay', urgency: 'warning', reason: 'Гість хоче заплатити' },
-      { id: 'b-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
-      { id: 'c-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
-      { id: 'd-patience', urgency: 'critical', reason: 'У гостя закінчується терпіння' },
+      { id: 'a-order', urgency: 'warning', short: 'Прийми замовлення', reason: 'Гість хоче замовити' },
+      { id: 'b-pay', urgency: 'warning', short: 'Прийми оплату', reason: 'Гість хоче заплатити' },
+      { id: 'b-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
+      { id: 'c-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
+      { id: 'd-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
     ]);
     expect(guestNotices(guests, 'dining')).toEqual([]);
     expect(guestNotices(guests, 'overview')).toEqual([]);

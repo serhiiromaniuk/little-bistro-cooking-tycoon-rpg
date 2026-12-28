@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 
 /** Places of the kitchen that are off the screen in part or lie under a button or a panel. */
 const cutPlaces = (page: Page) => page.evaluate(() => {
-  const hud = Array.from(document.querySelectorAll('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *'), element => element.getBoundingClientRect());
+  const hud = Array.from(document.querySelectorAll('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > *'), element => element.getBoundingClientRect());
   return ['dry-shelf', 'fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'drainer', 'counter', 'tea-corner', 'shelf', 'pass', 'rack'].filter(id => {
     const place = window.__bistro!.targetRect!(id)!;
     return place.left < 0 || place.top < 0 || place.right > innerWidth || place.bottom > innerHeight
@@ -68,7 +68,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         await expect(story).toBeVisible();
         // The tables come before the dirty count, which the kitchen view and the overview show.
         const covered = await page.evaluate(() => {
-          const hud = Array.from(document.querySelectorAll('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > *, .dev-panel > button'), element => element.getBoundingClientRect());
+          const hud = Array.from(document.querySelectorAll('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > *, .dev-panel > button'), element => element.getBoundingClientRect());
           return [1, 2, 3, 4, 5, 6, 7, 8].map(number => `table-${number}`).filter(id => {
             const table = window.__bistro!.targetRect!(id)!;
             return table.left < 0 || table.top < 0 || table.right > innerWidth || table.bottom > innerHeight

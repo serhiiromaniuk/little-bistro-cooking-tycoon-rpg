@@ -56,7 +56,7 @@ For both: remove the case, disconnect the charger, charge to 40–80%, use a roo
 
 In the JSON: `total` is the entire run, `minutes` is each minute, `interrupted` / `hiddenCount` / `hiddenMs` / `hiddenDraws` describe whether the page was hidden, and `callbacks` counts rAF calls. `tickMs`, `saveMs` and `audioActive` are still `null`: these are not yet in the game. `inputLatency…` is only an estimate (touch to next frame); also judge how it feels yourself.
 
-During a run, «Діагностика» shows current counters. Keep the panel closed during thermal runs.
+During a run, «Діагностика» (the gear in the shift HUD) shows current counters. Keep the panel closed during thermal runs.
 
 ## 4. TR §6.3 protocol
 

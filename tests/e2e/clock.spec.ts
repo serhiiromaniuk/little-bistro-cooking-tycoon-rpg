@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, startNewGame, test, playMorning } from './fixtures';
+import { leaveShift, expect, startNewGame, test, playMorning } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -29,7 +29,7 @@ for (const fps of [30, 60]) {
     await expect(page.getByText(clock(20))).toBeVisible();
     const snapshot = await page.evaluate(() => window.__bistro!.session!());
     expect(snapshot).toMatchObject({ phase: 'morning', paused: false, reasons: [] });
-    await button(page, 'Назад').tap();
+    await leaveShift(page);
     await expect(button(page, 'Продовжити')).toBeVisible();
     await expect(button(page, 'Грати')).toHaveCount(0);
     await startNewGame(page);
@@ -37,7 +37,7 @@ for (const fps of [30, 60]) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(() => tick(page)).toBeLessThan(20);
     // The new game has taken the slot.
-    await button(page, 'Назад').tap();
+    await leaveShift(page);
     await expect(button(page, 'Продовжити')).toBeVisible();
     expect((await savedSlot(page))!.state.tick).toBeLessThan(20);
   });

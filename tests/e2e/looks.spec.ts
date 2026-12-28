@@ -1,6 +1,6 @@
 // RL (b): a guest's look follows from the type and ID, so a reload changes nobody.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, resumeWithLooks, playMorning, savedSlots, seedSave, test } from './fixtures';
+import { leaveShift, cameraSettled, expect, resumeWithLooks, playMorning, savedSlots, seedSave, test } from './fixtures';
 import { guestTypes, type GuestTypeId } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
 import { strips } from '../../src/content/comics';
@@ -192,7 +192,7 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   // The door is full, so the next guest turns back with nothing to judge.
   await page.evaluate(tick => window.__bistro!.advanceFrames!(tick - window.__bistro!.session!().tick), state.arrivals[0]!.tick);
   await expect.poll(() => page.evaluate(() => window.__bistro!.marks!().map(({ text }) => text))).toContain('✕ Черга повна');
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити', exact: true })).toBeVisible();
   await expect.poll(async () => (await saved()).arrivals).toEqual([]);
   const left = await saved();
@@ -244,7 +244,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     Object.assign(start, { phase: 'service', activeCharacterId: 'hero-2', story: state.story });
     start.guests[1]!.type = 'grandma';
     start.characters[1]!.cell = { x: 7, y: 4 };
-    await page.getByRole('button', { name: 'Назад' }).tap();
+    await leaveShift(page);
     await seedSave(page, start);
     await page.reload();
     await resumeWithLooks(page, 2);

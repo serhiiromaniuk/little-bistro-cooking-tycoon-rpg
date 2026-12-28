@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, SCHEMA_VERSION } from '../../src/platform/snapshot';
-import { expect, savedSlots, seedSave, startNewGame, test } from './fixtures';
+import { leaveShift, expect, savedSlots, seedSave, startNewGame, test } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -52,7 +52,7 @@ test('a downloaded copy replaces a newer game after its summary, and bad files c
   expect(JSON.parse(await downloaded(page))).toEqual((await savedSlots(page)).primary);
   await startNewGame(page);
   await expect.poll(() => tick(page)).toBeGreaterThan(5);
-  await button(page, 'Назад').tap();
+  await leaveShift(page);
   await expect(button(page, 'Продовжити')).toBeVisible();
   const newer = await savedSlots(page);
   expect(newer.primary!.state.day).toBe(1);

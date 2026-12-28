@@ -108,8 +108,8 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
       const sink = await targetPoint(page, 'sink');
       await page.touchscreen.tap(sink.x, sink.y);
       await expect.poll(() => paintedIcons(lev, 'hud'), { timeout: 15_000 }).toEqual(['status-wash']);
-      await expect(hud.getByRole('button', { name: /^Потім:/ }).first()).toBeVisible();
-      for (const button of await hud.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.hud-actions').getByRole('button', { name: /^Потім:/ }).first()).toBeVisible();
+      for (const button of await page.locator('.hud-bottom button, .hud-actions button').all()) await expect(button).toBeInViewport({ ratio: 1 });
       for (const hero of [lev, mira]) await expect(hero.locator('.icon')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: test.info().outputPath(`hud-busy-${viewport.width}.png`) });
     });

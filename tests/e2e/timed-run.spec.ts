@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { continueFrom, savedSlots, expect, setHidden, test, playMorning } from './fixtures';
+import { leaveShift, continueFrom, savedSlots, expect, setHidden, test, playMorning } from './fixtures';
 
 async function choose(page: Page, names: string[]) {
   for (const name of names) {
@@ -56,7 +56,7 @@ test('abandoned and interrupted runs leave both save slots intact and exclude th
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick, { timeout: 15_000 }).toBeGreaterThanOrEqual(40);
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   const saved = await savedSlots(page);
 

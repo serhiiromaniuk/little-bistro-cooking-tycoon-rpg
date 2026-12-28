@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { alone, expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
+import { leaveShift, alone, expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -28,7 +28,7 @@ function simulateScreen(hz: number) {
 async function play(page: Page, query: string) {
   const again = await page.locator('.game-screen').count() > 0;
   if (again) {
-    await page.getByRole('button', { name: 'Назад' }).tap();
+    await leaveShift(page);
     await expect(page.getByRole('button', { name: 'Нова гра' })).toBeVisible();
   }
   await page.goto(`/${query}`);

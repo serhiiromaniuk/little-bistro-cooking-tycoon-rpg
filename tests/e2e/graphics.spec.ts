@@ -1,4 +1,4 @@
-import { expect, test, playMorning, cameraSettled, savedSlots } from './fixtures';
+import { leaveShift, expect, test, playMorning, cameraSettled, savedSlots } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function settings(page: Page) {
@@ -42,7 +42,7 @@ test('graphics modes change draws and motion, survive reload and preserve the sa
   await expect.poll(() => page.evaluate(() => window.__bistro!.camera!().framing)).toBe('kitchen');
   expect((await page.evaluate(() => window.__bistro!.camera!())).settled).toBe(false);
   await cameraSettled(page);
-  await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   const saved = (await savedSlots(page)).primary!.state;
   await page.reload();

@@ -119,7 +119,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   // The second tap lands on «Відкрити», which comes up in the same place, and must not open the day.
   await doubleTap(page, 'Перейти до ранку');
   await expect(page.getByText(/День 2 · 08:30/)).toBeVisible();
-  await expect(page.getByText('Рейтинг: 3,8 ★')).toBeVisible();
+  await expect(page.locator('.hud-info').getByText('3,8 ★')).toBeVisible();
   saved = (await savedSlots(page)).primary!.state;
   expect(saved).toMatchObject({ day: 2, phase: 'morning', cashMinor: 87000 });
   expect(saved.history).toHaveLength(1);

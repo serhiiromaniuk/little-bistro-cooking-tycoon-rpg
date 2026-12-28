@@ -1,6 +1,6 @@
 // «Тераса» (GDD §10): bought at night, seats a guest on a dry day and stands closed in rain.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { leaveShift, cameraSettled, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { guestTypes } from '../../src/content/guests';
 import { explanations, lessons } from '../../src/content/story';
 import { step } from '../../src/core/clock';
@@ -31,7 +31,7 @@ async function resume(page: Page, guests = 0) {
 
 /** Leaves to the title, so that nothing writes over the save put there, and continues from it. */
 async function continueFrom(page: Page, state: GameState) {
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   await seedSave(page, state);
   await page.reload();

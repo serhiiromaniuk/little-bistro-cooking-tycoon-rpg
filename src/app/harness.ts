@@ -14,6 +14,7 @@ declare global {
     touch?: (cell?: import('../content/layout').Cell) => {
       pick: (x: number, y: number) => string | undefined;
       hud: ScreenRect[];
+      places: { id: string; box: ScreenRect }[];
     };
     /** The name over the place the active hero has just reached. */
     placeName?: () => { id: string; text: string; alpha: number; box: ScreenRect } | null;

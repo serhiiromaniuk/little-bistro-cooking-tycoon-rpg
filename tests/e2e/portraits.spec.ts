@@ -92,7 +92,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
 
     const intact = async (shot: string) => {
       await page.screenshot({ path: test.info().outputPath(`hud-${shot}.png`) });
-      const boxes = await page.locator('.hud-bottom button, .dev-panel > button').evaluateAll(elements => elements.filter(element => element.checkVisibility()).map(element => {
+      const boxes = await page.locator('.hud-bottom button, .hud-actions button, .dev-panel > button').evaluateAll(elements => elements.filter(element => element.checkVisibility()).map(element => {
         const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
         // Text or a face that sticks out of its button would lie over the next one.
         return { name: element.textContent!, x, y, right, bottom, width, height, spills: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1 };

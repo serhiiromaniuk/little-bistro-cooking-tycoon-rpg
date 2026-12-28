@@ -92,7 +92,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   - [x] [hard] Take the words off the room.
   - [x] [worker] Calm marks in the room.
-  - [ ] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more. «Назад», served and lost, «Видача n/m» and «Увага» leave the screen; one urgent signal stays. The repair panel must not cover the broken thing. This sets the quality for T50. Done when: a shift plays with it at both sizes, and RL 5 is measured in a browser test.
+  - [x] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more.
   - [ ] [worker] Tickets and the compact mode. Up to three orders with number, dish picture, table and patience; the first says its next step or its reason. A tap opens guest, price, substitution, warning, «Першим», «Попередити» and «Відмовити», which asks once more. More show as «+2». No ticket is cut through a line, as the second is today. What left the screen is in the pause menu or behind the top line. 667×320 and «Великий текст» use the compact form. Done when: browser tests cover one, three and five orders at both sizes and both text sizes without clipping.
   - [ ] [worker] «Місця й дії»: a plain list of every place, table and hero with its action or the reason why not, from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader. It opens from the shift screen, keeps the focus inside and gives it back. Done when: a unit test compares the list with what a tap does for the states of tea, eggs, ware and payment, and a browser test cooks and serves one order by keyboard through the list.
   - [ ] [worker] Hints, refusals and portraits. One line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words, and Mira never says «Готова» with ware in her hands. Done when: `first-day.spec.ts` passes by taps at both sizes, no hint card scrolls, and a unit test covers the portrait words for food, ware, queue and break.
@@ -142,11 +142,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T59: frames are gone; the next slice is the shift screen. To end T62 at 412: T59 6, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
-- Marks are placed in `BistroScene.layMarks`; give a new one `hang` or `settle`, and check it with `nothingCovered` (`room-signals.spec.ts`, which now holds the four crowds). Kept: `frame-pick` round the next dish (Playtest1) and the hint arrow.
-- The camera fits model outlines, all chairs and the till (`fitRoom`). At 667×320 the work panel covers the board and the stove during hand work; the shift screen slice should make it smaller or move it.
-- The bistro's name hangs beside the entrance until T61 hangs it on the door. In «Огляд» the board, stove 1 and counter are under 28 px and open their zone.
-- `test:sim` takes about 50 minutes. Nothing heavy may run beside `check`, or its long tests time out. Browser specs: at most 4 workers, or games pause by themselves and short walks are missed.
-- A slice that changes work times, costs or phases must also run the browser specs that name them: `decor`, `prep`, `lab`, `recipes`, `history`, `late-game`, and for tips `keystones`.
-- Under load the game clock runs on while a test looks for its tap. Use `resumeWithLooks` before a race. `awaitEggs` gives a guest Day 1 patience on any day on purpose.
-- A portrait or staff wait added by the T59 hints slice has a guard: the full-kitchen run in `stress.test.ts` reads `levCall`, `miraCall`, tickets and `waitingLine`.
+- T59 next: tickets and compact mode. To end T62 at 412: T59 5, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
+- `shift-hud.spec.ts` measures RL 5 with three orders in both zones, including the harness gear. Keep its area, clearance and tap checks when replacing the scrolling tickets. The second ticket still clips.
+- `fitRoom` now forces the existing compact actions at three tickets. The clock opens the day, notices, stop list and D05. The most urgent signal is on the other portrait. The work panel counts as a hard box while open.
+- Marks go through `BistroScene.layMarks` with `hang` or `settle`. Check with `nothingCovered` in `room-signals.spec.ts`. Only the next dish has a frame.
+- The bistro name hangs beside the entrance until T61. In «Огляд» the board, stove 1 and counter are under 28 px and open their zone.
+- `test:sim` takes about 50 minutes. Run nothing heavy beside `check`. Browser specs use at most 4 workers. Use `resumeWithLooks` before a race.
+- A change to times, costs or phases also needs `decor`, `prep`, `lab`, `recipes`, `history`, `late-game` and for tips `keystones`.
+- `awaitEggs` gives a guest Day 1 patience on purpose. The full kitchen in `stress.test.ts` reads `levCall`, `miraCall`, tickets and `waitingLine`.

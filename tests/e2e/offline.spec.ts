@@ -8,7 +8,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative } from 'node:path';
 import { test as raw, type Page } from '@playwright/test';
-import { alone, expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
+import { leaveShift, alone, expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
 import { strips } from '../../src/content/comics';
 import { findDish } from '../../src/content/dishes';
@@ -117,7 +117,7 @@ test('the game opens, continues and starts anew with its server stopped', alone(
   await pauseMenu(page).getByRole('button', { name: 'Продовжити' }).tap();
   await button(page, 'Відкрити').tap();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
-  await button(page, 'Назад').tap();
+  await leaveShift(page);
   await expect(button(page, 'Продовжити')).toBeVisible();
 
   await page.reload();
@@ -129,7 +129,7 @@ test('the game opens, continues and starts anew with its server stopped', alone(
   // The saved bistro is the open one.
   await expect(page.getByRole('button', { name: /^Лев,/ })).toBeVisible();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
-  await button(page, 'Назад').tap();
+  await leaveShift(page);
 
   await button(page, 'Нова гра').tap();
   await button(page, 'Почати заново').tap();
@@ -157,7 +157,7 @@ test('the comic pictures not yet seen play with the server stopped', alone('webg
   await button(page, 'Нова гра').tap();
   await button(page, 'Почати заново').tap();
   await walk(strips[0]!.title, strips[0]!.panels.length);
-  await button(page, 'Назад').tap();
+  await leaveShift(page);
   const state = createGameState(0);
   state.story.learned = strips.map(({ id }) => id);
   await seedSave(page, state);

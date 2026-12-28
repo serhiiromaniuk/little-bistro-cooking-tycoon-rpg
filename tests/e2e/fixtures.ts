@@ -222,13 +222,18 @@ export function watchArrival(page: Page, index = 0) {
 
 export { expect };
 
+export async function leaveShift(page: Page) {
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+}
+
 /** Continue a seeded save through the same title and pause controls used by a player. */
 export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' = false, playFirst = false) {
   await page.goto('/?renderer=canvas');
   await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   if (playFirst) {
     await playMorning(page);
-    await page.getByRole('button', { name: 'Назад' }).tap();
+    await leaveShift(page);
     await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   }
   const state = createGameState(0);
@@ -288,4 +293,43 @@ export async function bothSizes(page: Page, shown: Locator, name: string): Promi
     await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
     expect(await page.locator('.night-body').evaluate(body => body.scrollWidth - body.clientWidth)).toBe(0);
   }
+}
+
+/** The largest square won by each place, using the actual tap rule and HUD for this frame. */
+export async function touchSquares(page: Page, ids: string[], stands: { name: string; cell: { x: number; y: number } }[] = []) {
+  return page.evaluate(async ({ ids, stands }) => {
+    const game = window.__bistro!;
+    // Each cell stores the largest square ending here. It grows by one only
+    // when the left, upper and diagonal neighbours all win for the same place.
+    async function measure(cell?: { x: number; y: number }) {
+      const { hud, pick } = game.touch!(cell);
+      const sizes = Object.fromEntries(ids.map(id => [id, 0]));
+      const winners: (string | undefined)[] = [];
+      const sides = new Uint16Array(innerWidth);
+      for (let y = 0; y < innerHeight; y++) {
+        // Keep the frozen picker, but allow a frame between strips on slower browsers.
+        if (y && y % 64 === 0) await new Promise(requestAnimationFrame);
+        let diagonal = 0, previous: string | undefined;
+        for (let x = 0; x < innerWidth; x++) {
+          const id = hud.some(b => x + 0.5 >= b.left && x + 0.5 < b.right && y + 0.5 >= b.top && y + 0.5 < b.bottom)
+            ? undefined : pick(x + 0.5, y + 0.5);
+          const above = sides[x];
+          const same = id && winners[x] === id && winners[x - 1] === id && previous === id;
+          sides[x] = id ? 1 + (same ? Math.min(above, sides[x - 1], diagonal) : 0) : 0;
+          if (id && sides[x] > sizes[id]) sizes[id] = sides[x];
+          diagonal = above;
+          previous = winners[x];
+          winners[x] = id;
+        }
+      }
+      return sizes;
+    }
+    const results: Record<string, Record<string, number>> = { start: await measure() };
+    for (const { name, cell } of stands) {
+      // Let the game draw between sweeps so a slow browser doesn't pause the shift.
+      await new Promise(requestAnimationFrame);
+      results[name] = await measure(cell);
+    }
+    return results;
+  }, { ids, stands });
 }

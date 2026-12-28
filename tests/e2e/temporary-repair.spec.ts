@@ -22,7 +22,7 @@ test('a paid patch survives reload and the fault returns when it expires', async
   const sign = () => page.evaluate(() => window.__bistro?.brokenSign?.() ?? null);
   await expect.poll(sign).toBe('⚠ Зламано');
   await page.getByRole('button', { name: 'Ремонт' }).tap();
-  const panel = page.getByRole('region', { name: 'Ремонт' });
+  const panel = page.getByRole('dialog', { name: 'Ремонт' });
   const patch = panel.getByRole('button', { name: `Тимчасово · ${money(temporaryFixOf(fault).costMinor)} · на 2 години` });
   await expect(patch).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('temporary-repair.png') });
@@ -37,5 +37,5 @@ test('a paid patch survives reload and the fault returns when it expires', async
     await expect.poll(sign, { timeout: 200 }).toBe('⚠ Зламано');
   }).toPass({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Ремонт' }).tap();
-  await expect(page.getByRole('region', { name: 'Ремонт' }).getByRole('button', { name: /Тимчасово.*на 2 години/ })).toBeEnabled();
+  await expect(page.getByRole('dialog', { name: 'Ремонт' }).getByRole('button', { name: /Тимчасово.*на 2 години/ })).toBeEnabled();
 });

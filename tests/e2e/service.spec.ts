@@ -1,6 +1,6 @@
 // One guest from the real day plan, with both heroes and a reload before payment (Q07, Q11).
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
+import { leaveShift, collect, advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 
 async function tapTarget(page: Page, id: string) {
@@ -45,7 +45,7 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   initial.wares.cup = { clean: 1, dirty: 1 };
   await page.goto('/?renderer=canvas');
   await playMorning(page);
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await seedSave(page, initial);
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
@@ -135,8 +135,8 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect(ticket(page)).toHaveAttribute('aria-label', /Платить/);
   await tapTarget(page, 'cash-desk');
-  await advanceUntil(page, () => page.locator('.hud-info').filter({ hasText: 'Каса: 955 ₴' }).count()).toBe(1);
-  await expect(page.locator('.hud-info')).toContainText('Каса: 955 ₴', { timeout: 10_000 });
+  await advanceUntil(page, () => page.locator('.hud-info').filter({ hasText: '955 ₴' }).count()).toBe(1);
+  await expect(page.locator('.hud-info')).toContainText('955 ₴', { timeout: 10_000 });
   await tapTarget(page, 'cash-desk');
   await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.cashMinor).toBe(95_500);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.cashMinor).toBe(95_500);
@@ -168,7 +168,7 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   expect(state.batches.find(batch => batch.ingredientId === 'cheese')?.count).toBe(5);
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(page.locator('.hud-info')).toContainText('Каса: 955 ₴');
+  await expect(page.locator('.hud-info')).toContainText('955 ₴');
   expect((await savedSlots(page)).primary!.state.orders).toHaveLength(0);
 });
 
@@ -185,7 +185,7 @@ test('the daughter clears a table, then writes the board she lined up, across a 
   initial.batches = [];
   await page.goto('/?renderer=canvas');
   await playMorning(page);
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await seedSave(page, initial);
   await page.reload();
   const resume = async () => {

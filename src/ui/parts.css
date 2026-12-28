@@ -1,0 +1,91 @@
+/* Kurale 400, the Ukrainian and number subsets from Fontsource. */
+@font-face {
+  font-family: Kurale;
+  src: url('./fonts/kurale-cyrillic-400-normal.woff2') format('woff2');
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+  font-display: swap;
+}
+@font-face {
+  font-family: Kurale;
+  src: url('./fonts/kurale-cyrillic-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+20B4;
+  font-display: swap;
+}
+@font-face {
+  font-family: Kurale;
+  src: url('./fonts/kurale-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+20-7E, U+2BC, U+2013-2014, U+2018-2019, U+201C-201E, U+2026;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f4ead8;
+  --ink: #3e3028;
+  --slate: #29343a;
+  --cream: #fffaf0;
+  --gold: #ffda8b;
+  --line: #8a9898;
+  --main: #855038;
+  --danger: #943b31;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius-small: 8px;
+  --radius: 12px;
+  --type-small: 13px;
+  --type: 14px;
+  --type-title: 20px;
+  --heading: Kurale, Georgia, serif;
+}
+
+.ui-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--slate);
+  box-shadow: none;
+  color: var(--cream);
+  font-size: var(--type);
+  line-height: 1.15;
+  pointer-events: auto;
+}
+.ui-button[data-tone="main"] { background: var(--main); border-color: var(--main); }
+.ui-button[data-tone="danger"] { background: var(--danger); border-color: var(--danger); }
+.ui-button:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; }
+.ui-button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.ui-icon-button { width: 44px; padding: 0; font-size: 18px; }
+.ui-chip { display: inline-flex; align-items: center; gap: var(--space-1); font: 400 17px/1 var(--heading); white-space: nowrap; }
+.ui-card {
+  padding: var(--space-2) var(--space-3);
+  background: #fff9ed;
+  border: 1px solid #ad9174;
+  border-radius: var(--radius-small);
+}
+.ui-panel {
+  position: fixed;
+  inset: calc(var(--safe-top) + 56px) auto auto calc(var(--safe-left) + var(--space-2));
+  margin: 0;
+  padding: var(--space-2);
+  width: min(380px, 100% - var(--safe-left) - var(--safe-right) - 16px);
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 120px);
+  border: 1px solid #85664d;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--type);
+  line-height: 1.35;
+  box-shadow: 0 4px 16px #231a1740;
+  pointer-events: auto;
+}
+.ui-panel::backdrop { background: transparent; }
+.ui-panel[open] { display: flex; flex-direction: column; gap: var(--space-2); }
+.ui-panel > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ui-panel h2 { margin: 0; padding-left: var(--space-1); font: 400 var(--type-title)/1.1 var(--heading); }
+.ui-panel p { margin: 0; }
+.ui-panel-body { display: grid; gap: var(--space-2); overflow: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.ui-panel .ui-button[data-tone="quiet"] { color: var(--ink); background: transparent; border-color: #85664d; }
+.ui-panel .ui-button[data-tone="quiet"]:focus-visible { outline-color: var(--ink); }
+.ui-toast { padding: var(--space-1) var(--space-3); border-radius: var(--radius-small); background: var(--slate); color: var(--cream); font-size: var(--type); }

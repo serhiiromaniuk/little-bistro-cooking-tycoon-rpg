@@ -7,7 +7,12 @@ import { awaitEggs, pan } from '../unit/waiting';
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const pauseDialog = (page: Page) => page.getByRole('dialog', { name: 'Пауза' });
-const notice = (page: Page) => page.locator('.notice');
+const notice = (page: Page) => page.locator('.hero-signal');
+async function readNotice(page: Page, text: string) {
+  await page.locator('.hud-info').tap();
+  await expect(page.locator('.day-notices')).toContainText(text);
+  await button(page, 'Закрити').tap();
+}
 
 async function tapStove(page: Page) {
   const stove = await targetPoint(page, 'stove');
@@ -56,12 +61,11 @@ test('a mid-heating reload keeps the pan, and the offscreen alert freezes while 
   await expect(page.getByText('Яєчня ще готується')).toBeVisible();
   await button(page, /^Міра,/).tap();
   await expect(notice(page)).toHaveCount(0);
-  await expect(notice(page).locator('summary')).toContainText('Увага · 1', { timeout: 15_000 });
+  await expect(notice(page)).toContainText('Зніми з плити', { timeout: 15_000 });
   const ready = (await session(page)).tick - pan.startTick;
   expect(ready).toBeGreaterThanOrEqual(120);
   expect(ready).toBeLessThan(200);
-  await notice(page).locator('summary').tap();
-  await expect(notice(page).getByText('Яєчня готова: зніми з плити')).toBeVisible();
+  await readNotice(page, 'Яєчня готова: зніми з плити');
   await page.screenshot({ path: test.info().outputPath('stove-notice.png') });
 
   await button(page, /^Лев,/).tap();
@@ -72,9 +76,9 @@ test('a mid-heating reload keeps the pan, and the offscreen alert freezes while 
   await expect(notice(page)).toHaveCount(1);
 
   await hideAndReturn(page);
-  await expect(notice(page).locator('summary')).toContainText('Увага · 1');
+  await expect(notice(page)).toContainText('Зніми з плити');
   await button(page, 'Продовжити').tap();
-  await expect(notice(page).locator('summary')).toContainText('Терміново · 1', { timeout: 12_000 });
+  await expect(notice(page)).toContainText('Зніми зараз', { timeout: 12_000 });
 });
 
 test('with F04 the hall hears that the eggs are almost ready, and after a reload that they are', async ({ page }) => {
@@ -86,12 +90,11 @@ test('with F04 the hall hears that the eggs are almost ready, and after a reload
   await seedSave(page, state);
   await page.reload();
   await button(page, 'Продовжити').tap();
-  await expect(notice(page)).toHaveCount(0);
+  await expect(page.locator('.shift-panel')).toHaveCount(0);
   await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
 
-  await expect(notice(page).locator('summary')).toContainText('Повідомлення · 1', { timeout: 10_000 });
-  await notice(page).locator('summary').tap();
-  await expect(notice(page).getByText('Яєчня ось-ось буде готова')).toBeVisible();
+  await expect(notice(page)).toContainText('Скоро готово', { timeout: 10_000 });
+  await readNotice(page, 'Яєчня ось-ось буде готова');
   await page.screenshot({ path: test.info().outputPath('stove-warning.png') });
   const tick = await hideAndReturn(page);
   expect(tick).toBeGreaterThanOrEqual(100);
@@ -100,11 +103,10 @@ test('with F04 the hall hears that the eggs are almost ready, and after a reload
 
   await page.reload();
   await button(page, 'Продовжити').tap();
-  await expect(notice(page).locator('summary')).toContainText('Повідомлення · 1');
+  await expect(notice(page)).toContainText('Скоро готово');
   await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(notice(page).locator('summary')).toContainText('Увага · 1', { timeout: 10_000 });
-  await notice(page).locator('summary').tap();
-  await expect(notice(page).getByText('Яєчня готова: зніми з плити')).toBeVisible();
+  await expect(notice(page)).toContainText('Зніми з плити', { timeout: 10_000 });
+  await readNotice(page, 'Яєчня готова: зніми з плити');
 });
 
 test('two burners survive reload, save one dish and discard the other once', async ({ page }) => {

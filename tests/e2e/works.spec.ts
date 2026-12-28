@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { leaveShift, cameraSettled, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { explanations, lessons } from '../../src/content/story';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
@@ -24,7 +24,7 @@ async function resume(page: Page) {
 
 /** Leaves to the title, so that nothing writes over the save put there, and continues from it. */
 async function continueFrom(page: Page, state: GameState) {
-  await page.getByRole('button', { name: 'Назад' }).tap();
+  await leaveShift(page);
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   await seedSave(page, state);
   await page.reload();

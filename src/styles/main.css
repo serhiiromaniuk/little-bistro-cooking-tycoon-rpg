@@ -37,14 +37,22 @@ button:disabled { opacity: .6; cursor: default; }
   --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 }
 .game-area { width: 100%; height: 100%; touch-action: none; }
-.back-button { position: absolute; z-index: 3; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 6rem); min-width: 5rem; min-height: 44px; }
+.back-button { position: absolute; z-index: 3; top: calc(var(--safe-top) + .5rem); right: calc(var(--safe-right) + 8px); min-width: 5rem; min-height: 44px; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fffaf0; }
-.hud-top, .hud-bottom { position: absolute; display: flex; gap: .5rem; align-items: center; }
-.hud-top .view-bistro { margin-right: 5.5rem; }
-.hud-top { top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + .5rem); right: calc(var(--safe-right) + .5rem); justify-content: space-between; align-items: flex-start; }
-.hud-top > div:last-child { display: flex; gap: .25rem; }
-.hud-bottom button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
-.hud-bottom { left: calc(var(--safe-left) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); }
+.hud-top, .hud-bottom, .hud-actions { position: absolute; display: flex; gap: var(--space-1); align-items: center; }
+.hud-top { top: calc(var(--safe-top) + 8px); left: calc(var(--safe-left) + 8px); right: calc(var(--safe-right) + 8px); justify-content: space-between; }
+.hud-top > div { display: flex; gap: var(--space-1); }
+.hud-info { display: flex; gap: var(--space-2); align-items: center; padding: 0 var(--space-2); }
+.hud-info .ui-chip:nth-last-child(2), .hud-info > span:last-child { color: var(--gold); }
+.hud-info .ui-chip:nth-last-child(3) { padding-left: var(--space-2); border-left: 1px solid var(--line); }
+.pause-button i { display: block; width: 14px; height: 16px; margin: auto; border-inline: 5px solid currentColor; }
+.hud-bottom { left: calc(var(--safe-left) + 8px); bottom: calc(var(--safe-bottom) + 8px); }
+.hud-actions { right: calc(var(--safe-right) + 8px); bottom: calc(var(--safe-bottom) + 8px); }
+.game-screen:has(.dev-panel) .hud-actions { right: calc(var(--safe-right) + 56px); }
+.hud-actions .ui-button { max-width: 96px; padding: var(--space-1); overflow-wrap: anywhere; }
+.hud-actions .more-actions { color: var(--gold); font: 400 18px/1 var(--heading); }
+.hud-actions .discard { background: var(--slate); color: #ffb4a8; border-color: #da8676; }
+.hud-actions .shelve { background: var(--main); }
 /* A face from the portrait sheet on a warm plate, so dark hair and white hats both stand out. */
 .portrait { display: block; flex: none; width: var(--portrait, 36px); aspect-ratio: 1; border-radius: .5rem; background-color: #d9c199; background-repeat: no-repeat; }
 /* An ingredient, item or dish from the icon sheet, on the portraits' plate. */
@@ -52,7 +60,7 @@ button:disabled { opacity: .6; cursor: default; }
 .night-row > .icon { align-self: flex-start; }
 /* What the hero is doing, on the corner of the face: it takes no width from the busy HUD. */
 .hero-face { position: relative; flex: none; }
-.hero-face > .icon { position: absolute; top: -10px; left: -8px; --icon: 24px; box-shadow: 0 0 0 1px #4f3527; }
+.hero-face > .icon { position: absolute; top: -3px; left: -3px; --icon: 18px; box-shadow: 0 0 0 1px #4f3527; }
 .night-row > .icon + * { flex: 1; min-width: 0; }
 .night-preps li > .icon, .portions > .icon { display: inline-block; --icon: 28px; margin-right: .4rem; vertical-align: middle; }
 /* Two lines of an order's words high, so the third runs the full width under it. */
@@ -60,55 +68,42 @@ button:disabled { opacity: .6; cursor: default; }
 .portrait-head { display: flex; align-items: center; gap: .75rem; --portrait: 64px; }
 .portrait-head > div { min-width: 0; }
 .night-content .portrait-head p { margin: .2rem 0; }
-.hud-bottom .hero > button:first-child { display: flex; align-items: center; gap: .5rem; padding-left: .4rem; text-align: left; }
+.hud-bottom .hero > button {
+  display: flex; align-items: center; gap: var(--space-1); text-align: left;
+  width: 120px; min-height: 48px; padding: var(--space-1); --portrait: 36px;
+}
 .hero-text { min-width: 0; }
-/* D11: what to do next, apart from the portraits. */
-.hud .queue-button { border: 2px dashed #ffdf71; font-size: .85rem; }
-.hud .queue-button.queued { border-style: solid; }
-.hero { display: flex; gap: .25rem; }
-.hud .hero .discard { min-width: 44px; padding: .2rem .4rem; background: #9c2a12; font-size: .75rem; }
-.hud .hero .break { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }
-.hero-signal { display: inline-block; max-width: 9.5rem; line-height: 1.15; color: #a9d5f7; }
-.hero-signal-warning { color: #ffe28b; }
-.hero-signal-critical { color: #ffb4a8; }
-.hero-strength { font-size: .75rem; color: #d6f3c8; white-space: nowrap; }
-.hero-strength[data-spent] { color: #ffb4a2; }
-.hud button { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
-.hud-top > div button { min-width: 44px; padding: .3rem .5rem; font-size: .9rem; }
-.hud-top > div button:last-child { min-width: 5rem; }
-.hud-info { background: #29343ae8; border-radius: .6rem; padding: .25rem .45rem; font-size: .8rem; line-height: 1.25; }
-.hud small { font-weight: 400; }
-.hud button.hud-info { border: 2px solid #ffdf71; color: inherit; font-weight: 400; text-align: left; }
-/* D05: opened from the clock, over the left of the room, clear of both rows of the HUD. */
-.shift-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); gap: .375rem .5rem; pointer-events: auto; top: calc(var(--safe-top) + 3.75rem); left: calc(var(--safe-left) + .5rem); width: 27rem; max-width: calc(100% - var(--safe-left) - var(--safe-right) - 1rem); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 7.5rem); padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: .75rem; line-height: 1.25; }
-.repair-panel { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: .35rem; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; pointer-events: auto; top: calc(var(--safe-top) + 3.75rem); right: calc(var(--safe-right) + .5rem); width: 19rem; max-width: calc(100% - var(--safe-left) - var(--safe-right) - 1rem); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 7.5rem); padding: .5rem .6rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; color: #fffaf0; font-size: .8rem; line-height: 1.25; }
-.repair-panel h2 { margin: 0; font-size: .9rem; color: #efc997; }
-.repair-panel p { margin: 0; }
-.repair-panel div { display: flex; flex-wrap: wrap; gap: .5rem; }
-.shift-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
-.shift-head h2 { margin: 0; font-size: .85rem; color: #efc997; }
-.hud .shift-head button { min-width: 44px; }
-.shift-choice { display: flex; flex-direction: column; gap: .25rem; min-height: 0; }
-.shift-price { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
-.shift-price p { margin: 0; }
-.hud .shift-choice button { flex: none; min-width: 0; font-size: .8rem; line-height: 1.15; }
+.hero-text small { display: block; font-size: var(--type-small); font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+.hero-strength { font: 400 var(--type-small)/1 var(--heading); color: #d6f3c8; white-space: nowrap; }
+.hero-strength[data-spent], .hero-signal-critical { color: #ffb4a8; }
+.hero-signal-warning { color: var(--gold); }
+.hero-signal-info { color: #a9d5f7; }
+.hud button:not(.ui-button) { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
+.shift-panel:has(.shift-choices) { width: min(500px, 100% - var(--safe-left) - var(--safe-right) - 16px); }
+.day-stats { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-1); }
+.day-notices { padding-left: var(--space-4); margin: 0; }
+.day-notices strong { color: var(--danger); }
+.shift-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.shift-choice { display: flex; flex-direction: column; gap: var(--space-2); justify-content: space-between; }
+.repair-panel, .actions-panel { left: auto; right: calc(var(--safe-right) + 8px); width: 280px; }
+.repair-panel[data-side="left"] { right: auto; left: calc(var(--safe-left) + 8px); }
+.repair-panel p { margin-top: var(--space-1); }
+.actions-panel { width: 224px; }
 .hero-idle { color: #d6f3c8; }
 .hero-moving { color: #ffe28b; }
-/* Tickets and the notice share the left strip. The camera frames the room to the right of the tickets. */
-.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 4.75rem); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
+/* The camera frames the room to the right of the tickets. */
+.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 56px); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
 /* About two and a quarter rows: the edge of a third shows that the list scrolls. */
 .tickets { flex: 0 1 auto; width: 100%; min-height: 3rem; max-height: 7.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
-.side-column:has(.notice[open]) .tickets { max-height: 3rem; }
 .ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
 .ticket:last-child { margin-bottom: 0; }
 .ticket-text { min-width: 0; overflow-wrap: anywhere; }
-.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .7rem; line-height: 1.2; }
 .ticket-text span { display: block; }
 .ticket-text strong { color: #ffe28b; }
 .ticket-text .ticket-swap { color: #ffb4a8; }
 .ticket-impatient { border-color: #ff8d7e; border-width: 2px; }
 .ticket-impatient .ticket-waits { color: #ffb4a8; }
-.hero-step { display: inline-block; max-width: 9.5rem; vertical-align: top; white-space: normal; line-height: 1.15; }
+
 .hud .ticket button { flex: none; min-width: 4rem; padding: .2rem; font-size: .7rem; }
 .hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
 /* A third button needs a wider column; the camera frames the room from where the tickets end. */
@@ -123,6 +118,7 @@ button:disabled { opacity: .6; cursor: default; }
 /* The first one still says its step. */
 .hud[data-compact] .ticket:not(.ticket-first) .ticket-next strong { display: none; }
 .hud[data-compact="actions"] .side-column > :is(.tickets, .hint-card, .compact-story) { width: 11rem; }
+.hud[data-compact="actions"] .tickets:has(.ticket:nth-child(3)) { width: 168px; }
 .hud[data-compact="actions"] .ticket-actions { display: block; }
 /* The narrow column gives the picture its width out of «Дії» and the ticket's edge. */
 .hud[data-compact="actions"] .ticket { gap: .25rem; padding-left: .25rem; }
@@ -131,14 +127,8 @@ button:disabled { opacity: .6; cursor: default; }
 .hud[data-compact="actions"] .ticket-buttons[data-open="true"] { display: flex; flex-direction: column; flex: 1; }
 .hud[data-compact="actions"] .ticket:has(.ticket-buttons[data-open="true"]) .ticket-text { display: none; }
 .compact-story { display: none; }
-.notice { flex: 0 1 auto; width: max-content; max-width: 100%; min-height: 3.1rem; overflow: auto; pointer-events: auto; border-radius: .6rem; background: #29343af5; border: 2px solid #ffdf71; font-size: .85rem; }
-.notice-critical { border-color: #ff8d7e; }
-.notice-info { border-color: #a9d5f7; }
-.notice summary { cursor: pointer; padding: .6rem; min-height: 44px; }
-.notice ul { margin: 0; padding: 0 .8rem .6rem 2rem; }
-
 /* Messages sit between the day and the buttons at the top, where they block no tap. */
-.toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 13rem); right: calc(var(--safe-right) + 11.5rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+.toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 16rem); right: calc(var(--safe-right) + 8rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
 /* The task panel reaches further in than «Пауза». */
 .hud:has(.task-panel) .toasts { right: calc(var(--safe-right) + 13rem); }
 /* In the morning «Відкрити» takes that place, so they go below it. */
@@ -148,22 +138,22 @@ button:disabled { opacity: .6; cursor: default; }
 .story-lines p, .strategy-content .story-lines p { margin: 0; }
 .story-lines p + p { margin-top: .2rem; }
 /* The morning paper uses the empty ticket strip, leaving the hall visible. */
-.toasts .district-morning { position: absolute; left: -12.5rem; width: 12rem; max-width: none; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 8.25rem); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+.toasts .district-morning { position: absolute; left: -15.5rem; width: 12rem; max-width: none; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 8.25rem); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
 .district-morning h3 { margin: 0 0 .3rem; font-size: .85rem; }
 .district-morning .story-lines { max-width: none; padding: .35rem 0 0; border: 0; background: none; }
 .switch-prompt { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
 .order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
 .order-message { border-color: #d6f3c8; }
 
-/* In the right-hand strip between «Пауза» and the dev panel; the whole card stops taps from reaching the room. */
-.task-panel, .panel-spot { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + 4.25rem); width: 12rem; height: min(14rem, calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem)); }
-.task-panel { display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; padding: .375rem; border-radius: .6rem; background: #29343af5; }
-.task-progress { flex: none; height: .6rem; overflow: hidden; border-radius: .3rem; background: #5b676d; }
-.task-progress span { display: block; height: 100%; background: #ffdf71; }
-.hud .task-pad { flex: 1; min-height: 44px; border: 2px dashed #ffdf71; }
-.hud .dishwasher-action { min-height: 44px; padding: .2rem; font-size: .8rem; line-height: 1.15; }
-.task-actions { display: flex; gap: .375rem; }
-.hud .task-actions button { flex: 1; padding: .2rem .3rem; font-size: .8rem; line-height: 1.15; }
+/* The whole work card stops taps from reaching the room. */
+.task-panel, .panel-spot { position: absolute; right: calc(var(--safe-right) + 8px); bottom: calc(var(--safe-bottom) + 60px); width: 164px; height: 144px; }
+.task-panel:has(.dishwasher-action) { height: 192px; }
+.task-panel { display: flex; flex-direction: column; gap: var(--space-1); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; padding: var(--space-1); border-radius: var(--radius); background: var(--slate); }
+.task-progress { flex: none; height: 6px; overflow: hidden; border-radius: var(--radius-small); background: #5b676d; }
+.task-progress span { display: block; height: 100%; background: var(--gold); }
+.task-pad { flex: 1; border: 2px dashed var(--gold); }
+.task-actions { display: flex; gap: var(--space-1); }
+.task-actions button { flex: 1; padding: var(--space-1); }
 /* The board's chooser, over the right of the room, clear of the tickets and of both rows of the HUD. */
 .prep-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem; pointer-events: auto; right: calc(var(--safe-right) + .5rem); top: calc(var(--safe-top) + 3.75rem); bottom: calc(var(--safe-bottom) + 3.75rem); width: 22rem; max-height: 16rem; padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: .75rem; line-height: 1.25; }
 .prep-dishes { display: flex; flex-direction: column; gap: .375rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -191,10 +181,7 @@ p.prep-count { justify-content: center; }
 @media (max-width: 740px) {
   .hud:has(.tickets) .toast-story { display: none; }
   .compact-story { display: block; flex: 0 1 auto; width: 100%; min-height: 44px; overflow-y: auto; pointer-events: auto; touch-action: pan-y; border: 2px solid #efc997; border-radius: .6rem; background: #172126; }
-  /* With an order, the conversation and a notice the column ends right over the heroes. */
   .side-column:has(.compact-story) { gap: .25rem; }
-  /* All four do not fit: the lesson card waits, as it does behind two orders. */
-  .side-column:has(.compact-story):has(.notice) .hint-card { display: none; }
   .compact-story summary { min-height: 40px; padding: .6rem; cursor: pointer; }
   .compact-story .story-lines { border: 0; }
   .hud .toasts, .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4.75rem); }
@@ -202,18 +189,22 @@ p.prep-count { justify-content: center; }
   .hud:has(.tickets) .toasts { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
   .hud:has(.tickets) .toasts > * { max-width: 100%; padding: .25rem; font-size: .75rem; line-height: 1.15; overflow-wrap: anywhere; }
   .hud:has(.tickets) .toasts .story-lines { overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
-  .hud-bottom { gap: .25rem; right: calc(var(--safe-right) + .5rem); }
-  .game-screen:has(.dev-panel) .hud-bottom { right: calc(var(--safe-right) + 9rem); }
-  .hud-bottom .hero { min-width: 0; }
-  .hud-bottom .hero > button:first-child { --portrait: 32px; min-width: 44px; gap: .3rem; padding: .25rem .4rem .25rem .3rem; font-size: .9rem; line-height: 1.15; overflow-wrap: anywhere; }
-  .hud-bottom .hero-step, .hud-bottom .hero-signal { display: inline; }
-  .hud-bottom .hero > button:not(:first-child) { flex-shrink: 0; }
-  .hud-bottom > button { min-width: 44px; padding: .25rem .4rem; }
-  .game-screen:has(.fullscreen-note) :is(.task-panel, .panel-spot) { width: 11rem; }
+  .hud-bottom .hero > button { width: 110px; --portrait: 32px; }
+  .hud-actions .ui-button { max-width: 92px; }
+  .hud-actions:has(.more-actions) .ui-button { max-width: 72px; font-weight: 500; }
+  .hud-actions:has(.more-actions) .ui-button:not(.more-actions) { padding-inline: 1px; }
+  .game-screen:has(.dev-panel) .hud-actions { right: calc(var(--safe-right) + 8px); }
+  .game-screen:has(.hud):not(:has(.pause-overlay)) .dev-panel { bottom: auto; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 124px); }
+  .game-screen:has(.open-bistro):not(:has(.pause-overlay)) .dev-panel { right: calc(var(--safe-right) + 212px); }
+  .game-screen:has(.hud):not(:has(.pause-overlay)) .dev-panel-content { top: 50px; bottom: auto; right: -116px; }
+  .game-screen:has(.fullscreen-note) :is(.task-panel, .panel-spot) { width: 156px; }
 }
 
 .dev-panel { position: absolute; right: calc(var(--safe-right) + .5rem); bottom: calc(var(--safe-bottom) + .5rem); z-index: 3; color: #fffaf0; font-size: .75rem; }
 .dev-panel > button { min-width: 8rem; min-height: 44px; padding: .3rem .6rem; }
+.game-screen:has(.hud) .dev-panel > button { min-width: 44px; width: 44px; padding: 0; font-size: 18px; }
+.game-screen:has(.hud) .dev-panel > button span { display: none; }
+.game-screen:not(:has(.hud)) .dev-panel > button i { display: none; }
 .dev-panel-content { position: absolute; right: 0; bottom: 3.2rem; width: min(340px, 85vw); max-height: min(72vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 4rem)); overflow: auto; padding: .65rem; border-radius: .6rem; background: #172126ed; line-height: 1.5; }
 .dev-panel-content button { min-height: 44px; margin-top: .4rem; padding: .3rem .7rem; }
 
@@ -413,7 +404,7 @@ p.prep-count { justify-content: center; }
 .graphics-settings select { min-height: 44px; font: inherit; }
 .graphics-settings input { width: 24px; height: 24px; }
 .graphics-settings p { flex-basis: 100%; max-width: none; }
-.game-screen[data-opaque="true"] :is(.hud-info, .ticket, .notice, .story-lines, .switch-prompt, .order-rejection, .order-message, .task-panel) { background-color: #29343a; }
+.game-screen[data-opaque="true"] :is(.hud-info, .ticket, .story-lines, .switch-prompt, .order-rejection, .order-message, .task-panel) { background-color: #29343a; }
 .game-screen[data-opaque="true"] :is(.hint-card, .fullscreen-note, .hint-list, .dev-panel-content) { background-color: #172126; }
 
 /* Warm, inexpensive glass on controls; content remains opaque and readable. */
@@ -434,8 +425,8 @@ button:hover { background: #6f402e; }
   .title-card { grid-template-columns: minmax(0, 1fr); }
   .title-picture { position: static; max-height: 42dvh; }
 }
-.hud-info, .hud button, .night-tabs button { border: 1px solid #f4ddb680; }
-.game-screen[data-opaque="true"] :is(.hud button, .night-tabs button) { background: #79462f; }
+.hud button:not(.ui-button), .night-tabs button { border: 1px solid #f4ddb680; }
+.game-screen[data-opaque="true"] :is(.hud button:not(.ui-button), .night-tabs button) { background: #79462f; }
 
 /* The dialog itself scrolls: four comic buttons and long settings never squeeze the list away. */
 .pause-overlay, .pause-overlay:has(.hint-list) { display: block; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + .5rem) calc(var(--safe-right) + 11rem) calc(var(--safe-bottom) + 3.75rem) calc(var(--safe-left) + .5rem); text-align: center; background: #172126; }

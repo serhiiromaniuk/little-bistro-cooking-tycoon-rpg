@@ -18,8 +18,9 @@ export function DevPanel() {
     const summary = window.__bistro?.perf?.();
     if (summary) downloadJson(summary, 'bistro-performance.json');
   }
+  const label = open ? 'Сховати діагностику' : 'Діагностика';
   return <aside className="dev-panel" aria-label="Діагностика">
-    <button type="button" onClick={() => setOpen(!open)}>{open ? 'Сховати діагностику' : 'Діагностика'}</button>
+    <button type="button" aria-label={label} onClick={() => setOpen(!open)}><span>{label}</span><i aria-hidden="true">⚙</i></button>
     {open && <div className="dev-panel-content">
       <strong>Performance · {data?.scene ?? 'N/A'} · {data?.renderer ?? 'N/A'} · {data?.size ?? 'N/A'} · {data?.cap ?? 'N/A'} FPS</strong>
       <div>FPS: {display(data?.averageFps)} · p50/p95: {display(data?.frameP50Ms)} / {display(data?.frameP95Ms, ' ms')}</div>

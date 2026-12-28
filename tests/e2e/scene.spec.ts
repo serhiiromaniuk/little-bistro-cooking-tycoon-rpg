@@ -1,4 +1,4 @@
-import { alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame } from './fixtures';
+import { leaveShift, alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import type { Guest } from '../../src/core/guests';
@@ -87,7 +87,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     await page.getByRole('button', { name: 'Огляд' }).tap();
     await cameraSettled(page);
     await page.screenshot({ path: testInfo.outputPath('overview.png') });
-    await page.getByRole('button', { name: 'Назад' }).tap();
+    await leaveShift(page);
     await expect(page.locator('canvas')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => window.__bistro?.games)).toBe(0);
     await startNewGame(page);

@@ -592,10 +592,13 @@ export class BistroScene extends Phaser.Scene {
     const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
       .filter(box => box.width && box.height)
       .map(box => ({ left: Math.round(box.left - origin.left) - padding, top: Math.round(box.top - origin.top) - padding, right: Math.round(box.right - origin.left) + padding, bottom: Math.round(box.bottom - origin.top) + padding }));
-    const hard = boxes('.hud-info, .hud-top button, .back-button, .hud-bottom button, .side-column > :not(details), .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
+    const hard = boxes('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > :not(details), .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
+    const work = boxes('.task-panel');
+    if (work.length) hard.push(...work);
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
     const line = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
-    return { hard, talk: boxes('.toast-story > .story-lines'), soft: [...line, ...boxes('.panel-spot')], panels: boxes('.task-panel, .prep-panel, .shift-panel, .repair-panel, .toasts > [role="status"], .side-column > details') };
+    const soft = work.length ? line : [...line, ...boxes('.panel-spot')];
+    return { hard, talk: boxes('.toast-story > .story-lines'), soft, panels: boxes('.prep-panel, .ui-panel, .toasts > [role="status"], .side-column > details') };
   }
   /**
    * Every place where a guest sits or pays, taken or not, so that the room stands still while they come and
@@ -635,9 +638,10 @@ export class BistroScene extends Phaser.Scene {
       }
       return null;
     };
-    if (hud) delete hud.dataset.compact;
+    if (hud?.querySelector('.ticket:nth-child(3)')) hud.dataset.compact = 'actions';
+    else if (hud) delete hud.dataset.compact;
     let target = fit();
-    if (hud?.querySelector('.tickets')) for (const level of ['steps', 'actions']) {
+    if (hud?.querySelector('.tickets') && !hud.dataset.compact) for (const level of ['steps', 'actions']) {
       if (target) break;
       hud.dataset.compact = level;
       target = fit();
@@ -838,6 +842,13 @@ export class BistroScene extends Phaser.Scene {
   }
   private layBroken() {
     const broken = this.session.broken();
+    const panel = document.querySelector<HTMLElement>('.repair-panel');
+    if (panel && broken) {
+      // Stay on the side with more space even if the camera is still travelling.
+      const { left, right } = this.screenBox(bounds(silhouette(this.station(broken.targetId))));
+      const side = left > this.canvasBox().width - right ? 'left' : 'right';
+      if (panel.dataset.side !== side) panel.dataset.side = side;
+    }
     this.brokenSign.setVisible(!!broken);
     if (!broken) return;
     const { x, y } = this.station(broken.targetId);
@@ -1373,9 +1384,10 @@ export class BistroScene extends Phaser.Scene {
       this.sortDepth();
     };
     if (cell) stand(cell);
-    const pick = this.placePicker();
+    const shapes = this.tapShapes();
+    const pick = picker(shapes.map(shape => ({ ...shape, id: placeOf(shape.id) })));
     if (cell) stand(foot);
-    return { pick, hud: this.coveredBoxes() };
+    return { pick, hud: this.coveredBoxes(), places: shapes.map(({ id, points }) => ({ id, box: bounds(points) })) };
   }
   /** All that lies over the room now, without a margin. */
   private coveredBoxes() {

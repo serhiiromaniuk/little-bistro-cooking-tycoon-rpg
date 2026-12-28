@@ -3,7 +3,7 @@ import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test, touchSquares } from './fixtures';
 
 // Each sweep checks millions of points. Running all eight together starves the browser's frame loop.
 test.describe.configure({ timeout: 90_000 });
@@ -55,39 +55,7 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
         // The dry shelf shares the fridge's tap, and the drainer shares the sink's.
         const ids = entries.filter(e => frame === 'overview' || e.zone === frame || isShared(e.id))
           .map(e => e.id).filter(id => id !== 'dry-shelf' && id !== 'drainer');
-        const results = await page.evaluate(async ({ ids, stands }) => {
-          const game = window.__bistro!;
-          // Each cell stores the largest square ending here. It grows by one only
-          // when the left, upper and diagonal neighbours all win for the same place.
-          function measure(cell?: { x: number; y: number }) {
-            const { hud, pick } = game.touch!(cell);
-            const sizes = Object.fromEntries(ids.map(id => [id, 0]));
-            const winners: (string | undefined)[] = [];
-            const sides = new Uint16Array(innerWidth);
-            for (let y = 0; y < innerHeight; y++) {
-              let diagonal = 0, previous: string | undefined;
-              for (let x = 0; x < innerWidth; x++) {
-                const id = hud.some(b => x + 0.5 >= b.left && x + 0.5 < b.right && y + 0.5 >= b.top && y + 0.5 < b.bottom)
-                  ? undefined : pick(x + 0.5, y + 0.5);
-                const above = sides[x];
-                const same = id && winners[x] === id && winners[x - 1] === id && previous === id;
-                sides[x] = id ? 1 + (same ? Math.min(above, sides[x - 1], diagonal) : 0) : 0;
-                if (id && sides[x] > sizes[id]) sizes[id] = sides[x];
-                diagonal = above;
-                previous = winners[x];
-                winners[x] = id;
-              }
-            }
-            return sizes;
-          }
-          const results: Record<string, Record<string, number>> = { start: measure() };
-          for (const { name, cell } of stands) {
-            // Let the game draw between sweeps so a slow browser doesn't pause the shift.
-            await new Promise(requestAnimationFrame);
-            results[name] = measure(cell);
-          }
-          return results;
-        }, { ids, stands: frame === 'kitchen' ? stands : [] });
+        const results = await touchSquares(page, ids, frame === 'kitchen' ? stands : []);
         const smallest = ids.map(id => [id, Math.min(...Object.values(results).map(r => r[id]))] as const);
         console.log(frame, smallest.map(([id, px]) => `${id}=${px}`).join(' '));
         if (frame === 'overview') {

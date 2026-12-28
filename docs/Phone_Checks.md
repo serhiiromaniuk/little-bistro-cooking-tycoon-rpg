@@ -236,3 +236,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T58 breakdowns with a load: on both phones check that the longer repair panel and the night note on the dishwasher fit; desktop browser only.
 - T58 early closing: check the report on both phones; desktop Chromium only, renderer provisional.
 - T59 calm marks: on both phones play a full hall and check that bars and pictures stay with their owners without jumping as people walk, and that places are found without frames. Desktop browsers only, renderer provisional.
+- T59 shift HUD: check the corners, clock, +2 actions and repair visibility on both phones. Desktop Chromium and WebKit only, renderer provisional.

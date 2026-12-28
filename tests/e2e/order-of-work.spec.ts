@@ -1,7 +1,7 @@
 // The order of work, shown in the room with hints off: «Першим» changes what the sources show, and a
 // dish is followed from the pass to either table that ordered it. Only the waiting is hurried.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, placesClearOfTickets, targetPoint, test } from './fixtures';
+import { leaveShift, collect, advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, placesClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
@@ -113,7 +113,7 @@ test('each of the three places on the pass is marked, with its tables named besi
     expect(x > shelf.left && x < shelf.right && y > shelf.top && y < shelf.bottom).toBe(true);
     picks.push({ x: pick.left, y: pick.top });
     await page.screenshot({ path: test.info().outputPath(`place-${place + 1}.png`) });
-    await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+    await leaveShift(page);
   }
   // From the far end of the shelf to the near one.
   for (const [a, b] of [[0, 1], [1, 2]] as const) {

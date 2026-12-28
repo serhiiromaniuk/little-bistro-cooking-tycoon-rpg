@@ -1,0 +1,46 @@
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import './parts.css';
+
+type ButtonProps = ComponentProps<'button'> & { tone?: 'main' | 'quiet' | 'danger' };
+
+export function Button({ tone = 'quiet', className = '', ...props }: ButtonProps) {
+  return <button type="button" className={`ui-button ${className}`} data-tone={tone} {...props} />;
+}
+
+export function IconButton({ label, children, ...props }: ButtonProps & { label: string }) {
+  return <Button {...props} aria-label={label} className={`ui-icon-button ${props.className ?? ''}`}><span aria-hidden="true">{children}</span></Button>;
+}
+
+export function Chip({ children }: { children: ReactNode }) {
+  return <span className="ui-chip">{children}</span>;
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <div className="ui-card">{children}</div>;
+}
+
+/** Native modal focus and return, with the room still visible around the paper. */
+export function Panel({ title, className, close, children }: { title: string; className: string; close: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return <dialog ref={dialog} className={`ui-panel ${className}`} aria-label={title} onCancel={close}
+    onKeyDown={event => {
+      if (event.key === 'Escape') close();
+    }}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
+    }}>
+    <header><h2>{title}</h2><IconButton label="Закрити" onClick={close}>✕</IconButton></header>
+    <div className="ui-panel-body">{children}</div>
+  </dialog>;
+}
+
+export function Toast({ children, className }: { children: ReactNode; className: string }) {
+  return <div className={`ui-toast ${className}`} role="status">{children}</div>;
+}
