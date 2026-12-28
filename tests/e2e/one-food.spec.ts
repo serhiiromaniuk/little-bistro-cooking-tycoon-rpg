@@ -1,7 +1,8 @@
 // One food, one picture (Playtest2 §3): dishes are followed by their sprites from the source to
 // the pass or the table. Every drawn frame is sampled and holds exactly one picture of each food.
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
+import { lookOf } from '../../src/content/looks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
 import { findDish } from '../../src/content/dishes';
@@ -32,8 +33,9 @@ async function load(page: Page, state: GameState) {
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
+  const note = page.locator('.fullscreen-note button');
+  if (await note.isVisible()) await note.tap();
   await page.addStyleTag({ content: '.dev-panel { display: none; }' });
   await page.waitForFunction(() => window.__bistro?.food);
   await page.evaluate(() => {

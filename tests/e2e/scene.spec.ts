@@ -16,7 +16,7 @@ async function zoomAfterDraw(page: Page) {
 
 for (const renderer of ['webgl', 'canvas'] as const) {
   for (const scene of ['base', 'stress'] as const) {
-    test(`${renderer} ${scene}: touch selects frontmost targets and HUD consumes taps`, alone(renderer), async ({ page }) => {
+    test(`${renderer} ${scene}: touch selects targets, skips the active hero and respects the HUD`, alone(renderer), async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&scene=${scene}`);
       await playMorning(page);
       await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(scene === 'base' ? 2 : 22);
@@ -25,20 +25,24 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await page.getByRole('button', { name: 'Продовжити' }).tap();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
+      const tapActive = async () => {
+        await cameraSettled(page);
+        const lev = (await page.evaluate(() => window.__bistro!.picturePoint!('hero-1')))!;
+        await page.evaluate(() => { window.__bistro!.tapped = undefined; });
+        await page.touchscreen.tap(lev.x, lev.y);
+        await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
+        expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe('hero-1');
+        await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
+      };
+      await tapActive();
       await page.getByRole('button', { name: 'Огляд' }).tap();
       for (const id of ['fridge', 'table-2']) {
         const point = await targetPoint(page, id);
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(id);
       }
-      // The hero in front is no target: a finger on him lands on what is behind, or on nothing.
       await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
-      await cameraSettled(page);
-      const lev = (await page.evaluate(() => window.__bistro!.picturePoint!('hero-1')))!;
-      await page.evaluate(() => { window.__bistro!.tapped = undefined; });
-      await page.touchscreen.tap(lev.x, lev.y);
-      await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
-      expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe('hero-1');
+      await tapActive();
       const other = await targetPoint(page, 'hero-2');
       await page.touchscreen.tap(other.x, other.y);
       await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe('hero-2');
@@ -175,25 +179,6 @@ test('a tap on the other hero\'s work names whose it is and orders nobody, also 
   const after = await heroes(page);
   expect(after[1]!.walk?.targetId).toBe('table-1');
   expect(after[0]).toEqual(before[0]);
-});
-
-test('the active hero takes no tap from what is behind them, at both zooms', async ({ page }) => {
-  await page.goto('/?renderer=canvas');
-  await playMorning(page);
-  const fridge = await targetPoint(page, 'fridge');
-  await page.touchscreen.tap(fridge.x, fridge.y);
-  const arrived = () => page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
-  await arrived();
-  for (const zoom of ['focus', 'overview']) {
-    if (zoom === 'overview') await page.getByRole('button', { name: 'Огляд' }).tap();
-    await cameraSettled(page);
-    const lev = (await page.evaluate(() => window.__bistro!.picturePoint!('hero-1')))!;
-    await page.evaluate(() => { window.__bistro!.tapped = undefined; });
-    await page.touchscreen.tap(lev.x, lev.y);
-    await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
-    expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe('hero-1');
-    await arrived();
-  }
 });
 
 test('portrait status follows a walk from departure through arrival', async ({ page }) => {

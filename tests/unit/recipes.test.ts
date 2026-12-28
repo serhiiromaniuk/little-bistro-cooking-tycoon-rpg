@@ -104,7 +104,7 @@ function kitchen(state: GameState) {
   return { state, events, send, hero, walk, pickup, collect, assemble, tick, until, go, counter, chop, takeOff };
 }
 
-it('runs every recipe and family variation from source to guest, once per portion', () => {
+it.each([false, true])('runs every recipe and family variation from source to guest, once per portion (hand work %s)', byHand => {
   for (const dish of allDishes) {
     const state = awaitEggs(withEveryRecipe(service()));
     state.menu.push(dish.id);
@@ -121,8 +121,8 @@ it('runs every recipe and family variation from source to guest, once per portio
         game.go('stove');
         expect(state.stations.stove?.food.stepsDone).toBe(food.stepsDone);
         game.takeOff();
-      } else if (step === 'chop') game.chop();
-      else game.counter();
+      } else if (step === 'chop') game.chop(byHand);
+      else game.counter(byHand);
     }
     expect(game.hero().carrying?.stepsDone).toBe(dish.steps.length);
     game.go('pass');

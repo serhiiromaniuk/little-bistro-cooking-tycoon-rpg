@@ -224,14 +224,14 @@ Order: play first, then the room's art, then the street, then what was already p
 |---|---:|---|
 | T54 Rules, grey layout, standing | 9 | nobody shares a cell in any room; phone framing proved before any render |
 | T55 Ware is carried | 8 | 8 pieces counted at every tick, through closing and reload |
-| T56 Tea, eggs and toast, step by step | 11 | all three played from source to pass, also the bad cases |
+| T56 Tea, eggs and toast, step by step | 9 | all three played from source to pass, also the bad cases |
 | T57 All other recipes, prep, books, lab | 8 | every recipe runs at both speeds |
 | T58 Staff, breakdowns, closing, balance | 11 | solo and staffed bot shifts end with nothing stranded |
 | T59 Touch, words and the calm shift screen (with T49) | 14 | whole day by taps, whole day by keyboard |
 | T60 Kitchen art, food stages, hands, moving objects | 13 | every stage and every place seen once in the final art |
 | T61 The lane outside | 11 | both expansions, weather, memory, pause |
 | T62 Whole shifts and tuning | 4 | 8, 12 and 20 guests played |
-| Planners and corrections | 11 | about one planner in 9 turns |
+| Planners and corrections | 13 | about one planner in 9 turns |
 | **Together** | **100** | to N+100 |
 | T48 rest 3, T50 12, T51 5, T52 9, T53 6, planners 5 | 40 | to N+140 |
 
@@ -262,7 +262,7 @@ If the owner wants one run of 100 for everything, see question 1.
   - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
   - [ ] [worker] Helper Taras and Olia use the same places and hands; Taras crosses between the zones, nobody else. Done when: the staff unit tests and one staffed browser shift pass with the count of 8.
   - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
-- [ ] T56 Tea, eggs and toast, step by step (`docs/Playtest2.md` §3), 11 turns
+- [ ] T56 Tea, eggs and toast, step by step (`docs/Playtest2.md` §3), 9 turns
   - [ ] [hard] Pickup beside the old way. The core command: first unstarted order for the tapped source, its reason if blocked, never skipping it; at the first touch the recipe leaves the stock and its ware is promised; cancelled before that it costs nothing. In the room: «Продукти» as one target with two models, both visited when needed, the order shown before he walks and changed by «Першим». The old starts still work. Done when: tests cover two waiting orders, a change on the way, the last egg taken by the cook, a guest leaving at each moment.
   - [ ] [worker] The shelf for everybody: any unplated load, half-made work moved off the counter, «Відкласти й зняти» at a ready pan with the walk to the shelf and back; `?shelf=1` and its test mode go. Done when: tests cover a full shelf, a pan that burns on the way and closing.
   - [ ] [worker] Tea corner and toast. Kettle filled there, busy until it is poured and back in its place, one per burner, «Чайник зайнятий»; butter in the toast recipe, basket, substitutes and `EMERGENCY_INGREDIENTS`. Done when: two teas on two burners, a third refused and a kettle on the shelf pass, and a penniless morning can sell six toasts.
@@ -302,7 +302,7 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] Stress: 20 guests, four staff, save and restore at random ticks, nothing stuck for more than 3 s without a reason. The random commands include `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` on a save with containers, F09 and both burners; that is how the review of T56 found a save that did not load.
 - [ ] T59 Touch, words and the calm shift screen, 14 turns, takes in T49
   - [ ] [hard] Camera framing by silhouettes; `hitBox` goes; in the overview a place under 28 px opens its zone. (The hit rule of §5 and the frames have followed the silhouettes since T56; they are traced from the pictures' alpha, so `art/pack.py` polygons are needed only if that proves slow.)
-  - [ ] [worker] Active hero is no target; guests stand for their table; the floor does nothing.
+  - [ ] [worker] Check real taps on the active hero, guests and floor. Test an overlap at both zooms and verify both product models and both sink models lead to their shared action, as in the touch sweep.
   - [ ] [worker] Arrival names for 2 s. Remove `addSigns`, `signSpots` and leader lines. Keep table numbers clear of «Огляд» and staff clear of labels. At 844×390 in the four seeded crowds, check table 5, Mira at the rack and the line. Place departure notices clear of faces and patience bars, including «Черга повна» in the mixed overview. At 844×390 a guest's order picture and patience bar cover Mira's face and tub at the pass and at (7,4).
   - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles; now shelf and counter, and pass and rack, are framed as one overlapping pair. Check the mixed hall at 844×390 where the frames of tables 4–6 overlap and the board is inside the stove frame.
   - [ ] [hard] The shift screen of RL (d): corners, tickets, portraits, one urgent signal.
@@ -310,7 +310,7 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] Pause menu takes what leaves the screen; compact mode at 667×320 and with large text.
   - [ ] [worker] «Місця й дії»: list with action and reason, by touch, keyboard and screen reader.
   - [ ] [worker] Hints and blocked taps: one line, one at a time, pointing at the model. At 667×320 a card beside a ticket shows two lines and scrolls. While Mira is active, the card for «Продукти» points at a place half off the screen: point at Lev's portrait first. «Викинути» is offered during a pickup, where it is always refused.
-  - [ ] [worker] Table numbers and the shown state pictures. Keep the pan, pass and order tags readable when both burners and all three pass slots are full. Check the seeded kitchen and terrace at 844×390 with the story open.
+  - [ ] [worker] Table numbers and the shown state pictures. Keep the pan, pass and order tags readable when both burners and all three pass slots are full. Check the seeded kitchen and terrace at 844×390 with the story open. During pickup the fridge tag hides Lev’s tray and the tea tag covers the corner. Keep both clear of the load and progress bar. With both burners busy, the heat badges cover «Дошка», and at the pass the selected dish covers Mira’s head.
   - [ ] [worker] The other hero's needs on the portrait after the new steps; with ware in her hands Mira's must not say «Готова».
   - [ ] [worker] A day by taps alone and a day by keyboard, both sizes, both text sizes.
   - [ ] [worker] RL 5 and RL 6 with the new numbers, safe edges included.
@@ -319,10 +319,10 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [hard] Free the room's source after painting; `budget.py` counts it, the new sheets and the street.
   - [ ] [hard] Dry shelf, drainer, tea corner and shelf in the style of the fridge and stove; judged at game size.
   - [ ] [worker] Sink, dishwasher and rack (A15), one worktop line along the wall. The bought dishwasher stands in front of the drainer now, not under it, and shows nothing of its batch: make empty, running and clean but unstacked look different.
-  - [ ] [worker] Pans, pots and kettles at the burner, on it and in hands.
+  - [ ] [worker] Pans, pots and kettles at the burner, on it and in hands. Separate the two kettles at the tea corner and keep the clean stacks clear of them at 844×390.
   - [ ] [hard] Food stages for tea, eggs, toast: tray, prepared, in the pan, ready, burnt, plated.
-  - [ ] [worker] The same for the four dishes of days 2–5.
-  - [ ] [worker] The same for the five book dishes; variants share them.
+  - [ ] [worker] The same for the four dishes of days 2–5. Check the hot sandwich at the counter, where the clean stack hides the bread, and the soup bowl beside the plates.
+  - [ ] [worker] The same for the five book dishes; variants share them. Make the pizza lid legible at 844×390.
   - [ ] [worker] Hero and cook clips: take, carry a tray, pour, carry a tub, stack; shared frames where possible.
   - [ ] [worker] Staff and guests with ware in hands.
   - [ ] [worker] Smaller food on the pass (A10), slots, whole shadows, fuller floor (A7). In the ten-type hall at 844×390 check the couple on both sides: show the bench behind them and keep the dish, both faces and adjacent guests clear.

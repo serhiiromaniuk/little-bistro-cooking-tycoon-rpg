@@ -1,6 +1,6 @@
 // RL (c): guests sit at their own tables, eat, smile and take their ware back.
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, seedSave, test } from './fixtures';
+import { advanceUntil, cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 import { strips } from '../../src/content/comics';
 import { guestTypes } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
@@ -37,8 +37,7 @@ async function open(page: Page, state: GameState) {
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
 }
 
 const clip = (page: Page, id: string) => page.evaluate(id => window.__bistro?.spriteClip?.(id) ?? null, id);

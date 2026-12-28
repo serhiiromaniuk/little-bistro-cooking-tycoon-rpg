@@ -5,7 +5,8 @@ import { createGameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
 import { cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
 
-test.describe.configure({ mode: 'parallel' });
+// Each sweep checks millions of points. Running all eight together starves the browser's frame loop.
+test.describe.configure({ timeout: 90_000 });
 
 for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
   for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']]) {

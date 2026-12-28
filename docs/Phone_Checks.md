@@ -229,3 +229,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T57 night screens: read the recipe path on the card, menu and lab on both phones; desktop browsers only, renderer provisional.
 
 - T57 later-day service: automated unit runs only; real phone play remains pending.
+- T56–T57 review: on both phones check the tray under the pickup tag, two kettles, the pass and the bread at the counter. Desktop screenshots only, renderer provisional.

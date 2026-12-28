@@ -81,31 +81,29 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T47 Guests who differ (RL (b)), 4 turns
 - [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
 - [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
-- [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
-  - [x] [worker] Fix two blockers.
-  - [x] [worker] Fix: Lev takes plates from the rack while Taras holds the sink and both stall (refuse with `target-reserved`); a spent Lev washes the whole pile (finish the piece, then stack); a finished dishwasher batch blocks sale and refit at night.
-  - [x] [worker] Verify day 1 with a unit bot that reacts in 2 s and lets work run alone.
-  - [x] [worker] Play day 1 as a person would and fix what hurts most.
-- [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
-  - [x] [worker] Salad, tomato pasta and soup in the room (days 2–4).
-  - [x] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza.
-  - [x] [worker] Prepared portions and substitutes.
-  - [x] [worker] Lab dishes, book and night screens.
-  - [x] [worker] Days 2–5 with each day's new dish: a 2 s reaction bot plays five seeds alone and by hand.
-  - [x] [worker] Play days 6–7 with the 2 s bot alone and by hand across several seeds, and play days 2, 4 and 5 by taps; fix what blocks or confuses.
+- [x] T56 Tea, eggs and toast, step by step (§3), 9 turns
+- [x] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
+  - [ ] [hard] Play Ostap beside Lev through every taught chain, including a prepared portion. In src/core/staff.ts, orders.ts and the staff status in session.ts, keep Lev’s claim and place free, reserve Ostap’s own burner and show why he waits with food when Lev has filled both burners. Leave Lev’s pans to Lev. Done when: cook tests race both heroes for the last stock, cup and burner, then free a pan and see Ostap finish once. Check the wait and recovery on screen.
+  - [ ] [worker] Make Olia’s prep and washing follow the player’s priorities (§§3–4). Files: src/core/staff.ts, assistantPrep.ts, wares.ts and staff controls. Done when: assistant tests cover two sources, a competing order, full containers, Lev taking over at the sink and a spent Lev. Verify the batch and clean stacks in the room.
+  - [ ] [worker] Play Sofiia and Taras together with Mira. Files: src/core/staff.ts, orders.ts, movement.ts, wares.ts and hall feedback. Keep the family dish priority, share the pass and rack, and release claims when a guest leaves. Done when: waiter and ware tests cover simultaneous service, a departed guest, a three-piece round and Taras meeting Lev at the sink. Check one staffed handoff by taps.
+  - [ ] [worker] Make F09 and D11 follow-ups work with loads, exhausted time and breaks. Files: src/core/tasks.ts, commands.ts, shift.ts, clock.ts and the queue controls. Keep the next job visible until it can start or give a reason it fell away. Done when: queue and shift tests cover a full hand, a busy sink, a guest leaving and a break across a heat deadline, with no duplicate action on resumption.
+  - [ ] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher. Files: src/core/breakdowns.ts, heat.ts, wares.ts, modifications.ts and repair controls. Keep the load and explain what can still be done. Done when: breakdown tests cover repair, an alternate burner and night refit with a finished batch, reconciling costs and all eight pieces. Check a repair by taps.
+  - [ ] [worker] Follow early and normal closing through the last payment. Files: src/core/clock.ts, orders.ts, staff.ts, wares.ts, day report and evening screen. Account for every load, guest, plate and loss by reason. Done when: closing tests cover each holder, a waiting till and repeat entry, with only intended overnight stock and ware left. Check an early close and its report in the browser.
+  - [ ] [hard] Make the long-run players use the real chains with human delays. Files: tests/unit/simulation.ts, waiting.ts, simulation*.test.ts and the day players. Measure commands per minute, waits, departures by cause and cash for solo and staffed shifts, alone and by hand. Done when: the long runs and a replayed seed finish without stranded work, with stock, ware and ledger reconciled. Record the baseline for §3 tuning.
+  - [ ] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices. Files: src/content, src/core/shift.ts, tasks.ts and the day player tests. Compare five seeds per day, both speeds, with the same menu and stock before and after. Done when: day 1 still serves eight, later queues improve and the handoff gives served share, waits and money for both runs.
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
-  Seen in play on 28.12, cover these: the room jumps sideways when panels open, the payment badge covers the face at table 2, the «Чай» sign stands away from its corner and a tap on any sign does nothing. Tap areas and frames already follow silhouettes.
+  Cover the 28.12 review in Playtest2 §7. Also check the sideways jump on opening panels, the payment badge over the face at table 2 and the «Чай» sign away from its corner. Taps on signs do nothing. Tap areas and frames already follow silhouettes.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
 - [ ] T61 The lane outside, 11 turns
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
   - Later (playtest 2: T59, T60): A4 of `docs/Review_2026-12-27.md`.
-  - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
+  - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 was fixed in T56.
   - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
-- [ ] T50 The other screens (RL (d)), 12 turns
+- [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs.
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
 - [ ] T52 Sound: effects, music, mix (RL (e)), 9 turns
 - [ ] T53 Final pass over the whole release, 5 turns, and whatever is left of the 100 (`loop/PLAN.md`)
@@ -140,9 +138,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T57 slices are all done; the planner ticks the ticket. Fixed: Mira held a departed guest's dish until closing with no hint (lesson `return`).
-- Served/lost per day, 2 s bot alone; strokes, 5 seeds: d2 11.4/1.4; 12.2/0.6 · d3 11.8/1.2; 12.6/0.4 · d4 11.4/2.6; 13/1.
-- d5 11.2/3.8; 12.4/2.6 · d6 and d7 (with pancakes, identical runs) 11.6/4; 12.6/3.
-- For T58: §3 paper run loses 0 of 12 guests; the game loses 3–4 of 15 on days 5–7 (2 tables, 1 burner), mostly patience spent in the queue, the rest at closing.
-- Nothing stays in hands, pass, shelf or pans at evening; dirty ware carries over days as designed. Taps on days 2, 4, 5: no wrong taps.
-- For T59: at 667×320 the pass and counter signs overlap and tickets cover part of the kitchen. Phone checks pending, renderer provisional.
+- T56 and T57 passed. Start T58 with Ostap. When both burners hold Lev’s pans, show the wait and let Lev clear one.
+- T58 still needs late balance, skills and fittings, and the random save stress run after these eight slices (Playtest2 §7).
+- Five seeds, 2 s reaction, served/lost alone then by hand. Day 1 alone served all eight.
+- Day 2 11.4/1.4 then 12.2/0.6. Day 3 11.8/1.2 then 12.6/0.4. Day 4 11.4/2.6 then 13/1.
+- Day 5 11.2/3.8 then 12.4/2.6. Days 6 and 7 with pancakes both 11.6/4 then 12.6/3.
+- Two tables, one burner. Most losses were in the queue, the rest at closing. The §3 paper run lost none of 12.
+- T59 and T60 review notes are in Playtest2 §7. Phone checks pending, renderer provisional.

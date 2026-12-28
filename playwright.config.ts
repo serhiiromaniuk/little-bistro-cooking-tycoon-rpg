@@ -10,6 +10,8 @@ const timing = /@timing/;
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: true,
+  // Concurrent software renderers can stall the frame loop long enough to pause a shift.
+  workers: 4,
   reporter: 'list',
   use: {
     baseURL,
