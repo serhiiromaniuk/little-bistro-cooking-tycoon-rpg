@@ -146,7 +146,22 @@ export function returnLoad(state: GameState, hero: CharacterState): void {
   putLoad(hero, kind => putOnRack(state, kind));
 }
 
-/** Takes the dirty dish off the table, if there is one, and puts it on the rack. */
+/** Whether Mira has ware in her hands, so that only more of it or the rack will do. */
+export const handsHoldWare = (hero: CharacterState): boolean => heroRoles[hero.id].zone === 'dining' && !!hero.load;
+
+/** The pieces Mira's round brings to the rack: in her hands, being cleared and still to clear. */
+export const roundSize = ({ load, task, stops }: CharacterState): number =>
+  (load?.length ?? 0) + (task?.operationId === 'clear' ? 1 : 0) + (stops?.length ?? 0);
+
+/** Mira takes the dirty dish off the table into her hands. */
+export function pickUpFromTable(state: GameState, hero: CharacterState, tableId: string): void {
+  const ware = state.tableWares[tableId];
+  if (!ware) return;
+  (hero.load ??= []).push(ware);
+  state.tableWares[tableId] = null;
+}
+
+/** Takes the dirty dish off the table, if there is one, and puts it on the rack. Until T55 has Taras carry it. */
 export function clearTable(state: GameState, tableId: string): void {
   const ware = state.tableWares[tableId];
   if (!ware) return;

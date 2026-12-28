@@ -373,7 +373,7 @@ describe('the daughter’s queue (D11)', () => {
     const queue = (operationId = 'board', targetId = 'entrance', characterId: HeroId = 'hero-2') => one.send({ type: 'QUEUE_TASK', characterId, operationId, targetId });
     /** Ticks until the daughter has nothing left to do. */
     const finish = () => {
-      for (let ticks = 0; daughter().task; ticks += 1) {
+      for (let ticks = 0; daughter().task || daughter().load; ticks += 1) {
         expect(ticks).toBeLessThan(500);
         one.tick(1);
       }
@@ -413,11 +413,11 @@ describe('the daughter’s queue (D11)', () => {
 
   it('drops a job that has nothing left to do by the time it could start', () => {
     const one = hall();
-    one.clear();
+    one.send({ type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' });
     one.queue('clear', 'table-2');
     one.state.tableWares['table-2'] = null;
     one.finish();
-    expect(done(one)).toEqual(['clear']);
+    expect(done(one)).toEqual(['board']);
     expect(one.daughter()).toMatchObject({ walk: null, task: null });
     expect(one.daughter()).not.toHaveProperty('queued');
   });
@@ -426,7 +426,7 @@ describe('the daughter’s queue (D11)', () => {
     ['cancelling the queued job', { type: 'CANCEL_QUEUED', characterId: 'hero-2' }, true],
     ['cancelling the task', { type: 'CANCEL_TASK', characterId: 'hero-2' }, false],
     ['cancelling the walk to it', { type: 'CANCEL_WALK', characterId: 'hero-2' }, false],
-    ['other work', { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: 'table-2' }, false],
+    ['other work', { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' }, false],
     ['a walk elsewhere', { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' }, false],
   ] as const)('clears the queue on %s', (_, command, keepsTask) => {
     const one = hall();

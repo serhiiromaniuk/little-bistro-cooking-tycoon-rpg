@@ -83,7 +83,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
   - [x] [hard] Count every piece.
   - [x] [worker] Require free hands to start or queue clearing.
-  - [ ] [worker] Mira and the rack. A table tap clears and carries to the rack without a second tap; another dirty table before that adds a stop, up to three; other jobs wait for free hands. Kitchen side and hall side are used at the same time. Done when: unit tests cover one, three and four tables, a busy approach and closing on the way.
+  - [x] [worker] Mira and the rack.
   - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. In `guests.ts`, `movement.ts` and `snapshot.ts` keep the rack stop on reroutes and reload; release it on deposit. Done when: two returners and Mira contend for (6,4) through a reload and each deposits once. Extend `tests/e2e/ware-round.spec.ts` in the display slice.
   - [ ] [worker] Lev takes, washes and stacks. One tap on the rack sends Lev to collect up to three pieces, cups first when none is clean, carry them to the sink, wash them one by one onto the drainer and stack them. A tap on the sink resumes interrupted washing or stacking; with nothing to resume it says «Візьми посуд зі стійки». Strokes and F09 work as before. Done when: tests cover an interruption after each piece and the last cup.
   - [ ] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing. An interrupted sink job is finished before a new pickup. Done when: `wares.test.ts` covers each case and no piece is lost.
@@ -136,10 +136,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T55: clearing now requires empty hands; permit dirty loads again when adding Mira's multi-table route.
-- `clearTable` still sends ware straight to the rack; the next slice must replace this shortcut.
+- Mira's round: `load` plus `stops` (`tasks.ts carryOn`, `wares.ts handsHoldWare`); contract in Built_Contracts «T55 ware».
+- Guest slice: (6,4) is held only by walking there, so Mira waits (`walk.since`) behind whoever has it.
+- Taras's slice: `clearTable` still sends his piece straight to the rack, and `load` is on heroes only.
 - `toWash`/`takeDirty` still reach the rack from the sink until Lev's slice.
-- `load` is on heroes only; Taras's slice adds it to `WorkerState`.
-- Guest rack stops, reservations and reload remain for their slice; rack sides are (4,4) and (6,4).
-- `tests/e2e/service.spec.ts` has unrun ware expectations from the prior turn.
+- Display slice: Mira's pieces are still drawn at the sink and her hands look empty.
+- No browser spec was run; `tests/e2e/service.spec.ts` still has unrun ware expectations.
 - Desktop only; renderer remains provisional pending owner phone checks.

@@ -221,6 +221,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (task && (task.targetId !== command.targetId || (task.guestId && character.carrying))) {
         character.task = null;
         delete character.queued;
+        delete character.stops;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
       // A hero already standing there has arrived; otherwise the step that arrives acts.
@@ -388,7 +389,9 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
       if ((command.type === 'ASSIGN_TASK' || command.type === 'PREP') && resting(state, character.id)) return rejected('on-break');
-      if (command.type !== 'ASSIGN_TASK' && command.type !== 'PREP' && command.type !== 'QUEUE_TASK' && !character.task) return rejected('no-task');
+      if (command.type !== 'ASSIGN_TASK' && command.type !== 'PREP' && command.type !== 'QUEUE_TASK' && !character.task
+        // A job lined up behind clearing is still there on the way to the rack.
+        && !(command.type === 'CANCEL_QUEUED' && character.queued)) return rejected('no-task');
       const events = command.type === 'ASSIGN_TASK' ? assignTask(state, character, command.operationId, command.targetId)
         : command.type === 'PREP' ? assignPrep(state, character, command.dishId, command.portions)
         : command.type === 'QUEUE_TASK' ? queueTask(state, character, command.operationId, command.targetId)

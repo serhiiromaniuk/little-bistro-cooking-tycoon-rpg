@@ -87,6 +87,8 @@ export interface CharacterState {
   carrying: Food | null;
   /** Up to `HANDS_LOAD` dirty pieces in their hands, never together with food; absent when there are none. */
   load?: WareKind[];
+  /** Mira's dirty tables still to clear on this round, in the order tapped; only beside a `clear` task (TR §3.3 «T55 ware»). */
+  stops?: string[];
 }
 
 /** What a hired worker is doing: always passive, and nothing by hand (TR §3.3 «T23 helper»). */

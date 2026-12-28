@@ -332,6 +332,7 @@ export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEven
   for (const hero of state.characters) {
     hero.task = null;
     delete hero.queued;
+    delete hero.stops;
   }
   for (const worker of state.staff) worker.task = null;
   events.push(...closeBooks(state));

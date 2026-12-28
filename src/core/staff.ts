@@ -136,9 +136,10 @@ export function teachDish(state: GameState, dishId: string): StaffEvent[] | Less
 
 /** The station of the job of this kind that nobody holds, or undefined. */
 const openJob: Record<'clear' | 'wash', (state: GameState) => string | undefined> = {
-  // A walk to a table reserves nothing, so only a task holds one.
+  // A walk to a table reserves nothing, so only a task or a stop of Mira's round holds one.
   clear: state => Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]
-    && ![...state.characters, ...state.staff].some(({ task }) => task?.targetId === tableId)),
+    && ![...state.characters, ...state.staff].some(({ task }) => task?.targetId === tableId)
+    && !state.characters.some(({ stops }) => stops?.includes(tableId))),
   wash: state => hasDirtyWare(state) && !ownerOf(state, 'sink') ? 'sink' : undefined,
 };
 

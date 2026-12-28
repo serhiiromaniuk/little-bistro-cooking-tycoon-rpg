@@ -747,8 +747,8 @@ test('the board still offers the prep choice before it explains itself', () => {
 
 test('a table tap clears a dirty table, and plating says when no ware is clean', () => {
   const state = createGameState(1);
-  state.tableWares['table-1'] = 'plate';
-  state.wares.plate = { clean: 0, dirty: 5 };
+  Object.assign(state.tableWares, { 'table-1': 'plate', 'table-2': 'plate' });
+  state.wares.plate = { clean: 0, dirty: 4 };
   state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 1, boosted: 0, worked: 0, doneness: 100, platedTick: null, costMinor: 2400 };
   const session = createSession(() => {}, { state });
   let now = 0;
@@ -760,10 +760,17 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
   session.selectHero('hero-2');
   session.walkTo('table-1');
   expect(session.heroes()[1]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
+  session.walkTo('table-2');
+  expect(session.message()).toBe('Потім стіл 2');
   run(() => session.manualWork() !== null);
   expect(session.manualWork()).toBe('clear:');
   expect(session.status()).toBe('hero-1:idle,hero-2:clear');
   run(() => session.heroes()[1]!.task === null);
+  // She takes both dishes to the rack by herself, and other jobs wait for that.
+  expect(session.heroes()[1]!.walk).toMatchObject({ targetId: 'rack' });
+  session.walkTo('cash-desk');
+  expect(session.rejection()).toBe('Руки зайняті');
+  run(() => session.walking() === '');
   // A clean table takes a plain walk.
   session.walkTo('table-2');
   expect(session.heroes()[1]!).toMatchObject({ task: null, walk: { targetId: 'table-2' } });

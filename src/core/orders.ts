@@ -19,7 +19,7 @@ import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
-import { putOnRack, takesFromRack, useRack, wareOf, type WareEvent } from './wares.ts';
+import { handsHoldWare, putOnRack, takesFromRack, useRack, wareOf, type WareEvent } from './wares.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
@@ -326,6 +326,8 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId === RACK_ID && takesFromRack(state, hero)) return hero.carrying ? 'hands-full' : isSpent(state) ? 'spent' : null;
   if (targetId === PASS_ID && hero.load) return 'hands-full';
+  // Mira's jobs wait until the ware is on the rack. Arriving at a table of her round is not a job.
+  if (handsHoldWare(hero) && targetId !== RACK_ID && hero.task?.targetId !== targetId) return 'hands-full';
   if (targetId !== PASS_ID || !hero.carrying) return null;
   if (!isPlated(hero.carrying)) return 'not-plated';
   return state.pass.length >= PASS_PLACES ? 'pass-full' : null;

@@ -34,9 +34,9 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { hasDirtyWare, nextToWash, takesFromRack, toWash } from '../core/wares';
+import { handsHoldWare, hasDirtyWare, nextToWash, roundSize, takesFromRack, toWash } from '../core/wares';
 import type { WareKind } from '../content/dishes';
-import { createGameState, focusedZone, worksAt } from '../core/state';
+import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
@@ -490,6 +490,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     for (const event of events) {
       if (event.type === 'GUEST_LEFT') depart(event.guestId, event.reason);
       if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason, event.targetId)!);
+      // Nothing else on screen tells that the tap was heard.
+      else if (event.type === 'STOP_ADDED') setMessage(`Потім стіл ${event.targetId.split('-')[1]}`);
       else if (event.type === 'STEP_DROPPED') { if (dropped[event.operationId]) setMessage(`${dropped[event.operationId]}, почни спочатку`); }
       else if (event.type === 'GUEST_GREETED') smiles.set(event.guestId, state.tick + SMILE_TICKS);
       else if (event.type === 'DISH_UNAVAILABLE') setMessage(`${nameOf(event.dishId)} · немає продуктів`);
@@ -728,7 +730,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           commitMoney(result.events, observation);
         }
       }
-      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED' || event.type === 'TASK_QUEUED' || event.type === 'TASK_UNQUEUED' || event.type === 'DISHWASHER_STARTED')) checkpoints?.save();
+      if (result.events.some((event) => event.type === 'TASK_ASSIGNED' || event.type === 'TASK_MODE_CHANGED' || event.type === 'TASK_CANCELLED' || event.type === 'TASK_QUEUED' || event.type === 'TASK_UNQUEUED' || event.type === 'STOP_ADDED' || event.type === 'DISHWASHER_STARTED')) checkpoints?.save();
       if (result.events.some((event) => event.type === 'CHARACTER_SELECTED' || event.type === 'VIEW_CHANGED')) notify = true;
     }
     if (takeChanges()) notify = true;
@@ -788,11 +790,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         if (hasDirtyWare(state) || hero.load) targets.push('sink');
         return targets;
       }
+      const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
+      // With ware in her hands only more of it or the rack will do.
+      if (handsHoldWare(hero)) return [RACK_ID, ...roundSize(hero) < HANDS_LOAD ? dirty : []];
       const targets = state.guests.flatMap(g => g.phase === 'ordering' && g.tableId ? [g.tableId] : []);
       if (state.guests.some(g => g.phase === 'paying')) targets.push('cash-desk');
       if (!hero.carrying && state.pass.length) targets.push(PASS_ID);
       if (hero.carrying) targets.push(...tablesFor(state, hero.carrying.dishId));
-      targets.push(...Object.keys(state.tableWares).filter(id => state.tableWares[id]));
+      targets.push(...dirty);
       return [...new Set(targets)];
     },
     shiftSnapshot,

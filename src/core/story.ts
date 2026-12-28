@@ -26,7 +26,7 @@ import { burnerOf, heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
-import { hasDirtyWare, toWash, WARE_KINDS } from './wares.ts';
+import { hasDirtyWare, toWash, WARE_KINDS, handsHoldWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 import { unseenRecipes } from './newRecipes.ts';
 
@@ -61,7 +61,7 @@ const walk = (hero: CharacterState, targetId: string): Move => ({ characterId: h
 const work = (hero: CharacterState, targetId: string, operationId: string): Move => ({ characterId: hero.id, targetId, operationId });
 
 /** A hero on the way somewhere or at work is left to finish. */
-const idle = (hero: CharacterState) => !hero.task && !hero.walk?.targetId;
+const idle = (hero: CharacterState) => !hero.task && !hero.walk?.targetId && !handsHoldWare(hero);
 /** Lev at rest is asked nothing. */
 const cookOf = (state: GameState) => breakLeftTicks(state) ? null : heroOf(state, 'hero-1');
 
@@ -196,7 +196,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   clear: state => {
     const daughter = heroOf(state, 'hero-2');
     const tableId = Object.keys(state.tableWares).find(id => state.tableWares[id] && free(state, id));
-    return tableId && idle(daughter) && !daughter.carrying && !daughter.load ? work(daughter, tableId, 'clear') : null;
+    return tableId && idle(daughter) && !daughter.carrying ? work(daughter, tableId, 'clear') : null;
   },
 
   wash: state => {

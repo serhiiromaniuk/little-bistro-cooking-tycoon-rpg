@@ -184,6 +184,7 @@ describe('wares in use', () => {
     run(() => next()?.phase === 'queue' && !next()!.path.length);
     work('hero-2', 'clear', 'table-1');
     expect(state.tableWares['table-1']).toBeNull();
+    run(() => !state.characters[1]!.load);
     expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 4, dirty: 0 }, 1]);
     run(() => next()!.tableId !== null);
     expect(next()!.tableId).toBe('table-1');
@@ -212,19 +213,14 @@ describe('clearing a table', () => {
         step(state, pause);
       }
       expect(spent).toBe(ticks);
-      expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
+      expect(state.characters[1]).toMatchObject({ load: ['plate'], walk: { targetId: 'rack' } });
     }
   });
 
-  it('requires empty hands before clearing or queueing a table', () => {
+  it('requires hands without food before clearing or queueing a table', () => {
     const { state, assign, send } = dirty();
     const mira = state.characters[1]!;
     mira.carrying = plated();
-    state.wares.plate.clean--;
-    expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
-    mira.carrying = null;
-    state.wares.plate.clean++;
-    mira.load = ['plate'];
     state.wares.plate.clean--;
     expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
     expect(state.tableWares['table-1']).toBe('plate');
@@ -244,16 +240,16 @@ describe('clearing a table', () => {
     expect([state.wares, state.tableWares['table-1']]).toEqual([before, 'plate']);
   });
 
-  it('is the daughter\'s work, one table at a time', () => {
-    const { state, assign, walk, work } = dirty();
+  it('is the daughter\'s work', () => {
+    const { state, assign, walk, run } = dirty();
     expect(assign('hero-1', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(assign('hero-2', 'clear', 'table-1').accepted).toBe(true);
-    expect(assign('hero-2', 'clear', 'table-2').accepted).toBe(true);
-    expect(state.characters.map(hero => hero.task?.targetId)).toEqual([undefined, 'table-2']);
-    // A walk to the table drops the task, and clears nothing.
-    walk('hero-2', 'table-1');
+    // With nothing in her hands yet, a walk elsewhere drops the round and clears nothing.
+    walk('hero-2', 'entrance');
+    expect(state.characters[1]!.task).toBeNull();
     expect(state.tableWares).toEqual({ 'table-1': 'plate', 'table-2': 'cup' });
-    work('hero-2', 'clear', 'table-2');
+    expect(assign('hero-2', 'clear', 'table-2').accepted).toBe(true);
+    run(() => !state.characters[1]!.task && !state.characters[1]!.load);
     expect(assign('hero-2', 'clear', 'table-2')).toMatchObject({ accepted: false, reason: 'nothing-to-clear' });
     expect(assign('hero-2', 'clear', 'sink')).toMatchObject({ accepted: false, reason: 'unknown-target' });
   });
@@ -265,6 +261,194 @@ describe('clearing a table', () => {
     const events: StepEvent[] = [];
     while (state.characters[1]!.walk) step(state, pause, events);
     expect(events.map(({ type }) => type)).toEqual(['TASK_MODE_CHANGED']);
+  });
+});
+
+describe('Mira\'s round to the rack', () => {
+  /** Dirty tables, a plate on each but the second, which has a cup. */
+  function hall(count: number) {
+    const game = kitchen();
+    // Past two tables the larger hall is needed.
+    Object.assign(game.state, { day: 10, built: ['larger-hall'] });
+    for (const id of ['table-3', 'table-4', 'table-5', 'table-6']) game.state.tableWares[id] = null;
+    const tables = ['table-1', 'table-2', 'table-3', 'table-4'].slice(0, count);
+    tables.forEach((id, i) => { game.state.tableWares[id] = i === 1 ? 'cup' : 'plate'; });
+    takeWares(game.state);
+    const [lev, mira] = game.state.characters as [GameState['characters'][number], GameState['characters'][number]];
+    const clear = (tableId: string) => game.assign('hero-2', 'clear', tableId);
+    const dirty = () => Object.keys(game.state.tableWares).filter(id => game.state.tableWares[id]);
+    const down = () => !mira.task && !mira.walk && !mira.load;
+    const restored = () => {
+      const read = readSnapshot(createSnapshot(game.state, 1));
+      expect(read.ok && read.snapshot.state).toEqual(game.state);
+    };
+    return { ...game, lev, mira, clear, dirty, down, restored };
+  }
+
+  it('clears one table and carries the piece to the rack without a second tap', () => {
+    const { state, run, mira, clear, down, restored } = hall(1);
+    clear('table-1');
+    run(() => !mira.task);
+    expect(mira).toMatchObject({ load: ['plate'], walk: { targetId: 'rack' } });
+    restored();
+    run(down);
+    expect(mira.cell).toEqual({ x: 6, y: 4 });
+    expect(state.rack).toEqual({ plate: 1, cup: 0 });
+  });
+
+  it('takes three tables in the order tapped and puts all down at once', () => {
+    const { state, run, mira, clear, dirty, down, restored } = hall(3);
+    clear('table-1');
+    expect(clear('table-3')).toMatchObject({ accepted: true, events: [{ type: 'STOP_ADDED', targetId: 'table-3' }] });
+    clear('table-2');
+    // A second tap on a table of the round changes nothing.
+    expect(clear('table-3')).toMatchObject({ accepted: true, changed: false });
+    expect(mira.stops).toEqual(['table-3', 'table-2']);
+    restored();
+    run(() => mira.load?.length === 1);
+    expect(mira).toMatchObject({ task: { operationId: 'clear', targetId: 'table-3' }, stops: ['table-2'] });
+    restored();
+    run(() => mira.load?.length === 2);
+    expect(dirty()).toEqual(['table-2']);
+    expect(state.rack).toEqual({ plate: 0, cup: 0 });
+    run(down);
+    expect(mira).not.toHaveProperty('stops');
+    expect(state.rack).toEqual({ plate: 2, cup: 1 });
+    expect(dirty()).toEqual([]);
+  });
+
+  it('refuses a fourth table until the three are on the rack', () => {
+    const { state, run, mira, clear, dirty, down } = hall(4);
+    for (const id of ['table-1', 'table-2', 'table-3']) clear(id);
+    expect(clear('table-4')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    run(() => mira.load?.length === 3);
+    expect(clear('table-4')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    run(down);
+    expect([state.rack, dirty()]).toEqual([{ plate: 2, cup: 1 }, ['table-4']]);
+    clear('table-4');
+    run(down);
+    expect(state.rack).toEqual({ plate: 3, cup: 1 });
+  });
+
+  it('turns back from the walk to the rack for another table', () => {
+    const { state, run, mira, clear, down, restored } = hall(2);
+    clear('table-1');
+    run(() => !mira.task);
+    expect(clear('table-2').accepted).toBe(true);
+    expect(mira).toMatchObject({ load: ['plate'], task: { targetId: 'table-2' } });
+    restored();
+    run(down);
+    expect(state.rack).toEqual({ plate: 1, cup: 1 });
+  });
+
+  it('keeps other jobs waiting while her hands hold ware', () => {
+    const { state, send, assign, run, mira, clear, down, restored } = hall(2);
+    state.skills.push('D03', 'D11');
+    state.items.push('chalkboard');
+    clear('table-1');
+    expect(send({ type: 'QUEUE_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' }).accepted).toBe(true);
+    // Another table joins the round and leaves what is lined up behind it.
+    clear('table-2');
+    expect(mira.queued).toMatchObject({ operationId: 'board' });
+    run(() => !mira.task);
+    for (const targetId of ['cash-desk', 'entrance', 'pass', 'table-1']) {
+      expect(send({ type: 'WALK', characterId: 'hero-2', targetId })).toMatchObject({ accepted: false, reason: 'hands-full' });
+    }
+    expect(assign('hero-2', 'board', 'entrance')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(mira.queued).toMatchObject({ operationId: 'board' });
+    restored();
+    run(() => !mira.load);
+    expect(mira.task).toMatchObject({ operationId: 'board' });
+    run(down);
+  });
+
+  it('goes to the rack with what she has when the round is cancelled', () => {
+    const { state, send, run, mira, clear, dirty, down } = hall(3);
+    for (const id of ['table-1', 'table-2', 'table-3']) clear(id);
+    run(() => mira.load?.length === 1 && mira.task?.stage === 'working');
+    send({ type: 'CANCEL_TASK', characterId: 'hero-2' });
+    expect(mira).toMatchObject({ task: null, walk: { targetId: 'rack' } });
+    expect(mira).not.toHaveProperty('stops');
+    run(down);
+    expect([state.rack, dirty()]).toEqual([{ plate: 1, cup: 0 }, ['table-2', 'table-3']]);
+  });
+
+  it('waits for a busy approach and puts the ware down once it is free', () => {
+    const { state, pause, run, mira, clear, down } = hall(1);
+    // Somebody at work stands where the hall side of the rack is used.
+    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear'], cell: { x: 6, y: 4 }, walk: null,
+      task: { operationId: 'clear', targetId: 'table-5', stage: 'working', progress: 0 }, carrying: null }];
+    clear('table-1');
+    run(() => !mira.task);
+    for (let i = 0; i < 100; i++) step(state, pause);
+    expect(mira).toMatchObject({ load: ['plate'], walk: { targetId: 'rack' } });
+    expect(mira.cell).not.toEqual({ x: 6, y: 4 });
+    state.staff = [];
+    run(down);
+    expect(state.rack).toEqual({ plate: 1, cup: 0 });
+  });
+
+  it('leaves the other tables dirty and the ware on the rack when closing cuts the round short', () => {
+    const { state, pause, run, mira, clear, dirty, restored } = hall(3);
+    for (const id of ['table-1', 'table-2', 'table-3']) clear(id);
+    run(() => mira.load?.length === 1);
+    state.phase = 'closing';
+    step(state, pause);
+    expect(state.phase).toBe('evening');
+    expect(mira).toMatchObject({ task: null, walk: null });
+    expect(mira).not.toHaveProperty('load');
+    expect(mira).not.toHaveProperty('stops');
+    expect([state.rack, dirty()]).toEqual([{ plate: 1, cup: 0 }, ['table-2', 'table-3']]);
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+    restored();
+  });
+
+  it('shares the rack with Lev taking from the kitchen side', () => {
+    const { state, send, run, lev, mira, clear, down } = hall(1);
+    state.rack.plate = 2;
+    state.wares.plate.clean -= 2;
+    clear('table-1');
+    run(() => !mira.task);
+    expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+    expect([lev.walk?.targetId, mira.walk?.targetId]).toEqual(['rack', 'rack']);
+    run(() => down() && !lev.walk);
+    expect([lev.cell, mira.cell]).toEqual([{ x: 4, y: 4 }, { x: 6, y: 4 }]);
+    expect((lev.load?.length ?? 0) + state.rack.plate).toBe(3);
+  });
+
+  it('keeps the helper off the tables of the round', () => {
+    const { state, pause, clear, mira } = hall(3);
+    state.phase = 'service';
+    state.arrivals = [];
+    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear'], cell: { x: 3, y: 6 }, walk: null, task: null, carrying: null }];
+    clear('table-1');
+    clear('table-2');
+    step(state, pause);
+    expect(state.staff[0]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-3' });
+    expect(clear('table-3')).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    expect(mira.stops).toEqual(['table-2']);
+  });
+
+  it('refuses a save whose round is not possible', () => {
+    const { state, clear, mira } = hall(3);
+    clear('table-1');
+    clear('table-2');
+    for (const change of [
+      () => { mira.stops = []; },
+      () => { mira.stops = ['table-1']; },
+      () => { mira.stops = ['table-2', 'table-2']; },
+      () => { mira.stops = ['table-4']; },
+      () => { mira.load = ['plate', 'plate']; state.wares.plate.clean -= 2; },
+      () => { mira.task = null; mira.walk = null; },
+    ]) {
+      const before = structuredClone({ stops: mira.stops, load: mira.load, task: mira.task, walk: mira.walk, clean: state.wares.plate.clean });
+      change();
+      expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(false);
+      Object.assign(mira, { stops: before.stops, task: before.task, walk: before.walk });
+      if (!before.load) delete mira.load;
+      state.wares.plate.clean = before.clean;
+      expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+    }
   });
 });
 
@@ -393,8 +577,6 @@ describe('the rack', () => {
     mira.load = ['plate', 'cup'];
     state.wares.plate.clean -= 1;
     state.wares.cup.clean -= 1;
-    walk('hero-2', 'table-1');
-    expect(mira.load).toHaveLength(2);
     walk('hero-2', 'rack');
     expect(mira).toMatchObject({ cell: { x: 6, y: 4 } });
     expect(mira).not.toHaveProperty('load');

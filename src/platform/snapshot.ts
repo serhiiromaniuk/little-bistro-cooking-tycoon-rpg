@@ -40,7 +40,7 @@ import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../c
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, heatAhead, isPlated, nextStep } from '../core/recipes.ts';
 import { ASIDE_ID } from '../core/orders.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
-import { WARE_KINDS, wareOf, waresWhole } from '../core/wares.ts';
+import { WARE_KINDS, wareOf, waresWhole, roundSize } from '../core/wares.ts';
 import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
 import { cookDishes, FAMILY_SKILL, workerLevel } from '../core/staff.ts';
 import { dishwasherBatch, findModification, MODIFY_SKILL, stationOwned, type Fitted } from '../core/modifications.ts';
@@ -48,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 86;
+export const SCHEMA_VERSION = 87;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -189,11 +189,11 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
 }
 
 /** D11: one hall job behind a task, never the same one again. Who may have it is checked later. */
-function readQueued(value: unknown, task: TaskState): QueuedTask | null {
+function readQueued(value: unknown, task: TaskState | null): QueuedTask | null {
   if (!isRecord(value, ['operationId', 'targetId'])) return null;
   const { operationId, targetId } = value;
   if (typeof operationId !== 'string' || !(HALL_WORK.includes(operationId) || KITCHEN_WORK.includes(operationId)) || typeof targetId !== 'string'
-    || !findOperation(operationId)!.stationIds.includes(targetId) || (operationId === task.operationId && targetId === task.targetId)) return null;
+    || !findOperation(operationId)!.stationIds.includes(targetId) || (operationId === task?.operationId && targetId === task.targetId)) return null;
   return { operationId, targetId };
 }
 
@@ -235,9 +235,9 @@ function readFood(value: unknown, tick: number): Food | null {
 }
 
 function readHero(value: unknown, tick: number, owned: readonly string[], room: Room): CharacterState | null {
-  const has = (key: 'queued' | 'load') => typeof value === 'object' && value !== null && Object.hasOwn(value, key);
-  const queues = has('queued'), loaded = has('load');
-  if (!isRecord(value, ['id', 'cell', 'walk', 'task', 'carrying', ...(queues ? ['queued'] as const : []), ...(loaded ? ['load'] as const : [])]) || !isHeroId(value.id)) return null;
+  const has = (key: 'queued' | 'load' | 'stops') => typeof value === 'object' && value !== null && Object.hasOwn(value, key);
+  const queues = has('queued'), loaded = has('load'), stopping = has('stops');
+  if (!isRecord(value, ['id', 'cell', 'walk', 'task', 'carrying', ...(queues ? ['queued'] as const : []), ...(loaded ? ['load'] as const : []), ...(stopping ? ['stops'] as const : [])]) || !isHeroId(value.id)) return null;
   const cell = readCell(value.cell, room);
   if (!cell) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
@@ -251,10 +251,11 @@ function readHero(value: unknown, tick: number, owned: readonly string[], room: 
     if (!carrying || carrying.stepsDone === 0) return null;
   }
   const task = value.task === null ? null : readTask(value.task, cell, walk, carrying, owned);
-  if ((value.task !== null && !task) || (queues && !task)) return null;
+  // A job lined up behind clearing outlasts the last table, until the ware is down.
+  if ((value.task !== null && !task) || (queues && !task && !(value.id === 'hero-2' && loaded))) return null;
   const hero: CharacterState = { id: value.id, cell, walk, task, carrying };
   if (queues) {
-    const queued = readQueued((value as Record<string, unknown>).queued, task!);
+    const queued = readQueued((value as Record<string, unknown>).queued, task);
     if (!queued) return null;
     hero.queued = queued;
   }
@@ -263,7 +264,12 @@ function readHero(value: unknown, tick: number, owned: readonly string[], room: 
     if (!load) return null;
     hero.load = load;
   }
-  return hero;
+  if (stopping) {
+    const stops = readStops((value as Record<string, unknown>).stops, hero);
+    if (!stops) return null;
+    hero.stops = stops;
+  }
+  return roundSize(hero) > HANDS_LOAD ? null : hero;
 }
 
 function readHeroes(value: unknown, tick: number, owned: readonly string[], room: Room): CharacterState[] | null {
@@ -1137,12 +1143,21 @@ function readRack(value: unknown): GameState['rack'] | null {
 }
 
 /** The dirty pieces in a hero's hands, never beside food or work that ends with food there. */
-function readLoad(value: unknown, { carrying, task }: CharacterState): WareKind[] | null {
+function readLoad(value: unknown, { id, carrying, task }: CharacterState): WareKind[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > HANDS_LOAD || carrying || task?.dishId) return null;
+  // With ware in her hands Mira only clears further tables.
+  if (id === 'hero-2' && task && task.operationId !== 'clear') return null;
   // Whoever washes has put theirs down first.
   if (task?.operationId === 'wash' && task.stage === 'working') return null;
   const load = Array.from(value).filter(kind => WARE_KINDS.some(known => known === kind)) as WareKind[];
   return load.length === value.length ? load : null;
+}
+
+/** Tables still to clear after the one Mira is on. Whether each is dirty is checked with the wares. */
+function readStops(value: unknown, { id, task }: CharacterState): string[] | null {
+  if (id !== 'hero-2' || task?.operationId !== 'clear' || !Array.isArray(value) || value.length < 1) return null;
+  const stops = Array.from(value).filter((stop): stop is string => typeof stop === 'string' && stop !== task.targetId && isTable(stop));
+  return stops.length === value.length && new Set(stops).size === stops.length ? stops : null;
 }
 
 function readTableWares(value: unknown, { layout }: Room): GameState['tableWares'] | null {
@@ -1171,6 +1186,8 @@ function waresAddUp(state: GameState): boolean {
   // A dirty table has no guest, and only a dirty one is cleared.
   if (state.guests.some(g => g.tableId && state.tableWares[g.tableId])) return false;
   if ([...state.characters, ...state.staff].some(({ task }) => task?.operationId === 'clear' && !state.tableWares[task.targetId])) return false;
+  // A stop of the round is a dirty table that nobody else is clearing.
+  if (state.characters.some(({ stops }) => stops?.some(stop => !state.tableWares[stop] || state.staff.some(({ task }) => task?.targetId === stop)))) return false;
   if (state.characters.some(({ id, task }) => task?.operationId === 'board' && (id !== 'hero-2' || !state.items.includes('chalkboard')))) return false;
   // Closing time empties every hand.
   if (!isTimedPhase(state.phase) && state.characters.some(({ load }) => load)) return false;

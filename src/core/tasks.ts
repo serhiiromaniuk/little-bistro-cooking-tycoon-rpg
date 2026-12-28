@@ -4,13 +4,14 @@ import { handWorkRate } from './breakdowns.ts';
 import { AUTO_STOP_LIST, writeBoard } from './board.ts';
 import { items } from '../content/items.ts';
 import { findOperation } from '../content/operations.ts';
-import { cancelWalk, orderWalk, ownerOf, type WalkRejection } from './movement.ts';
+import { cancelWalk, orderWalk, ownerOf, setOut, type WalkRejection } from './movement.ts';
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { prepDishes, ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
-import { clearTable, hasDirtyWare, unloadAtSink, washWare } from './wares.ts';
+import { handsHoldWare, hasDirtyWare, pickUpFromTable, roundSize, unloadAtSink, useRack, washWare, type WareEvent } from './wares.ts';
+import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isSpent } from './shift.ts';
-import { worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
+import { HANDS_LOAD, worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
 
 export type TaskEvent =
   | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
@@ -18,6 +19,8 @@ export type TaskEvent =
   | { type: 'TASK_MODE_CHANGED'; characterId: HeroId; mode: TaskMode }
   | { type: 'TASK_BOOSTED'; characterId: HeroId }
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
+  /** Another dirty table joins Mira's round. */
+  | { type: 'STOP_ADDED'; characterId: HeroId; targetId: string }
   | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
 
 export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent' | 'hands-full';
@@ -76,12 +79,20 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
   if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
+  // Another dirty table before the rack is one more stop, not a change of mind.
+  const onRound = operationId === 'clear' && (task?.operationId === 'clear' || !!character.load);
   if (operationId === 'clear') {
-    if (character.carrying || character.load) return 'hands-full';
+    if (character.carrying) return 'hands-full';
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
     // A walk to a table reserves nothing, but two heroes cannot clear one.
     if ([...state.characters, ...state.staff].some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
-  }
+    if (character.stops?.includes(stationId)) return [];
+    if (roundSize(character) >= HANDS_LOAD) return 'hands-full';
+    if (task?.operationId === 'clear') {
+      (character.stops ??= []).push(stationId);
+      return [{ type: 'STOP_ADDED', characterId: character.id, targetId: stationId }];
+    }
+  } else if (handsHoldWare(character)) return 'hands-full';
   let guestId: string | undefined;
   if (operationId === WARN_ID) {
     const guest = state.guests.find(g => g.tableId === stationId);
@@ -119,7 +130,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   // Work at the counter replaces an errand there.
   delete character.walk?.errand;
   // Other work in place of the current one also drops what was to follow it.
-  delete character.queued;
+  if (!onRound) delete character.queued;
+  delete character.stops;
   const working = !character.walk;
   if (working && operationId === 'wash') unloadAtSink(state, character);
   const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
@@ -153,13 +165,32 @@ export function assignPrep(state: GameState, character: CharacterState, dishId: 
 }
 
 /** Drops the task and its progress, which releases the station. A begun step is still finished. */
-export function cancelTask(state: GameState, character: CharacterState): TaskEvent[] {
+export function cancelTask(state: GameState, character: CharacterState): (TaskEvent | WareEvent)[] {
   const { task } = character;
   if (!task) return [];
   if (task.stage === 'walking') cancelWalk(state, character);
   character.task = null;
   delete character.queued;
-  return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId }];
+  delete character.stops;
+  return [{ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId },
+    // What she has picked up already does not stay in her hands.
+    ...handsHoldWare(character) ? takeToRack(state, character) : []];
+}
+
+/** Sends a hero with a load to put it down. One who stands at the rack does so at once. */
+function takeToRack(state: GameState, hero: CharacterState): WareEvent[] {
+  return setOut(state, hero, RACK_ENTRY_ID) && !hero.walk ? useRack(state, hero) : [];
+}
+
+/** With a piece just picked up: on to the next table of the round, or with them all to the rack. */
+function carryOn(state: GameState, hero: CharacterState): (TaskEvent | WareEvent)[] {
+  const targetId = hero.stops?.shift();
+  if (!hero.stops?.length) delete hero.stops;
+  if (!targetId || !setOut(state, hero, targetId)) return takeToRack(state, hero);
+  const working = !hero.walk;
+  const mode = working && handsOn(state, hero) ? 'manual' : 'passive';
+  hero.task = { operationId: 'clear', targetId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+  return [{ type: 'TASK_ASSIGNED', characterId: hero.id, operationId: 'clear' }];
 }
 
 /** Why this cannot be lined up behind the hero's task, or null. One job only, of the hero's own kind. */
@@ -173,9 +204,11 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (!work.includes(operationId)) return character.id === 'hero-1' ? 'not-kitchen-work' : 'not-hall-work';
   if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
-  if (operationId === 'clear' && (character.carrying || character.load)) return 'hands-full';
+  if (operationId === 'clear' && character.carrying) return 'hands-full';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
   if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
+  // While she clears, a tap on another table adds it to the round, so there is nothing to line up.
+  if (operationId === 'clear' && task.operationId === 'clear') return 'duplicate-task';
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
@@ -212,7 +245,8 @@ export function cancelQueued(character: CharacterState): TaskEvent[] | 'nothing-
 export function startQueued(state: GameState): TaskEvent[] {
   return state.characters.flatMap((character) => {
     const { task, queued } = character;
-    if (task || !queued) return [];
+    // A lined up job waits until the ware is down.
+    if (task || !queued || handsHoldWare(character)) return [];
     delete character.queued;
     // The board would take a practice chop with nothing to cut, which is no job to line up.
     if (queued.operationId === CHOP_ID && chopRejection(state, character)) return [];
@@ -268,8 +302,8 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
 }
 
 /** Runs after the walks of a tick. Work starts on the tick after arrival. */
-export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | OrderEvent | GuestEvent)[] {
-  const events: (TaskEvent | RecipeEvent | OrderEvent | GuestEvent)[] = [];
+export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | OrderEvent | GuestEvent | WareEvent)[] {
+  const events: (TaskEvent | RecipeEvent | OrderEvent | GuestEvent | WareEvent)[] = [];
   for (const character of state.characters) {
     const { task } = character;
     if (!task) continue;
@@ -296,7 +330,10 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     } else if (task.dishId) events.push(finishStep(state, character, task, work));
     if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === 'wash') washWare(state);
-    if (task.operationId === 'clear') clearTable(state, task.targetId);
+    if (task.operationId === 'clear') {
+      pickUpFromTable(state, character, task.targetId);
+      events.push(...carryOn(state, character));
+    }
     if (task.guestId) events.push(...warnGuest(state, task.guestId));
   }
   return events;
