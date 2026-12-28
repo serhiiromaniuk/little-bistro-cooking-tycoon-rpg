@@ -443,7 +443,7 @@ Playwright emulates viewport, UA and touch; its WebKit build is not real iOS Saf
 
 ### 7.2 Commands / fixtures
 
-The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). After R2, `test:sim` runs long bot simulations from `tests/unit/simulation-{r5,team,traditions,future,regulars}.test.ts`, 10–20 minutes, outside `check`.
+The first agent implements npm scripts: `dev`, `build`, `preview`, `typecheck`, `test` (non-watch), `test:e2e`, `validate:content`, `check` (typecheck + unit + content + build). After R2, `test:sim` runs long bot simulations from `tests/unit/simulation-{r5,team,traditions,future,regulars}.test.ts`, about 25 minutes, outside `check`. All headless players tap through `tests/unit/player.ts`: `ALONE` and `BY_HAND` react in 2 s; `QUICK` (0.5 s) is only for the paybacks and ratios tuned at that pace.
 
 - **README.** Exact commands may change; update the README.
 - **No CI.** During work run only tests for changed code; run `npm run check` once at the end of the turn. Run `npm run test:e2e` once per planner turn, not for every task.

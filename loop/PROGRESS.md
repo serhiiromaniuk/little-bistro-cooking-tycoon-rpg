@@ -90,7 +90,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Make F09 and D11 follow-ups work with loads, exhausted time and breaks.
   - [x] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher.
   - [x] [worker] Follow early and normal closing through the last payment.
-  - [ ] [hard] Make the long-run players use the real chains with human delays. Files: tests/unit/simulation.ts, waiting.ts, simulation*.test.ts and the day players. Measure commands per minute, waits, departures by cause and cash for solo and staffed shifts, alone and by hand. Done when: the long runs and a replayed seed finish without stranded work, with stock, ware and ledger reconciled. Record the baseline for §3 tuning.
+  - [x] [hard] Make the long-run players use the real chains with human delays.
   - [ ] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices. Files: src/content, src/core/shift.ts, tasks.ts and the day player tests. Compare five seeds per day, both speeds, with the same menu and stock before and after. Done when: day 1 still serves eight, later queues improve and the handoff gives served share, waits and money for both runs.
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
@@ -138,6 +138,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Closing discards pans, hands, pass and shelf food; dirty ware and dishwasher loads persist. Repeated phase entry is harmless.
-- T58 still needs long-run chain players and balance tuning; the last baseline is in the prior commit's handoff.
+- Every headless player taps through `tests/unit/player.ts` (2 s, alone or by hand); `QUICK` (0.5 s) stays for paybacks and ratios tuned at that pace. Each evening checks books, ware, an empty house and nobody holding a load over 60 s.
+- Baseline before tuning: GDD §15 «human pace». `later-day-player.test.ts` prints the day 1–7 table with `--silent=false`.
+- Served/lost, 2 s, alone then by hand: day 1 8/0; day 2 11.6/1.2, 12.2/0.6; day 3 12/1, 12.6/0.4; day 4 11.6/2.4, 12.6/1.4; day 5 11.6/3.4, 12.4/2.6; days 6–7 12/3.6, 12.8/2.8. The player now alternates heroes, so compare with these, not older handoffs.
+- The runs found three jams, fixed as hints: a full pass nobody waits for, a burnt pan on the only free burner, spent Lev holding dirty ware.
+- `test:sim` (about 25 min) fails on balance only; at 26fd9dc 12 of its checks failed. Now: Lev cooks 31–32% beside the team (35% wanted), team to family 2.53 on seed 19 (2.5), J04 116% on seed 19 (115%), Sofiia without Olia loses money (6 checks). These are for the late-days balance slice of Playtest2 §7, which is not sliced yet.
 - T59 and T60 review notes are in Playtest2 §7. Phone checks pending, renderer provisional.

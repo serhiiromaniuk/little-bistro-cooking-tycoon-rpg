@@ -1139,7 +1139,7 @@ it('counts six plates and two cups at every tick, after every command and after 
             const hint = hintOf({ ...state, story: { ...state.story, learned: [], hints: true } });
             const { characterId, targetId, operationId, lessonId } = hint ?? {};
             if (lessonId === 'open') send({ type: 'OPEN_BISTRO' });
-            else if (lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId: characterId! });
+            else if (lessonId === 'discard' && !targetId) send({ type: 'DISCARD_FOOD', characterId: characterId! });
             else if (characterId && targetId) send(operationId ? { type: 'ASSIGN_TASK', characterId, operationId, targetId } : { type: 'WALK', characterId, targetId });
           }
         }

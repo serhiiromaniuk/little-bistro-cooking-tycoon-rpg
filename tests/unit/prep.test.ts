@@ -509,13 +509,36 @@ describe('the hint for a full pass', () => {
     }
   });
 
-  it('waits while there is room, somebody wants the food, or Mira can still clear the pass', () => {
+  it('has Mira make room for a dish somebody waits for, which then goes on the pass', () => {
+    const state = jammed('hero-1');
+    ordered(state, 'toast');
+    const all = () => hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
+    const until = (done: () => boolean) => { for (let tick = 0; !done(); tick++) { expect(tick).toBeLessThan(200); step(state, pause); } };
+    expect(hintFor(state)).toEqual({ lessonId: 'discard', characterId: 'hero-2', targetId: 'pass', operationId: null });
+    expect(send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'pass' }).accepted).toBe(true);
+    until(() => !!hero(state, 'hero-2').carrying && !hero(state, 'hero-2').walk);
+    // The free place is Lev's: she is not sent back to it with what she took.
+    expect(all()).toMatchObject({ lessonId: 'pass', characterId: 'hero-1' });
+    expect(hintOf({ ...state, story: { learned: lessons.map(({ id }) => id).filter(id => id !== 'return'), opened: [], hints: true } })).toBeNull();
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'pass' }).accepted).toBe(true);
+    until(() => !hero(state, 'hero-1').carrying);
+    expect(state.pass.map(({ dishId }) => dishId)).toEqual(['tea', 'tea', 'toast']);
+    // With a wanted dish on the pass her own hands are what is in the way.
+    expect(hintFor(state)).toEqual({ lessonId: 'discard', characterId: 'hero-2', targetId: null, operationId: null });
+  });
+
+  it('has Mira make room for the cook, who throws nothing away', () => {
+    const state = jammed('hero-1');
+    state.staff.push({ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook'], cell: { x: 3, y: 4 }, walk: null, task: null,
+      carrying: { ...hero(state, 'hero-1').carrying!, byStaff: true } });
+    hero(state, 'hero-1').carrying = null;
+    expect(hintFor(state)).toEqual({ lessonId: 'discard', characterId: 'hero-2', targetId: 'pass', operationId: null });
+  });
+
+  it('waits while there is room or Mira can still clear the pass', () => {
     const room = jammed('hero-1');
     room.pass.pop();
     expect(hintFor(room)).toBeNull();
-    const wanted = jammed('hero-1');
-    ordered(wanted, 'toast');
-    expect(hintFor(wanted)).toBeNull();
     const served = jammed('hero-1');
     ordered(served, 'tea');
     expect(hintFor(served)).toBeNull();

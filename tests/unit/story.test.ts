@@ -15,6 +15,7 @@ import { countEvents, emptyTally } from '../../src/core/day';
 import { pan, raw } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { expiryOf } from '../../src/core/stock';
+import { budgetTicks, isSpent } from '../../src/core/shift';
 
 const pause = createPauseController();
 
@@ -33,7 +34,7 @@ function send(state: GameState, command: Command): DomainEvent[] {
 /** The move a hint asks for. */
 function moveOf({ lessonId, characterId, targetId, operationId }: Hint): Command {
   if (lessonId === 'open') return { type: 'OPEN_BISTRO' };
-  if (lessonId === 'discard') return { type: 'DISCARD_FOOD', characterId: characterId! };
+  if (lessonId === 'discard' && !targetId) return { type: 'DISCARD_FOOD', characterId: characterId! };
   return operationId ? { type: 'ASSIGN_TASK', characterId: characterId!, operationId, targetId: targetId! }
     : { type: 'WALK', characterId: characterId!, targetId: targetId! };
 }
@@ -201,6 +202,35 @@ describe('the first order', () => {
     expect(explanationOf(state)).toBe('stacking');
     send(state, { type: 'SKIP_HINT', lessonId: 'stacking' });
     expect(explanationOf(state)).toBeNull();
+  });
+
+  it('has Lev put dirty ware back when his time ran out on the way to the sink', () => {
+    const state = createGameState(1);
+    Object.assign(state, { day: 2, phase: 'service', tick: budgetTicks(state) + 1, phaseStartTick: 0 });
+    state.shiftHours = 15;
+    state.staff = [{ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook'], cell: { x: 3, y: 4 }, walk: null, task: null, carrying: null }];
+    state.wares.plate.clean -= 2;
+    state.characters[0]!.load = ['plate', 'plate'];
+    expect(isSpent(state)).toBe(true);
+    expect(hintOf(state)).toEqual({ lessonId: 'wash', characterId: 'hero-1', targetId: 'rack', operationId: null });
+    walk(state, 'hero-1', 'rack');
+    expect([state.characters[0]!.load, state.rack.plate]).toEqual([undefined, 2]);
+  });
+
+  it('has a burnt pan emptied once it holds the only burner', () => {
+    const state = seated();
+    state.story.learned = lessons.map(({ id }) => id).filter(id => id !== 'load');
+    state.stations.stove = pan(state.tick);
+    expect(hintOf(state)).toBeNull();
+    until(state, () => heatOf(state.stations.stove!, state.tick).stage === 'burnt');
+    expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'stove', operationId: null });
+    walk(state, 'hero-1', 'stove');
+    expect(state.stations.stove).toBeNull();
+    // With a second burner free there is no hurry.
+    state.stations.stove = pan(state.tick - 1000);
+    state.items.push('second-burner');
+    state.stations.stove2 = null;
+    expect(hintOf(state)).toBeNull();
   });
 
   it('keeps quiet about a station somebody is already seeing to', () => {
@@ -561,14 +591,15 @@ function expected({ lessonId, targetId }: Hint): string[] {
   switch (lessonId) {
     case 'open': return ['BISTRO_OPENED'];
     case 'order': return ['ORDER_TAKEN', 'GUEST_LEFT'];
-    case 'load': return targetId === 'stove' ? ['DISH_LOADED'] : targetId === 'shelf' ? ['FOOD_TAKEN_BACK'] : ['TASK_ASSIGNED'];
+    case 'load': return targetId === 'stove' ? ['DISH_LOADED', 'DISH_DISCARDED'] : targetId === 'shelf' ? ['FOOD_TAKEN_BACK'] : ['TASK_ASSIGNED'];
     case 'take': return ['DISH_TAKEN'];
     case 'pass': return ['FOOD_PASSED'];
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
     case 'return': return ['FOOD_PASSED'];
-    case 'discard': return ['FOOD_DISCARDED'];
-    case 'tea': case 'products': case 'assemble': case 'plate': case 'chop': case 'clear': case 'rack': case 'wash': return ['TASK_ASSIGNED'];
+    case 'discard': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_DISCARDED'];
+    case 'tea': case 'products': case 'assemble': case 'plate': case 'chop': case 'clear': case 'rack': return ['TASK_ASSIGNED'];
+    case 'wash': return targetId === 'rack' ? ['WARE_PUT'] : ['TASK_ASSIGNED'];
     // Night hints are bought, not walked to; they have their own tests above.
     case 'stock': return ['STOCK_BOUGHT'];
     case 'shop': return ['ITEM_BOUGHT'];

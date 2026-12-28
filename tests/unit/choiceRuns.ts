@@ -3,6 +3,7 @@
 // Minutes long, so it runs only by `npm run test:sim`, a file for each choice to share the cores.
 import { describe, expect, it } from 'vitest';
 import { findSkill } from '../../src/content/skills';
+import { QUICK } from './player';
 import { authorRun, familyRun, simulate, staffedRun } from './simulation';
 
 const DAYS = 45;
@@ -17,8 +18,8 @@ export function describeChoice(choice: 'J03' | 'J04' | 'J05', own: typeof builds
       // The same path and order either way; the choice is the last thing learned.
       const before = prerequisitesOf(choice);
       const skills = [...before, ...build.skills.filter(id => !before.includes(id))];
-      const without = simulate(seed, DAYS, { ...build, skills });
-      const chosen = simulate(seed, DAYS, { ...build, skills: [...skills, choice] });
+      const without = simulate(seed, DAYS, { ...build, skills }, { habits: QUICK });
+      const chosen = simulate(seed, DAYS, { ...build, skills: [...skills, choice] }, { habits: QUICK });
       expect(chosen.skillDays[choice]).toBeGreaterThan(0);
       const ratio = chosen.row.result / without.row.result;
       console.log(JSON.stringify({ choice, build: build.name, seed, learned: chosen.skillDays[choice], without: without.row.result, with: chosen.row.result, percent: +(ratio * 100).toFixed(1) }));

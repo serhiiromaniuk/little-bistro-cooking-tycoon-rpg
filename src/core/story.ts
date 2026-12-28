@@ -24,6 +24,7 @@ import { fullPatience } from './guests.ts';
 import { workingStoves } from './breakdowns.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { ownerOf } from './movement.ts';
+import { cookWaits } from './staff.ts';
 import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, tablesFor, useRejection, openOrders } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep, wareSpare } from './recipes.ts';
 import { dirtyAt, sinkJob, takesFromRack, toWash, wareOf, WARE_KINDS, handsHoldWare } from './wares.ts';
@@ -96,6 +97,13 @@ function fetchFrom(state: GameState, source: 'tea-corner' | 'fridge'): Move | nu
   return blocked ? null : work(cook, pickup.stops[0]!, 'take');
 }
 
+/** Whether the kitchen stands with a finished dish for the pass: Lev with one somebody waits for, or the cook, who throws nothing away. */
+function kitchenBrings(state: GameState): boolean {
+  const cook = cookOf(state);
+  return (!!cook && idle(cook) && !!cook.carrying && isPlated(cook.carrying) && tablesFor(state, cook.carrying.dishId).length > 0)
+    || cookWaits(state)?.for === 'pass';
+}
+
 const moves: Record<LessonId, (state: GameState) => Move | null> = {
   open: state => state.phase === 'morning' ? { characterId: null, targetId: null, operationId: null } : null,
 
@@ -129,11 +137,15 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   load: state => {
     const cook = cookOf(state);
     if (!cook || !idle(cook)) return null;
-    if (!cook.carrying) return kitchenMove(state, ASIDE_ID) ? walk(cook, ASIDE_ID) : null;
     const slots = workingStoves(state).filter(slot => free(state, slot));
+    const burnt = slots.find(slot => state.stations[slot] && heatOf(state.stations[slot], state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
+    if (!cook.carrying) {
+      if (kitchenMove(state, ASIDE_ID)) return walk(cook, ASIDE_ID);
+      // Nothing hot can be begun, by him or by the cook, until a burnt pan is emptied.
+      return burnt && !cook.load && workingStoves(state).every(slot => state.stations[slot]) ? walk(cook, burnt) : null;
+    }
     // A burnt pan is emptied first.
-    const slot = slots.find(slot => !state.stations[slot])
-      ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
+    const slot = slots.find(slot => !state.stations[slot]) ?? burnt;
     return nextStep(cook.carrying) === 'heat' && slot ? walk(cook, slot) : null;
   },
 
@@ -198,19 +210,23 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   return: state => {
     const daughter = heroOf(state, 'hero-2');
     const held = idle(daughter) && daughter.carrying && isPlated(daughter.carrying) ? daughter.carrying.dishId : null;
+    // The last place is for what the kitchen brings.
+    if (kitchenBrings(state) && state.pass.length === PASS_PLACES - 1) return null;
     return held && !tablesFor(state, held).length && free(state, PASS_ID) && !useRejection(state, daughter, PASS_ID) ? walk(daughter, PASS_ID) : null;
   },
 
   // A full pass and food nobody waits for: only «Викинути» frees those hands.
   discard: state => {
     if (state.pass.length < PASS_PLACES) return null;
-    const waited = (dishId: string) => state.orders.some(order => order.dishId === dishId
-      && state.guests.some(guest => guest.id === order.guestId && guest.phase === 'waiting-food'));
+    const waited = (dishId: string) => tablesFor(state, dishId).length > 0;
     // What the hall can still serve off the pass makes room, unless the stuck one is who serves.
     const clears = state.pass.some(food => waited(food.dishId));
     const hero = state.characters.find(hero => (hero.id !== 'hero-1' || cookOf(state)) && idle(hero) && hero.carrying && isPlated(hero.carrying) && !waited(hero.carrying.dishId)
       && (heroRoles[hero.id].zone === 'dining' || !clears));
-    return hero ? { characterId: hero.id, targetId: null, operationId: null } : null;
+    if (hero) return { characterId: hero.id, targetId: null, operationId: null };
+    // The kitchen has a dish to bring and nobody waits for any on the pass: Mira takes one from there to throw away.
+    const daughter = heroOf(state, 'hero-2');
+    return !clears && kitchenBrings(state) && idle(daughter) && !daughter.carrying && free(state, PASS_ID) ? walk(daughter, PASS_ID) : null;
   },
 
   pay: state => {
@@ -237,6 +253,8 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     if (!cook) return null;
     if (cook.task?.operationId === 'wash') return { characterId: null, targetId: null, operationId: null };
     if (!idle(cook)) return null;
+    // Spent on the way to the sink, he can only give the ware back, for the help to wash.
+    if (cook.load && isSpent(state)) return free(state, RACK_ENTRY_ID) && !useRejection(state, cook, RACK_ENTRY_ID) ? walk(cook, RACK_ENTRY_ID) : null;
     const job = sinkJob(state, cook);
     if (isSpent(state) && job !== 'stack') return null;
     // A tap on the sink also starts stacking, which is done at the drainer.

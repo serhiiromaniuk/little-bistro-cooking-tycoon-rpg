@@ -88,7 +88,7 @@ Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. W
 - **Lab dishes** use the chain of their base recipe.
 - **Staff** follow the same steps, sources and hands. No worker has an invisible supply.
 
-Is it too much tapping? Today's egg order costs 4 kitchen taps, the new one 5. The paper run below counts 9 commands a minute for both heroes at 8 guests, 10–11 at 12 and 15–17 at 20, with 13, 20 and up to 28 in the busiest minute. T58 measures it with bots and T62 by play; the first thing to loosen is hand work, not the chain.
+Is it too much tapping? Today's egg order costs 4 kitchen taps, the new one 5. The paper run below counts 9 commands a minute for both heroes at 8 guests, 10–11 at 12 and 15–17 at 20, with 13, 20 and up to 28 in the busiest minute. T58 measured 8.5 at 8 guests and 10–11 at 12–16 with bots (GDD §15 «human pace»), T62 checks it by play; the first thing to loosen is hand work, not the chain.
 
 ### Starting numbers and the paper run
 

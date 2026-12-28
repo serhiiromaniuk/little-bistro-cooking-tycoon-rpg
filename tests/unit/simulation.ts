@@ -24,10 +24,10 @@ import { createGameState, type GameState, type HeroId } from '../../src/core/sta
 import { waresWhole } from '../../src/core/wares';
 import { finishedProjects } from '../../src/core/works';
 import { EMERGENCY_PORTIONS, PREP_PLACES, preparedPortions, unitPrice, type Batch } from '../../src/core/stock';
-import { hintOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
+import { ALONE, createMeter, createPlayer, nextMove, stranded, type Habits } from './player';
 
-/** Both players decide once per interval and leave all work passive. They differ in what they buy. */
+/** What the player buys, learns and whom they hire. How they play a shift is theirs in every build: `player.ts`. */
 export interface Strategy {
   name: 'family' | 'hiring' | 'prep' | 'italian' | 'all-staff' | 'hall' | 'terrace' | 'staffed' | 'author';
   /** Learned in this order, each as soon as its owner has the SP. */
@@ -36,7 +36,7 @@ export interface Strategy {
   items: readonly string[];
   /** Percent of the recommended price. */
   pricePercent: number;
-  /** Hired as soon as their skill allows; the tables are then left to Taras. */
+  /** Hired as soon as their skill allows, all but the first only once the project is finished; the tables are then left to Taras. */
   crew?: readonly string[];
   /** Hired once the project is finished, when there is work for one more. */
   later?: readonly string[];
@@ -136,7 +136,8 @@ interface Expected { earned: number; spent: number; gifts: number }
  * as after a reload.
  */
 export function simulate(seed: number, days: number, strategy: Strategy, options: {
-  interval?: number;
+  /** Two seconds from seeing a move to tapping it, and all work alone, unless told otherwise. */
+  habits?: Habits;
   splurgeNights?: readonly number[];
   restoreDay?: number;
   /** Reload immediately after this skill is learned at night. */
@@ -144,9 +145,11 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   /** Called after every tick and command, where the game may be killed: a returned state goes on in its stead. */
   at?: (state: GameState) => GameState | void;
 } = {}) {
-  const { interval = 5, splurgeNights = [], restoreDay, restoreSkill, at } = options;
+  const { habits = ALONE, splurgeNights = [], restoreDay, restoreSkill, at } = options;
   let state = createGameState(seed);
   const pause = createPauseController();
+  const player = createPlayer(habits);
+  const meter = createMeter();
   const log: DomainEvent[] = [];
   const paidOrders = new Set<string>();
   /** Lev's own servings of each dish, which is what mastery counts. */
@@ -314,8 +317,16 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   };
 
   const send = (command: Command) => {
+    meter.command(state, command);
     const outcome = dispatch(state, pause, command);
+    // A stroke changes nothing but the pace, and there are thousands.
+    if (command.type === 'GESTURE_PROGRESS' && outcome.accepted) return;
+    meter.events(state, outcome.events);
     record(outcome.events);
+    if (command.type === 'PREP') {
+      if (countedOn !== state.day) totals.prepDays += 1;
+      countedOn = state.day;
+    }
     if (!outcome.accepted) fail(`${command.type} rejected (${outcome.reason})`);
     countWare();
     state = at?.(state) ?? state;
@@ -351,59 +362,33 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     for (const batch of state.batches.slice(before)) boughtOn.set(batch.id, state.day);
   };
 
-  /** Asks for the day's preps, one dish at a time, before anything else; false when there is none left to make. */
-  const prep = () => {
-    if (!strategy.preps || preppedOn === state.day || state.phase !== 'morning') return false;
+  /** The next of the day's preps, one dish at a time, before anything else; null when there is none left to make. */
+  const prep = (): Command | null => {
+    if (!strategy.preps || preppedOn === state.day || state.phase !== 'morning') return null;
     const cook = state.characters[0]!;
-    if (cook.task || cook.walk || cook.carrying) return false;
+    if (cook.task || cook.walk || cook.carrying) return null;
     const chops = prepDishes(state).map(id => findDish(id)!);
     const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
     // Round expected demand up: a fraction of an order still needs a whole portion, the most wanted first.
     for (const dish of [...chops].sort((a, b) => usual(b.id) - usual(a.id))) {
       const kept = state.preps.reduce((sum, prep) => prep.dishId === dish.id ? sum + prep.costsMinor.length : sum, 0);
       for (let portions = Math.min(room, Math.ceil(usual(dish.id)) - kept); portions > 0; portions--) {
-        if (prepRejection(state, cook, dish.id, portions)) continue;
-        send({ type: 'PREP', characterId: cook.id, dishId: dish.id, portions });
-        if (countedOn !== state.day) totals.prepDays += 1;
-        countedOn = state.day;
-        return true;
+        if (!prepRejection(state, cook, dish.id, portions)) return { type: 'PREP', characterId: cook.id, dishId: dish.id, portions };
       }
     }
     preppedOn = state.day;
-    return false;
+    return null;
   };
 
-  /** One decision: the prep, or else the most urgent move the hints know of. */
-  const decide = () => {
-    if (prep()) return;
+  /** What the player means to do next: the prep, the break, or else the most urgent move the hints know of. */
+  const wanted = (): Command | null => {
+    const cutting = prep();
+    if (cutting) return cutting;
     const lev = state.characters[0]!;
     if (strategy.breaks && state.phase === 'service' && state.skills.includes(BREAK_ID) && state.breakTick === null
-      && budgetLeftTicks(state) < TICKS_PER_GAME_HOUR && !lev.task && !lev.walk?.targetId) {
-      send({ type: 'TAKE_BREAK' });
-      return;
-    }
-    // «Відкрити» would not wait for a prep on the board.
-    if (state.phase === 'morning' && lev.task?.portions) return;
-    // Forget the lessons in a read-only view, so the story stays as the game left it.
-    const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
-    let hint = hintOf(view);
-    // Whoever on the shift clears or washes is left to it.
-    if (state.staff.some(worker => worker.works)) {
-      for (const lessonId of ['clear', 'wash'] as const) {
-        if (hint?.lessonId !== lessonId || !state.staff.some(worker => worker.works && worker.jobs.includes(lessonId))) continue;
-        view.story.learned.push(lessonId);
-        hint = hintOf(view);
-      }
-    }
-    if (!hint) return;
-    if (hint.lessonId === 'open') send({ type: 'OPEN_BISTRO' });
-    else if (hint.lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId: hint.characterId! });
-    else if (hint.characterId && hint.targetId) {
-      // A hint only names moves the core takes.
-      send(hint.operationId
-        ? { type: 'ASSIGN_TASK', characterId: hint.characterId, targetId: hint.targetId, operationId: hint.operationId }
-        : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId });
-    }
+      && budgetLeftTicks(state) < TICKS_PER_GAME_HOUR && !lev.task && !lev.walk?.targetId) return { type: 'TAKE_BREAK' };
+    // «Відкрити» would not wait for a prep on the board, nor for its products on the way there.
+    return state.phase === 'morning' && (lev.task?.portions || lev.carrying) ? null : nextMove(state, player.last());
   };
 
   /**
@@ -461,7 +446,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     }
     if (strategy.crew && (!strategy.allStaff || state.items.includes('containers'))) {
       const grown = !!strategy.project && finishedProjects(state).includes(strategy.project);
-      for (const id of [...strategy.crew, ...(grown ? strategy.later ?? [] : [])]) {
+      // Two tables pay one wage at a human pace, not three: the kitchen is hired for the new rooms.
+      for (const id of strategy.project && !grown ? strategy.crew.slice(0, 1) : [...strategy.crew, ...strategy.later ?? []]) {
         if (!state.skills.includes(findWorker(id)!.requires)) continue;
         const worker = state.staff.find(worker => worker.id === id);
         if (!worker) send({ type: 'HIRE_WORKER', workerId: id });
@@ -536,7 +522,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     hours.push(serviceTicks(state) / TICKS_PER_GAME_HOUR);
     for (let ticks = 0; state.phase !== 'evening'; ticks++) {
       check(ticks <= longest, 'Deadlock');
-      if (ticks % interval === 0) decide();
+      player.act(state, wanted(), send);
       const assistantCutting = state.staff.some(worker => worker.id === 'assistant-1' && worker.task?.operationId === 'chop' && worker.task.stage === 'working');
       const prepIds = assistantCutting ? new Set(state.preps.map(prep => prep.id)) : null;
       const events: StepEvent[] = [];
@@ -544,6 +530,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       if (prepIds) totals.assistantPrepped += state.preps.filter(prep => !prepIds.has(prep.id)).length;
       // The evening's own entries are reckoned below, after what was paid on its last tick.
       record(events);
+      meter.events(state, events);
+      meter.tick(state);
       countWare();
       state = at?.(state) ?? state;
       countWare();
@@ -556,7 +544,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       }
       if ((state.phase as GameState['phase']) !== 'evening' && state.tick % 100 === 0) audit();
     }
-    check(!state.guests.length && !state.orders.length && !state.pass.length, 'The house is not empty');
+    check(!meter.stuck(), `${meter.stuck()}`);
+    const left = stranded(state);
+    check(!left.length, `Left behind: ${left.join(', ')}`);
 
     // The close of the day by the rules: upkeep, then the wage, then the loan.
     const paidToday = paidOrders.size - paidBefore;
@@ -644,7 +634,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   if (days <= HISTORY_DAYS) check(state.history.reduce((sum, day) => sum + dayReport(day).resultMinor, 0) === totals.resultMinor, 'The kept days give another result');
 
   return {
-    state, log, daily, longDays, menus, purchaseDays, skillDays, restoredAt,
+    state, log, daily, longDays, menus, purchaseDays, skillDays, restoredAt, shifts: meter.result(),
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
       revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, upkeep: totals.upkeepMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,

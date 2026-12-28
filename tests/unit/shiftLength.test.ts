@@ -74,7 +74,7 @@ function play(state: GameState, until: (state: GameState, events: Played[]) => b
     const hint = i % 5 ? null : hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
     if (hint?.characterId) {
       const { characterId, targetId, operationId, lessonId } = hint;
-      if (lessonId === 'discard') send({ type: 'DISCARD_FOOD', characterId });
+      if (lessonId === 'discard' && !targetId) send({ type: 'DISCARD_FOOD', characterId });
       else send(operationId ? { type: 'ASSIGN_TASK', characterId, targetId: targetId!, operationId } : { type: 'WALK', characterId, targetId: targetId! });
     }
     expect(step(state, pause, events as StepEvent[])).toBe(true);

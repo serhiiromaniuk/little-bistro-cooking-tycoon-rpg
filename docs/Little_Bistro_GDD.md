@@ -660,6 +660,31 @@ Approved: isometry, switching, the division of labor between Lev (kitchen) and M
 
 "Served" and "lost" do not always add up to the total: the remaining guests are still inside at the end of closing.
 
+**Baseline at a human pace, 28.12.2026** (T58, before tuning; bots of `tests/unit/player.ts` on the real chains, not a playtest). One person gives one order at a time, 2 s after seeing the move, changes portraits, and leaves the work alone or strokes the hero in front.
+
+Days 1–7, two tables, one burner, full stock, five seeds, alone / by hand. Days 6 and 7 are the same run.
+
+| Day | Paid | Lost | Result ₴ | Orders a minute | Order to plate, median and slowest tenth, s | Slowest tenth at the door, s |
+|---|---:|---:|---:|---:|---|---:|
+| 1 | 8 / 8 | 0 / 0 | 143 / 143 | 8.5 / 8.5 | 39, 52 / 35, 44 | 1 / 1 |
+| 2 | 11.6 / 12.2 | 1.2 / 0.6 | 278 / 311 | 9.8 / 10.3 | 44, 56 / 36, 48 | 42 / 22 |
+| 3 | 12.0 / 12.6 | 1.0 / 0.4 | 292 / 315 | 10.2 / 10.6 | 43, 58 / 38, 47 | 47 / 34 |
+| 4 | 11.6 / 12.6 | 2.4 / 1.4 | 288 / 332 | 9.8 / 10.7 | 41, 68 / 38, 53 | 82 / 66 |
+| 5 | 11.6 / 12.4 | 3.4 / 2.6 | 263 / 299 | 10.5 / 11.0 | 44, 65 / 40, 56 | 71 / 70 |
+| 6–7 | 12.0 / 12.8 | 3.6 / 2.8 | 286 / 310 | 10.9 / 11.4 | 41, 63 / 40, 52 | 94 / 76 |
+
+A hundred days, average of seeds 7, 19 and 31. The team is Taras, Ostap and Olia, the last two from the larger hall on.
+
+| Build | Paid / came | Lost a day: food late / unserved at closing / door full / left the line | Result ₴ | Orders a minute, busiest | Order to plate, s | Hall bought |
+|---|---:|---|---:|---:|---|---|
+| Family, alone | 1255 / 1818 | 2.1 / 2.5 / 0.7 / 0.3 | 37602 | 11.4, 21 | 47, 67 | – |
+| Family, by hand | 1407 / 1955 | 1.6 / 2.6 / 0.9 / 0.3 | 44080 | 12.5, 21 | 42, 58 | – |
+| Team, alone | 4416 / 4815 | 3.3 / 0.7 / 0 / 0 | 109134 | 9.7, 23 | 41, 81 | Days 18–22 |
+| Team, by hand | 4653 / 5077 | 3.5 / 0.7 / 0 / 0 | 116019 | 9.9, 24 | 40, 82 | Days 15–17 |
+
+- **Against the paper run.** Orders to the heroes match it (8.5 and 10–11 a minute at 8 and 12 guests), but an order takes about 10 s longer, and Days 2–7 lose guests where the paper lost none.
+- **Still out of balance.** Two tables cannot pay three wages at this pace. Lev cooks 28–29% beside the team (35% wanted, §2). The terrace pays back on Days 29–43 on four seeds of five and not by Day 45 on seed 31 (by Day 40 is wanted). Without Olia the long days earn 17–19 thousand ₴ in 45 days instead of 45–49 (0.5 s): nobody washes once Lev has stopped. Sofiia without Olia costs more than she brings.
+
 **Balance with the rating-driven demand, 27.12.2026** (T40; `npm run test:sim` and `tests/unit/simulation.ts`, bots and the real core on a computer; not a playtest or a phone measurement). It replaces the runs of 26–27.12.2026. The bots leave all work passive.
 
 **Family play, two tables, Days 4–30, seeds 7 / 19 / 31.** Waiting is the share of the shift with somebody in line while no table is free; idle is the share of the shift with no task and no walk.

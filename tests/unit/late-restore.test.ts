@@ -105,7 +105,7 @@ function killLate(seed: number, days: number, fromDay: number, strategy: Strateg
 
 describe('a late game killed at any moment', () => {
   it('keeps a staffed 15-hour day', () => {
-    const { first, hit } = killLate(7, 23, 20, { ...staffedRun, breaks: true, skills: [...staffedRun.skills, 'F11'] });
+    const { first, hit } = killLate(7, 33, 30, { ...staffedRun, breaks: true, skills: [...staffedRun.skills, 'F11'] });
     expect(first.state.shiftHours).toBe(15);
     for (const kind of ['walk', 'stove', 'payment', 'break', 'closing'] as const) expect(hit[kind], kind).toBeGreaterThanOrEqual(3);
   }, 60_000);

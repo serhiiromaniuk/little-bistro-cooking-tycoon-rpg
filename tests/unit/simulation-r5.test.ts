@@ -5,6 +5,7 @@ import type * as clock from '../../src/core/clock';
 import { guestTypes } from '../../src/content/guests';
 import { findSkill } from '../../src/content/skills';
 import { variants } from '../../src/content/variants';
+import { ALONE, BY_HAND, QUICK } from './player';
 import { authorRun, familyRun, simulate, staffedRun, type Strategy } from './simulation';
 
 /** The core step budget of TR §6.1, in ms. Here it is measured on a desktop, so it says nothing of a phone. */
@@ -43,7 +44,7 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
   it.each(builds)('$name, seed $seed', ({ strategy, seed }) => {
     stepMs.length = 0;
     const author = !!strategy.familyNames;
-    const { row, state, log, daily, longDays, restoredAt } = simulate(seed, 100, strategy, author ? { restoreDay: 80 } : {});
+    const { row, state, log, daily, longDays, restoredAt } = simulate(seed, 100, strategy, { habits: QUICK, ...author && { restoreDay: 80 } });
     stepMs.sort((a, b) => a - b);
     const at = (share: number) => +stepMs[Math.floor((stepMs.length - 1) * share)]!.toFixed(3);
     const late = daily.slice(LATE_FROM_DAY - 1);
@@ -95,6 +96,20 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
   });
 });
 
+// The baseline of GDD §15 «human pace»: the books, the ware and an empty house every evening are
+// checked inside `simulate`, so what is asserted here is only that both ways of playing live.
+describe.skipIf(!process.env.SIM_LONG)('a hundred days at a human pace', () => {
+  it.each([familyRun, staffedRun].flatMap(strategy => [ALONE, BY_HAND].flatMap(habits => SEEDS.map(seed => ({ name: strategy.name, strategy, habits, byHand: habits.byHand, seed })))))('$name, hand work $byHand, seed $seed', ({ strategy, habits, byHand, seed }) => {
+    const { row, state, daily, shifts, purchaseDays } = simulate(seed, 100, strategy, { habits });
+    console.log(JSON.stringify({ pace: 'human', strategy: row.strategy, byHand, seed, guests: row.guests, paid: row.paid, result: row.result, till: row.till, lossDays: daily.filter(day => day.resultMinor < 0).length,
+      hall: purchaseDays['larger-hall'], longDays: row.longDays, levShare: +(row.levServed / (row.levServed + row.cookServed)).toFixed(2), ...shifts }));
+    expect(row.result).toBeGreaterThan(0);
+    expect(row.till).toBeGreaterThan(0);
+    expect([row.loans, row.supplies]).toEqual([0, 0]);
+    if (strategy.shiftHours) expect(state.shiftHours).toBe(15);
+  }, 600_000);
+});
+
 // The same family earns the prerequisites in ordinary play, then chooses one specialization.
 describe.skipIf(!process.env.SIM_LONG)('R5 joint specializations over 30 days', () => {
   it('compares the three choices with the same seed and menu', () => {
@@ -102,7 +117,7 @@ describe.skipIf(!process.env.SIM_LONG)('R5 joint specializations over 30 days', 
     const common = ['D01', 'D02', 'D06', 'D08', 'D09', 'D10', 'F01', 'F03', 'F04', 'F05', 'F14', 'F07', 'F09', 'F10'];
     const runs = choices.map(choice => {
       const strategy: Strategy = { ...familyRun, skills: [...common, choice], items: ['comfy-chairs', 'chalkboard', 'second-burner'] };
-      const run = simulate(7, 30, strategy, { restoreSkill: choice });
+      const run = simulate(7, 30, strategy, { restoreSkill: choice, habits: QUICK });
       const learned = run.skillDays[choice];
       expect(learned).toBeGreaterThan(0);
       expect(learned).toBeLessThan(30);
