@@ -9,6 +9,16 @@ import { awaitEggs } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 describe('kitchen assistant', () => {
+  it('leaves rack ware until somebody brings it to the sink', () => {
+    const state = createGameState(1), pause = createPauseController();
+    state.phase = 'night'; state.skills = ['F01', 'F07', 'F09', 'F10'];
+    dispatch(state, pause, { type: 'HIRE_WORKER', workerId: 'assistant-1' });
+    state.phase = 'service'; state.wares.plate.clean--; state.rack.plate++;
+    for (let i = 0; i < 300; i++) step(state, pause);
+    expect(state.rack.plate).toBe(1);
+    expect(state.wares.plate.clean).toBe(5);
+    expect(state.drainer.plate).toBe(0);
+  });
   it('requires F10, washes on her shift after reload, and earns her wage once', () => {
     let state = createGameState(1);
     const pause = createPauseController();
@@ -28,6 +38,16 @@ describe('kitchen assistant', () => {
     state = loaded.snapshot.state;
     for (let i = 0; i < 500 && state.wares.plate.dirty; i++) step(state, pause);
     expect(state.wares.plate.dirty).toBe(0);
+    expect(state.wares.plate.clean).toBe(5);
+    expect(state.drainer.plate).toBe(1);
+    for (let i = 0; i < 500 && state.staff[0]!.task?.operationId !== 'stack'; i++) step(state, pause);
+    expect(state.staff[0]!.task).toMatchObject({ operationId: 'stack', targetId: 'drainer' });
+    const stacking = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
+    expect(stacking.ok).toBe(true);
+    if (!stacking.ok) throw Error(stacking.reason);
+    state = stacking.snapshot.state;
+    for (let i = 0; i < 500 && state.drainer.plate; i++) step(state, pause);
+    expect(state.drainer.plate).toBe(0);
     expect(state.wares.plate.clean).toBe(6);
     closeBooks(state);
     closeBooks(state);

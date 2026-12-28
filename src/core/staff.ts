@@ -16,7 +16,7 @@ import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, ne
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf, isSinkWork } from './tasks.ts';
-import { clearTable, hasDirtyWare, hasWashedWare, loadDishwasher, stackWare, unloadDishwasher, wareOf, washWare } from './wares.ts';
+import { clearTable, hasDirtyWare, hasWashedWare, loadDishwasher, stackWare, unloadDishwasher, wareOf, washWare, nextAtSink, washAtSink } from './wares.ts';
 import { inZone, PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
@@ -275,6 +275,11 @@ function cook(state: GameState, worker: WorkerState): StaffEvent[] {
 }
 
 function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
+  // Finish washing before starting another job.
+  if (worker.id === 'assistant-1' && !nextAtSink(state) && (hasWashedWare(state) || state.dishwasher?.remaining === 0)) {
+    if (!ownerOf(state, 'drainer')) setOff(state, worker, { operationId: 'stack', targetId: 'drainer' });
+    return [];
+  }
   // A carried dish must reach its destination before any new job can begin.
   const jobs = worker.carrying && worker.jobs.includes('deliver') ? ['deliver' as const] : worker.jobs;
   for (const job of jobs) {
@@ -301,8 +306,11 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
       const prep = state.assistantPrep;
       if (prep && !ownerOf(state, 'cutting-board') && assistantPrepCount(state, prep.dishId, prep.count) > 0 && setOff(state, worker, { operationId: CHOP_ID, targetId: 'cutting-board', dishId: prep.dishId })) return [];
     } else {
-      const targetId = openJob[job](state);
-      if (targetId && setOff(state, worker, { operationId: job, targetId })) return [];
+      const targetId = job === 'wash' && worker.id === 'assistant-1'
+        ? (nextAtSink(state) && !ownerOf(state, 'sink') ? 'sink' : (hasWashedWare(state) || state.dishwasher?.remaining === 0) && !ownerOf(state, 'drainer') ? 'drainer' : undefined)
+        : openJob[job](state);
+      const operationId = job === 'wash' && targetId === 'drainer' ? 'stack' : job;
+      if (targetId && setOff(state, worker, { operationId, targetId })) return [];
     }
   }
   return [];
@@ -354,6 +362,15 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     if (!worker.walk) task.stage = 'working';
     return [];
   }
+  if (task.operationId === 'stack') {
+    const total = workOf('stack', state.items);
+    task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation('stack')!.passiveRate));
+    if (task.progress < total) return [];
+    worker.task = null;
+    unloadDishwasher(state);
+    stackWare(state);
+    return [];
+  }
   const job = task.operationId as 'clear' | 'wash';
   const done = (count: number): StaffEvent => ({ type: 'WORKER_DONE', workerId: worker.id, operationId: job, count });
   if (job === 'wash' && loadDishwasher(state)) {
@@ -369,6 +386,11 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
   // The other hero may have done it first: a lined up job or the dishwasher takes no notice of him.
   if (job === 'wash') {
     if (unloading) { unloadDishwasher(state); return [done(1)]; }
+    if (worker.id === 'assistant-1') {
+      const washed = !!nextAtSink(state);
+      if (washed) washAtSink(state);
+      return washed ? [done(1)] : [];
+    }
     const washed = washWare(state);
     if (!ownerOf(state, 'drainer')) stackWare(state);
     return washed ? [done(1)] : [];

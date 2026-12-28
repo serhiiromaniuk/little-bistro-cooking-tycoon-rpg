@@ -48,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 90;
+export const SCHEMA_VERSION = 91;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -377,8 +377,8 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   }
   if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
   const { targetId, stage, progress } = value.task;
-  const operationId = value.task.operationId as WorkerJob & ('clear' | 'wash');
-  if (!worker.jobs.includes(operationId) || typeof targetId !== 'string' || !findOperation(operationId)!.stationIds.includes(targetId)
+  const operationId = value.task.operationId as 'clear' | 'wash' | 'stack';
+  if (!((operationId === 'stack' && worker.id === 'assistant-1') || (operationId !== 'stack' && worker.jobs.includes(operationId))) || typeof targetId !== 'string' || !findOperation(operationId)!.stationIds.includes(targetId)
     || !isInteger(progress, 0, workOf(operationId, owned) - 1)) return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || progress > 0) return null;
