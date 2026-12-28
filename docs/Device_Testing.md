@@ -216,7 +216,7 @@ On each phone start a new game, play Day 1 and tap «До ночі» (on iPhone 
 On each phone start «Нова гра» and do only what the hint card says; time from «Відкрити» to the first guest's payment (target: under 90 seconds).
 
 1. **Morning.** Read through the comic. Is it clear who does what and what the 900 ₴ will be used for? After the last panel, check whether «Відкрити» is visible.
-2. **First guest.** The card guides you through heroes and stations to payment; the outlined station is easy to find. At the counter and sink try both tapping the panel and «Хай робить сам». A second short conversation follows payment.
+2. **First guest.** The card guides you through heroes and stations to payment; the station under the arrow is easy to find. At the counter and sink try both tapping the panel and «Хай робить сам». A second short conversation follows payment.
 3. **Evening and night.** Wait for the day to end: skip the evening comic and reread it on pause. Tap «До ночі»: the card leads to «Магазин», outlining the tab and then the purchase button. Buy the suggested item.
 4. **Reload.** Reload after payment, in the report and at night: no comic or conversation already seen repeats. There is a new short conversation the next morning.
 

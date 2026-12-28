@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clearShift, frameSilhouettes, viewClear, type Box, type CameraTransform, type Framing } from '../../src/scene/camera';
+import { cameraTransition, clearShift, frameSilhouettes, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
@@ -108,5 +108,24 @@ describe('camera framing', () => {
     expect(motion.step(100)).toEqual({ x: 30, y: 15, zoom: 1.25 });
     motion.retarget({ x: 4, y: 3, zoom: 2 }, true);
     expect(motion.step(0)).toEqual({ x: 4, y: 3, zoom: 2 });
+  });
+});
+
+describe('a free place for a mark', () => {
+  const mark = { left: 0, top: 0, right: 20, bottom: 10 }, reach = { side: 40, up: 40, down: 10 };
+
+  it('goes up over what is in its way rather than as far to the side', () => {
+    expect(freeShift(mark, [{ left: 5, top: 4, right: 45, bottom: 14 }], reach)).toEqual({ dx: 0, dy: -6 });
+  });
+
+  it('stays inside `within`, and there is none beyond the reach', () => {
+    const wall = [{ left: -100, top: -100, right: 100, bottom: 5 }];
+    expect(freeShift(mark, wall, reach)).toEqual({ dx: 0, dy: 5 });
+    expect(freeShift(mark, wall, reach, { left: 0, top: 0, right: 20, bottom: 14 })).toBeNull();
+  });
+
+  it('keeps off a box whose edges are getters, as Phaser’s are', () => {
+    const rectangle = new class { get left() { return 5; } get right() { return 45; } get top() { return 4; } get bottom() { return 14; } }();
+    expect(freeShift(mark, [rectangle], reach)).toEqual({ dx: 0, dy: -6 });
   });
 });

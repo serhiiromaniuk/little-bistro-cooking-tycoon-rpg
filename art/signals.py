@@ -1,5 +1,5 @@
 """The signals sheet: what the room says over the furniture and the people. Bubbles, the heat of a pan, bars of
-patience and progress, the boxes of the tags, and the frames of a choice, a hint and work to do.
+patience and progress, the boxes of the tags, the frame of the next dish on the pass and the arrow of a hint.
 
 Everything is an enamel plate facing the camera, measured in px of the frame from its foot: x to the right and y up.
 Words, numbers and dishes are the game's. The state colours of docs/art/Style_Guide.md come out as
@@ -87,18 +87,6 @@ def rimmed(shape, size, corner, line, fill, rim):
     field = shape(width - 2 * line, height - 2 * line, max(0.3, corner - line))
     solid(shape(width - 0.6, height - 0.6, corner), 0, 1, fill, 0)
     solid(shape(width, height, corner), 0.5, 2.4, rim, 0.35, field)
-
-
-def frame(size, corner, line, color, back=1.0):
-    """An open frame with a dark edge on both sides, so it shows on the pale floor and on dark wood."""
-    def ring(inset, thick, low, high, shade):
-        outer = size - 2 * inset
-        solid(round_box(outer, outer, max(0.3, corner - inset)), low, high, shade, 0.3,
-              round_box(outer - 2 * thick, outer - 2 * thick, max(0.3, corner - inset - thick)))
-
-    ring(0, line + 2 * back, 0, 1, SLATE)
-    ring(back, line, 0.8, 2.4, color)
-    return ring
 
 
 # --- bubbles
@@ -192,21 +180,7 @@ def progress_track():
     rimmed(round_box, (56, 11.6), 5.6, 1.3, SLATE, CREAM)
 
 
-# --- frames
-
-def refused():
-    frame(44, 0.8, 3, CORAL)
-    # A cross in the corner, which the game does not stretch.
-    solid(circle(7.6, 14, 14), 2, 3.4, SLATE, 0.3)
-    for side in (-1, 1):
-        bar(14 - 3.8 * side, 10.2, 14 + 3.8 * side, 17.8, 2.8, 3.2, 4.6 + side * 0.05, CORAL)
-
-
-def hint():
-    ring = frame(46, 9, 2.4, CYAN)
-    ring(4, 3.4, 0, 1, SLATE)
-    ring(4.8, 1.6, 0.8, 2.2, CYAN)
-
+# --- marks of a dish and of a hint
 
 def hint_arrow():
     solid([(0, 0), (12.6, 17), (-12.6, 17)], 0, 1.4, SLATE, 0.3)
@@ -241,10 +215,6 @@ MODELS = {
     'tag-plain': (lambda: rimmed(round_box, (44, 20), 5, 1.3, SLATE, CREAM), *middle(48, 24)),
     'tag-paid': (lambda: rimmed(round_box, (44, 20), 9.9, 2, PINE, GREEN), *middle(48, 24)),
     'tag-lost': (lambda: rimmed(round_box, (44, 20), 0.6, 2, BRICK, CREAM), *middle(48, 24)),
-    'frame-select': (lambda: frame(44, 0.8, 3, GOLD), *middle(48, 48)),
-    'frame-refused': (refused, *middle(48, 48)),
-    'frame-work': (lambda: frame(46, 9, 2.6, GOLD, 0.8), *middle(50, 50)),
-    'frame-hint': (hint, *middle(50, 50)),
     'frame-pick': (pick, *middle(42, 34)),
     'hint-arrow': (hint_arrow, (30, 20), (15, 19)),
 }

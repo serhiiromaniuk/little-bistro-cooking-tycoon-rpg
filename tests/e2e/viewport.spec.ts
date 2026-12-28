@@ -110,6 +110,7 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   if (side === 'left') await page.screenshot({ path: test.info().outputPath('task-panel.png') });
 
   let strokes = 0;
+  await page.evaluate(() => { window.__bistro!.tapped = undefined; });
   await expect.poll(async () => {
     // The work also goes on by itself, so the pad may leave before a tap can land.
     if (await task()) await pad.tap({ timeout: 1000 }).then(() => { strokes += 1; }, async (error) => { if (await task()) throw error; });
@@ -122,8 +123,8 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   // and one may land just after it. Judged by the work and not by the clock, which runs on while a
   // busy machine is late with a tap.
   expect((await heroes(page))[0]!.carrying!.boosted).toBeGreaterThanOrEqual(Math.max(1, strokes - 2) * 6 * 6);
-  // None of the taps on the card reached the room: the counter's own frame went with the finished work.
-  expect(await page.evaluate(() => window.__bistro!.selected)).toBeNull();
+  // None of the taps on the card reached the room.
+  expect(await page.evaluate(() => window.__bistro!.tapped)).toBeUndefined();
   expect((await heroes(page))[0]!.walk).toBeNull();
 
   // The assembled toast needs the stove next; a new one needs another pickup.
@@ -253,7 +254,7 @@ for (const side of ['left', 'right'] as const) {
     await expectHudClear(page, side, 13);
     // With the dish plated a lesson is due, but one order, the story and the notice already fill the column.
     await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
-    await expect.poll(() => page.evaluate(() => window.__bistro!.roomSignals!().shown)).toContain('frame-hint');
+    await expect.poll(() => page.evaluate(() => window.__bistro!.roomSignals!().shown)).toContain('hint-arrow');
     await expect(page.locator('.compact-story')).toBeVisible();
     // The three of the task panel have gone, and the two of the lesson card wait.
     await expectHudClear(page, side, 10);

@@ -17,7 +17,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, levCall, miraCall, loadPlaces, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, waitingLine, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
+import { cookVerb, kitchenMove, levCall, miraCall, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, waitingLine, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -35,10 +35,10 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { dirtyWareCount, handsHoldWare, nextAtSink, roundSize, sinkJob, takesFromRack } from '../core/wares';
+import { dirtyWareCount, nextAtSink, takesFromRack } from '../core/wares';
 import { kettlesAtHome } from '../core/kettle';
 import type { WareKind } from '../content/dishes';
-import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
+import { createGameState, focusedZone, worksAt } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
 import type { SaveWriter } from '../platform/writer';
@@ -137,8 +137,6 @@ export interface Kitchen {
 export interface RoomMarks {
   /** What Lev would do at each kitchen station. */
   stations: (KitchenMove & { stationId: string })[];
-  /** Where what Lev holds can go. */
-  places: string[];
   /** The pans that are on, with the seconds until each is ready. */
   pans: { slot: StoveSlot; dishId: string; stepsDone: number; number: number | null; seconds: number }[];
   /** What Mira would take next from the pass; null while her hands are full. */
@@ -363,7 +361,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         const move = kitchenMove(state, stationId);
         return move ? [{ stationId, ...move }] : [];
       }),
-      places: loadPlaces(state),
       pans: STOVE_SLOTS.flatMap(slot => {
         const pan = state.stations[slot];
         return pan ? [{ slot, dishId: pan.food.dishId, stepsDone: pan.food.stepsDone, number: ticketFor(state, pan.food), seconds: Math.ceil(ticksToActiveMs(heatingLeftTicks(pan, state.tick, burnerOf(state, slot))) / 1000) }] : [];
@@ -825,28 +822,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     payment: () => payment && state.tick < payment.until ? payment.amount : null,
     /** Why guests have just gone, to draw. */
     departures,
-    workTargets: () => {
-      const hero = state.characters.find(c => c.id === state.activeCharacterId)!;
-      if (hero.id === 'hero-1') {
-        // With a load in his hands, only where it can go.
-        if ((hero.carrying || hero.load) && (state.phase === 'service' || state.phase === 'closing')) return loadPlaces(state);
-        const targets = marksNow().stations.map(m => m.stationId);
-        if (sinkJob(state, hero)) targets.push('sink');
-        else if (takesFromRack(state, hero)) targets.push(RACK_ID);
-        // The tables that wait for the dish in Mira's hands.
-        const served = state.characters.find(({ id }) => id === 'hero-2')!.carrying;
-        return [...new Set([...targets, ...served ? tablesFor(state, served.dishId) : []])];
-      }
-      const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
-      // With ware in her hands only more of it or the rack will do.
-      if (handsHoldWare(hero)) return [RACK_ID, ...roundSize(hero) < HANDS_LOAD ? dirty : []];
-      const targets = state.guests.flatMap(g => g.phase === 'ordering' && g.tableId ? [g.tableId] : []);
-      if (state.guests.some(g => g.phase === 'paying')) targets.push('cash-desk');
-      if (!hero.carrying && state.pass.length) targets.push(PASS_ID);
-      if (hero.carrying) targets.push(...tablesFor(state, hero.carrying.dishId));
-      targets.push(...dirty);
-      return [...new Set(targets)];
-    },
     shiftSnapshot,
     dayTally,
     /** Whether the sign hangs on the door, to draw. */
@@ -883,7 +858,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       for (const listener of listeners) listener();
       announce();
     },
-    /** The station of the hint, for the scene to outline. */
+    /** The station of the hint, for the scene to point at. */
     hintTarget: () => hintOf(state)?.targetId ?? wareHint(state),
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
     setHints: (on: boolean) => send({ type: 'SET_HINTS', on }),

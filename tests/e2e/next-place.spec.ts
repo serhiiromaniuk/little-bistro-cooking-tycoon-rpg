@@ -1,5 +1,5 @@
 // Next place (Playtest2 §3 rules 3 and 5), on the smallest screen: with a load in Lev's hands the places
-// where it can go are outlined and on the screen, and the first ticket and his portrait say the step.
+// where it can go are on the screen and unmarked, and the first ticket and his portrait say the step.
 import type { Page } from '@playwright/test';
 import { advanceUntil, cameraSettled, collect, expect, seedSave, signals, targetPoint, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -26,23 +26,20 @@ async function load(page: Page, state: GameState) {
   await page.addStyleTag({ content: '.dev-panel { display: none; }' });
 }
 
-const outlined = (page: Page) => page.evaluate(() => [...window.__bistro?.roomSignals?.().outlined ?? []].sort());
-
-/** These places and no others have an outline, whole on the screen, and each can be tapped. */
-async function outlines(page: Page, places: string[]) {
-  await expect.poll(() => outlined(page)).toEqual(places);
+/** These places are whole on the screen and can be tapped, and no frame says which they are. */
+async function reachable(page: Page, places: string[]) {
   await cameraSettled(page);
-  expect(await signals(page)).toContain('frame-work');
   for (const id of places) {
     const box = await page.evaluate(place => window.__bistro!.targetRect!(place)!, id);
     expect(box.left >= 0 && box.top >= 0 && box.right <= 667 && box.bottom <= 320, `${id} ${JSON.stringify(box)}`).toBe(true);
     await targetPoint(page, id);
   }
+  expect((await signals(page)).filter(name => name.startsWith('frame-'))).toEqual([]);
 }
 
 const firstStep = (page: Page) => page.locator('.ticket').first().locator('.ticket-next strong');
 
-test('at 667×320 the places for the load in Lev’s hands are outlined, and the first ticket names the step', async ({ page }) => {
+test('at 667×320 the places for the load in Lev’s hands are unmarked and in reach, and the first ticket names the step', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -52,15 +49,13 @@ test('at 667×320 the places for the load in Lev’s hands are outlined, and the
   await expect(page.getByRole('button', { name: /^Лев, Візьми хліб/ })).toBeVisible();
 
   await collect(page);
-  await outlines(page, ['counter', 'shelf']);
-  // No frame of the tap stays behind to pass for a third place.
-  await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBeNull();
+  await reachable(page, ['counter', 'shelf']);
   await expect(firstStep(page)).toHaveText('Збери на стільниці · стіл 1');
   await expect(firstStep(page)).toBeInViewport();
   await expect(page.getByRole('button', { name: /^Лев, Збери на стільниці/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('toast-tray.png') });
 
-  // A tap on an outlined place takes the load there.
+  // A tap on such a place takes the load there.
   const shelf = await targetPoint(page, 'shelf');
   await page.touchscreen.tap(shelf.x, shelf.y);
   await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.carrying)).toBeNull();
@@ -70,7 +65,7 @@ test('at 667×320 the places for the load in Lev’s hands are outlined, and the
     state.characters[0]!.load = ['plate', 'plate'];
     state.wares.plate.clean -= 2;
   }));
-  await outlines(page, ['rack', 'sink']);
+  await reachable(page, ['rack', 'sink']);
   await expect(firstStep(page)).toHaveText('Руки зайняті');
   await expect(page.getByRole('button', { name: /^Лев, Віднеси посуд до мийки/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('dirty-ware.png') });

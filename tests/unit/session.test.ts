@@ -1303,16 +1303,3 @@ test('lab trials and names are committed before the night screen shows them', as
   await settle();
   expect(durable.at(-1)!.state.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
 });
-
-test('room work follows the active hero even with hints off', () => {
-  const state = awaitEggs(createGameState(1));
-  Object.assign(state, { phase: 'service', story: { learned: [], opened: [], hints: false } });
-  Object.assign(state.orders[0]!, { dishId: 'tea' });
-  const session = createSession(() => {}, { state });
-  expect(session.workTargets()).toContain('tea-corner');
-  expect(session.guests()[0]!.dishId).toBe('tea');
-  session.selectHero('hero-2');
-  expect(session.workTargets()).not.toContain('tea-corner');
-  const atDesk = createSession(() => {}, { state: paying() });
-  expect(atDesk.workTargets()).toContain('cash-desk');
-});

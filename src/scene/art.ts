@@ -209,13 +209,12 @@ export const SIGN_EDGE = 10;
 
 /**
  * How a rendered panel is cut: its corners this wide and high keep their size, its edges and middle
- * stretch. One of a fixed height has none across, and a frame leaves out its open middle.
+ * stretch. One of a fixed height has none across.
  */
-const TAG_CUT = { x: 10, y: 0, open: false }, FRAME_CUT = { x: 16, y: 16, open: true };
+const TAG_CUT = { x: 10, y: 0 };
 const panelCuts = {
-  chalkboard: { x: SIGN_EDGE, y: SIGN_EDGE, open: false }, 'name-sign': { x: SIGN_EDGE, y: SIGN_EDGE, open: false },
+  chalkboard: { x: SIGN_EDGE, y: SIGN_EDGE }, 'name-sign': { x: SIGN_EDGE, y: SIGN_EDGE },
   'tag-plain': TAG_CUT, 'tag-paid': TAG_CUT, 'tag-lost': TAG_CUT,
-  'frame-select': FRAME_CUT, 'frame-refused': FRAME_CUT, 'frame-work': FRAME_CUT, 'frame-hint': FRAME_CUT,
 } as const;
 export type PanelId = keyof typeof panelCuts;
 export type PanelBox = { left: number; top: number; width: number; height: number };
@@ -229,7 +228,7 @@ const thirds = (from: number, length: number, edge: number) =>
  * Call the result to place it, with another picture cut the same way if need be, or with null to hide it.
  */
 export function addPanel(scene: Phaser.Scene, first: PanelId, depth: number) {
-  const { x: edgeX, y: edgeY, open } = panelCuts[first];
+  const { x: edgeX, y: edgeY } = panelCuts[first];
   const { sheet } = artPlace(first)!, texture = scene.textures.get(sheetKey(sheet));
   /** Makes the frames of this picture's parts once. */
   const cut = (id: PanelId) => {
@@ -240,7 +239,7 @@ export function addPanel(scene: Phaser.Scene, first: PanelId, depth: number) {
     }));
   };
   cut(first);
-  const parts = thirds(0, 0, edgeY).flatMap((_, row) => [0, 1, 2].filter(column => !(open && row === 1 && column === 1)).map(column => (
+  const parts = thirds(0, 0, edgeY).flatMap((_, row) => [0, 1, 2].map(column => (
     { row, column, image: scene.add.image(0, 0, sheetKey(sheet), `${first}-${row}${column}`).setOrigin(0).setDepth(depth).setVisible(false) })));
   let shown = first;
   return (box: PanelBox | null, id = shown) => {

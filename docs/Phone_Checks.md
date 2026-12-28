@@ -40,7 +40,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T20 skill map: on both phones, open «Навички» at night, drag the map with a finger, try + and −, tap nodes and learn «Цікаві спостереження»; scroll the long text beside the map and check that «Перейти до ранку» stays easy to hit on every tab.
 - T19 first two minutes: on both phones, follow `docs/Device_Testing.md` §7 "First two minutes": from «Нова гра» play only by the hints, time the first payment (aim: within 90 s of «Відкрити»), check the first-payment dialogue and whether the night card makes clear what to buy and why.
 - T19 roles: on both phones, tap the other hero's work in focus and in «Огляд»: nobody should walk, «Це робота …» and «Перемкнути» should be easy to read and hit, and the red frame on the tapped station easy to tell from the yellow one. Play two or three orders and say whether switching feels like the point of the game or like a chore.
-- T19 hints: on both phones, start a new game and follow the hint card through the first order: it should cover no button or station you need, its two buttons should be easy to hit, the outlined station easy to spot, and the hint list on the pause screen should scroll with a finger.
+- T19 hints: on both phones, start a new game and follow the hint card through the first order: it should cover no button or station you need, its two buttons should be easy to hit, the hinted station easy to spot, and the hint list on the pause screen should scroll with a finger.
 - T19 experience: on both phones, check the level message during a day (also together with «Оплачено») and the «Досвід» block of the evening report at landscape size.
 - T17 night demo: on both phones, follow `docs/Device_Testing.md` §7 "Night, shopping and menu board", including iPhone Home Screen.
 - T17 chalkboard: on both phones, check the board, crossed-out dishes, entrance tap and turn-away notices.
@@ -217,7 +217,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T56 pickup: check both sources, the trip between them and the next station on both phones. Chromium only so far.
 - T56 bin and last cup: on both phones throw a load away (Lev walks to the bin by the shelf) and check that the bin and the hint mark on the rack or sink read. Desktop Chromium only, renderer provisional.
 - T56 food pictures: on both phones follow eggs and tea and check that the raw tray, the kettle, the pan on the burner (also burnt) and the load in Lev's hands can be told apart. Desktop Chromium only, renderer provisional.
-- T56 next place: on both phones carry each load and check that the outlines read as the places to tap (each outline fits one model) and that the first ticket's step is read without scrolling. Desktop 667×320 only, renderer provisional.
+- T56 next place: on both phones carry each load and check that the places to take it are found without marks and that the first ticket's step is read without scrolling. Desktop 667×320 only, renderer provisional.
 - T56 first day: on both phones play day 1 by the lesson cards alone and note any card that is unclear, late or needs scrolling (at 667×320 with a ticket only its first two lines show). Desktop Chromium only, renderer provisional.
 - T56 reaction-time bot: real-phone day-one play and touch counts remain pending; renderer provisional.
 - T56 tap areas: on both phones tap the middle of each station, table and the till, also with a hero standing beside it, and note taps that miss or land on a neighbour. Outlines are traced from the pictures; desktop Chromium only, renderer provisional.
@@ -235,3 +235,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T58 Sofiia and Taras: on both phones take over Sofiia’s table by tap and read the «Тут уже працює Тарас» refusal; desktop browsers only, renderer provisional.
 - T58 breakdowns with a load: on both phones check that the longer repair panel and the night note on the dishwasher fit; desktop browser only.
 - T58 early closing: check the report on both phones; desktop Chromium only, renderer provisional.
+- T59 calm marks: on both phones play a full hall and check that bars and pictures stay with their owners without jumping as people walk, and that places are found without frames. Desktop browsers only, renderer provisional.

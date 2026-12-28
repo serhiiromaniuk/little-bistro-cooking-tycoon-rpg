@@ -1,5 +1,5 @@
-// Next place (Playtest2 §3 rules 3 and 5): with a load in Lev's hands the outlines are exactly where
-// `kitchenMove` has it go, and a tap there takes it. The first ticket and the portrait say the step.
+// Next place (Playtest2 §3 rules 3 and 5): a tap takes the load in Lev's hands wherever `kitchenMove` has
+// it go. The first ticket and the portrait say the step.
 import { describe, expect, it } from 'vitest';
 import { createSession, type Kitchen } from '../../src/app/session';
 import { dishes, findDish } from '../../src/content/dishes';
@@ -68,18 +68,15 @@ add('eggs, a ready pan to change places with', holding('fried-eggs', food('fried
 // A tap on the rack would take more, so the load cannot go there.
 add('dirty ware, more on the rack', () => waiting('tea', state => { lev(state).load = ['plate']; state.rack.plate = 1; }), ['sink'], 'Руки зайняті', 'Віднеси посуд до мийки');
 
-describe('the outlines of the next place', () => {
+describe('the next place', () => {
   it.each(cases)('$name', ({ state: make, places, ticket, portrait }) => {
     const state = make();
     const session = createSession(() => {}, { state });
-    expect([...session.roomMarks().places].sort()).toEqual(asked(state));
     expect(asked(state)).toEqual([...places].sort());
-    // With a load they are all that is outlined.
-    if (lev(state).carrying || lev(state).load) expect(session.workTargets()).toEqual(session.roomMarks().places);
     expect(orderTickets(state)[0]!.call!.line).toBe(ticket);
     expect((JSON.parse(session.kitchenSnapshot()) as Kitchen).step).toBe(portrait);
 
-    // A tap on each outlined place takes the load there.
+    // A tap on each of those places takes the load there.
     for (const place of places) {
       const run = createSession(() => {}, { state: make() });
       const before = held(state);
@@ -99,7 +96,7 @@ describe('the outlines of the next place', () => {
 
   it('has nothing to show at a break, and says why the ticket waits', () => {
     const state = waiting('toast', state => { state.breakTick = state.tick; });
-    expect(createSession(() => {}, { state }).roomMarks().places).toEqual([]);
+    expect(asked(state)).toEqual([]);
     expect(orderTickets(state)[0]!.call!.line).toBe('У Лева перерва');
   });
 

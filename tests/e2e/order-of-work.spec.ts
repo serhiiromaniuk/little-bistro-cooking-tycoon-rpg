@@ -80,7 +80,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   expect((await marks(page)).filter(({ key }) => key.startsWith('table-'))).toEqual([]);
 });
 
-test('each of the three places on the pass is marked, with its tables beside the frame of a tap', async ({ page }) => {
+test('each of the three places on the pass is marked, with its tables named beside the pass', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -102,7 +102,7 @@ test('each of the three places on the pass is marked, with its tables beside the
     await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
     await expect.poll(() => mark(page, 'pass')).toEqual(['→ стіл\n1, 2', null]);
     await cameraSettled(page);
-    expect(await signals(page)).toEqual(expect.arrayContaining(['frame-pick', 'frame-work', 'tag-plain']));
+    expect(await signals(page)).toEqual(expect.arrayContaining(['frame-pick', 'tag-plain']));
     const { label, pick, shelf } = await page.evaluate(() => {
       const { boxes } = window.__bistro!.roomSignals!();
       return { label: boxes.pass!, pick: boxes.pick!, shelf: window.__bistro!.targetRect!('pass')! };

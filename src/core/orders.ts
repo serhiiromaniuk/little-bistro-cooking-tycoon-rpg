@@ -13,7 +13,7 @@ import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post } from './ledger.ts';
 import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
-import { isTable, roomOf } from './room.ts';
+import { isTable } from './room.ts';
 import { firstGuest } from '../content/story.ts';
 import { findWorker, WAITER_TIP_MINOR } from '../content/staff.ts';
 import { assistantWaits, cookDishes, cookWaits, waiterWaits } from './staff.ts';
@@ -240,10 +240,6 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   }
   return null;
 }
-
-/** Every place where what Lev holds can go now, which the room outlines (Playtest2 §3 rule 5). */
-export const loadPlaces = (state: GameState): string[] =>
-  roomOf(state).layout.entries.flatMap(({ id }) => kitchenMove(state, id)?.kind === 'put' ? [id] : []);
 
 /** A step in words, or the reason it cannot be done (Playtest2 §3 rule 3). */
 interface Call { words: string; blocked?: true }

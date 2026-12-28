@@ -89,7 +89,7 @@ SHEETS = {
     'signals': ('bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
                 'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
                 'tag-plain', 'tag-paid', 'tag-lost',
-                'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'),
+                'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack'),
     'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back')),

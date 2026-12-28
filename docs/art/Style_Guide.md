@@ -104,7 +104,7 @@ Keep the warm button treatment in [main.css](../../src/styles/main.css). Use a s
 | Title, paper and reports | Paper #F4EAD8, ink #3E3028, headings #805B42 |
 | Controls | Top #A16C4D to base #79462F, rim #F4DDB6 at 50%, lip #402C21, hover #6F402E |
 | Active and focused | Gold #FFDF71 inset ring and pressed state. Use a 3 px outer focus ring with a contrasting gap. |
-| Tutorial and selection | Cyan #6FE0FF double outline with arrow for a hint. Gold rectangle for a selection. Coral #FF7D70 with a cross in its corner plus a reason for a refused action. |
+| Tutorial and selection | A cyan #6FE0FF arrow for a hint. No frame or outline on a place, table or person; a refused action says its reason in words. A gold frame marks the dish on the pass that goes next. |
 | Disabled and destructive | Muted #B9C3C1 on slate with a reason. Deep red #9C2A12 with cream text and an explicit action for discard. |
 
 Use the system sans for Ukrainian labels and tabular numbers. Use Georgia for large titles. Aim for 14–16 CSS px for actions and 13 px minimum for secondary text. Check contrast at 4.5:1 for normal text. Darken the button top behind small lettering if needed. Keep 44×44 CSS px touch areas, safe insets and room for long Ukrainian names.

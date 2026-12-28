@@ -5,6 +5,13 @@ import { startLayout } from '../../src/content/layout';
 import { expiryOf } from '../../src/core/stock';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
 import { fullPatience } from '../../src/core/guests';
+import { lookOf } from '../../src/content/looks';
+import { roomOf } from '../../src/core/room';
+import { strips } from '../../src/content/comics';
+import { explanations, lessons, scenes } from '../../src/content/story';
+import { guestTypes } from '../../src/content/guests';
+import { staff } from '../../src/content/staff';
+import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 /** Empty until the scene is made, so that a poll can wait for it. */
 const marks = (page: Page) => page.evaluate(() => window.__bistro!.marks?.() ?? []);
@@ -28,7 +35,7 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await expect(page.locator('.hint-card')).toHaveCount(0);
   await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'guest-g1-1', dish: 'tea' }), expect.objectContaining({ key: 'station-tea-corner', dish: 'tea' })]));
-  expect(await page.evaluate(() => window.__bistro!.roomSignals!())).toEqual(expect.objectContaining({ work: expect.arrayContaining(['tea-corner']), patienceFront: true }));
+  expect((await page.evaluate(() => window.__bistro!.roomSignals!())).patienceFront).toBe(true);
   await page.screenshot({ path: test.info().outputPath('room.png') });
   await collect(page, 'tea-corner');
   await tap(page, 'stove');
@@ -46,7 +53,6 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await tap(page, 'table-1');
   await advanceUntil(page, () => carried(page, 1)).toBeNull();
   await advanceUntil(page, async () => (await marks(page)).some(m => m.key === 'guest-g1-1' && m.text.includes('₴'))).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.__bistro!.roomSignals!().work)).toContain('cash-desk');
   expect((await page.evaluate(() => window.__bistro!.roomSignals!())).patienceFront).toBe(true);
   await tap(page, 'cash-desk');
   await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.tally.paid).toBe(1);
@@ -103,7 +109,8 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   // Work with the hands shows how far it is.
   await tap(page, 'sink');
   await advanceUntil(page, async () => (await signals(page)).filter(id => id.startsWith('progress'))).toEqual(['progress-fill', 'progress-track']);
-  expect(await signals(page)).toContain('frame-select');
+  // A tap leaves no frame behind.
+  expect((await signals(page)).filter(name => name.startsWith('frame-'))).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('washing.png') });
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await cameraSettled(page);
@@ -142,25 +149,31 @@ function crowdedKitchen() {
   return state;
 }
 
-/** The tags of the order of work and the stage signs stay clear of one another. */
-async function marksApart(page: Page, expected: string[]) {
+/**
+ * No picture of a state lies on another, on a face, on what is held, cooked or lies on the pass, or on a
+ * table's number, and the `expected` ones are up.
+ */
+async function nothingCovered(page: Page, expected: string[] = []) {
   await cameraSettled(page);
-  const boxes = await page.evaluate(() => window.__bistro!.roomSignals!().boxes);
+  const { boxes, clear } = await page.evaluate(() => window.__bistro!.roomSignals!());
   expect(Object.keys(boxes)).toEqual(expect.arrayContaining(expected));
   // The tables named by the pass are whole on the screen.
   if (boxes.pass) expect(boxes.pass.right, 'the pickup off the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
-  const marks = Object.entries(boxes).filter(([key]) => /^(pan|station|heat|table)-|^pass$/.test(key));
-  for (const [i, [a, first]] of marks.entries()) {
-    for (const [b, second] of marks.slice(i + 1)) expect(apart(first, second), `${a} over ${b}`).toBe(true);
-  }
-  // Nor does the pickup crowd what hangs over the guests.
-  for (const [key, box] of Object.entries(boxes).filter(([key]) => key.startsWith('guest-'))) {
-    if (boxes.pass) expect(apart(boxes.pass, box), `pass over ${key}`).toBe(true);
-  }
+  // Half a pixel of rounding.
+  const on = (a: typeof boxes[string], b: typeof boxes[string]) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const numbers = Object.keys(boxes).filter(key => key.startsWith('number-'));
+  // The frame of the next dish lies round that dish, behind whoever stands before the pass.
+  const marks = Object.entries(boxes).filter(([key]) => key !== 'pick' && !numbers.includes(key));
+  const covered = marks.flatMap(([a, first], i) => [
+    ...marks.slice(i + 1).filter(([, second]) => on(first, second)).map(([b]) => `${a} on ${b}`),
+    ...numbers.filter(b => on(first, boxes[b]!)).map(b => `${a} on ${b}`),
+    ...Object.entries(clear).filter(([, second]) => on(first, second)).map(([b]) => `${a} on ${b}`),
+  ]);
+  expect(covered).toEqual([]);
 }
 
 for (const [width, height] of [[667, 320], [844, 390]] as const) {
-  test(`a crowded kitchen keeps its tags apart and shows the bought knife at ${width}×${height}`, async ({ page }) => {
+  test(`a crowded kitchen and its full pass cover nothing and show the bought knife at ${width}×${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -175,9 +188,11 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     expect(await signals(page)).toContain('heat-ready');
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
     await collect(page);
-    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass']);
-    // The salad in his hands goes to the board, which has an outline and no tag.
-    expect(await page.evaluate(() => window.__bistro!.roomSignals!().outlined)).toContain('cutting-board');
+    await nothingCovered(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'pick']);
+    // Nor do the pans' signs hide the board beside them.
+    const { board, hung } = await page.evaluate(() => ({ board: window.__bistro!.targetRect!('cutting-board')!,
+      hung: Object.entries(window.__bistro!.roomSignals!().boxes).filter(([key]) => /^(heat|pan)-/.test(key)) }));
+    for (const [key, box] of hung) expect(apart(box, board), `${key} over the board`).toBe(true);
     await placesClearOfTickets(page);
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
       expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
@@ -192,14 +207,89 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
 
     await tap(page, 'cutting-board');
     await advanceUntil(page, () => page.evaluate(() => window.__bistro!.decorProp!('work-hero-1')?.frame ?? null)).toBe('food-salad-1');
-    await cameraSettled(page);
+    await nothingCovered(page, ['progress-0']);
     await page.screenshot({ path: test.info().outputPath('chopping.png') });
 
     // Mira takes the eggs, and their three tables are named in the hall.
     await page.getByRole('button', { name: /^Міра,/ }).tap();
     await tap(page, 'pass');
+    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[1]!.walk)).toBeNull();
+    // At the pass, or on the way to it with its dishes still there.
     await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe('fried-eggs');
-    await marksApart(page, ['table-table-2', 'table-table-3', 'table-table-4']);
+    await nothingCovered(page, ['table-table-2', 'table-table-3', 'table-table-4']);
     await page.screenshot({ path: test.info().outputPath('tables.png') });
   });
+}
+
+test('both heroes at a full pass, and the guest of table 2 behind them, keep their faces and trays', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = awaitEggs(createGameState(1), 2);
+  const asking = state.guests[1]!;
+  Object.assign(asking, { phase: 'ordering', patience: 1500 });
+  state.orders.length = 1;
+  state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
+  state.characters[0]!.cell = { x: 4, y: 3 };
+  state.characters[0]!.carrying = plated(100, 'fried-eggs');
+  state.characters[1]!.cell = { x: 6, y: 3 };
+  Object.assign(state, { phase: 'service', phaseStartTick: state.tick, view: 'overview', story: { learned: [], opened: [], hints: false } });
+  takeWares(state);
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  await nothingCovered(page, ['pass', 'pick', `bubble-${asking.id}`, `patience-${asking.id}`]);
+  await page.screenshot({ path: test.info().outputPath('full-pass.png') });
+});
+
+// A reproducible peak crowd, including both independent building projects.
+for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
+  for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']] as const) {
+    test(`crowd ${built.join('+') || 'start'} at ${width}×${height}`, async ({ page }, info) => {
+      const state = awaitEggs(createGameState(1), 2);
+      state.day = 8;
+      state.built = [...built];
+      const { queue, desk, deskNext, seats } = roomOf(state).layout.guestCells;
+      // Keep all five waiting while the sheets load. The staff can clear these tables in play.
+      state.tableWares = Object.fromEntries(Object.keys(seats).map((id, i) => [id, i < 6 ? 'plate' : 'cup']));
+      takeWares(state);
+      const template = state.guests[0]!;
+      const places = [desk, ...deskNext, ...queue];
+      state.guests = places.map((cell, i) => ({ ...template, id: `g8-${i + 1}`, type: (['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer', 'student', 'grandma'] as const)[i]!, phase: i === 0 ? 'paying' : i < 3 ? 'to-desk' : 'queue', tableId: null, quality: i < 3 ? 80 : null, patience: 300, sinceTick: i === 0 ? 1000 : 0, cell: { ...cell }, path: [], ware: null }));
+      for (const guest of state.guests) guest.budgetMinor = guestTypes.find(type => type.id === guest.type)!.budgetMin;
+      state.orders = state.guests.slice(0, 3).map(guest => ({ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 }));
+      state.staff = staff.map(person => ({ id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell: { ...person.startCell }, walk: null, task: null, carrying: null }));
+      Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, view: 'overview', wroteOff: true, skills: ['D03', 'D11', 'D12', 'F07', 'F09', 'F10'], story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
+      expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+      await page.goto('/?renderer=canvas');
+      await seedSave(page, state);
+      await page.reload();
+      await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+      await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBe(1);
+      const ids = [...state.guests.map(g => g.id), ...state.staff.map(s => s.id), ...state.characters.map(c => c.id)];
+      const figures = await page.evaluate(ids => ids.map(id => ({ id, position: window.__bistro!.spritePosition!(id), frame: window.__bistro!.spriteFrame!(id) })), ids);
+      expect(figures.every(figure => figure.position && figure.frame)).toBe(true);
+      expect(new Set(figures.map(({ position }) => `${position!.x},${position!.y}`)).size).toBe(ids.length);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.perf!().guestTextures)).toBe(8);
+      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+      const note = page.getByRole('note').getByRole('button');
+      if (await note.isVisible()) await note.tap();
+      await cameraSettled(page);
+      await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.map(g => g.id)))
+        .toEqual(state.guests.map(({ type, id }) => expect.stringMatching(`^${lookOf(type, id)}(?:-idle-front-02)?$`)));
+      // Staff can start clearing. The line and till must still be full after the art loads.
+      const guests = figures.slice(0, state.guests.length);
+      expect(await page.evaluate(ids => ids.map(id => window.__bistro!.spritePosition!(id)), guests.map(g => g.id)))
+        .toEqual(guests.map(({ position }) => position));
+      // One coin at the till, and nothing that hangs over the crowd covers a face or another mark.
+      expect((await marks(page)).filter(({ text }) => text.includes('₴'))).toHaveLength(1);
+      expect(await page.evaluate(() => Object.keys(window.__bistro!.roomSignals!().boxes).filter(key => key.startsWith('patience-')).length)).toBeGreaterThan(2);
+      await nothingCovered(page);
+      await page.screenshot({ path: info.outputPath('crowd.png') });
+    });
+  }
 }

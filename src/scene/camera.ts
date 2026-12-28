@@ -20,7 +20,8 @@ function horizontal(byRight: Box[], byLeft: Box[], y: number, min: number, max: 
   return -left <= right ? left : right;
 }
 
-const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+/** How much two boxes lie on each other, in square units. */
+export const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 type Range = { minX: number; maxX: number; minY: number; maxY: number };
 
@@ -48,6 +49,29 @@ function nearestShift(objects: readonly Box[], blocked: readonly Box[], { minX, 
 export function clearShift(sign: Box, width: number, height: number, blocked: Box[]) {
   const edge = 2;
   return nearestShift([sign], blocked, { minX: edge - sign.left, maxX: width - edge - sign.right, minY: edge - sign.top, maxY: height - edge - sign.bottom }) ?? { dx: 0, dy: 0 };
+}
+
+/** A move to the side costs this much more than one up or down, so that a mark stays with its owner. */
+const SIDE_COST = 2;
+
+/**
+ * The nearest move within `reach` that leaves a mark on none of the `taken` boxes and, with `within`, inside
+ * it. Null if there is no such place.
+ */
+export function freeShift(mark: Box, taken: readonly Box[], reach: { side: number; up: number; down: number }, within?: Box) {
+  const range = { minX: -reach.side, maxX: reach.side, minY: -reach.up, maxY: reach.down };
+  if (within) {
+    range.minX = Math.max(range.minX, within.left - mark.left);
+    range.maxX = Math.min(range.maxX, within.right - mark.right);
+    range.minY = Math.max(range.minY, within.top - mark.top);
+    range.maxY = Math.min(range.maxY, within.bottom - mark.bottom);
+  }
+  if (range.minX > range.maxX || range.minY > range.maxY) return null;
+  // Side by side: a box from Phaser has its edges in getters, which a spread would drop.
+  const wide = ({ left, right, top, bottom }: Box) => ({ left: left * SIDE_COST, right: right * SIDE_COST, top, bottom });
+  const near = taken.filter(box => overlap(box, { left: mark.left - reach.side, right: mark.right + reach.side, top: mark.top - reach.up, bottom: mark.bottom + reach.down }) > 0);
+  const best = nearestShift([wide(mark)], near.map(wide), { ...range, minX: range.minX * SIDE_COST, maxX: range.maxX * SIDE_COST });
+  return best ? { dx: best.dx / SIDE_COST, dy: best.dy } : null;
 }
 
 /** The floor a view shows, in world units, and the outlines of the places there. `others` are more boxes it has to show. */
