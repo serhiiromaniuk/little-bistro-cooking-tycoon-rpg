@@ -459,8 +459,8 @@ export class BistroScene extends Phaser.Scene {
         const y = (point: [number, number]) => this.screenPoint(image.x, image.y + (point[1] - foot[1]) * image.scaleY).y;
         return { height: y(foot) - y(crown), head: y(chin) - y(crown) };
       };
-      window.__bistro.staff = () => this.session.workers().map(({ id, task, carrying }) => {
-        const job = task && errands[task.operationId][task.stage === 'walking' ? 0 : 1];
+      window.__bistro.staff = () => this.session.workers().map(({ id, task, carrying, waits }) => {
+        const job = task ? errands[task.operationId][task.stage === 'walking' ? 0 : 1] : waits;
         const dishId = task?.dishId ?? carrying?.dishId;
         return { id, says: [findWorker(id)!.name, job, dishId && this.session.dishName(dishId).toLowerCase()].filter(Boolean).join(' · ') };
       });

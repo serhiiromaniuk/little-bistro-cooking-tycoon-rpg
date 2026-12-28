@@ -124,9 +124,9 @@ export function takePrep(state: GameState, dishId: string): Food {
 /**
  * Whether a clean ware is left for this dish once all food already on its way to one has its own.
  * Nothing is begun without it, or food would be left in hands that cannot go for ware. Burnt food
- * will never be plated, so it holds none.
+ * will never be plated, so it holds none. `held` more are spoken for by somebody on the way.
  */
-export function wareSpare(state: GameState, dishId: string): boolean {
+export function wareSpare(state: GameState, dishId: string, held = 0): boolean {
   const kind = wareOf(dishId);
   const coming = [
     ...[...state.characters, ...state.staff].flatMap(({ carrying }) => carrying && !carrying.prep && !isPlated(carrying) ? [carrying.dishId] : []),
@@ -136,7 +136,7 @@ export function wareSpare(state: GameState, dishId: string): boolean {
     }),
     ...(state.aside && !state.aside.prep ? [state.aside.dishId] : []),
   ];
-  return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
+  return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length + held;
 }
 
 /** Space reserved by trays on the way to the containers. */

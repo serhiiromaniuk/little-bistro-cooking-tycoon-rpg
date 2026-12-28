@@ -7,6 +7,7 @@ import { daySums } from '../core/ledger';
 import { agree, dishPhrase, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
+import { cookWaits } from '../core/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience, mealTicks, type LeaveReason } from '../core/guests';
@@ -399,6 +400,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
   };
   let announcedRepair = repairSnapshot();
+  const cookWaiting = (id: string) => {
+    const waits = findWorker(id)!.jobs.includes('cook') && cookWaits(state);
+    return waits ? { waits: waits.words } : {};
+  };
+  /**
+   * The news on screen. While there is none, why the cook stands with his food, for as long as he
+   * does: his ticket may be scrolled away. The board and the counter are free again in seconds.
+   */
+  const shownMessage = (): string | null => {
+    if (message) return message;
+    const waits = cookWaits(state);
+    return waits && waits.for !== 'board' && waits.for !== 'counter' ? `${waits.name} ${waits.words}` : null;
+  };
   /** Whether Lev had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
   /** The hint to show and whether hints are on, as one string that changes with them. */
@@ -635,7 +649,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
     const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
-    if (nextDayTally === announcedDayTally && nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && message === announcedMessage && rejection === announcedRejection
+    if (nextDayTally === announcedDayTally && nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && shownMessage() === announcedMessage && rejection === announcedRejection
       && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && savedMoney.cashMinor === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
     announcedDayTally = nextDayTally;
     announcedShift = nextShift;
@@ -653,7 +667,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     announcedStoves = nextStoves;
     announcedWork = nextWork;
     announcedFraming = nextFraming;
-    announcedMessage = message;
+    announcedMessage = shownMessage();
     announcedRejection = rejection;
     announcedStatus = nextStatus;
     announcedManual = nextManual;
@@ -787,7 +801,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     walking,
     status,
     rejection: () => rejection,
-    message: () => message,
+    message: shownMessage,
     stoveStage,
     stoveDish,
     stoveSnapshot,
@@ -929,9 +943,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
-    /** The staff on the shift, to draw. */
+    /** The staff on the shift, to draw. `waits`: why the cook stands with food in his hands. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying, load }) => (
-      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...cookWaiting(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))

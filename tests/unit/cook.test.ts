@@ -1,6 +1,7 @@
 // The hired cook and Lev's second job (TR §3.3 «T26 staff», F09, F10).
 import { describe, expect, it } from 'vitest';
-import { findDish } from '../../src/content/dishes';
+import { allDishes, findDish } from '../../src/content/dishes';
+import { ingredients } from '../../src/content/ingredients';
 import { COOK_WAIT_TICKS, findWorker, LESSON_MINOR } from '../../src/content/staff';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
@@ -13,10 +14,11 @@ import { serviceTicks, shiftAllowed } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
 import { followUps } from '../../src/core/tasks';
-import { waresWhole } from '../../src/core/wares';
+import { waresWhole, wareOf } from '../../src/core/wares';
 import { orderTickets } from '../../src/core/orders';
+import { cookWaits } from '../../src/core/staff';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs, costOf, takeWares } from './waiting';
+import { awaitEggs, costOf, pan, raw, takeWares } from './waiting';
 
 const ID = 'cook-1';
 const { wageMinor } = findWorker(ID)!;
@@ -293,6 +295,190 @@ describe('teaching him', () => {
     });
     expect(state.preps).toEqual([]);
     expect(units(state, 'tomato')).toBe(3);
+  });
+});
+
+describe('beside Lev', () => {
+  const lev = (state: GameState) => state.characters[0]!;
+  const done = (events: StepEvent[]) => events.filter(event => event.type === 'WORKER_DONE');
+  /** Two guests, the first waiting for `first` and the second for `second`; Lev stands far from the products. */
+  function pair(first: string, second: string, items: string[] = []): GameState {
+    const state = awaiting(hired(), first, 2);
+    state.items = items;
+    Object.assign(state.orders[1]!, { dishId: second, priceMinor: findDish(second)!.priceMinor });
+    state.menu = [...new Set(['tea', 'toast', 'fried-eggs', first, second])];
+    lev(state).cell = { x: 4, y: 5 };
+    return state;
+  }
+  /** Lev's eggs on these burners, still heating. */
+  function levCooks(state: GameState, ...slots: ('stove' | 'stove2')[]) {
+    for (const slot of slots) state.stations[slot] = pan(state.tick);
+    return takeWares(state);
+  }
+
+  const chains = allDishes.flatMap(({ id, steps }) => [{ id, prepared: false }, ...steps[1] === 'chop' ? [{ id, prepared: true }] : []]);
+  it.each(chains)('makes $id on his own burner and leaves Lev’s pan alone (prepared: $prepared)', ({ id, prepared }) => {
+    let state = awaiting(hired(), id);
+    const dish = findDish(id)!;
+    Object.assign(state, { day: 9, items: ['containers', 'second-burner'] });
+    if (!['tea', 'toast', 'fried-eggs'].includes(id)) state.training.taught = [id];
+    state.batches = dish.ingredients.map(ingredientId => ({ id: `test-${ingredientId}`, ingredientId, count: 2, unitCostMinor: ingredients.find(item => item.id === ingredientId)!.unitCostMinor, expiresDay: null }));
+    if (prepared) state.preps = [{ id: 'prep-0', dishId: id, costsMinor: [costOf(id)], boosted: 0, worked: 60, lastDay: 9 }];
+    levCooks(state, 'stove');
+    const mine = structuredClone(state.stations.stove);
+    const total = value(state), before = state.batches.length;
+    const events: StepEvent[] = [];
+    const burners = new Set<string>();
+    until(state, () => {
+      expect(state.stations.stove).toEqual(mine);
+      expect(value(state)).toBe(total);
+      expect(waresWhole(state)).toBe(true);
+      const { task } = cook(state);
+      if (task?.operationId === 'heat') burners.add(task.targetId);
+      return state.pass.length === 1;
+    }, events);
+    until(state, () => state.tick > 1500, events);
+    expect([...burners]).toEqual(dish.steps.includes('heat') ? ['stove2'] : []);
+    expect(done(events)).toEqual([{ type: 'WORKER_DONE', workerId: ID, operationId: 'cook', count: 1, dishId: id }]);
+    expect(state.pass).toMatchObject([{ dishId: id, stepsDone: dish.steps.length, byStaff: true, ...(prepared && { fromPrep: true }) }]);
+    expect(state.batches.every(({ count }) => count === (prepared ? 2 : 1)) && state.batches.length === before).toBe(true);
+    expect(state.preps).toEqual([]);
+    expect(cook(state)).toMatchObject({ carrying: null, task: null });
+  });
+
+  it.each(['stock', 'plate'])('keeps the last %s for the order Lev is walking to collect', what => {
+    const race = () => {
+      const state = pair('fried-eggs', 'toast');
+      state.tick = COOK_WAIT_TICKS;
+      if (what === 'stock') state.batches.find(({ ingredientId }) => ingredientId === 'butter')!.count = 1;
+      else state.wares.plate = { clean: 1, dirty: 5 };
+      // The cook is beside the dry shelf, where toast begins: he would be first.
+      cook(state).cell = { x: 2, y: 2 };
+      return state;
+    };
+    const state = race();
+    send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+    until(state, () => {
+      expect(cook(state).carrying).toBeNull();
+      return lev(state).carrying !== null;
+    });
+    expect(lev(state).carrying!.dishId).toBe('fried-eggs');
+    for (let i = 0; i < 100; i += 1) step(state, pause);
+    expect(cook(state)).toMatchObject({ task: null, carrying: null });
+    reload(state);
+
+    // The cook set off first and Lev after him: it is still Lev's.
+    const late = race();
+    late.orders.reverse();
+    step(late, pause);
+    expect(cook(late).task).toMatchObject({ operationId: 'take', targetId: 'dry-shelf', stage: 'walking' });
+    late.orders.reverse();
+    expect(send(late, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' }).accepted).toBe(true);
+    until(late, () => lev(late).carrying !== null);
+    expect(lev(late).carrying!.dishId).toBe('fried-eggs');
+    expect(cook(late).carrying).toBeNull();
+  });
+
+  it('leaves Lev the plate of the portion he is walking to the shelf for', () => {
+    const state = pair('salad', 'toast', ['containers']);
+    Object.assign(state, { day: 2, tick: COOK_WAIT_TICKS });
+    state.preps = [{ id: 'prep-0', dishId: 'salad', costsMinor: [1000], boosted: 0, worked: 60, lastDay: 2 }];
+    state.wares.plate = { clean: 1, dirty: 5 };
+    cook(state).cell = { x: 2, y: 2 };
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' }).accepted).toBe(true);
+    until(state, () => lev(state).carrying !== null);
+    expect(lev(state).carrying).toMatchObject({ dishId: 'salad', fromPrep: true });
+    expect(cook(state).carrying).toBeNull();
+  });
+
+  it.each(['lev', 'cook'])('gives the last cup to one of them: %s first', first => {
+    const state = pair('tea', 'tea', ['second-burner']);
+    state.wares.cup = { clean: 1, dirty: 1 };
+    state.tick = first === 'cook' ? COOK_WAIT_TICKS : 0;
+    if (first === 'cook') step(state, pause);
+    const pickup = () => send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'tea-corner' });
+    expect(pickup()).toMatchObject(first === 'cook' ? { accepted: false, reason: 'target-reserved' } : { accepted: true });
+    until(state, () => !!lev(state).carrying || !!cook(state).carrying);
+    if (first === 'cook') {
+      expect(pickup()).toMatchObject({ accepted: false });
+      until(state, () => state.pass.length === 1);
+      expect(pickup()).toMatchObject({ accepted: false, reason: 'no-cup' });
+      expect(state.pass).toMatchObject([{ dishId: 'tea', byStaff: true }]);
+    } else {
+      state.tick += COOK_WAIT_TICKS;
+      for (let i = 0; i < 200; i += 1) step(state, pause);
+      expect(lev(state).carrying).toMatchObject({ dishId: 'tea' });
+      expect(cook(state)).toMatchObject({ task: null, carrying: null });
+    }
+    expect(waresWhole(state)).toBe(true);
+    reload(state);
+  });
+
+  /** Both hold raw eggs and one burner is left, Lev's own being taken. */
+  function rawBoth(): GameState {
+    const state = awaiting(hired(), 'fried-eggs', 3);
+    state.items = ['second-burner'];
+    levCooks(state, 'stove');
+    lev(state).carrying = raw();
+    cook(state).carrying = { ...raw(), byStaff: true };
+    return state;
+  }
+
+  it('gives the last burner to whoever sets off first', () => {
+    const ostap = rawBoth();
+    step(ostap, pause);
+    expect(cook(ostap).task).toMatchObject({ operationId: 'heat', targetId: 'stove2' });
+    expect(send(ostap, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    until(ostap, () => ostap.pass.length === 1);
+    expect(ostap.pass[0]).toMatchObject({ byStaff: true, doneness: 100 });
+
+    const first = rawBoth();
+    expect(send(first, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' }).accepted).toBe(true);
+    step(first, pause);
+    expect(cook(first).task).toBeNull();
+    expect(cookWaits(first)).toMatchObject({ for: 'burner' });
+    until(first, () => first.stations.stove2 !== null);
+    expect(first.stations.stove2!.food).not.toHaveProperty('byStaff');
+  });
+
+  it.each([
+    { items: ['second-burner'], slots: ['stove', 'stove2'] as const, burnt: false, words: 'чекає: обидві конфорки зайняті' },
+    { items: ['second-burner'], slots: ['stove', 'stove2'] as const, burnt: true, words: 'чекає: обидві конфорки зайняті' },
+    { items: [], slots: ['stove'] as const, burnt: false, words: 'чекає: плита зайнята' },
+  ])('waits with his food while Lev’s pans fill $slots, says why, and finishes once when Lev clears one (burnt: $burnt)', ({ items, slots, burnt, words }) => {
+    let state = awaiting(hired(), 'fried-eggs', slots.length + 1);
+    state.items = [...items];
+    // His toast is the last ticket: the eggs before it are in Lev's pans.
+    Object.assign(state.orders.at(-1)!, { dishId: 'toast', priceMinor: findDish('toast')!.priceMinor });
+    levCooks(state, ...slots);
+    const total = value(state), events: StepEvent[] = [];
+    state.tick = COOK_WAIT_TICKS;
+    for (const slot of slots) state.stations[slot]!.startTick = state.tick;
+    until(state, () => cookWaits(state)?.for === 'burner', events);
+    expect(cookWaits(state)).toEqual({ for: 'burner', name: 'Остап', words });
+    expect(orderTickets(state).at(-1)).toMatchObject({ dishId: 'toast', state: 'cooking', next: `Остап ${words}` });
+    // He neither lifts Lev's pans, ready or burnt, nor starts anything else.
+    const pans = structuredClone(state.stations);
+    for (let i = 0; i < (burnt ? 400 : 60); i += 1) {
+      step(state, pause, events);
+      expect(state.stations).toEqual(pans);
+      expect(cook(state)).toMatchObject({ task: null, carrying: { dishId: 'toast', stepsDone: 2 } });
+    }
+    state = reload(state);
+    expect(cookWaits(state)).toEqual({ for: 'burner', name: 'Остап', words });
+
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' }).accepted).toBe(true);
+    until(state, () => state.pass.length === 1, events);
+    expect(events.some(({ type }) => type === (burnt ? 'DISH_DISCARDED' : 'DISH_TAKEN'))).toBe(true);
+    expect(cookWaits(state)).toBeNull();
+    // The orders of burnt pans are open again: without their guests nothing is left to cook.
+    if (burnt) { state.orders.splice(0, 2); state.guests.splice(0, 2); }
+    for (let i = 0; i < 300; i += 1) step(state, pause, events);
+    expect(done(events)).toEqual([{ type: 'WORKER_DONE', workerId: ID, operationId: 'cook', count: 1, dishId: 'toast' }]);
+    expect(state.pass).toMatchObject([{ dishId: 'toast', byStaff: true, doneness: 100 }]);
+    expect(value(state)).toBe(total);
+    expect(waresWhole(state)).toBe(true);
+    reload(state);
   });
 });
 

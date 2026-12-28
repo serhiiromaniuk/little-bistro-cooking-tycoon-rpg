@@ -12,8 +12,8 @@ import type { GrowthEvent } from './growth.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { post, writeOff } from './ledger.ts';
 import { ownerOf, setOut } from './movement.ts';
-import { openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, CHOP_ID, isPlated, nextStep, paidStops, pickupStops, storePrep, takeFood, takeForPrep, takePrep, takePortion, wareSpare } from './recipes.ts';
+import { NO_WARE_WORDS, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
+import { advanceFood, CHOP_ID, isPlated, holdFor, nextStep, noWare, paidStops, pickupStops, storePrep, takeFood, takeForPrep, takePrep, takePortion, wareSpare } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf, isSinkWork } from './tasks.ts';
@@ -166,12 +166,17 @@ const passHasRoom = (state: GameState, worker: WorkerState) => state.pass.length
 
 type Move = Pick<WorkerTask, 'operationId' | 'targetId' | 'dishId'>;
 
-/** Where a step of a recipe is done now, if it can be: a station nobody else holds. Null is the pass. */
-function placeFor(state: GameState, worker: WorkerState, step: Step | null, dishId: string): Move | null {
+/**
+ * Where a step of a recipe is done now, if it can be: a station nobody else holds. A null step is the
+ * pass. The cook's burner is the second one, which leaves Lev his own; he takes the first when that
+ * is all there is, and keeps to the one he has walked to (`at`).
+ */
+function placeFor(state: GameState, worker: WorkerState, step: Step | null, dishId: string, at?: string): Move | null {
   const free = (targetId: string) => { const owner = ownerOf(state, targetId); return !owner || owner === worker; };
   if (step === null) return passHasRoom(state, worker) ? { operationId: 'pass', targetId: PASS_ID } : null;
   if (step === 'heat') {
-    const slot = workingStoves(state).find(slot => !state.stations[slot] && free(slot));
+    const open = workingStoves(state).filter(slot => !state.stations[slot] && free(slot));
+    const slot = open.find(slot => slot === at) ?? open.at(-1);
     return slot ? { operationId: 'heat', targetId: slot } : null;
   }
   if (step === 'chop') return free('cutting-board') ? { operationId: CHOP_ID, targetId: 'cutting-board' } : null;
@@ -200,26 +205,50 @@ function headCookFree(state: GameState): boolean {
   return !isSpent(state) && !breakLeftTicks(state) && !head.task && !head.walk?.targetId && !head.carrying;
 }
 
+/** Why the cook, by name, stands with food in his hands; null while he does not. Lev's pans are Lev's to lift. */
+export function cookWaits(state: GameState): { for: 'burner' | 'board' | 'counter' | 'ware' | 'pass'; name: string; words: string } | null {
+  if (state.phase !== 'service' && state.phase !== 'closing') return null;
+  const worker = state.staff.find(({ id, works }) => works && isCook(id));
+  if (!worker?.carrying || worker.task) return null;
+  const { dishId } = worker.carrying, step = nextStep(worker.carrying);
+  if (placeFor(state, worker, step, dishId)) return null;
+  const { name } = findWorker(worker.id)!;
+  if (step === null) return { for: 'pass', name, words: 'чекає: видача заповнена' };
+  if (step === 'heat') return { for: 'burner', name, words: `чекає: ${workingStoves(state).length > 1 ? 'обидві конфорки зайняті' : 'плита зайнята'}` };
+  if (step === 'chop') return { for: 'board', name, words: 'чекає: дошка зайнята' };
+  if (step === 'plate' && !state.wares[wareOf(dishId)].clean) return { for: 'ware', name, words: `чекає: ${NO_WARE_WORDS[noWare(dishId)].toLowerCase()}` };
+  return { for: 'counter', name, words: 'чекає: стільниця зайнята' };
+}
+
+/** The order Lev is on his way to collect, from its source or as a portion from the shelf. */
+function headClaim(state: GameState, open: ReturnType<typeof openOrders>) {
+  const head = state.characters.find(({ id }) => id === 'hero-1')!;
+  if (head.carrying) return undefined;
+  if (head.walk?.targetId === 'shelf' && !state.aside && !head.load) return open.find(({ prepared }) => prepared);
+  return open.find(({ orderId }) => orderId === head.task?.guestId);
+}
+
 /**
  * What the cook does next, at `at` only when he has just arrived there: take the food in his hands
  * on, or begin the first order he knows for which there is no food and will be a ware. A new order
  * is Lev's for `COOK_WAIT_TICKS` while Lev is free, unless the cook has already set off for that
- * dish (`claimed`). Call with no task of his own, or it would count against itself.
+ * dish (`claimed`). The order Lev is walking to collect stays his, with its products and its ware,
+ * even if the cook would touch them first. Call with no task of his own, or it would count against itself.
  */
 function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: string): Move | null {
   const here = (move: Move | null) => move && (!at || move.targetId === at) ? move : null;
   const { carrying } = worker;
-  if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId));
+  if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId, at));
   const known = cookDishes(state, worker.id);
   const free = unitsOf(state.batches);
   const yields = headCookFree(state);
   const open = openOrders(state);
-  const head = state.characters.find(h => h.id === 'hero-1')!;
-  const headOrder = open.find(order => order.orderId === head.task?.guestId);
+  const claim = headClaim(state, open);
+  if (claim && !claim.prepared) holdFor(state, free, claim.dishId);
   for (const order of familyFirst(open, state)) {
     const { dishId, prepared, waitedTicks } = order;
-    if (order === headOrder || !known.includes(dishId)) continue;
-    if ((dishId === 'tea' && !kettleAvailable(state)) || !wareSpare(state, dishId)) continue;
+    if (order === claim || !known.includes(dishId)) continue;
+    if ((dishId === 'tea' && !kettleAvailable(state)) || !wareSpare(state, dishId, claim && wareOf(claim.dishId) === wareOf(dishId) ? 1 : 0)) continue;
     if (yields && dishId !== claimed && waitedTicks < COOK_WAIT_TICKS) continue;
     if (prepared) {
       if (!state.aside && !ownerOf(state, 'shelf') && (!at || at === 'shelf')) return { operationId: 'portion', targetId: 'shelf', dishId };

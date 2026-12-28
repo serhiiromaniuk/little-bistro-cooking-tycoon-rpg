@@ -354,6 +354,8 @@ describe('D10 temporary repair', () => {
     game.state.wroteOff = true;
     send(game, { type: 'PATCH' });
     game.state.tick = 2370;
+    // Lev's pan holds the sound burner, so the cook takes the patched one.
+    game.state.stations.stove2 = { food: newFood(EGGS, 0), startTick: 2370 };
     cook.carrying = { ...newFood(EGGS, 0), byStaff: true };
     until(game, () => !!game.state.stations.stove);
     const start = game.state.stations.stove!.startTick;
