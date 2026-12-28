@@ -32,7 +32,7 @@ describe('open sections', () => {
     const state = night();
     expect(open(state)).toEqual(FIRST_NIGHT);
     expect(fresh(state)).toEqual([]);
-    expect(BUILD_MARK_MINOR).toBe(180_000);
+    expect(BUILD_MARK_MINOR).toBe(150_000);
   });
 
   it.each([['D01', 'book'], ['D11', 'staff'], ['F10', 'staff'], ['J01', 'lab']])('opens a new section with %s', (skill, section) => {
@@ -52,7 +52,7 @@ describe('open sections', () => {
     expect(send(state, { type: 'OPEN_SECTION', section: 'book' }).changed).toBe(false);
   });
 
-  it('opens the building once the till has held 1800 ₴, also when the money is spent before the night', () => {
+  it('opens the building once the till has held 1500 ₴, also when the money is spent before the night', () => {
     const state = createGameState(1);
     state.phase = 'service';
     post(state, 'sale', BUILD_MARK_MINOR - state.cashMinor - 1, 'order-1');

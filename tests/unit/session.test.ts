@@ -9,7 +9,7 @@ import { BookTab } from '../../src/ui/BookTab';
 import { findSkill } from '../../src/content/skills';
 import { createSession as createActualSession, SCENE_TICKS, SMILE_TICKS, type Kitchen } from '../../src/app/session';
 import { createGameState } from '../../src/core/state';
-import { planDay } from '../../src/core/guests';
+import { fullPatience, planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
 import type { SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
@@ -575,7 +575,7 @@ test('guest notice snapshot publishes at the patience threshold and when the din
   const guest = state.guests[0]!;
   guest.phase = 'ordering';
   state.orders = [];
-  guest.patience = 675; // One quarter of a student’s Day 1 patience.
+  guest.patience = Math.ceil(fullPatience(guest.type, state.day) / 4); // One quarter of a student’s Day 1 patience.
   const session = createSession(() => {}, { state });
   const seen: string[] = [];
   session.subscribe(() => seen.push(session.guestNoticeSnapshot()));

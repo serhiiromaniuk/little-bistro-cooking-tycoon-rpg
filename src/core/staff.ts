@@ -282,7 +282,10 @@ function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: 
   if (carrying) return here(placeFor(state, worker, nextStep(carrying), carrying.dishId, at));
   const known = cookDishes(state, worker.id);
   const free = unitsOf(state.batches);
+  const lev = state.characters[0]!;
   const yields = headCookFree(state);
+  const finishing = !isSpent(state) && !breakLeftTicks(state) && (lev.carrying ||
+    Object.values(state.stations).some(pan => pan && !pan.food.byStaff));
   const open = openOrders(state);
   const claim = headClaim(state, open);
   if (claim && !claim.prepared) holdFor(state, free, claim.dishId);
@@ -290,7 +293,7 @@ function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: 
     const { dishId, prepared, waitedTicks } = order;
     if (order === claim || !known.includes(dishId)) continue;
     if ((dishId === 'tea' && !kettleAvailable(state)) || !wareSpare(state, dishId, claim && wareOf(claim.dishId) === wareOf(dishId) ? 1 : 0)) continue;
-    if (yields && dishId !== claimed && waitedTicks < COOK_WAIT_TICKS) continue;
+    if ((yields || (finishing && order === open[0])) && dishId !== claimed && waitedTicks < COOK_WAIT_TICKS) continue;
     if (prepared) {
       if (!state.aside && !ownerOf(state, 'shelf') && (!at || at === 'shelf')) return { operationId: 'portion', targetId: 'shelf', dishId };
       continue;

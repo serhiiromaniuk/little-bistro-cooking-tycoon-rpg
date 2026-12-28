@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateReach } from '../../scripts/validate-content';
 import { FUTURE_TIP, findSkill } from '../../src/content/skills';
+import { findOperation } from '../../src/content/operations';
 import { handWorkRate } from '../../src/core/breakdowns';
 import { dispatch } from '../../src/core/commands';
 import { burnerOf, heatingTicksOf, heatOf } from '../../src/core/heat';
@@ -50,9 +51,12 @@ describe('Kitchen of the future', () => {
   });
 
   it('takes a quarter off work at the stations, by hand or not, and nothing off the tables', () => {
-    for (const targetId of ['cutting-board', 'counter', 'sink']) {
-      expect([ticksFor(night([]), targetId, 210, 3), ticksFor(night(['J04']), targetId, 210, 3)]).toEqual([70, 53]);
-      expect([ticksFor(night([]), targetId, 210, 7, true), ticksFor(night(['J04']), targetId, 210, 7, true)]).toEqual([30, 23]);
+    for (const id of ['chop', 'mix', 'assemble', 'wash']) {
+      const { stationIds, work, passiveRate, boostRate } = findOperation(id)!;
+      const targetId = stationIds[0]!;
+      const times = (skills: string[]) => [ticksFor(night(skills), targetId, work, passiveRate), ticksFor(night(skills), targetId, work, boostRate, true)];
+      expect(times([])).toEqual(id === 'wash' ? [60, 20] : [50, 25]);
+      expect(times(['J04'])).toEqual(id === 'wash' ? [45, 15] : [38, 19]);
     }
     expect(ticksFor(night(['J04']), 'table-1', 300, 6)).toBe(ticksFor(night([]), 'table-1', 300, 6));
   });

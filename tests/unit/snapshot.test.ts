@@ -1040,7 +1040,7 @@ it('keeps a warning on its way and one already given', () => {
   const state = awaitEggs(createGameState(1));
   state.phase = 'service';
   state.skills = ['D03', 'D04'];
-  state.guests[0]!.patience = 4320;
+  state.guests[0]!.patience = 4752;
   state.characters[1]!.cell = { ...startLayout.entries.find(({ id }) => id === 'table-1')!.anchors[0]! };
   expect(dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'warn', targetId: 'table-1' }).accepted).toBe(true);
   expect(state.characters[1]!.task).toMatchObject({ stage: 'working', mode: 'passive', guestId: 'g1-1' });
@@ -1051,7 +1051,7 @@ it('keeps a warning on its way and one already given', () => {
     (saved: any) => { saved.characters[1].task.guestId = 'g1-2'; },
     (saved: any) => { saved.characters[1].task.mode = 'manual'; },
     (saved: any) => { saved.guests[0].warned = true; },
-    (saved: any) => { saved.guests[0].patience = 4321; },
+    (saved: any) => { saved.guests[0].patience = 4753; },
     (saved: any) => { delete saved.guests[0].warned; },
     (saved: any) => { saved.skills = ['D03']; },
   ]) expectRejected(envelope => { envelope.state = data().state; damage(envelope.state); });

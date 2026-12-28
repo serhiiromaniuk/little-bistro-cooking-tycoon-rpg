@@ -15,7 +15,7 @@ import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { isTable, roomOf } from './room.ts';
 import { firstGuest } from '../content/story.ts';
-import { findWorker } from '../content/staff.ts';
+import { findWorker, WAITER_TIP_MINOR } from '../content/staff.ts';
 import { cookDishes, cookWaits } from './staff.ts';
 import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
@@ -513,7 +513,7 @@ function takeOrder(state: GameState, guest: Guest, characterId: HeroId | null): 
     : choose(found => !stopped.includes(found.id) && (guest.id !== firstGuest.id || found.id === firstGuest.dishId));
   if (!usual && dish && !canOrder(state, dish)) {
     events.push({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: dish.id });
-    if (!guest.substituted) guest.patience = Math.max(0, guest.patience - fullPatience(guest.type, state.day) * 0.25);
+    if (!guest.substituted) guest.patience = Math.max(0, guest.patience - Math.round(fullPatience(guest.type, state.day) * 0.25));
     guest.substituted = true;
     dish = choose(found => !stopped.includes(found.id) && canOrder(state, found));
   }
@@ -599,6 +599,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   if (state.skills.includes('J03') && !byStaff && quality >= TRADITION_TIP.quality) order.tipMinor = (order.tipMinor ?? 0) + TRADITION_TIP.minor;
   if (state.skills.includes('J04') && state.tick - guest.sinceTick <= FUTURE_TIP.ticks) order.tipMinor = (order.tipMinor ?? 0) + FUTURE_TIP.minor;
   if (state.skills.includes('J05') && REGULAR_PLACE.guests.includes(guest.type)) order.tipMinor = (order.tipMinor ?? 0) + REGULAR_PLACE.tipMinor;
+  if (actor.id === 'waiter-1') order.tipMinor = (order.tipMinor ?? 0) + WAITER_TIP_MINOR;
   actor.carrying = null;
   if (state.skills.includes('D01')) state.book.visits[guest.type] = (state.book.visits[guest.type] ?? 0) + 1;
   recordDelivery(state, order);

@@ -113,7 +113,16 @@ function districtArrivals(state: DemandState, duration: number) {
 
 /** Expected arrival times for the given day and shift length. */
 export function demandPlan(state: DemandState, duration: number): number[] {
-  if (state.day < DISTRICT_FROM_DAY) return demandOffsets(state.reputation / 100, state.menu.length, duration, attractionOf(state));
+  if (state.day < DISTRICT_FROM_DAY) {
+    const offsets = demandOffsets(state.reputation / 100, state.menu.length, duration, attractionOf(state));
+    if (state.day === 1 || duration < 4800) return offsets;
+    // Ease the lunch rush halfway towards even spacing. Leave time for the last
+    // guests to sit down before closing, even after the random spread.
+    return offsets.map((offset, i) => {
+      const even = (i + 0.5) * duration / offsets.length;
+      return Math.max(1, Math.round((offset + even) / 2) - 500);
+    });
+  }
   const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
   const visits = [regularVisit(state, duration), criticVisit(state.seed, state.day, duration), ...familiarVisits(state, duration)];
   return [...offsets, ...visits.flatMap(visit => visit ? [visit.tick] : [])].sort((a, b) => a - b);
@@ -314,7 +323,7 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
     } else if (guest.phase === 'to-table') {
       if (walk(guest)) {
         guest.phase = 'ordering';
-        if (state.items.includes('comfy-chairs')) guest.patience += fullPatience(guest.type, state.day) * 0.15;
+        if (state.items.includes('comfy-chairs')) guest.patience += Math.round(fullPatience(guest.type, state.day) * 0.15);
         events.push({ type: 'GUEST_SEATED', guestId: guest.id, tableId: guest.tableId! });
       }
     } else if (guest.phase === 'eating') {

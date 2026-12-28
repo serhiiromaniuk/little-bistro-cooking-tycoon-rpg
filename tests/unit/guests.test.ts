@@ -27,7 +27,7 @@ describe('guest service', () => {
   it('opens a game with a grandma who asks for tea and hands the cup back', () => {
     for (let seed = 0; seed < 100; seed++) {
       const state = service(seed);
-      expect(state.arrivals[0]).toMatchObject({ id: 'g1-1', type: 'grandma', returnsDishes: true, patience: 3600 });
+      expect(state.arrivals[0]).toMatchObject({ id: 'g1-1', type: 'grandma', returnsDishes: true, patience: 3960 });
       expect(state.arrivals[0]!.budgetMinor).toBeGreaterThanOrEqual(5000);
       state.arrivals = state.arrivals.slice(0, 1);
       for (let tick = 0; tick < 100; tick++) step(state, pause);
@@ -41,13 +41,13 @@ describe('guest service', () => {
     expect(state.rngState).toBe(943965397);
     // Drawn by the build before the script, from seed 42.
     expect(state.arrivals.slice(1)).toEqual([
-    { id: 'g1-2', tick: 705, type: 'grandma', budgetMinor: 8760, returnsDishes: true, patience: 3600 },
-    { id: 'g1-3', tick: 1457, type: 'student', budgetMinor: 7286, returnsDishes: true, patience: 2700 },
-    { id: 'g1-4', tick: 2043, type: 'student', budgetMinor: 7903, returnsDishes: false, patience: 2700 },
-    { id: 'g1-5', tick: 2874, type: 'grandma', budgetMinor: 8620, returnsDishes: false, patience: 3600 },
-    { id: 'g1-6', tick: 3566, type: 'grandma', budgetMinor: 5759, returnsDishes: false, patience: 3600 },
-    { id: 'g1-7', tick: 4188, type: 'student', budgetMinor: 6740, returnsDishes: true, patience: 2700 },
-    { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3600 },
+    { id: 'g1-2', tick: 705, type: 'grandma', budgetMinor: 8760, returnsDishes: true, patience: 3960 },
+    { id: 'g1-3', tick: 1457, type: 'student', budgetMinor: 7286, returnsDishes: true, patience: 2970 },
+    { id: 'g1-4', tick: 2043, type: 'student', budgetMinor: 7903, returnsDishes: false, patience: 2970 },
+    { id: 'g1-5', tick: 2874, type: 'grandma', budgetMinor: 8620, returnsDishes: false, patience: 3960 },
+    { id: 'g1-6', tick: 3566, type: 'grandma', budgetMinor: 5759, returnsDishes: false, patience: 3960 },
+    { id: 'g1-7', tick: 4188, type: 'student', budgetMinor: 6740, returnsDishes: true, patience: 2970 },
+    { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3960 },
     ]);
   });
   it('draws the first five types from Day 2 in their shares, each with its own budget, patience and habit of returning', () => {
@@ -151,12 +151,12 @@ it('adds exactly 15% of full patience when the guest sits, once, and preserves i
   state.guests = [guest('g1-1', 'to-table', 2600, 'table-1')];
   state.guests[0]!.cell = { x: 8, y: 1 };
   expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_SEATED', guestId: 'g1-1', tableId: 'table-1' });
-  expect(state.guests[0]!.patience).toBe(2600 + 2700 * 0.15);
+  expect(state.guests[0]!.patience).toBe(2600 + Math.round(2970 * 0.15));
   const loaded = readSnapshot(createSnapshot(state, 1));
   expect(loaded.ok).toBe(true);
   if (!loaded.ok) throw Error('save rejected');
   advanceGuests(loaded.snapshot.state);
-  expect(loaded.snapshot.state.guests[0]!.patience).toBe(3003);
+  expect(loaded.snapshot.state.guests[0]!.patience).toBe(3044);
 });
 
 it('uses the size of the selected menu for the next day demand', () => {
@@ -326,7 +326,7 @@ describe('a warning of a delay (D04)', () => {
     expect(daughter.task).toMatchObject({ operationId: 'warn', mode: 'passive', progress: 19 });
     const before = state.guests[0]!.patience;
     run(state, 1);
-    expect(state.guests[0]).toMatchObject({ warned: true, patience: before + 540 - 2 });
+    expect(state.guests[0]).toMatchObject({ warned: true, patience: before + 594 - 2 });
     expect(daughter.task).toBeNull();
     expect(orderTickets(state)[0]!.warning).toBe('done');
     expect(warn(state)).toMatchObject({ accepted: false, reason: 'nothing-to-warn' });
@@ -387,7 +387,7 @@ describe('a warning of a delay (D04)', () => {
     warn(inTime.state);
     // Two units of patience a tick: 2 are left when the twentieth tick of work begins.
     run(inTime.state, 20);
-    expect(inTime.state.guests[0]).toMatchObject({ phase: 'waiting-food', warned: true, patience: 540 });
+    expect(inTime.state.guests[0]).toMatchObject({ phase: 'waiting-food', warned: true, patience: 594 });
 
     const late = waiting(38);
     warn(late.state);
@@ -399,14 +399,14 @@ describe('a warning of a delay (D04)', () => {
   });
 
   it('stays under 1.6 of the full patience, chairs and greeting included', () => {
-    // Full 2700, a greeting 270 and chairs 405: 3375, and the warning's 540 still fit under 4320.
-    const { state } = waiting(3375);
+    // Full 2970, a greeting 297 and chairs 446: 3713, and the warning's 594 still fit under 4752.
+    const { state } = waiting(3713);
     warn(state);
     run(state, 20);
-    expect(state.guests[0]!.patience).toBe(3375 - 38 + 540 - 2);
-    const full = waiting(4200);
+    expect(state.guests[0]!.patience).toBe(3713 - 38 + 594 - 2);
+    const full = waiting(4600);
     warn(full.state);
     run(full.state, 20);
-    expect(full.state.guests[0]!.patience).toBe(4320 - 2);
+    expect(full.state.guests[0]!.patience).toBe(4752 - 2);
   });
 });

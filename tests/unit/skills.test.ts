@@ -53,8 +53,8 @@ describe('skills', () => {
     expect(heatOf(pan(0), 200).stage).toBe('overcooking');
     expect(heatOf(pan(0), 200, ['F03']).stage).toBe('ready');
     const guest = { id: 'g1-1', type: 'student', greeted: false, warned: false, patience: fullPatience('student', 1) } as Guest;
-    const baseline = structuredClone(guest); greet(baseline, state); expect(baseline.patience).toBe(2700);
-    state.skills.push('D03'); greet(guest, state); greet(guest, state); expect(guest.patience).toBe(2970);
+    const baseline = structuredClone(guest); greet(baseline, state); expect(baseline.patience).toBe(2970);
+    state.skills.push('D03'); greet(guest, state); greet(guest, state); expect(guest.patience).toBe(3267);
   });
 });
 

@@ -1,6 +1,7 @@
 // F06 in play (TR §3.3 «T29 substitutes»): who gets which unit, what it costs and what is saved.
 import { describe, expect, it } from 'vitest';
 import { ingredients, type IngredientId } from '../../src/content/ingredients';
+import { COOK_WAIT_TICKS } from '../../src/content/staff';
 import { assistantPrepCount } from '../../src/core/assistantPrep';
 import { writeBoard } from '../../src/core/board';
 import { step } from '../../src/core/clock';
@@ -171,6 +172,8 @@ describe('work in progress', () => {
     state.phase = 'night';
     send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
     state.phase = 'service';
+    // Long enough for Ostap to begin beside a busy Lev.
+    state.tick = COOK_WAIT_TICKS;
     collect(state);
     send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     until(state, () => hero(state).task?.stage === 'working' && state.staff[0]!.task?.stage === 'working');

@@ -429,7 +429,7 @@ describe('the electronic queue', () => {
     const { tapped, queued, state } = both(state => { state.batches = state.batches.filter(batch => batch.ingredientId !== 'eggs'); });
     expect(state.orders[0]!.dishId).not.toBe('fried-eggs');
     expect(queued).toEqual({ ...tapped, greeted: false });
-    expect(queued).toMatchObject({ substituted: true, patience: 1000 - fullPatience('student', 1) * 0.25 });
+    expect(queued).toMatchObject({ substituted: true, patience: 1000 - Math.round(fullPatience('student', 1) * 0.25) });
   });
   it('lets a guest go who can pay for nothing', () => {
     const { queued, state, events } = both((_state, guest) => { guest.budgetMinor = 100; });

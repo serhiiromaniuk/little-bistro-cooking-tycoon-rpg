@@ -4,7 +4,7 @@ import { startLayout } from '../../src/content/layout';
 import { chooseDish, newFood } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
 import { WARE_SUPPLY, type Food, type GameState, type Pan } from '../../src/core/state';
-import type { Guest } from '../../src/core/guests';
+import { fullPatience, type Guest } from '../../src/core/guests';
 import { sinkJob, takesFromRack, WARE_KINDS, waresInUse } from '../../src/core/wares';
 import { dispatch, type Command } from '../../src/core/commands';
 import { step, type StepEvent } from '../../src/core/clock';
@@ -48,7 +48,7 @@ export function pan(startTick: number, dishId = 'fried-eggs'): Pan {
 export function awaitEggs(state: GameState, count = 1): GameState {
   for (const [tableId, cell] of Object.entries(startLayout.guestCells.seats).slice(0, count)) {
     const id = `g${state.day}-${state.guests.length + 1}`;
-    state.guests.push({ id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2700,
+    state.guests.push({ id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: fullPatience('student', 1),
       phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId, cell: { ...cell }, path: [], stepTicks: 0 });
     state.orders.push({ id, guestId: id, dishId: 'fried-eggs', priceMinor: 7000 });
   }

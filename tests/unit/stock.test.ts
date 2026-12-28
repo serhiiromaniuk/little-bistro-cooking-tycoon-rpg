@@ -57,7 +57,7 @@ function waiting(...dishIds: string[]): GameState {
 /** A guest at a table who is about to order. */
 function ordering(state: GameState, tableId: 'table-1' | 'table-2', budgetMinor = 9000): void {
   state.phase = 'service';
-  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2700, phase: 'ordering',
+  state.guests.push({ id: 'g1-8', tick: 0, type: 'student', budgetMinor, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2970, phase: 'ordering',
     sinceTick: 0, quality: null, ware: null, tableId, cell: { ...startLayout.guestCells.seats[tableId] }, path: [], stepTicks: 0 });
 }
 const left = (state: GameState, ingredientId: string) =>
@@ -327,7 +327,7 @@ describe('unavailable dishes', () => {
     expect(state.orders[0]?.dishId).toBe('tea');
     // Walk time also costs patience; compare to the state at arrival in a direct invocation below.
     expect(guest.substituted).toBe(true);
-    expect(guest.patience).toBeLessThanOrEqual(before - 675);
+    expect(guest.patience).toBeLessThanOrEqual(before - 743);
     expect(reload(state).guests[0]?.substituted).toBe(true);
   });
 
@@ -340,11 +340,11 @@ describe('unavailable dishes', () => {
     const guest = state.guests[0]!;
     const hero = state.characters[1]!;
     expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'DISH_UNAVAILABLE', guestId: guest.id, dishId: 'toast' });
-    expect(guest.patience).toBe(2025);
+    expect(guest.patience).toBe(2227);
     expect(guest.phase).toBe('leaving');
     guest.phase = 'ordering'; guest.tableId = 'table-1';
     expect(useTarget(state, hero, 'table-1')).toContainEqual({ type: 'GUEST_LEFT', guestId: guest.id, reason: 'stockout' });
-    expect(guest.patience).toBe(2025);
+    expect(guest.patience).toBe(2227);
     expect(state.orders).toHaveLength(0);
   });
 });

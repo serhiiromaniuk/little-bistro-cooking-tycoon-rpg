@@ -5,7 +5,7 @@ import type * as clock from '../../src/core/clock';
 import { guestTypes } from '../../src/content/guests';
 import { findSkill } from '../../src/content/skills';
 import { variants } from '../../src/content/variants';
-import { ALONE, BY_HAND, QUICK } from './player';
+import { QUICK } from './player';
 import { authorRun, familyRun, simulate, staffedRun, type Strategy } from './simulation';
 
 /** The core step budget of TR §6.1, in ms. Here it is measured on a desktop, so it says nothing of a phone. */
@@ -94,20 +94,6 @@ describe.skipIf(!process.env.SIM_LONG)('R5 hundred-day builds', () => {
       expect(ratio, `seed ${seed}`).toBeLessThanOrEqual(2.5);
     }
   });
-});
-
-// The baseline of GDD §15 «human pace»: the books, the ware and an empty house every evening are
-// checked inside `simulate`, so what is asserted here is only that both ways of playing live.
-describe.skipIf(!process.env.SIM_LONG)('a hundred days at a human pace', () => {
-  it.each([familyRun, staffedRun].flatMap(strategy => [ALONE, BY_HAND].flatMap(habits => SEEDS.map(seed => ({ name: strategy.name, strategy, habits, byHand: habits.byHand, seed })))))('$name, hand work $byHand, seed $seed', ({ strategy, habits, byHand, seed }) => {
-    const { row, state, daily, shifts, purchaseDays } = simulate(seed, 100, strategy, { habits });
-    console.log(JSON.stringify({ pace: 'human', strategy: row.strategy, byHand, seed, guests: row.guests, paid: row.paid, result: row.result, till: row.till, lossDays: daily.filter(day => day.resultMinor < 0).length,
-      hall: purchaseDays['larger-hall'], longDays: row.longDays, levShare: +(row.levServed / (row.levServed + row.cookServed)).toFixed(2), ...shifts }));
-    expect(row.result).toBeGreaterThan(0);
-    expect(row.till).toBeGreaterThan(0);
-    expect([row.loans, row.supplies]).toEqual([0, 0]);
-    if (strategy.shiftHours) expect(state.shiftHours).toBe(15);
-  }, 600_000);
 });
 
 // The same family earns the prerequisites in ordinary play, then chooses one specialization.

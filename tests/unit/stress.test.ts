@@ -66,6 +66,8 @@ function command(next: (limit: number) => number, state: GameState): Command {
   if ((hero.task?.operationId === 'assemble' || hero.task?.operationId === 'chop') && next(4)) return { type: 'SELECT_CHARACTER', characterId };
   const dirtyTable = Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]);
   if (dirtyTable && next(4) === 0) return { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: dirtyTable };
+  // What was set aside is rarely fetched by pure chance.
+  if (characterId === 'hero-1' && state.aside && !carrying && !hero.task && next(4) === 0) return { type: 'WALK', characterId, targetId: 'shelf' };
   switch (next(19)) {
     case 18: return { type: 'ASSIGN_TASK', characterId: next(4) ? 'hero-1' : characterId, operationId: 'wash' };
     case 0: case 1: return { type: 'WALK', characterId, targetId: targets[next(targets.length)] };

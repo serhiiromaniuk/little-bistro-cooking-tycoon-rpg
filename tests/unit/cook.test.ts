@@ -572,6 +572,14 @@ describe('who takes a new order', () => {
     expect(state.pass[0]).toMatchObject({ dishId: 'tea', byStaff: true });
   });
 
+  it.each(['in hand', 'on the stove'])('gives Lev time to finish his dish %s before taking the next order', place => {
+    const state = awaiting(hired(), 'fried-eggs', 2);
+    if (place === 'in hand') state.characters[0]!.carrying = raw();
+    else state.stations.stove = pan(0);
+    expect(begun(state, COOK_WAIT_TICKS - 1)).toBe(false);
+    expect(begun(state)).toBe(true);
+  });
+
   it('leaves Lev the order he is walking to collect, and takes the next', () => {
     const state = awaiting(hired(), 'fried-eggs', 2);
     state.tick = COOK_WAIT_TICKS;

@@ -1,7 +1,7 @@
 // Every score here is worked out by hand from the weights of GDD §7.
 //   student: quality 20, speed 15, hospitality 10, atmosphere 10, price 35, reliability 10
 //   grandma: quality 30, speed 5, hospitality 30, atmosphere 15, price 10, reliability 10
-// On Day 1 a student waits 2700 ticks and a grandma 3600.
+// On Day 1 a student waits 2970 ticks and a grandma 3960.
 import { items } from '../../src/content/items';
 import { describe, expect, it } from 'vitest';
 import { beginClosing, lastCall } from '../../src/core/day';
@@ -44,14 +44,14 @@ describe('decorations', () => {
     [[], 50, 78], [['plant'], 55, 79], [['lamp'], 58, 79], [['record-player'], 62, 80],
     [['plant', 'lamp', 'record-player'], 75, 81], [['chalkboard', 'comfy-chairs', 'pro-knife'], 50, 78],
   ])('with %j judge the room %i and the visit %i', (owned, atmosphere, score) => {
-    const state = house(guest('paying', 810, { quality: 90 }));
+    const state = house(guest('paying', 891, { quality: 90 }));
     state.items = owned;
     pay(state);
     expect(state.reviews).toMatchObject([{ scores: { atmosphere }, score }]);
   });
 
   it('change no score bought after the guest has judged, and never raise the room above 100', () => {
-    const state = house(guest('paying', 810, { quality: 90 }));
+    const state = house(guest('paying', 891, { quality: 90 }));
     pay(state);
     state.items = ['plant'];
     expect(state.reviews[0]!.scores.atmosphere).toBe(50);
@@ -61,7 +61,7 @@ describe('decorations', () => {
 
 describe('the review of each way of leaving', () => {
   it('judges all six factors of a guest who paid', () => {
-    const state = house(guest('paying', 810, { quality: 90 }));
+    const state = house(guest('paying', 891, { quality: 90 }));
     pay(state);
     // 20*90 + 15*60 + 10*70 + 10*50 + 35*84 + 10*100 = 7840
     expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'student',
@@ -69,15 +69,15 @@ describe('the review of each way of leaving', () => {
   });
 
   it('counts the greeting and the substitution, and weighs them as the type does', () => {
-    const state = house(guest('paying', 900, { type: 'grandma', quality: 79, greeted: true, warned: false, substituted: true }));
+    const state = house(guest('paying', 990, { type: 'grandma', quality: 79, greeted: true, warned: false, substituted: true }));
     pay(state);
     // 30*79 + 5*50 + 30*85 + 15*50 + 10*80 + 10*40 = 7120
     expect(state.reviews).toMatchObject([{ scores: { quality: 79, speed: 50, hospitality: 85, atmosphere: 50, price: 80, reliability: 40 }, score: 71 }]);
   });
 
   //   office: 15, 40, 10, 5, 15, 15 · couple: 20, 10, 20, 35, 5, 10 · gourmet: 50, 5, 15, 15, 5, 10
-  // On Day 2 they wait 1400, 2200 and 2000 ticks; 30% of it left is a speed of 60.
-  it.each([['office', 420, 75], ['couple', 660, 70], ['gourmet', 600, 80]] as const)('weighs the visit of the %s guest their own way', (type, patience, score) => {
+  // On Day 2 they wait 1540, 2420 and 2200 ticks; 30% of it left is a speed of 60.
+  it.each([['office', 462, 75], ['couple', 726, 70], ['gourmet', 660, 80]] as const)('weighs the visit of the %s guest their own way', (type, patience, score) => {
     const state = house(guest('paying', patience, { type, quality: 90 }));
     state.day = 2;
     pay(state);
@@ -111,30 +111,30 @@ describe('the review of each way of leaving', () => {
   });
 
   it('takes a refusal out on the hospitality', () => {
-    const state = house(guest('waiting-food', 1350, { greeted: true }));
+    const state = house(guest('waiting-food', 1485, { greeted: true }));
     expect(dispatch(state, createPauseController(), { type: 'REFUSE_ORDER', orderId: 'g1-1' }).accepted).toBe(true);
     // (15*100 + 10*55 + 10*50 + 10*0) / 45 = 56.7
     expect(state.reviews).toMatchObject([{ scores: { speed: 100, hospitality: 55, atmosphere: 50, reliability: 0 }, score: 57 }]);
   });
 
   it('counts a warning of a delay as 15 more of hospitality (D04)', () => {
-    const state = house(guest('waiting-food', 1350, { greeted: true, warned: true }));
+    const state = house(guest('waiting-food', 1485, { greeted: true, warned: true }));
     dispatch(state, createPauseController(), { type: 'REFUSE_ORDER', orderId: 'g1-1' });
     // (15*100 + 10*70 + 10*50 + 10*0) / 45 = 60
     expect(state.reviews).toMatchObject([{ scores: { hospitality: 70 }, score: 60 }]);
   });
 
   it('judges a guest for whom there was nothing to cook', () => {
-    const state = house(guest('ordering', 2700, { type: 'grandma' }));
+    const state = house(guest('ordering', 2970, { type: 'grandma' }));
     state.batches = [];
     useTarget(state, state.characters[1]!, 'table-1');
-    // The unavailable dish costs a quarter of the full patience: 2700 - 900 = 1800 of 3600.
+    // The unavailable dish costs a quarter of the full patience: 2970 - 990 = 1980 of 3960.
     // The daughter greets whoever she asks: (5*100 + 30*85 + 15*50 + 10*0) / 60 = 63.3
     expect(state.reviews).toEqual([{ guestId: 'g1-1', type: 'grandma', scores: { speed: 100, hospitality: 85, atmosphere: 50, reliability: 0 }, score: 63 }]);
   });
 
   it('judges an order that closing cancelled', () => {
-    const state = house(guest('waiting-food', 405));
+    const state = house(guest('waiting-food', 446));
     state.phase = 'closing';
     lastCall(state, []);
     // (15*30 + 10*70 + 10*50 + 10*0) / 45 = 36.7
@@ -142,7 +142,7 @@ describe('the review of each way of leaving', () => {
   });
 
   it('judges the whole visit of a guest who pays at the deadline', () => {
-    const state = house(guest('eating', 810, { quality: 90, ware: 'plate' }));
+    const state = house(guest('eating', 891, { quality: 90, ware: 'plate' }));
     state.phase = 'closing';
     lastCall(state, []);
     expect(state.reviews).toMatchObject([{ score: 78 }]);
@@ -151,11 +151,11 @@ describe('the review of each way of leaving', () => {
 });
 
 describe('no review', () => {
-  const arrival = { id: 'g1-9', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 } as const;
+  const arrival = { id: 'g1-9', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2970 } as const;
 
   it.each(['full', 'informed'])('comes from a guest turned away as %s', (reason) => {
-    const state = house(...[1, 2, 3, 4, 5].map(n => guest('queue', 900, { id: `g1-${n}`, cell: { ...queue[n - 1]! } })),
-      guest('ordering', 900, { id: 'g1-6' }), guest('ordering', 900, { id: 'g1-7', tableId: 'table-2' }));
+    const state = house(...[1, 2, 3, 4, 5].map(n => guest('queue', 990, { id: `g1-${n}`, cell: { ...queue[n - 1]! } })),
+      guest('ordering', 990, { id: 'g1-6' }), guest('ordering', 990, { id: 'g1-7', tableId: 'table-2' }));
     state.arrivals = [{ ...arrival }];
     if (reason === 'informed') Object.assign(state, { items: ['chalkboard'], stopList: ['tea', 'toast', 'fried-eggs'] });
     expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-9', reason });
@@ -163,7 +163,7 @@ describe('no review', () => {
   });
 
   it.each(['queue', 'to-table', 'ordering'] as const)('comes from a guest in %s sent home at closing', (phase) => {
-    const state = house(guest(phase, 900));
+    const state = house(guest(phase, 990));
     const events: (GuestEvent | { type: string })[] = [];
     beginClosing(state, events);
     expect(events).toContainEqual({ type: 'GUEST_LEFT', guestId: 'g1-1', reason: 'closed' });
@@ -182,7 +182,7 @@ it('moves the rating a quarter of the way to the mean, and not at all without re
 
 it('scores the actual order price at normal payment and closing', () => {
   for (const closing of [false, true]) {
-    const state = house(guest('paying', 810, { quality: 90 }));
+    const state = house(guest('paying', 891, { quality: 90 }));
     state.orders[0]!.priceMinor = 10500;
     if (closing) lastCall(state, []); else pay(state);
     expect(state.reviews[0]!.scores.price).toBe(34);

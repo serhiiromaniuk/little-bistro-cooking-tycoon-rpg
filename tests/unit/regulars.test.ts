@@ -62,7 +62,7 @@ describe('the regular', () => {
       const plan = demandPlan(state, serviceTicks(state));
       planDay(state);
       const found = state.arrivals.filter(arrival => arrival.type === 'regular');
-      expect(found).toEqual([{ id: found[0]!.id, type: 'regular', patience: 2200, ...forecast }]);
+      expect(found).toEqual([{ id: found[0]!.id, type: 'regular', patience: 2420, ...forecast }]);
       expect(state.arrivals.map(arrival => arrival.tick)).toEqual(plan);
       expect(new Set(state.arrivals.map(arrival => arrival.id)).size).toBe(state.arrivals.length);
     }

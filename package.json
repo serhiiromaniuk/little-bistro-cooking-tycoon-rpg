@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "validate:content": "node scripts/validate-content.ts",
     "test": "vitest run",
-    "test:sim": "SIM_LONG=1 vitest run tests/unit/simulation-r5.test.ts tests/unit/simulation-team.test.ts tests/unit/simulation-traditions.test.ts tests/unit/simulation-future.test.ts tests/unit/simulation-regulars.test.ts --silent=false",
+    "test:sim": "SIM_LONG=1 vitest run tests/unit/simulation-r5.test.ts tests/unit/simulation-pace.test.ts tests/unit/simulation-team.test.ts tests/unit/simulation-traditions.test.ts tests/unit/simulation-future.test.ts tests/unit/simulation-regulars.test.ts --silent=false",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run test && npm run validate:content && python3 art/pack.py --check && npm run build"
   },

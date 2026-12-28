@@ -82,7 +82,7 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
 
   await page.getByRole('button', { name: 'Будівництво' }).tap();
   const card = page.getByRole('region', { name: 'Тераса' });
-  for (const text of ['Два столики надворі', 'Ціна: 1 800 ₴', 'Роботи: 3 дні', 'до 25% більше у суху погоду; у дощ і мороз тут зачинено']) await expect(card).toContainText(text);
+  for (const text of ['Два столики надворі', 'Ціна: 1 500 ₴', 'Роботи: 3 дні', 'до 25% більше у суху погоду; у дощ і мороз тут зачинено']) await expect(card).toContainText(text);
   await card.getByRole('button', { name: 'Почати: Тераса' }).tap();
   await expect(card).toContainText('зроблено 0 з 3');
   await expect.poll(async () => (await saved(page)).works?.projectId).toBe('terrace');

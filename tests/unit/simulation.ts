@@ -98,8 +98,8 @@ export const allStaffRun: Strategy = {
 /** The long day: a trained cook covers what Lev leaves, in a larger hall. */
 export const staffedRun: Strategy = {
   name: 'staffed', pricePercent: 115, project: 'larger-hall', shiftHours: 15,
-  crew: ['helper-1', 'cook-1', 'assistant-1'], teach: ['salad'],
-  skills: ['D01', 'D03', 'D11', 'F07', 'F09', 'F10', 'D06', 'D07', 'F01', 'F03'],
+  crew: ['helper-1', 'cook-1', 'assistant-1'], teach: ['salad'], breaks: true,
+  skills: ['D01', 'D03', 'D11', 'F07', 'F09', 'F10', 'D06', 'D07', 'F01', 'F03', 'F11', 'F12', 'F13'],
   items: ['second-burner', 'comfy-chairs', 'chalkboard'],
 };
 
@@ -255,6 +255,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
         boughtBooks.add(event.itemId);
       } else if (event.type === 'SKILL_ALLOCATED') {
         const skill = findSkill(event.skillId)!;
+        till -= skill.costMinor ?? 0;
         skillDays[event.skillId] = state.day;
         for (const hero of payersOf(skill)) xp[hero].spent += skill.costSp;
       } else if (event.type === 'STORY_REWARD') xp[event.characterId].gifts += 1;
@@ -386,7 +387,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (cutting) return cutting;
     const lev = state.characters[0]!;
     if (strategy.breaks && state.phase === 'service' && state.skills.includes(BREAK_ID) && state.breakTick === null
-      && budgetLeftTicks(state) < TICKS_PER_GAME_HOUR && !lev.task && !lev.walk?.targetId) return { type: 'TAKE_BREAK' };
+      && budgetLeftTicks(state) < TICKS_PER_GAME_HOUR && !lev.task && !lev.walk?.targetId && !lev.carrying
+      && !Object.values(state.stations).some(pan => pan && !pan.food.byStaff)) return { type: 'TAKE_BREAK' };
     // «Відкрити» would not wait for a prep on the board, nor for its products on the way there.
     return state.phase === 'morning' && (lev.task?.portions || lev.carrying) ? null : nextMove(state, player.last());
   };
@@ -442,7 +444,9 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     else if (suppliesOffered(state)) send({ type: 'TAKE_SUPPLIES' });
     for (const id of strategy.skills) {
       const skill = findSkill(id)!;
-      if (!state.skills.includes(id) && skill.prerequisites.every(before => state.skills.includes(before)) && hasHappened(skill, state) && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
+      if (!state.skills.includes(id) && state.cashMinor >= (skill.costMinor ?? 0) + (skill.costMinor ? RESERVE_MINOR : 0)
+        && skill.prerequisites.every(before => state.skills.includes(before)) && hasHappened(skill, state)
+        && payersOf(skill).every(hero => state.growth[hero].sp >= skill.costSp)) send({ type: 'ALLOCATE_SKILL', skillId: id });
     }
     if (strategy.crew && (!strategy.allStaff || state.items.includes('containers'))) {
       const grown = !!strategy.project && finishedProjects(state).includes(strategy.project);

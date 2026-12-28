@@ -39,6 +39,7 @@ it.each([1, 2, 3, 4, 5, 6, 7].flatMap(day => [ALONE, BY_HAND].map(habits => ({ d
   // Five fixed seeds: protect the observed gains without fixing each individual outcome.
   const minimumPaid = habits.byHand ? [40, 61, 63, 65, 62, 65, 65] : [40, 59, 60, 59, 59, 61, 61];
   expect(paid).toBeGreaterThanOrEqual(minimumPaid[day - 1]!);
+  if (!habits.byHand && day >= 4) expect(paid / (paid + lost)).toBeGreaterThanOrEqual(0.85);
   const each = (sum: number) => +(sum / SEEDS.length).toFixed(1);
   const { lost: causes, longestHeld, orders, ...measured } = meter.result();
   rows.push({ day, work: habits.byHand ? 'by hand' : 'alone', paid: each(paid), lost: each(lost), servedPercent: Math.round(100 * paid / (paid + lost)), causes: JSON.stringify(causes),

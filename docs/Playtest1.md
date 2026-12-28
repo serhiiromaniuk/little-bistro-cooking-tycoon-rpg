@@ -24,11 +24,11 @@ Checked against commit `b0787f6` (same game code as `dd3a42e`). *Measured* means
 | «Меню», «Запаси», «Магазин», «Герої» (now «Навички»), «Декор», «Зміна» | First night |
 | «Книга» | D01 learned |
 | «Персонал» | D11 or F10 learned |
-| «Будівництво» | The till has once reached 1800 ₴ (the cheapest project), or Day 7 is over |
+| «Будівництво» | The till has once reached 1500 ₴ (the cheapest project), or Day 7 is over |
 | «Лабораторія» | J01 learned, as now |
 
 - «Зміна» stays open from the start: the 4 h shift is the player's main way to lower the pressure. «Персонал» links to it.
-- The 1800 ₴ mark is saved the moment the till reaches it, even if the money is spent before the night.
+- The 1500 ₴ mark is saved the moment the till reaches it, even if the money is spent before the night.
 - If a respec hides the open section, the screen moves to «Герої» at once. Evening advice never leads to a hidden section; «Найняти: Тарас» leads to the skill D11.
 
 **New dishes.** Today only the small words «новий рецепт» in «Меню» announce one (`src/ui/MenuTab.tsx:18`). Weak presentation. Decision: a card at the top of the night before the dish's first day, «Новий рецепт: Овочевий салат».

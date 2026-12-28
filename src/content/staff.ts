@@ -33,6 +33,7 @@ export interface Worker {
 
 /** How long the cook leaves a new order to Lev while Lev is free to begin it: 20 s (TUNE). */
 export const COOK_WAIT_TICKS = 200;
+export const WAITER_TIP_MINOR = 2000;
 
 /** What it costs to teach the cook one more dish (TUNE). */
 export const LESSON_MINOR = 15_000;
@@ -42,10 +43,10 @@ export const staff: readonly Worker[] = [
     about: 'Сам прибирає брудні столи, несе посуд на стійку, а зі стійки до мийки: ходить і залом, і кухнею. Не миє, не готує, не подає, не бере замовлень і грошей.',
     wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'carry'], startCell: { x: 3, y: 6 }, frame: 'helper' },
   { id: 'waiter-1', name: 'Софія', role: 'офіціантка',
-    about: 'Сама приймає замовлення і подає готові страви. Привітання та оплата залишаються за Мірою.',
+    about: 'Сама приймає замовлення і подає готові страви. За кожну її подачу гість залишає 20 ₴ чайових. Привітання та оплата залишаються за Мірою.',
     wageMinor: 22_000, demandPercent: 120, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
   { id: 'cook-1', name: 'Остап', role: 'кухар',
-    about: 'Бере замовлення на страви, які знає, коли Лев зайнятий, відпочиває чи відпрацював або замовлення чекає кілька секунд, і доводить їх до видачі. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
+    about: 'Готує знайомі страви й носить на видачу. Вільному Левові дає 20 с на замовлення. Поки Лев завершує страву, лишає йому перше замовлення на 20 с. З ним на зміні можна відкривати довгі дні. Не вітає, не подає, не бере грошей і не миє посуд.',
     wageMinor: 20_000, requires: 'F10', jobs: ['cook'], zone: 'kitchen', dishes: ['tea', 'toast', 'fried-eggs'], startCell: { x: 3, y: 4 }, frame: 'cook' },
   { id: 'assistant-1', name: 'Оля', role: 'помічниця кухаря',
     about: 'Нарізає заготовки в контейнери або миє посуд на кухні.',

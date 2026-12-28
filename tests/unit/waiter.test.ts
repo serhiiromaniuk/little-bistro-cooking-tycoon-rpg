@@ -99,6 +99,11 @@ describe('waiter delivering food', () => {
     expect(waresInUse(state).plate).toBe(1);
     runUntil(state, () => state.guests[0]!.phase === 'eating');
     expect(state.mastery['fried-eggs']).toBe(1);
+    expect(state.orders[0]!.tipMinor).toBe(2000);
+    const saved = createSnapshot(state, 1);
+    expect(readSnapshot(saved).ok).toBe(true);
+    saved.state.orders[0]!.tipMinor = 2100;
+    expect(readSnapshot(saved).ok).toBe(false);
     expect(state.ledger.entries.filter(e => e.kind === 'cogs')).toHaveLength(1);
     expect(waresInUse(state).plate).toBe(1);
   });
