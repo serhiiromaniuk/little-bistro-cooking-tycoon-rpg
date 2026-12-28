@@ -716,7 +716,6 @@ test('a tap on a station with nothing to do says what the place is for', () => {
   session.frame(0);
   const tap = (targetId: string) => {
     session.walkTo(targetId);
-    console.log('after', targetId, session.rejection(), session.message(), session.heroes()[0]!.walk, state.activeCharacterId);
     return [session.message(), session.rejection()];
   };
   for (const station of ['counter', 'stove', 'cutting-board']) expect(tap(station)[1]).toBe('Спершу візьми продукти');

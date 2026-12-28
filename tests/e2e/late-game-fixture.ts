@@ -59,7 +59,7 @@ export function busyEvening(): GameState {
   const state = fullNight();
   const dish = 'toast-cheese-mozzarella';
   state.lab.book[0]!.name = 'Бабусина затишна мрія';
-  state.phase = 'service';
+  state.phase = 'closing';
   state.arrivals = [];
   state.batches = [];
   state.deliveries = [];

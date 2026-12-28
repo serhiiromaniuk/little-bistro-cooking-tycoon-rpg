@@ -292,5 +292,5 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await expect.poll(async () => (await saved(page)).mastery).toEqual({ caprese: 1 });
   const state = await saved(page);
   expect(state.mastery).toEqual({ caprese: 1 });
-  expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([4100]);
+  expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([3100]);
 });

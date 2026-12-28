@@ -50,7 +50,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   night.batches = [
     { id: 'bread', ingredientId: 'bread', count: 4, unitCostMinor: 700, expiresDay: 3 },
     { id: 'butter', ingredientId: 'butter', count: 4, unitCostMinor: 600, expiresDay: 11 },
-    { id: 'mozzarella', ingredientId: 'mozzarella', count: 3, unitCostMinor: 2000, expiresDay: 8 },
+    { id: 'mozzarella', ingredientId: 'mozzarella', count: 3, unitCostMinor: 1200, expiresDay: 12 },
     { id: 'tomato', ingredientId: 'tomato', count: 2, unitCostMinor: 1200, expiresDay: 5 },
     { id: 'cheese', ingredientId: 'cheese', count: 2, unitCostMinor: 1100, expiresDay: 8 },
   ];
@@ -140,7 +140,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   const sold = await saved(page);
   expect(sold.tally.served).toEqual({ [DISH]: 1 });
   expect(sold.mastery).toEqual({ toast: 8, [DISH]: 1 });
-  expect(sold.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'cogs', amountMinor: 3300 }));
+  expect(sold.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'cogs', amountMinor: 2500 }));
   expect(sold.ledger.entries).toContainEqual(expect.objectContaining({ kind: 'sale', amountMinor: 7500 }));
 
   await expect.poll(async () => { await advance(page, 8000); return (await saved(page)).phase; }, { timeout: 60_000 }).toBe('evening');

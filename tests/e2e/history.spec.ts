@@ -25,6 +25,7 @@ test('the last days open under «До ночі», for a week or for all that is 
   Object.assign(state, { day: 11, history: past, cashMinor, arrivals: [], story: { learned: [], opened: [], hints: false } });
   state.ledger.openingMinor = cashMinor;
   post(state, 'sale', 9000, 'order');
+  state.phase = 'closing';
   beginEvening(state, []);
   expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
   const week = periodSummary(keptDays(state), 7), month = periodSummary(keptDays(state), 30);

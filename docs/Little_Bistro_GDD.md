@@ -673,6 +673,8 @@ Days 1–7, two tables, one burner, full stock, five seeds, alone / by hand. Day
 | 5 | 11.6 / 12.4 | 3.4 / 2.6 | 263 / 299 | 10.5 / 11.0 | 44, 65 / 40, 56 | 71 / 70 |
 | 6–7 | 12.0 / 12.8 | 3.6 / 2.8 | 286 / 310 | 10.9 / 11.4 | 41, 63 / 40, 52 | 94 / 76 |
 
+After the T58 tune of hand work (5 / 2.5 s) the same runs pay 11.8 / 13.0 guests on Day 4, 11.8 / 12.4 on Day 5 and 12.2 / 13.0 on Days 6–7: 78–84% served alone, 83–93% by hand. About half of those lost on Days 5–7 are still unserved at closing.
+
 A hundred days, average of seeds 7, 19 and 31. The team is Taras, Ostap and Olia, the last two from the larger hall on.
 
 | Build | Paid / came | Lost a day: food late / unserved at closing / door full / left the line | Result ₴ | Orders a minute, busiest | Order to plate, s | Hall bought |

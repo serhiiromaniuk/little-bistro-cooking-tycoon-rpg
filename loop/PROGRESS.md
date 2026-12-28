@@ -84,21 +84,22 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T56 Tea, eggs and toast, step by step (§3), 9 turns
 - [x] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
-  - [x] [hard] Play Ostap beside Lev through every taught chain, including a prepared portion.
-  - [x] [worker] Make Olia’s prep and washing follow the player’s priorities (§§3–4).
-  - [x] [worker] Play Sofiia and Taras together with Mira.
-  - [x] [worker] Make F09 and D11 follow-ups work with loads, exhausted time and breaks.
-  - [x] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher.
-  - [x] [worker] Follow early and normal closing through the last payment.
-  - [x] [hard] Make the long-run players use the real chains with human delays.
-  - [x] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices.
-  - [x] [worker] Restore the Italian book’s four-seed 30-day payback after the day 1–7 timing change; keep the existing guard and compare the related menu, stock and prices.
-- [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
+  - [ ] [hard] Balance the first week and the late days at the human pace of `tests/unit/player.ts` (GDD §15 «human pace»). First Days 4–7: Playtest2 §3 names patience +10% as the next step after work times; aim for at least 85% served with `ALONE`. Then the late days with `test:sim`: Lev 35% beside the team, the terrace back by about Day 40 on the mean of the seeds, Sofiia and Olia worth their wage once the hall is open. Change prices last and judge the mean of several seeds. Skills and fittings that speed a step must still help after the new times, in number and text. Replace the baseline in GDD §15. Done when: `check` and `test:sim` pass, with the terrace and team guards at `ALONE`, and no limit is loosened to get there.
+  - [ ] [worker] Stress the finished kitchen in `tests/unit/stress.test.ts`: 20 guests, four staff, both burners, containers and F09, with `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` among the random commands and a save and restore at random ticks. Nobody with food, ware or a queued job stands longer than 3 s without a reason the player can read (`cookWaits`, `waiterWaits`, ticket, hint). Fix what it finds. Done when: several seeds pass, all three commands are among the accepted ones, and 8 pieces are counted at every tick.
+- [ ] T59 Touch, words and the calm shift screen (with T49), 8 turns
 
-  Cover the 28.12 review in Playtest2 §7. Also check the sideways jump on opening panels, the payment badge over the face at table 2 and the «Чай» sign away from its corner. Taps on signs do nothing. Tap areas and frames already follow silhouettes.
+  Playtest2 §5, §7 «T59» and RL (d). The defects listed in §7 belong to the slice that rebuilds that part. Check pictures at 844×390 and 667×320 against the style target. The tap rule and the frames follow silhouettes since T56.
 
-- [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
-- [ ] T61 The lane outside, 11 turns
+  - [ ] [hard] Take the words off the room. The camera always frames silhouettes (`frameSilhouettes`; `frameCamera`, `hitBox`, `addSigns`, `signSpots`, `clearSigns` and leader lines go), without the sideways jump when a panel opens. In the overview a tap on a place under 28 px opens its zone and starts nothing. The arriving hero's place shows its name for 2 s (§5 «Words»), also for both product and both sink models; reduced motion has no fade. Small table numbers stay on the tables, the bistro name above the door. Move tests that read signs to places and state. Done when: `touch.spec.ts` proves 36 and 30 px on the normal screen in all four rooms, and a browser test sees a name come, go and not repeat.
+  - [ ] [worker] Calm marks in the room. Outline only the chosen place and the possible next ones, along the silhouette, no yellow rectangles (A4 of the review): today they cross the payer at table 2 and overlap at tables 4–6. Place order pictures, patience bars, coin, pan stages, pass dishes and departure notices clear of faces, hands, trays and each other: two heat badges cover the board, the order at table 2 covers Mira at the pass, and the pickup tag covers the tray. Bars over standing people are smaller and show below half; bars that would overlap are stacked. Done when: `room-signals.spec.ts` checks the crowded kitchen, full pass and four crowds for overlaps, and the pictures were looked at.
+  - [ ] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more. «Назад», served and lost, «Видача n/m» and «Увага» leave the screen; one urgent signal stays. The repair panel must not cover the broken thing. This sets the quality for T50. Done when: a shift plays with it at both sizes, and RL 5 is measured in a browser test.
+  - [ ] [worker] Tickets and the compact mode. Up to three orders with number, dish picture, table and patience; the first says its next step or its reason. A tap opens guest, price, substitution, warning, «Першим», «Попередити» and «Відмовити», which asks once more. More show as «+2». No ticket is cut through a line, as the second is today. What left the screen is in the pause menu or behind the top line. 667×320 and «Великий текст» use the compact form. Done when: browser tests cover one, three and five orders at both sizes and both text sizes without clipping.
+  - [ ] [worker] «Місця й дії»: a plain list of every place, table and hero with its action or the reason why not, from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader. It opens from the shift screen, keeps the focus inside and gives it back. Done when: a unit test compares the list with what a tap does for the states of tea, eggs, ware and payment, and a browser test cooks and serves one order by keyboard through the list.
+  - [ ] [worker] Hints, refusals and portraits. One line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words, and Mira never says «Готова» with ware in her hands. Done when: `first-day.spec.ts` passes by taps at both sizes, no hint card scrolls, and a unit test covers the portrait words for food, ware, queue and break.
+  - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
+
+- [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
+- [ ] T61 The lane outside, 10 turns
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
   - Later (playtest 2: T59, T60): A4 of `docs/Review_2026-12-27.md`.
@@ -139,9 +140,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Italian book and family bots both mark up 115% and buy by recent demand: the book adds four dishes and four perishables to the eight-dish menu.
-- Four seeds, 30 days: book payback was absent on the mean; with cheaper, 12-day book ingredients it falls on day 28. The book is bought on day 2.
-- Total waste per seed, family / book before / book after: ₴720 / 1112 / 890, 667 / 1037 / 819, 609 / 1095 / 878, 579 / 937 / 693. Losses were unchanged by the ingredient tune.
-- Raising all book prices 20% did not reach mean payback and reduced book orders; recommended prices remain unchanged. All four dishes were served across the four seeds, though mushroom pasta was rare.
-- The Italian failure masked the containers guard: a 30 ₴ timely-prep tip restores its four-seed mean payback on day 24 (the 20 ₴ tip missed it).
-- The one `npm run check` run passed paybacks but failed old mozzarella fixtures and a stress wash-event gap; both were repaired and the affected tests passed on rerun. Typecheck, content, art-pack and build passed separately.
+- Turn 369 was this planner. To end T62 at 412, T58 has 2 turns left, T59 8, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
+- Review of T58: no bug found in the staff, queue, breakdown, closing and heat code. 17 browser tests failed. They had not followed the new work times, costs and the `closing` phase that `beginEvening` now needs, or they raced the clock. All are repaired.
+- A slice that changes work times, costs or phases must also run the browser specs that name them: `decor`, `prep`, `lab`, `recipes`, `history`, `late-game`.
+- Under load the game clock runs on while a test looks for its tap. Use `resumeWithLooks` before a race; `advanceUntil` resumes by itself after a frame gap.
+- Days 4–7 lose 1–3.4 guests of about 15, half of them unserved at closing. The first slice takes this on.
+- The terrace and the larger team pay only at the quick pace so far (`QUICK` in the guards).

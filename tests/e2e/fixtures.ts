@@ -145,9 +145,9 @@ export async function cameraSettled(page: Page) {
 /** Where to tap a target, once the scene has loaded and the camera stands still. */
 export async function targetPoint(page: Page, id: string) {
   await cameraSettled(page);
-  const find = () => page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id);
-  await expect.poll(find).not.toBeNull();
-  return (await find())!;
+  let point: { x: number; y: number } | null = null;
+  await expect.poll(async () => point = await page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id)).not.toBeNull();
+  return point!;
 }
 
 /** Lets `holdMidSwitch` stop the frame source: held, the game neither updates nor draws. Call before `goto`. */
@@ -245,6 +245,9 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
 /** Advance the real game clock in small steps while waiting for an observed value. */
 export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
   return expect.poll(async () => {
+    // On a loaded machine a gap between frames pauses the game by itself; go on as a player would.
+    if (await page.evaluate(() => window.__bistro!.session!().reasons.join() === 'unexpected-gap'))
+      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     const value = await read();
     await page.evaluate(() => window.__bistro!.advanceFrames!(10));
     return value;

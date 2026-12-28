@@ -72,13 +72,13 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   const chooser = page.getByRole('dialog', { name: 'Заготовка' });
   await expect(chooser.getByRole('button', { name: findDish('salad')!.name })).toHaveAttribute('aria-pressed', 'true');
   await expect(chooser).toContainText(`Продукти: ${money(costOf('salad'))}`);
-  await expect(chooser).toContainText('Нарізати: 6\u00a0с, руками 3\u00a0с');
+  await expect(chooser).toContainText('Нарізати: 5\u00a0с, руками 2,5\u00a0с');
   await chooser.getByRole('button', { name: 'Більше порцій' }).tap();
   await chooser.getByRole('button', { name: 'Більше порцій' }).tap();
   // A fourth has no tomato.
   await expect(chooser.getByRole('button', { name: 'Більше порцій' })).toBeDisabled();
   await expect(chooser).toContainText(`Продукти: ${money(3 * costOf('salad'))}`);
-  await expect(chooser).toContainText('Нарізати: 12\u00a0с, руками 6\u00a0с');
+  await expect(chooser).toContainText('Нарізати: 10\u00a0с, руками 5\u00a0с');
   await expect(chooser).toContainText('Зберігати до Дня 4');
   await page.screenshot({ path: test.info().outputPath('chooser.png') });
   const confirm = chooser.getByRole('button', { name: 'Нарізати 3 порції' });

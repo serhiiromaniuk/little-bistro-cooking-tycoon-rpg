@@ -35,7 +35,7 @@ async function play(page: Page, query: string) {
   if (again) await startNewGame(page);
   else await playMorning(page);
   // Skip the loop's start-up frames before measuring.
-  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0)).toBeGreaterThan(30);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws ?? 0), { timeout: 20_000 }).toBeGreaterThan(30);
 }
 
 /** One walk of hero-2 to a tapped point, with rates and speed read from the drawn sprite. */
