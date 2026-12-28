@@ -76,8 +76,8 @@ type Covered = { at: Cover; next: string; swapped?: IngredientId[];
 export const NO_WARE_WORDS: Readonly<Record<NoWare, string>> = { 'no-cup': 'Немає чистих чашок', 'no-plate': 'Немає чистих тарілок' };
 
 /** Where an order goes next, by that step of its recipe. */
-const isSoup = (dishId: string) => dishId === 'soup' || findDish(dishId)?.base === 'soup';
 const startAt: Record<Step, string> = { take: 'Взяти продукти', chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
+const laterWords = (dishId: string, step: Step) => findDish(dishId)!.words?.[step]?.[1] ?? startAt[step];
 
 /** What a ticket says of food that is in a cook's charge. */
 const cooks = (state: GameState) => `Готує ${findWorker(state.staff.find(({ id }) => findWorker(id)!.jobs.includes('cook'))!.id)!.name}`;
@@ -102,12 +102,12 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     ...state.pass.map(food => ({ of: food, by: 'pass', dishId: food.dishId, swapped: food.swapped, at: 'pass' as const, next: 'Подати гостю' })),
     // Plated, or off the stove. A cook brings his own to the pass.
     ...holders.flatMap(({ by, food }) => isPlated(food) ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: state.staff.some(({ carrying, id }) => carrying === food && findWorker(id)?.jobs.includes('cook')) ? cooks(state) : 'Подати гостю' }]
-      : food.doneness !== null ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: food.byStaff ? cooks(state) : isSoup(food.dishId) ? 'Налити суп на стільниці' : 'Викласти на стільниці' }] : []),
+      : food.doneness !== null ? [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'ready' as const, next: food.byStaff ? cooks(state) : laterWords(food.dishId, 'plate') }] : []),
     ...(offStove ? shelved : []),
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...holders.flatMap(({ by, food }) => isPlated(food) || food.doneness !== null ? []
-      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : startAt[nextStep(food)!] }]),
+      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : laterWords(food.dishId, nextStep(food)!) }]),
     ...(offStove ? [] : shelved),
     ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: 'Забрати порцію з полиці' }))),
   ];
@@ -263,7 +263,7 @@ function loadCall(state: GameState, lev: CharacterState): Call {
     return no(STOVE_SLOTS.every(slot => !isInstalled(state, slot) || (isOut(state, slot) && !state.stations[slot])) ? 'Плита зламана' : 'Плита зайнята');
   }
   if (step === 'chop') return goes('cutting-board') ? say(stepCalls.chop) : no('Дошка зайнята');
-  if (goes('counter')) return say(step === 'plate' && isSoup(food.dishId) ? 'Налий суп на стільниці' : stepCalls[step]);
+  if (goes('counter')) return say(findDish(food.dishId)!.words?.[step]?.[0] ?? stepCalls[step]);
   return no(step === 'plate' && !state.wares[wareOf(food.dishId)].clean ? NO_WARE_WORDS[noWare(food.dishId)] : 'Стільниця зайнята');
 }
 
@@ -295,7 +295,7 @@ export function cookVerb(state: GameState): string {
   if (task?.operationId === CHOP_ID) return 'нарізає';
   if (task?.operationId === 'mix') return 'перемішує';
   const step = carrying && nextStep(carrying);
-  return step === 'plate' ? (carrying && isSoup(carrying.dishId) ? 'наливає' : 'викладає') : 'збирає';
+  return step === 'plate' ? (findDish(carrying!.dishId)!.words?.plate ? 'наливає' : 'викладає') : 'збирає';
 }
 
 /** Who has an order in hand, in words; undefined when nobody, or when the next step already says. */

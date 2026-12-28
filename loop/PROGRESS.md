@@ -88,7 +88,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Play day 1 as a person would and fix what hurts most.
 - [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
   - [x] [worker] Salad, tomato pasta and soup in the room (days 2–4).
-  - [ ] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza. Sandwich and bruschetta go board → counter → burner, pancakes and pizza straight to the counter for whisking or dough. Each stage must be told apart from its neighbours; two dishes may share a stand-in only where the food really looks the same. Done when: `one-food.spec.ts` follows a sandwich and a pizza in the browser, a unit test finds a picture, ticket words and next place for every step of all 12 dishes, and a contact sheet of all stages was looked at.
+  - [x] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza.
   - [ ] [worker] Prepared portions and substitutes. Containers stand on the shelf and show what is in them. Since T56 the prep chooser opens only in the morning: let an empty-handed tap on the board open it in service too when no order waits to be collected, else keep «Спершу візьми продукти». A substitute (F06) is fetched from the place where it lies, and the ticket names it. A tray may hold the shelf while an order waits for a portion: say so. Files: `session.ts walkTo`, `recipes.ts`, `PrepPanel`, `BistroScene.ts`. Done when: `prep.spec.ts` prepares in the morning and in a quiet service, and unit tests keep costs, FIFO, expiry and the six places through cancel, shelf and reload.
   - [ ] [worker] Lab dishes, book and night screens. Variants follow the base chain with their own products and pictures; the critic and the regular still get their dish. Recipe cards and the lab list the new steps in player words, starting with «Продукти» or the tea corner; menu, basket for 4 portions, report and family book count toast with butter (24 ₴). Files: `MenuTab.tsx`, `LabTab.tsx`, `ShopTab.tsx`, `lab.ts`, `newRecipes.ts`. Done when: unit tests cover a variant for the critic and the regular, and `lab.spec.ts` and `recipes.spec.ts` pass with the night screens looked at at both phone sizes.
   - [ ] [worker] Days 2–7 with each day's new dish, after the four slices above. A bot with a 2 s reaction plays them alone and by hand on several seeds, then play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance numbers stay for T58 unless a day cannot be played. Done when: a test sees each day's new dish served and no day end with stranded food or ware, and the handoff has served and lost guests per day against §3 «paper run».
@@ -139,6 +139,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T57 salad, pasta and soup: Chromium follows each from tray through board, shelf, pot where used, plate, pass and table; pasta and soup also burn visibly.
-- Tomato pasta now uses a pot; soup ticket, portrait, task pad and lesson describe ladling. Compared the render and 844×390 game views with the style target.
+- T57: all 12 dishes have a picture, ticket words and next place at every step (`next-place.test.ts`); `one-food.spec.ts` also follows a sandwich and a pizza. `python3 art/preview.py stages` draws every stage (art/out/stages.png).
+- A dish with its own word for a step carries it in `Dish.words` (content/dishes.ts); its own plating word means poured.
+- Mushroom pasta heats in a pot, bruschetta in the frying pan, pizza in a lidded pan. The hot sandwich is still drawn closed, not "open bread": T60.
 - Real-phone food checks remain pending; renderer provisional.

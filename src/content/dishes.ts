@@ -23,6 +23,8 @@ export interface Dish {
   take: string;
   /** In the order they are done. */
   steps: readonly Step[];
+  /** Its own words for a step where the usual ones are wrong: said to Lev, and on a later ticket. A dish with its own plating is poured. */
+  words?: Partial<Record<Step, readonly [now: string, later: string]>>;
   priceMinor: number;
   ingredients: readonly IngredientId[];
   /** What it is served in. */
@@ -45,20 +47,22 @@ export interface Dish {
   burns: boolean;
 }
 
+const poured = (what: string) => ({ plate: [`Налий ${what} на стільниці`, `Налити ${what} на стільниці`] }) as const;
+
 export const dishes: readonly Dish[] = [
-  { id: 'tea', name: 'Чай', take: 'чайник', gender: 'm', steps: ['take', 'heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional', 'drink'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
+  { id: 'tea', name: 'Чай', take: 'чайник', gender: 'm', steps: ['take', 'heat', 'plate'], words: poured('чай'), priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional', 'drink'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
   { id: 'toast', name: 'Тост із сиром', take: 'хліб', gender: 'm', steps: ['take', 'assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'butter', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'fried-eggs', name: 'Яєчня', take: 'яйця', gender: 'f', accusative: 'Яєчню', steps: ['take', 'heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
   { id: 'salad', name: 'Овочевий салат', take: 'овочі', gender: 'm', steps: ['take', 'chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
   { id: 'pasta', name: 'Паста з томатами', take: 'пасту', gender: 'f', accusative: 'Пасту з томатами', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
-  { id: 'soup', name: 'Домашній суп', take: 'овочі', gender: 'm', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
-  { id: 'pancakes', name: 'Млинці', take: 'борошно', gender: 'm', steps: ['take', 'mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'breakfast-book' },
+  { id: 'soup', name: 'Домашній суп', take: 'овочі', gender: 'm', steps: ['take', 'chop', 'heat', 'plate'], words: poured('суп'), priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
+  { id: 'pancakes', name: 'Млинці', take: 'борошно', gender: 'm', steps: ['take', 'mix', 'heat', 'plate'], words: { mix: ['Збий тісто на стільниці', 'Збити тісто на стільниці'] }, priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'breakfast-book' },
   { id: 'hot-sandwich', name: 'Гарячий бутерброд', take: 'хліб', gender: 'm', steps: ['take', 'chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
   // Italian cooking: dearer, for office guests, couples and gourmets (GDD §5).
   { id: 'caprese', name: 'Салат капрезе', take: 'моцарелу', gender: 'm', steps: ['take', 'chop', 'plate'], priceMinor: 10000, ingredients: ['mozzarella', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 1, book: 'italian-book' },
   { id: 'bruschetta', name: 'Брускета', take: 'хліб', gender: 'f', accusative: 'Брускету', steps: ['take', 'chop', 'assemble', 'heat', 'plate'], priceMinor: 9500, ingredients: ['bread', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light', 'traditional'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'italian-book' },
   { id: 'mushroom-pasta', name: 'Паста з грибами', take: 'пасту', gender: 'f', accusative: 'Пасту з грибами', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 14000, ingredients: ['pasta', 'mushrooms', 'cream'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 220, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 1, book: 'italian-book' },
-  { id: 'pizza', name: 'Піца Маргарита', take: 'борошно', gender: 'f', accusative: 'Піцу Маргарита', steps: ['take', 'mix', 'heat', 'plate'], priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'pizza', name: 'Піца Маргарита', take: 'борошно', gender: 'f', accusative: 'Піцу Маргарита', steps: ['take', 'mix', 'heat', 'plate'], words: { mix: ['Заміси тісто на стільниці', 'Замісити тісто на стільниці'] }, priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
 ];
 
 /** How well Lev knows a dish (TR §3.3 «T25 mastery»): each stage from so many servings, and what it adds to `Q`. TUNE. */

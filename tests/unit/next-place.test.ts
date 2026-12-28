@@ -2,10 +2,11 @@
 // `kitchenMove` has it go, and a tap there takes it. The first ticket and the portrait say the step.
 import { describe, expect, it } from 'vitest';
 import { createSession, type Kitchen } from '../../src/app/session';
-import { findDish } from '../../src/content/dishes';
+import { dishes, findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
-import { kitchenMove, orderTickets } from '../../src/core/orders';
+import { kitchenMove, orderTickets, pickupFor } from '../../src/core/orders';
 import { createGameState, type Food, type GameState } from '../../src/core/state';
+import { artPlace, foodFrame, panFrame } from '../../src/scene/art';
 import { awaitEggs, pan, plated, raw, takeWares } from './waiting';
 
 type Dish = 'tea' | 'fried-eggs' | 'toast';
@@ -53,7 +54,7 @@ for (const dishId of ['tea', 'fried-eggs', 'toast'] as const) {
   add(`${dishId}, the tray`, holding(dishId, food(dishId)), [first.place, 'shelf'], `${first.words} · стіл 1`);
   add(`${dishId}, in the pan`, () => waiting(dishId, state => { state.stations.stove = { ...pan(1000, dishId), food: food(dishId, cooked) }; }), [], 'Зачекай біля плити · стіл 1');
   add(`${dishId}, ready in the pan`, () => waiting(dishId, state => { state.stations.stove = { ...pan(850, dishId), food: food(dishId, cooked) }; }), [], 'Зніми з плити · стіл 1');
-  add(`${dishId}, off the stove`, holding(dishId, food(dishId, cooked, 100)), ['counter', 'shelf'], 'Виклади на стільниці · стіл 1');
+  add(`${dishId}, off the stove`, holding(dishId, food(dishId, cooked, 100)), ['counter', 'shelf'], `${dishId === 'tea' ? 'Налий чай' : 'Виклади'} на стільниці · стіл 1`);
   add(`${dishId}, plated`, holding(dishId, plated(100, dishId)), ['pass'], 'Постав на видачу · стіл 1');
   add(`${dishId}, plated and the pass full`, holding(dishId, plated(100, dishId), state => { const other = dishId === 'fried-eggs' ? 'toast' : 'fried-eggs'; state.pass = [0, 1, 2].map(() => plated(100, other)); }), [], 'Видача заповнена', 'Видача заповнена');
   add(`${dishId}, on the shelf`, () => waiting(dishId, state => { state.aside = food(dishId); }), [], 'Забери з полиці · стіл 1');
@@ -110,5 +111,77 @@ describe('the outlines of the next place', () => {
     expect(orderTickets(state).map(({ call, next }) => call?.line ?? next)).toEqual(['Руки зайняті', 'Поставити на плиту']);
     const session = createSession(() => {}, { state });
     expect((JSON.parse(session.kitchenSnapshot()) as Kitchen).step).toBe('Постав на плиту');
+  });
+});
+
+// Every step of every dish: what is drawn, what the first ticket says to Lev and a later one says of
+// the step, and where it goes. `Ask|Of` is «Візьми|Взяти» and so on.
+const SOURCES = ['dry-shelf', 'fridge'];
+const COUNTER = ['counter', 'shelf'], BOARD = ['cutting-board', 'shelf'], STOVE = ['shelf', 'stove'];
+type Stage = [ask: string, of: string, places: string[]];
+const fetches = (what: string, places = SOURCES): Stage => [`Візьми ${what}`, 'Взяти продукти', places];
+const chop: Stage = ['Наріж на дошці', 'Нарізати на дошці', BOARD];
+const assemble: Stage = ['Збери на стільниці', 'Зібрати на стільниці', COUNTER];
+const heat: Stage = ['Постав на плиту', 'Поставити на плиту', STOVE];
+const plate: Stage = ['Виклади на стільниці', 'Викласти на стільниці', COUNTER];
+const serve: Stage = ['Постав на видачу', 'Подати гостю', ['pass']];
+const chains: Record<string, Stage[]> = {
+  'tea': [['Візьми чайник', 'Взяти чайник', ['tea-corner']], heat, ['Налий чай на стільниці', 'Налити чай на стільниці', COUNTER], serve],
+  'toast': [fetches('хліб'), assemble, heat, plate, serve],
+  'fried-eggs': [fetches('яйця', ['fridge']), heat, plate, serve],
+  'salad': [fetches('овочі'), chop, plate, serve],
+  'pasta': [fetches('пасту'), chop, heat, plate, serve],
+  'soup': [fetches('овочі'), chop, heat, ['Налий суп на стільниці', 'Налити суп на стільниці', COUNTER], serve],
+  'pancakes': [fetches('борошно'), ['Збий тісто на стільниці', 'Збити тісто на стільниці', COUNTER], heat, plate, serve],
+  'hot-sandwich': [fetches('хліб'), chop, assemble, heat, plate, serve],
+  'caprese': [fetches('моцарелу'), chop, plate, serve],
+  'bruschetta': [fetches('хліб'), chop, assemble, heat, plate, serve],
+  'mushroom-pasta': [fetches('пасту'), chop, heat, plate, serve],
+  'pizza': [fetches('борошно'), ['Заміси тісто на стільниці', 'Замісити тісто на стільниці', COUNTER], heat, plate, serve],
+};
+
+describe('every step of every dish', () => {
+  it('lists all twelve', () => {
+    expect(Object.keys(chains).sort()).toEqual(dishes.map(({ id }) => id).sort());
+  });
+
+  it.each(Object.entries(chains))('%s has a picture, ticket words and a next place', (dishId, stages) => {
+    const { steps, ingredients } = findDish(dishId)!;
+    expect(stages).toHaveLength(steps.length + 1);
+    const heated = steps.indexOf('heat');
+    const at = (change: (state: GameState) => void) => waiting('fried-eggs', state => {
+      Object.assign(state.orders[0]!, { dishId, priceMinor: findDish(dishId)!.priceMinor });
+      for (const ingredientId of ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 2, unitCostMinor: 100, expiresDay: 9 });
+      change(state);
+    });
+    const line = (state: GameState) => orderTickets(state)[0]!.call!.line;
+    const frames = stages.slice(1).map(([ask, of, places], index) => {
+      const done = index + 1;
+      const state = at(state => {
+        lev(state).carrying = done === steps.length ? plated(100, dishId) : { ...raw(dishId), stepsDone: done, doneness: heated >= 0 && done > heated ? 100 : null };
+      });
+      expect([line(state), orderTickets(state)[0]!.next]).toEqual([`${ask} · стіл 1`, of]);
+      expect(asked(state)).toEqual(places);
+      return foodFrame(dishId, done);
+    });
+
+    // Not begun: a tap on any of its sources starts it.
+    const [ask, of, sources] = stages[0]!;
+    const fresh = at(() => {});
+    expect([line(fresh), orderTickets(fresh)[0]!.next]).toEqual([`${ask} · стіл 1`, of]);
+    expect(pickupFor(fresh, lev(fresh), sources[0]!)).toMatchObject({ stops: sources });
+    for (const source of sources) expect(kitchenMove(fresh, source), source).toMatchObject({ kind: 'start', dishId });
+
+    if (heated >= 0) {
+      const { heatingTicks } = findDish(dishId)!;
+      for (const [since, words, kind] of [[0, 'Зачекай біля плити', undefined], [heatingTicks, 'Зніми з плити', 'take']] as const) {
+        const state = at(state => { state.stations.stove = { food: { ...raw(dishId), stepsDone: heated }, startTick: state.tick - since }; });
+        expect(line(state)).toBe(`${words} · стіл 1`);
+        expect(kitchenMove(state, 'stove')?.kind).toBe(kind);
+      }
+      frames.push(panFrame(dishId, heated, false));
+      if (findDish(dishId)!.burns) frames.push(panFrame(dishId, heated, true));
+    }
+    expect(frames.filter(frame => !artPlace(frame))).toEqual([]);
   });
 });

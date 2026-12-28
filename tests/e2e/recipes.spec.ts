@@ -224,7 +224,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await page.reload();
   await resume(page);
   await collect(page);
-  await expect(next(page, 'Млинці')).toHaveText('Перемішай на стільниці · стіл 1');
+  await expect(next(page, 'Млинці')).toHaveText('Збий тісто на стільниці · стіл 1');
   await work(page, 'counter', 2);
   await tap(page, 'stove');
   await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекай біля плити · стіл 1');

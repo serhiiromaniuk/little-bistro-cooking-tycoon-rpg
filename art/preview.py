@@ -1,5 +1,6 @@
 """Review the full cast in Blender, or look at the packed sprites at the size a phone shows them:
 -- phone for the cast, -- food for the dishes, -- sheets for every frame of every sheet (art/out/contact/),
+-- stages for every dish on its way, one row a dish (art/out/stages.png),
 -- page for the title, the app icons and the comics (art/out/contact/page-*.png)."""
 import json
 import math
@@ -116,6 +117,32 @@ def food():
             sheet.paste(sprite, (x, y), sprite)
     sheet.paste(ImageOps.grayscale(sheet.crop((0, 0, width, height // 2))), (0, height // 2))
     sheet.save(OUT / 'food.png')
+
+
+def stages():
+    """One row a dish: the tray, each step, served and burnt, three times the size on screen."""
+    from PIL import Image, ImageDraw, ImageFont
+    from game import STAGES
+
+    frames, art = packed('food')
+    font = ImageFont.load_default(size=11)
+    names = ('', *(f'-{n}' for n in range(1, 4)), '-burnt')
+    wide, high, label = 112, 84, 130
+    sheet = Image.new('RGB', (label + wide * 6, high * len(STAGES)), FLOORS[0])
+    draw = ImageDraw.Draw(sheet)
+    for row, (dish, count) in enumerate(STAGES.items()):
+        y = row * high
+        draw.rectangle((0, y, sheet.width, y + high - 1), fill=FLOORS[row % 2])
+        draw.text((6, y + high // 2), dish, font=font, fill='#1F1712', anchor='lm')
+        burnt = f'food-{dish}-burnt'
+        shown = [f'food-{dish}-0'] if dish != 'tea' else []
+        shown += [f'food-{dish}{names[n]}' for n in range(1, count + 1)] + [f'food-{dish}'] + [burnt] * (burnt in frames)
+        for column, name in enumerate(shown):
+            sprite = restore(art, frames[name], on_screen('food') * 3)[0]
+            x = label + column * wide + wide // 2
+            sheet.paste(sprite, (x - sprite.width // 2, y + (high - 10 - sprite.height) // 2), sprite)
+            draw.text((x, y + high - 2), name.removeprefix(f'food-{dish}') or 'served', font=font, fill='#1F1712', anchor='mb')
+    sheet.save(OUT / 'stages.png')
 
 
 def served():
@@ -348,7 +375,7 @@ def contact_sheets():
 
 
 if __name__ == '__main__':
-    views = {'phone': phone, 'food': food, 'served': served, 'sheets': contact_sheets, 'page': page_pictures}
+    views = {'phone': phone, 'food': food, 'stages': stages, 'served': served, 'sheets': contact_sheets, 'page': page_pictures}
     asked = [view for name, view in views.items() if name in sys.argv]
     if asked:
         OUT.mkdir(exist_ok=True)

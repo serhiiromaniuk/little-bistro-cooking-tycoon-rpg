@@ -176,6 +176,7 @@ function waitingForDish(dishId: string, day: number): GameState {
   state.day = day;
   awaitEggs(state);
   state.menu = ['tea', dishId];
+  state.items.push('italian-book');
   const dish = findDish(dishId)!;
   Object.assign(state.orders[0]!, { dishId, priceMinor: dish.priceMinor });
   state.guests[0]!.patience = 3600;
@@ -184,34 +185,49 @@ function waitingForDish(dishId: string, day: number): GameState {
   return serving(state);
 }
 
-for (const [dishId, day, heat] of [['salad', 2, 0], ['pasta', 3, 200], ['soup', 4, 300]] as const) {
+/** Where each step of work is done, and what its pad asks of the hand. */
+const work: Record<string, [place: string, pad: RegExp]> = {
+  chop: ['cutting-board', /щоб різати/], mix: ['counter', /щоб перемішувати/], assemble: ['counter', /щоб збирати/], plate: ['counter', /щоб викласти/],
+};
+
+for (const [dishId, day] of [['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5]] as const) {
   test(`Lev carries ${dishId} from products to the table`, async ({ page }) => {
     test.setTimeout(120_000);
+    const { steps, heatingTicks, words } = findDish(dishId)!;
+    /** The end of its frame's name after so many steps; none once it is plated. */
+    const after = (done: number) => done < steps.length ? ` -${done - 1}` : '';
     await load(page, waitingForDish(dishId, day));
     await tap(page, 'fridge');
     await seen(page, dishId, 'hero-1 -0', `${dishId}-tray`);
     await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.task)).toBeNull();
-    await tap(page, 'cutting-board');
-    await seen(page, dishId, 'work-hero-1 -1', `${dishId}-board`);
-    await expect(page.getByText(/Торкайся, щоб різати/)).toBeVisible();
-    await page.getByRole('button', { name: 'Хай робить сам' }).tap();
-    await seen(page, dishId, 'hero-1 -1');
-    await tap(page, 'shelf');
-    await seen(page, dishId, 'aside -1', `${dishId}-shelf`);
-    await tap(page, 'shelf');
-    await seen(page, dishId, 'hero-1 -1');
-    if (heat) {
-      await tap(page, 'stove');
-      await seen(page, dishId, 'pan-stove -2', `${dishId}-pot`);
-      await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), heat);
-      await tap(page, 'stove');
-      await seen(page, dishId, 'hero-1 -2');
+    const path = ['hero-1 -0'];
+    for (let i = 1; i < steps.length; i += 1) {
+      const step = steps[i]!, frame = after(i + 1);
+      if (step === 'heat') {
+        await tap(page, 'stove');
+        await seen(page, dishId, `pan-stove${frame}`, `${dishId}-pan`);
+        await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), heatingTicks);
+        await tap(page, 'stove');
+        await seen(page, dishId, `hero-1${frame}`, `${dishId}-off`);
+        path.push(`pan-stove${frame}`, `hero-1${frame}`);
+        continue;
+      }
+      const [place, pad] = work[step]!;
+      await tap(page, place);
+      await seen(page, dishId, `work-hero-1${frame}`, `${dishId}-${step}`);
+      await expect(page.getByText(step === 'plate' && words?.plate ? /щоб налити/ : pad)).toBeVisible();
+      await page.getByRole('button', { name: 'Хай робить сам' }).tap();
+      await seen(page, dishId, `hero-1${frame}`);
+      path.push(`work-hero-1${frame}`, `hero-1${frame}`);
+      // The shelf takes the half-made food and gives it back.
+      if (i === 1) {
+        await tap(page, 'shelf');
+        await seen(page, dishId, `aside${frame}`, `${dishId}-shelf`);
+        await tap(page, 'shelf');
+        await seen(page, dishId, `hero-1${frame}`);
+        path.push(`aside${frame}`, `hero-1${frame}`);
+      }
     }
-    await tap(page, 'counter');
-    await seen(page, dishId, 'work-hero-1', `${dishId}-counter`);
-    await expect(page.getByText(dishId === 'soup' ? /Торкайся, щоб налити/ : /Торкайся, щоб викласти/)).toBeVisible();
-    await page.getByRole('button', { name: 'Хай робить сам' }).tap();
-    await seen(page, dishId, 'hero-1', `${dishId}-plate`);
     await tap(page, 'pass');
     await seen(page, dishId, 'pass-0', `${dishId}-pass`);
     await page.getByRole('button', { name: /^Міра,/ }).tap();
@@ -219,7 +235,7 @@ for (const [dishId, day, heat] of [['salad', 2, 0], ['pasta', 3, 200], ['soup', 
     await seen(page, dishId, 'hero-2');
     await tap(page, 'table-1');
     await seen(page, dishId, 'meal-table-1', `${dishId}-table`);
-    await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'aside -1', 'hero-1 -1', ...(heat ? ['pan-stove -2', 'hero-1 -2'] : []), 'work-hero-1', 'hero-1', 'pass-0', 'hero-2', 'meal-table-1']);
+    await followed(page, dishId, [...path, 'pass-0', 'hero-2', 'meal-table-1']);
   });
 }
 

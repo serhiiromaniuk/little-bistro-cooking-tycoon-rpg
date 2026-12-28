@@ -315,8 +315,8 @@ def caprese():
     leaf(5, -1, 10, 1.15, -0.5)
 
 
-def bruschetta_slices(up, bread=TOASTED, topped=True):
-    for right, front in ((-7.5, 1), (7, -1)):
+def bruschetta_slices(up, bread=TOASTED, topped=True, places=((-7.5, 1), (7, -1))):
+    for right, front in places:
         blob(right, front, up + 1.6, 6.2, CRUST, wide=1.0, deep=1.6, high=0.42, turn=-0.5)
         blob(right, front, up + 2.6, 5.2, bread, wide=1.0, deep=1.65, high=0.36, turn=-0.5)
         if not topped:
@@ -327,8 +327,8 @@ def bruschetta_slices(up, bread=TOASTED, topped=True):
 
 
 def bruschetta():
-    board(handle=True)
-    bruschetta_slices(2.4)
+    plate()
+    bruschetta_slices(1.4)
 
 
 def mushroom_pasta():
@@ -352,9 +352,11 @@ def round_pizza(up, crust, sauce, cheese, right=0.0, radius=17.0):
 
 
 def pizza():
-    round_pizza(0, '#C07C30', '#B82C14', WHITE)
+    """Cut, on a plate, whose rim shows around it."""
+    plate()
+    round_pizza(1.6, '#C07C30', '#B82C14', WHITE, 0, 13.6)
     for turn in (0.35, 1.4, 2.45):
-        block(0, 0, 3.5, 0.8, 28, 0.6, '#7A2A10', turn=turn, bevel=0.1)
+        block(0, 0, 5.1, 0.9, 27, 0.7, '#5A1E0A', turn=turn, bevel=0.1)
 
 
 def salad_cucumber_basil():
@@ -569,11 +571,12 @@ def heated_pasta():
 
 
 def heated_mushroom_pasta():
-    frying_pan()
-    nest('#FBE9B0', 5.4, 11, 14, -3)
-    mushroom(-7, 1, 6, 0.8)
-    mushroom(0.5, 2, 6, 0.75)
-    mushroom(-3, -3, 7, 0.85)
+    pot('#E8D29A')
+    for right, front in ((-4, -2), (3, 2), (5, -3)):
+        hoop(right, front, 13.6, 3.2, 0.8, '#FBE9B0')
+    mushroom(-5.5, 1, 10, 0.85)
+    mushroom(4.5, 1, 10, 0.8)
+    mushroom(-0.5, -4, 10, 0.85)
 
 
 def heated_soup():
@@ -606,21 +609,24 @@ def heated_sandwich():
     sandwich_half([(-2, -5), (8, -1), (0, 6)], 5.4, thick=0.7)
 
 
-def tray():
-    """A dark baking tray."""
-    iron = IRON()
-    block(0, 0, 1.4, 33, 21, 2.8, '#808080', bevel=1.2).data.materials[0] = iron
-    block(0, 0, 2.9, 29, 17.5, 0.5, '#59656B')
-
-
 def heated_bruschetta():
-    tray()
-    bruschetta_slices(2.6)
+    frying_pan()
+    bruschetta_slices(4.2, places=((-8, 0.5), (2, -0.5)))
+
+
+def lid():
+    """A glass lid on the pan: its steel rim, two ribs and a knob, with the food seen through."""
+    hoop(-3, 0, 9.5, 12.4, 0.9, '#C3CCD0', metallic=0.85)
+    for end in (-15.4, 9.4):
+        rod((end, 0, 9.5), (-3, 0, 14), 0.7, '#C3CCD0', metallic=0.85)
+    blob(-3, 0, 15.5, 2.6, '#23282B', high=0.8)
 
 
 def baked_pizza():
-    tray()
-    round_pizza(2.8, '#C07C30', '#B82C14', WHITE, 0, 13.5)
+    """Baked in the covered pan."""
+    frying_pan()
+    round_pizza(4.6, '#C07C30', '#B82C14', WHITE, -3, 11)
+    lid()
 
 
 # Just taken: everything of the recipe, raw, on one tray. Tea's load is its kettle from the start.

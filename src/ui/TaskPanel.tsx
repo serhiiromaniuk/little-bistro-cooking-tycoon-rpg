@@ -26,7 +26,7 @@ export function TaskPanel({ operationId, dishId, plating, progress, swipePx, str
   const dish = found?.name;
   // The counter's one operation both assembles a dish and puts it on its ware.
   const name = plating ? 'Викладка' : operation.name;
-  const prompt = !plating ? operation.prompt : (found?.ware === 'cup' || found?.id === 'soup' || found?.base === 'soup') ? 'Торкайся, щоб налити' : 'Торкайся, щоб викласти';
+  const prompt = !plating ? operation.prompt : found?.words?.plate ? 'Торкайся, щоб налити' : 'Торкайся, щоб викласти';
   return <section className="task-panel" aria-label={name}>
     <div className="task-progress" role="progressbar" aria-label={dish ?? 'Порція'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
     <button type="button" className="task-pad"
