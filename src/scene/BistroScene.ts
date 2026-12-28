@@ -13,7 +13,7 @@ import type { TaskStage } from '../core/state';
 import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, playClip, seatClip, workClip, type SeatPose } from './motion';
-import { guestFoot, seats, type Seat } from './seats';
+import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
@@ -1048,7 +1048,10 @@ export class BistroScene extends Phaser.Scene {
       const desk = this.station('cash-desk');
       wanted.set('e-queue', { x: desk.x + 8, y: desk.y - 42, frame: 'e-queue', depth: desk.depth + 0.2 });
     }
-    for (const { image } of this.chairs.values()) setArt(image, owned.includes('comfy-chairs') ? 'comfy-chairs' : 'chair');
+    // A couple shares a bench, which takes the chair's place while they sit.
+    const benched = new Set(this.session.guests().filter(guest => guest.type === 'couple' && atTable(guest.phase)).map(guest => guest.tableId));
+    const [chair, bench] = owned.includes('comfy-chairs') ? ['comfy-chairs', 'comfy-bench'] : ['chair', 'bench'];
+    for (const [table, { image }] of this.chairs) setArt(image, benched.has(table) ? bench! : chair!);
     if (owned.includes('dishwasher')) {
       const drainer = this.station('drainer');
       wanted.set('dishwasher', { x: drainer.x + FLOOR_MIDDLE.x, y: drainer.y + FLOOR_MIDDLE.y, frame: 'dishwasher', depth: drainer.depth + 0.1, size: DISHWASHER_SIZE });

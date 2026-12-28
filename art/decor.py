@@ -423,6 +423,33 @@ def comfy_chairs():
         ball((x, 0.112, z), 0.02, '#E6D4B9', scale=(1, 0.4, 1))
 
 
+def bench():
+    """What a couple shares: the plain chair made wide enough for two."""
+    wood, dark = '#9A5F38', '#6B3F28'
+    for x in (-0.46, 0.46):
+        box((x, -0.16, 0.14), (0.05, 0.05, 0.28), dark, bevel=0.012)
+        box((x, 0.01, 0.13), (0.03, 0.34, 0.03), dark, bevel=0.008)
+    for x in (-0.46, 0, 0.46):
+        post = box((x, 0.19, 0.36), (0.05, 0.05, 0.72), dark, bevel=0.012)
+        post.rotation_euler.x = -0.07
+    box((0, 0, 0.29), (1.04, 0.43, 0.055), wood, bevel=0.024)
+    for z, high in ((0.68, 0.1), (0.52, 0.07)):
+        box((0, 0.17 + 0.07 * z, z), (1.0, 0.045, high), wood, bevel=0.018)
+
+
+def comfy_bench():
+    # The cushions of the bought chairs, on a settee for two.
+    for x in (-0.49, 0.49):
+        for y in (-0.18, 0.18):
+            box((x, y, 0.13), (0.055, 0.055, 0.26), '#70402A', bevel=0.01)
+    box((0, 0, 0.265), (1.1, 0.47, 0.11), '#A8543E', bevel=0.05)
+    box((0, 0.21, 0.55), (1.1, 0.09, 0.52), '#70402A', bevel=0.035)
+    for side in (-1, 1):
+        box((side * 0.26, 0.15, 0.56), (0.47, 0.06, 0.38), '#C77D5C', bevel=0.05)
+        for x, z in ((-0.1, 0.65), (0.1, 0.65), (-0.1, 0.49), (0.1, 0.49)):
+            ball((side * 0.26 + x, 0.112, z), 0.02, '#E6D4B9', scale=(1, 0.4, 1))
+
+
 def container():
     """An open lidded tub for prepared portions, its lid standing behind. The game lays the food in it."""
     wall, rim = '#9FC4BF', '#E8F3EF'
@@ -488,6 +515,8 @@ DECOR = {
     'e-queue': (e_queue, (40, 40), (20, 30), None),
     'chair': (chair, (48, 60), (24, 45), ((24, 45), (14, 5.5))),
     'comfy-chairs': (comfy_chairs, (48, 60), (24, 45), ((24, 45), (14, 5.5))),
+    'bench': (bench, (72, 72), (36, 50), ((36, 50), (27, 10))),
+    'comfy-bench': (comfy_bench, (72, 72), (36, 50), ((36, 50), (28, 10.5))),
     'plant': (plant, (32, 48), (16, 40), ((16, 40), (11, 5))),
     'ficus': (ficus, (48, 72), (24, 62), ((24, 62), (13, 6))),
     'lamp': (lamp, (32, 60), (16, 52), ((16, 52), (10, 4.5))),

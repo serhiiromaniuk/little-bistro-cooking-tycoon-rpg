@@ -587,6 +587,27 @@ def pose_at(clip, direction, phase, guest=False):
                 seated=False, carrying=carrying, holds=near if stride and guest else None)
 
 
+def couple_poses(clip, direction, phase):
+    """
+    The two of a couple at one moment of a clip, the one on the left first. They are half a cycle apart, so as not
+    to move as one: one lifts a bite from the plate they share while the other reaches down to it. The one on the
+    right has the ware, in the outer hand.
+    """
+    poses = [pose_at(clip, direction, (phase + side / 2) % 1, guest=side == 1) for side in (0, 1)]
+    for pose, inward in zip(poses, (1, -1)):
+        if not pose['seated']:
+            continue
+        # The nearer of the two sits lower on the screen, and feet put forward would leave the frame.
+        pose['legs'] = {side: (0.03, 0.17, 0.07) for side in (-1, 1)}
+        if clip == 'sit':
+            pose['head'] += 0.2 * inward
+        elif clip == 'pleased':
+            # Only the outer hands go up, and they turn to each other.
+            pose['arms'][inward] = seat_pose('sit', 0)['arms'][inward]
+            pose['head'] = 0.38 * inward + pose['head'] / 2
+    return poses
+
+
 def held_tool(kind, pitch, at):
     """In the fist at this point, pointing ahead. A larger pitch points it lower."""
     def ahead(far, up=0.0):
@@ -981,8 +1002,8 @@ CAST = {
                    shoulders=1.05, look=dict(iris='#4C7F8C', jaw=1.03, eye=0.98, nose=1.1, mouth=1.05)),
 }
 
-# A couple is one guest: the two stand on one foot point, shoulder to shoulder, so that they keep to
-# their own cell; the first on the left (`couple()` in game.py).
+# A couple is one guest: the two share one foot point, shoulder to shoulder, so that they keep to
+# their own cell, and at a table one bench; the first on the left (`couple()` in game.py).
 COUPLES = {
     'couple-1': (dict(hair_color='#51403A', top='#629C89', legs='#4B4F5C', seed=7,
                      part=-0.6, look=dict(iris='#4C7F8C', jaw=1.02, nose=1.1)),

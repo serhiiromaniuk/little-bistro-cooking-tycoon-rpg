@@ -13,7 +13,7 @@ export interface Seat {
   left: boolean;
   /** The foot of the chair and of whoever sits on it. */
   chair: Cell;
-  /** On the floor beside the chair, for a guest who has no picture of sitting. */
+  /** On the floor beside the chair, for a guest whose sheet of sitting is not here yet. */
   stand: Cell;
 }
 

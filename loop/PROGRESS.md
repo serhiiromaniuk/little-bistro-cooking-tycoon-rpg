@@ -112,7 +112,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
   - [x] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips.
   - [x] [worker] Give the 26 frames to `gourmet`, `critic` and `taras` (6 sheets).
-  - [ ] [worker] Give the 26 frames to `couple` (4 sheets). `couple()` poses both people; they share one seat, one foot and one dish, on a bench or two chairs that suit the table. Remove the standing fallback for types without clips. Inspect strips and a hall with all ten types at 844×390 and 667×320. Done when: the art unit test asks for the 26 frames of all 28 looks and `python3 art/budget.py`, reading the real sheets instead of the student's, stays within the limits.
+  - [x] [worker] Give the 26 frames to `couple` (4 sheets).
   - Later (playtest 2: T60): objects move (RL (c) «Playing»).
   - Later (playtest 2: T60): prove RL 4.
   - Later (playtest 2: T60): the 30-day proof that nobody is without a picture.
@@ -151,9 +151,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Couples stand until their T48 clips and suitable shared seating are made; the 24 other guest looks now have clips.
+- All 28 looks have their 26 frames. A couple's bench replaces the chair while they sit and is mostly hidden behind them; `seats.stand` is now only for a sheet still loading.
 - Till bars are stacked; staff captions are gone early (T59). Pictures can overlap while passing.
 - A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
 - Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec` (checked on 924e0af); seeded terrace flakes.
-- Phone checks and renderer choice remain provisional. The current projected texture budget is 95.14/96 MB; it still estimates couples by the largest animated sheet.
+- Phone checks and renderer choice remain provisional. With real sheets `art/budget.py` gives textures 94.61/96 MB and offline 13.35/15 MB.
 - T58: Italian book costs 250 ₴ for the four-seed payback; the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

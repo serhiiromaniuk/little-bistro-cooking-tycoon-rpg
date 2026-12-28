@@ -40,6 +40,7 @@ export const cast: Readonly<Record<string, readonly ClipId[]>> = {
   'office-1': guest, 'office-2': guest, 'office-3': guest, 'office-4': guest,
   'freelancer-1': guest, 'freelancer-2': guest, 'freelancer-3': guest, 'freelancer-4': guest,
   'gourmet-1': guest, 'gourmet-2': guest, 'gourmet-3': guest, 'gourmet-4': guest,
+  'couple-1': guest, 'couple-2': guest, 'couple-3': guest, 'couple-4': guest,
   regular: guest, oksana: guest, critic: guest, taras: guest,
 };
 

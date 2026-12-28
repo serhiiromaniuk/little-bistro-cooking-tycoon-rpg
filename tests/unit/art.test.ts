@@ -150,8 +150,9 @@ describe('pictures by need', () => {
 });
 
 describe('rendered art', () => {
-  it('provides all guest clips for the individual animated looks', () => {
-    const animated = [...['student', 'grandma', 'office', 'freelancer', 'gourmet'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana', 'critic', 'taras'];
+  it('provides all guest clips for all 28 looks', () => {
+    const animated = [...looks, 'regular', 'oksana', 'critic', 'taras'];
+    expect(animated).toHaveLength(28);
     for (const person of animated) {
       const wanted = [person, `${person}-idle-front-02`,
         ...['front', 'back'].flatMap(direction => Array.from({ length: 8 }, (_, i) => `${person}-walk-${direction}-0${i + 1}`)),
@@ -300,7 +301,7 @@ describe('rendered art', () => {
   });
 
   it('has a picture for every bought piece of the hall, the knife, dishwasher, signs and fitting', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
   });
 

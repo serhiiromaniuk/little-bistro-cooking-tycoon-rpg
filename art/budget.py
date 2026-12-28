@@ -22,9 +22,8 @@ def sheets(names):
 
 def project(looks, room_scale):
     heroes, staff = sheets(('lev', 'mira')), sheets(('helper', 'waiter', 'cook', 'assistant'))
-    # The largest packed look stands for the ones that have no clips yet.
-    guest = [max(sheet(name)[part] for name in GUESTS) for part in (0, 1)]
-    people = heroes[0] + staff[0] + 28 * guest[0]
+    guests = {name: sheet(name)[:2] for name in GUESTS}
+    people = heroes[0] + staff[0] + sum(size for size, _ in guests.values())
     # A standing figure in each direction for every guest type and worker.
     fallback = sheet('standing')
     people += fallback[0]
@@ -52,12 +51,14 @@ def project(looks, room_scale):
     # Day 1 needs both heroes, four looks each for student and grandma, the fallback,
     # the smaller room, the object sheets, the interface, title and the first comic.
     first_pictures = (960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
-    start = (code + heroes[0] + 8 * guest[0] + fallback[0] + sheet('room')[0]
+    due = sum(guests[f'{kind}-{n}'][0] for kind in ('student', 'grandma') for n in range(1, 5))
+    start = (code + heroes[0] + due + fallback[0] + sheet('room')[0]
              + (DEST / 'room-mask.webp').stat().st_size + stations[0] + props + interface + first_pictures)
     # A full room keeps the source, repaint, quarter-area mask and two additional looks.
     _, area, frames = sheet('room-large')
     room = 2.25 * area * (room_scale * 960 / frames[0]['sourceSize']['w']) ** 2
-    actors = heroes[1] + staff[1] + (looks + 2) * guest[1] + fallback[1]
+    largest = sum(sorted((area for _, area in guests.values()), reverse=True)[:looks + 2])
+    actors = heroes[1] + staff[1] + largest + fallback[1]
     # 16 menu lines and 40 tags at 2×, plus station, staff, ware and container signs.
     text = 4 * (16 * 240 * 16 + 40 * 160 * 24 + 40 * 160 * 24)
     # Only the shift HUD's two portraits and its icon strip are present in play.

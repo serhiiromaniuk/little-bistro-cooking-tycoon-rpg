@@ -25,12 +25,13 @@ CLIPS = {
     'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4},
     'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
 }
-# The looks with clips so far.
-GUESTS = (*tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'freelancer', 'gourmet') for n in range(1, 5)), 'regular', 'oksana', 'critic', 'taras')
+GUESTS = (*LOOKS, 'regular', 'oksana', 'critic', 'taras')
 CLIPS.update({name: {'idle': 2, 'walk': 8, 'sit': 2, 'eat': 4, 'pleased': 2} for name in GUESTS})
 SEATED = ('sit', 'eat', 'pleased')
 # How far a chair stands from the middle of its table, in cells; src/scene/seats.ts has the same number.
 SEAT = 0.78
+# How far each of a couple is from their shared foot point, on their feet and on the bench.
+APART, SEATED_APART = 0.16, 0.25
 
 
 def clip_of(frame):
@@ -73,7 +74,7 @@ SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills
 # CSS px are 48 to a side; the page never shows one larger.
 ICON_SIDE = 48
 SHEETS = {
-    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
+    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
     # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
@@ -105,36 +106,51 @@ PADDING = {'pass': (0, 4, 0, 0),
            'terrace': (4, 4, 4, 0), 'terrace-closed': (4, 4, 4, 0)}
 
 
-def couple(name, apart=0.16):
+def couple(name, clip=None, direction='front', phase=0.0, apart=None):
+    """
+    Two people as one guest. With a clip they play it side by side; without one they pose for the portrait. On
+    their feet they stand across the screen, so that both pairs of shoes stay on one line; on the bench, along
+    the table.
+    """
     import bpy
     from mathutils import Vector
-    from people import COUPLES, person
+    from people import COUPLES, couple_poses, person
 
     pair = bpy.data.objects.new('couple', None)
     bpy.context.collection.objects.link(pair)
-    for spec, x in zip(COUPLES[name], (-apart, apart)):
-        pivot = person(**spec)
+    poses = couple_poses(clip, direction, phase) if clip else (None, None)
+    seated = bool(clip) and poses[0]['seated']
+    turn = math.radians(poses[0]['turn'] if seated else 45)
+    apart = apart or (SEATED_APART if seated else APART)
+    for spec, pose, side in zip(COUPLES[name], poses, (-1, 1)):
+        pivot = person(**spec, pose=pose)
         pivot.parent = pair
-        pivot.location = (x * 0.707, x * 0.707, 0)
-        pivot.scale = (0.84,) * 3
-    # The pair stands on one foot point. Its landmarks follow the person on the right.
+        # Two are smaller than one, to fit a cell. On the bench they sit taller, so the arms still reach the top.
+        pivot.location = (side * apart * math.cos(turn), side * apart * math.sin(turn), 0.07 if seated else 0)
+        pivot.scale = (0.9 if seated else 0.84,) * 3
+        # The hand with the ware is the pair's.
+        if 'hand' in pivot:
+            pair['hand'] = pivot.matrix_basis @ Vector(pivot['hand'])
+    # The other landmarks follow the person on the right.
     for point in ('chin', 'crown'):
         pair[point] = pivot.matrix_basis @ Vector(pivot[point])
+    if seated:
+        cut_table()
     return pair
 
 
 def figure(name, frame=None):
     from people import CAST, COUPLES, person, pose_at
 
-    if name in COUPLES:
-        return couple(name)
-
-    pose = None
-    if name in CLIPS and 'idle' in CLIPS[name] and frame in (None, name):
-        pose = pose_at('idle', 'front', 0)
-    elif frame and frame != name:
+    clip, direction, phase = 'idle', 'front', 0.0
+    if frame and frame != name:
         _, clip, direction, index = frame.rsplit('-', 3)
-        pose = pose_at(clip, direction, (int(index) - 1) / CLIPS[name][clip], guest=name in GUESTS)
+        phase = (int(index) - 1) / CLIPS[name][clip]
+    if name in COUPLES:
+        return couple(name, clip, direction, phase)
+
+    # Who has no idle clip stands as built.
+    pose = pose_at(clip, direction, phase, guest=name in GUESTS) if clip in CLIPS.get(name, {}) else None
     pivot = person(**CAST[name], pose=pose)
     pivot.scale = (1.05,) * 3
     if pose and pose['seated']:
@@ -156,11 +172,11 @@ def cut_table():
 
 def standing(frame):
     _, kind, direction = frame.split('-')
+    if kind == 'couple':
+        return couple(STANDING[kind], 'idle', direction)
     pivot = figure(STANDING[kind])
-    # The pair shares a pivot. Turn both people in place to keep them side by side.
     if direction == 'back':
-        for person in pivot.children if kind == 'couple' else (pivot,):
-            person.rotation_euler.z = math.radians(174)
+        pivot.rotation_euler.z = math.radians(174)
     return pivot
 
 
@@ -171,7 +187,8 @@ def bust(name):
     from mathutils import Matrix, Vector
     from people import COUPLES
 
-    model = couple(name, 0.17) if name in COUPLES else figure(name)
+    # The portrait is the figure as built, in no pose of a clip.
+    model = couple(name, apart=0.17) if name in COUPLES else figure(name)
     stage = bpy.data.objects.new('stage', None)
     bpy.context.collection.objects.link(stage)
     model.parent = stage
@@ -375,7 +392,8 @@ def main():
             elif sheet in PEOPLE or sheet == 'standing':
                 model = (lambda: standing(name)) if sheet == 'standing' else (lambda: figure(sheet, name))
                 # The chair has the shadow of whoever sits on it. A guest's is narrow, or it alone widens every frame.
-                shadow = None if sheet in PEOPLE and clip_of(name) in SEATED else ((32, 67.5), (16 if sheet in GUESTS else 18, 4))
+                wide = 21 if 'couple' in name else 16 if sheet in GUESTS else 18
+                shadow = None if sheet in PEOPLE and clip_of(name) in SEATED else ((32, 67.5), (wide, 4))
                 frames[name] = render(name, model, (64, 72), (32, 67), shadow)
             else:
                 frames[name] = render(name, *ROOMS[name])
