@@ -17,7 +17,9 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
   const [confirming, setConfirming] = useState<string | null>(null);
   const [actions, setActions] = useState<string | null>(null);
   const dishOf = useDishOf();
-  return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state, next, warning, swapped, number, patience, who }) => {
+  return <ul className="tickets" aria-label="Замовлення">{tickets.map(({ id, dishId, priceMinor, tableId, state, next, warning, swapped, number, patience, who, call }) => {
+    // The first ticket names its step and table, or why it waits.
+    const says = call?.line ?? next;
     const found = dishOf(dishId)!;
     const dish = found.name;
     const stateName = state === 'ready' ? agree(found, 'Готова', 'Готовий') : stateNames[state];
@@ -28,11 +30,11 @@ export function OrderTickets({ tickets, refuse, prioritize, warn }: { tickets: r
     const label = `${dish}, ${where}: ${stateName}${warned}${swap && `. Заміна: ${swap}`}`;
     const impatient = patience !== null && patience < 25;
     const waits = [who, patience !== null && `${impatient ? '⚠ ' : ''}Терпіння: ${patience}%`].filter(Boolean).join(' · ');
-    return <li key={id} className={`ticket ticket-${state}${impatient ? ' ticket-impatient' : ''}`} aria-label={label}>
+    return <li key={id} className={`ticket ticket-${state}${impatient ? ' ticket-impatient' : ''}${number === 1 ? ' ticket-first' : ''}`} aria-label={label}>
       {canRefuse && confirming === id
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
         ? <><button type="button" className="ticket-confirm" onClick={() => { setConfirming(null); refuse(id); }}>Так, відмовити</button><button type="button" onClick={() => setConfirming(null)}>Ні</button></>
-        : <><div className="ticket-text" aria-label={`${label}. ${next}${who ? `. ${who}` : ''}${patience !== null ? `. Терпіння ${patience}%` : ''}`}><HudIcon of="dish" id={dishId} /><span>{number !== null && `${number}. `}{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span className="ticket-next"><strong>{next}</strong>{warned}</span>{waits && <span className="ticket-waits">{waits}</span>}{swap && <span className="ticket-swap">{swap}</span>}</div>
+        : <><div className="ticket-text" aria-label={`${label}. ${says}${who ? `. ${who}` : ''}${patience !== null ? `. Терпіння ${patience}%` : ''}`}><HudIcon of="dish" id={dishId} /><span>{number !== null && `${number}. `}{tableId ? `${findEntry(tableId)!.name} · ${dish}` : dish}</span><span className="ticket-next"><strong>{says}</strong>{warned}</span>{waits && <span className="ticket-waits">{waits}</span>}{swap && <span className="ticket-swap">{swap}</span>}</div>
           {canRefuse && <>
             <button type="button" className="ticket-actions" aria-expanded={actions === id} onClick={() => setActions(actions === id ? null : id)}>Дії</button>
             <div className="ticket-buttons" data-open={actions === id}>

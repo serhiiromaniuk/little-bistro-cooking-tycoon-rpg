@@ -173,7 +173,9 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
     await collect(page);
-    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'station-cutting-board']);
+    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass']);
+    // The salad in his hands goes to the board, which has an outline and no tag.
+    expect(await page.evaluate(() => window.__bistro!.roomSignals!().outlined)).toContain('cutting-board');
     await signsClearOfTickets(page);
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
       expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);

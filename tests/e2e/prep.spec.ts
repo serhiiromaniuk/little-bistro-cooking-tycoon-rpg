@@ -101,7 +101,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await seedSave(page, service);
   await page.reload();
   await resume(page);
-  await expect(page.locator('.ticket strong')).toHaveText(['Забрати порцію з полиці', 'Забрати порцію з полиці']);
+  await expect(page.locator('.ticket strong')).toHaveText(['Візьми порцію з полиці · стіл 1', 'Забрати порцію з полиці']);
 
   await serveSalad(page, 'table-1');
   await expect.poll(() => containers(page)).toEqual(listed(2));

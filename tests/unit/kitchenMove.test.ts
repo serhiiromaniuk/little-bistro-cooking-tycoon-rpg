@@ -166,7 +166,7 @@ describe('what the player is told', () => {
     const state = kitchen('pasta', 'toast');
     lev(state).carrying = { ...raw('pasta'), stepsDone: 2, worked: 240 };
     const session = createSession(() => {}, { state });
-    expect(kitchenOf(session).step).toBeNull();
+    expect(kitchenOf(session).step).toBe('Постав на плиту');
     // The cut pasta can go on the burner, or wait on the shelf.
     expect(session.roomMarks().stations).toEqual(['shelf', 'stove'].map(stationId => ({ stationId, kind: 'put', dishId: 'pasta', number: 1 })));
     session.walkTo('stove');

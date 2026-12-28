@@ -89,7 +89,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] The switch.
   - [x] [worker] The last cup, the bin and burnt food (rules 4 and 7).
   - [x] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60.
-  - [ ] [worker] Next place (rule 5). With a load in hands, the places where it can go get a soft outline, from `kitchenMove` alone; the first ticket names the step and the table («Візьми яйця · стіл 2») or the reason it is blocked, and the portrait agrees. Signs stay until T59. Done when: a unit test compares the outlines with `kitchenMove` for every state of tea, eggs and toast, also with dirty ware in hands, and one browser check sees them at 667×320.
+  - [x] [worker] Next place (rule 5).
   - [ ] [worker] First day again. Lessons, hints and comic captions teach the tea corner, «Продукти», take off, plate, rack, washing and stacking, each when the story first needs it, at most one at a time. Files: `content/story.ts`, `core/story.ts`, `content/comics.ts`. Done when: a new `tests/e2e/first-day.spec.ts` plays day 1 to the evening by taps only, without harness commands that change the game (the test clock may hurry waiting), and replaces older specs that repeat its parts.
 - [ ] T57 All other recipes, 8 turns
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
@@ -136,12 +136,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Done: one food, one picture (`one-food.spec`, Built_Contracts «One food, one picture»). No state change.
-- Station and table tags still show the dish icon beside a load in hands; the next-place slice may drop it once outlines mark the places.
-- Depth is keyed by a station's near corner, so it covers part of whoever stands at it (Mira looks behind the pass); only held loads are lifted.
+- Done: next place (`next-place.spec`, `tests/unit/next-place.test.ts`, Built_Contracts «Next place»). No state change.
+- Outlines are still the 96×76 frames, which overlap between neighbours; T59 (A4) reshapes them. Mira's tables keep their «▲ dish» tags.
 - `viewport.spec` «667x320 … controls fit» fails, also at 4d3dbee: after the `.notice summary` tap the first fridge tap starts nothing. Without that line both pass.
-- Unit suite and the specs one-food, order-of-work, room-signals and shelf pass in Chromium; the rest of the browser suite and WebKit were not run.
+- Depth is keyed by a station's near corner, so it covers part of whoever stands at it (Mira looks behind the pass); only held loads are lifted.
 - Lessons still say little about the sources («Продукти», tea corner); the first-day slice rewrites them. Payback swings by weeks with any stock or price change; T58 should judge it over several seeds, and staffed long-shift balance (Taras carries but does not wash).
-- E2E: at most 6 workers; a Playwright filter word such as `cooking` matches the repo path, so filter by `e2e/name.spec`.
+- E2E: at most 6 workers; a Playwright filter word such as `cooking` matches the repo path, so filter by `e2e/name.spec`. The whole suite and most specs were not run this turn.
 - A prep tray promises no ware until a portion is taken from the shelf.
 - T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.

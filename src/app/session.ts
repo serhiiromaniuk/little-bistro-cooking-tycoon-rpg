@@ -16,7 +16,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, NO_WARE_WORDS, offersShelf, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
+import { cookVerb, kitchenMove, levCall, loadPlaces, NO_WARE_WORDS, offersShelf, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -132,6 +132,8 @@ export interface Kitchen {
 export interface RoomMarks {
   /** What Lev would do at each kitchen station. */
   stations: (KitchenMove & { stationId: string })[];
+  /** Where what Lev holds can go. */
+  places: string[];
   /** The pans that are on, with the seconds until each is ready. */
   pans: { slot: StoveSlot; dishId: string; stepsDone: number; number: number | null; seconds: number }[];
   /** What Mira would take next from the pass; null while her hands are full. */
@@ -322,7 +324,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const levStep = (): string | null => {
     const { walk, task, carrying, load } = cook();
     const target = walk?.targetId;
-    if (task?.operationId === TAKE_ID) return `${walk ? carrying ? 'несе' : 'іде по' : 'бере'} ${thing(task.dishId!)}`;
+    // Fetched by the same word as the ticket asks for it.
+    if (task?.operationId === TAKE_ID) return walk && carrying ? `несе ${thing(task.dishId!)}` : `${walk ? 'іде по' : 'бере'} ${dishNamed(task.dishId!).take}`;
     if (target) {
       if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
       if (target === 'sink') return load ? 'несе посуд до мийки' : 'іде мити посуд';
@@ -331,12 +334,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (walk.bin && carrying) return `несе ${thing(carrying.dishId)} у смітник`;
       const move = kitchenMove(state, target);
       if (!move) return null;
-      if (target === ASIDE_ID) return move.kind === 'put' ? `несе ${thing(move.dishId)} на полицю` : `іде забрати ${thing(move.dishId)}`;
+      if (target === ASIDE_ID) return move.kind === 'put' ? `несе ${thing(move.dishId!)} на полицю` : `іде забрати ${thing(move.dishId!)}`;
       const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
-      if (move.kind === 'put') return `несе ${thing(move.dishId)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`;
-      return `іде знімати ${thing(move.dishId)}`;
+      if (move.kind === 'put') return `несе ${thing(move.dishId!)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`;
+      return `іде знімати ${thing(move.dishId!)}`;
     }
-    if (task?.stage !== 'working') return load ? 'тримає брудний посуд' : null;
+    if (task?.stage !== 'working') return levCall(state) ?? (load ? 'тримає брудний посуд' : null);
     if (task.operationId === 'wash') return 'миє посуд';
     if (task.operationId === 'stack') return 'складає посуд';
     return task.dishId ? `${cookVerb(state)} ${thing(task.dishId)}` : null;
@@ -348,6 +351,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         const move = kitchenMove(state, stationId);
         return move ? [{ stationId, ...move }] : [];
       }),
+      places: loadPlaces(state),
       pans: STOVE_SLOTS.flatMap(slot => {
         const pan = state.stations[slot];
         return pan ? [{ slot, dishId: pan.food.dishId, stepsDone: pan.food.stepsDone, number: ticketFor(state, pan.food), seconds: Math.ceil(ticksToActiveMs(heatingLeftTicks(pan, state.tick, burnerOf(state, slot))) / 1000) }] : [];
@@ -791,12 +795,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     workTargets: () => {
       const hero = state.characters.find(c => c.id === state.activeCharacterId)!;
       if (hero.id === 'hero-1') {
+        // With a load in his hands, only where it can go.
+        if ((hero.carrying || hero.load) && (state.phase === 'service' || state.phase === 'closing')) return loadPlaces(state);
         const targets = marksNow().stations.map(m => m.stationId);
-        if (hero.carrying && hero.carrying.stepsDone === findDish(hero.carrying.dishId)?.steps.length && state.pass.length < 3) targets.push(PASS_ID);
         if (sinkJob(state, hero)) targets.push('sink');
-        // Ware in his hands goes to the sink or back on the rack.
-        if (hero.load || (!sinkJob(state, hero) && !hero.carrying && takesFromRack(state, hero))) targets.push(RACK_ID);
-        return targets;
+        else if (takesFromRack(state, hero)) targets.push(RACK_ID);
+        // The tables that wait for the dish in Mira's hands.
+        const served = state.characters.find(({ id }) => id === 'hero-2')!.carrying;
+        return [...new Set([...targets, ...served ? tablesFor(state, served.dishId) : []])];
       }
       const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
       // With ware in her hands only more of it or the rack will do.

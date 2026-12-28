@@ -13,7 +13,7 @@ import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post } from './ledger.ts';
 import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
-import { isTable } from './room.ts';
+import { isTable, roomOf } from './room.ts';
 import { firstGuest } from '../content/story.ts';
 import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
@@ -158,11 +158,12 @@ function numberOf(state: GameState, orderId: string | undefined): number | null 
 export const ticketFor = (state: GameState, of: Food): number | null =>
   numberOf(state, [...coverage(state).covers].find(([, cover]) => cover?.of === of)?.[0].id);
 
-/** What Lev would do at a kitchen station. */
+/** What Lev would do at a place. */
 export interface KitchenMove {
   /** `start` begins a dish, `put` takes what he holds further, `take` lifts the pan's, `work` is what he is at. */
   kind: 'start' | 'put' | 'take' | 'work';
-  dishId: string;
+  /** Null for the dirty ware he carries. */
+  dishId: string | null;
   /** The ticket it stands for; null for food nobody waits for. */
   number: number | null;
 }
@@ -212,6 +213,12 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   }
   const owner = ownerOf(judged, stationId);
   if (owner && owner.id !== hero.id) return null;
+  if (stationId === PASS_ID) return carrying && !useRejection(judged, free, stationId) ? put() : null;
+  // Dirty ware goes to the sink, or back on the rack once a tap there would take no more.
+  if (stationId === 'sink' || stationId === RACK_ID) {
+    const goes = !!free.load && (stationId === 'sink' ? !isSpent(judged) : !takesFromRack(judged, free));
+    return goes ? { kind: 'put', dishId: null, number: null } : null;
+  }
   if (stationId === ASIDE_ID) {
     if (shelfRejection(judged, free)) return null;
     if (carrying) return put();
@@ -227,6 +234,57 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
     return put();
   }
   return null;
+}
+
+/** Every place where what Lev holds can go now, which the room outlines (Playtest2 §3 rule 5). */
+export const loadPlaces = (state: GameState): string[] =>
+  roomOf(state).layout.entries.flatMap(({ id }) => kitchenMove(state, id)?.kind === 'put' ? [id] : []);
+
+/** A step in words, or the reason it cannot be done (Playtest2 §3 rule 3). */
+interface Call { words: string; blocked?: true }
+const say = (words: string): Call => ({ words });
+const no = (words: string): Call => ({ words, blocked: true });
+
+const stepCalls: Record<Step, string> = { take: 'Візьми продукти', chop: 'Наріж на дошці', mix: 'Перемішай на стільниці', assemble: 'Збери на стільниці', heat: 'Постав на плиту', plate: 'Виклади на стільниці' };
+const takeCall = (dishId: string) => `Візьми ${findDish(dishId)!.take}`;
+
+/** Where the dish or the dirty ware in Lev's hands goes next. Call only with full hands. */
+function loadCall(state: GameState, lev: CharacterState): Call {
+  const goes = (...stationIds: string[]) => stationIds.some(id => kitchenMove(state, id));
+  if (breakLeftTicks(state)) return no('У Лева перерва');
+  const food = lev.carrying;
+  if (!food) return goes('sink') ? say('Віднеси посуд до мийки') : goes(RACK_ID) ? say('Віднеси посуд на стійку') : no('Мийка зайнята');
+  if (lev.task?.operationId === TAKE_ID) return say(takeCall(food.dishId));
+  if (isPlated(food)) return goes(PASS_ID) ? say('Постав на видачу') : no('Видача заповнена');
+  const step = nextStep(food)!;
+  if (step === 'heat') {
+    if (goes(...STOVE_SLOTS)) return say(stepCalls.heat);
+    return no(STOVE_SLOTS.every(slot => !isInstalled(state, slot) || (isOut(state, slot) && !state.stations[slot])) ? 'Плита зламана' : 'Плита зайнята');
+  }
+  if (step === 'chop') return goes('cutting-board') ? say(stepCalls.chop) : no('Дошка зайнята');
+  if (goes('counter')) return say(stepCalls[step]);
+  return no(step === 'plate' && !state.wares[wareOf(food.dishId)].clean ? NO_WARE_WORDS[noWare(food.dishId)] : 'Стільниця зайнята');
+}
+
+/** The step of the food that stands for an order. Null while it is in the staff's charge. */
+function coverCall(state: GameState, { dishId }: Order, cover: Covered): (Call & { lev: boolean }) | null {
+  const lev = state.characters.find(({ id }) => id === 'hero-1')!;
+  const full = lev.carrying !== null || !!lev.load;
+  const own = (call: Call) => ({ ...call, lev: true });
+  if (cover.at === 'pass' || cover.by === 'hero-2') return { ...say('Подай гостю'), lev: false };
+  if (cover.of?.byStaff || findWorker(cover.by!)) return null;
+  if (cover.by === lev.id) return own(loadCall(state, lev));
+  if (cover.by === 'pan') {
+    if (cover.at === 'cooking') return own(say('Зачекай біля плити'));
+    const slot = STOVE_SLOTS.find(slot => state.stations[slot]?.food === cover.of)!;
+    return own(kitchenMove(state, slot) ? say('Зніми з плити') : no(breakLeftTicks(state) ? 'У Лева перерва' : 'Руки зайняті'));
+  }
+  if (breakLeftTicks(state)) return own(no('У Лева перерва'));
+  if (full) return own(no('Руки зайняті'));
+  if (cover.by === 'aside') return own(say('Забери з полиці'));
+  // A portion in the containers is taken at the shelf, which gives back its load first.
+  if (state.aside) return own(no('Полиця зайнята'));
+  return own(wareSpare(state, dishId) ? say('Візьми порцію з полиці') : no(NO_WARE_WORDS[noWare(dishId)]));
 }
 
 /** What Lev is doing to a dish at the board or the counter, as a verb. */
@@ -298,6 +356,8 @@ export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
 export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning;
+  /** What the first ticket says in place of `next`: `words` without the table, and whether it is Lev's to do. */
+  call?: { line: string; words: string; lev: boolean };
   number: number | null; patience: number | null;
   /** Who has it in hand. */
   who?: string;
@@ -311,6 +371,18 @@ function warningOf(state: GameState, guest: Guest): Warning | undefined {
   if (guest.warned) return 'done';
   if (!state.skills.includes('D04') || !canWarn(guest)) return undefined;
   return state.characters.some(({ task }) => task?.operationId === 'warn' && task.guestId === guest.id) ? 'going' : 'offer';
+}
+
+/**
+ * What Lev is asked to do now: with full hands, where the load goes, else the step of the first
+ * ticket. Null when that ticket asks nothing of him.
+ */
+export function levCall(state: GameState): string | null {
+  if ((state.phase !== 'service' && state.phase !== 'closing') || breakLeftTicks(state) > 0) return null;
+  const lev = state.characters.find(({ id }) => id === 'hero-1')!;
+  if (lev.carrying || lev.load) return loadCall(state, lev).words;
+  const [first] = orderTickets(state);
+  return first?.call?.lev ? first.call.words : null;
 }
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
@@ -328,6 +400,8 @@ export function orderTickets(state: GameState): Ticket[] {
     const ticketState: TicketState = guest.phase === 'waiting-food' ? covers.get(order)?.at ?? 'waiting'
       : guest.phase === 'eating' ? 'eating' : 'paying';
     let next: string;
+    const place = guest.phase === 'waiting-food' ? ++number : null;
+    let call: (Call & { lev: boolean }) | null = null;
     // Food already served says nothing more about what went into it.
     let swapped = covers.get(order)?.swapped;
     if (ticketState === 'waiting') {
@@ -340,14 +414,20 @@ export function orderTickets(state: GameState): Ticket[] {
         const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
         next = !isSpent(state) ? order.dishId === 'tea' ? 'Взяти чайник' : startAt.take
           : cook && cookDishes(state, cook.id).includes(order.dishId) ? `Візьме ${findWorker(cook.id)!.name}` : 'Лев відпрацював своє';
+        if (place === 1 && !isSpent(state)) call = { lev: true, ...breakLeftTicks(state) ? no('У Лева перерва') : lev.carrying || lev.load ? no('Руки зайняті') : say(takeCall(order.dishId)) };
       }
+      // Why it cannot be begun is his to read too.
+      if (place === 1) call ??= { lev: true, ...no(next) };
     } else if (ticketState === 'eating') next = 'Гість їсть';
     else if (ticketState === 'paying') next = 'Прийняти оплату';
-    else next = covers.get(order)!.next;
+    else {
+      next = covers.get(order)!.next;
+      if (place === 1) call = coverCall(state, order, covers.get(order)!);
+    }
     const warning = warningOf(state, guest);
-    const place = guest.phase === 'waiting-food' ? ++number : null;
+    const line = call && (call.blocked ? call.words : `${call.words} · стіл ${guest.tableId!.split('-')[1]}`);
     const who = place === null ? undefined : whoIsOn(state, covers.get(order) ?? null, place, move);
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(who && { who }), number: place, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
+    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(call && { call: { line: line!, words: call.words, lev: call.lev } }), ...(who && { who }), number: place, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
   });
 }
 

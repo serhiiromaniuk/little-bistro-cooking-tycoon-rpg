@@ -139,8 +139,8 @@ const PICKUP_PER_LINE = 3;
 const tagSpots: Record<string, { x: number; y: number }> = { fridge: { x: -20, y: -57 }, 'tea-corner': { x: -26, y: -54 }, 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
 /** Where the load stands on the shelf and where its tag hangs, from the station's foot. */
 const SHELF_FOOD = { x: 0, y: -40 }, SHELF_TAG = { x: -18, y: 26 };
-/** How high over a stove's foot the tag of its pan hangs, above the stage sign, and the tag over that one. */
-const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
+/** How high over a stove's foot the tag of its pan hangs, above the stage sign. */
+const PAN_TAG = 116;
 
 /** Drawn behind everything that stands, which starts at depth 1, so a sign hides nobody in the line. */
 const SIGN_DEPTH = 0.9;
@@ -185,6 +185,8 @@ export class BistroScene extends Phaser.Scene {
   private hintFrame!: ReturnType<typeof addPanel>;
   private hintArrow!: Phaser.GameObjects.Image;
   private workFrames: ReturnType<typeof addPanel>[] = [];
+  /** The places that have such a frame now. */
+  private outlined: string[] = [];
   /** Marks the dish on the pass that goes next. */
   private pick!: Phaser.GameObjects.Image;
   /** One for each hero or worker busy with their hands. */
@@ -469,6 +471,7 @@ export class BistroScene extends Phaser.Scene {
         const names = images.map(image => image.frame.name.replace(/-\d\d$/, '')).filter(name => artPlace(name)?.sheet === 'signals');
         return {
           work: this.session.workTargets(),
+          outlined: this.outlined,
           patienceFront: this.children.list.every(object => bars.has(object) || !('depth' in object) || (object.depth as number) < PATIENCE_DEPTH),
           shown: [...new Set(names)].sort(),
           boxes: Object.fromEntries([
@@ -1158,10 +1161,11 @@ export class BistroScene extends Phaser.Scene {
       const desk = this.station('cash-desk');
       this.tag('payment', desk.x, desk.y - STATION.h - 25, `+${payment / 100} ₴`, null);
     }
-    // Every place there is work at, and the tables that wait for the dish in hand.
+    // Every place there is work at or, with a load in hand, where it can go.
     // Not the one he is at: its frame would cross his hands.
-    const work = [...new Set([...this.session.workTargets(), ...served?.tableIds ?? []])].filter(id => this.atWork.get('hero-1') !== id)
+    const work = this.session.workTargets().filter(id => this.atWork.get('hero-1') !== id)
       .flatMap(id => this.targets.filter(target => target.id === id && target.image.visible));
+    this.outlined = work.map(({ id }) => id);
     while (this.workFrames.length < work.length) this.workFrames.push(addPanel(this, 'frame-work', 99989));
     this.workFrames.forEach((frame, i) => frame(work[i] ? this.around(work[i], 2) : null));
     const numbered = (number: number | null) => number === null ? '' : String(number);
@@ -1175,16 +1179,16 @@ export class BistroScene extends Phaser.Scene {
       this.heatTimes.get(slot)!.setText(`${seconds}с`).setColor(stage === 'soon' ? '#fbf8ee' : '#172126').setPosition(stove.x, y).setVisible(true);
     }
     for (const { stationId, kind, dishId, number } of stations) {
-      const pan = pans.some(({ slot }) => slot === stationId);
+      // Where his load can go is outlined, and needs no picture of it.
+      if (kind === 'put') continue;
       // What he would only lift is the pan's own tag.
-      if (pan && kind === 'take') continue;
+      if (kind === 'take' && pans.some(({ slot }) => slot === stationId)) continue;
       // The shelf names its own load, and it is no step of any dish.
       if (stationId === 'shelf') continue;
       // At the counter the tag would cover him at the very work it names.
       if (stationId === 'counter' && this.atWork.get('hero-1') === stationId) continue;
       const station = this.station(stationId), spot = tagSpots[stationId]!;
-      // Above the pan's tag, when what he holds would change places with it.
-      this.tag(`station-${stationId}`, station.x + spot.x, station.y + (pan ? -OVER_PAN : spot.y), numbered(number), dishId);
+      this.tag(`station-${stationId}`, station.x + spot.x, station.y + spot.y, numbered(number), dishId);
     }
     this.pick.setVisible(!!pass);
     if (pass) {
@@ -1326,6 +1330,16 @@ export class BistroScene extends Phaser.Scene {
   private drawOutline() {
     this.outline(this.selected ? this.around(this.selected, -2) : null, this.refused ? 'frame-refused' : 'frame-select');
   }
+  /**
+   * Once Lev stands with a load, the frame of the tap that brought him there would pass for one more
+   * place it can go, so it goes.
+   */
+  private dropSpentFrame() {
+    const { selected } = this;
+    if (!selected || selected.moving || this.refused || this.session.activeHero() !== 'hero-1' || this.outlined.includes(selected.id)) return;
+    const lev = this.session.heroes()[0]!;
+    if ((lev.carrying || lev.load.length) && !lev.walk && !lev.task) this.select(undefined);
+  }
   /** A second frame, unlike the one of a tap, around the station the hint is about, with an arrow over it. */
   private drawHintMark() {
     const id = this.session.hintTarget();
@@ -1372,6 +1386,7 @@ export class BistroScene extends Phaser.Scene {
     });
     this.drawHintMark();
     if (!this.touchScene) this.syncMarks();
+    this.dropSpentFrame();
     if (this.session.paused()) return;
     const people = this.syncPeople();
     let moved = people.moved;

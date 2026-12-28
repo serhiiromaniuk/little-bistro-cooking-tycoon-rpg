@@ -142,9 +142,9 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await resume(page);
 
   await collect(page);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Нарізати на дошці');
+  await expect(next(page, 'Овочевий салат')).toHaveText('Наріж на дошці · стіл 1');
   await work(page, 'cutting-board', 2);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Викласти на стільниці');
+  await expect(next(page, 'Овочевий салат')).toHaveText('Виклади на стільниці · стіл 1');
   await work(page, 'counter', 3);
   await pass(page);
 
@@ -170,9 +170,9 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await serve(page, 'salad', 'table-1');
   await advance(page, findDish('pasta')!.heatingTicks);
   await hero(page, 1);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Зняти з плити');
+  await expect(next(page, 'Паста з томатами')).toHaveText('Зніми з плити · стіл 2');
   await work(page, 'stove', 3);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стільниці');
+  await expect(next(page, 'Паста з томатами')).toHaveText('Виклади на стільниці · стіл 2');
   await work(page, 'counter', 4);
   await page.screenshot({ path: test.info().outputPath('pasta.png') });
   await pass(page);
@@ -224,11 +224,11 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await page.reload();
   await resume(page);
   await collect(page);
-  await expect(next(page, 'Млинці')).toHaveText('Перемішати на стільниці');
+  await expect(next(page, 'Млинці')).toHaveText('Перемішай на стільниці · стіл 1');
   await work(page, 'counter', 2);
   await tap(page, 'stove');
-  await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекати біля плити');
-  await expect(next(page, 'Млинці')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
+  await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекай біля плити · стіл 1');
+  await expect(next(page, 'Млинці')).toHaveText('Зачекай біля плити · стіл 1', { timeout: 15_000 });
   await advance(page, 140);
   await work(page, 'stove', 3);
   await work(page, 'counter', 4);
@@ -280,7 +280,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await page.reload();
   await resume(page);
   await collect(page);
-  await expect(next(page, 'Салат капрезе')).toHaveText('Нарізати на дошці');
+  await expect(next(page, 'Салат капрезе')).toHaveText('Наріж на дошці · стіл 1');
   await work(page, 'cutting-board', 2);
   await work(page, 'counter', 3);
   await pass(page);
