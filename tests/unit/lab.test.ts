@@ -16,6 +16,7 @@ function setup() {
   s.batches = [
     { id: 'bread-old', ingredientId: 'bread', count: 1, unitCostMinor: 80, expiresDay: 2 },
     { id: 'bread-new', ingredientId: 'bread', count: 4, unitCostMinor: 700, expiresDay: 2 },
+    { id: 'butter', ingredientId: 'butter', count: 2, unitCostMinor: 60, expiresDay: 10 },
     { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 120, expiresDay: 7 },
     { id: 'tomato', ingredientId: 'tomato', count: 2, unitCostMinor: 140, expiresDay: 4 },
     { id: 'cheese', ingredientId: 'cheese', count: 2, unitCostMinor: 150, expiresDay: 7 },
@@ -47,12 +48,12 @@ describe('family lab', () => {
   it('quotes FIFO, spends once, names a success and keeps it after reload', () => {
     const s = setup(); dispatch(s, pause, { type: 'ALLOCATE_SKILL', skillId: 'J01' });
     const command = { type: 'TRY_VARIANT', variantId: 'toast-cheese-mozzarella', sequence: 0 } as const;
-    expect(labQuote(s, command.variantId)).toBe(200);
+    expect(labQuote(s, command.variantId)).toBe(260);
     expect(dispatch(s, pause, command).accepted).toBe(true);
     const after = structuredClone(s);
     expect(dispatch(s, pause, command)).toMatchObject({ accepted: false, reason: 'stale-trial' });
     expect(s).toEqual(after);
-    expect(s.ledger.entries.at(-1)).toMatchObject({ kind: 'waste', amountMinor: 200 });
+    expect(s.ledger.entries.at(-1)).toMatchObject({ kind: 'waste', amountMinor: 260 });
     for (const name of ['', 'Hello', 'Тост із сиром', 'Дуже довга назва для цієї страви']) {
       expect(dispatch(s, pause, { type: 'NAME_VARIANT', sequence: 1, name })).toMatchObject({ accepted: false, reason: 'invalid-name' });
     }
@@ -64,7 +65,7 @@ describe('family lab', () => {
     if (!loaded.ok) throw Error(loaded.reason);
     const restored = loaded.snapshot.state;
     expect(dispatch(restored, pause, { type: 'START_NEXT_DAY' }).accepted).toBe(true);
-    expect(restored.history.at(-1)).toMatchObject({ wasteMinor: 200, tally: { wasted: { trial: 200 } } });
+    expect(restored.history.at(-1)).toMatchObject({ wasteMinor: 260, tally: { wasted: { trial: 260 } } });
     expect(restored.tally.wasted.trial).toBeUndefined();
     const corrupted = createSnapshot(s, 1);
     corrupted.state.lab.book[0]!.name = 'Invalid';

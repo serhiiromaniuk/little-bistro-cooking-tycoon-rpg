@@ -171,16 +171,16 @@ describe('pickup', () => {
     expect(state.batches).toEqual(before);
   });
 
-  it('takes both units at the shelf, then finishes the fridge trip after the guest leaves, including reloads', () => {
+  it('takes every unit at the shelf, then finishes the fridge trip after the guest leaves, including reloads', () => {
     let state = waiting('toast', 'fried-eggs');
     pickup(state);
     advance(state, 11);
     state = reload(state);
     expect(lev(state).carrying).toBeNull();
     advance(state, 1);
-    expect(lev(state).carrying).toMatchObject({ dishId: 'toast', costMinor: 1800, stepsDone: 0 });
+    expect(lev(state).carrying).toMatchObject({ dishId: 'toast', costMinor: 2400, stepsDone: 0 });
     const paid = structuredClone(state.batches);
-    expect(paid.filter(b => b.count === 5).map(b => b.ingredientId)).toEqual(['bread', 'cheese']);
+    expect(paid.filter(b => b.count === 5).map(b => b.ingredientId)).toEqual(['bread', 'cheese', 'butter']);
     refuse(state);
     expect(send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(false);
     advance(state, 9);

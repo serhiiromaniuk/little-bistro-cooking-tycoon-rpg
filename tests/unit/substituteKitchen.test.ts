@@ -126,7 +126,7 @@ describe('work in progress', () => {
   });
 
   it('gives a hired cook the substitute and keeps the original for whoever is ahead', () => {
-    const state = service(['toast', 'toast'], [batch('bread', 2), batch('cheese', 1), batch('mozzarella', 1)]);
+    const state = service(['toast', 'toast'], [batch('bread', 2), batch('butter', 2), batch('cheese', 1), batch('mozzarella', 1)]);
     state.phase = 'night';
     state.skills.push('F07', 'F09', 'F10');
     state.wroteOff = true;
@@ -140,16 +140,16 @@ describe('work in progress', () => {
     // The cook was alone at it, so the only cheese went to the first toast.
     expect(cook.carrying!.swapped).toBeUndefined();
     until(state, () => cook.carrying?.swapped !== undefined);
-    expect(cook.carrying).toMatchObject({ byStaff: true, swapped: ['cheese'], costMinor: price('bread') + price('mozzarella') });
+    expect(cook.carrying).toMatchObject({ byStaff: true, swapped: ['cheese'], costMinor: price('bread') + price('butter') + price('mozzarella') });
     expect(units(state)).toEqual({});
   });
 
   it('shares scarce units between a hero and a cook at once', () => {
-    const state = service(['fried-eggs', 'toast'], [batch('eggs', 1), batch('butter', 1), batch('bread', 1), batch('mozzarella', 1)]);
+    const state = service(['fried-eggs', 'toast'], [batch('eggs', 1), batch('butter', 2), batch('bread', 1), batch('mozzarella', 1)]);
     state.staff = [{ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook'], cell: { x: 3, y: 4 }, walk: null, carrying: null,
       task: { operationId: 'assemble', targetId: 'counter', stage: 'working', progress: 0, dishId: 'toast' } }];
     expect(swaps(state)).toEqual([[], ['cheese']]);
-    expect(reservedIngredients(state)).toEqual(['bread', 'mozzarella', 'eggs', 'butter']);
+    expect(reservedIngredients(state)).toEqual(['bread', 'butter', 'mozzarella', 'eggs', 'butter']);
   });
 
   it('rejects a save where two cooks at different stations claim the same last fat', () => {
@@ -240,7 +240,7 @@ describe('estimates, the board and saves', () => {
   });
 
   it('loads a toast being assembled with mozzarella only with F06', () => {
-    const state = service(['toast'], [batch('bread', 1), batch('mozzarella', 1)]);
+    const state = service(['toast'], [batch('bread', 1), batch('butter', 1), batch('mozzarella', 1)]);
     expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' })).toMatchObject({ accepted: true });
     until(state, () => hero(state).task!.stage === 'working');
     reload(state);

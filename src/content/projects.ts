@@ -48,7 +48,7 @@ export const projects: readonly Project[] = [
   },
   {
     id: 'terrace', name: 'Тераса', about: 'Два столики надворі. У дощ і мороз зачинена.',
-    priceMinor: 180_000, days: 3, shiftCutPercent: 10, upkeepMinor: 2_500, demandPercent: 125, closedIn: ['rain', 'frost'],
+    priceMinor: 180_000, days: 3, shiftCutPercent: 10, upkeepMinor: 2_000, demandPercent: 125, closedIn: ['rain', 'frost'],
     adds: {
       // Outside the wall with the door, clear of the floor the larger hall takes.
       floor: { zone: 'terrace', x: 12, y: 3, w: 3, h: 5 },

@@ -80,6 +80,7 @@ test('naming the first family dish opens its strip, and skip, reload and replay 
   state.mastery = { toast: 8 };
   state.batches = [
     { id: 'bread', ingredientId: 'bread', count: 2, unitCostMinor: 700, expiresDay: 3 },
+    { id: 'butter', ingredientId: 'butter', count: 2, unitCostMinor: 600, expiresDay: 11 },
     { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 2000, expiresDay: 8 },
   ];
   const session = createSession(() => {}, { state });

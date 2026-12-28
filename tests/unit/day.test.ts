@@ -18,7 +18,7 @@ import { ingredients } from '../../src/content/ingredients';
 import { dishes } from '../../src/content/dishes';
 import type { GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { pan, plated, takeWares, washMove } from './waiting';
+import { awaitToast, pan, plated, takeWares, washMove } from './waiting';
 import { expiryOf } from '../../src/core/stock';
 
 /** A save and a load, as between two sessions; reading also checks that the wares add up. */
@@ -598,7 +598,7 @@ describe('the night loan', () => {
     // Three of one and three of another make six.
     expect(loanOffered(night(19_999, { tea: 3, water: 3, eggs: 3, butter: 3 }))).toBe(false);
     // Bread and cheese serve either dish, not both.
-    expect(loanOffered(night(19_999, { bread: 5, cheese: 5, tomato: 5 }, ['toast', 'hot-sandwich']))).toBe(true);
+    expect(loanOffered(night(19_999, { bread: 5, butter: 5, cheese: 5, tomato: 5 }, ['toast', 'hot-sandwich']))).toBe(true);
 
     const morning = night(0);
     morning.phase = 'morning';
@@ -613,7 +613,7 @@ describe('the night loan', () => {
     expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 8 }] }).accepted).toBe(true);
     expect(state.cashMinor).toBe(19_400);
     expect(loanOffered(state)).toBe(true);
-    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'butter', count: 6 }, { ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
     expect(loanOffered(state)).toBe(false);
   });
 
@@ -632,7 +632,7 @@ describe('the night loan', () => {
     nextNight(state, 0);
     expect(loanOffered(state)).toBe(true);
     expect(borrow(state).accepted).toBe(true);
-    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 6 }, { ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
+    expect(send(state, { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'bread', count: 6 }, { ingredientId: 'butter', count: 6 }, { ingredientId: 'cheese', count: 6 }] }).accepted).toBe(true);
     expect(menuPortions(state)).toBe(6);
   });
 
@@ -703,7 +703,7 @@ describe('the night loan', () => {
   describe('and the emergency menu when there is none', () => {
     const take = (state: GameState) => send(state, { type: 'TAKE_SUPPLIES' });
     const free = (state: GameState) => state.batches.filter(batch => batch.emergency).map(({ ingredientId, count }) => [ingredientId, count]);
-    const sixOfEach = [['tea', 6], ['water', 6], ['bread', 6], ['cheese', 6]];
+    const sixOfEach = [['tea', 6], ['water', 6], ['bread', 6], ['butter', 6], ['cheese', 6]];
     /** A short night with a loan still owed. */
     function owing(cashMinor = 10_000, stock: Stock = {}, menu?: string[]) {
       const state = night(cashMinor, stock, menu);
@@ -749,6 +749,52 @@ describe('the night loan', () => {
       for (const dishIds of [['tea'], ['toast', 'fried-eggs']]) expect(send(taken, { type: 'SET_MENU', dishIds })).toMatchObject({ accepted: false, reason: 'emergency-menu' });
       expect(taken).toEqual(state);
       expect(send(taken, { type: 'SET_MENU', dishIds: ['toast', 'tea'] }).accepted).toBe(true);
+    });
+
+    it('lets a penniless morning sell six toasts, and no seventh', () => {
+      const state = owing(0, {}, ['fried-eggs']);
+      take(state);
+      for (const type of ['START_NEXT_DAY', 'OPEN_BISTRO'] as const) expect(send(state, { type }).accepted).toBe(true);
+      const pause = createPauseController();
+      const [cook, server] = state.characters as [GameState['characters'][number], GameState['characters'][number]];
+      const walk = (characterId: HeroId, targetId: string) => dispatch(state, pause, { type: 'WALK', characterId, targetId });
+      const assemble = () => dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: cook.id, operationId: 'assemble', targetId: 'counter' });
+      const events: (StepEvent | DomainEvent)[] = [];
+      for (let n = 1; n <= 6; n++) {
+        // One guest at a time, in place of the day's own.
+        state.arrivals = [];
+        state.guests = [];
+        state.tableWares = {};
+        takeWares(awaitToast(state));
+        state.guests[0]!.id = state.orders[0]!.id = state.orders[0]!.guestId = `g2-${n}`;
+        const paid = () => events.filter(event => event.type === 'ORDER_PAID').length;
+        for (let tick = 0; paid() < n; tick++) {
+          expect(tick, `toast ${n}`).toBeLessThan(2000);
+          if (!cook.task && !cook.walk) {
+            const food = cook.carrying;
+            const stove = state.stations.stove;
+            if (!food) {
+              if (stove) { if (heatOf(stove, state.tick).stage !== 'heating') walk(cook.id, 'stove'); }
+              else if (!state.pass.length && !server.carrying && state.orders.length) assemble();
+            } else if (nextStep(food) === 'heat') walk(cook.id, 'stove');
+            else if (nextStep(food) === 'plate') assemble();
+            else walk(cook.id, 'pass');
+          }
+          if (!server.task && !server.walk) {
+            if (state.guests[0]?.phase === 'paying') walk(server.id, 'cash-desk');
+            else if (server.carrying) walk(server.id, state.guests[0]!.tableId!);
+            else if (state.pass.length) walk(server.id, 'pass');
+          }
+          const tickEvents: StepEvent[] = [];
+          expect(step(state, pause, tickEvents)).toBe(true);
+          events.push(...tickEvents);
+        }
+      }
+      expect(state.cashMinor).toBe(6 * 5500);
+      expect(events.filter(event => event.type === 'FOOD_SERVED').map(event => event.dishId)).toEqual(Array(6).fill('toast'));
+      // Teas are left, but nothing for another toast.
+      expect(free(state).filter(([, count]) => count)).toEqual([['tea', 6], ['water', 6]]);
+      expect(assemble().accepted).toBe(false);
     });
 
     it('expires at closing without waste, and leaves what was bought', () => {

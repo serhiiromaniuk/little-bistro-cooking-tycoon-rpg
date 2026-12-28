@@ -692,7 +692,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   run(() => session.stoveStage() === 'burnt');
   session.walkTo('stove');
   run(() => session.walking() === '');
-  expect(session.message()).toBe('Тост із сиром викинуто · −18 ₴');
+  expect(session.message()).toBe('Тост із сиром викинуто · −24 ₴');
 });
 
 

@@ -49,7 +49,7 @@ export function preparedPortions(preps: readonly Prep[]): number {
 /** What the emergency menu is good for (GDD §7, TUNE): this many portions of each of these dishes. */
 export const EMERGENCY_DISHES: readonly string[] = ['tea', 'toast'];
 export const EMERGENCY_PORTIONS = 6;
-export const EMERGENCY_INGREDIENTS: readonly IngredientId[] = ['tea', 'water', 'bread', 'cheese'];
+export const EMERGENCY_INGREDIENTS: readonly IngredientId[] = ['tea', 'water', 'bread', 'butter', 'cheese'];
 
 export function holdsSupplies(batches: readonly Batch[]): boolean {
   return batches.some(batch => batch.emergency);

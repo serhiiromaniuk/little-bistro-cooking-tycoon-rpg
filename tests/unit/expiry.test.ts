@@ -73,7 +73,7 @@ describe('the last day of a batch', () => {
     const state = night(9, []);
     addSupplies(state.batches, 9);
     send(state, { type: 'START_NEXT_DAY' });
-    expect(state.batches).toHaveLength(4);
+    expect(state.batches).toHaveLength(5);
     expect(waste(state)).toEqual([]);
   });
 

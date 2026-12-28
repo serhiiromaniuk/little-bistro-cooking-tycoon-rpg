@@ -476,8 +476,8 @@ describe('the first week', () => {
     expect(second).toContain('Не дочекалися: 2');
     expect(third).toContain('Чай ×2. Пішли без страви: 1');
     expect(fourth).toContain('Немитого посуду лишилося: 3');
-    expect(fifth).toBe(`Списано 42 ₴: викинуто на 18 ₴, не продано на 24 ₴. Це Тост із сиром, Яєчня. Готуй під замовлення й стеж за плитою.`);
-    expect(state.history[4]!.tally.wasted).toEqual({ thrown: 1800, unsold: 2400 });
+    expect(fifth).toBe(`Списано 48 ₴: викинуто на 24 ₴, не продано на 24 ₴. Це Тост із сиром, Яєчня. Готуй під замовлення й стеж за плитою.`);
+    expect(state.history[4]!.tally.wasted).toEqual({ thrown: 2400, unsold: 2400 });
   });
 
   it('ships with its skills, 12 items and whole recipes', () => {

@@ -111,7 +111,7 @@ describe('family book', () => {
     accept(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble', targetId: 'counter' });
     const pause = createPauseController();
     for (let i = 0; i < 400 && !state.characters[0]!.carrying; i++) step(state, pause);
-    expect(state.characters[0]!.carrying).toMatchObject({ dishId: TOAST, costMinor: 2700 });
+    expect(state.characters[0]!.carrying).toMatchObject({ dishId: TOAST, costMinor: 3300 });
     expect(['bread', 'mozzarella', 'cheese'].map(id => stockOf(state, id))).toEqual([before[0]! - 1, before[1]! - 1, before[2]]);
     expect(loaded(state).characters[0]!.carrying).toEqual(state.characters[0]!.carrying);
   });
@@ -146,7 +146,7 @@ describe('family book', () => {
     accept(state, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
     for (let i = 0; i < 100 && !state.tally.paid; i++) step(state, pause);
     expect(state.ledger.entries.filter(({ kind }) => kind === 'sale' || kind === 'cogs').map(({ kind, amountMinor }) => [kind, amountMinor]))
-      .toEqual([['cogs', 2700], ['sale', 7500]]);
+      .toEqual([['cogs', 3300], ['sale', 7500]]);
     expect(state.tally.served).toEqual({ [TOAST]: 1 });
     loaded(state);
   });
@@ -189,7 +189,7 @@ describe('family book', () => {
     state.mastery[TOAST] = 4;
     state.prices[TOAST] = 9000;
     const text = familyBookText(state);
-    expect(text).toContain('1. Тепла мрія\nОснова: Тост із сиром\nЗаміна: сир → моцарела\nПродукти: хліб, моцарела');
+    expect(text).toContain('1. Тепла мрія\nОснова: Тост із сиром\nЗаміна: сир → моцарела\nПродукти: хліб, масло, моцарела');
     expect(text).toContain('Ціна: 90 ₴\nМайстерність: освоєння, подач: 4');
     expect(text).toContain('2. Бабусині');
     expect(text).not.toMatch(/[a-z]/i);

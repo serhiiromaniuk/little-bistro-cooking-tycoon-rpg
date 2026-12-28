@@ -443,7 +443,7 @@ describe('the counter', () => {
     go('pass');
     go('pass', 'hero-2');
     go('table-2', 'hero-2');
-    expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs')).toMatchObject([{ amountMinor: 1800, entityId: 'g1-2' }]);
+    expect(state.ledger.entries.filter(({ kind }) => kind === 'cogs')).toMatchObject([{ amountMinor: 2400, entityId: 'g1-2' }]);
     expect(state.batches.filter(({ ingredientId }) => ingredientId === 'bread' || ingredientId === 'cheese').map(({ count }) => count)).toEqual([0, 0]);
   });
 

@@ -86,7 +86,7 @@ const moments: Moment[] = [
     act: session => session.takeSupplies(),
     cash: 10_000,
     entries: [],
-    check: state => expect(state.batches.map(batch => batch.ingredientId)).toEqual(['tea', 'water', 'bread', 'cheese']),
+    check: state => expect(state.batches.map(batch => batch.ingredientId)).toEqual(['tea', 'water', 'bread', 'butter', 'cheese']),
   },
   {
     name: 'hiring',

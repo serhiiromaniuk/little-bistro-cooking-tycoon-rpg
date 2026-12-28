@@ -12,11 +12,13 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
 
 describe('stock batches', () => {
-  it('starts with six portions of each dish at the GDD costs', () => {
-    for (const [dish, cost] of [[dishes[0]!, 600], [dishes[1]!, 1800], [dishes[2]!, 2400]] as const) {
+  it('starts with six portions at the GDD costs, toast and eggs sharing the butter', () => {
+    // Tea, toast and fried eggs; both of the last two cost 24 ₴.
+    for (const [dish, cost] of [[dishes[0]!, 600], [dishes[1]!, 2400], [dishes[2]!, 2400]] as const) {
       const batches = startingBatches();
       for (let n = 0; n < 6; n++) expect(consumeIngredients(batches, dish.ingredients)).toBe(cost);
       expect(consumeIngredients(batches, dish.ingredients)).toBeNull();
+      if (dish !== dishes[0]) for (const other of [dishes[1]!, dishes[2]!]) expect(consumeIngredients(batches, other.ingredients)).toBeNull();
       expect(batches.every(batch => batch.count >= 0)).toBe(true);
     }
   });
@@ -115,17 +117,17 @@ describe('stock in the kitchen', () => {
     expect(state.characters[0]!.task).toMatchObject({ stage: 'working' });
     expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([6, 6]);
     // The dish being made is still owed its ingredients.
-    expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
+    expect(reservedIngredients(state)).toEqual(['bread', 'butter', 'cheese']);
     state = reload(state);
     dispatch(state, pause, { type: 'CANCEL_TASK', characterId: 'hero-1' });
     expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([6, 6]);
     assemble(state);
     finish(state);
-    expect(state.characters[0]!.carrying).toMatchObject({ stepsDone: 1, costMinor: 1800 });
+    expect(state.characters[0]!.carrying).toMatchObject({ stepsDone: 1, costMinor: 2400 });
     state = reload(state);
     go(state, 'stove');
     expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([5, 5]);
-    expect(state.stations.stove!.food.costMinor).toBe(1800);
+    expect(state.stations.stove!.food.costMinor).toBe(2400);
   });
 
   it('cooks the last portion, then rejects the station after it burns or is thrown away', () => {
@@ -355,7 +357,7 @@ describe('a dish begun and not yet paid for', () => {
   it('keeps its ingredients after the guest has left', () => {
     const state = begin(lastToast());
     refuse(state);
-    expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
+    expect(reservedIngredients(state)).toEqual(['bread', 'butter', 'cheese']);
     expect([left(state, 'bread'), left(state, 'cheese')]).toEqual([1, 1]);
   });
 
@@ -366,7 +368,7 @@ describe('a dish begun and not yet paid for', () => {
     ordering(state, 'table-2');
     go(state, 'table-2', 'hero-2');
     expect(state.orders).toMatchObject([{ guestId: 'g1-8', dishId: 'toast' }]);
-    expect(reservedIngredients(state)).toEqual(['bread', 'cheese']);
+    expect(reservedIngredients(state)).toEqual(['bread', 'butter', 'cheese']);
     expect(nextSteps(state)).toEqual([['g1-8', 'Зібрати на стільниці']]);
     // The work is spoken for now, so the next guest finds nothing.
     ordering(state, 'table-1');
@@ -406,19 +408,20 @@ describe('a dish begun and not yet paid for', () => {
   it('is finished after a reload with one charge, from the oldest batch', () => {
     let state = waiting('toast');
     setStock(state, 0, 'bread', 'cheese');
+    setStock(state, 1, 'butter');
     state.batches.push({ id: 'old', ingredientId: 'bread', count: 1, unitCostMinor: 650, expiresDay: 2 }, { id: 'new', ingredientId: 'bread', count: 1, unitCostMinor: 900, expiresDay: 2 },
       { id: 'cheese', ingredientId: 'cheese', count: 1, unitCostMinor: 1100, expiresDay: 7 });
     begin(state);
     refuse(state);
     state = reload(state);
     finish(state);
-    expect(state.characters[0]!.carrying).toMatchObject({ dishId: 'toast', costMinor: 1750 });
+    expect(state.characters[0]!.carrying).toMatchObject({ dishId: 'toast', costMinor: 2350 });
     expect(state.batches.slice(-3).map(({ count }) => count)).toEqual([0, 1, 0]);
     expect(reservedIngredients(state)).toEqual([]);
     state = reload(state);
     go(state, 'stove');
     expect(left(state, 'bread')).toBe(1);
-    expect(state.stations.stove!.food.costMinor).toBe(1750);
+    expect(state.stations.stove!.food.costMinor).toBe(2350);
   });
 
   describe('and a stove recipe that needs the same bread', () => {

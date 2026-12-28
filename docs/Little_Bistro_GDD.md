@@ -514,7 +514,7 @@ Report: revenue, operating profit, cash, customers served/lost, average bill, wr
 
 Building: hall, extra kitchen zone, storage, terrace, all within one location.
 
-- **Terrace** (T34, TUNE). 1800 ₴, 3 days of works (shifts 10% shorter), upkeep 25 ₴ per day, two tables outside beyond a wall with a door. Closed in rain and frost: nobody sits at them and there are no extra guests; in dry weather demand ×1.25, as far as the rating gate of §7 lets it. The bulletin and the radar say so the day before. Built before or after «Більша зала» (Larger Hall).
+- **Terrace** (T34, TUNE). 1800 ₴, 3 days of works (shifts 10% shorter), upkeep 20 ₴ per day (25 until butter went into toast and seed 31 paid back on Day 41), two tables outside beyond a wall with a door. Closed in rain and frost: nobody sits at them and there are no extra guests; in dry weather demand ×1.25, as far as the rating gate of §7 lets it. The bulletin and the radar say so the day before. Built before or after «Більша зала» (Larger Hall).
 
 - **Timing.** For the duration/shortening rules see GD-01.
 - **Payment.** Money is taken once at the start, progress is shown; one active building project until 1.0, to keep the schedule simple.
