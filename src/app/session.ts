@@ -133,7 +133,7 @@ export interface RoomMarks {
   /** What Lev would do at each kitchen station. */
   stations: (KitchenMove & { stationId: string })[];
   /** The pans that are on, with the seconds until each is ready. */
-  pans: { slot: StoveSlot; dishId: string; number: number | null; seconds: number }[];
+  pans: { slot: StoveSlot; dishId: string; stepsDone: number; number: number | null; seconds: number }[];
   /** What Mira would take next from the pass; null while her hands are full. */
   pass: ReturnType<typeof passPreview>;
   /** The tables that suit the dish in Mira's hands. */
@@ -350,7 +350,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }),
       pans: STOVE_SLOTS.flatMap(slot => {
         const pan = state.stations[slot];
-        return pan ? [{ slot, dishId: pan.food.dishId, number: ticketFor(state, pan.food), seconds: Math.ceil(ticksToActiveMs(heatingLeftTicks(pan, state.tick, burnerOf(state, slot))) / 1000) }] : [];
+        return pan ? [{ slot, dishId: pan.food.dishId, stepsDone: pan.food.stepsDone, number: ticketFor(state, pan.food), seconds: Math.ceil(ticksToActiveMs(heatingLeftTicks(pan, state.tick, burnerOf(state, slot))) / 1000) }] : [];
       }),
       pass: mira.carrying ? null : passPreview(state),
       served: mira.carrying ? { dishId: mira.carrying.dishId, tableIds: tablesFor(state, mira.carrying.dishId) } : null,

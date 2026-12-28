@@ -216,3 +216,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T56 pickup: on both phones check the ticket numbers at «Продукти» and «Чай» and tap both product models. Desktop Chromium screenshot only, renderer provisional.
 - T56 pickup: check both sources, the trip between them and the next station on both phones. Chromium only so far.
 - T56 bin and last cup: on both phones throw a load away (Lev walks to the bin by the shelf) and check that the bin and the hint mark on the rack or sink read. Desktop Chromium only, renderer provisional.
+- T56 food pictures: on both phones follow eggs and tea and check that the raw tray, the kettle, the pan on the burner (also burnt) and the load in Lev's hands can be told apart. Desktop Chromium only, renderer provisional.

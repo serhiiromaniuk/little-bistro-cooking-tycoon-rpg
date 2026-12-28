@@ -88,7 +88,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Butter in toast.
   - [x] [hard] The switch.
   - [x] [worker] The last cup, the bin and burnt food (rules 4 and 7).
-  - [ ] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60. Includes C4 (a cook plating shows the dish twice) and A3 of `docs/Review_2026-12-27.md`; use one loop for heroes and staff in `BistroScene.ts`. Done when: a browser test follows eggs and tea by sprites through every step, for Lev and for Ostap, and finds exactly one at each tick it samples; the commit names the pictures looked at 844×390 beside the style target.
+  - [x] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60.
   - [ ] [worker] Next place (rule 5). With a load in hands, the places where it can go get a soft outline, from `kitchenMove` alone; the first ticket names the step and the table («Візьми яйця · стіл 2») or the reason it is blocked, and the portrait agrees. Signs stay until T59. Done when: a unit test compares the outlines with `kitchenMove` for every state of tea, eggs and toast, also with dirty ware in hands, and one browser check sees them at 667×320.
   - [ ] [worker] First day again. Lessons, hints and comic captions teach the tea corner, «Продукти», take off, plate, rack, washing and stacking, each when the story first needs it, at most one at a time. Files: `content/story.ts`, `core/story.ts`, `content/comics.ts`. Done when: a new `tests/e2e/first-day.spec.ts` plays day 1 to the evening by taps only, without harness commands that change the game (the test clock may hurry waiting), and replaces older specs that repeat its parts.
 - [ ] T57 All other recipes, 8 turns
@@ -98,7 +98,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T61 The lane outside, 11 turns
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
-  - Later (playtest 2: T56, T59, T60): A3 and A4 of `docs/Review_2026-12-27.md`.
+  - Later (playtest 2: T59, T60): A4 of `docs/Review_2026-12-27.md`.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
   - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
 - [ ] T50 The other screens (RL (d)), 12 turns
@@ -136,12 +136,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Done: `no-cup`/`no-plate`, the hint mark on rack or sink (`wareHint`), Lev walks to the bin (`walk.bin`, tests use `binLoad`), a thrown plate stays in the hands. SCHEMA_VERSION 96.
-- `viewport.spec` «667x320 … controls fit» fails, also at 4d3dbee: after the `.notice summary` tap the first fridge tap starts nothing (maybe the open list covers it). Without that line both pass.
-- Unit suite, `marks.spec` and Chromium `viewport.spec` (but the two above) pass; the rest of the browser suite and WebKit were not run.
-- Lessons still say little about the sources («Продукти», tea corner); the first-day slice rewrites them.
-- Payback swings by weeks with any stock or price change; T58 should judge it over several seeds.
+- Done: one food, one picture (`one-food.spec`, Built_Contracts «One food, one picture»). No state change.
+- Station and table tags still show the dish icon beside a load in hands; the next-place slice may drop it once outlines mark the places.
+- Depth is keyed by a station's near corner, so it covers part of whoever stands at it (Mira looks behind the pass); only held loads are lifted.
+- `viewport.spec` «667x320 … controls fit» fails, also at 4d3dbee: after the `.notice summary` tap the first fridge tap starts nothing. Without that line both pass.
+- Unit suite and the specs one-food, order-of-work, room-signals and shelf pass in Chromium; the rest of the browser suite and WebKit were not run.
+- Lessons still say little about the sources («Продукти», tea corner); the first-day slice rewrites them. Payback swings by weeks with any stock or price change; T58 should judge it over several seeds, and staffed long-shift balance (Taras carries but does not wash).
 - E2E: at most 6 workers; a Playwright filter word such as `cooking` matches the repo path, so filter by `e2e/name.spec`.
 - A prep tray promises no ware until a portion is taken from the shelf.
 - T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.
-- T58 checks staffed long-shift balance: Taras carries but does not wash.

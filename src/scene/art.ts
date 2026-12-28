@@ -141,11 +141,18 @@ export class PeopleArt {
   }
 }
 
-/** The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). */
+/**
+ * The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). Just
+ * taken it is raw on its tray, or for tea already in the kettle.
+ */
 export function foodFrame(dishId: string, stepsDone?: number) {
   const steps = findDish(dishId)!.steps.length;
-  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(1, stepsDone - 1)}`;
+  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(dishId === 'tea' ? 1 : 0, stepsDone - 1)}`;
 }
+
+/** The food on a burner: in its iron, as it will be taken off, or black once it is lost. */
+export const panFrame = (dishId: string, stepsDone: number, burnt: boolean) =>
+  burnt ? `food-${dishId}-burnt` : foodFrame(dishId, stepsDone + 1);
 
 /** A food picture, centred on this point of the world, this large beside its 36×27 frame. */
 export function setFood(image: Phaser.GameObjects.Image, frame: string, size: number) {

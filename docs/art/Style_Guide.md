@@ -165,7 +165,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | B | `mira`, `student-1`…`4`, `grandma-1`…`4` | 64×72 | `hero-2` and opening guests |
 | C | `office-1`…`4`, `couple-1`…`4`, `gourmet-1`…`4`, `freelancer-1`…`4`, `regular`, `oksana`, `taras`, `critic` | 64×72 | Guest types |
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
-| B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
+| B | `food-<dish>`, `food-<dish>-<n>`, `food-<dish>-burnt` | 36×27 | Every dish served and after each earlier step ([food.py](../../art/food.py)); `-0` is the load just taken, raw on a tray (tea starts in its kettle). Served food is in crockery, uncooked food lies on a tray, a board or in a mixing bowl, cooked food not yet plated is still in its iron, black there once burnt. A family recipe carries a heart. Trays and burnt frames are stand-ins until T60. |
 | B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |
 | B | `tub-<plates>-<cups>`, up to three pieces | 40×40 | What a hero carries dirty ware in. The rack and the drainer show each piece in its own place, as a stack of one |
 | B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Leave the sheet when T55 removes the ware counts |

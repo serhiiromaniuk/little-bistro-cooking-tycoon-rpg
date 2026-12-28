@@ -2,7 +2,8 @@
 
 Plated food is in crockery, food that is not cooked yet lies on a wooden board or in a mixing bowl, and
 cooked food that is not plated is still in its iron. `food-<dish>` is the served dish and
-`food-<dish>-<n>` the same after n steps of its recipe. A family dish carries a heart.
+`food-<dish>-<n>` the same after n steps of its recipe, not counting the taking: `-0` is the raw tray
+and `-burnt` what is left in the iron. A family dish carries a heart.
 
 Everything is measured in px of the 36×27 frame. `at(right, front, up)` places a point as the camera
 sees it: to the right of the screen, towards the viewer and up from the table."""
@@ -619,6 +620,210 @@ def baked_pizza():
     round_pizza(2.8, '#C07C30', '#B82C14', WHITE, 0, 13.5)
 
 
+# Just taken: everything of the recipe, raw, on one tray. Tea's load is its kettle from the start.
+# Stand-ins until T60.
+
+def serving_tray():
+    """A light wooden tray with a raised rim: not the board of cut food or the dark tray of the oven."""
+    block(0, 0, 0.8, 32, 21, 1.6, '#808080', bevel=0.8).data.materials[0] = BOARD()
+    for front in (-10, 10):
+        block(0, front, 2.4, 32, 1.8, 2.6, '#8A5A34', bevel=0.7)
+    for right in (-15.4, 15.4):
+        block(right, 0, 2.4, 1.8, 21, 2.6, '#8A5A34', bevel=0.7)
+
+
+def egg(right, front, color='#F4E2C4'):
+    blob(right, front, 5.4, 3.5, color, high=1.22)
+
+
+def butter_pat(right, front):
+    block(right, front, 4, 8, 5.5, 4.4, '#FFE56A', turn=0.3, bevel=0.9)
+
+
+def cheese_wedge(right, front):
+    prism([(right - 5, front - 3), (right + 5, front - 1), (right - 4, front + 4)], 1.8, 5.5, CHEESE)
+
+
+def loaf(right, front, long=1.9):
+    blob(right, front, 5, 4.2, CRUST, wide=long, deep=1.0, high=0.85, turn=0.2)
+    for offset in (-3.5, 0.5, 4.5):
+        block(right + offset, front, 8.4, 1.3, 4.6, 0.7, CRUMB, turn=-0.5, bevel=0.2)
+
+
+def tomato(right, front, radius=4.4):
+    blob(right, front, 1.8 + radius * 0.85, radius, TOMATO, high=0.88)
+    leaf(right, front, 1.8 + radius * 1.8, 0.45, right, '#3F8A28')
+
+
+def cucumber(right, front):
+    rod((right - 7, front + 1, 4.4), (right + 7, front - 1, 4.4), 2.7, '#3F7A2C')
+
+
+def oil_bottle(right, front):
+    disc(right, front, 8, 3.1, 12.4, '#A8A52C', bevel=1.2, roughness=0.15)
+    disc(right, front, 15.6, 1.3, 3, '#A8A52C', bevel=0.4)
+    disc(right, front, 17.6, 1.7, 1.6, '#6B4A2A', bevel=0.3)
+
+
+def flour_sack(right, front):
+    disc(right, front, 6, 4.6, 8.4, '#E6D4B9', bevel=3, roughness=0.95)
+    disc(right, front, 11.6, 2.2, 2.6, '#E6D4B9', bevel=0.6, roughness=0.95)
+
+
+def basil_bunch(right, front):
+    for dx, df, turn in ((-2.5, 0, 0.3), (2, 1, -0.7), (0, -2, 1.4), (0, 1.5, 0.9)):
+        leaf(right + dx, front + df, 3.4 + abs(turn), 1.05, turn)
+
+
+def mozzarella_ball(right, front, radius=4.2):
+    blob(right, front, 1.8 + radius * 0.8, radius, WHITE, high=0.82)
+
+
+def carrot(right, front):
+    rod((right - 7, front, 4), (right + 1, front, 4), 1.6, CARROT)
+    rod((right - 1, front, 4), (right + 6, front, 4), 2.4, CARROT)
+    leaf(right + 8, front, 4, 0.9, 0.2, '#3F8A28')
+
+
+def raw_eggs():
+    serving_tray()
+    egg(-8, 2)
+    egg(-2, -3, '#E9C9A0')
+    butter_pat(8, 1)
+
+
+def raw_toast_tray():
+    serving_tray()
+    loaf(-6, 2.5)
+    butter_pat(8, 3.5)
+    cheese_wedge(5, -4)
+
+
+def raw_salad():
+    serving_tray()
+    tomato(-9, -1)
+    cucumber(1, -3.5)
+    oil_bottle(9, 2)
+
+
+def raw_pasta():
+    serving_tray()
+    dry_pasta(-3, 2.5, 3.2)
+    tomato(-7, -4, 3.8)
+    oil_bottle(9, 1)
+
+
+def raw_soup(milk=False):
+    serving_tray()
+    carrot(-5, -4)
+    blob(-7, 3, 5, 4, POTATO, wide=1.2, high=0.8)
+    jug(9, 3, 1.6)
+    if milk:
+        heart()
+    else:
+        disc(3, -1, 6, 3.4, 8.6, '#C98A38', bevel=1.2, roughness=0.2)
+
+
+def raw_milk_soup():
+    raw_soup(milk=True)
+
+
+def raw_batter(cream=False):
+    serving_tray()
+    flour_sack(-8, 2)
+    egg(0, -4)
+    jug(8, 3, 1.6)
+    if cream:
+        blob(3, -4, 4.4, 3.4, WHITE, high=0.7)
+        heart()
+    else:
+        butter_pat(5, -4)
+
+
+def raw_cream_batter():
+    raw_batter(cream=True)
+
+
+def raw_hot_sandwich():
+    serving_tray()
+    loaf(-5, 3)
+    cheese_wedge(-6, -4)
+    tomato(8, -1)
+
+
+def raw_caprese():
+    serving_tray()
+    mozzarella_ball(-9, 0)
+    tomato(0, -3)
+    oil_bottle(10, 2)
+    basil_bunch(-1, 4)
+
+
+def raw_bruschetta_tray():
+    serving_tray()
+    loaf(-6, 3)
+    tomato(-4, -4, 3.8)
+    oil_bottle(10, 1)
+    basil_bunch(4, -3)
+
+
+def raw_mushroom_pasta():
+    serving_tray()
+    dry_pasta(-3, -4, 3.2)
+    mushroom(-8, 3, 1.8)
+    mushroom(-1, 4, 1.8, 0.85)
+    jug(9, 2, 1.6, '#D8C9A8')
+
+
+def raw_pizza_tray():
+    serving_tray()
+    flour_sack(-9, 2)
+    mozzarella_ball(1, 2)
+    tomato(9, 0)
+    basil_bunch(-1, -5)
+
+
+def raw_cucumber_basil():
+    serving_tray()
+    tomato(-9, -1)
+    basil_bunch(1, -3)
+    basil_bunch(3, 3)
+    heart()
+
+
+def raw_mozzarella_toast_tray():
+    serving_tray()
+    loaf(-6, 2.5)
+    butter_pat(7, 4)
+    mozzarella_ball(5, -3)
+    heart()
+
+
+# Burnt in the iron: the food of the pan goes black, the iron stays as it was. Stand-ins until T60.
+
+def burnt(model):
+    def build():
+        import bpy
+        from render import material
+
+        before = set(bpy.context.collection.objects)
+        model()
+        char = material('#2A1A10', 0.9, 0)
+        for obj in set(bpy.context.collection.objects) - before:
+            if obj.type != 'MESH':
+                continue
+            for i, used in enumerate(obj.data.materials):
+                shader = used.node_tree.nodes.get('Principled BSDF')
+                color = shader.inputs['Base Color']
+                if color.is_linked or shader.inputs['Metallic'].default_value > 0.3:
+                    continue
+                # What was bright stays a little lighter, so that the food can still be told.
+                r, g, b = color.default_value[:3]
+                light = 0.3 * r + 0.6 * g + 0.1 * b
+                obj.data.materials[i] = material('#5A4232' if light > 0.45 else '#1B100A', 0.9, 0) if light > 0.05 else char
+    return build
+
+
 # Each dish: what it looks like served, then after each earlier step of its recipe.
 DISHES = {
     'tea': (tea, heated_tea),
@@ -638,5 +843,16 @@ DISHES = {
     'toast-cheese-mozzarella': (toast_cheese_mozzarella, raw_mozzarella_toast, heated_mozzarella_toast),
     'pancakes-milk-cream': (pancakes_milk_cream, cream_batter, heated_cream_pancakes),
 }
+# The raw tray of each dish but tea, and what is left of each dish that burns (as in content/dishes.ts).
+RAW = {'toast': raw_toast_tray, 'fried-eggs': raw_eggs, 'salad': raw_salad, 'pasta': raw_pasta, 'soup': raw_soup,
+       'pancakes': raw_batter, 'hot-sandwich': raw_hot_sandwich, 'caprese': raw_caprese, 'bruschetta': raw_bruschetta_tray,
+       'mushroom-pasta': raw_mushroom_pasta, 'pizza': raw_pizza_tray, 'salad-cucumber-basil': raw_cucumber_basil,
+       'soup-water-milk': raw_milk_soup, 'toast-cheese-mozzarella': raw_mozzarella_toast_tray,
+       'pancakes-milk-cream': raw_cream_batter}
+BURNT = ('toast', 'fried-eggs', 'pasta', 'soup', 'pancakes', 'hot-sandwich', 'bruschetta', 'mushroom-pasta', 'pizza',
+         'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
 FOOD = {f'food-{dish}{f"-{step}" if step else ""}': model
         for dish, models in DISHES.items() for step, model in enumerate(models)}
+FOOD |= {f'food-{dish}-0': model for dish, model in RAW.items()}
+# The last picture before the served one is the one in the iron.
+FOOD |= {f'food-{dish}-burnt': burnt(DISHES[dish][-1]) for dish in BURNT}

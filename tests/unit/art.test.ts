@@ -14,7 +14,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { HANDS_LOAD, WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, panFrame, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -223,8 +223,18 @@ describe('rendered art', () => {
     expect(sheets.has('icons')).toBe(false);
   });
 
-  it('has a picture of every dish, served and after each earlier step of its recipe', () => {
-    const wanted = allDishes.flatMap(({ id, steps }) => steps.map((_, done) => foodFrame(id, done + 1)));
+  it('has a picture of every dish as it is taken, after each step, served and burnt', () => {
+    const wanted = allDishes.flatMap(({ id, steps, burns }) => [
+      ...steps.map((_, done) => foodFrame(id, done + 1)),
+      // In the pan, and black once it is lost there.
+      ...steps.includes('heat') ? [panFrame(id, steps.indexOf('heat'), false)] : [],
+      ...burns ? [panFrame(id, steps.indexOf('heat'), true)] : [],
+    ]);
+    // A raw tray, but for tea, whose load is its kettle.
+    expect(foodFrame('fried-eggs', 1)).toBe('food-fried-eggs-0');
+    expect(foodFrame('tea', 1)).toBe('food-tea-1');
+    expect(panFrame('fried-eggs', 1, false)).toBe('food-fried-eggs-1');
+    expect(panFrame('toast', 2, false)).toBe('food-toast-2');
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
     expect([...new Set(wanted)].sort()).toEqual(Object.keys(sheets.get('food')!.frames).sort());
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
