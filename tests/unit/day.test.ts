@@ -5,7 +5,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, heroStartCells, type HeroId } from '../../src/core/state';
 import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
-import { waresWhole } from '../../src/core/wares';
+import { dirtyWareCount, loadDishwasher, wareCount, waresWhole } from '../../src/core/wares';
 import { uncoveredOrders } from '../../src/core/orders';
 import { dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
 import { adviceOf } from '../../src/core/story';
@@ -295,9 +295,9 @@ describe('closing', () => {
     expect(events.filter(event => event.type === 'ORDER_PAID')).toEqual(pays
       ? [{ type: 'ORDER_PAID', orderId: 'g1-1', guestId: 'g1-1', characterId: null, priceMinor: 7000 }] : []);
     expect(state.cashMinor).toBe(90_000 + (pays ? 7000 : 0) - 10_000);
-    // The plate they held is dirty on the rack; one already handed in was counted on the way.
+    // A seated guest leaves the plate on the table; a guest on the way returns it to the rack.
     const held = phase === 'eating' || phase === 'to-desk' ? 1 : 0;
-    expect([state.wares.plate.clean, state.rack.plate]).toEqual([6 - held, held]);
+    expect([state.wares.plate.clean, state.rack.plate, state.tableWares['table-1']]).toEqual([6 - held, phase === 'to-desk' ? 1 : 0, phase === 'eating' ? 'plate' : null]);
     expect(state.tally.paid).toBe(pays ? 1 : 0);
     expect(state.tally.lost).toEqual(pays || phase === 'leaving' ? {} : { closed: 1 });
     reload(state);
@@ -313,7 +313,7 @@ describe('closing', () => {
     const types = tick(reload(state) && state).map(event => event.type);
     expect(types).toEqual(expect.arrayContaining(['FOOD_SERVED', 'ORDER_PAID', 'EVENING_STARTED']));
     expect(state.tally).toMatchObject({ paid: 1, served: { 'fried-eggs': 1 } });
-    expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
+    expect([state.wares.plate, state.tableWares['table-1']]).toEqual([{ clean: 5, dirty: 0 }, 'plate']);
   });
 
   it('gives way to the evening on the tick the last guest is gone', () => {
@@ -518,6 +518,52 @@ describe('the spending of a day and what earns the equipment back (D06)', () => 
   it('still estimates on a day whose result is a loss after waste and upkeep', () => {
     expect(report(1, ['sale', 7000], ['cogs', 2000], ['waste', 4000], ['upkeep', 10_000], ['equipment', 8000]).salesToCover).toBe(2);
   });
+});
+
+it('keeps a full rack and then a running dishwasher through two nights and reloads', () => {
+  let state = createGameState(1);
+  const pause = createPauseController();
+  state.items.push('dishwasher');
+  state.skills.push('F05', 'F14');
+  state.wares.plate.clean = 0;
+  state.wares.cup.clean = 0;
+  state.rack = { plate: 6, cup: 2 };
+  const close = () => {
+    state.phase = 'closing';
+    state.phaseStartTick = state.tick;
+    state.guests = [];
+    step(state, pause);
+    expect(state.phase).toBe('evening');
+    expect(dispatch(state, pause, { type: 'GO_TO_NIGHT' }).accepted).toBe(true);
+    state = reload(state);
+  };
+  const morning = () => {
+    expect(dispatch(state, pause, { type: 'START_NEXT_DAY' }).accepted).toBe(true);
+    state = reload(state);
+    expect(wareCount(state)).toEqual({ plate: 6, cup: 2 });
+  };
+  close();
+  expect(dirtyWareCount(state)).toBe(8);
+  morning();
+  expect(state.rack).toEqual({ plate: 6, cup: 2 });
+
+  state.rack = { plate: 0, cup: 0 };
+  state.wares.plate.dirty = 4;
+  state.wares.cup.dirty = 1;
+  expect(loadDishwasher(state)).toBe(true);
+  state.tableWares['table-1'] = 'plate';
+  state.rack.plate = 1;
+  state.drainer.cup = 1;
+  close();
+  const remaining = state.dishwasher!.remaining;
+  expect(dirtyWareCount(state)).toBe(7);
+  morning();
+  expect(state).toMatchObject({ tableWares: { 'table-1': 'plate' }, rack: { plate: 1, cup: 0 }, drainer: { plate: 0, cup: 1 }, dishwasher: { plate: 4, cup: 1, remaining } });
+  step(state, pause);
+  expect(state.dishwasher!.remaining).toBe(remaining - 1);
+  expect(dirtyWareCount(state)).toBe(7);
+  state.dishwasher!.remaining = 0;
+  expect(dirtyWareCount(state)).toBe(2);
 });
 
 describe('the night loan', () => {

@@ -34,7 +34,7 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { handsHoldWare, nextAtSink, roundSize, sinkJob, takesFromRack } from '../core/wares';
+import { dirtyWareCount, handsHoldWare, nextAtSink, roundSize, sinkJob, takesFromRack } from '../core/wares';
 import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -749,6 +749,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const sectionData = (source: GameState) => ({
     bistro: source.bistro, shiftHours: source.shiftHours, devShift: source.phase === 'night' ? devShift : source.devShift, breaks: source.breaks, reputation: source.reputation, built: source.built, works: source.works,
     day: source.day, seed: source.seed, batches: source.batches, deliveries: source.deliveries, supplierId, items: source.items, menu: source.menu, prices: source.prices, skills: source.skills, book: source.book, regular: source.regular, criticPraiseDay: source.criticPraiseDay, dishwasher: source.dishwasher, stations: source.stations, fitted: source.fitted, mastery: source.mastery, preps: source.preps, wroteOff: source.wroteOff,
+    dirtyWare: dirtyWareCount(source),
     resaleMinor: daySums(source.ledger).resaleMinor,
     debtMinor: source.loan?.owedMinor ?? 0,
     loanPortions: loanOffered(source) ? menuPortions(source) : null,

@@ -108,8 +108,11 @@ describe('saved sections', () => {
     state.skills = ['D01'];
     const saves: GameState[] = [];
     const writer = { autosave: (s: GameState) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
+    state.rack.plate = 2;
+    state.wares.plate.clean -= 2;
     const session = createSession(() => {}, { state, writer });
     const shown = () => JSON.parse(session.nightSnapshot()) as NightData;
+    expect(shown().dirtyWare).toBe(2);
     expect(shown().opened).toEqual([]);
     session.openSection('book');
     expect(shown().opened).toEqual(['book']);

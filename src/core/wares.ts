@@ -41,6 +41,14 @@ export function advanceDishwasher(state: GameState): void {
 /** The dirty pieces of a kind that still need washing, at the sink or waiting on the rack. */
 export const toWash = ({ wares, rack }: GameState, kind: WareKind): number => wares[kind].dirty + rack[kind];
 
+/** Dirty pieces left at closing, including a batch that has not finished washing. */
+export function dirtyWareCount(state: GameState): number {
+  const batch = state.dishwasher;
+  return WARE_KINDS.reduce((sum, kind) => sum + state.wares[kind].dirty + state.rack[kind]
+    + (batch && batch.remaining > 0 ? batch[kind] : 0), 0)
+    + Object.values(state.tableWares).filter(Boolean).length;
+}
+
 /** What is washed next, of what has been brought to the sink: plates first, unless the last clean cup is in use. */
 export function nextAtSink({ wares }: GameState): WareKind | null {
   if (wares.cup.dirty && (!wares.cup.clean || !wares.plate.dirty)) return 'cup';

@@ -319,6 +319,10 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent 
       events.push({ type: 'ORDER_DROPPED', orderId: order.id, guestId: guest.id });
       leave(state, guest, 'closed', events);
     } else {
+      if (guest.phase === 'eating' && guest.tableId && guest.ware) {
+        state.tableWares[guest.tableId] = guest.ware;
+        guest.ware = null;
+      }
       events.push(...collectPayment(state, guest, order, null));
     }
   }
