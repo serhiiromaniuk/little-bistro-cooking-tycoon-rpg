@@ -10,7 +10,7 @@ import { findOperation } from '../content/operations.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { FUTURE_TIP, REGULAR_PLACE, TRADITION_TIP } from '../content/skills.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
-import { post, writeOff } from './ledger.ts';
+import { post } from './ledger.ts';
 import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { isTable } from './room.ts';
@@ -19,7 +19,7 @@ import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, holdFor, isPlated, nextStep, pickupStops, qualityOf, takePortion, takePrep, wareSpare, type StartRejection, type PrepRejection } from './recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, holdFor, isPlated, nextStep, pickupStops, qualityOf, takePortion, takePrep, wareSpare, type StartRejection, type PrepRejection, noWare, type NoWare } from './recipes.ts';
 import { handsHoldWare, putOnRack, takesFromRack, wareOf, type WareEvent } from './wares.ts';
 import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
@@ -37,7 +37,7 @@ export const ASIDE_ID = 'shelf';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number; tipMinor?: number }
 
-export type AsideRejection = 'nothing-to-set-aside' | 'aside-taken' | 'hands-full' | 'no-ware';
+export type AsideRejection = 'nothing-to-set-aside' | 'aside-taken' | 'hands-full' | NoWare;
 
 export type UseRejection = StartRejection | HeatRejection | AsideRejection | 'other-hero' | 'broken' | 'pass-full' | 'not-plated' | 'target-reserved';
 
@@ -53,7 +53,7 @@ export type OrderEvent =
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_SET_ASIDE' | 'FOOD_TAKEN_BACK'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
-  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | UseRejection | PrepRejection | WalkRejection };
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | NoWare | UseRejection | PrepRejection | WalkRejection };
 
 const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
 
@@ -71,6 +71,9 @@ type Covered = { at: Cover; next: string; swapped?: IngredientId[];
   of?: Food;
   /** Where it is: on the pass, in a pan, with a hero or a worker, or in the containers. */
   by?: string };
+
+/** What is said of a dish that has no clean ware, on a ticket and to a tap. */
+export const NO_WARE_WORDS: Readonly<Record<NoWare, string>> = { 'no-cup': 'Немає чистих чашок', 'no-plate': 'Немає чистих тарілок' };
 
 /** Where an order goes next, by that step of its recipe. */
 const startAt: Record<Step, string> = { take: 'Взяти продукти', chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
@@ -133,7 +136,7 @@ export function pickupFor(state: GameState, hero: CharacterState, targetId: stri
   if (!order) return 'nothing-to-cook' as const;
   if (order.dishId === 'tea' && !kettleAvailable(state)) return 'kettle-busy' as const;
   if (isSpent(state)) return 'spent' as const;
-  if (!wareSpare(state, order.dishId)) return 'no-ware' as const;
+  if (!wareSpare(state, order.dishId)) return noWare(order.dishId);
   const recipe = takePortion(state, unitsOf(state.batches), order.dishId);
   if (!recipe) return 'no-stock' as const;
   return { order, recipe, stops: pickupStops(order.dishId, recipe.ingredients) };
@@ -331,7 +334,7 @@ export function orderTickets(state: GameState): Ticket[] {
       const recipe = takePortion(state, free, order.dishId);
       if (!recipe) next = 'Немає продуктів';
       else if (order.dishId === 'tea' && !kettleAvailable(state)) next = 'Чайник зайнятий';
-      else if (!wareSpare(state, order.dishId)) next = 'Немає чистого посуду';
+      else if (!wareSpare(state, order.dishId)) next = NO_WARE_WORDS[noWare(order.dishId)];
       else {
         swapped = recipe.swaps.map(swap => swap.ingredient);
         const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
@@ -540,10 +543,13 @@ function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEve
   return collectPayment(state, guest, order, hero.id);
 }
 
+/** The load is binned: one write-off, and a plated dish leaves its dirty ware in the hands. */
 export function discardFood(state: GameState, hero: CharacterState): OrderEvent[] | 'empty-hands' {
-  if (!hero.carrying) return 'empty-hands';
-  const { dishId, costMinor } = hero.carrying;
-  writeOff(state, hero.carrying);
+  const food = hero.carrying;
+  if (!food) return 'empty-hands';
+  const { dishId, costMinor } = food;
+  if (costMinor) post(state, 'waste', costMinor, dishId);
+  if (isPlated(food)) (hero.load ??= []).push(wareOf(dishId));
   hero.carrying = null;
   return [{ type: 'FOOD_DISCARDED', characterId: hero.id, dishId, costMinor }];
 }
@@ -557,7 +563,7 @@ export function shelfRejection(state: GameState, hero: CharacterState): AsideRej
   if (hero.load) return state.aside ? 'hands-full' : 'nothing-to-set-aside';
   if (!state.aside) {
     const order = openOrders(state).find(o => o.prepared);
-    if (order && !wareSpare(state, order.dishId)) return 'no-ware';
+    if (order && !wareSpare(state, order.dishId)) return noWare(order.dishId);
   }
   return null;
 }

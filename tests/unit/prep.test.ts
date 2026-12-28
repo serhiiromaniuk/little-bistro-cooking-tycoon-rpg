@@ -15,7 +15,7 @@ import type { Batch } from '../../src/core/stock';
 import { hintOf } from '../../src/core/story';
 import { lessons, type LessonId } from '../../src/content/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs } from './waiting';
+import { awaitEggs, binLoad } from './waiting';
 
 const pause = createPauseController();
 
@@ -303,7 +303,7 @@ describe('using a prepared portion', () => {
     expect(hero(state).carrying).toMatchObject({ dishId: 'salad', costMinor: 2600 });
     expect([state.preps, units(state, 'tomato')]).toEqual([[], 19]);
     expect(orderTickets(state)[0]).toMatchObject({ state: 'ready' });
-    send(state, { type: 'DISCARD_FOOD', characterId: 'hero-1' });
+    binLoad(state);
     expect(waste(state)).toEqual([['salad', 2600]]);
   });
 
@@ -327,7 +327,7 @@ describe('using a prepared portion', () => {
     state.phase = 'service';
     ordered(state, 'salad');
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' })).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' })).toMatchObject({ accepted: false, reason: 'no-plate' });
   });
 });
 

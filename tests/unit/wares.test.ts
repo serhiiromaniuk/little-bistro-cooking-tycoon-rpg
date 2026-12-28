@@ -10,9 +10,9 @@ import { setOut, standApart } from '../../src/core/movement';
 import { RACK_ENTRY_ID } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
 import { wareSpare } from '../../src/core/recipes';
-import { nextAtSink, wareCount, washAtSink, waresInUse } from '../../src/core/wares';
+import { nextAtSink, wareCount, washAtSink, waresInUse, waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { raw, awaitEggs, cooked, plated, takeWares } from './waiting';
+import { raw, awaitEggs, cooked, plated, takeWares, binLoad } from './waiting';
 
 function kitchen(state = createGameState(0)) {
   const pause = createPauseController();
@@ -135,22 +135,24 @@ describe('wares in use', () => {
     const { state, assign } = kitchen();
     state.characters[0]!.carrying = cooked();
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-plate' });
     expect(state.characters[0]).toMatchObject({ walk: null, task: null });
     // Clean plates are no use for tea.
     state.wares = { plate: { clean: 6, dirty: 0 }, cup: { clean: 0, dirty: 2 } };
     state.characters[0]!.carrying = { ...plated(100, 'tea'), stepsDone: 2, worked: 0, platedTick: null };
-    expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-cup' });
   });
 
-  it('dirties the ware of discarded plated food, and none of food not plated yet', () => {
+  it('leaves the ware of discarded plated food in the hands, and none of food not plated yet', () => {
     const { state, send } = kitchen();
     state.characters[0]!.carrying = plated(100, 'tea');
     state.characters[1]!.carrying = cooked();
     takeWares(state);
-    send({ type: 'DISCARD_FOOD', characterId: 'hero-1' });
-    send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
-    expect([state.wares.plate, state.wares.cup, state.rack]).toEqual([{ clean: 6, dirty: 0 }, { clean: 1, dirty: 0 }, { plate: 0, cup: 1 }]);
+    binLoad(state);
+    binLoad(state, 'hero-2');
+    expect(state.characters.map(({ load }) => load)).toEqual([['cup'], undefined]);
+    expect([state.wares.plate, state.wares.cup, state.rack]).toEqual([{ clean: 6, dirty: 0 }, { clean: 1, dirty: 0 }, { plate: 0, cup: 0 }]);
+    expect(waresWhole(state)).toBe(true);
   });
 
   /** A guest about to be served eggs by hero 1, who stands near the table. */
@@ -510,7 +512,7 @@ it('keeps the last clean plate for the salad still being cut or set aside', () =
   expect(wareSpare(state, 'fried-eggs')).toBe(false);
   send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
   expect(wareSpare(state, 'fried-eggs')).toBe(false);
-  send({ type: 'DISCARD_FOOD', characterId: 'hero-1' });
+  binLoad(state);
   expect(wareSpare(state, 'fried-eggs')).toBe(true);
   state.aside = cooked();
   expect(wareSpare(state, 'fried-eggs')).toBe(false);
@@ -530,8 +532,8 @@ it('recovers from no clean plate with the pass full and a table dirty (Q10)', ()
   state.wares.plate = { clean: 0, dirty: 0 };
   expect(wareCount(state)).toEqual(WARE_SUPPLY);
   // Nothing is begun that has no plate to go on, so his hands stay free for the rack.
-  expect(send({ type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: false, reason: 'no-ware' });
-  send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
+  expect(send({ type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: false, reason: 'no-plate' });
+  binLoad(state, 'hero-2');
   work('hero-2', 'clear', 'table-2');
   run(() => !state.characters[1]!.load);
   send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' });
@@ -877,7 +879,7 @@ describe('Lev takes, washes and stacks', () => {
     assign('hero-1', 'chop');
     expect(queue()).toMatchObject({ accepted: false, reason: 'nothing-to-wash' });
     send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
-    send({ type: 'DISCARD_FOOD', characterId: 'hero-1' });
+    binLoad(state);
     expect(send({ type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 }).accepted).toBe(true);
     expect(queue().accepted).toBe(true);
     run(() => !lev.queued && done());

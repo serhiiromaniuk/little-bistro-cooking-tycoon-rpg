@@ -557,6 +557,10 @@ test('hands and pass actions say what happened, and refusals say why', () => {
   session.walkTo('stove');
   expect(session.rejection()).toBe('Руки зайняті');
   session.discardFood('hero-1');
+  expect(session.kitchenSnapshot()).toContain('несе яєчню у смітник');
+  let now = 0;
+  session.frame(now);
+  while (session.walking()) session.frame(now += 100);
   expect([session.message(), session.rejection()]).toEqual(['Яєчню викинуто · −24 ₴', null]);
   expect(saves.at(-1)!.characters[0]!.carrying).toBeNull();
   session.discardFood('hero-1');
@@ -763,7 +767,7 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
   const run = (done: () => boolean) => { while (!done()) session.frame(now += 100); };
 
   session.walkTo('counter');
-  expect(session.rejection()).toBe('Немає чистого посуду');
+  expect(session.rejection()).toBe('Немає чистих тарілок');
   session.selectHero('hero-2');
   session.walkTo('table-1');
   expect(session.heroes()[1]!.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });

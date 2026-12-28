@@ -24,9 +24,9 @@ import { fullPatience } from './guests.ts';
 import { workingStoves } from './breakdowns.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { ownerOf } from './movement.ts';
-import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, useRejection } from './orders.ts';
-import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
-import { sinkJob, takesFromRack, toWash, WARE_KINDS, handsHoldWare } from './wares.ts';
+import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, useRejection, openOrders } from './orders.ts';
+import { assembleRejection, chopRejection, isPlated, nextStep, wareSpare } from './recipes.ts';
+import { dirtyAt, sinkJob, takesFromRack, toWash, wareOf, WARE_KINDS, handsHoldWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 import { unseenRecipes } from './newRecipes.ts';
 
@@ -232,6 +232,25 @@ export function hintOf(state: GameState): Hint | null {
     if (state.story.learned.includes(lessonId)) continue;
     const move = moves[lessonId](state);
     if (move) return { lessonId, ...move };
+  }
+  return null;
+}
+
+/**
+ * Where the next dirty piece is while the first order of a source waits for a clean one (rule 4):
+ * the sink or the rack, which the hint mark points at. Null while Lev cannot go for it.
+ */
+export function wareHint(state: GameState): 'sink' | 'rack' | null {
+  const cook = cookOf(state);
+  if (!state.story.hints || !cook || cook.carrying || isSpent(state) || (state.phase !== 'service' && state.phase !== 'closing')) return null;
+  const seen = new Set<boolean>();
+  for (const { dishId } of openOrders(state)) {
+    // Tea waits at the tea corner and food at «Продукти», each with a first order of its own.
+    const tea = dishId === 'tea';
+    if (seen.has(tea)) continue;
+    seen.add(tea);
+    const at = wareSpare(state, dishId) ? null : dirtyAt(state, wareOf(dishId));
+    if (at) return at;
   }
   return null;
 }

@@ -312,12 +312,12 @@ describe('the salad', () => {
   it('is not cut without a clean plate, and waits with the cut food when the plate has gone', () => {
     const { state, pickup, collect, chop, assemble, counter, hero } = ordered();
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(pickup()).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(pickup()).toMatchObject({ accepted: false, reason: 'no-plate' });
     state.wares.plate = { clean: 1, dirty: 5 };
     collect();
     chop();
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(assemble()).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(assemble()).toMatchObject({ accepted: false, reason: 'no-plate' });
     state.wares.plate = { clean: 1, dirty: 5 };
     counter();
     expect(nextStep(hero().carrying!)).toBeNull();
@@ -428,10 +428,12 @@ describe('the counter', () => {
     assemble();
     tick(5);
     expect(send({ type: 'DISCARD_FOOD', characterId: 'hero-1' }).events).toEqual([
-      { type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs', costMinor: 2400 },
       { type: 'TASK_CANCELLED', characterId: 'hero-1', operationId: 'assemble' },
+      { type: 'WALK_ORDERED', characterId: 'hero-1', targetId: 'shelf' },
     ]);
-    expect(hero()).toMatchObject({ task: null, carrying: null });
+    expect(hero()).toMatchObject({ task: null, walk: { targetId: 'shelf', bin: true }, carrying: cooked(90) });
+    tick(40);
+    expect(hero()).toMatchObject({ walk: null, carrying: null });
   });
 
   it('refuses when there is nothing for it to do', () => {

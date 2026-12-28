@@ -87,7 +87,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Tea corner and kettles.
   - [x] [worker] Butter in toast.
   - [x] [hard] The switch.
-  - [ ] [worker] The last cup, the bin and burnt food (rules 4 and 7). No pickup without clean ware: «Немає чистих чашок» or «Немає чистих тарілок», and the hint points at the rack or the sink, wherever the next dirty piece is; portions promise theirs when taken from the containers. Burnt food stays in the pan until a tap; thrown food goes to the bin beside the shelf; a thrown plated dish leaves the dirty plate in the hands, to be carried to the rack. One write-off each. Done when: a seeded test with the cook working finds no way to hold a filled kettle without a cup, and ledger tests pass for raw, half-made, burnt and plated.
+  - [x] [worker] The last cup, the bin and burnt food (rules 4 and 7).
   - [ ] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60. Includes C4 (a cook plating shows the dish twice) and A3 of `docs/Review_2026-12-27.md`; use one loop for heroes and staff in `BistroScene.ts`. Done when: a browser test follows eggs and tea by sprites through every step, for Lev and for Ostap, and finds exactly one at each tick it samples; the commit names the pictures looked at 844×390 beside the style target.
   - [ ] [worker] Next place (rule 5). With a load in hands, the places where it can go get a soft outline, from `kitchenMove` alone; the first ticket names the step and the table («Візьми яйця · стіл 2») or the reason it is blocked, and the portrait agrees. Signs stay until T59. Done when: a unit test compares the outlines with `kitchenMove` for every state of tea, eggs and toast, also with dirty ware in hands, and one browser check sees them at 667×320.
   - [ ] [worker] First day again. Lessons, hints and comic captions teach the tea corner, «Продукти», take off, plate, rack, washing and stacking, each when the story first needs it, at most one at a time. Files: `content/story.ts`, `core/story.ts`, `content/comics.ts`. Done when: a new `tests/e2e/first-day.spec.ts` plays day 1 to the evening by taps only, without harness commands that change the game (the test clock may hurry waiting), and replaces older specs that repeat its parts.
@@ -136,13 +136,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T56 switch is done: only `take` makes food (`stepsDone` starts at 1) and pays; the old direct starts, `picked` and `workInProgress` are gone. `recipes.test.ts` runs every recipe and family variation from source to guest.
-- `PREP` collects all portions on one tray (`Food.prep`), then cuts them. A tray promises no ware until a portion is taken from the shelf; it covers one order per portion in hands and on the shelf.
-- A tap on the empty board offers prep in the morning only; in service it asks for ingredients.
-- Chromium suite after the switch (without `@timing`): 269 passed; `decor` had an old knife time, fixed, and `pause` timed out once under load; both pass alone. WebKit was not run.
-- A Playwright filter word such as `cooking` matches the repo path and runs everything: filter by `e2e/name.spec`.
+- Done: `no-cup`/`no-plate`, the hint mark on rack or sink (`wareHint`), Lev walks to the bin (`walk.bin`, tests use `binLoad`), a thrown plate stays in the hands. SCHEMA_VERSION 96.
+- `viewport.spec` «667x320 … controls fit» fails, also at 4d3dbee: after the `.notice summary` tap the first fridge tap starts nothing (maybe the open list covers it). Without that line both pass.
+- Unit suite, `marks.spec` and Chromium `viewport.spec` (but the two above) pass; the rest of the browser suite and WebKit were not run.
 - Lessons still say little about the sources («Продукти», tea corner); the first-day slice rewrites them.
 - Payback swings by weeks with any stock or price change; T58 should judge it over several seeds.
-- E2E: use at most 6 workers; 11 overload this machine and WebKit times out.
+- E2E: at most 6 workers; a Playwright filter word such as `cooking` matches the repo path, so filter by `e2e/name.spec`.
+- A prep tray promises no ware until a portion is taken from the shelf.
 - T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.
 - T58 checks staffed long-shift balance: Taras carries but does not wash.

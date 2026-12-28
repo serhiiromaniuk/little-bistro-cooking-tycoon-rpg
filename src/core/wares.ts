@@ -5,6 +5,7 @@ import { heroRoles } from '../content/heroes.ts';
 import { dishwasherBatch } from './modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { isPlated } from './recipes.ts';
+import { isSpent } from './shift.ts';
 import { HANDS_LOAD, WARE_SUPPLY, type CharacterState, type Food, type GameState } from './state.ts';
 
 export const DISHWASHER_TICKS = 120;
@@ -123,9 +124,21 @@ export function putOnRack(state: GameState, kind: WareKind): void {
 
 export type WareEvent = { type: 'WARE_TAKEN' | 'WARE_PUT'; characterId: CharacterState['id']; count: number };
 
-/** Whether a tap on the rack has this hero take pieces off it, which only the kitchen side does. */
-export const takesFromRack = ({ rack }: GameState, hero: CharacterState): boolean =>
-  heroRoles[hero.id].zone === 'kitchen' && rack.plate + rack.cup > 0 && (hero.load?.length ?? 0) < HANDS_LOAD;
+/**
+ * Whether a tap on the rack has this hero take pieces off it, which only the kitchen side does. Once
+ * spent, Lev with ware in his hands only puts it down: he can start no washing.
+ */
+export const takesFromRack = (state: GameState, hero: CharacterState): boolean =>
+  heroRoles[hero.id].zone === 'kitchen' && state.rack.plate + state.rack.cup > 0 && (hero.load?.length ?? 0) < HANDS_LOAD
+  && !(hero.load && isSpent(state));
+
+/** Where Lev can next lay hands on a dirty or unstacked piece of this kind, or null. */
+export function dirtyAt(state: GameState, kind: WareKind): 'sink' | 'rack' | null {
+  const hero = state.characters.find(({ id }) => id === 'hero-1')!;
+  const batch = state.dishwasher;
+  if (hero.load?.includes(kind) || state.wares[kind].dirty || state.drainer[kind] || (batch?.remaining === 0 && batch[kind])) return 'sink';
+  return state.rack[kind] ? 'rack' : null;
+}
 
 /**
  * What a hero does on arriving at the rack. Lev takes as many pieces as his hands still hold, cups

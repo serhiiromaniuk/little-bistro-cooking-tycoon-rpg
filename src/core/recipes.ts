@@ -1,6 +1,8 @@
 // Recipes (TR §3.3 «T14 recipes»): where a food stands on its way, the counter's work, what a guest
 // picks and how good the served dish is.
 import { allDishes, findDish, type Dish, type Step } from '../content/dishes.ts';
+import { burnerOf, heatOf } from './heat.ts';
+import { STOVE_SLOTS } from '../content/layout.ts';
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { uncoveredOrders } from './orders.ts';
 import { consumeIngredients, CONTAINERS_ID, PREP_PLACES, prepDays, preparedPortions, type Batch } from './stock.ts';
@@ -53,12 +55,16 @@ export type RecipeEvent =
   /** Portions cut into the containers. */
   | { type: 'DISH_PREPPED'; characterId: HeroId; dishId: string; portions: number };
 
+/** No clean cup or plate is free for the dish (rule 4). */
+export type NoWare = 'no-cup' | 'no-plate';
+export const noWare = (dishId: string): NoWare => wareOf(dishId) === 'cup' ? 'no-cup' : 'no-plate';
+
 /** `spent`: Lev's budget is used up, and only what is begun can go on. */
-export type StartRejection = 'nothing-to-cook' | 'no-stock' | 'no-ware' | 'spent' | 'kettle-busy';
+export type StartRejection = 'nothing-to-cook' | 'no-stock' | NoWare | 'spent' | 'kettle-busy';
 
-export type AssembleRejection = 'take-first' | 'no-ware' | 'needs-heat' | 'hands-full';
+export type AssembleRejection = 'take-first' | NoWare | 'needs-heat' | 'hands-full';
 
-export type PrepRejection = 'unknown-dish' | 'bad-count' | 'no-containers' | 'containers-full' | 'hands-full' | 'no-ware' | 'no-stock' | 'spent';
+export type PrepRejection = 'unknown-dish' | 'bad-count' | 'no-containers' | 'containers-full' | 'hands-full' | NoWare | 'no-stock' | 'spent';
 
 /** The step this food needs next, or null once it is plated. */
 export function nextStep({ dishId, stepsDone }: Food): Step | null {
@@ -117,13 +123,17 @@ export function takePrep(state: GameState, dishId: string): Food {
 
 /**
  * Whether a clean ware is left for this dish once all food already on its way to one has its own.
- * Nothing is begun without it, or food would be left in hands that cannot go for ware.
+ * Nothing is begun without it, or food would be left in hands that cannot go for ware. Burnt food
+ * will never be plated, so it holds none.
  */
 export function wareSpare(state: GameState, dishId: string): boolean {
   const kind = wareOf(dishId);
   const coming = [
     ...[...state.characters, ...state.staff].flatMap(({ carrying }) => carrying && !carrying.prep && !isPlated(carrying) ? [carrying.dishId] : []),
-    ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
+    ...STOVE_SLOTS.flatMap(slot => {
+      const pan = state.stations[slot];
+      return pan && heatOf(pan, state.tick, state.skills, burnerOf(state, slot)).stage !== 'burnt' ? [pan.food.dishId] : [];
+    }),
     ...(state.aside && !state.aside.prep ? [state.aside.dishId] : []),
   ];
   return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
@@ -146,7 +156,7 @@ export function prepRejection(state: GameState, hero: CharacterState, dishId: st
   if (!state.items.includes(CONTAINERS_ID)) {
     if (portions > 1) return 'no-containers';
     // Without the containers the portion stays in his hands, so it needs its ware at once.
-    if (!hero.carrying && !wareSpare(state, dishId)) return 'no-ware';
+    if (!hero.carrying && !wareSpare(state, dishId)) return noWare(dishId);
   } else if (portions > prepRoom(state)) return 'containers-full';
   if (hero.carrying || hero.load) return 'hands-full';
   if (isSpent(state)) return 'spent';
@@ -225,7 +235,7 @@ export function assembleRejection(state: GameState, hero: CharacterState): Assem
   if (!hero.carrying) return 'take-first';
   const step = nextStep(hero.carrying);
   if (step === 'heat') return 'needs-heat';
-  if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return 'no-ware';
+  if (step === 'plate' && !state.wares[wareOf(hero.carrying.dishId)].clean) return noWare(hero.carrying.dishId);
   return step === 'chop' || step === null ? 'hands-full' : null;
 }
 

@@ -6,7 +6,10 @@ import { ingredients } from '../../src/content/ingredients';
 import { WARE_SUPPLY, type Food, type GameState, type Pan } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
 import { sinkJob, takesFromRack, WARE_KINDS, waresInUse } from '../../src/core/wares';
-import type { Command } from '../../src/core/commands';
+import { dispatch, type Command } from '../../src/core/commands';
+import { step, type StepEvent } from '../../src/core/clock';
+import { createPauseController } from '../../src/core/pause';
+import type { HeroId } from '../../src/core/state';
 
 /** What one portion costs at list prices. */
 export function costOf(dishId: string): number {
@@ -71,4 +74,18 @@ export function washMove(state: GameState): Command | null {
   const lev = state.characters[0]!;
   if (sinkJob(state, lev)) return { type: 'ASSIGN_TASK', characterId: lev.id, operationId: 'wash' };
   return !lev.carrying && takesFromRack(state, lev) ? { type: 'WALK', characterId: lev.id, targetId: 'rack' } : null;
+}
+
+/**
+ * «Викинути» and the way it takes: Lev walks to the bin, Mira throws where she is and carries the
+ * plate to the rack. Returns all that happened.
+ */
+export function binLoad(state: GameState, characterId: HeroId = 'hero-1'): StepEvent[] {
+  const pause = createPauseController();
+  const result = dispatch(state, pause, { type: 'DISCARD_FOOD', characterId });
+  if (!result.accepted) throw new Error(result.reason);
+  const events = [...result.events] as StepEvent[];
+  const hero = state.characters.find(({ id }) => id === characterId)!;
+  for (let i = 0; hero.walk && i < 2000; i += 1) if (!step(state, pause, events)) throw new Error('time stands still');
+  return events;
 }

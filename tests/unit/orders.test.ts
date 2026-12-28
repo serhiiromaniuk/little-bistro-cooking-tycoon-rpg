@@ -5,7 +5,7 @@ import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
-import { raw, awaitEggs, cooked, pan, plated, wantDish, takeWares } from './waiting';
+import { raw, awaitEggs, cooked, pan, plated, wantDish, takeWares, binLoad } from './waiting';
 import { findDish } from '../../src/content/dishes';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -273,7 +273,7 @@ describe('from the door to the money', () => {
     expect(state.pass).toHaveLength(3);
     go(state, 'hero-2', 'pass');
     expect(state.characters[1]!.carrying).toEqual({ ...egg, doneness: 80 });
-    dispatch(state, pause, { type: 'DISCARD_FOOD', characterId: 'hero-2' });
+    binLoad(state, 'hero-2');
     state.orders = [];
     go(state, 'hero-2', 'pass');
     expect(state.characters[1]!.carrying).toEqual(plated(90, 'toast'));
@@ -287,14 +287,14 @@ describe('from the door to the money', () => {
     expect(state.characters[1]!.carrying).not.toBeNull();
   });
 
-  it('throws away what a hero holds, anywhere, once', () => {
+  it('takes what Lev throws away to the bin, once', () => {
     const state = service();
     state.characters[0]!.carrying = { ...egg };
     const discard = () => dispatch(state, pause, { type: 'DISCARD_FOOD', characterId: 'hero-1' });
     const stopped = createPauseController();
     dispatch(state, stopped, { type: 'PAUSE' });
     expect(dispatch(state, stopped, { type: 'DISCARD_FOOD', characterId: 'hero-1' })).toMatchObject({ reason: 'paused' });
-    expect(discard()).toMatchObject({ accepted: true, events: [{ type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs' }] });
+    expect(binLoad(state)).toContainEqual(expect.objectContaining({ type: 'FOOD_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs' }));
     expect(discard()).toMatchObject({ accepted: false, reason: 'empty-hands' });
     expect(uncoveredOrders(state)).toHaveLength(1);
   });

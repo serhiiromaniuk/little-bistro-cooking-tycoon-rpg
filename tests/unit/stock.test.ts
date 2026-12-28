@@ -9,7 +9,7 @@ import { createPauseController } from '../../src/core/pause';
 import { addSupplies, consumeIngredients, coveredPortions, startingBatches, type BasketLine, expiryOf } from '../../src/core/stock';
 import { createGameState, type GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs, plated, takeWares } from './waiting';
+import { awaitEggs, plated, takeWares, binLoad } from './waiting';
 
 describe('stock batches', () => {
   it('starts with six portions at the GDD costs, toast and eggs sharing the butter', () => {
@@ -155,7 +155,10 @@ describe('stock in the kitchen', () => {
     collect(toast);
     assemble(toast);
     finish(toast);
-    dispatch(toast, pause, { type: 'DISCARD_FOOD', characterId: 'hero-1' });
+    binLoad(toast);
+    // The plate is still in his hands.
+    delete toast.characters[0]!.load;
+    takeWares(toast);
     expect(pickup(toast)).toMatchObject({ accepted: false, reason: 'no-stock' });
   });
 

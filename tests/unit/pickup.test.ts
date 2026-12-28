@@ -117,10 +117,10 @@ describe('pickup', () => {
     const before = structuredClone(state.batches);
     expect(pickup(state, 'tea-corner').accepted).toBe(true);
     state.wares.cup = { clean: 0, dirty: 2 };
-    expect(advance(state, 9)).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'tea-corner', reason: 'no-ware' });
+    expect(advance(state, 9)).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'tea-corner', reason: 'no-cup' });
     expect(lev(state).carrying).toBeNull();
     expect(state.batches).toEqual(before);
-    expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: false, reason: 'no-cup' });
   });
 
   it('charges immediately if Lev is already at the fridge and will not charge again on a second tap', () => {

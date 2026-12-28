@@ -258,7 +258,7 @@ export function cancelTask(state: GameState, character: CharacterState): (TaskEv
 }
 
 /** Sends a hero to the rack, to put a load down or to take one. One who stands there does so at once. */
-function takeToRack(state: GameState, hero: CharacterState): (TaskEvent | WareEvent)[] {
+export function takeToRack(state: GameState, hero: CharacterState): (TaskEvent | WareEvent)[] {
   return setOut(state, hero, RACK_ENTRY_ID) && !hero.walk ? arriveAtRack(state, hero) : [];
 }
 

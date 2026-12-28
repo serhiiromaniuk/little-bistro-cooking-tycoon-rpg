@@ -128,6 +128,8 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
 
   // The assembled toast needs the stove next; a new one needs another pickup.
   await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
+  // He takes it to the bin first.
+  await expect.poll(async () => (await heroes(page))[0]!.carrying).toBeNull();
   await collect(page);
   await tapCounter();
   await panel.getByRole('button', { name: 'Хай робить сам' }).tap();

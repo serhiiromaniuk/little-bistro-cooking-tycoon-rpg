@@ -16,9 +16,9 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, offersShelf, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
+import { cookVerb, kitchenMove, NO_WARE_WORDS, offersShelf, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
-import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, type NightTab } from '../core/story';
+import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
 import { activeBreakdown, patchActive, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
@@ -328,6 +328,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (target === 'sink') return load ? 'несе посуд до мийки' : 'іде мити посуд';
       if (target === 'drainer' && task?.operationId === 'stack') return 'іде складати посуд';
       if (target === RACK_ID) return takesFromRack(state, cook()) ? 'іде по брудний посуд' : load ? 'несе посуд до стійки' : null;
+      if (walk.bin && carrying) return `несе ${thing(carrying.dishId)} у смітник`;
       const move = kitchenMove(state, target);
       if (!move) return null;
       if (target === ASIDE_ID) return move.kind === 'put' ? `несе ${thing(move.dishId)} на полицю` : `іде забрати ${thing(move.dishId)}`;
@@ -404,7 +405,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
     'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
-    'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
+    'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', ...NO_WARE_WORDS,
     'kettle-busy': 'Чайник зайнятий', 'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'take-first': 'Спершу візьми продукти', 'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
@@ -793,7 +794,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
         const targets = marksNow().stations.map(m => m.stationId);
         if (hero.carrying && hero.carrying.stepsDone === findDish(hero.carrying.dishId)?.steps.length && state.pass.length < 3) targets.push(PASS_ID);
         if (sinkJob(state, hero)) targets.push('sink');
-        else if (!hero.carrying && takesFromRack(state, hero)) targets.push(RACK_ID);
+        // Ware in his hands goes to the sink or back on the rack.
+        if (hero.load || (!sinkJob(state, hero) && !hero.carrying && takesFromRack(state, hero))) targets.push(RACK_ID);
         return targets;
       }
       const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
@@ -843,7 +845,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       announce();
     },
     /** The station of the hint, for the scene to outline. */
-    hintTarget: () => hintOf(state)?.targetId ?? null,
+    hintTarget: () => hintOf(state)?.targetId ?? wareHint(state),
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
     setHints: (on: boolean) => send({ type: 'SET_HINTS', on }),
     selectHero: (characterId: string) => { setPrompt(null); closePrep(); send({ type: 'SELECT_CHARACTER', characterId }); },

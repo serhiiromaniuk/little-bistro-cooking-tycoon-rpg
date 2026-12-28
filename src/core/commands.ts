@@ -1,7 +1,7 @@
 import { nameBistro, paintHall, type DecorEvent, type DecorRejection } from './decor.ts';
 import { tryVariant, nameVariant, type LabEvent, type LabRejection } from './lab.ts';
 import { changeFitting, type ModificationRejection, type FixRejection } from './modifications.ts';
-import { sinkJob, startDishwasher, type WareEvent } from './wares.ts';
+import { handsHoldWare, sinkJob, startDishwasher, type WareEvent } from './wares.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { patch, repair, type RepairEvent, type RepairRejection } from './repair.ts';
@@ -26,10 +26,11 @@ import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
 import { startProject, type ProjectEvent, type ProjectRejection } from './works.ts';
 import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, setFamilyDish, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
-import { ASSEMBLE_ID, CHOP_ID, MIX_ID, TAKE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
+import { TAKE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
+import { heroRoles } from '../content/heroes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
-import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, redirectPickup, setPassive, startQueued, startSinkJob, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
+import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, redirectPickup, setPassive, startQueued, startSinkJob, stroke, takeToRack, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
@@ -216,6 +217,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       if (resting(state, character.id)) return rejected('on-break');
+      // A tap on the shelf on the way to the bin beside it keeps the load after all.
+      if (character.walk?.bin && command.targetId === ASIDE_ID) {
+        delete character.walk.bin;
+        return accepted([{ type: 'WALK_ORDERED', characterId: character.id, targetId: ASIDE_ID }]);
+      }
       // Finish an interrupted sink job before collecting another load.
       if (character.id === 'hero-1' && command.targetId === 'rack' && !character.carrying && !character.load && sinkJob(state, character)) {
         const events = assignTask(state, character, 'wash');
@@ -271,6 +277,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
       if (!character.walk) return accepted([...events, ...shelveAndReturn(state, character, command.targetId)]);
+      delete character.walk.bin;
       character.walk.back = command.targetId;
       return accepted([...events, { type: 'WALK_ORDERED', characterId: character.id, targetId: ASIDE_ID }]);
     }
@@ -278,11 +285,33 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
+      if (!character.carrying) return rejected('empty-hands');
+      // The bin is beside the shelf, so Lev takes his load there first.
+      if (heroRoles[character.id].zone === 'kitchen' && isTimedPhase(state.phase)) {
+        if (resting(state, character.id)) return rejected('on-break');
+        if (character.walk?.targetId !== ASIDE_ID) {
+          const ordered = orderWalk(state, character, ASIDE_ID);
+          if (typeof ordered === 'string') return rejected(ordered);
+        }
+        const events: DomainEvent[] = [];
+        const { task } = character;
+        if (task) {
+          character.task = null;
+          delete character.queued;
+          events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
+        }
+        if (!character.walk) {
+          const binned = discardFood(state, character);
+          return accepted([...events, ...(typeof binned === 'string' ? [] : binned)]);
+        }
+        character.walk.bin = true;
+        return accepted([...events, { type: 'WALK_ORDERED', characterId: character.id, targetId: ASIDE_ID }]);
+      }
+      // The hall has no bin: Mira scrapes it off where she is and carries the plate to the rack herself.
       const events = discardFood(state, character);
       if (typeof events === 'string') return rejected(events);
-      // A discarded load cannot be cut, mixed or plated.
-      const wasWorking = character.task && [ASSEMBLE_ID, CHOP_ID, MIX_ID].includes(character.task.operationId);
-      return accepted([...events, ...(wasWorking ? cancelTask(state, character) : [])]);
+      if (!handsHoldWare(character) || !isTimedPhase(state.phase)) return accepted(events);
+      return accepted([...events, ...(character.task ? cancelTask(state, character) : takeToRack(state, character))]);
     }
     case 'ALLOCATE_SKILL': {
       if (isPaused(pause)) return rejected('paused');

@@ -38,6 +38,8 @@ export interface Walk {
   stepTicks: number;
   /** On the way to the shelf, Lev's pan to take once his load is there (rule 6); any other order replaces the walk. */
   back?: StoveSlot;
+  /** On the way to the bin beside the shelf: Lev's load is thrown away when he gets there (rule 7). */
+  bin?: true;
   /** Tick since which they wait for a free cell at the target; the path then only leads to where they wait. */
   since?: number;
 }

@@ -11,7 +11,7 @@ import { withRoutes } from './crowd.ts';
 import { advanceWalks } from './movement.ts';
 import { advanceStaff, type StaffEvent } from './staff.ts';
 import type { RecipeEvent } from './recipes.ts';
-import { shelveAndReturn, takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
+import { discardFood, shelveAndReturn, takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, startQueued, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
@@ -76,10 +76,17 @@ function advancePhase(state: GameState, events: StepEvent[]): void {
 function tick(state: GameState, events: StepEvent[]): void {
   state.tick += 1;
   advanceDishwasher(state);
-  const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId, back: hero.walk.back }] : []);
+  const bound = state.characters.flatMap(hero => hero.walk?.targetId ? [{ hero, targetId: hero.walk.targetId, back: hero.walk.back, bin: hero.walk.bin }] : []);
   advanceWalks(state);
   // Whoever arrived uses the station, so the result is judged at this tick.
-  for (const { hero, targetId, back } of bound) if (!hero.walk) events.push(...back ? shelveAndReturn(state, hero, back) : useTarget(state, hero, targetId));
+  for (const { hero, targetId, back, bin } of bound) if (!hero.walk) {
+    // At the bin nothing of the shelf is touched.
+    if (bin) {
+      const binned = discardFood(state, hero);
+      if (binned !== 'empty-hands') events.push(...binned);
+    }
+    events.push(...back ? shelveAndReturn(state, hero, back) : bin ? [] : useTarget(state, hero, targetId));
+  }
   events.push(...advanceTasks(state));
   // Arrivals due on the opening tick come in on it.
   if (state.phase === 'morning' && state.tick - state.phaseStartTick >= MORNING_TICKS) openBistro(state);
