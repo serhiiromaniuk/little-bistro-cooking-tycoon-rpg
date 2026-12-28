@@ -77,6 +77,19 @@ button:disabled { opacity: .6; cursor: default; }
 .hero-signal-warning { color: var(--gold); }
 .hero-signal-info { color: #a9d5f7; }
 .hud button:not(.ui-button) { pointer-events: auto; min-width: 5rem; min-height: 44px; padding: .3rem .7rem; }
+/* The list is long, so it takes what height there is, in two columns where they fit. */
+.ui-panel.places-panel { width: min(520px, 100% - var(--safe-left) - var(--safe-right) - 16px); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 64px); }
+.places-heroes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+/* Stays in sight however far the list is scrolled. */
+.places-said { position: sticky; top: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: 1.35em; background: var(--paper); }
+.places-said p { flex: 1; min-width: 10ch; }
+.places-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.places-list li { display: grid; }
+.places-list .ui-button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; }
+.places-list .ui-button span { font-size: var(--type-small); font-weight: 400; }
+/* A place with nothing to do has a broken edge beside its words. */
+.ui-panel .places-list .ui-button:not([data-ready]) { border-style: dashed; }
+.ui-panel .places-list .ui-button[data-ready] { border-width: 2px; }
 .shift-panel:has(.shift-choices) { width: min(500px, 100% - var(--safe-left) - var(--safe-right) - 16px); }
 .day-stats { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-1); }
 .day-notices { padding-left: var(--space-4); margin: 0; }

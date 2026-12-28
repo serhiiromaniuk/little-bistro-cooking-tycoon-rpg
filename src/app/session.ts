@@ -33,7 +33,8 @@ import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
-import { dispatch, type Command, type DomainEvent } from '../core/commands';
+import { dispatch, type Command, type CommandResult, type DomainEvent } from '../core/commands';
+import { placeRows, type Tap } from './places';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { dirtyWareCount, nextAtSink, takesFromRack } from '../core/wares';
 import { kettlesAtHome } from '../core/kettle';
@@ -471,6 +472,48 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const worker = state.staff.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
     return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
   };
+  /** What a tap says beside moving anybody, judged before and after its command: what an idle place is for, or why not. */
+  const wordsOf = (command: Command) => {
+    // Judged before the tap: a hero already at the pass takes from it at once.
+    const emptyPass = command.type === 'WALK' && command.targetId === PASS_ID && !state.characters.find(({ id }) => id === command.characterId)?.carrying
+      && (heroRoles[command.characterId as HeroId]?.zone !== 'dining' || !state.pass.length);
+    const emptyShelf = command.type === 'WALK' && command.targetId === ASIDE_ID && !cook().carrying && !state.aside;
+    // Somebody with ware to take or to put down has something to do at the rack.
+    const mover = command.type === 'WALK' && command.targetId === RACK_ID && state.characters.find(({ id }) => id === command.characterId);
+    const usesRack = !!mover && (!!mover.load || takesFromRack(state, mover));
+    return (result: CommandResult) => {
+      const order = command.type === 'WALK' || command.type === 'PICKUP' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK';
+      const refused = result.accepted ? null : (result.reason === 'target-reserved' && order ? heldByStaff(command) : undefined)
+        ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined)
+        ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason]
+        ?? 'Не вдалося виконати замовлення';
+      return { refused, idle: usesRack ? undefined : idleWords(command, result.accepted ? null : result.reason, emptyPass || emptyShelf) };
+    };
+  };
+  /** What a tap on this place sends for the hero in front. */
+  const tapOf = (targetId: string): Tap => {
+    const characterId = state.activeCharacterId;
+    // Offer prep when no order is waiting for pickup.
+    const nothingToCut = targetId === BOARD_ID && !cook().carrying
+      && state.characters.find(({ id }) => id === characterId)!.task?.targetId !== BOARD_ID;
+    if (nothingToCut && !openOrders(state).length && worksAt(characterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
+      const offered = prepDishes(state);
+      const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
+      if (first) return { type: 'PREP_CHOOSER', dishId: first };
+    }
+    const operation = (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+    // A tap on a table clears it only when a dish was left there.
+    if (operation?.id === TAKE_ID && (state.phase !== 'morning' || state.orders.length)) return { type: 'PICKUP', characterId, targetId };
+    if (operation && operation.id !== TAKE_ID && (operation.id !== 'clear' || state.tableWares[targetId])) return { type: 'ASSIGN_TASK', characterId, operationId: operation.id, targetId };
+    return { type: 'WALK', characterId, targetId };
+  };
+  /** The list «Місця й дії», worked out only while somebody looks at it, once between two changes. */
+  const placeListeners = new Set<() => void>();
+  let places: string | null = null;
+  const placesChanged = () => {
+    places = null;
+    for (const listener of placeListeners) listener();
+  };
   const news: Record<string, string> = {
     BREAK_STARTED: 'Лев п’є чай: плита гріє далі', PATCHED: 'Тимчасово полагоджено', REPAIRED: 'Полагоджено', ORDER_TAKEN: 'Замовлення прийнято', ORDER_DROPPED: 'Замовлення скасовано', FOOD_SERVED: 'Страву подано', CLOSING_STARTED: 'Зачиняємось: доготуйте замовлене', GUEST_WARNED: 'Гостя попереджено про затримку',
   };
@@ -724,13 +767,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (left || ((phasePending || nightPending) && command.type !== 'PAUSE' && command.type !== 'RESUME')) return;
     marks = null;
     const oldPhase = state.phase;
-    // Judged before the tap: a hero already at the pass takes from it at once.
-    const emptyPass = command.type === 'WALK' && command.targetId === PASS_ID && !state.characters.find(({ id }) => id === command.characterId)?.carrying
-      && (heroRoles[command.characterId as HeroId]?.zone !== 'dining' || !state.pass.length);
-    const emptyShelf = command.type === 'WALK' && command.targetId === ASIDE_ID && !cook().carrying && !state.aside;
-    // Somebody with ware to take or to put down has something to do at the rack.
-    const mover = command.type === 'WALK' && command.targetId === RACK_ID && state.characters.find(({ id }) => id === command.characterId);
-    const usesRack = !!mover && (!!mover.load || takesFromRack(state, mover));
+    const words = wordsOf(command);
     const result = dispatch(state, pause, command);
     const order = command.type === 'WALK' || command.type === 'PICKUP' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     const shelve = command.type === 'SHELVE_AND_TAKE';
@@ -742,9 +779,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const offered = !!stove && offersShelf(state, cook(), stove);
     if (offered) shelving = { slot: stove, until: state.tick + SWITCH_PROMPT_TICKS };
     if (foreign || offered) rejection = null;
-    else if (order || shelve || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = result.accepted ? null : (result.reason === 'target-reserved' && order && command.type !== 'PREP' ? heldByStaff(command) : undefined) ?? refusal(result.reason, command.type === 'WALK' ? command.targetId : undefined) ?? ({ 'target-reserved': 'Станція зайнята', 'already-walking': `${heroRoles[(command as { characterId: HeroId }).characterId]?.name} уже в дорозі`, 'unreachable': 'Немає шляху', 'wrong-phase': 'Зараз замовлення недоступні' } as Record<string, string>)[result.reason] ?? 'Не вдалося виконати замовлення';
+    else if (order || shelve || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER') rejection = words(result).refused;
     if (rejection && (order || shelve || command.type === 'DISCARD_FOOD' || command.type === 'START_DISHWASHER')) rejectionUntil = state.tick + 40;
-    const idle = usesRack ? undefined : idleWords(command, result.accepted ? null : result.reason, emptyPass || emptyShelf);
+    const { idle } = words(result);
     if (idle) setMessage(idle);
     let notify = false;
     if (result.changed) {
@@ -777,6 +814,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }
     if (takeChanges()) notify = true;
     if (notify) for (const listener of listeners) listener();
+    placesChanged();
     publishClock();
     announce();
   };
@@ -886,24 +924,19 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       setPrompt(null);
       shelving = null;
       closePrep();
-      // Offer prep when no order is waiting for pickup.
-      const nothingToCut = targetId === BOARD_ID && !cook().carrying
-        && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
-      if (nothingToCut && !openOrders(state).length && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
-        const offered = prepDishes(state);
-        const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
-        if (first) {
-          prep = { dishId: first, portions: 1 };
-          publishPrep();
-          return;
-        }
-      }
-      const operation = (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
-      // A tap on a table clears it only when a dish was left there.
-      if (operation?.id === TAKE_ID && (state.phase !== 'morning' || state.orders.length)) send({ type: 'PICKUP', characterId: state.activeCharacterId, targetId });
-      else if (operation && operation.id !== TAKE_ID && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
-      else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
+      const tap = tapOf(targetId);
+      if (tap.type !== 'PREP_CHOOSER') { send(tap); return; }
+      prep = { dishId: tap.dishId, portions: 1 };
+      publishPrep();
     },
+    subscribePlaces(listener: () => void) {
+      placeListeners.add(listener);
+      return () => { placeListeners.delete(listener); };
+    },
+    placesSnapshot: () => places ??= JSON.stringify(placeRows(state, {
+      tapOf, wordsOf, dish: dishNamed,
+      reason: refusal,
+    })),
     /** The hero whose work was just asked of the other one, or null. */
     switchPrompt: () => foreignHero,
     manualProgress,
@@ -1147,7 +1180,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     frame(now: number) {
       if (left) return;
       // Between ticks only commands change what is shown, and they publish it themselves.
-      if (driver.frame(now) > 0) { marks = null; publish(); }
+      if (driver.frame(now) > 0) { marks = null; publish(); placesChanged(); }
       announce();
       const nextMinute = ticksToGameMinutes(state.tick);
       if (nextMinute !== minute) { minute = nextMinute; onMinute(minute); }

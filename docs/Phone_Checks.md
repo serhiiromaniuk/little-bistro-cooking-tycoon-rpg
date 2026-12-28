@@ -239,4 +239,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 shift HUD: check the corners, clock, +2 actions and repair visibility on both phones. Desktop Chromium and WebKit only, renderer provisional.
 - T59 tickets: on both phones, with and without «Великий текст», check three cards and «+N» clear the portraits, and open, warn and refuse by thumb. Desktop Chromium only, renderer provisional.
 
-- T59 places panel: check hero selection, focus and reach on both phones; desktop browser only, renderer provisional.
+- T59 places panel: on both phones cook and serve one order from the list by thumb and with VoiceOver/TalkBack; check row reach, scrolling and that focus stays on the row. Desktop Chromium only, renderer provisional.

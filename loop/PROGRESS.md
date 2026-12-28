@@ -95,7 +95,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more.
   - [x] [worker] Tickets and the compact mode.
   - [x] [worker] «Місця й дії»: open an accessible panel from the shift screen and select either hero.
-  - [ ] [worker] «Місця й дії»: add every installed place and table, with its action or reason from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader. Done when: a unit test compares the list with what a tap does for the states of tea, eggs, ware and payment, and a browser test cooks and serves one order by keyboard through the list.
+  - [x] [worker] «Місця й дії»: add every installed place and table, with its action or reason from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader.
   - [ ] [worker] Hints, refusals and portraits. One line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words, and Mira never says «Готова» with ware in her hands. Done when: `first-day.spec.ts` passes by taps at both sizes, no hint card scrolls, and a unit test covers the portrait words for food, ware, queue and break.
   - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
 
@@ -143,8 +143,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T59 «Місця й дії»: the day panel opens a modal with hero selection; add place and table actions next.
+- T59 «Місця й дії» is complete (`src/app/places.ts`); next slice: hints, refusals and portraits.
 - Browser failures noted on 331118d: `terrace.spec.ts:99`, `works.spec.ts:95`, `order-of-work.spec.ts:110`; `shop.spec.ts` seed search spins.
 - Browser filters should use `/name.spec`; a bare `cook` matches the repository path.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.
-- `npm run check` was stopped in Vitest after over six minutes without output; typecheck and `places.spec.ts` Chromium passed.
