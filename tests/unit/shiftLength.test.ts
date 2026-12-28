@@ -109,9 +109,9 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   let state = createGameState(3);
   Object.assign(state, { day: 5, phase: 'night', skills: ['F07', 'F09', 'F10', 'D03', 'D04', 'D05', 'D11'], wroteOff: true, cashMinor: 150_000 });
   state.ledger.openingMinor = state.cashMinor;
-  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' }, { type: 'HIRE_WORKER', workerId: 'helper-1' },
+  send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' }, { type: 'HIRE_WORKER', workerId: 'helper-1' }, { type: 'HIRE_WORKER', workerId: 'assistant-1' },
     { type: 'SET_MENU', dishIds: ['tea', 'toast', 'fried-eggs'] }, { type: 'SET_SHIFT_HOURS', hours: 15 },
-    basket({ tea: 18, water: 18, eggs: 2, butter: 2 }),
+    basket({ tea: 20, water: 20, eggs: 4, butter: 4 }),
     { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
   expect(serviceTicks(state)).toBe(15 * HOUR);
   expect(state.arrivals.length).toBeGreaterThan(demandPlan(state, 6 * HOUR).length);
@@ -130,8 +130,8 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(late.filter(event => event.type === 'WORKER_DONE' && event.workerId === 'cook-1').length).toBeGreaterThan(3);
   expect(late.filter(event => event.type === 'ORDER_PAID' && event.characterId === 'hero-2').length).toBeGreaterThan(3);
   const long = reconciled(state, [...early, ...late]);
-  expect(long.wagesMinor).toBe(32_000);
-  expect(long.shifts).toEqual([{ workerId: 'cook-1', short: false }, { workerId: 'helper-1', short: false }]);
+  expect(long.wagesMinor).toBe(50_000);
+  expect(long.shifts).toEqual([{ workerId: 'cook-1', short: false }, { workerId: 'helper-1', short: false }, { workerId: 'assistant-1', short: false }]);
 
   // The till goes on comforts and on pasta nobody has on the menu.
   send(state, { type: 'GO_TO_NIGHT' }, ...['record-player', 'chalkboard', 'comfy-chairs', 'lamp', 'plant'].map(itemId => ({ type: 'BUY_ITEM' as const, itemId })));
@@ -141,10 +141,10 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   const short = reconciled(state, [...morning, ...toEvening(state)]);
   expect(short.closedEarly).toBe(true);
   expect(short.reputation).toBeLessThan(short.reputationBefore);
-  expect(short.shifts).toEqual([{ workerId: 'cook-1', short: true }, { workerId: 'helper-1', short: true }]);
-  expect(short.wagesMinor).toBeLessThan(30_000);
+  expect(short.shifts).toEqual([{ workerId: 'cook-1', short: true }, { workerId: 'helper-1', short: true }, { workerId: 'assistant-1', short: true }]);
+  expect(short.wagesMinor).toBeLessThan(50_000);
   expect(state.cashMinor).toBe(0);
-  expect(state.staff.map(worker => worker.works)).toEqual([false, false]);
+  expect(state.staff.map(worker => worker.works)).toEqual([false, false, false]);
 
   send(state, { type: 'GO_TO_NIGHT' });
   expect(shiftOf(state)).toBe(6);
@@ -162,7 +162,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(resumed.resultMinor).toBeGreaterThan(0);
 
   // The chosen 15 hours come back with the cook.
-  send(state, { type: 'GO_TO_NIGHT' }, { type: 'SET_SHIFT', workerId: 'cook-1', works: true }, { type: 'SET_SHIFT', workerId: 'helper-1', works: true });
+  send(state, { type: 'GO_TO_NIGHT' }, { type: 'SET_SHIFT', workerId: 'cook-1', works: true }, { type: 'SET_SHIFT', workerId: 'helper-1', works: true }, { type: 'SET_SHIFT', workerId: 'assistant-1', works: true });
   expect(shiftOf(state)).toBe(15);
   send(state, basket({ tea: 6, water: 6, bread: 3, cheese: 3, eggs: 3, butter: 3 }), { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
   expect(serviceTicks(state)).toBe(15 * HOUR);
@@ -197,9 +197,9 @@ it('throws out a dish Ostap can no longer plate, and only then', () => {
   state.wares.cup = { clean: 0, dirty: 2 };
   state.staff[0]!.carrying = { ...raw('tea'), stepsDone: 1, doneness: 100, byStaff: true };
   const held = state.staff[0]!.carrying;
-  // While Lev still washes, or a washer is on the shift, the tea waits for its cup.
+  // While Lev still washes, or a washer is on the shift with the cups at the sink, the tea waits.
   for (const waiting of [{ ...structuredClone(state), tick: HOUR }, structuredClone(state)]) {
-    if (waiting.tick > HOUR) send({ ...waiting, phase: 'night' }, { type: 'HIRE_WORKER', workerId: 'helper-1' });
+    if (waiting.tick > HOUR) send({ ...waiting, phase: 'night' }, { type: 'HIRE_WORKER', workerId: 'assistant-1' });
     step(waiting, pause);
     expect(waiting.staff[0]!.carrying).toEqual(held);
   }
@@ -216,8 +216,10 @@ it('says on the shift screen who washes after Lev, or that nobody will', () => {
   send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
   const screen = () => renderToStaticMarkup(createElement(ShiftTab, { data: { ...state, pending: false } as never, session: {} as never }));
   expect(screen()).toContain('Далі сам готує Остап. Мити посуд тоді нікому');
+  send(state, { type: 'HIRE_WORKER', workerId: 'assistant-1' });
+  expect(screen()).toContain('Далі сам готує Остап. Носити посуд до мийки тоді нікому.');
   send(state, { type: 'HIRE_WORKER', workerId: 'helper-1' });
-  expect(screen()).toContain('Далі сам готує Остап. Посуд миє Тарас.');
+  expect(screen()).toContain('Далі сам готує Остап. Посуд носить Тарас, миє Оля.');
   expect(screen()).not.toContain('нікому');
 });
 

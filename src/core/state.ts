@@ -117,6 +117,8 @@ export interface WorkerState {
   task: WorkerTask | null;
   /** The food in a cook's hands (TR §3.3 «T26 staff»). */
   carrying: Food | null;
+  /** The dirty pieces in the helper's hands, like a hero's; absent when there are none (TR §3.3 «T55 ware»). */
+  load?: WareKind[];
 }
 
 /** A dish somewhere along its recipe. It belongs to no order (TR §3.3 «T14 recipes»). */

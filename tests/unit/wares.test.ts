@@ -9,7 +9,7 @@ import { hintOf } from '../../src/core/story';
 import { setOut, standApart } from '../../src/core/movement';
 import { RACK_ENTRY_ID } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
-import { nextToWash, wareCount, washWare, waresInUse } from '../../src/core/wares';
+import { nextAtSink, wareCount, washAtSink, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, cooked, plated, takeWares } from './waiting';
 
@@ -46,16 +46,17 @@ it('holds a plated salad on one plate, and none while it is only cut', () => {
 describe('washing wares', () => {
   it('names the kind it is about to wash', () => {
     const state = createGameState(0);
-    expect(nextToWash(state)).toBeNull();
-    expect(washWare(state)).toBe(false);
+    expect(nextAtSink(state)).toBeNull();
+    washAtSink(state);
+    expect(state.drainer).toEqual({ plate: 0, cup: 0 });
     for (const [plate, cup, next] of [
       [{ clean: 4, dirty: 2 }, { clean: 1, dirty: 1 }, 'plate'],
       [{ clean: 4, dirty: 2 }, { clean: 0, dirty: 2 }, 'cup'],
       [{ clean: 6, dirty: 0 }, { clean: 1, dirty: 1 }, 'cup'],
     ] as const) {
       state.wares = { plate: { ...plate }, cup: { ...cup } };
-      expect(nextToWash(state)).toBe(next);
-      expect(washWare(state)).toBe(true);
+      expect(nextAtSink(state)).toBe(next);
+      washAtSink(state);
       expect(state.wares[next].dirty).toBe({ plate, cup }[next].dirty - 1);
     }
   });
@@ -861,7 +862,7 @@ describe('Lev takes, washes and stacks', () => {
     const { state, pause, tap, run, lev, done } = job();
     state.phase = 'service';
     state.arrivals = [];
-    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['wash'], cell: { x: 1, y: 2 }, walk: null,
+    state.staff = [{ id: 'assistant-1', works: true, xp: 0, level: 1, jobs: ['wash'], cell: { x: 1, y: 2 }, walk: null,
       task: { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 }, carrying: null }];
     tap('rack');
     run(() => done() && !!lev.load);

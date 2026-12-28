@@ -47,7 +47,7 @@ describe('long-running player simulations', () => {
     for (const { state, row } of family) {
       expect(state.staff).toEqual([]);
       expect(state.items).toContain('second-burner');
-      expect([row.wages, row.cleared, row.washed]).toEqual([0, 0, 0]);
+      expect([row.wages, row.cleared, row.carried, row.washed]).toEqual([0, 0, 0, 0]);
     }
     for (const { state, row } of hiring) {
       expect(state.skills).toContain('D11');
@@ -55,7 +55,7 @@ describe('long-running player simulations', () => {
       expect(state.staff).toMatchObject([{ id: 'helper-1' }]);
       expect(row.wages).toBeGreaterThan(0);
       expect(row.cleared).toBeGreaterThan(0);
-      expect(row.washed).toBeGreaterThan(0);
+      expect(row.carried).toBeGreaterThan(0);
     }
     // About 50 s on its own, more beside the other files.
   }, 150_000);
@@ -108,7 +108,8 @@ describe('long-running player simulations', () => {
     expect(state.built).toEqual(['larger-hall']);
     expect(log.some(event => event.type === 'GUEST_SEATED' && Number(event.tableId.slice('table-'.length)) > 2)).toBe(true);
     expect(state.shiftHours).toBe(15);
-    expect(state.staff).toMatchObject([{ id: 'helper-1', works: true }, { id: 'cook-1', works: true }]);
+    // A long day needs the washing carried and done after Lev stops.
+    expect(state.staff.map(({ id, works }) => `${id} ${works}`).sort()).toEqual(['assistant-1 true', 'cook-1 true', 'helper-1 true']);
     expect(longDays.length).toBeGreaterThanOrEqual(10);
     // Both kitchens and the hall go on: Lev cooks until he stops, and the orders after that are paid.
     for (const day of longDays) {
@@ -117,6 +118,7 @@ describe('long-running player simulations', () => {
       expect(day.paidAfterStop).toBeGreaterThan(0);
     }
     expect(row.cleared).toBeGreaterThan(0);
+    expect(row.carried).toBeGreaterThan(0);
     expect(row.washed).toBeGreaterThan(0);
     expect(row.wages).toBeGreaterThan(0);
     // Results are after wages and upkeep.

@@ -23,15 +23,16 @@ export interface Cue {
 export function createCues(state: GameState) {
   const taskKey = (task: { operationId: string; targetId: string } | null) => task && `${task.operationId}:${task.targetId}`;
   let stations = new Map<string, string>();
-  const look = () => new Map([...state.characters, ...state.staff].map(({ id, walk, task, carrying }) => [id, {
-    walking: !!walk,
-    task: taskKey(task),
-    holds: !!carrying,
-    makes: task?.stage === 'working' && MAKING.includes(task.operationId),
+  const look = () => new Map([...state.characters, ...state.staff].map((person) => [person.id, {
+    walking: !!person.walk,
+    task: taskKey(person.task),
+    // The helper has no events for his ware, so his hands tell of it. A hero's ware has its own.
+    holds: !!person.carrying || ('xp' in person && !!person.load),
+    makes: person.task?.stage === 'working' && MAKING.includes(person.task.operationId),
     /** A pan he has put on and watches. */
-    watches: task?.operationId === 'heat' && task.stage === 'working',
+    watches: person.task?.operationId === 'heat' && person.task.stage === 'working',
     /** Where they are going or working, else where they last were. */
-    at: walk?.targetId ?? task?.targetId ?? stations.get(id) ?? null,
+    at: person.walk?.targetId ?? person.task?.targetId ?? stations.get(person.id) ?? null,
   }]));
   let seen = look();
   const cues = new Map<string, { operationId: string; targetId: string | null; task: string | null; from: number }>();

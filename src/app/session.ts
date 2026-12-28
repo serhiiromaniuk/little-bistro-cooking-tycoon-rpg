@@ -34,7 +34,7 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { handsHoldWare, nextAtSink, nextToWash, roundSize, sinkJob, takesFromRack } from '../core/wares';
+import { handsHoldWare, nextAtSink, roundSize, sinkJob, takesFromRack } from '../core/wares';
 import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -911,8 +911,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
     /** The staff on the shift, to draw. */
-    workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying }) => (
-      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying, load }) => (
+      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))
@@ -931,7 +931,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       return { plate: count('plate'), cup: count('cup') };
     },
     /** The kind of ware that whoever is at the sink is washing. */
-    washing: () => nextAtSink(state) ?? nextToWash(state),
+    washing: () => nextAtSink(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
     tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {
       const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');

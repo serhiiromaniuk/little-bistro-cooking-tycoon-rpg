@@ -13,7 +13,7 @@ import { uncoveredOrders } from '../../src/core/orders';
 import { isPlated, nextStep } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
 import { createGameState, inHomeZone, worksAt, type GameState, type HeroId } from '../../src/core/state';
-import { hasDirtyWare, hasWashedWare, wareOf, waresWhole } from '../../src/core/wares';
+import { hasWashedWare, toWash, WARE_KINDS, wareOf, waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, costOf, washMove } from './waiting';
 import { expiryOf } from '../../src/core/stock';
@@ -205,7 +205,7 @@ function drain(state: GameState): boolean {
   // Closing would end the day at the last guest, with the dishes still to wash.
   state.phase = 'service';
   const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.load || hero.task)
-    && !Object.values(state.tableWares).some(Boolean) && !hasDirtyWare(state) && !hasWashedWare(state);
+    && !Object.values(state.tableWares).some(Boolean) && !WARE_KINDS.some(kind => toWash(state, kind)) && !hasWashedWare(state);
   for (let tick = 0; tick < 4000; tick++) {
     if (clean()) return true;
     // Neither patience nor the end of the shift may do the heroes' work for them.

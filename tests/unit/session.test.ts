@@ -1251,11 +1251,11 @@ test('a hero refused a station the helper holds is told who is there', () => {
   Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600, activeCharacterId: 'hero-2', skills: ['D03', 'D11'] });
   state.tableWares['table-1'] = 'plate';
   state.wares.plate.clean -= 1;
-  state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear', 'wash'], cell: { x: 3, y: 6 }, walk: null, task: { operationId: 'clear', targetId: 'table-1', stage: 'working', progress: 0 }, carrying: null }];
+  state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear', 'carry'], cell: { x: 3, y: 6 }, walk: null, task: { operationId: 'clear', targetId: 'table-1', stage: 'working', progress: 0 }, carrying: null }];
   const session = createSession(() => {}, { state });
   session.walkTo('table-1');
   expect(session.rejection()).toBe('Тут уже працює Тарас');
-  expect(session.workers()).toEqual([{ id: 'helper-1', cell: { x: 3, y: 6 }, task: state.staff[0]!.task, carrying: null, cue: null, foot: { x: 3, y: 6 }, step: null }]);
+  expect(session.workers()).toEqual([{ id: 'helper-1', cell: { x: 3, y: 6 }, task: state.staff[0]!.task, carrying: null, load: [], cue: null, foot: { x: 3, y: 6 }, step: null }]);
 });
 
 test('lab trials and names are committed before the night screen shows them', async () => {

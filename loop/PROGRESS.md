@@ -89,7 +89,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing.
   - [x] [worker] Show it.
   - [x] [worker] Olia washes ware at the sink and stacks it from the drainer.
-  - [ ] [worker] Helper Taras carries ware from tables to the rack and from the rack to the sink, using the same places and hands; only Taras crosses zones. Done when: staff unit tests and one staffed browser shift pass with the count of 8.
+  - [x] [worker] Helper Taras carries ware from tables to the rack and from the rack to the sink, using the same places and hands; only Taras crosses zones.
   - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
 - [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
 - [ ] T57 All other recipes, 8 turns
@@ -137,7 +137,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Olia washes only the sink tub, then goes to the drainer to stack; a finished dishwasher is unloaded there.
-- Taras still teleports table ware and washes directly from the rack; his carrying and the staffed browser shift remain next.
+- Taras no longer washes (`Playtest2.md` §4 rule 7): Lev or Olia does. After Lev is spent, a long day now needs Taras and Olia beside the cook (+180 ₴ a shift); T58 balance should confirm this is wanted.
+- `npm run test:sim` was not run; its long bots may need Olia or new thresholds (T58).
+- Food written off and last call still reach the rack without a walk; next T55 slice is closing and morning.
 - The dishwasher batch still has no room cue.
 - Desktop only; renderer remains provisional pending owner phone checks.

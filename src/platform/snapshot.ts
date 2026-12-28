@@ -48,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 91;
+export const SCHEMA_VERSION = 92;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -332,10 +332,11 @@ function readCookTask(value: unknown, cell: Cell, walk: Walk | null, carrying: F
 
 /**
  * A worker stands, is on the way to his task, or at work on it. He has a task only on a shift that
- * is running, and only a cook has his hands full, and only then.
+ * is running. Only then are a cook's or a waiter's hands full of food, or the helper's of dirty ware.
  */
 function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly string[], room: Room): WorkerState | null {
-  if (!isRecord(value, ['id', 'works', 'xp', 'level', 'jobs', 'cell', 'walk', 'task', 'carrying'])) return null;
+  const loaded = typeof value === 'object' && value !== null && Object.hasOwn(value, 'load');
+  if (!isRecord(value, ['id', 'works', 'xp', 'level', 'jobs', 'cell', 'walk', 'task', 'carrying', ...(loaded ? ['load'] as const : [])])) return null;
   const { id, works } = value;
   const worker = typeof id === 'string' ? findWorker(id) : undefined;
   const cell = readCell(value.cell, room);
@@ -343,6 +344,14 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   if (!isInteger(value.xp, 0) || !Array.isArray(value.jobs) || value.jobs.length !== worker.jobs.length || new Set(value.jobs).size !== worker.jobs.length || value.jobs.some(job => !worker.jobs.includes(job))) return null;
   const xp = value.xp, level = value.level, jobs = value.jobs as WorkerJob[];
   if (level !== workerLevel(xp)) return null;
+  const porter = worker.jobs.includes('carry');
+  let load: WareKind[] | undefined;
+  if (loaded) {
+    const read = readPiecesHeld((value as Record<string, unknown>).load);
+    if (!read || !porter) return null;
+    load = read;
+  }
+  const hands = load && { load };
   const cooks = worker.jobs.includes('cook');
   const shift = works && (phase === 'service' || phase === 'closing');
   let carrying: Food | null = null;
@@ -355,7 +364,8 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
   if ((value.walk !== null && !walk) || walk?.errand || (walk && !walk.path.every(inKitchen))) return null;
   // Without a task he only steps aside for somebody, which can also happen in the morning.
-  if (value.task === null) return !walk || (walk.targetId === null && works && (shift || phase === 'morning')) ? { id: worker.id, works, xp, level, jobs, cell, walk, task: null, carrying } : null;
+  if (load && !shift) return null;
+  if (value.task === null) return !walk || (walk.targetId === null && works && (shift || phase === 'morning')) ? { id: worker.id, works, xp, level, jobs, cell, walk, task: null, carrying, ...hands } : null;
   if (!shift) return null;
   if (worker.jobs.includes('order')) {
     if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
@@ -377,14 +387,23 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   }
   if (!isRecord(value.task, ['operationId', 'targetId', 'stage', 'progress'])) return null;
   const { targetId, stage, progress } = value.task;
+  // The helper's trips to the rack and the sink are walks, and his hands tell which he can be on.
+  if (value.task.operationId === 'shelve' || value.task.operationId === 'fetch' || value.task.operationId === 'drop') {
+    const operationId = value.task.operationId, station = operationId === 'drop' ? 'sink' : 'rack';
+    if (!porter || targetId !== station || !!load !== (operationId !== 'fetch')
+      || stage !== 'walking' || progress !== 0 || walk?.targetId !== targetId) return null;
+    return { id: worker.id, works, xp, level, jobs, cell, walk, task: { operationId, targetId: station, stage, progress }, carrying, ...hands };
+  }
   const operationId = value.task.operationId as 'clear' | 'wash' | 'stack';
   if (!((operationId === 'stack' && worker.id === 'assistant-1') || (operationId !== 'stack' && worker.jobs.includes(operationId))) || typeof targetId !== 'string' || !findOperation(operationId)!.stationIds.includes(targetId)
     || !isInteger(progress, 0, workOf(operationId, owned) - 1)) return null;
+  // With ware in his hands he only clears further tables, and only while there is room.
+  if (load && (operationId !== 'clear' || load.length >= HANDS_LOAD)) return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || progress > 0) return null;
   } else if (stage !== 'working' || value.walk !== null || !isAnchor(targetId, cell)) return null;
   const task: WorkerTask = { operationId, targetId, stage, progress };
-  return { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying };
+  return { id: worker.id, works, xp, level, jobs, cell, walk, task, carrying, ...hands };
 }
 
 function readStaff(value: unknown, phase: Phase, tick: number, owned: readonly string[], room: Room): WorkerState[] | null {
@@ -1148,11 +1167,17 @@ function readPieces(value: unknown): GameState['rack'] | null {
 
 /** The dirty pieces in a hero's hands, never beside food or work that ends with food there. */
 function readLoad(value: unknown, { id, carrying, task }: CharacterState): WareKind[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > HANDS_LOAD || carrying || task?.dishId) return null;
+  if (carrying || task?.dishId) return null;
   // With ware in her hands Mira only clears further tables.
   if (id === 'hero-2' && task && task.operationId !== 'clear') return null;
   // Whoever washes has put theirs down first, and only washed pieces are stacked.
   if ((task?.operationId === 'wash' && task.stage === 'working') || task?.operationId === 'stack') return null;
+  return readPiecesHeld(value);
+}
+
+/** The pieces in somebody's hands: at least one, and no more than they hold. */
+function readPiecesHeld(value: unknown): WareKind[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > HANDS_LOAD) return null;
   const load = Array.from(value).filter(kind => WARE_KINDS.some(known => known === kind)) as WareKind[];
   return load.length === value.length ? load : null;
 }
@@ -1194,7 +1219,7 @@ function waresAddUp(state: GameState): boolean {
   if (state.characters.some(({ stops }) => stops?.some(stop => !state.tableWares[stop] || state.staff.some(({ task }) => task?.targetId === stop)))) return false;
   if (state.characters.some(({ id, task }) => task?.operationId === 'board' && (id !== 'hero-2' || !state.items.includes('chalkboard')))) return false;
   // Closing time empties every hand.
-  if (!isTimedPhase(state.phase) && state.characters.some(({ load }) => load)) return false;
+  if (!isTimedPhase(state.phase) && [...state.characters, ...state.staff].some(({ load }) => load)) return false;
   return waresWhole(state);
 }
 

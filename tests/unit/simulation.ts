@@ -36,7 +36,7 @@ export interface Strategy {
   items: readonly string[];
   /** Percent of the recommended price. */
   pricePercent: number;
-  /** Hired as soon as their skill allows; the tables and the dishes are then left to Taras. */
+  /** Hired as soon as their skill allows; the tables are then left to Taras. */
   crew?: readonly string[];
   /** Hired once the project is finished, when there is work for one more. */
   later?: readonly string[];
@@ -98,7 +98,7 @@ export const allStaffRun: Strategy = {
 /** The long day: a trained cook covers what Lev leaves, in a larger hall. */
 export const staffedRun: Strategy = {
   name: 'staffed', pricePercent: 115, project: 'larger-hall', shiftHours: 15,
-  crew: ['helper-1', 'cook-1'], teach: ['salad'],
+  crew: ['helper-1', 'cook-1', 'assistant-1'], teach: ['salad'],
   skills: ['D01', 'D03', 'D11', 'F07', 'F09', 'F10', 'D06', 'D07', 'F01', 'F03'],
   items: ['second-burner', 'comfy-chairs', 'chalkboard'],
 };
@@ -158,7 +158,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
   const wageDays = new Set<string>();
   const facts = new Set<string>();
   const xp: Record<HeroId, Expected> = { 'hero-1': { earned: 0, spent: 0, gifts: 0 }, 'hero-2': { earned: 0, spent: 0, gifts: 0 } };
-  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, upkeepMinor: 0, expiredMinor: 0, cleared: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
+  const totals = { arrived: 0, paid: 0, lost: 0, revenueMinor: 0, resultMinor: 0, wagesMinor: 0, upkeepMinor: 0, expiredMinor: 0, cleared: 0, carried: 0, washed: 0, loans: 0, supplies: 0, repaidMinor: 0, prepped: 0, prepDays: 0, assistantPrepped: 0, fullStaffDays: 0, paidAfterStop: 0, levServed: 0, cookServed: 0, trials: 0, trialsMinor: 0, familySold: 0 };
   /** The days of more than ten hours, which no kitchen gets through without a cook. */
   const longDays: { levServed: number; cookServed: number; paidAfterStop: number; resultMinor: number }[] = [];
   /** `saveBytes`: the size of the save the next morning, which must not grow with the days. */
@@ -264,6 +264,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       } else if (event.type === 'SUPPLIES_TAKEN') totals.supplies += 1;
       else if (event.type === 'DISH_PREPPED') totals.prepped += event.portions;
       else if (event.type === 'WORKER_DONE' && event.operationId === 'clear') totals.cleared += event.count;
+      else if (event.type === 'WORKER_DONE' && event.operationId === 'carry') totals.carried += event.count;
       else if (event.type === 'WORKER_DONE' && event.operationId === 'wash') totals.washed += event.count;
     }
   };
@@ -387,10 +388,10 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     // Forget the lessons in a read-only view, so the story stays as the game left it.
     const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
     let hint = hintOf(view);
-    // Taras does the tables and the dishes while he is on the shift.
+    // Whoever on the shift clears or washes is left to it.
     if (state.staff.some(worker => worker.works)) {
       for (const lessonId of ['clear', 'wash'] as const) {
-        if (hint?.lessonId !== lessonId) continue;
+        if (hint?.lessonId !== lessonId || !state.staff.some(worker => worker.works && worker.jobs.includes(lessonId))) continue;
         view.story.learned.push(lessonId);
         hint = hintOf(view);
       }
@@ -648,7 +649,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     row: {
       strategy: strategy.name, seed, days, guests: totals.arrived, paid: totals.paid, lost: totals.lost,
       revenue: totals.revenueMinor / 100, result: totals.resultMinor / 100, upkeep: totals.upkeepMinor / 100, wages: totals.wagesMinor / 100, expired: totals.expiredMinor / 100, till: state.cashMinor / 100,
-      cleared: totals.cleared, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
+      cleared: totals.cleared, carried: totals.carried, washed: totals.washed, loans: totals.loans, supplies: totals.supplies, repaid: totals.repaidMinor / 100,
       levels: `${state.growth['hero-1'].level}/${state.growth['hero-2'].level}`,
       prepped: totals.prepped, prepDays: totals.prepDays, assistantPrepped: totals.assistantPrepped, fullStaffDays: totals.fullStaffDays,
       trials: totals.trials, trialsCost: totals.trialsMinor / 100, familySold: totals.familySold,

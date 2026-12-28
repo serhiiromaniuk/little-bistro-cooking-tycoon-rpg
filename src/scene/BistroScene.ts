@@ -855,7 +855,7 @@ export class BistroScene extends Phaser.Scene {
       this.atWork.delete(id);
       moved = true;
     }
-    for (const { id, task, carrying, foot, step, cell, cue } of workers) {
+    for (const { id, task, carrying, load, foot, step, cell, cue } of workers) {
       const drawn = feet.get(id) ?? foot;
       const p = project(drawn, view);
       const person = this.people.picture(findWorker(id)!.frame);
@@ -870,7 +870,7 @@ export class BistroScene extends Phaser.Scene {
         sprite.image.setPosition(p.x, p.y);
         moved = true;
       }
-      this.pose(sprite.image, person, { step, cell, task, cue, carrying: !!carrying });
+      this.pose(sprite.image, person, { step, cell, task, cue, carrying: !!carrying || load.length > 0 });
       const doing = cue ?? (task?.stage === 'working' ? task : null);
       const at = doing && workClip(person, doing.operationId) ? doing.targetId : undefined;
       if (at !== this.atWork.get(id)) {
@@ -955,9 +955,10 @@ export class BistroScene extends Phaser.Scene {
       if (carrying && hero && !laid) carry(id, hero, carrying);
       if (load.length && hero) wanted.set(`load-${id}`, { ...inHand(hero), frame: tubFrame(load), size: TUB_SIZE });
     }
-    for (const { id, carrying } of this.session.workers()) {
+    for (const { id, carrying, load } of this.session.workers()) {
       const sprite = this.staff.get(id)?.image;
       if (carrying && sprite) carry(id, sprite, carrying);
+      if (load.length && sprite) wanted.set(`load-${id}`, { ...inHand(sprite), frame: tubFrame(load), size: TUB_SIZE });
     }
     for (const { id, task, carrying } of [...this.session.heroes(), ...this.session.workers()]) {
       const working = task?.stage === 'working' ? task : null;

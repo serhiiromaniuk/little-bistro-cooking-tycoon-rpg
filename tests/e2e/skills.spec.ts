@@ -404,7 +404,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
     await expect(map.locator('[data-state="locked"]').first()).toBeAttached();
     await page.getByRole('button', { name: /Я не можу розірватися/ }).tap();
     const details = page.locator('.skill-details');
-    await expect(details).toContainText('прибиральника й мийника');
+    await expect(details).toContainText('прибиральника, що й посуд носить');
     const text = details.locator('.skill-text');
     await text.evaluate(el => { el.scrollTop = el.scrollHeight; });
     expect(await text.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);

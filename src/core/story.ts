@@ -204,7 +204,9 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     if (!cook) return null;
     if (isSpent(state) || !idle(cook)) return null;
     // What waits at the sink or on the drainer comes before another trip to the rack.
-    if (sinkJob(state, cook)) return free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
+    const job = sinkJob(state, cook);
+    // A tap on the sink also starts stacking, which is done at the drainer.
+    if (job) return free(state, job === 'stack' ? 'drainer' : 'sink') ? work(cook, 'sink', 'wash') : null;
     return !cook.carrying && takesFromRack(state, cook) ? walk(cook, RACK_ENTRY_ID) : null;
   },
 };

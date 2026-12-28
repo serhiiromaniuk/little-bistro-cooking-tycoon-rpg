@@ -120,6 +120,7 @@ export function closeBooks(state: GameState): BooksEvent[] {
     if (hero.task?.operationId === ASSEMBLE_ID) hero.task = null;
   }
   for (const worker of state.staff) {
+    returnLoad(state, worker);
     if (!worker.carrying) continue;
     writeOff(state, worker.carrying);
     worker.carrying = null;

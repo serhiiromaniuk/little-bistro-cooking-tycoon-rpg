@@ -27,8 +27,8 @@ export function loadDishwasher(state: GameState): boolean {
   const { load, ticks } = dishwasherBatch(state.fitted, state.skills);
   const plate = Math.min(load, state.wares.plate.dirty);
   const cup = Math.min(load - plate, state.wares.cup.dirty);
-  takeDirty(state, 'plate', plate);
-  takeDirty(state, 'cup', cup);
+  state.wares.plate.dirty -= plate;
+  state.wares.cup.dirty -= cup;
   state.dishwasher = { plate, cup, remaining: ticks };
   return true;
 }
@@ -38,30 +38,14 @@ export function advanceDishwasher(state: GameState): void {
   if (batch && batch.remaining > 0) batch.remaining--;
 }
 
-/**
- * The dirty pieces of a kind that can be washed now: at the sink, and on the rack. Until T55 has Lev
- * and the staff fetch every piece, whoever washes also reaches those on the rack.
- */
+/** The dirty pieces of a kind that still need washing, at the sink or waiting on the rack. */
 export const toWash = ({ wares, rack }: GameState, kind: WareKind): number => wares[kind].dirty + rack[kind];
 
-/** Takes that many pieces to wash, those at the sink first. */
-function takeDirty(state: GameState, kind: WareKind, count: number): void {
-  const atSink = Math.min(count, state.wares[kind].dirty);
-  state.wares[kind].dirty -= atSink;
-  state.rack[kind] -= count - atSink;
+/** What is washed next, of what has been brought to the sink: plates first, unless the last clean cup is in use. */
+export function nextAtSink({ wares }: GameState): WareKind | null {
+  if (wares.cup.dirty && (!wares.cup.clean || !wares.plate.dirty)) return 'cup';
+  return wares.plate.dirty ? 'plate' : null;
 }
-
-/** Plates first, unless the last clean cup is already in use. */
-function firstOf(state: GameState, dirty: (kind: WareKind) => number): WareKind | null {
-  if (dirty('cup') && (!state.wares.cup.clean || !dirty('plate'))) return 'cup';
-  return dirty('plate') ? 'plate' : null;
-}
-
-/** What a hired washer or the dishwasher takes next, from the sink or the rack. */
-export const nextToWash = (state: GameState): WareKind | null => firstOf(state, kind => toWash(state, kind));
-
-/** What Lev washes next: only what has been brought to the sink. */
-export const nextAtSink = (state: GameState): WareKind | null => firstOf(state, kind => state.wares[kind].dirty);
 
 /** Lev washes one piece at the sink and stands it on the drainer. */
 export function washAtSink(state: GameState): void {
@@ -95,15 +79,6 @@ export function sinkJob(state: GameState, hero: CharacterState): 'wash' | 'stack
   return hasWashedWare(state) || state.dishwasher?.remaining === 0 ? 'stack' : null;
 }
 
-/** A hired washer's one piece, stacked at once; until T55 has the staff use the drainer. */
-export function washWare(state: GameState): boolean {
-  const kind = nextToWash(state);
-  if (!kind) return false;
-  takeDirty(state, kind, 1);
-  state.wares[kind].clean++;
-  return true;
-}
-
 export function wareOf(dishId: string): WareKind {
   return findDish(dishId)!.ware;
 }
@@ -113,7 +88,7 @@ export function waresInUse(state: GameState): Record<WareKind, number> {
   const used: Record<WareKind, number> = { plate: state.rack.plate + state.drainer.plate, cup: state.rack.cup + state.drainer.cup };
   const food: (Food | null)[] = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying)];
   for (const item of food) if (item && isPlated(item)) used[wareOf(item.dishId)] += 1;
-  const pieces = [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares), ...state.characters.flatMap(({ load }) => load ?? [])];
+  const pieces = [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares), ...[...state.characters, ...state.staff].flatMap(({ load }) => load ?? [])];
   for (const ware of pieces) if (ware) used[ware] += 1;
   if (state.dishwasher) { used.plate += state.dishwasher.plate; used.cup += state.dishwasher.cup; }
   return used;
@@ -132,7 +107,7 @@ export function waresWhole(state: GameState): boolean {
   return WARE_KINDS.every(kind => count[kind] === WARE_SUPPLY[kind] && state.wares[kind].clean >= 0 && state.wares[kind].dirty >= 0 && state.rack[kind] >= 0 && state.drainer[kind] >= 0);
 }
 
-/** A dirty piece put on the rack, by a guest or by whoever cleared it away. */
+/** A dirty piece put on the rack: a guest's, a carried one, or from food thrown away. */
 export function putOnRack(state: GameState, kind: WareKind): void {
   state.rack[kind] += 1;
 }
@@ -150,36 +125,41 @@ export const takesFromRack = ({ rack }: GameState, hero: CharacterState): boolea
 export function useRack(state: GameState, hero: CharacterState): WareEvent[] {
   const characterId = hero.id;
   if (!takesFromRack(state, hero)) {
-    const count = putLoad(hero, kind => putOnRack(state, kind));
+    const count = returnLoad(state, hero);
     return count ? [{ type: 'WARE_PUT', characterId, count }] : [];
   }
-  const load = hero.load ??= [];
+  return [{ type: 'WARE_TAKEN', characterId, count: takeFromRack(state, hero) }];
+}
+
+/** Whoever can have dirty ware in their hands: a hero, or the helper. */
+type Hands = { load?: WareKind[] };
+
+/** Takes as many pieces off the rack as the hands still hold, cups first when none is clean, and tells how many. */
+export function takeFromRack(state: GameState, holder: Hands): number {
+  const load = holder.load ?? [];
   const before = load.length;
   const order: WareKind[] = state.wares.cup.clean ? ['plate', 'cup'] : ['cup', 'plate'];
   for (const kind of order) while (state.rack[kind] && load.length < HANDS_LOAD) {
     state.rack[kind] -= 1;
     load.push(kind);
   }
-  return [{ type: 'WARE_TAKEN', characterId, count: load.length - before }];
+  if (load.length) holder.load = load;
+  return load.length - before;
 }
 
-/** Empties the hero's hands piece by piece and tells how many there were. */
-function putLoad(hero: CharacterState, put: (kind: WareKind) => void): number {
-  const { load = [] } = hero;
+/** Empties the hands piece by piece and tells how many there were. */
+function putLoad(holder: Hands, put: (kind: WareKind) => void): number {
+  const { load = [] } = holder;
   load.forEach(put);
-  delete hero.load;
+  delete holder.load;
   return load.length;
 }
 
-/** Puts what the hero has brought down at the sink, where it waits to be washed. */
-export function unloadAtSink(state: GameState, hero: CharacterState): void {
-  putLoad(hero, kind => { state.wares[kind].dirty += 1; });
-}
+/** Puts what has been brought down at the sink, where it waits to be washed. */
+export const unloadAtSink = (state: GameState, holder: Hands): number => putLoad(holder, kind => { state.wares[kind].dirty += 1; });
 
-/** Closing time: what is still in a hero's hands goes back on the rack. */
-export function returnLoad(state: GameState, hero: CharacterState): void {
-  putLoad(hero, kind => putOnRack(state, kind));
-}
+/** What is in the hands goes on the rack, also at closing time. */
+export const returnLoad = (state: GameState, holder: Hands): number => putLoad(holder, kind => putOnRack(state, kind));
 
 /** Whether Mira has ware in her hands, so that only more of it or the rack will do. */
 export const handsHoldWare = (hero: CharacterState): boolean => heroRoles[hero.id].zone === 'dining' && !!hero.load;
@@ -188,22 +168,10 @@ export const handsHoldWare = (hero: CharacterState): boolean => heroRoles[hero.i
 export const roundSize = ({ load, task, stops }: CharacterState): number =>
   (load?.length ?? 0) + (task?.operationId === 'clear' ? 1 : 0) + (stops?.length ?? 0);
 
-/** Mira takes the dirty dish off the table into her hands. */
-export function pickUpFromTable(state: GameState, hero: CharacterState, tableId: string): void {
+/** Takes the dirty dish off the table into Mira's or the helper's hands. */
+export function pickUpFromTable(state: GameState, holder: Hands, tableId: string): void {
   const ware = state.tableWares[tableId];
   if (!ware) return;
-  (hero.load ??= []).push(ware);
+  (holder.load ??= []).push(ware);
   state.tableWares[tableId] = null;
-}
-
-/** Takes the dirty dish off the table, if there is one, and puts it on the rack. Until T55 has Taras carry it. */
-export function clearTable(state: GameState, tableId: string): void {
-  const ware = state.tableWares[tableId];
-  if (!ware) return;
-  putOnRack(state, ware);
-  state.tableWares[tableId] = null;
-}
-
-export function hasDirtyWare(state: GameState): boolean {
-  return nextToWash(state) !== null;
 }

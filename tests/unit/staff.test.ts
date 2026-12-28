@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dishes } from '../../src/content/dishes';
 import { ingredients } from '../../src/content/ingredients';
-import { findWorker } from '../../src/content/staff';
+import { findWorker, staff } from '../../src/content/staff';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { eveningReport, spendingReport, weekReport } from '../../src/core/day';
@@ -11,7 +11,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
 import { followUps } from '../../src/core/tasks';
-import { hasDirtyWare, waresWhole } from '../../src/core/wares';
+import { waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
 const ID = 'helper-1';
@@ -48,6 +48,13 @@ function soil(state: GameState, ...tableIds: string[]): GameState {
 function dirty(state: GameState, plates: number): GameState {
   state.wares.plate.clean -= plates;
   state.wares.plate.dirty += plates;
+  return state;
+}
+
+/** Pieces waiting on the rack, taken out of the clean stacks. */
+function racked(state: GameState, plates: number): GameState {
+  state.wares.plate.clean -= plates;
+  state.rack.plate += plates;
   return state;
 }
 
@@ -143,16 +150,48 @@ describe('the wage', () => {
 });
 
 describe('his work', () => {
-  it('clears the tables, then washes, at the passive rate and without XP', () => {
-    const state = soil(hired(), 'table-1', 'table-2');
+  it('carries the tables to the rack in one round and the rack to the sink, at no XP for the heroes', () => {
+    let state = soil(hired(), 'table-1', 'table-2');
     const growth = structuredClone(state.growth);
-    const events = until(state, () => !state.tableWares['table-1'] && !state.tableWares['table-2'] && !hasDirtyWare(state));
-    expect(events.filter(event => event.type === 'WORKER_DONE').map(event => event.operationId)).toEqual(['clear', 'clear', 'wash', 'wash']);
-    expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+    until(state, () => helper(state).load?.length === 2);
+    expect(state.tableWares).toEqual({ 'table-1': null, 'table-2': null });
+    expect(waresWhole(state)).toBe(true);
+    state = reload(state);
+    const events = until(state, () => state.wares.plate.dirty === 2);
+    expect(events).toContainEqual({ type: 'WORKER_DONE', workerId: ID, operationId: 'carry', count: 2 });
+    expect(helper(state)).not.toHaveProperty('load');
+    for (let i = 0; i < 300; i += 1) step(state, pause);
+    // He washes nothing and stacks nothing.
+    expect(state).toMatchObject({ wares: { plate: { clean: 4, dirty: 2 } }, drainer: { plate: 0, cup: 0 }, tally: { helped: { clear: 2, carry: 2 } } });
     expect(state.growth).toEqual(growth);
-    expect(state.tally.helped).toEqual({ clear: 2, wash: 2 });
     // What he did is no lesson to the player.
     expect(state.story.learned).toEqual([]);
+  });
+
+  it('holds three pieces at most, and takes cups first when none is clean', () => {
+    const state = racked(hired(), 4);
+    state.wares.cup.clean = 0;
+    state.rack.cup = 2;
+    until(state, () => !!helper(state).load);
+    expect(helper(state).load).toEqual(['cup', 'cup', 'plate']);
+    expect(state.rack).toEqual({ plate: 3, cup: 0 });
+    reload(state);
+  });
+
+  it('is the only one who crosses the zones', () => {
+    expect(staff.filter(({ zone }) => !zone).map(({ id }) => id)).toEqual([ID]);
+  });
+
+  it('puts what is in his hands on the rack at closing time', () => {
+    const state = soil(hired(), 'table-1');
+    until(state, () => !!helper(state).load);
+    state.phase = 'closing';
+    step(state, pause);
+    expect(state.phase).toBe('evening');
+    expect(helper(state)).not.toHaveProperty('load');
+    expect(state.rack).toEqual({ plate: 1, cup: 0 });
+    expect(waresWhole(state)).toBe(true);
+    reload(state);
   });
 
   it('waits out the morning', () => {
@@ -161,12 +200,25 @@ describe('his work', () => {
     expect(helper(state)).toMatchObject({ walk: null, task: null });
   });
 
-  it('holds the sink as a hero does', () => {
-    const state = dirty(hired(), 2);
+  it('holds the sink as a hero does, from the moment his hands are full', () => {
+    const state = racked(hired(), 2);
     step(state, pause);
-    expect(helper(state).task).toMatchObject({ operationId: 'wash', stage: 'walking' });
+    expect(helper(state).task).toMatchObject({ operationId: 'fetch', stage: 'walking' });
+    until(state, () => !!helper(state).load);
+    expect(helper(state).task).toMatchObject({ operationId: 'drop', targetId: 'sink' });
     expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'sink' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
-    expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' })).toMatchObject({ accepted: false, reason: 'target-reserved' });
+    reload(state);
+  });
+
+  it('leaves the rack to Lev who is on the way to it, with his load, or at the sink', () => {
+    const state = racked(hired(), 4);
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+    step(state, pause);
+    expect(helper(state).task).toBeNull();
+    until(state, () => !!hero(state, 'hero-1').load);
+    for (let i = 0; i < 20; i += 1) step(state, pause);
+    expect(hero(state, 'hero-1').task).toMatchObject({ operationId: 'wash' });
+    expect(helper(state).task).toBeNull();
     reload(state);
   });
 
@@ -190,14 +242,17 @@ describe('his work', () => {
     reload(state);
   });
 
-  it('loads a free dishwasher instead of washing by hand', () => {
-    const state = dirty(hired(), 3);
-    state.skills.push('F05', 'F14');
+  it('brings to the tub what the hired washer loads into a free dishwasher', () => {
+    const state = racked(hired('night'), 3);
+    state.skills.push('F01', 'F05', 'F07', 'F09', 'F10', 'F14');
     state.items = ['dishwasher'];
+    state.wroteOff = true;
+    expect(send(state, { type: 'HIRE_WORKER', workerId: 'assistant-1' }).accepted).toBe(true);
+    state.phase = 'service';
     const events = until(state, () => state.dishwasher !== null);
     expect(events.map(({ type }) => type)).toContain('DISHWASHER_STARTED');
-    expect(state).toMatchObject({ dishwasher: { plate: 3, cup: 0 }, wares: { plate: { clean: 3, dirty: 0 } }, staff: [{ task: null }] });
-    expect(state.tally.helped).toEqual({ wash: 3 });
+    expect(state.dishwasher).toMatchObject({ plate: 3, cup: 0 });
+    expect(state.tally.helped).toEqual({ carry: 3, wash: 3 });
     reload(state);
     until(state, () => state.dishwasher === null);
     expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
@@ -207,14 +262,15 @@ describe('his work', () => {
     let state = soil(hired(), 'table-2');
     const straight = structuredClone(state);
     const stages = new Set<string>();
-    for (let i = 0; i < 120; i += 1) {
+    for (let i = 0; i < 200; i += 1) {
       step(state, pause);
       step(straight, pause);
       const { task } = helper(state);
-      if (task) stages.add(`${task.stage}:${task.progress > 0}`);
+      if (task) stages.add(`${task.operationId}:${task.stage}:${task.progress > 0}`);
       state = reload(state);
     }
-    expect([...stages].sort()).toEqual(['walking:false', 'working:false', 'working:true']);
+    expect([...stages].sort()).toEqual(['clear:walking:false', 'clear:working:false', 'clear:working:true', 'drop:walking:false', 'shelve:walking:false']);
+    expect(state.wares.plate.dirty).toBe(1);
     expect(state).toEqual(straight);
   });
 
@@ -230,6 +286,9 @@ describe('his work', () => {
       data => { data.staff[0].task = null; },
       data => { data.staff[0].task.operationId = 'chop'; },
       data => { data.staff[0].task.progress = 1; },
+      data => { data.staff[0].load = []; },
+      data => { data.staff[0].load = ['plate', 'plate', 'plate']; data.wares.plate.clean -= 3; },
+      data => { data.staff[0].task = { operationId: 'drop', targetId: 'sink', stage: 'walking', progress: 0 }; data.staff[0].walk.targetId = 'sink'; },
       data => { data.tableWares['table-1'] = null; data.wares.plate.clean += 1; },
       data => { data.skills = ['D03']; },
       data => { data.phase = 'morning'; },
@@ -245,13 +304,18 @@ describe('his work', () => {
   });
 });
 
-/** The heroes do the next thing a hint would name, and leave the tables and the sink to him. */
+/** The heroes do the next thing a hint would name, and leave the tables to him. */
 function playHeroes(state: GameState): void {
   const { learned } = state.story;
   state.story.learned = [];
-  const hint = hintOf(state);
+  let hint = hintOf(state);
+  // Past the table hint there may be washing for Lev.
+  if (hint?.lessonId === 'clear') {
+    state.story.learned = ['clear'];
+    hint = hintOf(state);
+  }
   state.story.learned = learned;
-  if (hint && hint.lessonId !== 'clear' && hint.lessonId !== 'wash' && hint.characterId) {
+  if (hint?.characterId) {
     send(state, hint.operationId
       ? { type: 'ASSIGN_TASK', characterId: hint.characterId, operationId: hint.operationId, targetId: hint.targetId! }
       : { type: 'WALK', characterId: hint.characterId, targetId: hint.targetId! });
@@ -266,7 +330,7 @@ function playHeroes(state: GameState): void {
 it('keeps the wares, the stations and one wage a day over ten seeded days with him', () => {
   let state = hired('morning', 7);
   state.skills.push('F05', 'F14');
-  const jobs = { clear: 0, wash: 0, cook: 0, order: 0, deliver: 0, chop: 0, loaded: 0 };
+  const jobs = { clear: 0, carry: 0, wash: 0, cook: 0, order: 0, deliver: 0, chop: 0, loaded: 0 };
   for (let day = 1; day <= 10; day += 1) {
     expect(state.day).toBe(day);
     while (state.phase !== 'evening') {
@@ -299,27 +363,27 @@ it('keeps the wares, the stations and one wage a day over ten seeded days with h
   }
   expect(state.history).toHaveLength(10);
   expect(jobs.clear).toBeGreaterThan(50);
-  expect(jobs.wash).toBeGreaterThan(20);
-  // The helper still washes from the rack directly; only the tub can load the machine.
-  expect(jobs.loaded).toBe(0);
+  expect(jobs.carry).toBeGreaterThan(20);
+  // The helper only carries: washing and loading the machine are Lev's here.
+  expect([jobs.wash, jobs.loaded]).toEqual([0, 0]);
 }, 20_000);
 
 describe('worker experience and priorities', () => {
   it('speeds passive work up to 140%, records results, survives reload and resets on dismissal', () => {
     function duration(xp: number) {
-      const state = dirty(hired(), 1);
+      const state = soil(hired(), 'table-1');
       const worker = helper(state);
       worker.xp = xp;
-      worker.cell = { x: 3, y: 4 };
-      worker.task = { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 };
+      worker.cell = { x: 7, y: 2 };
+      worker.task = { operationId: 'clear', targetId: 'table-1', stage: 'working', progress: 0 };
       const start = state.tick;
-      until(state, () => state.wares.plate.dirty === 0);
+      until(state, () => !state.tableWares['table-1']);
       return { state, ticks: state.tick - start };
     }
     const base = duration(0), fast = duration(50), capped = duration(500);
-    expect(base.ticks).toBe(60);
-    expect(fast.ticks).toBe(43);
-    expect(capped.ticks).toBe(43);
+    expect(base.ticks).toBe(50);
+    expect(fast.ticks).toBe(36);
+    expect(capped.ticks).toBe(36);
     expect(fast.state.staff[0]!.xp).toBe(51);
     expect(fast.state.staff[0]!.level).toBe(6);
     fast.state = reload(fast.state);
@@ -330,16 +394,16 @@ describe('worker experience and priorities', () => {
     expect(helper(fast.state).xp).toBe(0);
   });
   it('validates D12 priorities, persists them and takes the selected job first', () => {
-    let state = dirty(soil(hired('night'), 'table-1'), 1);
-    const command = { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['wash', 'clear'] } as const;
+    let state = racked(soil(hired('night'), 'table-1'), 1);
+    const command = { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['carry', 'clear'] } as const;
     expect(send(state, { ...command, jobs: [...command.jobs] })).toMatchObject({ accepted: false, reason: 'skill-locked' });
     state.skills.push('D12');
-    expect(send(state, { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['wash', 'wash'] })).toMatchObject({ accepted: false, reason: 'bad-jobs' });
+    expect(send(state, { type: 'SET_WORKER_JOBS', workerId: ID, jobs: ['carry', 'carry'] })).toMatchObject({ accepted: false, reason: 'bad-jobs' });
     expect(send(state, { ...command, jobs: [...command.jobs] }).accepted).toBe(true);
     state = reload(state);
-    expect(helper(state).jobs).toEqual(['wash', 'clear']);
+    expect(helper(state).jobs).toEqual(['carry', 'clear']);
     state.phase = 'service';
     step(state, pause);
-    expect(helper(state).task?.operationId).toBe('wash');
+    expect(helper(state).task?.operationId).toBe('fetch');
   });
 });

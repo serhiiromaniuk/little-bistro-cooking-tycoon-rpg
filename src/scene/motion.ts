@@ -65,7 +65,7 @@ export function seatClip({ phase, smiling }: { phase: Guest['phase']; smiling: b
 /** What a person plays at each operation. `put` and `take` are at the stove and the counter, `pass` at the pass. */
 export const workClips: Readonly<Record<string, ClipId>> = {
   order: 'write', board: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', payment: 'reach',
-  chop: 'chop', wash: 'wash', stack: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach',
+  chop: 'chop', wash: 'wash', stack: 'reach', shelve: 'reach', fetch: 'reach', drop: 'reach', carry: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach',
 };
 
 /** The clip this person has for the operation. */

@@ -1,5 +1,5 @@
 import { findSkill } from '../content/skills';
-import { findWorker } from '../content/staff';
+import { findWorker, type WorkerJob } from '../content/staff';
 import { findProject } from '../content/projects';
 import { money } from '../content/money';
 import { guestTypes } from '../content/guests';
@@ -14,10 +14,11 @@ import { finishedProjects } from '../core/works';
 import { useDishOf } from './familyBook';
 
 /** What a shift this long means for Lev, for the cook who may be on it and for the washing up. */
-function cookText(skills: string[], length: number, cook: string | null, washer: string | null): string {
+function cookText(skills: string[], length: number, cook: string | null, washer: string | null, porter: string | null): string {
   const budget = budgetTicks({ skills }), rest = breakReturnTicks({ skills });
   if (budget >= length) return 'Лев працює всю зміну.';
-  const washing = washer ? `Посуд миє ${washer}.` : 'Мити посуд тоді нікому.';
+  // A spent Lev brings nothing to the sink, so washing takes somebody to carry and somebody to wash.
+  const washing = !washer ? 'Мити посуд тоді нікому.' : porter ? `Посуд носить ${porter}, миє ${washer}.` : 'Носити посуд до мийки тоді нікому.';
   const after = `${cook ? ` Далі сам готує ${cook}.` : ''} ${washing}`;
   if (!rest) return `Лев відпрацює о ${clockAt(budget)}.${after}`;
   return `Лев відпрацює о ${clockAt(budget)}, ${budget + rest >= length ? 'з перервою — всю зміну' : `з перервою — о ${clockAt(budget + rest)}`}.${budget + rest >= length ? '' : after}`;
@@ -73,8 +74,11 @@ export function ShiftTab({ data, session }: { data: NightData; session?: Session
   const lateReason = coverage.length ? `Кухар ще не знає страви з меню: ${missing}.` : 'Потрібен кухар на зміні, який знає все меню.';
   const chef = data.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
   const cook = chef ? findWorker(chef.id)!.name : null;
-  const dishwasher = data.staff.find(({ works, jobs }) => works && jobs.includes('wash'));
-  const washer = dishwasher ? findWorker(dishwasher.id)!.name : null;
+  const onShift = (job: WorkerJob) => {
+    const worker = data.staff.find(({ works, jobs }) => works && jobs.includes(job));
+    return worker ? findWorker(worker.id)!.name : null;
+  };
+  const washer = onShift('wash'), porter = onShift('carry');
   const works = data.works?.daysLeft ? data.works : null;
   const lasts = session ? 'триватиме' : 'триває';
   return <div className="night-panel"><h3>Довжина зміни</h3>
@@ -89,7 +93,7 @@ export function ShiftTab({ data, session }: { data: NightData; session?: Session
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
         <p><strong>{hours} год</strong> · до {clockAt(ticks)}</p>
         <p>≈{demandPlan({ ...data, day }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
-        <p>{allowed ? cookText(data.skills, ticks, cook, washer) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
+        <p>{allowed ? cookText(data.skills, ticks, cook, washer, porter) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
         {session ? <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
           onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
           : runs === hours && <p><strong>✓ Обрано: {hours} год</strong></p>}

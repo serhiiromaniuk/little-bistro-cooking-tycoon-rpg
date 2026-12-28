@@ -76,7 +76,7 @@ export function flowText(ratio: number): string {
 }
 
 /** What each worker's count stands for. */
-const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
+const jobTexts: Record<WorkerJob, string> = { clear: 'прибрав столів', carry: 'відніс посуду до мийки', wash: 'помив посуду', cook: 'приготував страв', order: 'прийнято замовлень', deliver: 'подано страв', chop: 'нарізано заготовок' };
 
 export function DayReport({ name, seed, items, finished = [], report, days, week = null, advice = null, scene = null, next, save }: { name: string; seed: number; items: readonly string[]; finished?: readonly string[]; report: Report; days?: DayRecord[]; week?: WeekReport | null; advice?: Advice | null; scene?: SceneId | null; next: (tab?: NightTab, skill?: string) => void; save?: () => Promise<boolean> }) {
   const dishOf = useDishOf();

@@ -2,10 +2,10 @@
 // Node may run content files directly, so keep this one free of runtime imports.
 import type { Cell, ZoneId } from './layout.ts';
 
-/** What a day's tally counts of them: tables cleared, wares washed, dishes brought to the pass. */
-export type WorkerJob = 'clear' | 'wash' | 'cook' | 'order' | 'deliver' | 'chop';
+/** What a day's tally counts of them: tables cleared, wares carried to the sink or washed, dishes brought to the pass. */
+export type WorkerJob = 'clear' | 'carry' | 'wash' | 'cook' | 'order' | 'deliver' | 'chop';
 /** What a worker is at right now. A cook goes through the steps of a recipe and ends at the pass. */
-export type WorkerOperation = 'clear' | 'wash' | 'stack' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
+export type WorkerOperation = 'clear' | 'shelve' | 'fetch' | 'drop' | 'wash' | 'stack' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
 
 export interface Worker {
   id: string;
@@ -38,9 +38,9 @@ export const COOK_WAIT_TICKS = 200;
 export const LESSON_MINOR = 15_000;
 
 export const staff: readonly Worker[] = [
-  { id: 'helper-1', name: 'Тарас', role: 'прибиральник і мийник',
-    about: 'Сам прибирає брудні столи й миє посуд, у залі та на кухні. Не готує, не подає, не бере замовлень і грошей.',
-    wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'wash'], startCell: { x: 3, y: 6 }, frame: 'helper' },
+  { id: 'helper-1', name: 'Тарас', role: 'прибиральник і носій посуду',
+    about: 'Сам прибирає брудні столи, несе посуд на стійку, а зі стійки до мийки: ходить і залом, і кухнею. Не миє, не готує, не подає, не бере замовлень і грошей.',
+    wageMinor: 12_000, requires: 'D11', jobs: ['clear', 'carry'], startCell: { x: 3, y: 6 }, frame: 'helper' },
   { id: 'waiter-1', name: 'Софія', role: 'офіціантка',
     about: 'Сама приймає замовлення і подає готові страви. Привітання та оплата залишаються за Мірою.',
     wageMinor: 22_000, demandPercent: 120, requires: 'D11', jobs: ['deliver', 'order'], zone: 'dining', startCell: { x: 7, y: 6 }, frame: 'waiter' },
@@ -56,11 +56,12 @@ export const staff: readonly Worker[] = [
 export const errands: Readonly<Record<WorkerOperation, readonly [going: string, at: string]>> = {
   order: ['іде до гостя', 'приймає замовлення'],
   pickup: ['іде до видачі', 'бере страву'], deliver: ['несе гостю', 'подає страву'], return: ['повертає на видачу', 'ставить на видачу'],
-  clear: ['іде прибирати', 'прибирає стіл'], stack: ['іде до сушарки', 'складає посуд'], wash: ['іде мити', 'миє посуд'],
+  clear: ['іде прибирати', 'прибирає стіл'], shelve: ['несе посуд на стійку', 'ставить посуд'],
+  fetch: ['іде по брудний посуд', 'бере посуд'], drop: ['несе посуд до мийки', 'ставить у мийку'], stack: ['іде до сушарки', 'складає посуд'], wash: ['іде мити', 'миє посуд'],
   chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стільниці', 'збирає'],
   heat: ['іде до плити', 'стежить за плитою'], pass: ['несе на видачу', 'ставить на видачу'],
 };
 
 export const findWorker = (id: string) => staff.find(worker => worker.id === id);
 
-export const jobNames: Record<WorkerJob, string> = { clear: 'Прибирання столів', wash: 'Миття посуду', cook: 'Приготування', order: 'Прийом замовлень', deliver: 'Подача страв', chop: 'Нарізання заготовок' };
+export const jobNames: Record<WorkerJob, string> = { clear: 'Прибирання столів', carry: 'Посуд зі стійки до мийки', wash: 'Миття посуду', cook: 'Приготування', order: 'Прийом замовлень', deliver: 'Подача страв', chop: 'Нарізання заготовок' };
