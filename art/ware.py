@@ -1,4 +1,5 @@
-"""The ware sheet: stacks for every count of plates and cups, what guests leave on a table, and washing up.
+"""The ware sheet: stacks for every count of plates and cups, the tub a hero carries, what guests leave on a table,
+and washing up.
 
 Clean ware stands straight and empty. Dirty ware is crooked, smeared and has something lying on it, so the
 two differ in grey as well. Measures are px of the frame, as in food.py. The foot of a frame is the point
@@ -6,12 +7,13 @@ the ware stands on, and the game puts it on the furniture (BistroScene)."""
 import math
 import random
 
-from food import FACING, U, at, blob, disc, hoop, rod
+from food import FACING, U, at, blob, block, disc, hoop, rod
 from render import ball, cylinder
 from stations import PORCELAIN
 
 BLUE, SAUCE, CRUST, TEA = '#5B7F9C', '#7A4319', '#4E2A10', '#6B3410'
 FOAM, SUDS, CURL, LINEN = '#F4FBFF', '#CFE6F0', '#55702B', '#3E7F9E'
+TUB, TUB_DARK = '#4E7A86', '#2C4A53'
 PITCH = 3.1  # from one plate of a stack to the next
 
 
@@ -160,30 +162,44 @@ def washing(kind):
     blob(4, 6, 13, 2, FOAM)
 
 
-def icon(kind, dirty):
-    if kind == 'cup':
-        cup(-1, 0, 0, dirty, 6.4, 10)
-        return
-    one_plate(0, 10)
-    if dirty:
-        leftovers(2.6, 10)
-        smear(0, -4, 2.6, 5, 3)
-    else:
-        hoop(0, 0, 2.5, 7.2, 0.7, BLUE)
+def tub(plates_held, cups_held):
+    """What a hero carries dirty ware in: an open box low enough to count what is inside."""
+    block(0, 0, 1.2, 34, 19, 2.4, TUB_DARK)
+    block(0, -9, 5, 34, 2, 8, TUB)
+    for right in (-16, 16):
+        block(right, 0, 5, 2, 19, 8, TUB)
+    # The plates stand in a stack that rises out of the tub, the cups beside them on a folded cloth.
+    left = -6.5 if cups_held else 0
+    for i in range(plates_held):
+        up = 6 + i * PITCH * 1.25
+        one_plate(up, 8.6, left + (i % 2) * 1.6 - 0.8)
+        smear(left + (-5.4 if i % 2 else 4.6), 6, up + 1.8, 2.2, 1.8)
+    if plates_held:
+        leftovers(6 + (plates_held - 1) * PITCH * 1.25 + 2.5, 8.6, left)
+    for i in range(cups_held):
+        right, front = ((8.5, 1.5) if i == 0 else (-7, 1.5)) if not plates_held else ((9.5, 1.5) if i == 0 else (8, -5))
+        block(right, front, 4, 10, 10, 4, TUB_DARK)
+        cup(right, front, 6, True, 4.8, 7.5)
+    block(0, 9, 3.6, 34, 2, 5.2, TUB)
 
 
 # The most of each there can be at one place (WARE_SUPPLY in src/core/state.ts).
 MOST = dict(plate=6, cup=2)
+# What a hero's hands hold (HANDS_LOAD in src/core/state.ts).
+HANDS = 3
 # Frame size, foot, and the radii of the shadow under it.
-STACK, LEFT, WASH, ICON = ((32, 32), (16, 24), (10.5, 5.2)), ((40, 44), (20, 33), (15, 7.5)), ((40, 38), (20, 27), None), \
-    ((22, 18), (11, 12), None)
+STACK, LEFT, WASH, TUB_FRAME = ((32, 32), (16, 24), (10.5, 5.2)), ((40, 44), (20, 33), (15, 7.5)), ((40, 38), (20, 27), None), \
+    ((40, 40), (20, 30), None)
 
 WARE = {}
 for state in ('clean', 'dirty'):
     for kind, build in (('plate', plates), ('cup', cups)):
         for n in range(1, MOST[kind] + 1):
             WARE[f'{state}-{kind}s-{n}'] = (lambda build=build, n=n, dirty=state == 'dirty': build(n, dirty), *STACK)
-        WARE[f'{state}-{kind}-icon'] = (lambda kind=kind, dirty=state == 'dirty': icon(kind, dirty), *ICON)
 WARE['dirty-plate'], WARE['dirty-cup'] = (left_plate, *LEFT), (left_cup, *LEFT)
+for p in range(HANDS + 1):
+    for c in range(MOST['cup'] + 1):
+        if 1 <= p + c <= HANDS:
+            WARE[f'tub-{p}-{c}'] = (lambda p=p, c=c: tub(p, c), *TUB_FRAME)
 for kind in MOST:
     WARE[f'work-wash-{kind}'] = (lambda kind=kind: washing(kind), *WASH)

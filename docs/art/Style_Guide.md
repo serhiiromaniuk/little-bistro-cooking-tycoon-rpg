@@ -123,7 +123,7 @@ Use the following marks on a dark backing. Pair them with Ukrainian text in the 
 | Warning | #FFC35A | Square for overcooking. Shortening bar for impatience. |
 | Urgent | #FF7D70 | Cross for burnt food, sawtooth bar and exclamation triangle for low patience, warning sign and reason for a fault |
 
-The scene already draws the heat shapes and changes the patience bar below 25%. Keep these cues visible above new art. They are the frames of the signals sheet ([signals.py](../../art/signals.py)), whose enamel keeps the colours above exactly; the clean count has round corners and the dirty one cut corners. Give normal, attention and urgent portrait signals distinct icons and words. Use drawn marks for final graphics.
+The scene already draws the heat shapes and changes the patience bar below 25%. Keep these cues visible above new art. They are the frames of the signals sheet ([signals.py](../../art/signals.py)), whose enamel keeps the colours above exactly. Give normal, attention and urgent portrait signals distinct icons and words. Use drawn marks for final graphics.
 
 ### GDD wording to change
 
@@ -167,9 +167,10 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | C | `helper`, `waiter`, `cook`, `assistant` | 64×72 | Worker frames for `helper-1`, `waiter-1`, `cook-1`, `assistant-1` |
 | B | `food-<dish>`, `food-<dish>-<n>` | 36×27 | Every dish served, and after each earlier step ([food.py](../../art/food.py)). Served food is in crockery, uncooked food lies on a board or in a mixing bowl, cooked food not yet plated is still in its iron. A family recipe carries a heart. |
 | B | `clean-plates-1`…`6`, `clean-cups-1`…`2`, the same for `dirty-` | 32×32 | A stack for each count ([ware.py](../../art/ware.py)). Clean stands straight and empty, dirty is crooked with smears and a fork, so grey tells them apart |
+| B | `tub-<plates>-<cups>`, up to three pieces | 40×40 | What a hero carries dirty ware in. The rack and the drainer show each piece in its own place, as a stack of one |
 | B | `clean-plate-icon`, `clean-cup-icon`, the same for `dirty-` | 22×18 | Leave the sheet when T55 removes the ware counts |
 | B | `dirty-plate`, `dirty-cup` | 40×44 | Left on a table, with curls. The cup lies on its side, or the curls look like the steam of a fresh tea |
-| B | `bubble-order`, `bubble-smile`, `heat-<stage>`, `patience-*`, `progress-*`, `count-clean`, `count-dirty`, `frame-pick`, `hint-arrow` | by [signals.py](../../art/signals.py) | Marks of a fixed size. A bar is a track and a filling, which the game shows from the left |
+| B | `bubble-order`, `bubble-smile`, `heat-<stage>`, `patience-*`, `progress-*`, `frame-pick`, `hint-arrow` | by [signals.py](../../art/signals.py) | Marks of a fixed size. A bar is a track and a filling, which the game shows from the left |
 | B | `tag-*`, `frame-select`, `frame-refused`, `frame-work`, `frame-hint` | by [signals.py](../../art/signals.py) | Cut and stretched to size (`panelCuts` in [art.ts](../../src/scene/art.ts)), so whatever must not stretch lies within the cut of a corner |
 | B | `work-wash-plate`, `work-wash-cup`, `work-clear` | 40×38, 34×24 | Foam round what is being washed, wiping cloth |
 | B | `room` | 960×540 | Start floor and rear walls |

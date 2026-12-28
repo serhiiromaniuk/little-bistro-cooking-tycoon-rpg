@@ -87,7 +87,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Guests return their dish to the rack on the way to the till, holding both reservations.
   - [x] [worker] Lev takes, washes and stacks.
   - [x] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing.
-  - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
+  - [x] [worker] Show it.
   - [ ] [worker] Helper Taras and Olia use the same places and hands; Taras crosses between the zones, nobody else. Done when: the staff unit tests and one staffed browser shift pass with the count of 8.
   - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
 - [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
@@ -136,6 +136,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Staff washers still reach the rack and bypass the drainer; the staff slice replaces this.
-- Display slice: drainer pieces are not drawn; rack and hands show at the sink. Update its browser specs.
+- Ware is drawn where it is; `tests/e2e/ware-round.spec.ts` replaces `ware.spec.ts`. In browser tests `advanceFrames(1)` runs a tick, so short carries need single steps.
+- Staff washers still reach the rack and bypass the drainer, and Taras carries nothing: the next slice.
+- Not shown: the dishwasher's batch, so a finished load has no cue in the room.
+- Fixed `room-signals`' crowded kitchen, which already failed on 4d4a9f7. Ran only the ware-round, room-signals, order-of-work, shelf, camera and viewport specs, Chromium.
 - Desktop only; renderer remains provisional pending owner phone checks.

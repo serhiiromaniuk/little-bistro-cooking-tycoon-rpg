@@ -34,7 +34,7 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { handsHoldWare, nextAtSink, nextToWash, roundSize, sinkJob, takesFromRack, toWash } from '../core/wares';
+import { handsHoldWare, nextAtSink, nextToWash, roundSize, sinkJob, takesFromRack } from '../core/wares';
 import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -903,8 +903,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     queueSnapshot,
     queueTask: ({ operationId, targetId }: QueuedTask) => send({ type: 'QUEUE_TASK', characterId: state.activeCharacterId, operationId, targetId }),
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
-    heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
-      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    heroes: () => state.characters.map(({ id, cell, walk, task, carrying, load }) => (
+      { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** The clock the drawn walks run on: the tick and the part of the next one that has passed. */
     walkTime: () => state.tick + driver.fraction(),
     room: () => roomOf(state).layout,
@@ -925,10 +925,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     labBookSnapshot: () => JSON.stringify(state.lab.book),
     /** The family book as a text file holds it. */
     familyBookText: () => familyBookText(committedState),
-    /** The clean stacks and the dirty pieces to draw: until T55 shows the rack and full hands, theirs lie at the sink. */
+    /** The ware to draw where it stands: the clean stacks, the dirty pieces at the sink and on the rack, and the washed ones on the drainer. */
     wares: () => {
-      const carried = state.characters.flatMap(({ load }) => load ?? []);
-      const count = (kind: WareKind) => ({ clean: state.wares[kind].clean, dirty: toWash(state, kind) + carried.filter(piece => piece === kind).length });
+      const count = (kind: WareKind) => ({ ...state.wares[kind], rack: state.rack[kind], drainer: state.drainer[kind] });
       return { plate: count('plate'), cup: count('cup') };
     },
     /** The kind of ware that whoever is at the sink is washing. */

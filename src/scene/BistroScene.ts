@@ -22,7 +22,7 @@ import { cameraTransition, clearShift, frameCamera, frameSilhouettes, hiddenArea
 import { bounds, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, stackFrame, tubFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -49,25 +49,25 @@ const SEATED: ReadonlySet<string> = new Set(['ordering', 'waiting-food', 'eating
 /** Nothing in the room may cover a guest's patience. */
 const PATIENCE_DEPTH = 100010;
 
-/**
- * Where the ware stands on the furniture of art/stations.py and where its counts hang, from the
- * station's foot. Lev stands before the counter and the sink, so the clean count hangs on the near side
- * of the counter, inside what the view keeps clear of the tickets, and the dirty one over the sink,
- * above its name and left of its frame.
- */
+/** Where the stacks stand on the furniture of art/stations.py, from the station's foot. */
 const wareSpots = {
-  counter: { state: 'clean', title: 'Чисті', plate: { x: -5, y: -37 }, cup: { x: -15, y: -42 }, sign: { x: -29, y: -8 } },
-  sink: { state: 'dirty', title: 'Брудні', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 }, sign: { x: -44, y: -107 } },
-} as const satisfies Record<string, { state: WareState; title: string } & Record<WareKind | 'sign', { x: number; y: number }>>;
+  counter: { state: 'clean', plate: { x: -5, y: -37 }, cup: { x: -15, y: -42 } },
+  sink: { state: 'dirty', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 } },
+} as const satisfies Record<string, { state: WareState } & Record<WareKind, { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
-/** The dirty count without its picture: a restored game is framed before the pictures are made, and drawn only once. */
-function dirtyCountBox(): Box {
-  const { position, footprint } = wholeRoom.entries.find(({ id }) => id === 'sink')!;
-  const foot = project({ x: position.x + footprint.w, y: position.y + footprint.h }, view), { sign } = wareSpots.sink;
-  const { sourceSize: { w, h }, foot: [fx, fy] } = artPlace('count-dirty')!.frame;
-  const left = foot.x + sign.x - fx / SCALE, top = foot.y + sign.y - fy / SCALE;
-  return { left, top, right: left + w / SCALE, bottom: top + h / SCALE };
-}
+/**
+ * A place for every piece there is, so that each shows on its own on the rack and on the drainer: a
+ * diamond over the top without its far corner, which lies under the dishes of the pass. From the
+ * middle of the top, far places first. The cups stand in front, where they hide no plate.
+ */
+const SLOTS = {
+  plate: [{ x: -9, y: -5 }, { x: 9, y: -5 }, { x: -18, y: 0 }, { x: 0, y: 0 }, { x: 18, y: 0 }, { x: 9, y: 5 }],
+  cup: [{ x: -9, y: 5 }, { x: 0, y: 9 }],
+} as const satisfies Record<WareKind, readonly { x: number; y: number }[]>;
+/** The middle of each slotted top from its station's foot, and which pieces stand there. */
+const slotted = { rack: { state: 'dirty', from: 'rack', x: 0, y: -40 }, drainer: { state: 'clean', from: 'drainer', x: 0, y: -44 } } as const;
+/** A piece in a slot and the tub in somebody's hands, beside their frames. */
+const SLOT_SIZE = 0.75, TUB_SIZE = 0.85;
 /** The basin of the sink and the top of a table, from the station's foot. */
 const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
@@ -127,7 +127,7 @@ const PICKUP = { x: 72, y: -65 };
 const PICKUP_PER_LINE = 3;
 
 /**
- * Where the tag of what Lev would do hangs, from the foot of its station: clear of the counts, the
+ * Where the tag of what Lev would do hangs, from the foot of its station: clear of the
  * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
@@ -221,9 +221,6 @@ export class BistroScene extends Phaser.Scene {
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image }>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
   private props = new Map<string, Phaser.GameObjects.Image>();
-  /** The two ware signs and the numbers on them. */
-  private counts = new Map<WareState, Phaser.GameObjects.Image>();
-  private wareCounts: { state: WareState; kind: WareKind; text: Phaser.GameObjects.Text }[] = [];
   private selected: Target | undefined;
   /** The last tap asked for the other hero's work, so its frame says no. */
   private refused = false;
@@ -309,8 +306,6 @@ export class BistroScene extends Phaser.Scene {
     this.heat.clear();
     this.heatTimes.clear();
     this.signs.clear();
-    this.wareCounts = [];
-    this.counts.clear();
     this.cameraSize = this.viewKey();
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     this.scale.on('resize', resize);
@@ -369,7 +364,6 @@ export class BistroScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5).setDepth(99999).setVisible(false);
     this.syncPeople();
     this.sortDepth();
-    if (!this.touchScene) this.addWareSigns();
     this.syncKitchen();
     if (this.touchScene) {
       this.aimCamera(true, false);
@@ -473,7 +467,6 @@ export class BistroScene extends Phaser.Scene {
           boxes: Object.fromEntries([
             ...this.tags.slice(0, this.usedTags).map(({ key, box }) => [key, box] as const),
             ...[...this.guests.values()].filter(({ patience }) => patience.track.visible).map(({ id, patience }) => [`patience-${id}`, patience.track.getBounds()] as const),
-            ...[...this.counts].map(([state, image]) => [`count-${state}`, image.getBounds()] as const),
             ...[...this.heat].filter(([, sign]) => sign.visible).map(([slot, sign]) => [`heat-${slot}`, sign.getBounds()] as const),
             ...this.pick.visible ? [['pick', this.pick.getBounds()] as const] : [],
             ...[...this.signs].filter(([, { plate }]) => plate.visible).map(([id, { plate }]) => [`name-${id}`, plate.getBounds()] as const),
@@ -486,7 +479,6 @@ export class BistroScene extends Phaser.Scene {
       ];
       window.__bistro.ware = () => ({
         shown: Object.fromEntries([...this.props].filter(([, { frame }]) => artPlace(frame.name)?.sheet === 'ware').map(([key, { frame }]) => [key, frame.name])),
-        counts: Object.fromEntries(this.wareCounts.map(({ state, kind, text }) => [`${state}-${kind}`, Number(text.text)])),
       });
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.rooms = () => roomsHeld(this);
@@ -596,14 +588,11 @@ export class BistroScene extends Phaser.Scene {
       return hitBox(p.x, p.y, FIGURE.w, GUEST_REACH);
     });
   }
-  /**
-   * What a view should also show if it can: the board and the name sign with the hall, the containers with
-   * the kitchen, and the dirty count outside the kitchen's own view.
-   */
-  private extras(): { signs: Box[]; dirty: Box[] } {
+  /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
+  private extras(): Box[] {
     const { signBoxes, containerBox } = this;
     const hall = this.framing === 'kitchen' || !signBoxes ? [] : [signBoxes.name, ...signBoxes.board ? [signBoxes.board] : []];
-    return { signs: this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall, dirty: this.framing === 'kitchen' ? [] : [dirtyCountBox()] };
+    return this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall;
   }
   /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
   private fitRoom(): CameraTransform {
@@ -628,16 +617,13 @@ export class BistroScene extends Phaser.Scene {
     const room = target ?? frameCamera(this.framing, width, height, this.hudBoxes().hard, layout, guests);
     // The extras join the view when nothing more that is tapped gets covered and the room stays nearly as
     // large: the overview, which is for looking around, may shrink more than a zone view.
-    const { signs, dirty } = this.extras(), { hard } = this.hudBoxes(), hidden = hiddenArea(room, this.framing, width, height, hard, layout, guests);
+    const extras = this.extras(), { hard } = this.hudBoxes(), hidden = hiddenArea(room, this.framing, width, height, hard, layout, guests);
     this.extrasShown = [];
-    for (const extras of [[...signs, ...dirty], dirty, signs]) {
-      if (!extras.length) continue;
-      const wider = frameCamera(this.framing, width, height, hard, layout, [...guests, ...extras]);
-      if (wider.zoom < room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) || hiddenArea(wider, this.framing, width, height, hard, layout, [...guests, ...extras]) > hidden + 0.01) continue;
-      this.extrasShown = extras;
-      return wider;
-    }
-    return room;
+    if (!extras.length) return room;
+    const wider = frameCamera(this.framing, width, height, hard, layout, [...guests, ...extras]);
+    if (wider.zoom < room.zoom * (this.framing === 'overview' ? 0.8 : 0.9) || hiddenArea(wider, this.framing, width, height, hard, layout, [...guests, ...extras]) > hidden + 0.01) return room;
+    this.extrasShown = extras;
+    return wider;
   }
   private canvasBox() {
     const { width, height } = this.game.canvas.getBoundingClientRect();
@@ -718,7 +704,7 @@ export class BistroScene extends Phaser.Scene {
   }
   /**
    * Moves a kitchen sign that the screen's edge or the HUD would cut to the nearest place clear of them, of
-   * the other signs and of where the marks of the stoves and ware hang. There it lies over the furniture.
+   * the other signs and of where the marks of the stoves hang. There it lies over the furniture.
    */
   private clearSigns(onScreen: number) {
     const { width, height } = this.canvasBox(), camera = this.cameraMotion.current();
@@ -728,7 +714,7 @@ export class BistroScene extends Phaser.Scene {
     });
     const around = (x: number, y: number, w: number, h: number) => css({ left: x - w, right: x + w, top: y - h, bottom: y + h });
     // The places of a stove's marks count whether a pan is on or not, so that no sign jumps when one is.
-    const marks = [...this.counts.values()].map(image => css(image.getBounds()));
+    const marks: Box[] = [];
     for (const slot of STOVE_SLOTS) {
       const stove = this.station(slot);
       if (stove.visible) marks.push(around(stove.x + tagSpots[slot]!.x, stove.y - PAN_TAG, 24, 10), around(stove.x, stove.y - STATION.h - 14, 17, 17));
@@ -898,20 +884,6 @@ export class BistroScene extends Phaser.Scene {
   private station(id: string) {
     return this.targets.find(target => target.id === id)!.image;
   }
-  /** The numbers of plates and cups, on the front of the furniture right below their stacks. */
-  private addWareSigns() {
-    for (const [id, { state, title, sign }] of Object.entries(wareSpots)) {
-      const { x: foot, y: floor } = this.station(id), x = foot + sign.x, y = floor + sign.y;
-      this.counts.set(state, addArt(this, x, y, `count-${state}`).setDepth(99990));
-      const text = (dx: number, dy: number, size: number, value: string) => this.add.text(x + dx, y + dy, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color: '#fbf1e4', resolution: 2 })
-        .setOrigin(0.5).setDepth(99991);
-      text(0, -8, 10, title);
-      for (const [kind, dx] of [['plate', -21], ['cup', 11]] as const) {
-        addArt(this, x + dx, y + 7, `${state}-${kind}-icon`).setOrigin(0.5).setDepth(99991);
-        this.wareCounts.push({ state, kind, text: text(dx + 15, 6, 15, '') });
-      }
-    }
-  }
   /** The containers as a list on the floor: no tap target, and under everybody who walks over it. */
   private addContainers() {
     const { x, y } = project(containerSpot, view);
@@ -959,7 +931,7 @@ export class BistroScene extends Phaser.Scene {
       label.setPosition(from + 42, top + CONTAINER_ROW / 2);
     });
   }
-  /** Draws the food in hands and on the pass, what lies on the tables, the work at stations, the ware counts and the equipment. */
+  /** Draws the food and ware in hands, on the pass, the rack and the drainer, what lies on the tables, the work at stations and the equipment. */
   private syncKitchen() {
     /** Without a `size` a picture is as large as it was drawn. */
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number; size?: number }>();
@@ -976,11 +948,12 @@ export class BistroScene extends Phaser.Scene {
       const image = this.guests.get(id)?.image;
       if (returning && image) wanted.set(`return-${id}`, { ...inHand(image), frame: `dirty-${returning}`, size: FOOD.held });
     }
-    for (const { id, carrying, task } of this.session.heroes()) {
+    for (const { id, carrying, task, load } of this.session.heroes()) {
       const hero = this.actors.find(actor => actor.id === id)?.image;
       // Food being plated lies on the counter, not in the hands.
       const laid = task?.stage === 'working' && (task.operationId === 'assemble' || task.operationId === 'mix');
       if (carrying && hero && !laid) carry(id, hero, carrying);
+      if (load.length && hero) wanted.set(`load-${id}`, { ...inHand(hero), frame: tubFrame(load), size: TUB_SIZE });
     }
     for (const { id, carrying } of this.session.workers()) {
       const sprite = this.staff.get(id)?.image;
@@ -1010,6 +983,14 @@ export class BistroScene extends Phaser.Scene {
         // At the counter the plates stand before the cups, at the sink behind them.
         const front = (kind === 'plate') === (id === 'counter');
         if (frame) wanted.set(`${spot.state}-${kind}`, { x: station.x + spot[kind].x, y: station.y + spot[kind].y, frame, depth: station.depth + (front ? 0.4 : 0.3) });
+      });
+    }
+    for (const [id, { state, from, x, y }] of Object.entries(slotted)) {
+      const station = this.station(id);
+      for (const kind of wareKinds) SLOTS[kind].slice(0, wares[kind][from]).forEach((slot, i) => {
+        wanted.set(`${id}-${kind}-${i}`, { x: station.x + x + slot.x, y: station.y + y + slot.y, frame: stackFrame(state, kind, 1)!,
+          // Over the station and its fitting, a nearer place over a farther one.
+          depth: station.depth + 0.4 + slot.y / 100, size: SLOT_SIZE });
       });
     }
     // The dish set aside waits at the front of the counter, under the work so that hides nothing of it.
@@ -1081,7 +1062,6 @@ export class BistroScene extends Phaser.Scene {
       prop.setPosition(x, y).setDepth(depth);
     }
     this.syncContainers();
-    for (const { state, kind, text } of this.wareCounts) text.setText(String(wares[kind][state]));
   }
   private addBar(track: string, fill: string, depth: number): Bar {
     return { track: addArt(this, 0, 0, track).setDepth(depth), fill: setFill(this.add.image(0, 0, BLANK), fill, 1).setDepth(depth + 1) };
@@ -1143,7 +1123,7 @@ export class BistroScene extends Phaser.Scene {
     door.forEach(({ paid, text, count }, place) => {
       this.tag(`door-${place}`, entrance.x, entrance.y - STATION.h - 40 - place * 24, count > 1 ? `${text} ×${count}` : text, null, paid ? 'paid' : 'lost');
     });
-    // The dish set aside lies at the counter with its ticket, below the counts, clear of the work and the clean ware.
+    // The dish set aside lies at the counter with its ticket, clear of the work and the clean ware.
     const { aside } = this.session.roomMarks();
     if (aside) {
       const counter = this.station('counter');
@@ -1380,7 +1360,7 @@ export class BistroScene extends Phaser.Scene {
       }
       if (!hero) continue;
       const { step, cell, task, carrying, cue } = hero;
-      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, cue, carrying: !!carrying });
+      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, cue, carrying: !!carrying || hero.load.length > 0 });
       // Whoever plays their work leans over the station, so it is drawn behind them until they stop.
       const doing = cue ?? (task?.stage === 'working' ? task : null);
       const at = doing?.targetId && workClip(heroRoles[hero.id].frame, doing.operationId) ? doing.targetId : undefined;

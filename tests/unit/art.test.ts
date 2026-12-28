@@ -13,8 +13,8 @@ import { skills } from '../../src/content/skills';
 import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
-import { WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing } from '../../src/scene/art';
+import { HANDS_LOAD, WARE_SUPPLY } from '../../src/core/state';
+import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -233,17 +233,22 @@ describe('rendered art', () => {
   it('has clean and dirty ware for every count, on a table and while it is washed or cleared', () => {
     const kinds = ['plate', 'cup'] as const, states = ['clean', 'dirty'] as const;
     const wanted = kinds.flatMap(kind => [
-      ...states.flatMap(state => [`${state}-${kind}-icon`, ...Array.from({ length: WARE_SUPPLY[kind] }, (_, i) => stackFrame(state, kind, i + 1)!)]),
+      ...states.flatMap(state => Array.from({ length: WARE_SUPPLY[kind] }, (_, i) => stackFrame(state, kind, i + 1)!)),
       `dirty-${kind}`, `work-wash-${kind}`,
     ]);
+    // Everything a pair of hands can hold, which is never more cups than there are.
+    const loads = Array.from({ length: HANDS_LOAD }, (_, i) => i + 1).flatMap(size => Array.from({ length: Math.min(size, WARE_SUPPLY.cup) + 1 },
+      (_, cups): ('plate' | 'cup')[] => [...Array(size - cups).fill('plate'), ...Array(cups).fill('cup')]));
+    wanted.push(...loads.map(load => tubFrame(load)!));
     expect(wanted.sort()).toEqual(Object.keys(sheets.get('ware')!.frames).sort());
     for (const kind of kinds) for (const state of states) expect(stackFrame(state, kind, 0)).toBeNull();
+    expect(tubFrame(['cup', 'plate'])).toBe('tub-1-1');
   });
 
   it('has a mark for every state of a pan, of patience, of work and of a tag', () => {
     const wanted = ['bubble-order', 'bubble-smile', ...['heating', 'soon', 'ready', 'overcooking', 'burnt'].map(stage => `heat-${stage}`),
       'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
-      'tag-plain', 'tag-paid', 'tag-lost', 'count-clean', 'count-dirty', 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'];
+      'tag-plain', 'tag-paid', 'tag-lost', 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'];
     expect(Object.keys(sheets.get('signals')!.frames).sort()).toEqual(wanted.sort());
   });
 

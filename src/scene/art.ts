@@ -155,6 +155,11 @@ export function setFood(image: Phaser.GameObjects.Image, frame: string, size: nu
 export type WareState = 'clean' | 'dirty';
 /** The stack of this many plates or cups, or null when there are none (art/ware.py). */
 export const stackFrame = (state: WareState, kind: WareKind, count: number) => count ? `${state}-${kind}s-${count}` : null;
+/** The tub with what a hero carries in their hands. */
+export const tubFrame = (load: readonly WareKind[]) => {
+  const cups = load.filter(kind => kind === 'cup').length;
+  return `tub-${load.length - cups}-${cups}`;
+};
 
 /** Turns an image into this picture, standing on the foot stored in its frame. */
 export function setArt(image: Phaser.GameObjects.Image, id: string) {

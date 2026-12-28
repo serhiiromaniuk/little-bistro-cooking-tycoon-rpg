@@ -251,7 +251,7 @@ test('the scene is told the ware counts and what lies on each table', () => {
   state.tableWares['table-2'] = 'cup';
   state.wares.cup = { clean: 1, dirty: 1 };
   const session = createSession(() => {}, { state: takeWares(state) });
-  expect(session.wares()).toEqual({ plate: { clean: 5, dirty: 0 }, cup: { clean: 0, dirty: 1 } });
+  expect(session.wares()).toEqual({ plate: { clean: 5, dirty: 0, rack: 0, drainer: 0 }, cup: { clean: 0, dirty: 1, rack: 0, drainer: 0 } });
   expect(session.tables()).toEqual([
     { id: 'table-1', dirty: null, eating: 'fried-eggs' },
     { id: 'table-2', dirty: 'cup', eating: null },
@@ -270,12 +270,14 @@ test('a rack tap sends Lev for the dirty ware, says so and shows no piece less',
   while (session.walking() !== '') session.frame(now += 100);
   // He goes straight on to the sink, washes what he holds and stacks it.
   expect(step()).toBe('миє посуд');
-  expect(session.wares().plate).toEqual({ clean: 2, dirty: 4 });
+  // Three are in his hands or in the basin, and the fourth waits on the rack.
+  expect(session.wares().plate).toMatchObject({ clean: 2, rack: 1 });
+  expect(session.wares().plate.dirty + session.heroes()[0]!.load.length).toBe(3);
   const until = (said: string | null) => { for (let i = 0; step() !== said; i++) { if (i > 400) throw new Error(`never ${said}`); session.frame(now += 100); } };
   until('іде складати посуд');
   until('складає посуд');
   until(null);
-  expect(session.wares().plate).toEqual({ clean: 5, dirty: 1 });
+  expect(session.wares().plate).toEqual({ clean: 5, dirty: 0, rack: 1, drainer: 0 });
 });
 
 test('rejected orders explain the reason until the next accepted order', () => {

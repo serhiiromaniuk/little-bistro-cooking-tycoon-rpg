@@ -85,7 +85,7 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
 
   await expect.poll(() => signals(page)).toEqual(expect.arrayContaining([
-    'bubble-order', 'heat-heating', 'heat-ready', 'count-clean', 'count-dirty',
+    'bubble-order', 'heat-heating', 'heat-ready',
     'patience-track', 'patience-good', 'patience-fair', 'patience-track-low', 'patience-low',
   ]));
   await signsClearOfTickets(page);
@@ -111,7 +111,7 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
 
 /**
  * A salad to chop with the bought knife beside the fitted blade, both pans on, three dishes on the
- * pass, the eggs of three tables among them and dirty plates at the sink.
+ * pass, the eggs of three tables among them and a dirty plate at the sink.
  */
 function crowdedKitchen() {
   const fresh = createGameState(1);
@@ -134,27 +134,24 @@ function crowdedKitchen() {
   state.stations.stove = pan(1000 - 125);
   state.stations.stove2 = pan(1000);
   state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
-  state.wares.plate.dirty = 2;
-  state.wares.plate.clean -= 2;
+  // One only: the pass and the pans hold four plates, and the salad needs the sixth.
+  state.wares.plate.dirty = 1;
+  state.wares.plate.clean -= 1;
   takeWares(state);
   return state;
 }
 
-/** The tags of the order of work, the stage signs and the counts stay clear of one another. */
+/** The tags of the order of work and the stage signs stay clear of one another. */
 async function marksApart(page: Page, expected: string[]) {
   await cameraSettled(page);
-  const { boxes, lev, sink } = await page.evaluate(() => ({
-    boxes: window.__bistro!.roomSignals!().boxes, lev: window.__bistro!.targetRect!('hero-1')!, sink: window.__bistro!.targetRect!('sink')!,
-  }));
+  const boxes = await page.evaluate(() => window.__bistro!.roomSignals!().boxes);
   expect(Object.keys(boxes)).toEqual(expect.arrayContaining(expected));
   // The tables named by the pass are whole on the screen.
   if (boxes.pass) expect(boxes.pass.right, 'the pickup off the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
-  const marks = Object.entries(boxes).filter(([key]) => /^(pan|station|heat|table|count)-|^pass$/.test(key));
+  const marks = Object.entries(boxes).filter(([key]) => /^(pan|station|heat|table)-|^pass$/.test(key));
   for (const [i, [a, first]] of marks.entries()) {
     for (const [b, second] of marks.slice(i + 1)) expect(apart(first, second), `${a} over ${b}`).toBe(true);
   }
-  expect(apart(boxes['count-dirty']!, lev), 'the dirty count over Lev').toBe(true);
-  expect(apart(boxes['count-dirty']!, sink), 'the dirty count over the sink').toBe(true);
   // Nor does the pickup crowd what hangs over the guests.
   for (const [key, box] of Object.entries(boxes).filter(([key]) => key.startsWith('guest-'))) {
     if (boxes.pass) expect(apart(boxes.pass, box), `pass over ${key}`).toBe(true);
@@ -162,7 +159,7 @@ async function marksApart(page: Page, expected: string[]) {
 }
 
 for (const [width, height] of [[667, 320], [844, 390]] as const) {
-  test(`a crowded kitchen keeps its tags and counts apart and shows the bought knife at ${width}×${height}`, async ({ page }) => {
+  test(`a crowded kitchen keeps its tags apart and shows the bought knife at ${width}×${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -174,15 +171,15 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
-    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'count-clean', 'count-dirty', 'station-cutting-board']);
+    await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'station-cutting-board']);
     await signsClearOfTickets(page);
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
       expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
     }
-    expect(await signals(page)).toEqual(expect.arrayContaining(['heat-ready', 'frame-pick', 'count-clean', 'count-dirty']));
+    expect(await signals(page)).toEqual(expect.arrayContaining(['heat-ready', 'frame-pick']));
     const ware = await page.evaluate(() => window.__bistro!.ware!());
-    expect(ware.counts['dirty-plate']).toBe(2);
-    expect(ware.counts['clean-plate']).toBeGreaterThan(0);
+    expect(ware.shown['dirty-plate']).toBe('dirty-plates-1');
+    expect(ware.shown['clean-plate']).toMatch(/^clean-plates-/);
     await page.screenshot({ path: test.info().outputPath('crowded.png') });
     await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
     await page.screenshot({ path: test.info().outputPath('pass-grey.png') });

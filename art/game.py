@@ -77,14 +77,15 @@ SHEETS = {
     'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': tuple(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
-    # Stacks of 1 to 6 plates and 1 to 2 cups, an icon for each count, dirty ware on a table and the washing up (art/ware.py).
+    # Stacks of 1 to 6 plates and 1 to 2 cups, dirty ware on a table, the washing up and the tub with up to 3 pieces (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
-                  for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2', 'plate-icon', 'cup-icon'))
-            + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup'),
+                  for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2'))
+            + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup')
+            + tuple(f'tub-{p}-{c}' for p in range(4) for c in range(3) if 1 <= p + c <= 3),
     # Every mark over the furniture and the people. The game cuts tags and frames to size (art/signals.py).
     'signals': ('bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
                 'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
-                'tag-plain', 'tag-paid', 'tag-lost', 'count-clean', 'count-dirty',
+                'tag-plain', 'tag-paid', 'tag-lost',
                 'frame-select', 'frame-refused', 'frame-work', 'frame-hint', 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack'),

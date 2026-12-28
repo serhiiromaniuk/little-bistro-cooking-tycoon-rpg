@@ -1,5 +1,5 @@
 """The signals sheet: what the room says over the furniture and the people. Bubbles, the heat of a pan, bars of
-patience and progress, the boxes of the tags and counts, and the frames of a choice, a hint and work to do.
+patience and progress, the boxes of the tags, and the frames of a choice, a hint and work to do.
 
 Everything is an enamel plate facing the camera, measured in px of the frame from its foot: x to the right and y up.
 Words, numbers and dishes are the game's. The state colours of docs/art/Style_Guide.md come out as
@@ -10,7 +10,7 @@ from corner import paint
 from decor import facing
 from render import PX, finish, linear
 
-SLATE, BROWN, PINE, BRICK = '#29343A', '#5A3F2C', '#24633A', '#9C2A12'
+SLATE, PINE, BRICK = '#29343A', '#24633A', '#9C2A12'
 CREAM = '#FBF8EE'
 GOLD, CYAN, BLUE, GREEN, AMBER, CORAL = '#FFDF71', '#6FE0FF', '#83C9F4', '#8EDB83', '#FFC35A', '#FF7D70'
 GLOW = 0.055  # with the light on such a face it adds up to one
@@ -68,11 +68,6 @@ def round_box(width, height, radius, x=0.0, y=0.0):
             points.append((x + sx * (width / 2 - radius) + math.cos(angle) * radius,
                            y + sy * (height / 2 - radius) + math.sin(angle) * radius))
     return points
-
-
-def cut_box(width, height, cut):
-    w, h = width / 2, height / 2
-    return [(w, h - cut), (w - cut, h), (cut - w, h), (-w, h - cut), (-w, cut - h), (cut - w, -h), (w - cut, -h), (w, cut - h)]
 
 
 def circle(radius, x=0.0, y=0.0):
@@ -246,9 +241,6 @@ MODELS = {
     'tag-plain': (lambda: rimmed(round_box, (44, 20), 5, 1.3, SLATE, CREAM), *middle(48, 24)),
     'tag-paid': (lambda: rimmed(round_box, (44, 20), 9.9, 2, PINE, GREEN), *middle(48, 24)),
     'tag-lost': (lambda: rimmed(round_box, (44, 20), 0.6, 2, BRICK, CREAM), *middle(48, 24)),
-    'count-clean': (lambda: rimmed(round_box, (66, 32), 6, 2, SLATE, '#F4F6F4'), *middle(70, 36)),
-    # Cut corners, so that the two counts differ in grey.
-    'count-dirty': (lambda: rimmed(cut_box, (66, 32), 6, 2, BROWN, AMBER), *middle(70, 36)),
     'frame-select': (lambda: frame(44, 0.8, 3, GOLD), *middle(48, 48)),
     'frame-refused': (refused, *middle(48, 48)),
     'frame-work': (lambda: frame(46, 9, 2.6, GOLD, 0.8), *middle(50, 50)),
