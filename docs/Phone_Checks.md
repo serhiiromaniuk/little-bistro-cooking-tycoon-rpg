@@ -209,3 +209,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T54 crowds: inspect the full line, till and staff in all four rooms on both phones; desktop browser scenes only, renderer provisional.
 - T54 crowd signals: on both phones check that the one till coin and the small stacked patience bars in a crowded hall read clearly. Desktop browsers only, renderer provisional.
+- T48 gourmet, critic and Taras: inspect seated and eating clips on both phones; desktop checks only, renderer provisional.

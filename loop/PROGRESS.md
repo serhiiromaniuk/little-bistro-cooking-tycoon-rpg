@@ -111,7 +111,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] A8, A11, A13 and A14 of `docs/Review_2026-12-27.md`: whole shadows, a warmer hall, patience bars just above each guest, livelier comic panels.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
   - [x] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips.
-  - [ ] [worker] Give the 26 frames to `couple`, `gourmet`, `critic` and `taras` (10 sheets). `couple()` poses both people; they share one seat, one foot and one dish, on a bench or two chairs that suit the table. Remove the standing fallback for types without clips. Inspect strips and a hall with all ten types at 844×390 and 667×320. Done when: the art unit test asks for the 26 frames of all 28 looks and `python3 art/budget.py`, reading the real sheets instead of the student's, stays within the limits.
+  - [x] [worker] Give the 26 frames to `gourmet`, `critic` and `taras` (6 sheets).
+  - [ ] [worker] Give the 26 frames to `couple` (4 sheets). `couple()` poses both people; they share one seat, one foot and one dish, on a bench or two chairs that suit the table. Remove the standing fallback for types without clips. Inspect strips and a hall with all ten types at 844×390 and 667×320. Done when: the art unit test asks for the 26 frames of all 28 looks and `python3 art/budget.py`, reading the real sheets instead of the student's, stays within the limits.
   - Later (playtest 2: T60): objects move (RL (c) «Playing»).
   - Later (playtest 2: T60): prove RL 4.
   - Later (playtest 2: T60): the 30-day proof that nobody is without a picture.
@@ -150,10 +151,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Till: one coin (`atTill` in `session.guests()`); bars over guests on their feet show only below half and are stacked (`stackBars`). Staff captions are gone early (T59); station names and ware signs remain.
-- Passing keeps floor boxes apart, but pictures overlap; a couple can hide behind Mira. Station names behind people and «Стіл 5» under «Огляд» in the overview go with T59.
+- Couples stand until their T48 clips and suitable shared seating are made; the 24 other guest looks now have clips.
+- Till bars are stacked; staff captions are gone early (T59). Pictures can overlap while passing.
 - A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
-- Couples stand until their T48 clips are made.
 - Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec` (checked on 924e0af); seeded terrace flakes.
-- Phone checks and renderer choice remain provisional. Art textures are 87.25/96 MB.
+- Phone checks and renderer choice remain provisional. The current projected texture budget is 95.14/96 MB; it still estimates couples by the largest animated sheet.
 - T58: Italian book costs 250 ₴ for the four-seed payback; the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

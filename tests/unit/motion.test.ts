@@ -97,8 +97,8 @@ describe('clips', () => {
       ordering: { clip: 'sit', seated: true }, 'waiting-food': { clip: 'sit', seated: true }, eating: { clip: 'eat', seated: true },
       'to-desk': { clip: 'walk', seated: false }, paying: { clip: 'idle', seated: false }, leaving: { clip: 'walk', seated: false },
     };
-    expect(Object.keys(cast).filter(person => cast[person]!.includes('sit'))).toEqual([...['student', 'grandma', 'office', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana']);
-    for (const person of ['student-1', 'grandma-4']) for (const [phase, { clip, seated }] of Object.entries(wanted) as [keyof typeof guestClips, { clip: ClipId; seated: boolean }][]) {
+    expect(Object.keys(cast).filter(person => cast[person]!.includes('sit'))).toEqual([...['student', 'grandma', 'office', 'freelancer', 'gourmet'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana', 'critic', 'taras']);
+    for (const person of ['student-1', 'grandma-4', 'gourmet-1', 'critic', 'taras']) for (const [phase, { clip, seated }] of Object.entries(wanted) as [keyof typeof guestClips, { clip: ClipId; seated: boolean }][]) {
       expect(guestClips[phase]).toBe(clip);
       expect(seatClip({ phase, smiling: false }), phase).toBe(seated ? clip : null);
       expect(seatClip({ phase, smiling: true }), phase).toBe(seated ? 'pleased' : null);
@@ -141,7 +141,7 @@ describe('clips', () => {
   it('leaves whoever has no clips in the one picture they have', () => {
     const step = { dx: 0, dy: 1, distance: 0.5 };
     for (const state of [{}, { step }, { seat: { clip: 'eat' as const, left: false } }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
-      expect(playClip('gourmet-1', 7, state)).toEqual({ frame: 'gourmet-1', flip: false });
+      expect(playClip('couple-1', 7, state)).toEqual({ frame: 'couple-1', flip: false });
     }
   });
 });

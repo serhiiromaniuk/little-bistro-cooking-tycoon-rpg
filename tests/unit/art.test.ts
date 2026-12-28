@@ -150,8 +150,8 @@ describe('pictures by need', () => {
 });
 
 describe('rendered art', () => {
-  it('provides all guest clips for the office, freelancer, regular and Oksana looks', () => {
-    const animated = [...['office', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana'];
+  it('provides all guest clips for the individual animated looks', () => {
+    const animated = [...['student', 'grandma', 'office', 'freelancer', 'gourmet'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana', 'critic', 'taras'];
     for (const person of animated) {
       const wanted = [person, `${person}-idle-front-02`,
         ...['front', 'back'].flatMap(direction => Array.from({ length: 8 }, (_, i) => `${person}-walk-${direction}-0${i + 1}`)),

@@ -26,7 +26,7 @@ CLIPS = {
     'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
 }
 # The looks with clips so far.
-GUESTS = (*tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'freelancer') for n in range(1, 5)), 'regular', 'oksana')
+GUESTS = (*tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'freelancer', 'gourmet') for n in range(1, 5)), 'regular', 'oksana', 'critic', 'taras')
 CLIPS.update({name: {'idle': 2, 'walk': 8, 'sit': 2, 'eat': 4, 'pleased': 2} for name in GUESTS})
 SEATED = ('sit', 'eat', 'pleased')
 # How far a chair stands from the middle of its table, in cells; src/scene/seats.ts has the same number.

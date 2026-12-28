@@ -862,8 +862,9 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         for dx in (-0.05, 0.05):
             ball((x + dx, y, 0.37), 0.064, '#E9B063', scale=(0.8, 1.4, 0.9))
     elif prop == 'stick':
-        tube([(0.31, -0.09, 0.44), (0.42, -0.12, 0.065)], [0.027, 0.022], '#4B3223', 0.5)
-        ring((0.28, -0.09, 0.45), 0.04, 0.019, '#4B3223', metallic=0)
+        cane_lift = 0.16 if seated else 0
+        tube([(0.31, -0.09, 0.44 + cane_lift), (0.42, -0.12, 0.065 + cane_lift)], [0.027, 0.022], '#4B3223', 0.5)
+        ring((0.28, -0.09, 0.45 + cane_lift), 0.04, 0.019, '#4B3223', metallic=0)
         bpy.context.object.rotation_euler.x = math.pi / 2
     elif prop == 'ladle' and not pose:
         tube([(0.295, -0.09, 0.42), (0.4, -0.12, 0.66)], [0.018, 0.018], '#754727', 0.5)
