@@ -209,7 +209,7 @@ describe('rendered art', () => {
 
   it('has its own icon of every ingredient, item, dish (the family variants too), skill, hero state and section', () => {
     const wanted = [...ingredients.map(({ id }) => `ingredient-${id}`), ...items.map(({ id }) => `item-${id}`), ...allDishes.map(({ id }) => `dish-${id}`),
-      ...skills.map(({ id }) => `skill-${id}`), ...[...HERO_STATES, ...new Set(operations.map(({ id, icon }) => icon ?? id))].map(id => `status-${id}`), ...sectionRow.map(id => `section-${id}`)];
+      ...skills.map(({ id }) => `skill-${id}`), ...[...new Set([...HERO_STATES, ...operations.map(({ id, icon }) => icon ?? id)])].map(id => `status-${id}`), ...sectionRow.map(id => `section-${id}`)];
     expect(allDishes.filter(dish => dish.base)).not.toEqual([]);
     expect(Object.keys(icons.frames).sort()).toEqual(wanted.sort());
     const places = Object.values(icons.frames).map(({ frame, sourceSize }) => {

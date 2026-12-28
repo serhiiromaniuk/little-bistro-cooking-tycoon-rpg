@@ -27,7 +27,7 @@ import { spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
 import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
-import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
+import { prepDishes, prepQuote, startRejection, CHOP_ID, TAKE_ID, nextStep } from '../core/recipes';
 import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { recipeNeeds } from '../core/newRecipes';
@@ -143,7 +143,7 @@ export interface RoomMarks {
 }
 
 /** The stations of the kitchen that show what Lev would do there. */
-const PREVIEWED = ['cutting-board', 'counter', ...STOVE_SLOTS];
+const PREVIEWED = ['fridge', 'tea-corner', 'cutting-board', 'counter', ...STOVE_SLOTS];
 /** Places nothing is done at yet: a walk there only says what they are for. */
 const IDLE_WALKS = [BOARD_ID, 'dry-shelf', 'fridge', 'drainer', 'tea-corner', 'shelf', 'rack'];
 
@@ -323,6 +323,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const levStep = (): string | null => {
     const { walk, task, carrying, load } = cook();
     const target = walk?.targetId;
+    if (task?.operationId === TAKE_ID) return `${walk ? carrying ? 'несе' : 'іде по' : 'бере'} ${thing(task.dishId!)}`;
     if (walk?.errand === 'put' && carrying) return `несе ${thing(carrying.dishId)} до стільниці`;
     if (walk?.errand === 'take' && state.aside) return `іде забрати ${thing(state.aside.dishId)}`;
     if (target) {
@@ -436,7 +437,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return nothing && targetId ? findEntry(targetId)?.idle : undefined;
   };
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
-  const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
+  const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'PICKUP' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
     const targetId = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
     const worker = state.staff.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
     return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
@@ -699,7 +700,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const mover = command.type === 'WALK' && command.targetId === RACK_ID && state.characters.find(({ id }) => id === command.characterId);
     const usesRack = !!mover && (!!mover.load || takesFromRack(state, mover));
     const result = dispatch(state, pause, command);
-    const order = command.type === 'WALK' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
+    const order = command.type === 'WALK' || command.type === 'PICKUP' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     const errand = command.type === 'SET_ASIDE' || command.type === 'TAKE_BACK';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
     const foreign = order && !result.accepted && result.reason === 'other-hero';
@@ -857,7 +858,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       setPrompt(null);
       closePrep();
       // The board has work when a dish waits to be cut, or the hero is still at some.
-      const nothingToCut = targetId === BOARD_ID && startRejection(state, 'chop') === 'nothing-to-cook'
+      const holding = cook().carrying;
+      const nothingToCut = targetId === BOARD_ID && !(holding && nextStep(holding) === CHOP_ID) && startRejection(state, 'chop') === 'nothing-to-cook'
         && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
       // With nothing on order to cut, Lev is asked what to prepare ahead.
       if (nothingToCut && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
@@ -871,7 +873,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       }
       const operation = nothingToCut || (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
       // A tap on a table clears it only when a dish was left there.
-      if (operation && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
+      if (operation?.id === TAKE_ID && (state.phase !== 'morning' || state.orders.length)) send({ type: 'PICKUP', characterId: state.activeCharacterId, targetId });
+      else if (operation && operation.id !== TAKE_ID && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });
       else send({ type: 'WALK', characterId: state.activeCharacterId, targetId });
     },
     /** The hero whose work was just asked of the other one, or null. */

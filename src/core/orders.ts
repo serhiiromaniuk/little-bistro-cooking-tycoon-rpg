@@ -4,7 +4,7 @@ import { keepUsual, observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut } from './breakdowns.ts';
-import { ownerOf } from './movement.ts';
+import { ownerOf, type WalkRejection } from './movement.ts';
 import { findOperation } from '../content/operations.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { FUTURE_TIP, REGULAR_PLACE, TRADITION_TIP } from '../content/skills.ts';
@@ -16,9 +16,9 @@ import { isTable } from './room.ts';
 import { firstGuest } from '../content/story.ts';
 import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
-import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
+import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, wareSpare, workInProgress, type PrepRejection } from './recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, pickupStops, prepRejection, qualityOf, takePortion, wareSpare, workInProgress, type PrepRejection } from './recipes.ts';
 import { handsHoldWare, putOnRack, takesFromRack, wareOf, type WareEvent } from './wares.ts';
 import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
@@ -52,7 +52,7 @@ export type OrderEvent =
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_SET_ASIDE' | 'FOOD_TAKEN_BACK'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
-  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | AsideRejection | UseRejection | PrepRejection };
+  | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | 'no-ware' | AsideRejection | UseRejection | PrepRejection | WalkRejection };
 
 const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
 
@@ -103,7 +103,7 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...holders.flatMap(({ by, food }) => isPlated(food) || food.doneness !== null ? []
-      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стільниці' }]),
+      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : food.picked ? startAt[nextStep(food)!] : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стільниці' }]),
     // Set aside, its order still counts as being cooked.
     ...(state.aside ? [{ of: state.aside, by: 'aside', dishId: state.aside.dishId, swapped: state.aside.swapped, at: 'cooking' as const, next: 'Забрати зі стільниці' }] : []),
     ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
@@ -121,6 +121,18 @@ const uncovered = (covers: Map<Order, Covered | null>) => [...covers].flatMap(([
 /** The orders, in priority order, for which no food exists yet. */
 export function uncoveredOrders(state: GameState): Order[] {
   return uncovered(coverage(state).covers);
+}
+
+/** Choose the order before checking availability. A blocked first ticket stops the whole tap. */
+export function pickupFor(state: GameState, hero: CharacterState, targetId: string) {
+  if (hero.carrying || hero.load) return 'hands-full' as const;
+  const order = uncoveredOrders(state).find(({ dishId }) => (dishId === 'tea') === (targetId === 'tea-corner'));
+  if (!order) return 'nothing-to-cook' as const;
+  if (isSpent(state)) return 'spent' as const;
+  if (!wareSpare(state, order.dishId)) return 'no-ware' as const;
+  const recipe = takePortion(state, workInProgress(state).free, order.dishId);
+  if (!recipe) return 'no-stock' as const;
+  return { order, recipe, stops: pickupStops(order.dishId, recipe.ingredients) };
 }
 
 /** The orders, in priority order, that a station can begin work for: with no food, or with a prepared portion. */
@@ -156,6 +168,11 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   const hero = state.characters.find(({ id }) => id === 'hero-1')!;
   if ((state.phase !== 'service' && state.phase !== 'closing') || breakLeftTicks(state) > 0 || !isInstalled(state, stationId)) return null;
   const { task } = hero;
+  const source = findOperation(TAKE_ID)!.stationIds.includes(stationId);
+  if (task?.operationId === TAKE_ID && hero.carrying) {
+    if (!source || (stationId === 'tea-corner') !== (task.targetId === 'tea-corner')) return null;
+    return { kind: 'work', dishId: hero.carrying.dishId, number: ticketFor(state, hero.carrying) };
+  }
   const atTask = task?.targetId === stationId;
   // A tap on the station he works at changes nothing.
   if (atTask && task.stage === 'working') {
@@ -171,6 +188,11 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   const put = (): KitchenMove => ({ kind: 'put', dishId: carrying!.dishId, number: ticketFor(judged, carrying!) });
   const start = (found: { dishId: string; orderId: string } | undefined): KitchenMove | null =>
     found ? { kind: 'start', dishId: found.dishId, number: numberOf(judged, found.orderId) } : null;
+  if (source) {
+    const pickup = pickupFor(judged, free, stationId);
+    if (typeof pickup === 'string') return null;
+    return start({ dishId: pickup.order.dishId, orderId: pickup.order.id });
+  }
   if (isStove(stationId)) {
     // The tap itself is judged with his task still there.
     if (useRejection(state, hero, stationId) || useRejection(judged, free, stationId)) return null;
@@ -183,6 +205,7 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   const owner = ownerOf(judged, stationId);
   if (owner && owner.id !== hero.id) return null;
   if (findOperation(CHOP_ID)!.stationIds.includes(stationId)) {
+    if (carrying && nextStep(carrying) === CHOP_ID) return put();
     // On the way to cut portions ahead, he keeps the dish he was asked for.
     if (atTask && task.portions) return prepRejection(judged, free, task.dishId!, task.portions) ? null
       : start(openOrders(judged).find(({ dishId }) => dishId === task.dishId)) ?? { kind: 'start', dishId: task.dishId!, number: null };
@@ -198,6 +221,7 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
 /** What Lev is doing to a dish at the board or the counter, as a verb. */
 export function cookVerb(state: GameState): string {
   const { task, carrying } = state.characters.find(({ id }) => id === 'hero-1')!;
+  if (task?.operationId === TAKE_ID) return 'бере';
   if (task?.operationId === CHOP_ID) return 'нарізає';
   if (task?.operationId === 'mix') return 'перемішує';
   // Without food in hands, a dish that starts at the board comes cut from the containers.
@@ -209,7 +233,7 @@ export function cookVerb(state: GameState): string {
 /** Who has an order in hand, in words; undefined when nobody, or when the next step already says. */
 function whoIsOn(state: GameState, cover: Covered | null, number: number, move: KitchenMove | null): string | undefined {
   const lev = state.characters.find(({ id }) => id === 'hero-1')!;
-  if (move?.number === number) return lev.walk ? (move.kind === 'put' ? 'Лев несе' : 'Лев іде') : `Лев ${cookVerb(state)}`;
+  if (move?.number === number) return lev.walk ? (move.kind === 'put' || lev.carrying ? 'Лев несе' : 'Лев іде') : `Лев ${cookVerb(state)}`;
   const by = cover?.by;
   if (!by || by === 'prep') return undefined;
   if (by === 'pass') return 'На видачі';
@@ -277,7 +301,7 @@ function warningOf(state: GameState, guest: Guest): Warning | undefined {
   if (guest.phase !== 'waiting-food') return undefined;
   if (guest.warned) return 'done';
   if (!state.skills.includes('D04') || !canWarn(guest)) return undefined;
-  return state.characters.some(({ task }) => task?.guestId === guest.id) ? 'going' : 'offer';
+  return state.characters.some(({ task }) => task?.operationId === 'warn' && task.guestId === guest.id) ? 'going' : 'offer';
 }
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
@@ -458,7 +482,7 @@ export function serveAtTable(state: GameState, actor: CharacterState | WorkerSta
   if (guest.type === 'regular') keepUsual(state, order.dishId);
   guest.phase = 'eating';
   guest.sinceTick = state.tick;
-  callOffWarning(state, guest.id);
+  callOffVisit(state, guest.id);
   // Lev earns it, though the daughter carried the dish; half of it as the mentor of a hired cook.
   return [{ type: 'FOOD_SERVED', orderId: order.id, guestId: guest.id, characterId, dishId: order.dishId, quality, ...(byStaff && { byStaff }), ...(guest.warned && { warned: true }) },
     ...gainXp(state, 'hero-1', byStaff ? Math.floor(servedXp(quality) / 2) : servedXp(quality)),

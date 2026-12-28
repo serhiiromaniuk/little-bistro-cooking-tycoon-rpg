@@ -4,7 +4,7 @@ import { allDishes, findDish, type Dish, type Step } from '../content/dishes.ts'
 import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import { openOrders, uncoveredOrders } from './orders.ts';
 import { consumeIngredients, CONTAINERS_ID, PREP_PLACES, prepDays, preparedPortions, type Batch } from './stock.ts';
-import { lossOf, SUBSTITUTES_SKILL, takeRecipe, unitsOf, type SubstitutedRecipe, type Units } from './substitutes.ts';
+import { lossOf, SUBSTITUTES_SKILL, swapsOf, takeRecipe, unitsOf, type SubstitutedRecipe, type Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { drawInt } from './rng.ts';
 import { isSpent } from './shift.ts';
@@ -16,6 +16,24 @@ export const ASSEMBLE_ID = 'assemble';
 export const MIX_ID = 'mix';
 /** The board's operation. Without a dish it is a practice chop that makes no food. */
 export const CHOP_ID = 'chop';
+export const TAKE_ID = 'take';
+
+/** The dry shelf and the fridge share a tap. A substitute may change the route. */
+const dry = new Set<IngredientId>(['bread', 'pasta', 'flour', 'potato', 'oil', 'water']);
+export function pickupStops(dishId: string, ingredients: readonly IngredientId[]): string[] {
+  if (dishId === 'tea') return ['tea-corner'];
+  const stops: string[] = [];
+  if (ingredients.some(id => dry.has(id))) stops.push('dry-shelf');
+  if (ingredients.some(id => !dry.has(id))) stops.push('fridge');
+  return stops;
+}
+
+/** Once paid for, the route follows the food, even if the stock or orders change. */
+export function paidStops(food: Food): string[] {
+  const swaps = swapsOf(food.swapped);
+  const ingredients = findDish(food.dishId)!.ingredients.map(id => swaps.find(s => s.ingredient === id)?.replacement ?? id);
+  return pickupStops(food.dishId, ingredients);
+}
 
 /** TUNE: a tag the guest likes makes a dish this many times as likely. */
 const LIKED_WEIGHT = 3;
@@ -119,6 +137,11 @@ export function heldIngredients(state: GameState): IngredientId[] {
  */
 export function startFood(state: GameState, dishId: string, maker?: Holder): Food {
   const recipe = takePortion(state, workInProgress(state, maker).free, dishId)!;
+  return takeFood(state, dishId, recipe);
+}
+
+/** Charge exactly the units chosen from the free stock, including any substitutes. */
+export function takeFood(state: GameState, dishId: string, recipe: SubstitutedRecipe): Food {
   return newFood(dishId, consumeIngredients(state.batches, recipe.ingredients)!, swappedBy(recipe));
 }
 
@@ -153,7 +176,7 @@ export function wareSpare(state: GameState, dishId: string): boolean {
     && (id === 'assistant-1' || ('portions' in task && !!task.portions && state.items.includes(CONTAINERS_ID)));
   const coming = [
     ...[...state.characters, ...state.staff].flatMap(holder => holder.carrying ? (isPlated(holder.carrying) ? [] : [holder.carrying.dishId])
-      : holder.task?.dishId && !stored(holder) ? [holder.task.dishId] : []),
+      : holder.task?.dishId && holder.task.operationId !== TAKE_ID && !stored(holder) ? [holder.task.dishId] : []),
     ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
     ...(state.aside ? [state.aside.dishId] : []),
   ];
@@ -321,6 +344,7 @@ export function finishStep(state: GameState, hero: CharacterState, task: TaskSta
 
 /** One more step of counter or board work on a food, whoever did it; the last takes its ware. */
 export function advanceFood(state: GameState, food: Food, work: number, boosted = 0): void {
+  delete food.picked;
   food.stepsDone += 1;
   food.worked += work;
   food.boosted += boosted;

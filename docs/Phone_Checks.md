@@ -213,3 +213,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T48 couples: on both phones check that the two on a bench read as two people and the bench is noticed; desktop Chromium only, renderer provisional.
 - T54 review: on both phones check the full queue, till and table 5 beside «Огляд» at landscape size. Desktop views only, renderer provisional.
 - T55 ware on screen: on both phones check that each plate and cup on the rack and drainer, and the tub in a hero's hands, reads as clean or dirty; desktop Chromium only, renderer provisional.
+- T56 pickup: on both phones check the ticket numbers at «Продукти» and «Чай» and tap both product models. Desktop Chromium screenshot only, renderer provisional.

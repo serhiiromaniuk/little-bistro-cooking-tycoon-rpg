@@ -83,7 +83,7 @@ describe('Ukrainian names', () => {
 });
 
 describe('operation validator', () => {
-  const chop = operations[0]!;
+  const chop = operations.find(({ id }) => id === 'chop')!;
 
   it('passes the content', () => {
     expect(validateOperations(operations, layoutWith(projects))).toEqual([]);

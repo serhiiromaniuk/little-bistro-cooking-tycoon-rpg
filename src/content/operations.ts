@@ -26,6 +26,7 @@ export interface Operation {
 }
 
 export const operations: readonly Operation[] = [
+  { id: 'take', name: 'Збір продуктів', verb: 'Бере продукти', prompt: 'Бере продукти', stationIds: ['fridge', 'dry-shelf', 'tea-corner'], work: 10, passiveRate: 1, boostRate: 1, boostTicks: 1, icon: 'carrying' },
   { id: 'chop', name: 'Нарізання', verb: 'Нарізає', prompt: 'Торкайся, щоб різати', stationIds: ['cutting-board'], work: 240, passiveRate: 3, boostRate: 8, boostTicks: 6 },
   { id: 'board', name: 'Дошка меню', verb: 'Пише меню', prompt: 'Торкайся, щоб писати', stationIds: ['entrance'], work: 240, passiveRate: 3, boostRate: 6, boostTicks: 6 },
   { id: 'wash', name: 'Миття посуду', verb: 'Миє посуд', prompt: 'Торкайся, щоб мити', stationIds: ['sink'], work: 180, passiveRate: 3, boostRate: 9, boostTicks: 5 },

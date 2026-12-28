@@ -219,7 +219,7 @@ function canEnter(state: GameState, place: number): boolean {
 
 export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
   const order = state.orders.find(order => order.guestId === guest.id);
-  callOffWarning(state, guest.id);
+  callOffVisit(state, guest.id);
   const review = reviewOf(guest, reason, state.day, state.items, order);
   if (review) state.reviews.push(review);
   if (review && guest.type === 'regular') state.regular.loyalty = loyaltyAfter(state.regular.loyalty, review.score);
@@ -258,8 +258,8 @@ export function warnGuest(state: GameState, guestId: string): GuestEvent[] {
   return [{ type: 'GUEST_WARNED', guestId }];
 }
 
-/** Nobody goes on to warn a guest who has been served or is leaving. */
-export function callOffWarning(state: GameState, guestId: string): void {
+/** Cancel a warning or an untouched pickup for a guest who has been served or is leaving. */
+export function callOffVisit(state: GameState, guestId: string): void {
   for (const hero of state.characters) {
     if (hero.task?.guestId !== guestId) continue;
     if (hero.task.stage === 'walking') cancelWalk(state, hero);

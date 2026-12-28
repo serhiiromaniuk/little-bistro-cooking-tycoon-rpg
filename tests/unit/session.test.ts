@@ -336,7 +336,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   session.walkTo('stove');
   expect(session.rejection()).toBe('Яєчня ще готується · ще 12 с');
   session.walkTo('fridge');
-  expect(session.rejection()).toBeNull();
+  expect(session.rejection()).toBe('Немає що готувати');
   while (session.stoveStage() !== 'ready') session.frame(now += 100);
   expect(session.message()).toBe('Яєчня готова до зняття');
   session.walkTo('stove');
@@ -344,7 +344,7 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   expect(session.message()).toBe('Яєчня готова · 100');
   expect(session.stoveStage()).toBeNull();
   expect(saves.at(-1)!.stations.stove).toBeNull();
-  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Продукти беруться звідси самі', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
+  expect(messages.filter(Boolean)).toEqual(['Яєчня на плиті', 'Яєчня готова до зняття', 'Яєчня готова · 100']);
 });
 
 test('F04 warns 20 ticks before the eggs are ready, and a reload keeps the warning without repeating the message', () => {
@@ -708,7 +708,7 @@ test('a tap on a station with nothing to do says what the place is for', () => {
   expect(tap('stove')).toEqual(['Тут готують гаряче', null]);
   expect(tap('sink')).toEqual(['Візьми посуд зі стійки', null]);
   expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
-  expect(tap('fridge')).toEqual(['Продукти беруться звідси самі', null]);
+  expect(tap('fridge')).toEqual(['Тут беруть продукти для замовлення', null]);
   expect(tap('pass')).toEqual(['Сюди Лев ставить готове, звідси забирає Міра', null]);
   expect(session.heroes()[0]!.walk?.targetId).toBe('pass');
   let now = 0;

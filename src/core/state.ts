@@ -63,7 +63,7 @@ export interface TaskState {
   boosted: number;
   /** The dish being assembled or plated; null for work that makes no food. */
   dishId: string | null;
-  /** The guest a warning (D04) is for; only that task has it. */
+  /** The guest being warned, or whose order Lev is walking to collect before first touch. */
   guestId?: string;
   /** How many portions of the dish are cut ahead, with or without an order; only a prep has it. */
   portions?: number;
@@ -142,6 +142,8 @@ export interface Food {
   byStaff?: true;
   /** This portion came out of the containers, even if its original guest left. */
   fromPrep?: true;
+  /** Raw ingredients in hand before the first of the old recipe steps. */
+  picked?: true;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */

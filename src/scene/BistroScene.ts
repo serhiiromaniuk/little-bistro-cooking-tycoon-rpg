@@ -131,7 +131,7 @@ const PICKUP_PER_LINE = 3;
  * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
-const tagSpots: Record<string, { x: number; y: number }> = { 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
+const tagSpots: Record<string, { x: number; y: number }> = { fridge: { x: -20, y: -57 }, 'tea-corner': { x: -26, y: -54 }, 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
 /** How high over a stove's foot the tag of its pan hangs, above the stage sign, and the tag over that one. */
 const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
 
@@ -146,8 +146,8 @@ const MOVED_SIGN_DEPTH = 99980;
  * on the floor to their right: the view keeps the stations clear of the tickets, but nothing to their left.
  */
 const signSpots: Record<string, { x: number; y: number; line?: true }> = {
-  'dry-shelf': { x: -44, y: -72 }, fridge: { x: 57, y: -110, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
-  sink: { x: 9, y: -71 }, drainer: { x: -44, y: -80, line: true }, counter: { x: 66, y: -3 }, 'tea-corner': { x: 40, y: 3 }, shelf: { x: 44, y: -3 }, pass: { x: -74, y: -55 }, entrance: { x: -46, y: 0 }, 'table-2': { x: -70, y: 12 },
+  fridge: { x: -78, y: -95, line: true }, 'cutting-board': { x: 65, y: -84, line: true }, stove: { x: 68, y: -57, line: true }, stove2: { x: 65, y: -30, line: true },
+  sink: { x: 9, y: -71 }, drainer: { x: -44, y: -80, line: true }, counter: { x: 66, y: -3 }, 'tea-corner': { x: 61, y: 15 }, shelf: { x: 44, y: -3 }, pass: { x: -74, y: -55 }, entrance: { x: -46, y: 0 }, 'table-2': { x: -70, y: 12 },
 };
 /** Tables, the desk and whatever has no spot of its own: on the floor in front. */
 const SIGN_BELOW = { x: 0, y: 12 } as const;
@@ -668,6 +668,7 @@ export class BistroScene extends Phaser.Scene {
   private addSigns() {
     this.signLines = this.add.graphics().setDepth(SIGN_DEPTH - 0.01);
     for (const { id, name, does } of wholeRoom.entries) {
+      if (id === 'dry-shelf') continue;
       const text = (value: string, size: number, color: string) => this.add.text(0, 0, value, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: '#29343a', align: 'center', padding: { x: 5, y: 1 } });
       // A long name takes a line for each word.
       const title = text(name.length > 12 ? name.replace(' ', '\n') : name, SIGN_FONT, '#fbf8ee');
@@ -962,7 +963,7 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const { id, task, carrying } of [...this.session.heroes(), ...this.session.workers()]) {
       const working = task?.stage === 'working' ? task : null;
-      if (!working) continue;
+      if (!working || working.operationId === 'take') continue;
       const station = this.station(working.targetId), key = `work-${id}`;
       // For whoever has no clip for the work yet, the work itself moves as it advances.
       const beat = this.atWork.has(id) || graphics.reducedMotion() ? 0 : Math.floor(working.progress / 12) % 2;

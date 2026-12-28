@@ -233,7 +233,7 @@ export function explanationOf(state: GameState): ExplanationId | null {
   const moments: [ExplanationId, boolean][] = [
     // Ahead of the rest of the night, so that it answers the choice just made.
     ['late-shift', state.phase === 'night' && state.shiftHours > 10],
-    ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn')],
+    ['passive-work', state.characters.some(({ task }) => task?.stage === 'working' && task.mode === 'passive' && task.operationId !== 'warn' && task.operationId !== 'take')],
     ['patience', state.guests.some(guest => ['queue', 'ordering', 'waiting-food', 'paying'].includes(guest.phase)
       && guest.patience > 0 && guest.patience <= fullPatience(guest.type, state.day) / 2)],
     // From the morning, so that there is time to get ready.

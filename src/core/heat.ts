@@ -128,6 +128,7 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
     let food: Food;
     if (holdsRaw(cook)) {
       food = cook.carrying!;
+      delete food.picked;
       cook.carrying = null;
     } else food = beginFood(state, firstWanted(state, 'heat')!);
     state.stations[slot] = { food, startTick: state.tick };
@@ -145,6 +146,7 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
   cook.carrying = { ...food, stepsDone: food.stepsDone + 1, doneness };
   const taken: HeatEvent = { type: 'DISH_TAKEN', characterId, dishId, doneness };
   if (!raw || isOut(state, slot)) return [taken];
+  delete raw.picked;
   state.stations[slot] = { food: raw, startTick: state.tick };
   return [taken, { type: 'DISH_LOADED', characterId, dishId: raw.dishId }];
 }

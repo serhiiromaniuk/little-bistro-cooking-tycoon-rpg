@@ -25,15 +25,16 @@ import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
 import { breakLeftTicks, setShiftHours, takeBreak, type BreakEvent, type BreakRejection, type ShiftHoursEvent, type ShiftHoursRejection } from './shift.ts';
 import { startProject, type ProjectEvent, type ProjectRejection } from './works.ts';
 import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, setFamilyDish, teachDish, type LessonRejection, type StaffEvent, type StaffRejection } from './staff.ts';
-import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, MIX_ID, TAKE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
-import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, startSinkJob, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
+import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, redirectPickup, setPassive, startQueued, startSinkJob, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
   | { type: 'TOGGLE_OVERVIEW' }
   | { type: 'WALK'; characterId: string; targetId: string }
+  | { type: 'PICKUP'; characterId: string; targetId: string }
   | { type: 'CANCEL_WALK'; characterId: string }
   /** `targetId` picks the station of an operation that has several, like the table to clear. */
   | { type: 'ASSIGN_TASK'; characterId: string; operationId: string; targetId?: string }
@@ -150,7 +151,7 @@ const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, ch
 const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
 
 /** The orders a hero can be given that take them off their work. Throwing food away says so itself. */
-const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK', 'SET_ASIDE', 'TAKE_BACK']);
+const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'PICKUP', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK', 'SET_ASIDE', 'TAKE_BACK']);
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
@@ -166,6 +167,11 @@ export function dispatch(state: GameState, pause: PauseController, command: Comm
 }
 
 function apply(state: GameState, pause: PauseController, command: Command): CommandResult {
+  // Once the ingredients leave stock, the trip finishes before any new order can replace it.
+  if ('characterId' in command && (DROPS.has(command.type) || command.type === 'DISCARD_FOOD')) {
+    const hero = state.characters.find(h => h.id === command.characterId);
+    if (hero?.task?.operationId === TAKE_ID && hero.carrying && !isPaused(pause)) return rejected('hero-busy');
+  }
   switch (command.type) {
     case 'SET_BISTRO_NAME':
     case 'PAINT_HALL': {
@@ -236,7 +242,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
     case 'PRIORITIZE_ORDER': {
       if (isPaused(pause)) return rejected('paused');
       const changed = prioritizeOrder(state, command.orderId);
-      return changed === 'unknown-order' ? rejected(changed) : accepted(changed ? [{ type: 'ORDER_PRIORITIZED', orderId: command.orderId }] : []);
+      return changed === 'unknown-order' ? rejected(changed) : accepted(changed ? [{ type: 'ORDER_PRIORITIZED', orderId: command.orderId }, ...redirectPickup(state)] : []);
     }
     case 'REFUSE_ORDER': {
       if (isPaused(pause)) return rejected('paused');
@@ -276,8 +282,9 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (!character) return rejected('unknown-character');
       const events = discardFood(state, character);
       if (typeof events === 'string') return rejected(events);
-      // There is nothing left to plate.
-      return accepted([...events, ...(character.task?.operationId === ASSEMBLE_ID ? cancelTask(state, character) : [])]);
+      // A discarded load cannot be cut, mixed or plated.
+      const wasWorking = character.task && [ASSEMBLE_ID, CHOP_ID, MIX_ID].includes(character.task.operationId);
+      return accepted([...events, ...(wasWorking ? cancelTask(state, character) : [])]);
     }
     case 'ALLOCATE_SKILL': {
       if (isPaused(pause)) return rejected('paused');
@@ -381,6 +388,8 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (character.task?.stage === 'walking') events.push(...cancelTask(state, character));
       return accepted(events);
     }
+    case 'PICKUP':
+      return apply(state, pause, { ...command, type: 'ASSIGN_TASK', operationId: TAKE_ID });
     case 'ASSIGN_TASK':
     case 'PREP':
     case 'QUEUE_TASK':
