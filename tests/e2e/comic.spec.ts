@@ -2,7 +2,7 @@ import { expect, savedSlots, seedSave, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { strips } from '../../src/content/comics';
 
-test('new game, reload, replay the intro and skip the first evening', async ({ page }) => {
+test('new game, reload and replay the intro', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 320 });
   await page.goto('/?renderer=canvas');
   await page.getByRole('button', { name: 'Грати', exact: true }).tap();
@@ -33,16 +33,6 @@ test('new game, reload, replay the intro and skip the first evening', async ({ p
   await intro.getByRole('button', { name: 'Пропустити' }).tap();
   await expect(intro).toHaveCount(0);
   await expect(pause).toBeVisible();
-  await pause.getByRole('button', { name: 'Продовжити' }).tap();
-  for (const phase of ['service', 'closing', 'evening']) {
-    await page.evaluate(() => window.__bistro!.advanceFrames!(8000));
-    await expect.poll(async () => (await savedSlots(page)).primary?.state.phase).toBe(phase);
-  }
-  const evening = page.getByRole('dialog', { name: 'Перший вечір' });
-  await expect(evening).toBeVisible();
-  await evening.getByRole('button', { name: 'Пропустити' }).tap();
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.story.learned).toContain('first-evening');
-  await expect(evening).toHaveCount(0);
 });
 
 // The four sizes of the release (RL «Acceptance»).

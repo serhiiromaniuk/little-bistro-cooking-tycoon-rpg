@@ -1,7 +1,7 @@
-// The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
-// Every move is a real tap on what the card names; the test clock hurries the waiting between them.
+// The first night, led by its hints, then what the guest book, the report and the skill map keep (T19,
+// T20, Q25). The test clock hurries the waiting.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
+import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, skipComic } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -10,7 +10,6 @@ import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const tickNow = (page: Page) => page.evaluate(() => window.__bistro!.session!().tick);
 const saved = async (page: Page) => (await savedSlots(page)).primary?.state;
 const card = (page: Page) => page.locator('.hint-card');
 const scene = (page: Page) => page.locator('.story-lines');
@@ -26,94 +25,20 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-/** What the card asks for, or null while it shows nothing. */
-function readCard(page: Page) {
-  return page.evaluate(() => {
-    const card = document.querySelector('.hud .hint-card');
-    return card && { title: card.querySelector('strong')!.textContent!, text: card.querySelector('p')!.textContent! };
-  });
-}
-
-/** On a busy machine a frame may come half a second late, and the game pauses for it, as it should: a player goes on. */
-async function resumeAfterStall(page: Page): Promise<boolean> {
-  const goOn = page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' });
-  if (!await goOn.isVisible()) return false;
-  await goOn.tap();
-  return true;
-}
-
-/** Does what the card says: picks the hero it asks for and taps the station it names. */
-async function followCard(page: Page, { title, text }: { title: string; text: string }) {
-  const [hero, station] = title.split(' → ');
-  const entry = startLayout.entries.find(({ name }) => name.toLowerCase() === station);
-  expect(entry, title).toBeDefined();
-  await resumeAfterStall(page);
-  if (text.includes('Спершу обери')) await page.getByRole('button', { name: new RegExp(`^${hero},`) }).tap();
-  const point = await targetPoint(page, entry!.id);
-  await page.touchscreen.tap(point.x, point.y);
-}
-
-test('the first hints lead to payment within 90 seconds, then to a purchase and the guest book', async ({ page }) => {
-  test.setTimeout(240_000);
+test('the first night leads by its hints to a purchase and the guest book, which keeps the next day’s guest', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  // The day itself is played in first-day.spec; here its service ends with nobody left to serve.
+  const state = createGameState(0);
+  Object.assign(state, { phase: 'service', story: { learned: ['intro'], opened: [], hints: true } });
   await page.goto('/?renderer=canvas');
-  await playMorning(page);
-  await dismissNote(page);
-  await expect.poll(async () => (await saved(page))?.story.learned).toContain('intro');
-  await expect(card(page)).toHaveAttribute('data-lesson', 'open');
-  await page.screenshot({ path: test.info().outputPath('first-morning.png') });
-
-  await button(page, 'Відкрити').tap();
-  const opened = await tickNow(page);
-
-  // Work at the counter and the sink brings up the task panel, which has its own words for what to do.
-  const letWork = button(page, 'Хай робить сам');
-  const followed: string[] = [];
-  const paid = () => page.locator('.hud-info').textContent().then(text => !text!.includes('Каса: 900 ₴'));
-  while (!await paid()) {
-    expect(await tickNow(page) - opened, `no money yet after ${followed.join(', ')}`).toBeLessThanOrEqual(900);
-    if (await resumeAfterStall(page)) continue;
-    if (await letWork.isVisible()) {
-      await letWork.tap();
-      await expect(letWork).toHaveCount(0);
-      continue;
-    }
-    const asked = await readCard(page);
-    if (!asked) {
-      await advanceUntil(page, async () => await resumeAfterStall(page) || await letWork.isVisible() || await paid() || await readCard(page) !== null).toBe(true);
-      continue;
-    }
-    if (!asked.title.includes(' → ')) {
-      await card(page).getByRole('button', { name: 'Зрозуміло' }).tap();
-      continue;
-    }
-    followed.push(asked.title);
-    await followCard(page, asked);
-    // The next card, or none, takes its place once the tap is obeyed.
-    await advanceUntil(page, async () => {
-      // The pause may have taken the tap, so it is made again.
-      if (await resumeAfterStall(page) && (await readCard(page))?.title === asked.title) await followCard(page, asked);
-      return (await readCard(page))?.title;
-    }).not.toBe(asked.title);
-  }
-  // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
-  expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
-  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → чай', 'Лев → плита', 'Лев → стільниця', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
-  await expect(scene(page)).toHaveAttribute('data-scene', 'first-payment');
-  await expect.poll(async () => (await saved(page))?.tally.paid).toBe(1);
-
+  await seedSave(page, state);
   await reloadAndContinue(page);
-  await expect(page.locator('.hud-info')).toContainText('День 1');
-  await expect(scene(page)).toHaveCount(0);
-
-  // The rest of the day runs by itself on the test clock.
   await expect.poll(async () => {
     await page.evaluate(() => window.__bistro?.advanceFrames?.(8000));
     return (await saved(page))?.phase;
   }, { timeout: 30_000 }).toBe('evening');
-  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Перший вечір' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('first-evening.png') });
   await skipComic(page);
   // The strip goes before the save that it was seen; a reload in between would show it again.
   await expect.poll(async () => (await saved(page))?.story.learned).toContain('first-evening');

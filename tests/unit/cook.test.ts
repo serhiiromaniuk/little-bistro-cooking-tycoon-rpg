@@ -299,7 +299,7 @@ describe('teaching him', () => {
 /** The heroes do the next thing a hint would name. */
 function playHeroes(state: GameState, kitchen = true): void {
   const { learned } = state.story;
-  state.story.learned = kitchen ? [] : ['load', 'chop', 'take', 'plate'];
+  state.story.learned = kitchen ? [] : ['tea', 'products', 'load', 'assemble', 'chop', 'take', 'plate'];
   const hint = hintOf(state);
   state.story.learned = learned;
   if (hint?.characterId && (kitchen || hint.characterId !== 'hero-1')) {

@@ -93,6 +93,8 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
   }
   if (__HARNESS__ && window.__bistro) {
     window.__bistro.session = () => session.snapshot();
+    // A copy of the whole state, to read what a test bot needs; nothing is changed by it.
+    window.__bistro.state = () => session.exportSave().state;
     // Test-only clock: bounded frames exercise the real driver and stop at critical commits.
     window.__bistro.advanceFrames = (count) => {
       let now = performance.now();
@@ -145,7 +147,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     game.events.once(Phaser.Core.Events.DESTROY, () => {
       game.canvas.removeEventListener('pointerdown', input);
       unwatch();
-      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; window.__bistro.session = undefined; window.__bistro.advanceFrames = undefined; }
+      if (window.__bistro) { window.__bistro.loopCounts = undefined; window.__bistro.perf = undefined; window.__bistro.session = undefined; window.__bistro.state = undefined; window.__bistro.advanceFrames = undefined; }
     });
   }
   return game;

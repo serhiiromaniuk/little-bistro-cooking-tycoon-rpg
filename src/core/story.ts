@@ -83,6 +83,19 @@ function lowIngredient(state: GameState): IngredientId | undefined {
     && kept.reduce((sum, batch) => batch.ingredientId === id ? sum + batch.count : sum, 0) < LOW_PORTIONS)?.id;
 }
 
+/** The way to the first order of a source, once the place its food goes to next is free. */
+function fetchFrom(state: GameState, source: 'tea-corner' | 'fridge'): Move | null {
+  const cook = cookOf(state);
+  if (!cook || !idle(cook) || cook.carrying) return null;
+  const pickup = pickupFor(state, cook, source);
+  if (typeof pickup === 'string' || !free(state, pickup.stops[0]!)) return null;
+  const next = findDish(pickup.order.dishId)!.steps[1];
+  const blocked = next === 'heat' ? !workingStoves(state).some(slot => !state.stations[slot] && free(state, slot))
+    : next === 'chop' ? !free(state, 'cutting-board')
+    : (next === 'assemble' || next === 'mix') && !free(state, 'counter');
+  return blocked ? null : work(cook, pickup.stops[0]!, 'take');
+}
+
 const moves: Record<LessonId, (state: GameState) => Move | null> = {
   open: state => state.phase === 'morning' ? { characterId: null, targetId: null, operationId: null } : null,
 
@@ -112,31 +125,27 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     return guest && idle(daughter) ? walk(daughter, guest.tableId!) : null;
   },
 
+  // Food begun and in his hands goes on first; what waits on the shelf comes before anything new.
   load: state => {
     const cook = cookOf(state);
-    if (!cook) return null;
-    if (!idle(cook)) return null;
+    if (!cook || !idle(cook)) return null;
+    if (!cook.carrying) return kitchenMove(state, ASIDE_ID) ? walk(cook, ASIDE_ID) : null;
     const slots = workingStoves(state).filter(slot => free(state, slot));
-    const empty = slots.find(slot => !state.stations[slot] && free(state, slot));
-    // Food begun and in his hands goes on first: to the counter if it is still to be assembled.
-    if (cook.carrying) {
-      const next = nextStep(cook.carrying);
-      if (next === 'assemble' || next === 'mix') return free(state, 'counter') ? work(cook, 'counter', 'assemble') : null;
-      // A burnt pan is emptied first.
-      const slot = empty ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
-      return next === 'heat' && slot ? walk(cook, slot) : null;
-    }
-    if (kitchenMove(state, ASIDE_ID)) return walk(cook, ASIDE_ID);
-    for (const source of ['tea-corner', 'fridge']) {
-      const pickup = pickupFor(state, cook, source);
-      if (typeof pickup === 'string' || !free(state, pickup.stops[0]!)) continue;
-      const next = findDish(pickup.order.dishId)!.steps[1];
-      if (next === 'heat' && !empty) continue;
-      if (next === 'chop' && !free(state, 'cutting-board')) continue;
-      if ((next === 'assemble' || next === 'mix') && !free(state, 'counter')) continue;
-      return work(cook, pickup.stops[0]!, 'take');
-    }
-    return null;
+    // A burnt pan is emptied first.
+    const slot = slots.find(slot => !state.stations[slot])
+      ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
+    return nextStep(cook.carrying) === 'heat' && slot ? walk(cook, slot) : null;
+  },
+
+  tea: state => fetchFrom(state, 'tea-corner'),
+
+  products: state => fetchFrom(state, 'fridge'),
+
+  assemble: state => {
+    const cook = cookOf(state);
+    if (!cook) return null;
+    const next = cook.carrying && nextStep(cook.carrying);
+    return idle(cook) && free(state, 'counter') && (next === 'assemble' || next === 'mix') ? work(cook, 'counter', 'assemble') : null;
   },
 
   chop: state => {
@@ -208,20 +217,27 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     return tableId && idle(daughter) && !daughter.carrying ? work(daughter, tableId, 'clear') : null;
   },
 
+  rack: state => {
+    const cook = cookOf(state);
+    if (!cook || isSpent(state) || !idle(cook)) return null;
+    // What waits at the sink or on the drainer comes before another trip.
+    return !sinkJob(state, cook) && !cook.carrying && takesFromRack(state, cook) ? walk(cook, RACK_ENTRY_ID) : null;
+  },
+
+  // Said while he washes, and afterwards only of a job that was left.
   wash: state => {
     const cook = cookOf(state);
-    if (!cook) return null;
-    if (isSpent(state) || !idle(cook)) return null;
-    // What waits at the sink or on the drainer comes before another trip to the rack.
+    if (!cook || isSpent(state)) return null;
+    if (cook.task?.operationId === 'wash') return { characterId: null, targetId: null, operationId: null };
+    if (!idle(cook)) return null;
     const job = sinkJob(state, cook);
     // A tap on the sink also starts stacking, which is done at the drainer.
-    if (job) return free(state, job === 'stack' ? 'drainer' : 'sink') ? work(cook, 'sink', 'wash') : null;
-    return !cook.carrying && takesFromRack(state, cook) ? walk(cook, RACK_ENTRY_ID) : null;
+    return job && free(state, job === 'stack' ? 'drainer' : 'sink') ? work(cook, 'sink', 'wash') : null;
   },
 };
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
-const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'discard', 'pay', 'order', 'load', 'chop', 'clear', 'wash'];
+const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'discard', 'pay', 'order', 'load', 'tea', 'products', 'assemble', 'chop', 'clear', 'rack', 'wash'];
 /** At night food comes before comfort, and what costs money before what costs SP. */
 const nightUrgency: readonly LessonId[] = ['stock', 'shop', 'skill'];
 
@@ -290,22 +306,33 @@ export function explanationOf(state: GameState): ExplanationId | null {
     ['shift-length', state.phase === 'night' && shiftAllowed(state, 8)],
     // Told once the first project is within reach, or already under way.
     ['works', state.phase === 'night' && (state.works !== null || projects.some(({ id, priceMinor }) => !state.built.includes(id) && priceMinor <= state.cashMinor))],
+    // Once Lev has washed: nothing on screen asks for stacking, so it is only told.
+    ['stacking', (state.phase === 'service' || state.phase === 'closing') && state.story.learned.includes('wash')],
   ];
   return moments.find(([id, due]) => due && !state.story.learned.includes(id))?.[0] ?? null;
 }
 
-const taughtBy: Readonly<Record<string, LessonId>> = {
-  BISTRO_OPENED: 'open', ORDER_TAKEN: 'order', DISH_LOADED: 'load', DISH_CHOPPED: 'chop', DISH_PREPPED: 'chop', FOOD_DISCARDED: 'discard', DISH_TAKEN: 'take', DISH_PLATED: 'plate',
-  FOOD_PASSED: 'pass', FOOD_SERVED: 'serve', ORDER_PAID: 'pay', STOCK_BOUGHT: 'stock', ITEM_BOUGHT: 'shop', SKILL_ALLOCATED: 'skill',
+const taughtBy: Readonly<Record<string, readonly LessonId[]>> = {
+  BISTRO_OPENED: ['open'], ORDER_TAKEN: ['order'], DISH_LOADED: ['load'], DISH_CHOPPED: ['chop'], DISH_PREPPED: ['chop'], DISH_ASSEMBLED: ['assemble'], DISH_MIXED: ['assemble'],
+  DISH_TAKEN: ['take'], DISH_PLATED: ['plate'], FOOD_PASSED: ['pass'], FOOD_SERVED: ['serve'], FOOD_DISCARDED: ['discard'], ORDER_PAID: ['pay'],
+  WARE_TAKEN: ['rack'], STOCK_BOUGHT: ['stock'], ITEM_BOUGHT: ['shop'], SKILL_ALLOCATED: ['skill'],
 };
 
+/** What shows that a dish has been fetched from its source: the first thing done to it after that. */
+const FIRST_WORK: readonly string[] = ['DISH_LOADED', 'DISH_CHOPPED', 'DISH_MIXED', 'DISH_ASSEMBLED', 'DISH_PLATED'];
+
+function lessonsOf({ type, operationId, dishId }: { type: string; operationId?: string; dishId?: string }): readonly LessonId[] {
+  if (type === 'TASK_COMPLETED') return operationId === 'wash' || operationId === 'clear' ? [operationId] : [];
+  const source: LessonId[] = FIRST_WORK.includes(type) ? [dishId === 'tea' ? 'tea' : 'products'] : [];
+  return [...source, ...taughtBy[type] ?? []];
+}
+
 /** What the player has done needs no hint, also while hints are off. */
-export function learn(story: Story, events: readonly { type: string; operationId?: string; characterId?: string | null }[]): void {
-  for (const { type, operationId, characterId } of events) {
+export function learn(story: Story, events: readonly { type: string; operationId?: string; characterId?: string | null; dishId?: string }[]): void {
+  for (const event of events) {
     // A guest who pays by themselves at the deadline of closing teaches nothing.
-    if (type === 'ORDER_PAID' && characterId === null) continue;
-    const lessonId = type !== 'TASK_COMPLETED' ? taughtBy[type] : operationId === 'wash' || operationId === 'clear' ? operationId : undefined;
-    if (lessonId && !story.learned.includes(lessonId)) story.learned.push(lessonId);
+    if (event.type === 'ORDER_PAID' && event.characterId === null) continue;
+    for (const lessonId of lessonsOf(event)) if (!story.learned.includes(lessonId)) story.learned.push(lessonId);
   }
 }
 

@@ -10,13 +10,16 @@ import { explanationOf } from '../../src/core/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs } from './waiting';
 
+/** Every move hint learned, and the card on stacking put away. */
+const taught = () => [...lessons.map(({ id }) => id), 'stacking' as const];
+
 it('explains dwindling patience once, after hints, and remembers it on reload', () => {
   const state = createGameState(1);
   const pause = createPauseController();
   dispatch(state, pause, { type: 'OPEN_BISTRO' });
   while (state.guests[0]?.phase !== 'ordering') step(state, pause);
   const guest = state.guests[0]!;
-  state.story.learned = lessons.map(({ id }) => id);
+  state.story.learned = taught();
   guest.patience = fullPatience(guest.type, state.day) / 2 + 1;
   expect(explanationOf(state)).toBeNull();
   guest.patience -= 1;
@@ -40,7 +43,7 @@ it('explains each purchased machine once, after move hints and with hints enable
   state.phase = 'night';
   state.cashMinor = 1_000_000;
   state.skills = ['F05', 'F14', 'D03', 'D11'];
-  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating', 'works'];
+  state.story.learned = [...taught(), 'prices', 'rating', 'works'];
   for (const [itemId, explanation] of [['second-burner', 'machine-burner'], ['dishwasher', 'machine-dishwasher'], ['e-queue', 'machine-queue']] as const) {
     expect(explanationOf(state)).toBeNull();
     expect(dispatch(state, pause, { type: 'BUY_ITEM', itemId }).accepted).toBe(true);
@@ -56,7 +59,7 @@ it('explains each purchased machine once, after move hints and with hints enable
 it('offers the queued job when Mira is busy, the warning when offered, and the hired helper', () => {
   const state = createGameState(1);
   const pause = createPauseController();
-  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating', 'passive-work'];
+  state.story.learned = [...taught(), 'prices', 'rating', 'passive-work'];
   state.skills = ['D03', 'D11'];
   state.phase = 'service';
   expect(explanationOf(state)).toBeNull();
@@ -91,7 +94,7 @@ it('persists all new dismissed cards and accepts them after reload', () => {
   if (loaded.ok) {
     const restored = loaded.snapshot.state;
     expect(restored.story.learned).toEqual(expect.arrayContaining(ids));
-    restored.story.learned.push(...lessons.map(({ id }) => id));
+    restored.story.learned.push(...taught());
     restored.items.push('second-burner', 'dishwasher', 'e-queue');
     expect(explanationOf(restored)).toBeNull();
   }
@@ -100,7 +103,7 @@ it('persists all new dismissed cards and accepts them after reload', () => {
 it('offers each new explanation at its moment, once, and respects hints off and reload', () => {
   const state = createGameState(3);
   const pause = createPauseController();
-  state.story.learned = lessons.map(({ id }) => id);
+  state.story.learned = taught();
   expect(explanationOf(state)).toBeNull();
   state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
   expect(explanationOf(state)).toBe('passive-work');
@@ -129,7 +132,7 @@ it('offers each new explanation at its moment, once, and respects hints off and 
 
 it('leads from the first write-off through F07 to the containers, one card each', () => {
   const state = createGameState(3);
-  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  state.story.learned = [...taught(), 'prices', 'rating'];
   state.phase = 'night';
   const pause = createPauseController();
   const read = (id: string) => {
@@ -148,7 +151,7 @@ it('leads from the first write-off through F07 to the containers, one card each'
 
 it('explains building once, when the till first reaches its price or the works are on', () => {
   const state = createGameState(3);
-  state.story.learned = [...lessons.map(({ id }) => id), 'prices', 'rating'];
+  state.story.learned = [...taught(), 'prices', 'rating'];
   state.phase = 'night';
   const price = findProject('terrace')!.priceMinor;
   state.cashMinor = price - 1;

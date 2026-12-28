@@ -10,7 +10,7 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, inHomeZone, type GameState, type HeroId } from '../../src/core/state';
-import { adviceOf, hintOf, sceneOf, type Advice, type Hint } from '../../src/core/story';
+import { adviceOf, explanationOf, hintOf, sceneOf, type Advice, type Hint } from '../../src/core/story';
 import { countEvents, emptyTally } from '../../src/core/day';
 import { pan, raw } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -84,10 +84,10 @@ describe('the first order', () => {
   it.each([1, 2, 3, 4, 5])('is walked from the door to the money by the hints alone (seed %i)', (seed) => {
     const state = createGameState(seed);
     expect(followHints(state, () => state.story.learned.includes('pay'))).toEqual([
-      'open', 'order hero-2 table-1', 'load hero-1 tea-corner', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
-      'serve hero-2 pass', 'serve hero-2 table-1', 'wash hero-1 rack', 'pay hero-2 cash-desk',
+      'open', 'order hero-2 table-1', 'tea hero-1 tea-corner', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
+      'serve hero-2 pass', 'serve hero-2 table-1', 'rack hero-1 rack', 'pay hero-2 cash-desk',
     ]);
-    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
+    expect(state.story.learned).toEqual(['open', 'order', 'tea', 'load', 'take', 'plate', 'pass', 'serve', 'rack', 'wash', 'pay']);
     expect(state.cashMinor).toBe(93_000);
     expect(state.tally.lost).toEqual({});
     expect(hintOf(state)).toBeNull();
@@ -115,7 +115,7 @@ describe('the first order', () => {
     walk(state, 'hero-1', 'rack');
     until(state, () => !state.characters[0]!.task);
     walk(state, 'hero-2', 'cash-desk');
-    expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
+    expect(state.story.learned).toEqual(['open', 'order', 'tea', 'load', 'take', 'plate', 'pass', 'serve', 'rack', 'wash', 'pay']);
     expect(state.cashMinor).toBe(93_000);
   });
 
@@ -126,9 +126,9 @@ describe('the first order', () => {
     state.guests = seated().guests;
     state.guests[0]!.phase = 'waiting-food';
     state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'toast', priceMinor: 5500 }];
-    expect(hintOf(state)).toMatchObject({ lessonId: 'load', targetId: 'dry-shelf', operationId: 'take' });
+    expect(hintOf(state)).toMatchObject({ lessonId: 'products', targetId: 'dry-shelf', operationId: 'take' });
     go(state, moveOf(hintOf(state)!));
-    expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
+    expect(hintOf(state)).toEqual({ lessonId: 'assemble', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
     counter(state);
     expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'stove', operationId: null });
     state.story.learned.push('load');
@@ -154,8 +154,8 @@ describe('the first order', () => {
   });
 
   it.each([
-    ['pasta', ['load', 'chop', 'load', 'plate'], ['dry-shelf', 'cutting-board', 'stove', 'counter']],
-    ['hot-sandwich', ['load', 'chop', 'load', 'load'], ['dry-shelf', 'cutting-board', 'counter', 'stove']],
+    ['pasta', ['products', 'chop', 'load', 'plate'], ['dry-shelf', 'cutting-board', 'stove', 'counter']],
+    ['hot-sandwich', ['products', 'chop', 'assemble', 'load'], ['dry-shelf', 'cutting-board', 'counter', 'stove']],
   ])('names the next station of %s at every step', (dishId, lessonIds, targets) => {
     const state = createGameState(1);
     state.story.learned = ['open', 'order', 'take', 'pass', 'serve'];
@@ -178,6 +178,29 @@ describe('the first order', () => {
         until(state, () => !state.characters[0]!.walk);
       }
     });
+  });
+
+  it('says what the washing is while Lev does it, and points at the sink only for a job that was left', () => {
+    const state = createGameState(1);
+    state.story.learned = ['open', 'order', 'tea', 'load', 'take', 'plate', 'pass', 'serve', 'pay'];
+    state.phase = 'service';
+    state.wares.cup.clean -= 1;
+    state.rack.cup = 1;
+    expect(hintOf(state)).toEqual({ lessonId: 'rack', characterId: 'hero-1', targetId: 'rack', operationId: null });
+    send(state, moveOf(hintOf(state)!));
+    until(state, () => state.characters[0]!.task?.operationId === 'wash');
+    expect(state.story.learned).toContain('rack');
+    expect(hintOf(state)).toEqual({ lessonId: 'wash', characterId: null, targetId: null, operationId: null });
+    send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' });
+    expect(hintOf(state)).toEqual({ lessonId: 'wash', characterId: 'hero-1', targetId: 'sink', operationId: 'wash' });
+    // Stacking asks for nothing, so it is told after the first washing, until it is put away.
+    expect(explanationOf(state)).toBeNull();
+    go(state, moveOf(hintOf(state)!));
+    until(state, () => !state.characters[0]!.task);
+    expect([state.story.learned.includes('wash'), state.wares.cup.clean]).toEqual([true, 2]);
+    expect(explanationOf(state)).toBe('stacking');
+    send(state, { type: 'SKIP_HINT', lessonId: 'stacking' });
+    expect(explanationOf(state)).toBeNull();
   });
 
   it('keeps quiet about a station somebody is already seeing to', () => {
@@ -216,7 +239,7 @@ describe('skipping and turning off', () => {
     expect(state.story.learned).toEqual(['open', 'order']);
     send(state, { type: 'SET_HINTS', on: true });
     state = reload(state);
-    expect(hintOf(state)!.lessonId).toBe('load');
+    expect(hintOf(state)!.lessonId).toBe('tea');
   });
 
   it('refuses a lesson that does not exist', () => {
@@ -530,6 +553,9 @@ describe('the first week', () => {
   });
 });
 
+/** A card that asks for no tap: it says what is going on. */
+const isNote = ({ lessonId, targetId }: Hint) => lessonId === 'wash' && !targetId;
+
 /** What has to happen when the move of a hint is made by a hero who is already there. */
 function expected({ lessonId, targetId }: Hint): string[] {
   switch (lessonId) {
@@ -541,7 +567,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
     case 'discard': return ['FOOD_DISCARDED'];
-    case 'plate': case 'chop': case 'clear': case 'wash': return ['TASK_ASSIGNED'];
+    case 'tea': case 'products': case 'assemble': case 'plate': case 'chop': case 'clear': case 'rack': case 'wash': return ['TASK_ASSIGNED'];
     // Night hints are bought, not walked to; they have their own tests above.
     case 'stock': return ['STOCK_BOUGHT'];
     case 'shop': return ['ITEM_BOUGHT'];
@@ -593,7 +619,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
           { type: 'CANCEL_TASK', characterId },
           { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' },
         ];
-        dispatch(state, pause, hint && next(4) ? moveOf(hint) : any[next(next(3) ? 2 : any.length)]!);
+        dispatch(state, pause, hint && !isNote(hint) && next(4) ? moveOf(hint) : any[next(next(3) ? 2 : any.length)]!);
       }
       step(state, pause);
       if (tick % 6) continue;
@@ -602,7 +628,7 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
         const only = lessons.map(lesson => lesson.id).filter((other): other is LessonId => other !== id);
         const view: GameState = { ...state, story: { learned: only, opened: [], hints: true } };
         const hint = hintOf(view);
-        if (!hint) continue;
+        if (!hint || isNote(hint)) continue;
         found.add(`${hint.lessonId} ${hint.targetId}`);
         check(view, hint);
       }
@@ -611,5 +637,5 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
   // A jammed pass hardly comes up by chance; it has a test of its own.
   const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop' && id !== 'skill' && id !== 'discard');
   expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(byDay));
-  expect([...found]).toEqual(expect.arrayContaining(['load dry-shelf', 'load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
+  expect([...found]).toEqual(expect.arrayContaining(['products dry-shelf', 'tea tea-corner', 'assemble counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
 }, 20_000);
