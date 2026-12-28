@@ -25,9 +25,9 @@ function ShiftChoices({ offer: { stopped, leaving, orders }, setSeating, closeEa
   </section>;
 }
 
-export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, notices, shift, story, close }: {
+export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, notices, shift, story, close, places }: {
   day: number; serviceEnd: string | null; served: number; lost: number; pass: number; stopList: readonly string[];
-  notices: readonly Notice[]; shift: ShiftChooser | null; story?: ReactNode; close: () => void;
+  notices: readonly Notice[]; shift: ShiftChooser | null; story?: ReactNode; close: () => void; places: () => void;
 }) {
   const dishOf = useDishOf();
   return <Panel title={`День ${day}`} className="shift-panel" close={close}>
@@ -41,6 +41,7 @@ export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, noti
         {urgency === 'critical' && <strong>Терміново · </strong>}{reason}
       </li>)}</ul>
     </Card>}
+    <Button onClick={places}>Місця й дії</Button>
     {shift && <ShiftChoices {...shift} />}
     {story}
   </Panel>;

@@ -25,7 +25,7 @@ export function Card({ children }: { children: ReactNode }) {
 }
 
 /** Native modal focus and return, with the room still visible around the paper. */
-export function Panel({ title, className, close, children }: { title: string; className: string; close: () => void; children: ReactNode }) {
+export function Panel({ title, className, close, children, trapFocus = false }: { title: string; className: string; close: () => void; children: ReactNode; trapFocus?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -35,6 +35,12 @@ export function Panel({ title, className, close, children }: { title: string; cl
   return <dialog ref={dialog} className={`ui-panel ${className}`} aria-label={title} onCancel={close}
     onKeyDown={event => {
       if (event.key === 'Escape') close();
+      if (trapFocus && event.key === 'Tab') {
+        const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
     }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;

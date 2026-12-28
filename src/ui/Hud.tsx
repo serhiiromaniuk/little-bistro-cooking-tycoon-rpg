@@ -60,7 +60,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
   const clock = gameClock.minute === null ? null : timeText(gameClock.minute);
   const alert = aggregateNotices(notices);
   const compact = useSyncExternalStore(watchSmallScreen, () => matchMedia(SMALL_SCREEN).matches, () => false) || largeText;
-  const [panel, setPanel] = useState<'day' | 'repair' | 'actions' | 'orders' | { orderId: string } | null>(null);
+  const [panel, setPanel] = useState<'day' | 'places' | 'repair' | 'actions' | 'orders' | { orderId: string } | null>(null);
   const close = () => setPanel(null);
   function open(next: NonNullable<typeof panel>, button?: HTMLButtonElement) {
     // Touch in Safari does not focus the trigger by itself.
@@ -160,7 +160,10 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     <div className="panel-spot" />
     {/* The chooser takes the place of the hand work; a pause covers both. */}
     {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
-    {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} story={storyInColumn ? null : story} close={close} />}
+    {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} story={storyInColumn ? null : story} close={close} places={() => setPanel('places')} />}
+    {panel === 'places' && !paused && <Panel trapFocus className="places-panel" title="Місця й дії" close={() => { close(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.hud-info')?.focus()); }}>
+      {(['hero-1', 'hero-2'] as const).map(id => <Button key={id} aria-pressed={activeHero === id} onClick={() => selectHero(id)}>{heroRoles[id].name} · {activeHero === id ? 'Обрано' : 'Обрати'}</Button>)}
+    </Panel>}
     {ticket && !paused && <TicketPanel key={ticket.id} ticket={ticket} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} close={close} />}
     {ordersOpen && <OrdersPanel tickets={kitchen.tickets} open={orderId => open({ orderId })} close={close} />}
     {repairOpen && <RepairPanel {...repair} close={close} />}
