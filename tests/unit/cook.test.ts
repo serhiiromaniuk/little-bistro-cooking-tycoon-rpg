@@ -9,7 +9,6 @@ import { eveningReport } from '../../src/core/day';
 import { fullPatience } from '../../src/core/guests';
 import { closeBooks, daySums } from '../../src/core/ledger';
 import { createPauseController } from '../../src/core/pause';
-import { heldDishes } from '../../src/core/recipes';
 import { serviceTicks, shiftAllowed } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
@@ -139,19 +138,21 @@ describe('the cook', () => {
     expect(cook(state)).toMatchObject({ task: null, carrying: null });
 
     const both = awaiting(hired(), 'toast');
+    send(both, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+    until(both, () => !both.characters[0]!.task);
     send(both, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
     until(both, () => both.characters[0]!.task?.stage === 'working');
     const before = units(both, 'bread');
     for (let i = 0; i < 300; i += 1) step(both, pause);
     expect(cook(both)).toMatchObject({ task: null, carrying: null });
-    expect(units(both, 'bread')).toBe(before - 1);
+    expect(units(both, 'bread')).toBe(before);
     expect(both.characters[0]!.carrying).toMatchObject({ dishId: 'toast' });
   });
 
   it('drops the job he is walking to when Lev gets there first', () => {
     const state = awaiting(hired(), 'tea');
     state.items = ['second-burner'];
-    send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove2' });
+    send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'tea-corner' });
     const water = units(state, 'water');
     for (let i = 0; i < 300; i += 1) step(state, pause);
     expect(units(state, 'water')).toBe(water - 1);
@@ -171,10 +172,10 @@ describe('the cook', () => {
     const second = hired();
     second.day = 2;
     const state = awaiting(second, 'tea');
-    const tea = { dishId: 'toast', stepsDone: 3, boosted: 0, worked: 420, doneness: 100, platedTick: 0, costMinor: costOf('toast') };
+    const tea = { dishId: 'toast', stepsDone: 4, boosted: 0, worked: 420, doneness: 100, platedTick: 0, costMinor: costOf('toast') };
     state.pass = [1, 2, 3].map(() => ({ ...tea }));
     takeWares(state);
-    until(state, () => cook(state).carrying?.stepsDone === 2);
+    until(state, () => cook(state).carrying?.stepsDone === 3);
     for (let i = 0; i < 100; i += 1) step(state, pause);
     expect(cook(state).task).toBeNull();
     reload(state);
@@ -346,7 +347,7 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
         return pan && heatOf(pan, state.tick, state.skills, burnerOf(state, slot)).stage !== 'burnt' ? pan.food : undefined;
       });
       const existing = count([...[...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying), ...pans]
-        .flatMap(food => food ? [food.dishId] : []), ...heldDishes(state).map(({ id }) => id)]);
+        .flatMap(food => food ? [food.dishId] : [])]);
       for (const [dishId, amount] of Object.entries(existing)) expect(amount, `${dishId} at tick ${state.tick}`).toBeLessThanOrEqual(waiting[dishId] ?? 0);
       state = reload(state);
     }
@@ -385,18 +386,17 @@ describe('who takes a new order', () => {
     expect(state.pass[0]).toMatchObject({ dishId: 'tea', byStaff: true });
   });
 
-  it('leaves Lev the order he is walking to the stove for, and takes the next', () => {
+  it('leaves Lev the order he is walking to collect, and takes the next', () => {
     const state = awaiting(hired(), 'fried-eggs', 2);
     state.tick = COOK_WAIT_TICKS;
-    state.characters[0]!.walk = { targetId: 'stove', path: [{ ...state.characters[0]!.cell }], stepTicks: 0 };
-    // The only burner is held by his walk, so the next one begins at the counter.
+    send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     state.orders[1]!.dishId = 'toast';
     state.menu.push('toast');
     expect(begun(state)).toBe(true);
     expect(cook(state).task!.dishId).toBe('toast');
     const alone = awaiting(hired(), 'fried-eggs');
     alone.tick = COOK_WAIT_TICKS;
-    alone.characters[0]!.walk = { targetId: 'stove', path: [{ ...alone.characters[0]!.cell }], stepTicks: 0 };
+    send(alone, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     expect(begun(alone)).toBe(false);
   });
 
@@ -431,6 +431,8 @@ describe('Lev’s second job (F09)', () => {
     expect(queue(state, 'wash', 'sink')).toMatchObject({ accepted: false, reason: 'skill-locked' });
     state.skills.push('F09');
     expect(queue(state, 'wash', 'sink')).toMatchObject({ accepted: false, reason: 'no-task' });
+    send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+    until(state, () => !lev(state).task);
     send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
     expect(queue(state, 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(queue(state, 'mix', 'counter')).toMatchObject({ accepted: false, reason: 'not-kitchen-work' });

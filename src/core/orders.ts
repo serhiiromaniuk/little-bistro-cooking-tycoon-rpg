@@ -19,11 +19,11 @@ import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, holdFor, isPlated, nextStep, pickupStops, prepRejection, qualityOf, takePortion, wareSpare, workInProgress, type PrepRejection } from './recipes.ts';
+import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, holdFor, isPlated, nextStep, pickupStops, qualityOf, takePortion, takePrep, wareSpare, type StartRejection, type PrepRejection } from './recipes.ts';
 import { handsHoldWare, putOnRack, takesFromRack, wareOf, type WareEvent } from './wares.ts';
 import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
-import type { Units } from './substitutes.ts';
+import { unitsOf, type Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
 import { heroRoles, PASS_ENTRY_ID, RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isInstalled, PASS_PLACES, worksAt, type CharacterState, type Food, type GameState, type HeroId, type WorkerState } from './state.ts';
@@ -37,9 +37,9 @@ export const ASIDE_ID = 'shelf';
 
 export interface Order { id: string; guestId: string; dishId: string; priceMinor: number; tipMinor?: number }
 
-export type AsideRejection = 'nothing-to-set-aside' | 'aside-taken' | 'hands-full';
+export type AsideRejection = 'nothing-to-set-aside' | 'aside-taken' | 'hands-full' | 'no-ware';
 
-export type UseRejection = HeatRejection | AsideRejection | 'other-hero' | 'broken' | 'pass-full' | 'not-plated' | 'target-reserved';
+export type UseRejection = StartRejection | HeatRejection | AsideRejection | 'other-hero' | 'broken' | 'pass-full' | 'not-plated' | 'target-reserved';
 
 export type OrderEvent =
   | { type: 'DISH_UNAVAILABLE'; guestId: string; dishId: string }
@@ -67,16 +67,13 @@ const waitsForFood = (state: GameState, order: Order) => state.guests.some(g => 
 /** Where the food that will serve an order is now. */
 type Cover = 'prepared' | 'cooking' | 'ready' | 'pass';
 type Covered = { at: Cover; next: string; swapped?: IngredientId[];
-  /** The food itself, or the holder who is making it. */
-  of?: Food | string;
+  /** The food itself, when it has left the containers. */
+  of?: Food;
   /** Where it is: on the pass, in a pan, with a hero or a worker, or in the containers. */
   by?: string };
 
 /** Where an order goes next, by that step of its recipe. */
-const startAt: Record<Step, string> = { chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
-
-/** Where a portion from the containers goes: what it says is ready to cook. */
-const portionAt: Record<Step, string> = { chop: '', mix: 'Є порція: на стільницю', assemble: 'Є порція: на стільницю', heat: 'Є порція: на плиту', plate: 'Є порція: на стільницю' };
+const startAt: Record<Step, string> = { take: 'Взяти продукти', chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
 
 /** What a ticket says of food that is in a cook's charge. */
 const cooks = (state: GameState) => `Готує ${findWorker(state.staff.find(({ id }) => findWorker(id)!.jobs.includes('cook'))!.id)!.name}`;
@@ -84,8 +81,7 @@ const cooks = (state: GameState) => `Готує ${findWorker(state.staff.find(({
 /**
  * The orders still waited for, in priority order, each with the food that stands for it, if any,
  * and the dishes of the food left over. Food is matched greedily, the furthest along first. Burnt
- * food is none. A portion in the containers counts as food, and so does a new dish being worked on,
- * the least advanced.
+ * food is none. A portion in the containers counts as food until taken from the shelf.
  */
 function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare: string[] } {
   const pans = STOVE_SLOTS.flatMap(slot => {
@@ -95,7 +91,6 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     return stage === 'burnt' ? [] : [{ of: pan.food, by: 'pan', dishId: pan.food.dishId, swapped: pan.food.swapped, at: stage === 'heating' ? 'cooking' as const : 'ready' as const, next: pan.food.byStaff ? cooks(state) : stage === 'heating' ? 'Зачекати біля плити' : 'Зняти з плити' }];
   });
   const holders = [...state.characters, ...state.staff].flatMap(({ id, carrying }) => carrying ? [{ by: id as string, food: carrying }] : []);
-  const isHero = (holderId: string) => state.characters.some(({ id }) => id === holderId);
   // On the shelf, its order still counts as being made. Off the stove already, it is further along.
   const offStove = state.aside !== null && state.aside.doneness !== null;
   const shelved = state.aside ? [{ of: state.aside, by: 'aside', dishId: state.aside.dishId, swapped: state.aside.swapped, at: offStove ? 'ready' as const : 'cooking' as const, next: 'Забрати з полиці' }] : [];
@@ -108,11 +103,15 @@ function coverage(state: GameState): { covers: Map<Order, Covered | null>; spare
     ...pans,
     // Begun and still to be heated or finished cold, or being begun now.
     ...holders.flatMap(({ by, food }) => isPlated(food) || food.doneness !== null ? []
-      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : food.picked ? startAt[nextStep(food)!] : nextStep(food) === 'heat' ? 'Поставити на плиту' : 'Зібрати на стільниці' }]),
+      : [{ of: food, by, dishId: food.dishId, swapped: food.swapped, at: 'cooking' as const, next: food.byStaff ? cooks(state) : startAt[nextStep(food)!] }]),
     ...(offStove ? [] : shelved),
-    ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: portionAt[findDish(dishId)!.steps[1]!] }))),
-    ...workInProgress(state).held.map(({ holderId, dish, swapped }) => ({ of: holderId, by: holderId, dishId: dish.id, swapped, at: 'cooking' as const, next: isHero(holderId) ? startAt[dish.steps[0]!] : cooks(state) })),
+    ...state.preps.flatMap(({ dishId, costsMinor, swapped }) => costsMinor.map((_, i) => ({ by: 'prep', dishId, swapped: swapped?.[i], at: 'prepared' as const, next: 'Забрати порцію з полиці' }))),
   ];
+  // A prep tray stands for all its portions, in hands or on the shelf.
+  const trays = [...holders.map(holder => ({ ...holder, next: startAt.chop })), ...(state.aside ? [{ by: 'aside', food: state.aside, next: 'Забрати з полиці' }] : [])];
+  for (const { by, food: tray, next } of trays) {
+    for (const swapped of tray.prep?.swapped.slice(1) ?? []) food.push({ of: tray, by, dishId: tray.dishId, swapped, at: 'cooking', next });
+  }
   const covers = new Map(state.orders.filter(order => waitsForFood(state, order)).map(order => {
     const found = food.findIndex(({ dishId }) => dishId === order.dishId);
     return [order, found < 0 ? null : food.splice(found, 1)[0]!];
@@ -135,7 +134,7 @@ export function pickupFor(state: GameState, hero: CharacterState, targetId: stri
   if (order.dishId === 'tea' && !kettleAvailable(state)) return 'kettle-busy' as const;
   if (isSpent(state)) return 'spent' as const;
   if (!wareSpare(state, order.dishId)) return 'no-ware' as const;
-  const recipe = takePortion(state, workInProgress(state).free, order.dishId);
+  const recipe = takePortion(state, unitsOf(state.batches), order.dishId);
   if (!recipe) return 'no-stock' as const;
   return { order, recipe, stops: pickupStops(order.dishId, recipe.ingredients) };
 }
@@ -153,7 +152,7 @@ function numberOf(state: GameState, orderId: string | undefined): number | null 
 }
 
 /** The ticket that this food, or what this holder is making, stands for. */
-export const ticketFor = (state: GameState, of: Food | string): number | null =>
+export const ticketFor = (state: GameState, of: Food): number | null =>
   numberOf(state, [...coverage(state).covers].find(([, cover]) => cover?.of === of)?.[0].id);
 
 /** What Lev would do at a kitchen station. */
@@ -179,12 +178,11 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
     return { kind: 'work', dishId: hero.carrying.dishId, number: ticketFor(state, hero.carrying) };
   }
   const atTask = task?.targetId === stationId;
+  if (atTask && task.portions && !hero.carrying) return { kind: 'start', dishId: task.dishId!, number: null };
   // A tap on the station he works at changes nothing.
   if (atTask && task.stage === 'working') {
     if (!task.dishId) return null;
-    // A prepared portion on the counter is nobody's work, so it is found by its dish.
-    return { kind: 'work', dishId: task.dishId, number: ticketFor(state, hero.carrying ?? hero.id)
-      ?? numberOf(state, openOrders(state).find(({ dishId }) => dishId === task.dishId)?.orderId) };
+    return { kind: 'work', dishId: task.dishId, number: ticketFor(state, hero.carrying!) };
   }
   // As on arrival, with the task he has now gone.
   const free: CharacterState = { ...hero, task: null };
@@ -196,13 +194,15 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   if (source) {
     const pickup = pickupFor(judged, free, stationId);
     if (typeof pickup === 'string') return null;
+    const owner = ownerOf(judged, pickup.stops[0]!);
+    if (owner && owner.id !== hero.id) return null;
     return start({ dishId: pickup.order.dishId, orderId: pickup.order.id });
   }
   if (isStove(stationId)) {
     // The tap itself is judged with his task still there.
     if (useRejection(state, hero, stationId) || useRejection(judged, free, stationId)) return null;
     const pan = judged.stations[stationId];
-    if (!pan) return carrying && nextStep(carrying) === 'heat' ? put() : start(firstWantedOrder(judged, 'heat'));
+    if (!pan) return put();
     if (heatOf(pan, state.tick, state.skills, burnerOf(state, stationId)).stage === 'burnt') return null;
     // Raw food in his hands changes places with the dish that comes off.
     return carrying ? put() : { kind: 'take', dishId: pan.food.dishId, number: ticketFor(judged, pan.food) };
@@ -212,18 +212,16 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
   if (stationId === ASIDE_ID) {
     if (shelfRejection(judged, free)) return null;
     if (carrying) return put();
-    return judged.aside ? { kind: 'take', dishId: judged.aside.dishId, number: ticketFor(judged, judged.aside) } : null;
+    return judged.aside ? { kind: 'take', dishId: judged.aside.dishId, number: ticketFor(judged, judged.aside) }
+      : start(openOrders(judged).find(o => o.prepared));
   }
   if (findOperation(CHOP_ID)!.stationIds.includes(stationId)) {
     if (carrying && nextStep(carrying) === CHOP_ID) return put();
-    // On the way to cut portions ahead, he keeps the dish he was asked for.
-    if (atTask && task.portions) return prepRejection(judged, free, task.dishId!, task.portions) ? null
-      : start(openOrders(judged).find(({ dishId }) => dishId === task.dishId)) ?? { kind: 'start', dishId: task.dishId!, number: null };
-    return chopRejection(judged, free) ? null : start(firstWantedOrder(judged, 'chop'));
+    return null;
   }
   if (findOperation(ASSEMBLE_ID)!.stationIds.includes(stationId)) {
     if (assembleRejection(judged, free)) return null;
-    return carrying ? put() : start(counterOrder(judged));
+    return put();
   }
   return null;
 }
@@ -234,9 +232,7 @@ export function cookVerb(state: GameState): string {
   if (task?.operationId === TAKE_ID) return 'бере';
   if (task?.operationId === CHOP_ID) return 'нарізає';
   if (task?.operationId === 'mix') return 'перемішує';
-  // Without food in hands, a dish that starts at the board comes cut from the containers.
-  const dish = task?.dishId ? findDish(task.dishId)! : null;
-  const step = carrying ? nextStep(carrying) : dish?.steps[0] === 'chop' ? dish.steps[1] : dish?.steps[0];
+  const step = carrying && nextStep(carrying);
   return step === 'plate' ? 'викладає' : 'збирає';
 }
 
@@ -277,13 +273,13 @@ export function passPreview(state: GameState): { place: number; dishId: string; 
 }
 
 /**
- * The stock that is spoken for, by the work begun and by the orders with no food yet, as the units
+ * The stock spoken for by orders with no food yet, as the units
  * each would take, and what that leaves (TR §3.3 «T14 stock», «Shared ingredients», «T29
  * substitutes»). Never stored.
  */
 function reserve(state: GameState): { reserved: IngredientId[]; free: Units } {
-  const { held, free } = workInProgress(state);
-  const reserved = [...held.flatMap(({ units }) => units), ...uncovered(coverage(state).covers).flatMap(({ dishId }) => holdFor(state, free, dishId))];
+  const free = unitsOf(state.batches);
+  const reserved = uncovered(coverage(state).covers).flatMap(({ dishId }) => holdFor(state, free, dishId));
   return { reserved, free };
 }
 
@@ -317,8 +313,8 @@ function warningOf(state: GameState, guest: Guest): Warning | undefined {
 /** One ticket per order, in priority order. Its state is derived and never stored. */
 export function orderTickets(state: GameState): Ticket[] {
   const { covers } = coverage(state);
-  // What is left so far: the work begun has its units, then the waiting tickets in priority order.
-  const { free } = workInProgress(state);
+  // Paid trays have already left stock. Quote the remaining orders in priority order.
+  const free = unitsOf(state.batches);
   let number = 0;
   const lev = state.characters.find(({ id }) => id === 'hero-1')!;
   const at = lev.walk?.targetId ?? (lev.task?.stage === 'working' ? lev.task.targetId : null);
@@ -334,11 +330,12 @@ export function orderTickets(state: GameState): Ticket[] {
     if (ticketState === 'waiting') {
       const recipe = takePortion(state, free, order.dishId);
       if (!recipe) next = 'Немає продуктів';
+      else if (order.dishId === 'tea' && !kettleAvailable(state)) next = 'Чайник зайнятий';
       else if (!wareSpare(state, order.dishId)) next = 'Немає чистого посуду';
       else {
         swapped = recipe.swaps.map(swap => swap.ingredient);
         const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
-        next = !isSpent(state) ? startAt[findDish(order.dishId)!.steps[0]!]
+        next = !isSpent(state) ? order.dishId === 'tea' ? 'Взяти чайник' : startAt.take
           : cook && cookDishes(state, cook.id).includes(order.dishId) ? `Візьме ${findWorker(cook.id)!.name}` : 'Лев відпрацював своє';
       }
     } else if (ticketState === 'eating') next = 'Гість їсть';
@@ -360,6 +357,7 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   if (isStove(targetId) && isOut(state, targetId) && !state.stations[targetId]) return 'broken';
   if (isStove(targetId)) return state.staff.some(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId) ? 'target-reserved' : stoveRejection(state, hero, targetId);
   if (targetId === ASIDE_ID) return shelfRejection(state, hero);
+  if ((targetId === 'cutting-board' || targetId === 'counter') && !hero.carrying && !hero.load) return ownerOf(state, targetId) ? 'target-reserved' : 'take-first';
   if (targetId === RACK_ID && takesFromRack(state, hero)) return hero.carrying ? 'hands-full' : isSpent(state) ? 'spent' : null;
   if (targetId === PASS_ID && hero.load) return 'hands-full';
   // Mira's jobs wait until the ware is on the rack. Arriving at a table of her round is not a job.
@@ -557,11 +555,21 @@ export function discardFood(state: GameState, hero: CharacterState): OrderEvent[
 export function shelfRejection(state: GameState, hero: CharacterState): AsideRejection | null {
   if (hero.carrying) return isPlated(hero.carrying) ? 'nothing-to-set-aside' : state.aside ? 'aside-taken' : null;
   if (hero.load) return state.aside ? 'hands-full' : 'nothing-to-set-aside';
+  if (!state.aside) {
+    const order = openOrders(state).find(o => o.prepared);
+    if (order && !wareSpare(state, order.dishId)) return 'no-ware';
+  }
   return null;
 }
 
 /** What Lev does at the shelf: leaves his load there, or takes what waits there. Call only when `shelfRejection` is null. */
 function useShelf(state: GameState, hero: CharacterState): OrderEvent[] {
+  if (!hero.carrying && !state.aside) {
+    const order = openOrders(state).find(o => o.prepared);
+    if (!order) return [];
+    hero.carrying = takePrep(state, order.dishId);
+    return [{ type: 'FOOD_TAKEN_BACK', characterId: hero.id, dishId: order.dishId }];
+  }
   const food = hero.carrying ?? state.aside;
   if (!food) return [];
   const put = food === hero.carrying;

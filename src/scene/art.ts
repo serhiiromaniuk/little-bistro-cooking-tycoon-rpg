@@ -144,7 +144,7 @@ export class PeopleArt {
 /** The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). */
 export function foodFrame(dishId: string, stepsDone?: number) {
   const steps = findDish(dishId)!.steps.length;
-  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(1, stepsDone)}`;
+  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(1, stepsDone - 1)}`;
 }
 
 /** A food picture, centred on this point of the world, this large beside its 36×27 frame. */

@@ -1,7 +1,7 @@
 // Recipes of several stations (T22): a night's shopping and a new recipe on the menu, then a salad and
 // a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { paintedIcons } from './icons';
 import { ingredients } from '../../src/content/ingredients';
 import { heroRoles } from '../../src/content/heroes';
@@ -122,7 +122,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await button(page, 'Додати: Овочевий салат').tap();
   await button(page, 'Додати: Паста з томатами').tap();
   await expect(button(page, 'Прибрати: Паста з томатами')).toBeVisible();
-  await expect(page.getByText('Шлях: дошка → плита → стільниця')).toBeVisible();
+  await expect(page.getByText('Шлях: продукти → дошка → плита → стільниця')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('menu.png') });
   await button(page, 'Перейти до ранку').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('morning');
@@ -141,13 +141,15 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await page.reload();
   await resume(page);
 
+  await collect(page);
   await expect(next(page, 'Овочевий салат')).toHaveText('Нарізати на дошці');
-  await work(page, 'cutting-board', 1);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Зібрати на стільниці');
-  await work(page, 'counter', 2);
+  await work(page, 'cutting-board', 2);
+  await expect(next(page, 'Овочевий салат')).toHaveText('Викласти на стільниці');
+  await work(page, 'counter', 3);
   await pass(page);
 
   // Pause to commit the work in progress before reloading between autosaves.
+  await collect(page);
   await tap(page, 'cutting-board');
   await advanceUntil(page, async () => (await heroes(page))[0]!.task?.progress ?? 0).toBeGreaterThan(30);
   await expect.poll(async () => (await heroes(page))[0]!.task?.progress ?? 0, { timeout: 15_000 }).toBeGreaterThan(30);
@@ -157,8 +159,8 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await resume(page);
   expect((await heroes(page))[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'pasta', stage: 'working' });
   expect((await heroes(page))[0]!.task!.progress).toBeGreaterThan(30);
-  await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(1);
-  await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(1);
+  await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(2);
+  await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(2);
   await expect(next(page, 'Паста з томатами')).toHaveText('Поставити на плиту');
   await tap(page, 'stove');
   await advanceUntil(page, () => next(page, 'Паста з томатами').textContent()).toBe('Зачекати біля плити');
@@ -169,9 +171,9 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await advance(page, findDish('pasta')!.heatingTicks);
   await hero(page, 1);
   await expect(next(page, 'Паста з томатами')).toHaveText('Зняти з плити');
-  await work(page, 'stove', 2);
+  await work(page, 'stove', 3);
   await expect(next(page, 'Паста з томатами')).toHaveText('Викласти на стільниці');
-  await work(page, 'counter', 3);
+  await work(page, 'counter', 4);
   await page.screenshot({ path: test.info().outputPath('pasta.png') });
   await pass(page);
   await serve(page, 'pasta', 'table-2');
@@ -221,14 +223,15 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await seedSave(page, service);
   await page.reload();
   await resume(page);
+  await collect(page);
   await expect(next(page, 'Млинці')).toHaveText('Перемішати на стільниці');
-  await work(page, 'counter', 1);
+  await work(page, 'counter', 2);
   await tap(page, 'stove');
   await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекати біля плити');
   await expect(next(page, 'Млинці')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
   await advance(page, 140);
-  await work(page, 'stove', 2);
-  await work(page, 'counter', 3);
+  await work(page, 'stove', 3);
+  await work(page, 'counter', 4);
   await pass(page);
   await serve(page, 'pancakes', 'table-1');
   const cash = (await saved(page)).cashMinor;
@@ -276,9 +279,10 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await seedSave(page, service);
   await page.reload();
   await resume(page);
+  await collect(page);
   await expect(next(page, 'Салат капрезе')).toHaveText('Нарізати на дошці');
-  await work(page, 'cutting-board', 1);
-  await work(page, 'counter', 2);
+  await work(page, 'cutting-board', 2);
+  await work(page, 'counter', 3);
   await pass(page);
   await page.screenshot({ path: test.info().outputPath('italian-kitchen.png') });
   await serve(page, 'caprese', 'table-1');

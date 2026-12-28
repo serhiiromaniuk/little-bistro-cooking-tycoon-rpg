@@ -131,6 +131,7 @@ describe('Lev at a broken stove', () => {
 
   it('keeps the work already done on a board that is repaired under his hands', () => {
     const game = broken('cutting-board', 'slow');
+    lev(game.state).carrying = newFood('salad', 0);
     send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     until(game, () => lev(game.state).task?.stage === 'working');
     send(game, { type: 'SET_PASSIVE', characterId: 'hero-1' });

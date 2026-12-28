@@ -7,7 +7,7 @@ import { findOperation } from '../content/operations.ts';
 import { cancelWalk, orderWalk, ownerOf, setOut, type WalkRejection } from './movement.ts';
 import { pickupFor, type OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
-import { prepDishes, ASSEMBLE_ID, MIX_ID, TAKE_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, nextStep, paidStops, prepRejection, takeFood, type AssembleRejection, type PrepRejection, type RecipeEvent, type StartRejection } from './recipes.ts';
+import { prepDishes, ASSEMBLE_ID, MIX_ID, TAKE_ID, counterOperation, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, paidStops, prepQuote, prepStops, takeForPrep, takeFood, type AssembleRejection, type PrepRejection, type RecipeEvent, type StartRejection } from './recipes.ts';
 import { handsHoldWare, pickUpFromTable, roundSize, sinkJob, stackWare, takesFromRack, unloadAtSink, unloadDishwasher, useRack, washAtSink, type WareEvent } from './wares.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isSpent } from './shift.ts';
@@ -15,6 +15,7 @@ import { CONTAINERS_ID } from './stock.ts';
 import { HANDS_LOAD, worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode, type TaskState } from './state.ts';
 
 export type TaskEvent =
+  | { type: 'INGREDIENTS_TAKEN'; characterId: HeroId; dishId: string; portions: number }
   | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_CANCELLED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_MODE_CHANGED'; characterId: HeroId; mode: TaskMode }
@@ -26,7 +27,7 @@ export type TaskEvent =
 
 export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent' | 'hands-full';
 
-export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn' | 'hands-full';
+export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | StartRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn' | 'hands-full';
 
 export const WARN_ID = 'warn';
 const WASH_ID = 'wash';
@@ -114,8 +115,6 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     guestId = guest.id;
   }
   let dishId: string | null = null;
-  // Judged as on arrival: what his present task holds is free for the one that replaces it.
-  character.task = null;
   const refused = ((): TaskRejection | null => {
     if (operationId === ASSEMBLE_ID || operationId === MIX_ID) {
       // A busy counter is the better reason than the dish its owner is already making.
@@ -123,22 +122,16 @@ export function assignTask(state: GameState, character: CharacterState, operatio
       if (owner && owner !== character) return 'target-reserved';
       const reason = assembleRejection(state, character);
       if (reason) return reason;
-      dishId = assembleDish(state, character);
-      operationId = counterOperation(state, character);
+      dishId = character.carrying!.dishId;
+      operationId = counterOperation(character.carrying!);
     }
-    // With nothing on order to cut, the board still takes the practice chop, which makes no food.
-    if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
-      if (character.carrying && nextStep(character.carrying) === CHOP_ID) {
-        dishId = character.carrying.dishId;
-        return null;
-      }
-      const reason = chopRejection(state, character);
-      if (!reason) dishId = firstWanted(state, 'chop')!;
-      else if (firstWanted(state, 'chop') || reason === 'no-ware' || reason === 'no-stock' || reason === 'spent') return reason;
+    if (operationId === CHOP_ID) {
+      const reason = chopRejection(character);
+      if (reason) return reason;
+      dishId = character.carrying!.dishId;
     }
     return null;
   })();
-  character.task = task;
   if (refused) return refused;
   // A hero already walking to the station keeps that walk.
   if (character.walk?.targetId !== stationId) {
@@ -151,7 +144,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   const working = !character.walk;
   if (working && operationId === WASH_ID) unloadAtSink(state, character);
   const mode = working && !HANDLESS_WORK.includes(operationId) && handsOn(state, character) ? 'manual' : 'passive';
-  character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
+  const portions = operationId === CHOP_ID ? character.carrying?.prep?.costsMinor.length : undefined;
+  character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }), ...(portions && { portions }) };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
 }
 
@@ -159,10 +153,7 @@ type Pickup = Exclude<ReturnType<typeof pickupFor>, string>;
 
 /** A walk names the guest but holds no stock or ware. A tap from the first stop touches it at once. */
 function assignPickup(state: GameState, hero: CharacterState, source: string): TaskEvent[] | WalkRejection | StartRejection | 'hands-full' {
-  const previous = hero.task;
-  hero.task = null;
   const pickup = pickupFor(state, hero, source);
-  hero.task = previous;
   if (typeof pickup === 'string') return pickup;
   const targetId = pickup.stops[0]!;
   if (hero.walk?.targetId !== targetId) {
@@ -172,14 +163,16 @@ function assignPickup(state: GameState, hero: CharacterState, source: string): T
   delete hero.queued;
   hero.task = { operationId: TAKE_ID, targetId, stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0,
     dishId: pickup.order.dishId, guestId: pickup.order.guestId };
-  if (!hero.walk) beginPickup(state, hero, pickup);
-  return [{ type: 'TASK_ASSIGNED', characterId: hero.id, operationId: TAKE_ID }];
+  const events: TaskEvent[] = [{ type: 'TASK_ASSIGNED', characterId: hero.id, operationId: TAKE_ID }];
+  if (!hero.walk) events.push(beginPickup(state, hero, pickup));
+  return events;
 }
 
 function beginPickup(state: GameState, hero: CharacterState, pickup: Pickup) {
-  hero.carrying = { ...takeFood(state, pickup.order.dishId, pickup.recipe), picked: true };
+  hero.carrying = takeFood(state, pickup.order.dishId, pickup.recipe);
   delete hero.task!.guestId;
   hero.task!.stage = 'working';
+  return { type: 'INGREDIENTS_TAKEN' as const, characterId: hero.id, dishId: hero.carrying.dishId, portions: 1 };
 }
 
 /** A priority change can send him to the other end of the products before he touches either. */
@@ -195,8 +188,24 @@ export function redirectPickup(state: GameState): (TaskEvent | OrderEvent | Ware
 }
 
 /** Check again at first touch. If someone else started this order, never take the next one instead. */
-function touchPickup(state: GameState, hero: CharacterState): OrderEvent | null {
+function touchPickup(state: GameState, hero: CharacterState): OrderEvent | TaskEvent | null {
   const task = hero.task!;
+  if (task.portions && !hero.carrying) {
+    const quote = prepQuote(state, hero, task.dishId!, task.portions);
+    if (quote.rejection) {
+      hero.task = null;
+      return { type: 'ACTION_SKIPPED', characterId: hero.id, targetId: task.targetId, reason: quote.rejection };
+    }
+    const first = prepStops(task.dishId!, quote.swapped)[0]!;
+    if (first !== task.targetId) {
+      task.targetId = first;
+      setOut(state, hero, first);
+      return null;
+    }
+    hero.carrying = takeForPrep(state, task.dishId!, task.portions);
+    task.stage = 'working';
+    return { type: 'INGREDIENTS_TAKEN', characterId: hero.id, dishId: task.dishId!, portions: task.portions };
+  }
   if (!task.guestId) {
     task.stage = 'working';
     return null;
@@ -212,33 +221,27 @@ function touchPickup(state: GameState, hero: CharacterState): OrderEvent | null 
     setOut(state, hero, task.targetId);
     return null;
   }
-  beginPickup(state, hero, pickup);
-  return null;
+  return beginPickup(state, hero, pickup);
 }
 
-/**
- * Sends Lev to the board to cut this many portions ahead, replacing any other walk or task. Asking
- * again for the prep he is on takes it back into his hands.
- */
+/** Collect the requested portions before heading to the board. */
 export function assignPrep(state: GameState, character: CharacterState, dishId: string, portions: number): TaskEvent[] | TaskRejection {
-  const stationId = findOperation(CHOP_ID)!.stationIds[0]!;
-  if (!worksAt(character.id, stationId)) return 'other-hero';
+  if (!worksAt(character.id, 'cutting-board')) return 'other-hero';
   const { task } = character;
   if (task?.portions === portions && task.dishId === dishId) return handsOn(state, character) ? setMode(character, 'manual') : [];
-  // What his own task holds is free for the one that replaces it.
-  character.task = null;
-  const reason = prepRejection(state, character, dishId, portions);
-  character.task = task;
-  if (reason) return reason;
-  if (character.walk?.targetId !== stationId) {
-    const ordered = orderWalk(state, character, stationId);
+  const quote = prepQuote(state, character, dishId, portions);
+  if (quote.rejection) return quote.rejection;
+  const targetId = prepStops(dishId, quote.swapped)[0]!;
+  if (character.walk?.targetId !== targetId) {
+    const ordered = orderWalk(state, character, targetId);
     if (typeof ordered === 'string') return ordered;
   }
   delete character.queued;
-  const working = !character.walk;
-  const mode = working && handsOn(state, character) ? 'manual' : 'passive';
-  character.task = { operationId: CHOP_ID, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, portions };
-  return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId: CHOP_ID }];
+  character.task = { operationId: TAKE_ID, targetId, stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId, portions };
+  const events: TaskEvent[] = [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId: TAKE_ID }];
+  const touched = !character.walk && touchPickup(state, character);
+  if (touched && touched.type === 'INGREDIENTS_TAKEN') events.push(touched);
+  return events;
 }
 
 /** Drops the task and its progress, which releases the station. A begun step is still finished. */
@@ -321,7 +324,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (operationId === WASH_ID) {
     if (task.operationId === STACK_ID) return 'duplicate-task';
     // With nothing at the sink it would begin at the rack, so only behind work that leaves his hands free.
-    const fillsHands = !!character.carrying || (!!task.dishId && !(task.portions && state.items.includes(CONTAINERS_ID)));
+    const fillsHands = (!!character.carrying || !!task.dishId) && !(task.portions && state.items.includes(CONTAINERS_ID));
     if (!sinkJob(state, character) && (fillsHands || !(state.rack.plate + state.rack.cup))) return 'nothing-to-wash';
     if (isSpent(state)) return 'spent';
   }
@@ -361,8 +364,7 @@ export function startQueued(state: GameState): (TaskEvent | WareEvent)[] {
     // A lined up job waits until the ware is down.
     if (task || !queued || handsHoldWare(character)) return [];
     delete character.queued;
-    // The board would take a practice chop with nothing to cut, which is no job to line up.
-    if (queued.operationId === CHOP_ID && chopRejection(state, character)) return [];
+    if (queued.operationId === CHOP_ID && chopRejection(character)) return [];
     // With nothing waiting at the sink, the washing begins at the rack, which takes free hands.
     if (queued.operationId === WASH_ID && !sinkJob(state, character)) {
       return character.carrying || isSpent(state) || !takesFromRack(state, character) ? [] : takeToRack(state, character);
@@ -392,11 +394,8 @@ export function followFocus(state: GameState): TaskEvent[] {
   return state.characters.flatMap((character) => setMode(character, handsOn(state, character) ? 'manual' : 'passive'));
 }
 
-/**
- * Judged on arrival, like the stove: the order to start a dish for may have gone, or moved down the
- * list. Returns the event of a task dropped for that, or null.
- */
-function arrive(state: GameState, character: CharacterState): OrderEvent | null {
+/** Begin work at the destination, checking stock on first touch. */
+function arrive(state: GameState, character: CharacterState): OrderEvent | TaskEvent | null {
   const task = character.task!;
   if (task.operationId === TAKE_ID) return touchPickup(state, character);
   task.stage = 'working';
@@ -405,18 +404,6 @@ function arrive(state: GameState, character: CharacterState): OrderEvent | null 
     return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason: 'spent' };
   }
   if (task.operationId === WASH_ID) unloadAtSink(state, character);
-  if (task.dishId === null) return null;
-  const chops = task.operationId === CHOP_ID;
-  if (chops && character.carrying && nextStep(character.carrying) === CHOP_ID) return null;
-  // Its own dish would otherwise count as already being made.
-  character.task = null;
-  const reason = task.portions ? prepRejection(state, character, task.dishId, task.portions)
-    : chops ? chopRejection(state, character) : assembleRejection(state, character);
-  if (reason) return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason };
-  // A prep keeps the dish it was asked for.
-  if (!task.portions) task.dishId = chops ? firstWanted(state, 'chop')! : assembleDish(state, character);
-  if (!chops) task.operationId = counterOperation(state, character);
-  character.task = task;
   return null;
 }
 
@@ -434,7 +421,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
       continue;
     }
     const { passiveRate, boostRate } = findOperation(task.operationId)!;
-    const work = workOf(task.operationId, state.items, task.portions);
+    const work = workOf(task.operationId, state.items, task.operationId === CHOP_ID ? task.portions : undefined);
     const boosted = task.boostTicks > 0;
     if (boosted) task.boostTicks -= 1;
     const gain = Math.min(handWorkRate(state, task.targetId, boosted ? boostRate : passiveRate, boosted), work - task.progress);
@@ -442,6 +429,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     if (boosted) task.boosted += gain;
     if (task.progress < work) continue;
     if (task.operationId === TAKE_ID && task.targetId === 'dry-shelf' && paidStops(character.carrying!).includes('fridge')) {
+      if (ownerOf(state, 'fridge')) { task.progress -= 1; continue; }
       task.targetId = 'fridge';
       task.stage = 'walking';
       task.progress = 0;
@@ -450,7 +438,12 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     }
     character.task = null;
     events.push({ type: 'TASK_COMPLETED', characterId: character.id, operationId: task.operationId });
-    if (task.portions) {
+    if (task.operationId === TAKE_ID && task.portions) {
+      const queued = character.queued;
+      const result = assignTask(state, character, CHOP_ID);
+      if (queued) character.queued = queued;
+      if (typeof result !== 'string') events.push(...result);
+    } else if (task.portions) {
       const one = workOf(task.operationId, state.items);
       events.push(finishPrep(state, character, { ...task, boosted: Math.round(task.boosted * one / work) }, one));
     } else if (task.dishId && task.operationId !== TAKE_ID) events.push(finishStep(state, character, task, work));

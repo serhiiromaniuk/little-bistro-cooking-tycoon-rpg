@@ -1,6 +1,6 @@
 // One guest from the real day plan, with both heroes and a reload before payment (Q07, Q11).
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
+import { collect, advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 
 async function tapTarget(page: Page, id: string) {
@@ -68,22 +68,23 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await collect(page);
   await tapTarget(page, 'counter');
   const pad = page.locator('.task-pad');
   await expect(pad).toBeVisible();
   expect((await heroes(page))[0]!.task?.operationId).toBe('assemble');
-  while (((await heroes(page))[0]!.task?.progress ?? 210) < 105) {
+  while (((await heroes(page))[0]!.task?.progress ?? 180) < 90) {
     await pad.tap();
     await page.evaluate((count) => window.__bistro!.advanceFrames!(count), (await heroes(page))[0]!.task?.boostTicks ?? 0);
     await expect.poll(async () => (await heroes(page))[0]!.task?.boostTicks ?? 0, { intervals: [30] }).toBe(0);
   }
   const halfway = (await heroes(page))[0]!.task!;
-  expect(halfway.progress).toBeLessThan(210);
+  expect(halfway.progress).toBeLessThan(180);
   expect(halfway.boosted).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Хай робить сам' }).tap();
   await expect.poll(async () => (await heroes(page))[0]!.task?.mode).toBe('passive');
-  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
-  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 10_000 }).toBe(1);
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 10_000 }).toBe(2);
   const assembled = (await heroes(page))[0]!.carrying!;
   expect(assembled.boosted).toBeGreaterThan(0);
   expect(assembled.boosted).toBeLessThan(assembled.worked);
@@ -94,14 +95,14 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await advanceUntil(page, () => ticket(page).and(page.getByLabel(/Готовий/)).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Готовий/, { timeout: 20_000 });
   await tapTarget(page, 'stove');
-  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
-  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
   await tapTarget(page, 'counter');
   await advanceUntil(page, () => page.locator('.task-pad').isVisible()).toBe(true);
   await expect(page.locator('.task-pad')).toBeVisible();
   await page.getByRole('button', { name: 'Хай робить сам' }).tap();
-  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
-  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 10_000 }).toBe(3);
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(4);
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 10_000 }).toBe(4);
   await tapTarget(page, 'pass');
   await advanceUntil(page, () => ticket(page).and(page.getByLabel(/На видачі/)).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /На видачі/, { timeout: 10_000 });

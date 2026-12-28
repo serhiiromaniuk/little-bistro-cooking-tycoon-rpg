@@ -185,18 +185,18 @@ Starting data for 0.1 (TUNE; all portions are abstract):
 
 | Recipe | Ingredients | Stations / operations | Price / cost ₴ |
 |---|---|---|---:|
-| «Чай» (tea) | tea, water | heat → cup | 30 / 6 |
-| «Тост із сиром» (cheese toast) | bread, butter, cheese | assemble → stove → plate | 55 / 24 |
-| «Яєчня» (fried eggs) | eggs, butter | stove → plate | 70 / 24 |
-| «Овочевий салат» (vegetable salad) | tomato, cucumber, oil | chop → assemble | 75 / 26 |
-| «Паста з томатами» (tomato pasta) | pasta, tomato, oil | chop → boil → assemble | 100 / 35 |
-| «Домашній суп» (homemade soup) | carrot, potato, water, stock | chop → boil | 85 / 29 |
-| «Гарячий бутерброд» (hot sandwich) | bread, cheese, tomato | chop → assemble → stove | 85 / 30 |
-| «Млинці» (pancakes; after the «Домашні сніданки» book) | flour, egg, milk, butter | mix → fry | 95 / 32 |
-| «Салат капрезе» (caprese salad; Italian cooking book, 0.2) | mozzarella, tomato, basil, oil | chop → assemble | 100 / 41 |
-| «Брускета» (bruschetta; same book) | bread, tomato, basil, oil | chop → assemble → stove | 95 / 28 |
-| «Паста з грибами» (mushroom pasta; same book) | pasta, champignons, cream | chop → boil | 140 / 44 |
-| «Піца Маргарита» (pizza Margherita; same book) | flour, mozzarella, tomato, basil | mix → bake on the stove | 130 / 40 |
+| «Чай» (tea) | tea, water | tea corner → heat → cup | 30 / 6 |
+| «Тост із сиром» (cheese toast) | bread, butter, cheese | products → assemble → stove → plate | 55 / 24 |
+| «Яєчня» (fried eggs) | eggs, butter | products → stove → plate | 70 / 24 |
+| «Овочевий салат» (vegetable salad) | tomato, cucumber, oil | products → chop → plate | 75 / 26 |
+| «Паста з томатами» (tomato pasta) | pasta, tomato, oil | products → chop → boil → plate | 100 / 35 |
+| «Домашній суп» (homemade soup) | carrot, potato, water, stock | products → chop → boil → plate | 85 / 29 |
+| «Гарячий бутерброд» (hot sandwich) | bread, cheese, tomato | products → chop → assemble → stove → plate | 85 / 30 |
+| «Млинці» (pancakes; after the «Домашні сніданки» book) | flour, egg, milk, butter | products → mix → fry → plate | 95 / 32 |
+| «Салат капрезе» (caprese salad; Italian cooking book, 0.2) | mozzarella, tomato, basil, oil | products → chop → plate | 100 / 41 |
+| «Брускета» (bruschetta; same book) | bread, tomato, basil, oil | products → chop → assemble → stove → plate | 95 / 28 |
+| «Паста з грибами» (mushroom pasta; same book) | pasta, champignons, cream | products → chop → boil → plate | 140 / 44 |
+| «Піца Маргарита» (pizza Margherita; same book) | flour, mozzarella, tomato, basil | products → mix → bake on the stove → plate | 130 / 40 |
 
 **Heat windows** (real seconds, TUNE). Heating → ready window at full quality → overcooking with falling quality → burning and write-off.
 
@@ -474,7 +474,7 @@ Items without a release mark are part of 0.1: 10 entries in total.
 Staff are purely passive, not manually controlled avatars.
 
 - **Hiring order.** The first hire in 0.1 is a cleaner/dishwasher (D11). From 0.2: a cook's assistant and a cook (F10) and a waiter (D11); the hiring order depends on the bottleneck. Barista and administrator from 0.3+.
-- **0.2 roles** (TUNE). Cook, 200 ₴: makes the dishes they know on their own, from the first step to the pass. While Lev has strength and is not on a break, the cook takes only what Lev will not get to: Lev is busy or the order has already waited 20 s (TUNE); an order for which Lev is walking to a free stove stays Lev's. Cook's assistant, 180 ₴: chops the chosen prep into containers and washes. Waiter, 220 ₴: takes orders and carries dishes. Precise manual work stays with Lev; greeting, warnings and payment stay with Mira.
+- **0.2 roles** (TUNE). Cook, 200 ₴: makes the dishes they know on their own, from the first step to the pass. While Lev has strength and is not on a break, the cook takes only what Lev will not get to: Lev is busy or the order has already waited 20 s (TUNE); an order for which Lev is on the way to the products stays Lev's. Cook's assistant, 180 ₴: chops the chosen prep into containers and washes. Waiter, 220 ₴: takes orders and carries dishes. Precise manual work stays with Lev; greeting, warnings and payment stay with Mira.
 - **Worker data.** Each has an ID, name, role, available tasks, speed, quality, training, daily wage, assigned shift, priorities.
 - **Mentoring.** The father trains kitchen workers, the daughter the hall.
 - **Training** a recipe at night requires the father's mastery, a cost and one finished day before it is available; the untimed evening does not allow endless free training.

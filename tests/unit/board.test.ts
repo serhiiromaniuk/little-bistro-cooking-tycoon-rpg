@@ -70,6 +70,8 @@ describe('chalkboard', () => {
     state.phase = 'service';
     state.menu = ['toast'];
     for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 1;
+    dispatch(state, pause, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+    while (state.characters[0]!.task) step(state, pause);
     dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
     while (state.characters[0]!.task!.stage === 'walking') step(state, pause);
     writeBoard(state);

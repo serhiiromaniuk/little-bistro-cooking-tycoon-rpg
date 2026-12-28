@@ -11,7 +11,7 @@ import { money } from '../content/money';
 import type { NightData } from './NightScreen';
 
 const ingredientName = (id: string) => ingredients.find(i => i.id === id)!.name;
-const stationNames = { chop: 'дошка', mix: 'стільниця', assemble: 'стільниця', heat: 'плита', plate: 'стільниця' };
+const stationNames = { take: 'продукти', chop: 'дошка', mix: 'стільниця', assemble: 'стільниця', heat: 'плита', plate: 'стільниця' };
 /** UTF-8 marked as such, or some phones read the Ukrainian text as something else. */
 const BOM = '\uFEFF';
 export function LabTab({ data, session }: { data: NightData; session?: Session | undefined }) {

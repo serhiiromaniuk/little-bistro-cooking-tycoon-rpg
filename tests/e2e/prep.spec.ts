@@ -41,8 +41,10 @@ async function until(page: Page, shown: Locator) {
 /** Lev plates a portion at the counter and passes it; Mira takes it to the table. */
 async function serveSalad(page: Page, tableId: string) {
   await hero(page, 1);
-  await tap(page, 'counter');
+  await tap(page, 'shelf');
   await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(2);
+  await tap(page, 'counter');
+  await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(3);
   await tap(page, 'pass');
   await advanceUntil(page, () => carried(page, 0)).toBeNull();
   await hero(page, 2);
@@ -70,13 +72,13 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   const chooser = page.getByRole('dialog', { name: 'Заготовка' });
   await expect(chooser.getByRole('button', { name: findDish('salad')!.name })).toHaveAttribute('aria-pressed', 'true');
   await expect(chooser).toContainText(`Продукти: ${money(costOf('salad'))}`);
-  await expect(chooser).toContainText('Нарізати: 8\u00a0с, руками 3\u00a0с');
+  await expect(chooser).toContainText('Нарізати: 6\u00a0с, руками 3\u00a0с');
   await chooser.getByRole('button', { name: 'Більше порцій' }).tap();
   await chooser.getByRole('button', { name: 'Більше порцій' }).tap();
   // A fourth has no tomato.
   await expect(chooser.getByRole('button', { name: 'Більше порцій' })).toBeDisabled();
   await expect(chooser).toContainText(`Продукти: ${money(3 * costOf('salad'))}`);
-  await expect(chooser).toContainText('Нарізати: 16\u00a0с, руками 6\u00a0с');
+  await expect(chooser).toContainText('Нарізати: 12\u00a0с, руками 6\u00a0с');
   await expect(chooser).toContainText('Зберігати до Дня 4');
   await page.screenshot({ path: test.info().outputPath('chooser.png') });
   const confirm = chooser.getByRole('button', { name: 'Нарізати 3 порції' });
@@ -99,7 +101,7 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await seedSave(page, service);
   await page.reload();
   await resume(page);
-  await expect(page.locator('.ticket strong')).toHaveText(['Є порція: на стільницю', 'Є порція: на стільницю']);
+  await expect(page.locator('.ticket strong')).toHaveText(['Забрати порцію з полиці', 'Забрати порцію з полиці']);
 
   await serveSalad(page, 'table-1');
   await expect.poll(() => containers(page)).toEqual(listed(2));

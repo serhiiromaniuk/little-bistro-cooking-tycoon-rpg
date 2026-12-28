@@ -20,13 +20,13 @@ export function raw(dishId = 'fried-eggs'): Food {
 
 /** Eggs off the stove, still to be plated. */
 export function cooked(doneness = 100): Food {
-  return { ...raw(), stepsDone: 1, doneness };
+  return { ...raw(), stepsDone: 2, doneness };
 }
 
 /** A dish ready to serve, assembled and plated passively at tick 0. */
 export function plated(doneness = 100, dishId = 'fried-eggs'): Food {
   const { steps } = findDish(dishId)!;
-  const worked = 210 * steps.filter(step => step !== 'heat').length;
+  const worked = 180 * steps.filter(step => step !== 'heat' && step !== 'take').length;
   return { ...raw(dishId), stepsDone: steps.length, worked, doneness, platedTick: 0 };
 }
 

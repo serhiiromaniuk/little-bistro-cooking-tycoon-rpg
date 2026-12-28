@@ -259,8 +259,8 @@ export function validateDishes(list: readonly Dish[]): string[] {
     // The core takes at most one heat step, chopping only as the start, assembling as the start or
     // right after chopping, and plating as the end.
     const { steps } = dish;
-    if (heats > 1 || steps.length < 2 || steps.at(-1) !== 'plate' || steps.indexOf('plate') !== steps.length - 1
-      || steps.lastIndexOf('mix') > 0 || steps.lastIndexOf('chop') > 0 || steps.some((step, i) => step === 'assemble' && i > 0 && steps[i - 1] !== 'chop')) errors.push(`${id}: unsupported steps`);
+    if (heats > 1 || steps.length < 3 || steps[0] !== 'take' || steps.lastIndexOf('take') !== 0 || steps.at(-1) !== 'plate' || steps.indexOf('plate') !== steps.length - 1
+      || steps.lastIndexOf('mix') > 1 || steps.lastIndexOf('chop') > 1 || steps.some((step, i) => step === 'assemble' && i > 1 && steps[i - 1] !== 'chop')) errors.push(`${id}: unsupported steps`);
   }
   return errors;
 }

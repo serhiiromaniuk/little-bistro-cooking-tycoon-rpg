@@ -5,7 +5,7 @@ import { BULK_COUNT, EMERGENCY_DISHES, holdsSupplies, unitPrice } from '../core/
 import type { Session } from '../app/session';
 import { Icon } from './Icon';
 import { money, type BistroData, type NightData } from './NightScreen';
-const places: Record<Step, string> = { chop: 'дошка', mix: 'стільниця (перемішати)', assemble: 'стільниця', heat: 'плита', plate: 'стільниця' };
+const places: Record<Step, string> = { take: 'продукти', chop: 'дошка', mix: 'стільниця (перемішати)', assemble: 'стільниця', heat: 'плита', plate: 'стільниця' };
 const nameOf = (id: string) => ingredients.find(i => i.id === id)!.name.toLowerCase();
 const servingForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'подача', few: 'подачі' };
 /** The stage of a dish, what it adds, and how far the next one is. */

@@ -12,7 +12,7 @@ import { BOOK_DAYS, factIds } from '../../src/core/book';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command, type DomainEvent } from '../../src/core/commands';
 import { CLOSING_TICKS, dayReport, loanOffered, suppliesOffered, todayRecord, HISTORY_DAYS } from '../../src/core/day';
-import { heldIngredients, prepRejection } from '../../src/core/recipes';
+import { prepDishes, prepRejection } from '../../src/core/recipes';
 import { knownDishes } from '../../src/core/items';
 import { labQuote } from '../../src/core/lab';
 import { hasHappened } from '../../src/core/skills';
@@ -298,9 +298,8 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     checkGrowth();
     const snapshot = readSnapshot(createSnapshot(state, 1, '2026-01-01T00:00:00.000Z'));
     if (!snapshot.ok) fail(`Invalid snapshot (${snapshot.reason})`);
-    const reserved = heldIngredients(state);
     for (const { id } of ingredients) {
-      check(reserved.filter(ingredient => ingredient === id).length <= unitsOf(id), `Reserved stock exceeds ${id}`);
+      check(unitsOf(id) >= 0, `Negative stock of ${id}`);
       // At night what is on its last day may still lie beside the food bought for tomorrow.
       const held = state.phase === 'night' ? keptUnits(id) : unitsOf(id);
       check(held >= 0 && held <= (state.phase === 'night' ? mostPortions : 2 * mostPortions) + EMERGENCY_PORTIONS, `Stock of ${id} is ${held}`);
@@ -357,7 +356,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
     if (!strategy.preps || preppedOn === state.day || state.phase !== 'morning') return false;
     const cook = state.characters[0]!;
     if (cook.task || cook.walk || cook.carrying) return false;
-    const chops = dishes.filter(dish => dish.steps[0] === 'chop' && state.menu.includes(dish.id));
+    const chops = prepDishes(state).map(id => findDish(id)!);
     const room = state.items.includes('containers') ? PREP_PLACES - preparedPortions(state.preps) : 1;
     // Round expected demand up: a fraction of an order still needs a whole portion, the most wanted first.
     for (const dish of [...chops].sort((a, b) => usual(b.id) - usual(a.id))) {
@@ -384,7 +383,7 @@ export function simulate(seed: number, days: number, strategy: Strategy, options
       return;
     }
     // «Відкрити» would not wait for a prep on the board.
-    if (state.phase === 'morning' && state.characters[0]!.task?.portions) return;
+    if (state.phase === 'morning' && lev.task?.portions) return;
     // Forget the lessons in a read-only view, so the story stays as the game left it.
     const view = { ...state, story: { ...state.story, learned: [] as GameState['story']['learned'], hints: true } };
     let hint = hintOf(view);

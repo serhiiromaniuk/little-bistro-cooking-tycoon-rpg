@@ -10,7 +10,7 @@ test('a toast waits on the shelf while the ready eggs come off, and is taken bac
   const state = awaitEggs(createGameState(1), 2);
   state.orders[0]!.dishId = 'toast';
   Object.assign(state, { phase: 'service', tick: 1000, phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
-  state.characters[0]!.carrying = { ...raw('toast'), picked: true };
+  state.characters[0]!.carrying = raw('toast');
   // Ready as the game goes on, with 16 s before the eggs burn.
   state.stations.stove = pan(state.tick - 121);
   takeWares(state);

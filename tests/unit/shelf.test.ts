@@ -40,9 +40,9 @@ const toShelf = { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' } as co
 const toPass = { type: 'WALK', characterId: 'hero-1', targetId: 'pass' } as const;
 const shelveAndTake = { type: 'SHELVE_AND_TAKE', characterId: 'hero-1', targetId: 'stove' } as const;
 /** Pasta cut and in his hands, its ticket the first. */
-const cutPasta = (): Food => ({ ...raw('pasta'), stepsDone: 1, worked: 210 });
+const cutPasta = (): Food => ({ ...raw('pasta'), stepsDone: 2, worked: 210 });
 /** A toast on a tray, as the pickup leaves it. */
-const pickedToast = (): Food => ({ ...raw('toast'), picked: true });
+const pickedToast = (): Food => (raw('toast'));
 /** Eggs that have been ready for a moment, on the stove. */
 const readyPan = (state: GameState) => { state.stations.stove = pan(state.tick - 121); };
 const waste = (state: GameState) => state.ledger.entries.filter(({ kind }) => kind === 'waste');
@@ -61,12 +61,14 @@ function run(state: GameState, command: Command): StepEvent[] {
 describe('the shelf', () => {
   it('lets Lev cut and plate a salad while the soup heats', () => {
     const state = kitchen('soup', 'pasta', 'salad');
+    run(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     run(state, chop);
     run(state, toStove);
+    run(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     run(state, chop);
     expect(lev(state).carrying!.dishId).toBe('pasta');
     // Without the place his full hands stop him.
-    expect(dispatch(state, pause, chop)).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(dispatch(state, pause, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: false, reason: 'hands-full' });
     expect(kitchenMove(state, 'shelf')).toMatchObject({ kind: 'put', dishId: 'pasta', number: 2 });
 
     expect(run(state, toShelf).map(({ type }) => type)).toContain('FOOD_SET_ASIDE');
@@ -75,9 +77,10 @@ describe('the shelf', () => {
     expect(lev(state).carrying).toBeNull();
     // Its order counts as being cooked, so no station begins another.
     expect(orderTickets(state)[1]).toMatchObject({ state: 'cooking', next: 'Забрати з полиці', who: 'Відкладено' });
-    expect(kitchenMove(state, 'cutting-board')).toMatchObject({ dishId: 'salad', number: 3 });
+    expect(kitchenMove(state, 'fridge')).toMatchObject({ dishId: 'salad', number: 3 });
     expect(kitchenMove(state, 'shelf')).toMatchObject({ kind: 'take', dishId: 'pasta' });
 
+    run(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     run(state, chop);
     run(state, assemble);
     run(state, toPass);
@@ -163,7 +166,7 @@ describe('«Відкласти й зняти»', () => {
     const events = finish(state);
     expect(events.map(({ type }) => type)).toEqual(expect.arrayContaining(['FOOD_SET_ASIDE', 'DISH_TAKEN']));
     expect(state.aside).toEqual(pickedToast());
-    expect(lev(state).carrying).toMatchObject({ dishId: 'fried-eggs', stepsDone: 1 });
+    expect(lev(state).carrying).toMatchObject({ dishId: 'fried-eggs', stepsDone: 2 });
     expect(state.stations.stove).toBeNull();
     expect(lev(state).cell).toEqual({ x: 3, y: 1 });
   });
@@ -243,7 +246,7 @@ describe('«Відкласти й зняти»', () => {
     expect(offer()).toBeNull();
     play(10_000);
     expect(session.heroes()[0]!.carrying!.dishId).toBe('fried-eggs');
-    expect(session.roomMarks().aside).toEqual({ dishId: 'toast', stepsDone: 0, number: 1 });
+    expect(session.roomMarks().aside).toEqual({ dishId: 'toast', stepsDone: 1, number: 1 });
     // A second tap on the shelf finds it full.
     session.walkTo('shelf');
     expect(session.rejection()).toBe('Полиця зайнята');
@@ -312,7 +315,7 @@ describe('a reload', () => {
       return readSnapshot(createSnapshot(copy, 1)).ok;
     };
     expect(reads(() => {})).toBe(true);
-    expect(reads(copy => { copy.aside = raw('salad'); })).toBe(false);
+    expect(reads(copy => { copy.aside = { ...raw('salad'), stepsDone: 0 }; })).toBe(false);
     expect(reads(copy => { copy.aside = plated(); })).toBe(false);
     expect(reads(copy => { copy.aside = pickedToast(); copy.phase = 'night'; })).toBe(false);
     expect(reads(copy => { lev(copy).walk!.back = 'counter' as 'stove'; })).toBe(false);

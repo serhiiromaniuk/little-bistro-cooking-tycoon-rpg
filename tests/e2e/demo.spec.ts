@@ -1,6 +1,6 @@
 // The R1 demo script (Roadmap §4) played through in one go on a toast: assemble, switch, cook, hide and reload.
 import type { Page } from '@playwright/test';
-import { expect, heroes, prepareDiningWalk, savedSlots, setHidden, targetPoint, test, startSeeded, ticksLeft, watchArrival } from './fixtures';
+import { collect, expect, heroes, prepareDiningWalk, savedSlots, setHidden, targetPoint, test, startSeeded, ticksLeft, watchArrival } from './fixtures';
 
 const session = (page: Page) => page.evaluate(() => window.__bistro!.session!());
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -83,13 +83,15 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
     requestAnimationFrame(watch);
   });
   await startSeeded(page, 'toast');
+  await collect(page);
+  await expect.poll(() => completions(page)).toBe(1);
 
   // Assemble half, switch, send hero 2 on an errand, return and finish.
   await tapTarget(page, 'counter');
   await expect(pad(page)).toBeVisible();
-  while ((await work(page))!.progress < 105) await swipe(page);
+  while ((await work(page))!.progress < 90) await swipe(page);
   const half = (await work(page))!.progress;
-  expect(half).toBeLessThan(180);
+  expect(half).toBeLessThan(150);
   await button(page, /^Міра,/).tap();
   await expect(page.locator('.task-panel')).toHaveCount(0);
   expect((await work(page))!.mode).toBe('passive');
@@ -98,7 +100,7 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   await button(page, /^Лев,/).tap();
   expect((await work(page))!.progress).toBeGreaterThanOrEqual(half);
   await finishWork(page);
-  await expect.poll(() => completions(page)).toBe(1);
+  await expect.poll(() => completions(page)).toBe(2);
 
   // Put the toast on, hide for a while and continue.
   await tapTarget(page, 'stove');
@@ -176,10 +178,10 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   await page.mouse.up();
   expect((await work(page))!.boostTicks).toBe(0);
   await finishWork(page);
-  await expect.poll(() => completions(page)).toBe(1);
+  await expect.poll(() => completions(page)).toBe(2);
   await page.waitForTimeout(500);
   expect(await completions(page)).toBe(1);
   expect(await work(page)).toBeNull();
   // One toast from one portion, plated once.
-  expect((await heroes(page))[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 3 });
+  expect((await heroes(page))[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 4 });
 });

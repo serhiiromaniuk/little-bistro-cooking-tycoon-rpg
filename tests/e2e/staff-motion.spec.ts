@@ -1,3 +1,4 @@
+import { raw } from '../unit/waiting';
 import { createGameState, type WorkerState } from '../../src/core/state';
 import { strips } from '../../src/content/comics';
 import { explanations, lessons, scenes } from '../../src/content/story';
@@ -22,13 +23,13 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     const tasks = [
       { operationId: 'clear', targetId: 'table-3', cell: { x: 6, y: 8 } },
       { operationId: 'order', targetId: 'table-1', cell: { x: 7, y: 6 } },
-      { operationId: 'assemble', targetId: 'counter', cell: { x: 1, y: 4 }, dishId: 'toast' },
+      { operationId: 'assemble', targetId: 'counter', cell: { x: 1, y: 4 } },
       { operationId: 'wash', targetId: 'sink', cell: { x: 1, y: 2 } },
     ] as const;
     state.staff = staff.map((person, i): WorkerState => {
       const { cell, ...task } = tasks[i]!;
       const path = person.id === 'waiter-1' ? roomOf(state).paths.pathToEntry(cell, task.targetId, 'dining')!.slice(1) : null;
-      return { id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell, walk: path ? { targetId: task.targetId, path, stepTicks: 0 } : null, carrying: null, task: { ...task, stage: path ? 'walking' : 'working', progress: 0 } };
+      return { id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell, walk: path ? { targetId: task.targetId, path, stepTicks: 0 } : null, carrying: person.id === 'cook-1' ? { ...raw('toast'), byStaff: true } : null, task: { ...task, stage: path ? 'walking' : 'working', progress: 0 } };
     });
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
     await page.goto('/?renderer=canvas');

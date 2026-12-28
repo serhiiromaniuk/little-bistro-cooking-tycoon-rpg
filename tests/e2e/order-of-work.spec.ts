@@ -1,7 +1,7 @@
-// The order of work, shown in the room with hints off: «Першим» changes what the stove shows, and a
+// The order of work, shown in the room with hints off: «Першим» changes what the sources show, and a
 // dish is followed from the pass to either table that ordered it. Only the waiting is hurried.
 import type { Page } from '@playwright/test';
-import { advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
@@ -42,14 +42,15 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await button(page, 'Зрозуміло').tap();
   await expect(page.locator('.hint-card')).toHaveCount(0);
 
-  await expect.poll(() => mark(page, 'station-stove')).toEqual(['1', 'tea']);
+  await expect.poll(() => mark(page, 'station-tea-corner')).toEqual(['1', 'tea']);
   await button(page, /^Першим: Яєчня, стіл 3/).tap();
-  await expect.poll(() => mark(page, 'station-stove')).toEqual(['1', 'fried-eggs']);
+  await expect.poll(() => mark(page, 'station-fridge')).toEqual(['1', 'fried-eggs']);
   await signsClearOfTickets(page);
   await page.screenshot({ path: test.info().outputPath('preview.png') });
 
+  await collect(page);
   await tap(page, 'stove');
-  await expect(page.getByRole('button', { name: /^Лев, іде готувати яєчню/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Лев, несе яєчню до плити/ })).toBeVisible();
   await advanceUntil(page, async () => mark(page, 'pan-stove')).toEqual(['1', 'fried-eggs']);
   await expect(page.locator('.ticket').first()).toContainText('На плиті');
   expect((await mark(page, 'time-stove'))![0]).toMatch(/^\d+с$/);
@@ -58,9 +59,9 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await page.screenshot({ path: test.info().outputPath('pan.png') });
   await page.evaluate(() => window.__bistro!.advanceFrames!(120));
   await tap(page, 'stove');
-  await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(1);
-  await tap(page, 'counter');
   await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(2);
+  await tap(page, 'counter');
+  await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(3);
   await tap(page, 'pass');
   await advanceUntil(page, () => carried(page)).toBeNull();
 

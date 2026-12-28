@@ -3,7 +3,7 @@ import { lookOf } from '../../src/content/looks';
 import { planDay } from '../../src/core/guests';
 import { orderWalk } from '../../src/core/movement';
 import { assignTask } from '../../src/core/tasks';
-import { awaitEggs, plated, takeWares } from '../unit/waiting';
+import { awaitEggs, plated, raw, takeWares } from '../unit/waiting';
 import { cameraSettled, expect, seedSave, test } from './fixtures';
 
 test('a pause freezes the stride and reduced motion keeps its first frame as the foot moves', async ({ page }, info) => {
@@ -59,6 +59,7 @@ test('Lev chops at the board, stops in a pause and holds the first frame in redu
   const state = createGameState(0);
   const lev = state.characters[0]!;
   lev.cell = { x: 2, y: 1 };
+  lev.carrying = raw('salad');
   expect(typeof assignTask(state, lev, 'chop')).toBe('object');
   await seedSave(page, state);
   await page.reload();

@@ -6,7 +6,7 @@ import { useTarget } from '../../src/core/orders';
 import { hireWorker } from '../../src/core/staff';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { playClip } from '../../src/scene/motion';
-import { awaitEggs, awaitToast, plated, takeWares } from './waiting';
+import { raw, awaitEggs, awaitToast, plated, takeWares } from './waiting';
 
 /** A day in service with one guest at table 1, and nobody else to come. */
 function service(phase: 'ordering' | 'waiting-food' | 'paying' | 'queue'): GameState {
@@ -99,6 +99,7 @@ describe('cues of work that ends at once', () => {
 
   it('shows Lev putting a pan on the stove and taking it off', () => {
     const state = service('waiting-food');
+    state.characters[0]!.carrying = raw();
     const game = play(state);
     game.send('hero-1', 'stove');
     expect(game.session.stoveDish()).toBe('fried-eggs');
@@ -113,9 +114,10 @@ describe('cues of work that ends at once', () => {
     const state = service('waiting-food');
     state.guests = [];
     state.orders = [];
+    state.characters[0]!.carrying = raw('toast');
     const game = play(awaitToast(state));
     game.session.walkTo('counter');
-    game.until(() => game.lev().carrying !== null);
+    game.until(() => !game.lev().task);
     expect(game.lev().task).toBeNull();
     expect(game.lev().cue).toBeNull();
   });

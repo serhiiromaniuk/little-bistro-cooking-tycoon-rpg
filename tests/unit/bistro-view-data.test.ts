@@ -58,6 +58,8 @@ test('the view follows cooking, serving and payment, and shows money only once i
   const before = look();
   expect(session.bistroSnapshot()).toBe('null');
 
+  go('fridge');
+  while (session.heroes()[0]!.task) run(1);
   go('stove');
   run(120);
   const cooking = look();

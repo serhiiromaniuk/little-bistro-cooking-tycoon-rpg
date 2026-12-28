@@ -135,6 +135,8 @@ test('the works are bought at night, finish after five days and a new table serv
   state = await saved(page);
   const hero = () => state.characters[0]!;
   const arrived = () => !hero().walk && !hero().task;
+  run(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'tea-corner' });
+  until(state, arrived);
   run(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
   until(state, () => !!state.stations.stove);
   until(state, () => state.tick - state.stations.stove!.startTick >= 80);

@@ -5,7 +5,7 @@ import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
 import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
-import { awaitEggs, cooked, pan, plated, wantDish, takeWares } from './waiting';
+import { raw, awaitEggs, cooked, pan, plated, wantDish, takeWares } from './waiting';
 import { findDish } from '../../src/content/dishes';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 
@@ -110,6 +110,11 @@ function reload(state: GameState): GameState {
   expect(result.snapshot.state).toStrictEqual(state);
   return result.snapshot.state;
 }
+function collect(state: GameState) {
+  const result = dispatch(state, pause, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+  expect(result.accepted).toBe(true);
+  until(state, () => !state.characters[0]!.task);
+}
 const hands = (state: GameState) => state.characters.map(hero => hero.carrying);
 /** Plates what the hero holds at the counter, passively or by waiting it out. */
 function plateUp(state: GameState, characterId: HeroId) {
@@ -129,6 +134,7 @@ describe('from the door to the money', () => {
     wantDish(state, guest(), 'fried-eggs');
     expect(go(state, 'hero-2', 'table-1')).toContainEqual(expect.objectContaining({ type: 'ORDER_TAKEN' }));
     state = reload(state);
+    collect(state);
     go(state, 'hero-1', 'stove');
     until(state, () => state.tick - state.stations.stove!.startTick >= 120);
     state = reload(state);
@@ -191,6 +197,7 @@ describe('from the door to the money', () => {
   it('keeps the food of a guest who went for the next order of that dish', () => {
     const state = service(2);
     state.guests[0]!.patience = 100;
+    collect(state);
     go(state, 'hero-1', 'stove');
     expect(uncoveredOrders(state).map(order => order.id)).toEqual(['g1-2']);
     until(state, () => state.tick - state.stations.stove!.startTick >= 120);
@@ -198,7 +205,7 @@ describe('from the door to the money', () => {
     // The pan now covers the remaining order.
     expect(uncoveredOrders(state)).toEqual([]);
     go(state, 'hero-1', 'stove');
-    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'hands-full' });
     plateUp(state, 'hero-1');
     go(state, 'hero-1', 'pass');
     go(state, 'hero-2', 'pass');
@@ -207,11 +214,12 @@ describe('from the door to the money', () => {
 
   it('cooks nothing without an order, and skips on arrival if the last one has gone', () => {
     const state = createGameState(1);
-    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(send(state, 'hero-1', 'stove')).toMatchObject({ accepted: false, reason: 'take-first' });
     expect(state.characters[0]!.walk).toBeNull();
     const next = service();
     next.guests[0]!.patience = 2;
-    expect(go(next, 'hero-1', 'stove')).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'stove', reason: 'nothing-to-cook' });
+    collect(next);
+    expect(next.characters[0]!.carrying).toBeNull();
     expect(next.stations.stove).toBeNull();
   });
 
@@ -307,6 +315,7 @@ it('promises the stock of a dish being made to no other ticket', () => {
   state.orders[1]!.dishId = 'toast';
   state.orders[0]!.dishId = 'toast';
   for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 2;
+  collect(state);
   expect(dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' }).accepted).toBe(true);
   until(state, () => state.characters[0]!.task!.stage === 'working');
   expect(uncoveredOrders(state).map(order => order.id)).toEqual(['g1-2']);
@@ -333,9 +342,15 @@ it('names the next step at each stage and identifies stock lost to a burnt dish'
   const { orderTickets } = await import('../../src/core/orders');
   const state = service();
   const next = () => orderTickets(state)[0]!.next;
+  expect(next()).toBe('Взяти продукти');
+  state.characters[0]!.carrying = raw();
   expect(next()).toBe('Поставити на плиту');
+  state.characters[0]!.carrying = null;
   state.orders[0]!.dishId = 'toast';
+  expect(next()).toBe('Взяти продукти');
+  state.characters[0]!.carrying = raw('toast');
   expect(next()).toBe('Зібрати на стільниці');
+  state.characters[0]!.carrying = null;
   state.orders[0]!.dishId = 'fried-eggs';
   state.stations.stove = pan(0);
   expect(next()).toBe('Зачекати біля плити');

@@ -34,7 +34,7 @@ describe('breakdownOf', () => {
   it('never leaves a dish of the menu without a way to cook it', () => {
     for (const items of owned) {
       const stations: Record<Step, string[]> = {
-        chop: ['cutting-board'], mix: ['counter'], assemble: ['counter'], plate: ['counter'],
+        take: ['dry-shelf', 'fridge', 'tea-corner'], chop: ['cutting-board'], mix: ['counter'], assemble: ['counter'], plate: ['counter'],
         heat: items.includes('second-burner') ? ['stove', 'stove2'] : ['stove'],
       };
       for (const breakdown of runsWith(items).flat()) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dishes, findDish } from '../../src/content/dishes';
+import { allDishes, dishes, findDish } from '../../src/content/dishes';
 import { ingredients, type IngredientId } from '../../src/content/ingredients';
 import { startLayout } from '../../src/content/layout';
 import { step, type StepEvent } from '../../src/core/clock';
@@ -68,6 +68,11 @@ function kitchen(state: GameState) {
   };
   const hero = (id: HeroId = 'hero-1') => state.characters.find(character => character.id === id)!;
   const walk = (targetId: string, characterId: HeroId = 'hero-1') => send({ type: 'WALK', characterId, targetId });
+  const pickup = () => send({ type: 'PICKUP', characterId: 'hero-1', targetId: state.orders[0]!.dishId === 'tea' ? 'tea-corner' : 'fridge' });
+  const collect = () => {
+    expect(pickup().accepted).toBe(true);
+    until(() => !hero().task);
+  };
   const assemble = (characterId: HeroId = 'hero-1') => send({ type: 'ASSIGN_TASK', characterId, operationId: 'assemble' });
   const tick = (count = 1) => { for (let i = 0; i < count; i++) step(state, pause, events); };
   const until = (done: () => boolean) => {
@@ -96,8 +101,38 @@ function kitchen(state: GameState) {
     until(() => heatOf(state.stations.stove!, state.tick).stage === 'ready');
     go('stove', id);
   };
-  return { state, events, send, hero, walk, assemble, tick, until, go, counter, chop, takeOff };
+  return { state, events, send, hero, walk, pickup, collect, assemble, tick, until, go, counter, chop, takeOff };
 }
+
+it('runs every recipe and family variation from source to guest, once per portion', () => {
+  for (const dish of allDishes) {
+    const state = awaitEggs(withEveryRecipe(service()));
+    state.menu.push(dish.id);
+    state.batches = ingredients.map(({ id, unitCostMinor }) => ({ id, ingredientId: id, count: 1, unitCostMinor, expiresDay: expiryOf(id, state.day) }));
+    Object.assign(state.orders[0]!, { dishId: dish.id, priceMinor: dish.priceMinor });
+    const game = kitchen(state);
+    expect(dish.steps[0], dish.id).toBe('take');
+    game.collect();
+    expect(game.hero().carrying).toMatchObject({ stepsDone: 1, worked: 0, costMinor: costOf(dish.id) });
+    for (const step of dish.steps.slice(1)) {
+      const food = game.hero().carrying!;
+      expect(nextStep(food), dish.id).toBe(step);
+      if (step === 'heat') {
+        game.go('stove');
+        expect(state.stations.stove?.food.stepsDone).toBe(food.stepsDone);
+        game.takeOff();
+      } else if (step === 'chop') game.chop();
+      else game.counter();
+    }
+    expect(game.hero().carrying?.stepsDone).toBe(dish.steps.length);
+    game.go('pass');
+    game.go('pass', 'hero-2');
+    game.go('table-1', 'hero-2');
+    expect(state.guests[0]!.phase, dish.id).toBe('eating');
+    expect(state.ledger.entries).toMatchObject([{ kind: 'cogs', amountMinor: costOf(dish.id) }]);
+    expect(state.batches.filter(batch => batch.count === 0).map(batch => batch.ingredientId).sort()).toEqual([...dish.ingredients].sort());
+  }
+});
 
 describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to table', (dishId, dish) => {
   const heated = dish.steps.includes('heat');
@@ -114,7 +149,8 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
     expect(state.orders).toEqual([{ id, guestId: id, dishId, priceMinor: dish.priceMinor }]);
 
     dish.steps.forEach((step, index) => {
-      if (step === 'chop') chop(byHand);
+      if (step === 'take') game.collect();
+      else if (step === 'chop') chop(byHand);
       else if (step !== 'heat') counter(byHand);
       else {
         go('stove');
@@ -124,9 +160,8 @@ describe.each(dishes.map(dish => [dish.id, dish] as const))('%s from order to ta
       const following = dish.steps[index + 1];
       if (following) {
         expect(nextStep(hero().carrying!)).toBe(following);
-        const next = following === 'heat' ? 'Поставити на плиту' : following === 'assemble' ? 'Зібрати на стільниці' : 'Викласти на стільниці';
-        // A cold dish is not ready before its last step.
-        expect(orderTickets(state)[0]!.next).toBe(heated ? next : 'Зібрати на стільниці');
+        const next = { chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', heat: 'Поставити на плиту', assemble: 'Зібрати на стільниці', plate: 'Викласти на стільниці', take: 'Взяти продукти' };
+        expect(orderTickets(state)[0]!.next).toBe(next[following]);
       }
     });
     expect(hero().carrying).toMatchObject({ dishId, doneness: heated ? 100 : null, stepsDone: dish.steps.length, platedTick: state.tick });
@@ -178,7 +213,7 @@ describe.each([
         game.takeOff();
         continue;
       }
-      const operationId = step === 'chop' ? 'chop' : 'assemble';
+      const operationId = step === 'take' ? 'take' : step === 'chop' ? 'chop' : 'assemble';
       expect(game.send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId }).accepted).toBe(true);
       game.until(() => (game.hero().task?.progress ?? 0) > 0);
       reload();
@@ -224,8 +259,9 @@ describe('the salad', () => {
   };
 
   it('sells for 75 ₴ and costs 26 ₴, all of it paid through both heroes', () => {
-    const { state, chop, counter, go, until, events } = ordered();
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'waiting', next: 'Нарізати на дошці' });
+    const { state, chop, counter, go, until, events, collect } = ordered();
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'waiting', next: 'Взяти продукти' });
+    collect();
     chop();
     expect(events).toContainEqual({ type: 'DISH_CHOPPED', characterId: 'hero-1', dishId: 'salad' });
     expect(count(state)).toEqual([1, 1, 1]);
@@ -240,28 +276,29 @@ describe('the salad', () => {
     expect(state.ledger.entries.map(({ kind, amountMinor }) => [kind, amountMinor])).toEqual([['cogs', 2600], ['sale', 7500]]);
   });
 
-  it('holds the ingredients while it is cut, and takes them once at the end', () => {
-    const { state, hero, send, until, tick } = ordered();
+  it('takes ingredients once and keeps the tray when cutting is cancelled', () => {
+    const { state, hero, send, until, tick, collect } = ordered();
     for (const id of ['tomato', 'cucumber', 'oil']) state.batches.find(batch => batch.ingredientId === id)!.count = 1;
-    send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
-    // A walk holds nothing yet.
     expect(orderTickets(state)[0]!.state).toBe('waiting');
+    collect();
+    send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     until(() => hero().task!.stage === 'working');
     expect(orderTickets(state)[0]).toMatchObject({ state: 'cooking', next: 'Нарізати на дошці' });
-    expect(reservedIngredients(state)).toEqual(['tomato', 'cucumber', 'oil']);
+    expect(reservedIngredients(state)).toEqual([]);
     tick(10);
     const restored = save(state);
     expect(restored.characters[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'salad', progress: 30 });
     expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
-    expect(count(state)).toEqual([1, 1, 1]);
-    expect(hero().carrying).toBeNull();
+    expect(count(state)).toEqual([0, 0, 0]);
+    expect(hero().carrying).toMatchObject({ dishId: 'salad', stepsDone: 1 });
   });
 
   it('keeps the cut food through a cancelled plating and a reload', () => {
-    const { state, hero, chop, assemble, send, tick, go } = ordered();
+    const { state, hero, chop, assemble, send, tick, go, collect } = ordered();
+    collect();
     chop();
     const cut = structuredClone(hero().carrying!);
-    expect(cut).toMatchObject({ dishId: 'salad', stepsDone: 1, worked: 240, doneness: null, platedTick: null, costMinor: 2600 });
+    expect(cut).toMatchObject({ dishId: 'salad', stepsDone: 2, worked: 180, doneness: null, platedTick: null, costMinor: 2600 });
     assemble();
     tick(30);
     send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
@@ -273,10 +310,11 @@ describe('the salad', () => {
   });
 
   it('is not cut without a clean plate, and waits with the cut food when the plate has gone', () => {
-    const { state, send, chop, assemble, counter, hero } = ordered();
+    const { state, pickup, collect, chop, assemble, counter, hero } = ordered();
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(pickup()).toMatchObject({ accepted: false, reason: 'no-ware' });
     state.wares.plate = { clean: 1, dirty: 5 };
+    collect();
     chop();
     state.wares.plate = { clean: 0, dirty: 6 };
     expect(assemble()).toMatchObject({ accepted: false, reason: 'no-ware' });
@@ -287,32 +325,30 @@ describe('the salad', () => {
   });
 
   it('is not cut for an order that has gone, or without the stock or a free hand', () => {
-    const { state, hero, send, tick, events } = ordered();
-    const chop = () => send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
+    const { state, hero, send, tick, pickup } = ordered();
     const tomatoes = state.batches.find(batch => batch.ingredientId === 'tomato')!;
     tomatoes.count = 0;
-    expect(chop()).toMatchObject({ accepted: false, reason: 'no-stock' });
+    expect(pickup()).toMatchObject({ accepted: false, reason: 'no-stock' });
     tomatoes.count = 2;
     hero().carrying = plated();
-    expect(chop()).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(pickup()).toMatchObject({ accepted: false, reason: 'hands-full' });
     hero().carrying = null;
-    expect(chop().accepted).toBe(true);
+    expect(pickup().accepted).toBe(true);
     send({ type: 'REFUSE_ORDER', orderId: state.orders[0]!.id });
     tick(60);
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'cutting-board', reason: 'nothing-to-cook' });
+    expect(hero().carrying).toBeNull();
     expect(hero().task).toBeNull();
     expect(count(state)).toEqual([2, 2, 2]);
   });
 
-  it('leaves a practice chop without food or charge', () => {
-    const { state, hero } = ordered();
-    state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'cutting-board')!.anchors[0]! };
-    hero().task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
-    const restored = kitchen(save(state));
-    restored.until(() => !restored.hero().task);
-    expect(restored.hero().carrying).toBeNull();
-    expect(count(restored.state)).toEqual([2, 2, 2]);
-    expect(restored.state.ledger.entries).toEqual([]);
+  it('refuses an empty board, burner and counter without moving or charging Lev', () => {
+    const { state, hero, send, walk, assemble } = ordered();
+    const before = structuredClone(state);
+    for (const result of [walk('stove'), assemble(), send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })]) {
+      expect(result).toMatchObject({ accepted: false, reason: 'take-first' });
+    }
+    expect(hero().carrying).toBeNull();
+    expect(state).toEqual(before);
   });
 
   it('is offered on the night of Day 1 and never sooner', () => {
@@ -344,8 +380,8 @@ describe('quality', () => {
   });
 
   it('weighs the boosted share of the work and the doneness', () => {
-    expect(qualityOf({ ...plated(), boosted: 105 }, 0)).toBe(89);
-    expect(qualityOf({ ...plated(40), boosted: 210 }, 0)).toBe(79);
+    expect(qualityOf({ ...plated(), boosted: 90 }, 0)).toBe(89);
+    expect(qualityOf({ ...plated(40), boosted: 180 }, 0)).toBe(79);
   });
 });
 
@@ -404,9 +440,9 @@ describe('the counter', () => {
     expect(assemble()).toMatchObject({ accepted: false, reason: 'hands-full' });
     hero().carrying = null;
     // The waiting order for eggs does not start by assembling.
-    expect(assemble()).toMatchObject({ accepted: false, reason: 'nothing-to-cook' });
+    expect(assemble()).toMatchObject({ accepted: false, reason: 'take-first' });
     state.orders[0]!.dishId = 'toast';
-    hero().carrying = { ...plated(100, 'toast'), stepsDone: 1, doneness: null, platedTick: null };
+    hero().carrying = { ...plated(100, 'toast'), stepsDone: 2, doneness: null, platedTick: null };
     expect(assemble()).toMatchObject({ accepted: false, reason: 'needs-heat' });
     expect(hero()).toMatchObject({ walk: null, task: null });
   });
@@ -414,8 +450,8 @@ describe('the counter', () => {
   it('is the father\'s alone, and counts the dish being assembled', () => {
     const state = service(2);
     for (const order of state.orders) order.dishId = 'toast';
-    const { assemble, walk, hero, until } = kitchen(state);
-    expect(assemble().accepted).toBe(true);
+    const { assemble, walk, hero, until, pickup } = kitchen(state);
+    expect(pickup().accepted).toBe(true);
     expect(assemble('hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(walk('stove', 'hero-2')).toMatchObject({ accepted: false, reason: 'other-hero' });
     // On the way nothing is being made yet.
@@ -429,7 +465,8 @@ describe('the counter', () => {
     state.orders[0]!.dishId = 'toast';
     state.menu = ['toast'];
     for (const batch of state.batches) if (batch.ingredientId === 'bread' || batch.ingredientId === 'cheese') batch.count = 1;
-    const { assemble, send, hero, go, until, counter, takeOff } = kitchen(state);
+    const { assemble, send, hero, go, until, counter, takeOff, collect } = kitchen(state);
+    collect();
     expect(assemble().accepted).toBe(true);
     until(() => hero().task!.stage === 'working');
     expect(send({ type: 'REFUSE_ORDER', orderId: state.orders[0]!.id }).accepted).toBe(true);
@@ -451,10 +488,9 @@ describe('the counter', () => {
     const state = service(1);
     state.orders[0]!.dishId = 'toast';
     state.guests[0]!.patience = 2;
-    const { assemble, hero, tick, events } = kitchen(state);
-    assemble();
+    const { pickup, hero, tick } = kitchen(state);
+    pickup();
     tick(30);
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'counter', reason: 'nothing-to-cook' });
     expect(hero()).toMatchObject({ walk: null, task: null, carrying: null });
   });
 });
@@ -462,8 +498,9 @@ describe('the counter', () => {
 describe('the stove', () => {
   it('loads the food in hands before starting another order', () => {
     const state = service(2);
-    state.orders[1]!.dishId = 'toast';
-    const { hero, go, counter } = kitchen(state);
+    state.orders[0]!.dishId = 'toast';
+    const { hero, go, counter, collect } = kitchen(state);
+    collect();
     counter();
     const assembled = structuredClone(hero().carrying);
     go('stove');
@@ -471,12 +508,12 @@ describe('the stove', () => {
     expect(hero().carrying).toBeNull();
   });
 
-  it('starts an order while the hands hold food that needs no heat', () => {
+  it('refuses to load a burner with plated food in hand', () => {
     const state = service(2);
     state.characters[0]!.carrying = plated();
-    const { hero, go } = kitchen(state);
-    go('stove');
-    expect(state.stations.stove!.food.dishId).toBe('fried-eggs');
+    const { hero, walk } = kitchen(state);
+    expect(walk('stove')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(state.stations.stove).toBeNull();
     expect(hero().carrying).toEqual(plated());
   });
 
@@ -488,7 +525,8 @@ describe('the stove', () => {
   it('still gives the last tea off the heat into the hands', () => {
     const state = service(1);
     state.orders[0]!.dishId = 'tea';
-    const { hero, go, tick } = kitchen(state);
+    const { hero, go, tick, collect } = kitchen(state);
+    collect();
     go('stove');
     tick(5000);
     state.characters[0]!.cell = { x: 3, y: 1 };
@@ -543,6 +581,7 @@ it('keeps the mixing task and its held ingredients across a reload', () => {
   let state = awaitEggs(withEveryRecipe(service()));
   Object.assign(state.orders[0]!, { dishId: 'pancakes', priceMinor: 9500 });
   let game = kitchen(state);
+  game.collect();
   expect(game.assemble().accepted).toBe(true);
   game.until(() => game.hero().task?.stage === 'working');
   game.tick(10);
@@ -550,5 +589,5 @@ it('keeps the mixing task and its held ingredients across a reload', () => {
   state = reloaded(state); game = kitchen(state);
   expect(game.hero().task).toMatchObject({ operationId: 'mix', dishId: 'pancakes' });
   game.until(() => !game.hero().task);
-  expect(game.hero().carrying).toMatchObject({ dishId: 'pancakes', stepsDone: 1, costMinor: 3200 });
+  expect(game.hero().carrying).toMatchObject({ dishId: 'pancakes', stepsDone: 2, costMinor: 3200 });
 });

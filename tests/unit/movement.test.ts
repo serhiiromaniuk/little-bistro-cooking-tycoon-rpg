@@ -7,10 +7,9 @@ import { roomOf } from '../../src/core/room';
 import { addPauseReason, createPauseController } from '../../src/core/pause';
 import { createGameState, inHomeZone, worksAt, type GameState, type HeroId, type Phase } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs } from './waiting';
+import { raw, awaitEggs } from './waiting';
 
 function game() {
-  // An order to cook, so that the stove takes walks.
   const state = awaitEggs(createGameState(1));
   const pause = createPauseController();
   const hero = (id: HeroId = 'hero-1') => state.characters.find((character) => character.id === id)!;
@@ -18,7 +17,11 @@ function game() {
     state,
     pause,
     hero,
-    walk: (characterId: string, targetId: string) => dispatch(state, pause, { type: 'WALK', characterId, targetId }),
+    walk: (characterId: string, targetId: string) => {
+      if (state.phase === 'morning' && characterId === 'hero-1' && ['stove', 'stove2', 'counter', 'cutting-board'].includes(targetId) && !hero().carrying)
+        hero().carrying = raw(targetId === 'counter' ? 'toast' : targetId === 'cutting-board' ? 'salad' : 'fried-eggs');
+      return dispatch(state, pause, { type: 'WALK', characterId, targetId });
+    },
     cancel: (characterId: string) => dispatch(state, pause, { type: 'CANCEL_WALK', characterId }),
     run(ticks: number) { for (let i = 0; i < ticks; i += 1) step(state, pause); },
   };
@@ -76,11 +79,11 @@ describe('tick-based walks', () => {
 
   it('accepts but changes nothing when the hero already stands at the target', () => {
     const { walk, run, state } = game();
-    walk('hero-1', 'cutting-board');
-    run(TICKS_PER_CELL * 2);
+    walk('hero-1', 'fridge');
+    run(TICKS_PER_CELL * 3);
     const before = structuredClone(state);
 
-    expect(walk('hero-1', 'cutting-board')).toEqual({ accepted: true, changed: false, events: [] });
+    expect(walk('hero-1', 'fridge')).toEqual({ accepted: true, changed: false, events: [] });
     expect(state).toStrictEqual(before);
   });
 
@@ -188,7 +191,7 @@ describe('target reservations (Q06)', () => {
     run(1);
     expect(hero().cell).toEqual(at(3, 3));
     run(TICKS_PER_CELL * 10);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: raw() });
   });
 
   it('turns back to the cell it is leaving after the begun step', () => {
@@ -198,7 +201,7 @@ describe('target reservations (Q06)', () => {
     walk('hero-1', 'sink');
     expect(hero().walk!.path[0]).toEqual(at(3, 1));
     run(TICKS_PER_CELL * 100);
-    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: null });
+    expect(hero()).toEqual({ id: 'hero-1', cell: at(1, 2), walk: null, task: null, carrying: raw() });
   });
 });
 

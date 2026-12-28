@@ -84,7 +84,7 @@ describe('cutting ahead', () => {
     const state = morning(false);
     expect(prep(state, 'salad', 2)).toMatchObject({ accepted: false, reason: 'no-containers' });
     prepped(state, 'salad', 1);
-    expect(hero(state).carrying).toMatchObject({ dishId: 'salad', stepsDone: 1, costMinor: 2600 });
+    expect(hero(state).carrying).toMatchObject({ dishId: 'salad', stepsDone: 2, costMinor: 2600 });
     expect([units(state, 'tomato'), state.preps]).toEqual([19, []]);
     expect(prep(state, 'salad', 1)).toMatchObject({ accepted: false, reason: 'hands-full' });
   });
@@ -99,21 +99,21 @@ describe('cutting ahead', () => {
     expect(prep(state, 'salad', 1)).toMatchObject({ reason: 'wrong-phase' });
   });
 
-  it('costs half the work for each further portion and pays the ingredients once, at the end', () => {
+  it('costs half the work for each further portion and pays the ingredients once, at first touch', () => {
     const state = morning();
     expect(prep(state, 'salad', 6)).toMatchObject({ accepted: true });
-    until(state, () => hero(state).task?.stage === 'working');
+    until(state, () => hero(state).task?.operationId === 'chop' && hero(state).task?.stage === 'working');
     let ticks = 0;
     for (; hero(state).task; ticks++) {
-      expect(units(state, 'tomato')).toBe(20);
+      expect(units(state, 'tomato')).toBe(14);
       step(state, pause);
       // Passive again after a tap away, so that the pace is the plain one.
       if (hero(state).task?.mode === 'manual') send(state, { type: 'SET_PASSIVE', characterId: 'hero-1' });
     }
-    // 240 for the first and 120 for each of five more, at 3 a tick.
-    expect(ticks).toBe(280);
+    // 180 for the first and 90 for each of five more, at 3 a tick.
+    expect(ticks).toBe(210);
     expect([units(state, 'tomato'), units(state, 'cucumber'), units(state, 'oil')]).toEqual([14, 14, 14]);
-    expect(state.preps).toEqual([{ id: expect.any(String), dishId: 'salad', costsMinor: Array(6).fill(2600), boosted: 0, worked: 240, lastDay: 6 }]);
+    expect(state.preps).toEqual([{ id: expect.any(String), dishId: 'salad', costsMinor: Array(6).fill(2600), boosted: 0, worked: 180, lastDay: 6 }]);
     // Nothing moves but the stock: the money is food until it is served or thrown away.
     expect(state.ledger.entries).toEqual([]);
     expect(prep(state, 'pasta', 1)).toMatchObject({ reason: 'containers-full' });
@@ -127,27 +127,41 @@ describe('cutting ahead', () => {
       send(state, { type: 'GESTURE_PROGRESS', characterId: 'hero-1' });
       return !hero(state).task;
     });
-    expect(state.preps[0]).toMatchObject({ worked: 240 });
-    expect(state.preps[0]!.boosted).toBeGreaterThan(200);
+    expect(state.preps[0]).toMatchObject({ worked: 180 });
+    expect(state.preps[0]!.boosted).toBe(180);
   });
 
-  it('spends nothing when cancelled, walked away from or reloaded halfway', () => {
+  it('keeps one paid tray when cancelled, walked away from or reloaded halfway', () => {
     let state = morning();
     prep(state, 'salad', 4);
     until(state, () => (hero(state).task?.progress ?? 0) > 100);
     expect(send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
-    expect([units(state, 'tomato'), state.preps]).toEqual([20, []]);
-    prep(state, 'salad', 4);
+    expect([units(state, 'tomato'), state.preps]).toEqual([16, []]);
+    send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     until(state, () => (hero(state).task?.progress ?? 0) > 100);
-    go(state, 'pass');
-    expect([hero(state).task, units(state, 'tomato'), state.preps]).toEqual([null, 20, []]);
-    prep(state, 'salad', 4);
+    go(state, 'shelf');
+    expect([hero(state).task, units(state, 'tomato'), state.preps]).toEqual([null, 16, []]);
+    go(state, 'shelf');
+    send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     state = reload(state);
     until(state, () => (hero(state).task?.progress ?? 0) > 100);
     state = reload(state);
     until(state, () => !hero(state).task);
     state = reload(state);
     expect([units(state, 'tomato'), state.preps.map(({ costsMinor }) => costsMinor.length)]).toEqual([16, [4]]);
+  });
+
+  it('covers an order with every portion of a tray, in his hands and on the shelf', () => {
+    const state = morning();
+    ordered(ordered(state, 'salad'), 'salad');
+    prep(state, 'salad', 2);
+    until(state, () => hero(state).task?.operationId === 'chop');
+    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Нарізати на дошці', 'Нарізати на дошці']);
+    go(state, 'shelf');
+    expect(state.aside).toMatchObject({ dishId: 'salad', prep: { costsMinor: [2600, 2600] } });
+    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Забрати з полиці', 'Забрати з полиці']);
+    expect(reservedIngredients(state)).toEqual([]);
+    expect(send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ reason: 'nothing-to-cook' });
   });
 
   it('takes the last day of what went into it, and no more than one day further', () => {
@@ -181,6 +195,7 @@ describe('tips for quick service from the containers', () => {
     state.items.push('e-queue');
     takeSeatedOrders(state);
     const start = state.tick;
+    if (containers) go(state, 'shelf');
     counter(state);
     go(state, 'pass');
     go(state, 'pass', 'hero-2');
@@ -252,11 +267,9 @@ describe('using a prepared portion', () => {
       patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0 });
     takeSeatedOrders(state);
     expect(state.orders.map(order => order.dishId)).toEqual(['pasta']);
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на плиту' });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Забрати порцію з полиці' });
     expect(reservedIngredients(state)).toEqual([]);
-    expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })).toMatchObject({ accepted: true });
-    // Nothing to cut for an order: the board only takes the practice chop.
-    expect(hero(state).task).toMatchObject({ dishId: null });
+    expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'take-first' });
   });
 
   it('goes to the stove from the oldest prep, with its cost and technique', () => {
@@ -267,8 +280,9 @@ describe('using a prepared portion', () => {
     expect(young).toBeGreaterThan(old!);
     state.phase = 'service';
     ordered(state, 'pasta');
+    go(state, 'shelf');
     go(state, 'stove');
-    expect(state.stations.stove!.food).toMatchObject({ dishId: 'pasta', stepsDone: 1, worked: 240, boosted: 0, costMinor: old });
+    expect(state.stations.stove!.food).toMatchObject({ dishId: 'pasta', stepsDone: 2, worked: 180, boosted: 0, costMinor: old });
     expect(state.preps.map(item => item.costsMinor)).toEqual([[old], [young, young]]);
     expect([units(state, 'tomato'), units(state, 'pasta')]).toEqual([0, 5]);
     reload(state);
@@ -279,11 +293,12 @@ describe('using a prepared portion', () => {
     prepped(state, 'salad', 1);
     state.phase = 'service';
     ordered(state, 'salad');
+    go(state, 'shelf');
     expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' })).toMatchObject({ accepted: true });
     until(state, () => hero(state).task?.stage === 'working');
     state = reload(state);
     send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' });
-    expect([state.preps.length, hero(state).carrying]).toEqual([1, null]);
+    expect([state.preps.length, hero(state).carrying]).toEqual([0, expect.objectContaining({ dishId: 'salad', fromPrep: true })]);
     counter(state);
     expect(hero(state).carrying).toMatchObject({ dishId: 'salad', costMinor: 2600 });
     expect([state.preps, units(state, 'tomato')]).toEqual([[], 19]);
@@ -298,11 +313,12 @@ describe('using a prepared portion', () => {
     state.batches = [];
     state.phase = 'service';
     ordered(state, 'hot-sandwich');
-    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на стільницю' });
+    expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Забрати порцію з полиці' });
+    go(state, 'shelf');
     counter(state);
-    expect(hero(state).carrying).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 2 });
+    expect(hero(state).carrying).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 3 });
     go(state, 'stove');
-    expect(state.stations.stove!.food).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 2 });
+    expect(state.stations.stove!.food).toMatchObject({ dishId: 'hot-sandwich', stepsDone: 3 });
   });
 
   it('cannot be plated without a clean plate', () => {
@@ -311,7 +327,7 @@ describe('using a prepared portion', () => {
     state.phase = 'service';
     ordered(state, 'salad');
     state.wares.plate = { clean: 0, dirty: 6 };
-    expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' })).toMatchObject({ accepted: false, reason: 'no-ware' });
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' })).toMatchObject({ accepted: false, reason: 'no-ware' });
   });
 });
 
@@ -348,14 +364,15 @@ describe('overnight', () => {
     expect(menuPortions(state)).toBe(0);
   });
 
-  it('can be prepared while closing, and the deadline leaves a begun one in the stock', () => {
+  it('can be prepared while closing, and the deadline writes off a paid tray', () => {
     const state = morning();
     // A hundred ticks of closing are left, too few for six portions.
     Object.assign(state, { phase: 'closing', tick: 1000, phaseStartTick: 500 });
     ordered(state, 'tea');
     expect(prep(state, 'salad', 6)).toMatchObject({ accepted: true });
     until(state, () => state.phase === 'evening');
-    expect([hero(state).task, state.preps, units(state, 'tomato')]).toEqual([null, [], 20]);
+    expect([hero(state).task, state.preps, units(state, 'tomato')]).toEqual([null, [], 14]);
+    expect(waste(state)).toContainEqual(['salad', 6 * 2600]);
     reload(state);
   });
 });
@@ -453,7 +470,7 @@ describe('the hint for a full pass', () => {
   function jammed(holder: HeroId) {
     const state = morning();
     state.phase = 'service';
-    const food = (dishId: string) => ({ dishId, stepsDone: dishId === 'tea' ? 2 : 3, boosted: 0, worked: 210, doneness: 100, platedTick: 0, costMinor: 100 });
+    const food = (dishId: string) => ({ dishId, stepsDone: dishId === 'tea' ? 3 : 4, boosted: 0, worked: 210, doneness: 100, platedTick: 0, costMinor: 100 });
     state.pass = Array.from({ length: PASS_PLACES }, () => food('tea'));
     hero(state, holder).carrying = food('toast');
     return state;
@@ -517,8 +534,9 @@ describe('the chooser at the board', () => {
     session.changePrep(-4);
     session.confirmPrep();
     expect(offer()).toBeNull();
-    expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'pasta', portions: 2 });
-    // A tap on the board takes the work back in hand instead of asking again.
+    expect(session.heroes()[0]!.task).toMatchObject({ operationId: 'take', dishId: 'pasta', portions: 2 });
+    // A second tap on the board during pickup leaves the route alone.
+    for (let i = 1; i <= 20; i++) session.frame(i * 100);
     session.walkTo('cutting-board');
     expect(offer()).toBeNull();
     expect(session.heroes()[0]!.task).toMatchObject({ portions: 2 });

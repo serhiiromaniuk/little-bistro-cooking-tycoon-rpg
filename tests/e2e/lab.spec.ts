@@ -2,7 +2,7 @@
 // reload, is cooked, served and paid for by real taps, and Mira's copy of the book.
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { collect, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { strips } from '../../src/content/comics';
 import { heroRoles } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
@@ -114,14 +114,15 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   const ticket = page.locator('.ticket');
   await expect(ticket).toContainText(NAME);
 
+  await collect(page);
   await tapTarget(page, 'counter');
-  await finishStep(page, 1);
+  await finishStep(page, 2);
   await tapTarget(page, 'stove');
   await expect.poll(async () => { await advance(page, 30); return ticket.getAttribute('aria-label'); }, { timeout: 30_000 }).toMatch(/Готова/);
   await tapTarget(page, 'stove');
-  await expect.poll(async () => { await advance(page, 10); return (await heroes(page))[0]!.carrying?.stepsDone; }).toBe(2);
+  await expect.poll(async () => { await advance(page, 10); return (await heroes(page))[0]!.carrying?.stepsDone; }).toBe(3);
   await tapTarget(page, 'counter');
-  await finishStep(page, 3);
+  await finishStep(page, 4);
   await expect(hero(page, 1)).toContainText(NAME);
   await tapTarget(page, 'pass');
   await expect.poll(async () => { await advance(page, 20); return (await heroes(page))[0]!.carrying; }).toBeNull();

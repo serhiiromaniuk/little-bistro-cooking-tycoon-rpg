@@ -6,7 +6,7 @@ import { dispatch, type Command } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs } from './waiting';
+import { raw, awaitEggs } from './waiting';
 
 const send = (state: ReturnType<typeof createGameState>, command: Command) => dispatch(state, createPauseController(), command);
 
@@ -113,6 +113,7 @@ it('exposes the second stove only after buying it for 800 hryvnias', () => {
   expect(state.cashMinor).toBe(10_000);
   state.phase = 'morning';
   awaitEggs(state);
+  state.characters[0]!.carrying = raw();
   expect(walk().accepted).toBe(true);
 });
 
@@ -208,9 +209,9 @@ describe('selling equipment back', () => {
   it('keeps the share of a chop left half done', () => {
     const s = night();
     buy(s, 'pro-knife');
-    s.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 96, boostTicks: 0, boosted: 48, dishId: null };
+    s.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 72, boostTicks: 0, boosted: 36, dishId: null };
     expect(sell(s, 'pro-knife').accepted).toBe(true);
-    expect(s.characters[0]!.task).toMatchObject({ progress: 120, boosted: 60 });
+    expect(s.characters[0]!.task).toMatchObject({ progress: 90, boosted: 45 });
   });
 
   it('gives the recipe back with a rebought book, and its experience only once', () => {

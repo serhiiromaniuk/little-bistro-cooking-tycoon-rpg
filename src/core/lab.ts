@@ -20,7 +20,7 @@ export function dishOf(book: readonly LabBookEntry[], id: string): Dish | undefi
   return entry ? { ...dish, name: entry.name } : dish;
 }
 
-const stepNames: Record<Step, string> = { chop: 'нарізати', mix: 'замісити', assemble: 'зібрати', heat: 'приготувати на плиті', plate: 'викласти' };
+const stepNames: Record<Step, string> = { take: 'взяти продукти', chop: 'нарізати', mix: 'замісити', assemble: 'зібрати', heat: 'приготувати на плиті', plate: 'викласти' };
 const ingredientName = (id: string) => ingredients.find(i => i.id === id)!.name.toLowerCase();
 
 /** The family book as the text Mira saves to a file: everything needed to cook from it, and no IDs. */

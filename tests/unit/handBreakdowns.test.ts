@@ -1,3 +1,5 @@
+import { takeForPrep } from '../../src/core/recipes';
+import { raw } from './waiting';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +32,8 @@ describe('hand-work breakdowns', () => {
     state.day = 8;
     const hero = state.characters[0]!;
     hero.cell = { x: 2, y: 1 };
-    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+    hero.carrying = raw('salad');
+    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'salad' };
     for (let tick = 0; tick < 30; tick++) { state.tick = tick; advanceTasks(state); }
     expect(hero.task!.progress).toBe(60);
     state.tick = 30;
@@ -51,7 +54,8 @@ describe('hand-work breakdowns', () => {
       game.batches.push(...(['tomato', 'cucumber', 'oil'] as const).map(ingredientId => ({ id: ingredientId, ingredientId, count: 3, unitCostMinor: 100, expiresDay: null })));
       game.assistantPrep = { dishId: 'salad', count: 1 };
       const worker = game.staff[0]!;
-      worker.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', progress: 0, dishId: 'salad' };
+      worker.carrying = id === 'assistant-1' ? takeForPrep(game, 'salad', 1, true) : { ...raw('salad'), byStaff: true };
+      worker.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', progress: 0 };
       for (let tick = 0; tick < 30; tick++) { game.tick = tick; advanceStaff(game); }
       expect(worker.task?.progress, id).toBe(60);
     }

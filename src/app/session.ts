@@ -26,8 +26,8 @@ import type { SceneId } from '../content/story';
 import { spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
 import type { SupplierId } from '../content/suppliers';
-import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
-import { prepDishes, prepQuote, startRejection, CHOP_ID, TAKE_ID, nextStep } from '../core/recipes';
+import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, type BasketLine } from '../core/stock';
+import { prepDishes, prepQuote, prepRoom, CHOP_ID, TAKE_ID } from '../core/recipes';
 import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { recipeNeeds } from '../core/newRecipes';
@@ -50,7 +50,7 @@ import type { BistroData, NightData } from '../ui/NightScreen';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-/** A tap on the board cuts what is on order; with nothing to cut it offers to prepare portions. */
+/** The morning board offers prep when Lev has empty hands. */
 const BOARD_ID = 'cutting-board';
 /** How long a greeted guest is seen smiling. */
 export const SMILE_TICKS = 20;
@@ -280,7 +280,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const change = (isSlow(state, 'cutting-board') ? SLOW_PERCENT - 100 : 0) + stationChange(state.skills);
     const { passiveRate, boostRate } = findOperation(CHOP_ID)!;
     const seconds = (rate: number, boosted: boolean) => ticksToActiveMs(workTicks(state.fitted, 'cutting-board', work, rate, boosted, change)) / 1000;
-    const freePlaces = state.items.includes(CONTAINERS_ID) ? PREP_PLACES - preparedPortions(state.preps) : null;
+    const freePlaces = state.items.includes(CONTAINERS_ID) ? prepRoom(state) : null;
     return JSON.stringify({
       dishes: prepDishes(state), dishId, portions, freePlaces, costMinor, lastDay, swapped,
       more: !prepQuote(state, cook(), dishId, portions + 1).rejection,
@@ -333,8 +333,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (target === ASIDE_ID) return move.kind === 'put' ? `несе ${thing(move.dishId)} на полицю` : `іде забрати ${thing(move.dishId)}`;
       const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
       if (move.kind === 'put') return `несе ${thing(move.dishId)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`;
-      const going = move.kind === 'take' ? 'знімати' : stove ? 'готувати' : board ? 'різати' : findDish(move.dishId)!.steps[0] === 'mix' ? 'замішувати' : 'збирати';
-      return `іде ${going} ${thing(move.dishId)}`;
+      return `іде знімати ${thing(move.dishId)}`;
     }
     if (task?.stage !== 'working') return load ? 'тримає брудний посуд' : null;
     if (task.operationId === 'wash') return 'миє посуд';
@@ -408,7 +407,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'kettle-busy': 'Чайник зайнятий', 'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
-    'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
+    'take-first': 'Спершу візьми продукти', 'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
     'nothing-to-set-aside': 'Це не відкласти', 'aside-taken': 'Полиця зайнята',
     'spent': 'Лев відпрацював своє', 'on-break': 'У Лева перерва', 'hero-busy': 'Спершу хай дороблять почате',
     'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати', 'bad-count': 'Стільки порцій не нарізати',
@@ -858,12 +857,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       setPrompt(null);
       shelving = null;
       closePrep();
-      // The board has work when a dish waits to be cut, or the hero is still at some.
-      const holding = cook().carrying;
-      const nothingToCut = targetId === BOARD_ID && !(holding && nextStep(holding) === CHOP_ID) && startRejection(state, 'chop') === 'nothing-to-cook'
+      // The morning board offers a prep when Lev has empty hands.
+      const nothingToCut = targetId === BOARD_ID && !cook().carrying
         && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
-      // With nothing on order to cut, Lev is asked what to prepare ahead.
-      if (nothingToCut && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
+      if (nothingToCut && state.phase === 'morning' && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
         const offered = prepDishes(state);
         const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
         if (first) {
@@ -872,7 +869,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
           return;
         }
       }
-      const operation = nothingToCut || (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
+      const operation = (targetId === 'entrance' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) ? undefined : operations.find(({ stationIds }) => stationIds.includes(targetId));
       // A tap on a table clears it only when a dish was left there.
       if (operation?.id === TAKE_ID && (state.phase !== 'morning' || state.orders.length)) send({ type: 'PICKUP', characterId: state.activeCharacterId, targetId });
       else if (operation && operation.id !== TAKE_ID && (operation.id !== 'clear' || state.tableWares[targetId])) send({ type: 'ASSIGN_TASK', characterId: state.activeCharacterId, operationId: operation.id, targetId });

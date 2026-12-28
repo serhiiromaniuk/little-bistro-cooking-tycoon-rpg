@@ -1,7 +1,7 @@
 // Teaching the first service and telling the story (TR §3.3 «T19 story»). A hint is read off the
 // state and never waited for: an event teaches its lesson however it came about, and a hint only ever
 // names a move the core takes. A scene is read off the state too, and stops nothing.
-import { allDishes } from '../content/dishes.ts';
+import { allDishes, findDish } from '../content/dishes.ts';
 import { dishOf } from './lab.ts';
 import { heroRoles, RACK_ENTRY_ID } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
@@ -22,9 +22,9 @@ import { findExplanation, findScene, lessons, type ExplanationId, type LessonId,
 import type { Strip } from '../content/comics.ts';
 import { fullPatience } from './guests.ts';
 import { workingStoves } from './breakdowns.ts';
-import { burnerOf, heatOf, stoveRejection } from './heat.ts';
+import { burnerOf, heatOf } from './heat.ts';
 import { ownerOf } from './movement.ts';
-import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
+import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
 import { sinkJob, takesFromRack, toWash, WARE_KINDS, handsHoldWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
@@ -126,14 +126,23 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
       const slot = empty ?? slots.find(slot => heatOf(state.stations[slot]!, state.tick, state.skills, burnerOf(state, slot)).stage === 'burnt');
       return next === 'heat' && slot ? walk(cook, slot) : null;
     }
-    if (empty && !stoveRejection(state, cook, empty)) return walk(cook, empty);
-    return free(state, 'counter') && !assembleRejection(state, cook) ? work(cook, 'counter', 'assemble') : null;
+    if (kitchenMove(state, ASIDE_ID)) return walk(cook, ASIDE_ID);
+    for (const source of ['tea-corner', 'fridge']) {
+      const pickup = pickupFor(state, cook, source);
+      if (typeof pickup === 'string' || !free(state, pickup.stops[0]!)) continue;
+      const next = findDish(pickup.order.dishId)!.steps[1];
+      if (next === 'heat' && !empty) continue;
+      if (next === 'chop' && !free(state, 'cutting-board')) continue;
+      if ((next === 'assemble' || next === 'mix') && !free(state, 'counter')) continue;
+      return work(cook, pickup.stops[0]!, 'take');
+    }
+    return null;
   },
 
   chop: state => {
     const cook = cookOf(state);
     if (!cook) return null;
-    return idle(cook) && free(state, 'cutting-board') && !chopRejection(state, cook) ? work(cook, 'cutting-board', 'chop') : null;
+    return idle(cook) && free(state, 'cutting-board') && !chopRejection(cook) ? work(cook, 'cutting-board', 'chop') : null;
   },
 
   take: state => {

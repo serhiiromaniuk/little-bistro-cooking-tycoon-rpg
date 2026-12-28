@@ -84,7 +84,7 @@ describe('the first order', () => {
   it.each([1, 2, 3, 4, 5])('is walked from the door to the money by the hints alone (seed %i)', (seed) => {
     const state = createGameState(seed);
     expect(followHints(state, () => state.story.learned.includes('pay'))).toEqual([
-      'open', 'order hero-2 table-1', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
+      'open', 'order hero-2 table-1', 'load hero-1 tea-corner', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
       'serve hero-2 pass', 'serve hero-2 table-1', 'wash hero-1 rack', 'pay hero-2 cash-desk',
     ]);
     expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
@@ -98,6 +98,7 @@ describe('the first order', () => {
     walk(state, 'hero-2', 'table-1');
     // She goes to the till with nobody to charge, while he cooks and then strolls with the tea.
     walk(state, 'hero-2', 'cash-desk');
+    go(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'tea-corner' });
     walk(state, 'hero-1', 'stove');
     ready(state);
     walk(state, 'hero-1', 'stove');
@@ -125,6 +126,8 @@ describe('the first order', () => {
     state.guests = seated().guests;
     state.guests[0]!.phase = 'waiting-food';
     state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'toast', priceMinor: 5500 }];
+    expect(hintOf(state)).toMatchObject({ lessonId: 'load', targetId: 'dry-shelf', operationId: 'take' });
+    go(state, moveOf(hintOf(state)!));
     expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'counter', operationId: 'assemble' });
     counter(state);
     expect(hintOf(state)).toEqual({ lessonId: 'load', characterId: 'hero-1', targetId: 'stove', operationId: null });
@@ -143,6 +146,7 @@ describe('the first order', () => {
     state.guests = seated().guests;
     state.guests[0]!.phase = 'waiting-food';
     state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'salad', priceMinor: 7500 }];
+    go(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     expect(hintOf(state)).toEqual({ lessonId: 'chop', characterId: 'hero-1', targetId: 'cutting-board', operationId: 'chop' });
     go(state, moveOf(hintOf(state)!));
     expect(state.story.learned).toContain('chop');
@@ -150,8 +154,8 @@ describe('the first order', () => {
   });
 
   it.each([
-    ['pasta', ['chop', 'load', 'plate'], ['cutting-board', 'stove', 'counter']],
-    ['hot-sandwich', ['chop', 'load', 'load'], ['cutting-board', 'counter', 'stove']],
+    ['pasta', ['load', 'chop', 'load', 'plate'], ['dry-shelf', 'cutting-board', 'stove', 'counter']],
+    ['hot-sandwich', ['load', 'chop', 'load', 'load'], ['dry-shelf', 'cutting-board', 'counter', 'stove']],
   ])('names the next station of %s at every step', (dishId, lessonIds, targets) => {
     const state = createGameState(1);
     state.story.learned = ['open', 'order', 'take', 'pass', 'serve'];
@@ -531,7 +535,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
   switch (lessonId) {
     case 'open': return ['BISTRO_OPENED'];
     case 'order': return ['ORDER_TAKEN', 'GUEST_LEFT'];
-    case 'load': return targetId === 'counter' ? ['TASK_ASSIGNED'] : ['DISH_LOADED'];
+    case 'load': return targetId === 'stove' ? ['DISH_LOADED'] : targetId === 'shelf' ? ['FOOD_TAKEN_BACK'] : ['TASK_ASSIGNED'];
     case 'take': return ['DISH_TAKEN'];
     case 'pass': return ['FOOD_PASSED'];
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
@@ -607,5 +611,5 @@ it('hints at no move the core would refuse, whatever the player has done', () =>
   // A jammed pass hardly comes up by chance; it has a test of its own.
   const byDay = lessons.map(({ id }) => id).filter(id => id !== 'stock' && id !== 'shop' && id !== 'skill' && id !== 'discard');
   expect([...found].map(key => key.split(' ')[0])).toEqual(expect.arrayContaining(byDay));
-  expect([...found]).toEqual(expect.arrayContaining(['load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
+  expect([...found]).toEqual(expect.arrayContaining(['load dry-shelf', 'load counter', 'load stove', 'serve pass', 'serve table-1', 'clear table-2']));
 }, 20_000);

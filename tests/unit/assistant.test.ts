@@ -71,12 +71,12 @@ describe('assistant prep assignment', () => {
   it('keeps the target through a reload while walking and cuts only the target', () => {
     let { state, pause } = setup();
     step(state, pause);
-    expect(state.staff[0]!.task).toMatchObject({ operationId: 'chop', stage: 'walking' });
+    expect(state.staff[0]!.task).toMatchObject({ operationId: 'take', stage: 'walking' });
     const result = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
     expect(result.ok).toBe(true);
     if (!result.ok) throw Error(result.reason);
     state = result.snapshot.state;
-    for (let i = 0; i < 500 && state.staff[0]!.task?.stage !== 'working'; i++) step(state, pause);
+    for (let i = 0; i < 500 && (state.staff[0]!.task?.operationId !== 'chop' || state.staff[0]!.task?.stage !== 'working'); i++) step(state, pause);
     expect(state.staff[0]!.task?.stage).toBe('working');
     step(state, pause);
     const working = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
@@ -105,18 +105,18 @@ describe('assistant prep assignment', () => {
     expect(state.preps).toHaveLength(0);
     expect(state.batches.every(batch => batch.count === 1)).toBe(true);
   });
-  it('saves and drops the cut when its ingredients are taken between two ticks', () => {
+  it('saves and finishes the cut after the last ingredients leave stock', () => {
     const setUp = setup(), { pause } = setUp;
     let { state } = setUp;
-    for (let i = 0; i < 500 && state.staff[0]!.task?.stage !== 'working'; i++) step(state, pause);
+    for (let i = 0; i < 500 && (state.staff[0]!.task?.operationId !== 'chop' || state.staff[0]!.task?.stage !== 'working'); i++) step(state, pause);
     expect(state.staff[0]!.task).toMatchObject({ operationId: 'chop', stage: 'working' });
     state.batches = [];
     const loaded = readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1))));
     if (!loaded.ok) throw Error(loaded.reason);
     state = loaded.snapshot.state;
-    step(state, pause);
+    for (let i = 0; i < 100; i++) step(state, pause);
     expect(state.staff[0]!.task?.operationId).not.toBe('chop');
-    expect(state.preps).toHaveLength(0);
+    expect(state.preps).toHaveLength(1);
   });
   it('obeys washing before cutting when both are available', () => {
     const { state, pause } = setup();

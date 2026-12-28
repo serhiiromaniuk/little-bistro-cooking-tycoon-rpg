@@ -13,7 +13,7 @@ import { roomOf } from '../../src/core/room';
 import { closeBooks } from '../../src/core/ledger';
 import { startLayout } from '../../src/content/layout';
 import { buyStock } from '../../src/core/suppliers';
-import { awaitEggs, cooked, pan, plated, takeWares } from './waiting';
+import { awaitEggs, cooked, pan, plated, raw, takeWares } from './waiting';
 
 
 const savedAt = '2026-12-25T10:00:00.000Z';
@@ -201,6 +201,7 @@ describe('saved walks', () => {
   function walking(): any {
     const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
     step(state, pause);
@@ -282,6 +283,7 @@ describe('view choice', () => {
     const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
     dispatch(state, pause, { type: 'SELECT_CHARACTER', characterId: 'hero-2' });
+    state.characters[0]!.carrying = raw();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
     step(state, pause);
@@ -304,6 +306,7 @@ describe('saved stove', () => {
   function heating() {
     const state = awaitEggs(createGameState(1));
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     for (let i = 0; i < 9; i += 1) step(state, pause);
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'sink' });
@@ -350,7 +353,7 @@ describe('saved stove', () => {
     ['a stored stage', (state) => { state.stations.stove.stage = 'ready'; }],
     ['an unknown dish', (state) => { state.stations.stove.food.dishId = 'borshch'; }],
     ['a dish that does not start on the stove', (state) => { state.stations.stove.food.dishId = 'toast'; }],
-    ['a pan that is already cooked', (state) => { Object.assign(state.stations.stove.food, { stepsDone: 1, doneness: 100 }); }],
+    ['a pan that is already cooked', (state) => { Object.assign(state.stations.stove.food, { stepsDone: 2, doneness: 100 }); }],
     ['a pan from the future', (state) => { state.stations.stove.startTick = state.tick + 1; }],
     ['a negative start', (state) => { state.stations.stove.startTick = -1; }],
     ['a fractional start', (state) => { state.stations.stove.startTick = 1.5; }],
@@ -366,6 +369,7 @@ describe('saved tasks', () => {
   function chopping(): { state: GameState; pause: ReturnType<typeof createPauseController> } {
     const state = createGameState(1);
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw('salad');
     dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     while (state.characters[0]!.walk) step(state, pause);
     for (let i = 0; i < 4; i += 1) step(state, pause);
@@ -378,7 +382,7 @@ describe('saved tasks', () => {
 
   it('round trips mid-task and finishes on the same tick with one completion', () => {
     const { state, pause } = chopping();
-    expect(state.characters[0]!.task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 20, boostTicks: 5, boosted: 8, dishId: null });
+    expect(state.characters[0]!.task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 18, boostTicks: 5, boosted: 6, dishId: 'salad' });
     const restored = accepted(stored(state)).state;
     expect(restored).toStrictEqual(state);
 
@@ -393,12 +397,13 @@ describe('saved tasks', () => {
     };
     const whole = run(state);
     expect(run(restored)).toEqual(whole);
-    expect(whole.events).toEqual([{ type: 'TASK_COMPLETED', characterId: 'hero-1', operationId: 'chop' }]);
+    expect(whole.events).toEqual([{ type: 'TASK_COMPLETED', characterId: 'hero-1', operationId: 'chop' }, { type: 'DISH_CHOPPED', characterId: 'hero-1', dishId: 'salad' }]);
   });
 
   it('round trips a task still on its way, keeping the station reserved', () => {
     const state = createGameState(1);
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw('salad');
     dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     step(state, pause);
 
@@ -415,7 +420,7 @@ describe('saved tasks', () => {
     ['an unknown operation', (_, first) => { first.task.operationId = 'juggle'; }],
     ['an unknown stage', (_, first) => { first.task.stage = 'done'; }],
     ['an unknown mode', (_, first) => { first.task.mode = 'auto'; }],
-    ['a finished task', (_, first) => { first.task.progress = 240; }],
+    ['a finished task', (_, first) => { first.task.progress = 180; }],
     ['negative progress', (_, first) => { first.task.progress = -1; }],
     ['fractional progress', (_, first) => { first.task.progress = 1.5; }],
     ['a stacked boost', (_, first) => { first.task.boostTicks = 7; }],
@@ -459,23 +464,23 @@ describe('saved recipes', () => {
   }
   const stored = (): any => JSON.parse(JSON.stringify(createSnapshot(cookingAll().state, 1, savedAt)));
   /** The father with an assembled toast instead of his work, to damage. */
-  const heldToast = (state: any) => Object.assign(state.characters[0], { task: null, carrying: { ...plated(100, 'toast'), stepsDone: 1, worked: 210, doneness: null, platedTick: null } }).carrying;
+  const heldToast = (state: any) => Object.assign(state.characters[0], { task: null, carrying: { ...plated(100, 'toast'), stepsDone: 2, worked: 210, doneness: null, platedTick: null } }).carrying;
 
   it('round trips mid-plating and finishes with the same food', () => {
     const { state, pause } = cookingAll();
-    expect(state.characters[0]!.task).toMatchObject({ targetId: 'counter', dishId: 'fried-eggs', progress: 21, boosted: 21 });
+    expect(state.characters[0]!.task).toMatchObject({ targetId: 'counter', dishId: 'fried-eggs', progress: 18, boosted: 18 });
     const restored = accepted(stored()).state;
     expect(restored).toStrictEqual(state);
     for (let i = 0; i < 100; i += 1) { step(state, pause); step(restored, pause); }
     expect(restored).toStrictEqual(state);
-    // Six boosted ticks of 7 out of 210, the rest passive.
-    expect(restored.characters[0]!.carrying).toMatchObject({ stepsDone: 2, boosted: 42, worked: 210 });
+    // Six boosted ticks of 6 out of 180, the rest passive.
+    expect(restored.characters[0]!.carrying).toMatchObject({ stepsDone: 3, boosted: 36, worked: 180 });
   });
 
   it.each<[string, (state: any) => void]>([
     ['unplated food on the pass', (state) => { state.pass = [state.characters[0].carrying]; }],
     ['food with no step done in hands', (state) => { Object.assign(heldToast(state), { stepsDone: 0, worked: 0 }); }],
-    ['more steps than the recipe has', (state) => { state.characters[0].carrying.stepsDone = 3; }],
+    ['more steps than the recipe has', (state) => { state.characters[0].carrying.stepsDone = 4; }],
     ['doneness before the heat', (state) => { heldToast(state).doneness = 100; }],
     ['heated food without doneness', (state) => { state.characters[0].carrying.doneness = null; }],
     ['a plating time before the last step', (state) => { state.characters[0].carrying.platedTick = 1; }],
@@ -665,10 +670,10 @@ describe('food costs in saves', () => {
     expect(readSnapshot(freeze(data))).toEqual({ ok: false, reason: 'corrupt' });
   });
 
-  it('rejects an assembly under way without its ingredients, but not one still on the way', () => {
+  it('restores a paid pickup without stock and a walk before first touch', () => {
     const state = awaitEggs(createGameState(1));
     state.orders[0]!.dishId = 'toast';
-    dispatch(state, createPauseController(), { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
+    dispatch(state, createPauseController(), { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     const bare = () => {
       const data = createSnapshot(state, 1);
       data.state.batches.find(({ ingredientId }) => ingredientId === 'bread')!.count = 0;
@@ -678,7 +683,7 @@ describe('food costs in saves', () => {
     expect(bare()).toBe(true);
     while (state.characters[0]!.walk) step(state, createPauseController());
     expect(state.characters[0]!.task!.stage).toBe('working');
-    expect(bare()).toBe(false);
+    expect(bare()).toBe(true);
   });
 });
 
@@ -908,7 +913,8 @@ describe('saved skills and book', () => {
     state.skills = ['F01', 'D03'];
     const hero = state.characters[0]!;
     hero.cell = { x: 2, y: 1 };
-    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 0, boosted: 0, boostTicks: 7, dishId: null };
+    hero.carrying = raw('salad');
+    hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 0, boosted: 0, boostTicks: 7, dishId: 'salad' };
     state.phase = 'service';
     state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: true, warned: false, patience: 2970, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { x: 10, y: 2 }, path: [], stepTicks: 0 }];
     expect(accepted(createSnapshot(state, 1)).state).toEqual(state);
@@ -930,10 +936,11 @@ describe('a salad in a save', () => {
     state.phase = 'service';
     for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
     state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'cutting-board')!.anchors[0]! };
+    state.characters[0]!.carrying = raw('salad');
     state.characters[0]!.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 30, boostTicks: 0, boosted: 0, dishId: 'salad' };
     return state;
   }
-  const cut = { dishId: 'salad', stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2600 };
+  const cut = { dishId: 'salad', stepsDone: 2, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2600 };
 
   it('keeps the dish being cut and the food already cut', () => {
     const state = cutting();
@@ -945,7 +952,7 @@ describe('a salad in a save', () => {
   it.each<[string, (state: GameState) => void]>([
     ['a dish that is not cut', state => { state.characters[0]!.task!.dishId = 'toast'; }],
     ['an unknown dish', state => { state.characters[0]!.task!.dishId = 'borshch'; }],
-    ['no stock for it', state => { state.batches.find(batch => batch.ingredientId === 'oil')!.count = 0; }],
+    ['no food in hands', state => { state.characters[0]!.carrying = null; }],
     ['food already in hands', state => { state.characters[0]!.carrying = cut; }],
     ['a salad off the stove', state => { Object.assign(state.characters[0]!, { task: null, carrying: { ...cut, doneness: 100 } }); }],
   ])('refuses %s', (_, damage) => {
@@ -961,7 +968,7 @@ describe('a sandwich at the counter in a save', () => {
     state.day = 5;
     state.phase = 'service';
     state.characters[0]!.cell = { ...startLayout.entries.find(entry => entry.id === 'counter')!.anchors[0]! };
-    state.characters[0]!.carrying = { dishId, stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 3000 };
+    state.characters[0]!.carrying = { dishId, stepsDone: 2, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 3000 };
     state.characters[0]!.task = { operationId: 'assemble', targetId: 'counter', stage: 'working', mode: 'passive', progress: 30, boostTicks: 0, boosted: 0, dishId };
     return state;
   }
@@ -985,10 +992,11 @@ describe('the knife in a save', () => {
   it('holds a chop to the shorter work of the knife', () => {
     const state = createGameState(1);
     Object.assign(state.characters[0]!, { cell: { x: 2, y: 1 },
-      task: { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 191, boostTicks: 0, boosted: 0, dishId: null } });
+      task: { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 143, boostTicks: 0, boosted: 0, dishId: 'salad' } });
+    state.characters[0]!.carrying = raw('salad');
     state.items = ['pro-knife'];
     expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true, snapshot: { state: { items: ['pro-knife'] } } });
-    state.characters[0]!.task!.progress = 192;
+    state.characters[0]!.task!.progress = 144;
     expect(readSnapshot(createSnapshot(state, 1))).toEqual({ ok: false, reason: 'corrupt' });
     state.items = [];
     expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);

@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { paintedIcons } from './icons';
 import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
@@ -77,16 +77,17 @@ async function skipTo(page: Page, tick: number) {
 async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   const { name, heatingTicks } = findDish(dishId)!;
   await hero(page, 1);
+  await collect(page, dishId === 'tea' ? 'tea-corner' : 'fridge');
   await tap(page, 'stove');
   await advanceUntil(page, async () => (await saved(page)).stations.stove?.food.dishId).toBe(dishId);
   await expect.poll(async () => (await saved(page)).stations.stove?.food.dishId).toBe(dishId);
   await skipTo(page, (await saved(page)).stations.stove!.startTick + heatingTicks);
   await tap(page, 'stove');
-  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
-  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(1);
-  await tap(page, 'counter');
   await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
-  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 15_000 }).toBe(2);
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(2);
+  await tap(page, 'counter');
+  await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
+  await expect.poll(async () => (await heroes(page))[0]!.carrying?.stepsDone, { timeout: 15_000 }).toBe(3);
   await tap(page, 'pass');
   await advanceUntil(page, () => ticket(page).and(page.getByLabel(new RegExp(`${name}.*На видачі`))).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', new RegExp(`${name}.*На видачі`), { timeout: 10_000 });

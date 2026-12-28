@@ -108,9 +108,9 @@ describe('family book', () => {
     const state = ordered(night([[TOAST, 'Тепла мрія']]), TOAST);
     state.menu.push(TOAST);
     const before = ['bread', 'mozzarella', 'cheese'].map(id => stockOf(state, id));
-    accept(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble', targetId: 'counter' });
+    accept(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     const pause = createPauseController();
-    for (let i = 0; i < 400 && !state.characters[0]!.carrying; i++) step(state, pause);
+    for (let i = 0; i < 400 && state.characters[0]!.task; i++) step(state, pause);
     expect(state.characters[0]!.carrying).toMatchObject({ dishId: TOAST, costMinor: 3300 });
     expect(['bread', 'mozzarella', 'cheese'].map(id => stockOf(state, id))).toEqual([before[0]! - 1, before[1]! - 1, before[2]]);
     expect(loaded(state).characters[0]!.carrying).toEqual(state.characters[0]!.carrying);

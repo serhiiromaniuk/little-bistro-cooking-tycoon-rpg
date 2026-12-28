@@ -5,7 +5,7 @@ import { addPauseReason, clearPauseReason, createPauseController } from '../../s
 import { drawInt } from '../../src/core/rng.ts';
 import { createGameState, focusedZone } from '../../src/core/state.ts';
 import { awaitEggs } from './waiting.ts';
-import { pan } from './waiting';
+import { raw, pan } from './waiting';
 
 describe('command dispatch', () => {
   it('replays every result and final state through pause, rejection and resume', () => {
@@ -81,6 +81,7 @@ describe('task commands', () => {
   it('replays the same results and state from the same commands and ticks', () => {
     function run() {
       const state = createGameState(7);
+      state.characters[0]!.carrying = raw('salad');
       const pause = createPauseController();
       const log: unknown[] = [];
       const commands: Command[] = [
@@ -104,6 +105,7 @@ describe('task commands', () => {
 describe('view choice', () => {
   function walking() {
     const state = awaitEggs(createGameState(0));
+    state.characters[0]!.carrying = raw();
     const pause = createPauseController();
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' });
     dispatch(state, pause, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
@@ -185,6 +187,7 @@ describe('stove orders', () => {
   function cooking() {
     const state = awaitEggs(createGameState(0), 2);
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw();
     dispatch(state, pause, tap('hero-1'));
     while (state.characters[0]!.walk) step(state, pause);
     return { state, pause };
@@ -207,6 +210,8 @@ describe('stove orders', () => {
 
     expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_TAKEN', characterId: 'hero-1', dishId: 'fried-eggs', doneness: 100 }]);
     expect(state.stations.stove).toBeNull();
+    expect(dispatch(state, pause, tap('hero-1'))).toMatchObject({ accepted: false, reason: 'hands-full' });
+    state.characters[0]!.carrying = raw();
     expect(dispatch(state, pause, tap('hero-1')).events).toEqual([{ type: 'DISH_LOADED', characterId: 'hero-1', dishId: 'fried-eggs' }]);
     expect(state.stations.stove).toEqual(pan(state.tick));
   });
@@ -225,6 +230,7 @@ describe('stove orders', () => {
   it('does not use the stove while paused, in a frozen phase or on a cancelled walk', () => {
     const state = awaitEggs(createGameState(0));
     const pause = createPauseController();
+    state.characters[0]!.carrying = raw();
     dispatch(state, pause, tap('hero-1'));
     step(state, pause);
     dispatch(state, pause, { type: 'PAUSE' });

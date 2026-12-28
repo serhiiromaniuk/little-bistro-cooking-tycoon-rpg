@@ -2,8 +2,8 @@
 // Node runs this file directly for validate:content, so a runtime import needs its `.ts` path.
 import { variants } from './variants.ts';
 
-/** `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
-export type Step = 'chop' | 'mix' | 'assemble' | 'heat' | 'plate';
+/** `take` collects the ingredients, `chop` is done at the board, `assemble` and `plate` at the counter, `heat` on the stove. */
+export type Step = 'take' | 'chop' | 'mix' | 'assemble' | 'heat' | 'plate';
 export type Tag = 'light' | 'traditional' | 'hearty' | 'homely' | 'drink';
 /** Shown in the menu, so that the player can tell what a guest may like (GDD §6). */
 export const tagNames: Record<Tag, string> = { light: 'легке', traditional: 'традиційне', hearty: 'ситне', homely: 'домашнє', drink: 'напій' };
@@ -44,19 +44,19 @@ export interface Dish {
 }
 
 export const dishes: readonly Dish[] = [
-  { id: 'tea', name: 'Чай', gender: 'm', steps: ['heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional', 'drink'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
-  { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'butter', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
-  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', accusative: 'Яєчню', steps: ['heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
-  { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
-  { id: 'pasta', name: 'Паста з томатами', gender: 'f', accusative: 'Пасту з томатами', steps: ['chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
-  { id: 'soup', name: 'Домашній суп', gender: 'm', steps: ['chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
-  { id: 'pancakes', name: 'Млинці', gender: 'm', steps: ['mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'breakfast-book' },
-  { id: 'hot-sandwich', name: 'Гарячий бутерброд', gender: 'm', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
+  { id: 'tea', name: 'Чай', gender: 'm', steps: ['take', 'heat', 'plate'], priceMinor: 3000, ingredients: ['tea', 'water'], ware: 'cup', tags: ['light', 'traditional', 'drink'], heatingTicks: 80, readyTicks: 200, overcookingTicks: 200, burns: false, fromDay: 1 },
+  { id: 'toast', name: 'Тост із сиром', gender: 'm', steps: ['take', 'assemble', 'heat', 'plate'], priceMinor: 5500, ingredients: ['bread', 'butter', 'cheese'], ware: 'plate', tags: ['hearty'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
+  { id: 'fried-eggs', name: 'Яєчня', gender: 'f', accusative: 'Яєчню', steps: ['take', 'heat', 'plate'], priceMinor: 7000, ingredients: ['eggs', 'butter'], ware: 'plate', tags: ['homely', 'hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1 },
+  { id: 'salad', name: 'Овочевий салат', gender: 'm', steps: ['take', 'chop', 'plate'], priceMinor: 7500, ingredients: ['tomato', 'cucumber', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 2 },
+  { id: 'pasta', name: 'Паста з томатами', gender: 'f', accusative: 'Пасту з томатами', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 10000, ingredients: ['pasta', 'tomato', 'oil'], ware: 'plate', tags: ['hearty'], heatingTicks: 200, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 3 },
+  { id: 'soup', name: 'Домашній суп', gender: 'm', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 8500, ingredients: ['carrot', 'potato', 'water', 'broth'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 300, readyTicks: 200, overcookingTicks: 200, burns: true, fromDay: 4 },
+  { id: 'pancakes', name: 'Млинці', gender: 'm', steps: ['take', 'mix', 'heat', 'plate'], priceMinor: 9500, ingredients: ['flour', 'eggs', 'milk', 'butter'], ware: 'plate', tags: ['homely'], heatingTicks: 140, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'breakfast-book' },
+  { id: 'hot-sandwich', name: 'Гарячий бутерброд', gender: 'm', steps: ['take', 'chop', 'assemble', 'heat', 'plate'], priceMinor: 8500, ingredients: ['bread', 'cheese', 'tomato'], ware: 'plate', tags: ['hearty'], heatingTicks: 120, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 5 },
   // Italian cooking: dearer, for office guests, couples and gourmets (GDD §5).
-  { id: 'caprese', name: 'Салат капрезе', gender: 'm', steps: ['chop', 'plate'], priceMinor: 10000, ingredients: ['mozzarella', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 1, book: 'italian-book' },
-  { id: 'bruschetta', name: 'Брускета', gender: 'f', accusative: 'Брускету', steps: ['chop', 'assemble', 'heat', 'plate'], priceMinor: 9500, ingredients: ['bread', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light', 'traditional'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'italian-book' },
-  { id: 'mushroom-pasta', name: 'Паста з грибами', gender: 'f', accusative: 'Пасту з грибами', steps: ['chop', 'heat', 'plate'], priceMinor: 14000, ingredients: ['pasta', 'mushrooms', 'cream'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 220, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 1, book: 'italian-book' },
-  { id: 'pizza', name: 'Піца Маргарита', gender: 'f', accusative: 'Піцу Маргарита', steps: ['mix', 'heat', 'plate'], priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'caprese', name: 'Салат капрезе', gender: 'm', steps: ['take', 'chop', 'plate'], priceMinor: 10000, ingredients: ['mozzarella', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light'], heatingTicks: 0, readyTicks: 0, overcookingTicks: 0, burns: false, fromDay: 1, book: 'italian-book' },
+  { id: 'bruschetta', name: 'Брускета', gender: 'f', accusative: 'Брускету', steps: ['take', 'chop', 'assemble', 'heat', 'plate'], priceMinor: 9500, ingredients: ['bread', 'tomato', 'basil', 'oil'], ware: 'plate', tags: ['light', 'traditional'], heatingTicks: 100, readyTicks: 80, overcookingTicks: 80, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'mushroom-pasta', name: 'Паста з грибами', gender: 'f', accusative: 'Пасту з грибами', steps: ['take', 'chop', 'heat', 'plate'], priceMinor: 14000, ingredients: ['pasta', 'mushrooms', 'cream'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 220, readyTicks: 120, overcookingTicks: 120, burns: true, fromDay: 1, book: 'italian-book' },
+  { id: 'pizza', name: 'Піца Маргарита', gender: 'f', accusative: 'Піцу Маргарита', steps: ['take', 'mix', 'heat', 'plate'], priceMinor: 13000, ingredients: ['flour', 'mozzarella', 'tomato', 'basil'], ware: 'plate', tags: ['homely', 'traditional'], heatingTicks: 200, readyTicks: 100, overcookingTicks: 100, burns: true, fromDay: 1, book: 'italian-book' },
 ];
 
 /** How well Lev knows a dish (TR §3.3 «T25 mastery»): each stage from so many servings, and what it adds to `Q`. TUNE. */

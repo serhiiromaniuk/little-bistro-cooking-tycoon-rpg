@@ -1,6 +1,6 @@
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs, awaitToast, cooked, plated, takeWares } from '../unit/waiting';
-import { cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
+import { collect, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import type { Page } from '@playwright/test';
 
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
@@ -100,6 +100,7 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   await continueSeeded(page, awaitToast(createGameState(1)), side);
   await expect(panel).toHaveCount(0);
   await page.locator('.notice summary').tap();
+  await collect(page);
   await tapCounter();
   await expect(panel).toBeVisible();
   await expectPanelClear(page, side, size);
@@ -117,16 +118,17 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
     return task();
   }, { intervals: [20] }).toBeNull();
   await expect(panel).toHaveCount(0);
-  // Every tap was a whole stroke, 6 ticks of 8 units, but for the last two: the end cuts one short,
+  // Every tap was a whole stroke, 6 ticks of 6 units, but for the last two: the end cuts one short,
   // and one may land just after it. Judged by the work and not by the clock, which runs on while a
   // busy machine is late with a tap.
-  expect((await heroes(page))[0]!.carrying!.boosted).toBeGreaterThanOrEqual(Math.max(1, strokes - 2) * 6 * 8);
+  expect((await heroes(page))[0]!.carrying!.boosted).toBeGreaterThanOrEqual(Math.max(1, strokes - 2) * 6 * 6);
   // None of the taps on the card reached the room.
   expect(await page.evaluate(() => window.__bistro!.selected)).toBe('counter');
   expect((await heroes(page))[0]!.walk).toBeNull();
 
-  // The assembled toast needs the stove next; without it the counter can start another.
+  // The assembled toast needs the stove next; a new one needs another pickup.
   await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
+  await collect(page);
   await tapCounter();
   await panel.getByRole('button', { name: 'Хай робить сам' }).tap();
   await expect(panel).toHaveCount(0);

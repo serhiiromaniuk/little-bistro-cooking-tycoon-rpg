@@ -7,7 +7,7 @@ import { temporaryFix } from '../content/modifications.ts';
 import { TICKS_PER_GAME_HOUR } from './shift.ts';
 import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
-import { beginFood, firstWanted, nextStep, startRejection, type StartRejection } from './recipes.ts';
+import { nextStep } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
 import type { StoveSlot } from '../content/layout.ts';
 
@@ -31,7 +31,7 @@ export type HeatEvent =
   | { type: 'DISH_TAKEN'; characterId: HeroId; dishId: string; doneness: number }
   | { type: 'DISH_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number };
 
-export type HeatRejection = StartRejection | 'not-ready' | 'hands-full';
+export type HeatRejection = 'take-first' | 'not-ready' | 'hands-full';
 
 /** What a burner does to the pan on it: its fitting (D09) and a breakdown. */
 export interface Burner {
@@ -108,7 +108,7 @@ export function stoveRejection(state: GameState, cook: CharacterState, slot: Sto
   // Nobody cooks with dirty ware in their hands.
   if (cook.load) return 'hands-full';
   const pan = state.stations[slot];
-  if (!pan) return holdsRaw(cook) ? null : startRejection(state, 'heat');
+  if (!pan) return holdsRaw(cook) ? null : cook.carrying ? 'hands-full' : 'take-first';
   const { stage } = heatOf(pan, state.tick, state.skills, burnerOf(state, slot));
   if (stage === 'heating') return 'not-ready';
   // Food that goes on next changes places with the dish that comes off.
@@ -116,21 +116,16 @@ export function stoveRejection(state: GameState, cook: CharacterState, slot: Sto
 }
 
 /**
- * The one obvious thing a hero at the stove does now: put on the food in hands, or cook for the
- * first order that starts here, from the stock or from the containers, take the dish into empty hands or swap it for the food that
- * goes on next, or throw a burnt one away.
+ * Put the food in hands on the burner, lift it, swap it or discard a burnt dish.
  * Call only when `stoveRejection` is null.
  */
 export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot = 'stove'): HeatEvent[] {
   const pan = state.stations[slot];
   const characterId = cook.id;
   if (!pan) {
-    let food: Food;
-    if (holdsRaw(cook)) {
-      food = cook.carrying!;
-      delete food.picked;
-      cook.carrying = null;
-    } else food = beginFood(state, firstWanted(state, 'heat')!);
+    if (!holdsRaw(cook)) return [];
+    const food = cook.carrying!;
+    cook.carrying = null;
     state.stations[slot] = { food, startTick: state.tick };
     return [{ type: 'DISH_LOADED', characterId, dishId: food.dishId }];
   }
@@ -146,7 +141,6 @@ export function useStove(state: GameState, cook: CharacterState, slot: StoveSlot
   cook.carrying = { ...food, stepsDone: food.stepsDone + 1, doneness };
   const taken: HeatEvent = { type: 'DISH_TAKEN', characterId, dishId, doneness };
   if (!raw || isOut(state, slot)) return [taken];
-  delete raw.picked;
   state.stations[slot] = { food: raw, startTick: state.tick };
   return [taken, { type: 'DISH_LOADED', characterId, dishId: raw.dishId }];
 }

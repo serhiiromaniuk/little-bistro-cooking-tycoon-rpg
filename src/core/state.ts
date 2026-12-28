@@ -98,7 +98,7 @@ export interface WorkerTask {
   stage: TaskStage;
   /** Work units done. A finished task is removed. */
   progress: number;
-  /** The new dish a cook is about to begin or is working on; gone once his food is in the pan. */
+  /** The dish a worker is on the way to collect, until first touch. */
   dishId?: string;
 }
 
@@ -126,7 +126,7 @@ export interface Food {
   dishId: string;
   /** Steps of the recipe already done. */
   stepsDone: number;
-  /** Work units of all counter steps done, and how many of them were boosted by hand. */
+  /** Work units of finished hand steps, and how many were boosted. */
   boosted: number;
   worked: number;
   /** As it was when taken off the stove; null before that. */
@@ -141,8 +141,8 @@ export interface Food {
   byStaff?: true;
   /** This portion came out of the containers, even if its original guest left. */
   fromPrep?: true;
-  /** Raw ingredients in hand before the first of the old recipe steps. */
-  picked?: true;
+  /** Paid portions on one tray, until cut into the containers. */
+  prep?: import('./recipes.ts').CutPortions;
 }
 
 /** What is cooking. Its stage is derived from ticks and never stored. */

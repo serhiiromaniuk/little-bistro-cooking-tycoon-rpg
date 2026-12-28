@@ -68,6 +68,7 @@ function play(seed: number, player: boolean, reloads = false, state = createGame
         const pan = state.stations.stove;
         if (food && nextStep(food) === null) send(cook.id, 'pass');
         else if (food && nextStep(food) === 'heat' && !pan) send(cook.id, 'stove');
+        else if (food && nextStep(food) === 'assemble') task(cook.id, 'assemble', 'counter');
         else if (food && nextStep(food) === 'plate') {
           const ware = food.dishId === 'tea' ? 'cup' : 'plate';
           if (state.wares[ware].clean) task(cook.id, 'assemble', 'counter');
@@ -78,8 +79,7 @@ function play(seed: number, player: boolean, reloads = false, state = createGame
           const short = !state.wares.plate.clean || !state.wares.cup.clean;
           // Washing waits for the orders, unless a kind of clean ware has run out.
           if ((order && !short) || !washUp()) {
-            if (order?.dishId === 'toast') task(cook.id, 'assemble', 'counter');
-            else if (order) send(cook.id, 'stove');
+            if (order) task(cook.id, 'take', order.dishId === 'tea' ? 'tea-corner' : 'fridge');
           }
         }
       }
@@ -775,9 +775,9 @@ describe('the night loan', () => {
             const stove = state.stations.stove;
             if (!food) {
               if (stove) { if (heatOf(stove, state.tick).stage !== 'heating') walk(cook.id, 'stove'); }
-              else if (!state.pass.length && !server.carrying && state.orders.length) assemble();
+              else if (!state.pass.length && !server.carrying && state.orders.length) dispatch(state, pause, { type: 'PICKUP', characterId: cook.id, targetId: 'fridge' });
             } else if (nextStep(food) === 'heat') walk(cook.id, 'stove');
-            else if (nextStep(food) === 'plate') assemble();
+            else if (nextStep(food) === 'plate' || nextStep(food) === 'assemble') assemble();
             else walk(cook.id, 'pass');
           }
           if (!server.task && !server.walk) {
@@ -803,7 +803,7 @@ describe('the night loan', () => {
       expect(startNextDay(state)).toBe(true);
       expect(free(state)).toEqual(sixOfEach);
       // A toast made of them is on the stove when the day ends.
-      state.stations.stove = { food: startFood(state, 'toast'), startTick: state.tick };
+      state.stations.stove = { food: { ...startFood(state, 'toast'), stepsDone: 2, worked: 180 }, startTick: state.tick };
       expect(closeBooks(state)).toMatchObject([{ type: 'BOOKS_CLOSED', wasteMinor: 0 }]);
       expect(free(state)).toEqual([]);
       expect(state.batches.map(({ ingredientId, count }) => [ingredientId, count])).toEqual([['tea', 2], ['bread', 1]]);

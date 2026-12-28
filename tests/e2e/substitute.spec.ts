@@ -1,6 +1,6 @@
 // F06 on a small phone (TR §3.3 «T29 substitutes»): an order with no butter is cooked with oil, and
 // the ticket says what that costs.
-import { expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { collect, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { expiryOf } from '../../src/core/stock';
 import { awaitEggs } from '../unit/waiting';
@@ -25,6 +25,7 @@ test('an order without butter is made with oil and shows the quality it costs', 
   expect(await swap.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('substitute-ticket.png') });
 
+  await collect(page);
   const stove = await targetPoint(page, 'stove');
   await page.touchscreen.tap(stove.x, stove.y);
   await expect.poll(async () => (await savedSlots(page)).primary!.state.stations.stove?.food, { timeout: 15_000 })

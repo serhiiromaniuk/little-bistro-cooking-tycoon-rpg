@@ -7,7 +7,7 @@ import { kitchenMove, orderTickets } from '../../src/core/orders';
 import { useStove } from '../../src/core/heat';
 import { advanceFood } from '../../src/core/recipes';
 import { createPauseController } from '../../src/core/pause';
-import { wareSpare, workInProgress } from '../../src/core/recipes';
+import { wareSpare } from '../../src/core/recipes';
 import { createGameState, type GameState } from '../../src/core/state';
 import { expiryOf } from '../../src/core/stock';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -105,7 +105,7 @@ describe('pickup', () => {
     prioritize(state);
     expect(pickup(state).accepted).toBe(true);
     expect(wareSpare(state, 'fried-eggs')).toBe(true);
-    expect(workInProgress(state).held).toEqual([]);
+    expect(lev(state).carrying).toBeNull();
     advance(state, 12);
     expect(wareSpare(state, 'fried-eggs')).toBe(false);
     expect(state.wares.plate.clean).toBe(1);
@@ -178,7 +178,7 @@ describe('pickup', () => {
     state = reload(state);
     expect(lev(state).carrying).toBeNull();
     advance(state, 1);
-    expect(lev(state).carrying).toMatchObject({ dishId: 'toast', costMinor: 2400, stepsDone: 0 });
+    expect(lev(state).carrying).toMatchObject({ dishId: 'toast', costMinor: 2400, stepsDone: 1 });
     const paid = structuredClone(state.batches);
     expect(paid.filter(b => b.count === 5).map(b => b.ingredientId)).toEqual(['bread', 'cheese', 'butter']);
     refuse(state);
@@ -199,7 +199,7 @@ describe('pickup', () => {
     state = reload(state);
     send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' });
     advance(state, 100);
-    expect(lev(state).carrying?.stepsDone).toBe(1);
+    expect(lev(state).carrying?.stepsDone).toBe(2);
     expect(state.batches).toEqual(paid);
   });
 
@@ -219,21 +219,22 @@ describe('pickup', () => {
     expect(lev(state).task).toBeNull();
   });
 
-  it('does not take the second order when the cook uses the last egg during the walk', () => {
+  it('starts the next order at the dry shelf while the cook takes the last egg', () => {
     const state = waiting('fried-eggs', 'toast');
     state.skills = ['F01', 'F07', 'F09', 'F10'];
     state.phase = 'night';
     state.wroteOff = true;
     expect(send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' }).accepted).toBe(true);
     state.phase = 'service';
-    state.staff[0]!.cell = { x: 3, y: 1 };
+    state.staff[0]!.cell = { x: 1, y: 1 };
     state.batches.find(b => b.ingredientId === 'eggs')!.count = 1;
-    expect(pickup(state).accepted).toBe(true);
-    const events = advance(state, 9);
-    expect(state.stations.stove?.food).toMatchObject({ dishId: 'fried-eggs', byStaff: true });
-    expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'fridge', reason: 'nothing-to-cook' });
-    expect(lev(state)).toMatchObject({ task: null, carrying: null });
-    expect(state.batches.find(b => b.ingredientId === 'bread')!.count).toBe(6);
+    state.tick = 200;
+    advance(state, 1);
+    expect(state.staff[0]!.carrying).toMatchObject({ dishId: 'fried-eggs', byStaff: true });
+    expect(pickup(state)).toMatchObject({ accepted: true });
+    advance(state, 50);
+    expect(lev(state)).toMatchObject({ task: null, carrying: { dishId: 'toast' } });
+    expect(state.batches.find(b => b.ingredientId === 'bread')!.count).toBe(5);
   });
 
   it('takes a picked salad to the board and cuts it without buying a second portion', () => {
@@ -249,7 +250,7 @@ describe('pickup', () => {
     advance(state, 10);
     state = reload(state);
     advance(state, 80);
-    expect(lev(state).carrying).toMatchObject({ dishId: 'salad', stepsDone: 1, costMinor: 300 });
+    expect(lev(state).carrying).toMatchObject({ dishId: 'salad', stepsDone: 2, costMinor: 300 });
     expect(state.batches).toEqual(paid);
   });
 });

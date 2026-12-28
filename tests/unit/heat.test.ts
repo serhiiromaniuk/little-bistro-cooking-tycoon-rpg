@@ -5,12 +5,13 @@ import { heatOf, stoveSign } from '../../src/core/heat';
 import { hintOf } from '../../src/core/story';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
-import { awaitEggs, pan } from './waiting';
+import { awaitEggs, pan, raw } from './waiting';
 
 /** A new game with both heroes and everything that happens to the stove. */
 function game() {
   // Two orders in the morning, when no patience runs out: enough for a pan and a reload.
   const state = awaitEggs(createGameState(0), 2);
+  state.characters[0]!.carrying = raw();
   const pause = createPauseController();
   const events: StepEvent[] = [];
   const walk = (targetId: string, characterId: HeroId = 'hero-1') => {
@@ -44,7 +45,7 @@ const taken = (doneness: number, characterId: HeroId = 'hero-1') => ({ type: 'DI
 const discarded = { type: 'DISH_DISCARDED', characterId: 'hero-1', dishId: 'fried-eggs', costMinor: 2400 };
 
 describe('swapping at the stove', () => {
-  const raw = { dishId: 'soup', stepsDone: 1, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2900 };
+  const raw = { dishId: 'soup', stepsDone: 2, boosted: 0, worked: 240, doneness: null, platedTick: null, costMinor: 2900 };
 
   it('puts the food that goes on next in the place of the dish that is ready', () => {
     const { state, hero, until, walk, dishEvents } = cooking();
@@ -53,7 +54,7 @@ describe('swapping at the stove', () => {
     expect(walk('stove')).toMatchObject({ accepted: false, reason: 'not-ready' });
     until(120);
     expect(walk('stove')).toMatchObject({ accepted: true });
-    expect(hero().carrying).toMatchObject({ dishId: 'fried-eggs', stepsDone: 1, doneness: 100, costMinor: 2400 });
+    expect(hero().carrying).toMatchObject({ dishId: 'fried-eggs', stepsDone: 2, doneness: 100, costMinor: 2400 });
     expect(state.stations.stove).toEqual({ food: raw, startTick: state.tick });
     expect(dishEvents()).toEqual([loaded, taken(100), { ...loaded, dishId: 'soup' }]);
   });
@@ -226,9 +227,11 @@ it('keeps two core pan timers and ticket coverage independent', async () => {
   const { uncoveredOrders } = await import('../../src/core/orders');
   const state = awaitEggs(createGameState(0), 2);
   const cook = state.characters[0]!;
+  cook.carrying = raw();
   expect(stoveRejection(state, cook)).toBeNull();
   useStove(state, cook);
   state.tick = 50;
+  cook.carrying = raw();
   expect(stoveRejection(state, cook, 'stove2')).toBeNull();
   useStove(state, cook, 'stove2');
   expect(uncoveredOrders(state)).toHaveLength(0);

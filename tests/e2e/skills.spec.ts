@@ -1,7 +1,7 @@
 // The first two minutes of a new game and the first night, played by the hints alone (T19, Q25).
 // Every move is a real tap on what the card names; the test clock hurries the waiting between them.
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
+import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -98,7 +98,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   }
   // Ten ticks are a second of play: the first guest is served and charged within 90 s of opening.
   expect(await tickNow(page) - opened).toBeLessThanOrEqual(900);
-  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → плита', 'Лев → стільниця', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
+  expect(followed).toEqual(expect.arrayContaining(['Міра → стіл 1', 'Лев → чай', 'Лев → плита', 'Лев → стільниця', 'Лев → видача', 'Міра → видача', 'Міра → каса']));
   await expect(scene(page)).toHaveAttribute('data-scene', 'first-payment');
   await expect.poll(async () => (await saved(page))?.tally.paid).toBe(1);
 
@@ -210,6 +210,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await advanceUntil(page, () => ticket.filter({ hasText: 'Чай' }).count()).toBe(1);
   await expect(ticket).toContainText('Чай', { timeout: 10000 });
   await page.getByRole('button', { name: /^Лев,/ }).tap();
+  await collect(page, 'tea-corner');
   await tapTarget('stove');
   await ticketSays(/Готовий/);
   await expect(ticket).toHaveAttribute('aria-label', /Готовий/, { timeout: 20000 });
@@ -218,7 +219,7 @@ test('the first hints lead to payment within 90 seconds, then to a purchase and 
   await advanceUntil(page, () => button(page, 'Хай робить сам').isVisible()).toBe(true);
   await expect(button(page, 'Хай робить сам')).toBeVisible();
   await button(page, 'Хай робить сам').tap();
-  await advanceUntil(page, async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.stepsDone).toBe(2);
+  await advanceUntil(page, async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.stepsDone).toBe(3);
   await tapTarget('pass');
   await ticketSays(/На видачі/);
   await expect(ticket).toHaveAttribute('aria-label', /На видачі/, { timeout: 10000 });

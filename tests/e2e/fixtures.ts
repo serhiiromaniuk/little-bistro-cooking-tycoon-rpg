@@ -232,7 +232,7 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
     await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   }
   const state = createGameState(0);
-  // A toast starts at the counter, fried eggs on the stove.
+  // Both orders still need collection.
   if (acceptedOrder === 'toast') awaitToast(state);
   else if (acceptedOrder) awaitEggs(state);
   else state.tick = 599; // One tick before service draws its actual guest plan.
@@ -249,6 +249,16 @@ export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
     await page.evaluate(() => window.__bistro!.advanceFrames!(10));
     return value;
   }, { timeout: 30_000, intervals: [10] });
+}
+
+/** Collect by tapping the source and wait through both stops when needed. */
+export async function collect(page: Page, source = 'fridge') {
+  const point = await targetPoint(page, source);
+  await page.touchscreen.tap(point.x, point.y);
+  await advanceUntil(page, async () => {
+    const lev = (await heroes(page))[0]!;
+    return !lev.task && lev.carrying?.stepsDone === 1;
+  }).toBe(true);
 }
 
 /** The marks the room shows now, by the names of their pictures. */

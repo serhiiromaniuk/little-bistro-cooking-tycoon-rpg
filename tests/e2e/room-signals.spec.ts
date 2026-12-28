@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { advanceUntil, apart, cameraSettled, expect, heroes, savedSlots, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, apart, cameraSettled, expect, heroes, savedSlots, seedSave, signals, signsClearOfTickets, targetPoint, test } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import { expiryOf } from '../../src/core/stock';
@@ -27,16 +27,17 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await expect(page.locator('.hint-card')).toHaveCount(0);
-  await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'guest-g1-1', dish: 'tea' }), expect.objectContaining({ key: 'station-stove', dish: 'tea' })]));
-  expect(await page.evaluate(() => window.__bistro!.roomSignals!())).toEqual(expect.objectContaining({ work: expect.arrayContaining(['stove']), patienceFront: true }));
+  await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'guest-g1-1', dish: 'tea' }), expect.objectContaining({ key: 'station-tea-corner', dish: 'tea' })]));
+  expect(await page.evaluate(() => window.__bistro!.roomSignals!())).toEqual(expect.objectContaining({ work: expect.arrayContaining(['tea-corner']), patienceFront: true }));
   await page.screenshot({ path: test.info().outputPath('room.png') });
+  await collect(page, 'tea-corner');
   await tap(page, 'stove');
   await advanceUntil(page, async () => (await marks(page)).some(m => m.key === 'pan-stove')).toBe(true);
   await page.evaluate(() => window.__bistro!.advanceFrames!(120));
   await tap(page, 'stove');
-  await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(1);
-  await tap(page, 'counter');
   await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(2);
+  await tap(page, 'counter');
+  await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(3);
   await tap(page, 'pass');
   await advanceUntil(page, () => carried(page, 0)).toBeNull();
   await page.getByRole('button', { name: /^Міра,/ }).tap();
@@ -171,6 +172,7 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
+    await collect(page);
     await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass', 'station-cutting-board']);
     await signsClearOfTickets(page);
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {

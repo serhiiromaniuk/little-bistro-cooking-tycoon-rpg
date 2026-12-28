@@ -24,15 +24,15 @@ const times = (fitted: Fitted, station: ModStation, operationId: string) => {
 
 describe('station modifications (D09)', () => {
   it.each([
-    ['pendulum-knife', 'cutting-board', 'chop', { hand: 30, left: 80 }, { hand: 21, left: 120 }],
-    ['pedal-belt', 'counter', 'assemble', { hand: 30, left: 70 }, { hand: 42, left: 49 }],
-    ['pedal-belt', 'counter', 'mix', { hand: 30, left: 70 }, { hand: 42, left: 49 }],
+    ['pendulum-knife', 'cutting-board', 'chop', { hand: 30, left: 60 }, { hand: 21, left: 90 }],
+    ['pedal-belt', 'counter', 'assemble', { hand: 30, left: 60 }, { hand: 42, left: 42 }],
+    ['pedal-belt', 'counter', 'mix', { hand: 30, left: 60 }, { hand: 42, left: 42 }],
     ['drill-brush', 'sink', 'wash', { hand: 20, left: 60 }, { hand: 12, left: 84 }],
   ] as const)('%s changes the work time of the %s (%s)', (id, station, operationId, without, withIt) => {
     expect(times({}, station, operationId)).toEqual(without);
     expect(times(fit({}, station, id), station, operationId)).toEqual(withIt);
-    // A stroke still helps.
-    expect(withIt.hand).toBeLessThan(withIt.left);
+    // With the pedal belt the two speeds coincide.
+    expect(withIt.hand).toBeLessThanOrEqual(withIt.left);
   });
 
   it.each(['stove', 'stove2'] as const)('changes the heat window of the %s only', slot => {
@@ -170,7 +170,7 @@ describe('fitting at night', () => {
     fitting(state, 'stove2', 'turbo-burner');
     expect(send(state, { type: 'SELL_ITEM', itemId: 'second-burner' })).toMatchObject({ accepted: false, reason: 'fitted' });
     fitting(state, 'stove2', null);
-    state.stations.stove = { food: { dishId: 'tea', stepsDone: 0, boosted: 0, worked: 0, doneness: null, platedTick: null, costMinor: 0 }, startTick: 0 };
+    state.stations.stove = { food: { dishId: 'tea', stepsDone: 1, boosted: 0, worked: 0, doneness: null, platedTick: null, costMinor: 0 }, startTick: 0 };
     expect(fitting(state, 'stove', 'turbo-burner')).toMatchObject({ accepted: false, reason: 'item-busy' });
     expect(fitting(state, 'stove2', 'turbo-burner').accepted).toBe(true);
     state.stations.stove = null;
@@ -238,9 +238,9 @@ describe('fitted stations at work', () => {
 
   it.each([
     // Passive ticks at the «without» share, the boosted six at the «under» one.
-    ['chop', { progress: 90, boosted: 48 }, { progress: 96, boosted: 68 }],
-    ['assemble', { progress: 84, boosted: 42 }, { progress: 90, boosted: 30 }],
-    ['mix', { progress: 84, boosted: 42 }, { progress: 90, boosted: 30 }],
+    ['chop', { progress: 78, boosted: 36 }, { progress: 79, boosted: 51 }],
+    ['assemble', { progress: 78, boosted: 36 }, { progress: 85, boosted: 25 }],
+    ['mix', { progress: 78, boosted: 36 }, { progress: 85, boosted: 25 }],
     // A stroke on the sink lasts five ticks.
     ['wash', { progress: 90, boosted: 45 }, { progress: 107, boosted: 75 }],
   ] as const)('mixes hand and passive work on %s', (operationId, plain, fitted) => {
@@ -278,7 +278,7 @@ describe('fitted stations at work', () => {
 });
 
 describe('heat windows of a fitted burner', () => {
-  const soup = { dishId: 'soup', stepsDone: 1, boosted: 0, worked: 210, doneness: null, platedTick: null, costMinor: 0 };
+  const soup = { dishId: 'soup', stepsDone: 2, boosted: 0, worked: 210, doneness: null, platedTick: null, costMinor: 0 };
   const pan = { food: soup, startTick: 0 };
 
   it.each(['stove', 'stove2'] as const)('moves every edge of the %s', slot => {

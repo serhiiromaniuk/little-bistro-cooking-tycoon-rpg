@@ -1,4 +1,4 @@
-import { expect, heroes, startSeeded, targetPoint, test } from './fixtures';
+import { collect, expect, heroes, startSeeded, targetPoint, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /** A seeded toast order, so the counter has something to assemble. */
@@ -6,6 +6,7 @@ async function startAssembly(page: Page) {
   // Playwright cannot resize a fullscreen window.
   await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
   await startSeeded(page, 'toast');
+  await collect(page);
   const counter = await targetPoint(page, 'counter');
   await page.touchscreen.tap(counter.x, counter.y);
   await expect(page.locator('.task-pad')).toBeVisible();

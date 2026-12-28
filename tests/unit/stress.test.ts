@@ -43,8 +43,16 @@ function command(next: (limit: number) => number, state: GameState): Command {
   // Pure chance rarely takes a dish through every step, so mostly the hero moves it on.
   const hero = state.characters.find(({ id }) => id === characterId)!;
   const { carrying } = hero;
+  if (hero.task?.mode === 'manual' && next(2)) return { type: 'GESTURE_PROGRESS', characterId };
+  if (characterId === 'hero-1' && !carrying && !hero.task && !hero.walk && state.orders.length && next(4)) {
+    const pan = state.stations.stove;
+    if (pan && heatOf(pan, state.tick).stage !== 'heating') return { type: 'WALK', characterId, targetId: 'stove' };
+    const dish = uncoveredOrders(state)[0]?.dishId;
+    if (dish && !pan) return { type: 'PICKUP', characterId, targetId: dish === 'tea' ? 'tea-corner' : 'fridge' };
+  }
   if (carrying && next(4)) {
     const step = nextStep(carrying);
+    if (step === 'chop') return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
     if (step === 'plate' || step === 'assemble') return { type: 'ASSIGN_TASK', characterId, operationId: 'assemble' };
     if (step === 'heat') return { type: 'WALK', characterId, targetId: 'stove' };
     if (characterId === 'hero-1') return { type: 'WALK', characterId, targetId: 'pass' };
@@ -64,7 +72,7 @@ function command(next: (limit: number) => number, state: GameState): Command {
     case 2: case 11: case 12: case 13: return { type: 'WALK', characterId, targetId: serviceTargets[characterId][next(serviceTargets[characterId].length)]! };
     case 14: return { type: 'DISCARD_FOOD', characterId };
     case 15: return { type: 'REFUSE_ORDER', orderId: state.orders[0]?.id ?? 'none' };
-    case 3: return { type: 'ASSIGN_TASK', characterId, operationId: 'chop' };
+    case 3: return { type: 'PICKUP', characterId, targetId: next(2) ? 'fridge' : 'tea-corner' };
     case 16: return { type: 'ASSIGN_TASK', characterId: next(4) ? 'hero-1' : characterId, operationId: 'assemble' };
     case 4: case 17: return { type: 'GESTURE_PROGRESS', characterId };
     case 5: return { type: 'SELECT_CHARACTER', characterId };
@@ -86,10 +94,8 @@ function forgetful(input: Command, state: GameState): Command {
 /** Portions begun: each must have taken its ingredients, and nothing else may take any. */
 function portions(events: (DomainEvent | StepEvent)[], begun: Record<string, number>) {
   for (const event of events) {
-    // A portion begins with its first step: chopping, assembly of what is not chopped, or the stove.
-    if (event.type === 'DISH_CHOPPED' || (event.type === 'DISH_ASSEMBLED' && findDish(event.dishId)!.steps[0] === 'assemble')
-      || (event.type === 'DISH_LOADED' && findDish(event.dishId)!.steps[0] === 'heat')) {
-      begun[event.dishId] = (begun[event.dishId] ?? 0) + 1;
+    if (event.type === 'INGREDIENTS_TAKEN') {
+      begun[event.dishId] = (begun[event.dishId] ?? 0) + event.portions;
     }
   }
 }
@@ -110,7 +116,7 @@ function stockInvariants(state: GameState, stocked: ReadonlySet<string>, supply:
     if (count < 0 || count !== supplied - taken - gone) throw Error(`${id}: seed ${seed}, tick ${tick}`);
     used += (taken + gone) * unitCostMinor;
   }
-  const food = [...state.pass, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
+  const food = [...state.pass, state.aside, state.stations.stove?.food, ...state.characters.map(({ carrying }) => carrying)];
   for (const item of food) if (item && item.costMinor !== costOf(item.dishId)) throw Error(`cost: seed ${seed}, tick ${tick}`);
   const accounted = food.reduce((sum, item) => sum + (item?.costMinor ?? 0), 0) + state.ledger.entries.reduce((sum, e) => sum + (e.kind === 'cogs' || e.kind === 'waste' ? e.amountMinor : 0), 0)
     + state.history.reduce((sum, day) => sum + day.cogsMinor + day.wasteMinor, 0);
@@ -165,6 +171,7 @@ function fatherMove(state: GameState): Command | null {
   const work = (operationId: string): Command => ({ type: 'ASSIGN_TASK', characterId, operationId });
   if (carrying && isPlated(carrying)) return state.pass.length < 3 ? walkTo('pass') : { type: 'DISCARD_FOOD', characterId };
   if (carrying && nextStep(carrying) === 'plate') return state.wares[wareOf(carrying.dishId)].clean ? work('assemble') : washMove(state);
+  if (carrying && nextStep(carrying) === 'chop') return work('chop');
   if (carrying && nextStep(carrying) === 'assemble') return work('assemble');
   if (pan && heatOf(pan, state.tick).stage !== 'heating') return carrying && heatOf(pan, state.tick).stage !== 'burnt' ? { type: 'DISCARD_FOOD', characterId } : walkTo('stove');
   if (carrying) return pan ? null : walkTo('stove');
@@ -172,8 +179,7 @@ function fatherMove(state: GameState): Command | null {
   if (wash) return wash;
   const dish = uncoveredOrders(state)[0]?.dishId;
   if (!dish) return null;
-  const first = findDish(dish)!.steps[0];
-  return first === 'chop' ? work('chop') : first === 'assemble' ? work('assemble') : pan ? null : walkTo('stove');
+  return pan ? null : { type: 'PICKUP', characterId, targetId: dish === 'tea' ? 'tea-corner' : 'fridge' };
 }
 
 /** What the daughter can do now to move the hall on. */
@@ -343,10 +349,10 @@ it('preserves random sessions across saves without breaking task and station inv
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
     'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_CHOPPED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
-    'FOOD_SERVED', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STEP_DROPPED', 'STORY_REWARD',
+    'FOOD_SERVED', 'FOOD_SET_ASIDE', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'INGREDIENTS_TAKEN', 'LEVEL_UP', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STEP_DROPPED', 'STORY_REWARD',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'WARE_PUT', 'WARE_TAKEN', 'no-stock', 'stockout',
   ]);
-  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
+  expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'PICKUP', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);
   expect(reached.length).toBeGreaterThan(100);
   for (const state of reached) {
     const before = JSON.stringify(state);

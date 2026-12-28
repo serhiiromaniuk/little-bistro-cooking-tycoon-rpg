@@ -45,6 +45,7 @@ function order(state: GameState, command: Command): string | null {
   return result.accepted ? null : result.reason;
 }
 
+const pickup: Command = { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' };
 const stove: Command = { type: 'WALK', characterId: 'hero-1', targetId: 'stove' };
 const wash: Command = { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' };
 const assemble: Command = { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' };
@@ -195,7 +196,7 @@ it('throws out a dish Ostap can no longer plate, and only then', () => {
   Object.assign(state, { phase: 'service', tick: 7 * HOUR, shiftHours: 15 });
   awaitEggs(state);
   state.wares.cup = { clean: 0, dirty: 2 };
-  state.staff[0]!.carrying = { ...raw('tea'), stepsDone: 1, doneness: 100, byStaff: true };
+  state.staff[0]!.carrying = { ...raw('tea'), stepsDone: 2, doneness: 100, byStaff: true };
   const held = state.staff[0]!.carrying;
   // While Lev still washes, or a washer is on the shift with the cups at the sink, the tea waits.
   for (const waiting of [{ ...structuredClone(state), tick: HOUR }, structuredClone(state)]) {
@@ -334,7 +335,7 @@ describe('Lev’s budget', () => {
     Object.assign(state, { day: 2, phase: 'service', tick: 6 * HOUR - 1 });
     awaitEggs(state);
     expect(isSpent(state)).toBe(false);
-    expect(order(state, stove)).toBeNull();
+    expect(order(state, pickup)).toBeNull();
   });
 
   it('lets what is begun be finished and passed, and begins nothing new', () => {
@@ -342,6 +343,7 @@ describe('Lev’s budget', () => {
     awaitToast(state);
     state.wares.cup = { clean: 1, dirty: 1 };
     state.wares.plate = { clean: 6, dirty: 0 };
+    state.characters[0]!.carrying = raw('toast');
     expect(order(state, assemble)).toBeNull();
     // The budget runs out with the toast half assembled.
     run(state, isSpent);
@@ -349,7 +351,7 @@ describe('Lev’s budget', () => {
     const cook = state.characters[0]!;
     const loaded = reload(state);
     run(loaded, ({ characters }) => !characters[0]!.task);
-    expect(loaded.characters[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 1 });
+    expect(loaded.characters[0]!.carrying).toMatchObject({ dishId: 'toast', stepsDone: 2 });
     expect(order(loaded, stove)).toBeNull();
     run(loaded, ({ characters, stations }) => !characters[0]!.walk && stations.stove !== null);
     run(loaded, current => order(structuredClone(current), stove) === null);
@@ -368,10 +370,10 @@ describe('Lev’s budget', () => {
     awaitEggs(state);
     state.wares.plate = { clean: 4, dirty: 2 };
     Object.assign(state, { items: ['containers'], menu: ['tea', 'fried-eggs', 'salad', 'omelette'] });
-    expect(order(state, stove)).toBe('spent');
+    expect(order(state, pickup)).toBe('spent');
     expect(order(state, wash)).toBe('spent');
     awaitToast(state);
-    expect(order(state, assemble)).toBe('spent');
+    expect(order(state, pickup)).toBe('spent');
     expect(order(state, { type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 })).toBe('spent');
     expect(state.characters[0]).toMatchObject({ walk: null, task: null });
     state.story.learned = [];
@@ -381,11 +383,11 @@ describe('Lev’s budget', () => {
     state.tick = 8 * HOUR - 1;
     step(state, pause);
     expect(state.phase).toBe('closing');
-    expect(order(state, stove)).toBeNull();
+    expect(order(state, pickup)).toBeNull();
   });
 
   it('judges a walk for a new dish or to the sink on arrival', () => {
-    for (const [command, station] of [[stove, 'stove'], [wash, 'sink']] as const) {
+    for (const [command, station] of [[pickup, 'fridge'], [wash, 'sink']] as const) {
       const state = longDay(7 * HOUR - 2);
       awaitEggs(state);
       state.wares.plate = { clean: 4, dirty: 2 };
@@ -456,7 +458,7 @@ describe('the break (F11)', () => {
     const state = longDay(HOUR);
     state.breaks = 3;
     awaitEggs(state);
-    order(state, stove);
+    order(state, pickup);
     expect(order(state, { type: 'TAKE_BREAK' })).toBe('hero-busy');
     expect(order({ ...state, skills: [] }, { type: 'TAKE_BREAK' })).toBe('skill-locked');
   });

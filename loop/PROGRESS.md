@@ -86,7 +86,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] The shelf for everybody (rule 6).
   - [x] [worker] Tea corner and kettles.
   - [x] [worker] Butter in toast.
-  - [ ] [hard] The switch. `take` becomes the first step of every recipe for Lev, cook Ostap, Olia's prep, containers, lab dishes, hints, tickets and bots, in one slice. Search for `steps[0]`, `steps[1]`, `steps[prepared` and `stepsDone` in `src` and change each. An empty burner, board or counter with empty hands answers «Спершу візьми продукти». Heat stays one step with two actions. Hand work becomes 6 s alone, 3 s with strokes (rule 8). Update `simulation.ts`, `waiting.ts` and the touched browser specs; raise `SCHEMA_VERSION`. Done when: one unit test runs every recipe and variant from source to guest, and `npm run check` is green.
+  - [x] [hard] The switch.
   - [ ] [worker] The last cup, the bin and burnt food (rules 4 and 7). No pickup without clean ware: «Немає чистих чашок» or «Немає чистих тарілок», and the hint points at the rack or the sink, wherever the next dirty piece is; portions promise theirs when taken from the containers. Burnt food stays in the pan until a tap; thrown food goes to the bin beside the shelf; a thrown plated dish leaves the dirty plate in the hands, to be carried to the rack. One write-off each. Done when: a seeded test with the cook working finds no way to hold a filled kettle without a cup, and ledger tests pass for raw, half-made, burnt and plated.
   - [ ] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60. Includes C4 (a cook plating shows the dish twice) and A3 of `docs/Review_2026-12-27.md`; use one loop for heroes and staff in `BistroScene.ts`. Done when: a browser test follows eggs and tea by sprites through every step, for Lev and for Ostap, and finds exactly one at each tick it samples; the commit names the pictures looked at 844×390 beside the style target.
   - [ ] [worker] Next place (rule 5). With a load in hands, the places where it can go get a soft outline, from `kitchenMove` alone; the first ticket names the step and the table («Візьми яйця · стіл 2») or the reason it is blocked, and the portrait agrees. Signs stay until T59. Done when: a unit test compares the outlines with `kitchenMove` for every state of tea, eggs and toast, also with dirty ware in hands, and one browser check sees them at 667×320.
@@ -136,11 +136,13 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T56 pickup uses `PICKUP` and `carrying.picked`; the switch removes the flag and the old starts.
-- Busy kettles are derived from unplated tea and working burners; the old direct starts remain until the switch.
-- Shelf work uses `useShelf`; only «Відкласти й зняти» saves `walk.back`.
-- Terrace upkeep is now 20 ₴, so seed 31 pays back on Day 40 again, with no margin. Starting butter stays 6, shared by toast and eggs.
-- Payback swings by weeks with any stock or price change: with 12 starting butter seed 31 never paid back in 45 days. T58 should judge it over several seeds.
+- T56 switch is done: only `take` makes food (`stepsDone` starts at 1) and pays; the old direct starts, `picked` and `workInProgress` are gone. `recipes.test.ts` runs every recipe and family variation from source to guest.
+- `PREP` collects all portions on one tray (`Food.prep`), then cuts them. A tray promises no ware until a portion is taken from the shelf; it covers one order per portion in hands and on the shelf.
+- A tap on the empty board offers prep in the morning only; in service it asks for ingredients.
+- Chromium suite after the switch (without `@timing`): 269 passed; `decor` had an old knife time, fixed, and `pause` timed out once under load; both pass alone. WebKit was not run.
+- A Playwright filter word such as `cooking` matches the repo path and runs everything: filter by `e2e/name.spec`.
+- Lessons still say little about the sources («Продукти», tea corner); the first-day slice rewrites them.
+- Payback swings by weeks with any stock or price change; T58 should judge it over several seeds.
 - E2E: use at most 6 workers; 11 overload this machine and WebKit times out.
 - T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.
 - T58 checks staffed long-shift balance: Taras carries but does not wash.

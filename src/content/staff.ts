@@ -5,7 +5,7 @@ import type { Cell, ZoneId } from './layout.ts';
 /** What a day's tally counts of them: tables cleared, wares carried to the sink or washed, dishes brought to the pass. */
 export type WorkerJob = 'clear' | 'carry' | 'wash' | 'cook' | 'order' | 'deliver' | 'chop';
 /** What a worker is at right now. A cook goes through the steps of a recipe and ends at the pass. */
-export type WorkerOperation = 'clear' | 'shelve' | 'fetch' | 'drop' | 'wash' | 'stack' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
+export type WorkerOperation = 'clear' | 'shelve' | 'fetch' | 'drop' | 'wash' | 'stack' | 'take' | 'portion' | 'chop' | 'mix' | 'assemble' | 'heat' | 'pass' | 'order' | 'pickup' | 'deliver' | 'return';
 
 export interface Worker {
   id: string;
@@ -58,6 +58,7 @@ export const errands: Readonly<Record<WorkerOperation, readonly [going: string, 
   pickup: ['іде до видачі', 'бере страву'], deliver: ['несе гостю', 'подає страву'], return: ['повертає на видачу', 'ставить на видачу'],
   clear: ['іде прибирати', 'прибирає стіл'], shelve: ['несе посуд на стійку', 'ставить посуд'],
   fetch: ['іде по брудний посуд', 'бере посуд'], drop: ['несе посуд до мийки', 'ставить у мийку'], stack: ['іде до сушарки', 'складає посуд'], wash: ['іде мити', 'миє посуд'],
+  take: ['іде по продукти', 'бере продукти'], portion: ['іде по заготовку', 'бере заготовку'],
   chop: ['іде різати', 'нарізає'], mix: ['іде замішувати', 'перемішує'], assemble: ['іде до стільниці', 'збирає'],
   heat: ['іде до плити', 'стежить за плитою'], pass: ['несе на видачу', 'ставить на видачу'],
 };

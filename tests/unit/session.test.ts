@@ -12,7 +12,7 @@ import { planDay } from '../../src/core/guests';
 import { harnessSeed } from '../../src/app/harness';
 import type { SaveEnvelope } from '../../src/platform/snapshot';
 import { createSaveWriter } from '../../src/platform/writer';
-import { awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
+import { raw, awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
 import { heatNotices } from '../../src/ui/notices';
 import { HintCard } from '../../src/ui/HintCard';
 import { PauseOverlay } from '../../src/ui/PauseOverlay';
@@ -199,7 +199,9 @@ test('counter assignment, handoff and passive completion publish each status onc
     autosave: (state: ReturnType<typeof createGameState>) => { saves.push(structuredClone(state)); return Promise.resolve(); },
     drain: () => Promise.resolve(),
   } as unknown as import('../../src/platform/writer').SaveWriter;
-  const session = createSession(() => {}, { writer, state: awaitToast(createGameState(0)) });
+  const state = awaitToast(createGameState(0));
+  state.characters[0]!.carrying = raw('toast');
+  const session = createSession(() => {}, { writer, state });
   const statuses: string[] = [];
   session.subscribe(() => statuses.push(session.status()));
   session.frame(0);
@@ -226,19 +228,12 @@ test('counter assignment, handoff and passive completion publish each status onc
   expect(statuses.filter(s => s === 'hero-1:idle,hero-2:idle')).toHaveLength(1);
 });
 
-test('the cutting board only walks there and says there is nothing to cut', () => {
+test('the cutting board asks for ingredients before moving Lev', () => {
   const session = createSession(() => {});
   session.frame(0);
   session.walkTo('cutting-board');
-  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
-  expect(session.heroes()[0]).toMatchObject({ task: null, walk: { targetId: 'cutting-board' } });
-  let now = 0;
-  for (let i = 0; i < 50; i++) session.frame(now += 100);
-  expect(session.heroes()[0]).toMatchObject({ task: null, walk: null, cell: { x: 2, y: 1 } });
-  expect(session.message()).toBeNull();
-  // A hero who already stands there is told the same.
-  session.walkTo('cutting-board');
-  expect(session.message()).toBe('Тут нарізають. Зараз нічого різати');
+  expect(session.rejection()).toBe('Спершу візьми продукти');
+  expect(session.heroes()[0]).toMatchObject({ task: null, walk: null, cell: { x: 2, y: 3 } });
   expect(session.manualProgress()).toBeNull();
 });
 
@@ -329,6 +324,8 @@ test('stove messages follow loading, leaving, readiness and taking the eggs off'
   session.subscribe(() => { if (messages.at(-1) !== session.message()) messages.push(session.message()); });
   let now = 0;
   session.frame(now);
+  session.walkTo('fridge');
+  while (session.heroes()[0]!.task) session.frame(now += 100);
   session.walkTo('stove');
   while (session.heroes()[0]!.walk) session.frame(now += 100);
   expect(session.message()).toBe('Яєчня на плиті');
@@ -379,7 +376,10 @@ test('a burnt dish is discarded and the stove can be loaded again', () => {
   while (session.heroes()[0]!.walk) session.frame(now += 100);
   expect(session.message()).toBe('Яєчню викинуто · −24 ₴');
   expect(session.stoveStage()).toBeNull();
+  session.walkTo('fridge');
+  for (let i = 1; i <= 30; i++) session.frame(i * 100);
   session.walkTo('stove');
+  for (let i = 31; i <= 40; i++) session.frame(i * 100);
   expect(session.stoveStage()).toBe('heating');
   expect(session.message()).toBe('Яєчня на плиті');
 });
@@ -599,6 +599,8 @@ test('a ticket follows its order from waiting to paying, and the HUD shows it wi
   expect(states()).toEqual(['waiting', 'waiting']);
   expect(kitchen().tickets[0]).toMatchObject({ dishId: 'fried-eggs', tableId: 'table-1' });
 
+  go('fridge');
+  while (session.heroes()[0]!.task) run(1);
   go('stove');
   expect(states()).toEqual(['cooking', 'waiting']);
   changes.length = 0;
@@ -668,6 +670,8 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   session.frame(now);
   const run = (done: () => boolean) => { while (!done()) session.frame(now += 100); };
 
+  session.walkTo('fridge');
+  run(() => !session.heroes()[0]!.task);
   session.walkTo('counter');
   run(() => session.manualWork() !== null);
   expect(session.manualWork()).toBe('assemble:toast');
@@ -704,8 +708,7 @@ test('a tap on a station with nothing to do says what the place is for', () => {
     session.walkTo(targetId);
     return [session.message(), session.rejection()];
   };
-  expect(tap('counter')).toEqual(['Тут збирають страву й викладають на тарілку', null]);
-  expect(tap('stove')).toEqual(['Тут готують гаряче', null]);
+  for (const station of ['counter', 'stove', 'cutting-board']) expect(tap(station)[1]).toBe('Спершу візьми продукти');
   expect(tap('sink')).toEqual(['Візьми посуд зі стійки', null]);
   expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
   expect(tap('fridge')).toEqual(['Тут беруть продукти для замовлення', null]);
@@ -753,7 +756,7 @@ test('a table tap clears a dirty table, and plating says when no ware is clean',
   const state = createGameState(1);
   Object.assign(state.tableWares, { 'table-1': 'plate', 'table-2': 'plate' });
   state.wares.plate = { clean: 0, dirty: 4 };
-  state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 1, boosted: 0, worked: 0, doneness: 100, platedTick: null, costMinor: 2400 };
+  state.characters[0]!.carrying = { dishId: 'fried-eggs', stepsDone: 2, boosted: 0, worked: 0, doneness: 100, platedTick: null, costMinor: 2400 };
   const session = createSession(() => {}, { state });
   let now = 0;
   session.frame(now);
@@ -785,7 +788,7 @@ test('says when the kitchen is out of stock, and when a guest leaves over it', (
   for (const batch of state.batches) batch.count = 0;
   Object.assign(state, { phase: 'service' });
   const session = createSession(() => {}, { state });
-  session.walkTo('stove');
+  session.walkTo('fridge');
   expect(session.rejection()).toBe('Немає продуктів');
 
   state.orders = [];
@@ -809,7 +812,7 @@ test('ticket prioritization updates the session and the rendered next step', () 
   const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
   expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
-  expect(hud).toContain('Поставити на плиту');
+  expect(hud).toContain('Взяти продукти');
   expect(hud).toContain('Першим');
   expect(hud).toContain('Терпіння:');
 });
@@ -1233,8 +1236,10 @@ test('a tap on the board cuts an ordered salad, and takes it back into the hands
   for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ id: ingredientId, ingredientId, count: 1, unitCostMinor: 100, expiresDay: expiryOf(ingredientId, 0) });
   const session = createSession(() => {}, { state });
   session.frame(0);
-  session.walkTo('cutting-board');
+  session.walkTo('fridge');
   let now = 0;
+  while (session.heroes()[0]!.task) session.frame(now += 100);
+  session.walkTo('cutting-board');
   for (let i = 0; i < 40; i++) session.frame(now += 100);
   expect(session.manualWork()).toBe('chop:salad');
   session.letWork();
@@ -1242,7 +1247,7 @@ test('a tap on the board cuts an ordered salad, and takes it back into the hands
   session.walkTo('cutting-board');
   expect(session.manualWork()).toBe('chop:salad');
   for (let i = 0; i < 90 && session.heroes()[0]!.task; i++) session.frame(now += 100);
-  expect(session.heroes()[0]).toMatchObject({ task: null, carrying: { dishId: 'salad', stepsDone: 1 } });
+  expect(session.heroes()[0]).toMatchObject({ task: null, carrying: { dishId: 'salad', stepsDone: 2 } });
   expect(session.message()).toBe('Овочевий салат: нарізано');
 });
 
@@ -1281,10 +1286,10 @@ test('room work follows the active hero even with hints off', () => {
   Object.assign(state, { phase: 'service', story: { learned: [], opened: [], hints: false } });
   Object.assign(state.orders[0]!, { dishId: 'tea' });
   const session = createSession(() => {}, { state });
-  expect(session.workTargets()).toContain('stove');
+  expect(session.workTargets()).toContain('tea-corner');
   expect(session.guests()[0]!.dishId).toBe('tea');
   session.selectHero('hero-2');
-  expect(session.workTargets()).not.toContain('stove');
+  expect(session.workTargets()).not.toContain('tea-corner');
   const atDesk = createSession(() => {}, { state: paying() });
   expect(atDesk.workTargets()).toContain('cash-desk');
 });

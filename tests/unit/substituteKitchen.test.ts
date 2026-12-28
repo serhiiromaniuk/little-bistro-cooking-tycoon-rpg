@@ -52,8 +52,13 @@ function service(dishIds: string[], batches: Batch[], skills = ['F05', 'F06']): 
 /** The dish off the stove and plated by hand of the test, ready for the table. */
 function finish(state: GameState) {
   const food = hero(state).carrying!;
-  Object.assign(food, { stepsDone: 2, worked: 210, platedTick: state.tick });
+  Object.assign(food, { stepsDone: 3, worked: 210, platedTick: state.tick });
   state.wares.plate.clean -= 1;
+}
+
+function collect(state: GameState) {
+  expect(send(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' })).toMatchObject({ accepted: true });
+  until(state, () => !hero(state).task);
 }
 
 describe('competing orders', () => {
@@ -65,7 +70,7 @@ describe('competing orders', () => {
     expect(reservedIngredients(state)).toEqual(['eggs', 'butter', 'eggs', 'oil']);
     // Without the skill the second order has nothing.
     state.skills = ['F05'];
-    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Поставити на плиту', 'Немає продуктів']);
+    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Взяти продукти', 'Немає продуктів']);
   });
 
   it('holds no substitute for a dish that still cannot be made', () => {
@@ -73,12 +78,13 @@ describe('competing orders', () => {
     state.items = ['breakfast-book'];
     // No milk and no cream, so the oil is not put by for the butter and stays for the salad.
     expect(swaps(state)).toEqual([[], []]);
-    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Немає продуктів', 'Нарізати на дошці']);
+    expect(orderTickets(state).map(({ next }) => next)).toEqual(['Немає продуктів', 'Взяти продукти']);
   });
 
   it('uses each unit once and books its real cost and quality', () => {
     const state = eggs();
     for (const [i, fat] of (['butter', 'oil'] as const).entries()) {
+      collect(state);
       expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'stove' })).toMatchObject({ accepted: true });
       until(state, () => !!state.stations.stove);
       const food = state.stations.stove!.food;
@@ -110,10 +116,11 @@ describe('work in progress', () => {
 
   it('holds its units, consumes nothing when cancelled and survives a reload', () => {
     const state = pancakes();
+    collect(state);
     expect(mix(state)).toMatchObject({ accepted: true });
     until(state, () => hero(state).task!.stage === 'working');
     const before = units(state);
-    expect(reservedIngredients(state)).toEqual(['flour', 'eggs', 'milk', 'butter', 'flour', 'eggs', 'cream', 'oil']);
+    expect(reservedIngredients(state)).toEqual(['flour', 'eggs', 'cream', 'oil']);
     expect(swaps(state)).toEqual([[], ['milk', 'butter']]);
     reload(state);
     expect(send(state, { type: 'CANCEL_TASK', characterId: 'hero-1' })).toMatchObject({ accepted: true });
@@ -136,7 +143,7 @@ describe('work in progress', () => {
     until(state, () => cook.task?.stage === 'working' && cook.task.operationId === 'assemble');
     expect(swaps(state)).toEqual([[], ['cheese']]);
     reload(state);
-    until(state, () => cook.carrying !== null);
+    until(state, () => cook.carrying?.stepsDone === 2);
     // The cook was alone at it, so the only cheese went to the first toast.
     expect(cook.carrying!.swapped).toBeUndefined();
     until(state, () => cook.carrying?.swapped !== undefined);
@@ -149,10 +156,10 @@ describe('work in progress', () => {
     state.staff = [{ id: 'cook-1', works: true, xp: 0, level: 1, jobs: ['cook'], cell: { x: 3, y: 4 }, walk: null, carrying: null,
       task: { operationId: 'assemble', targetId: 'counter', stage: 'working', progress: 0, dishId: 'toast' } }];
     expect(swaps(state)).toEqual([[], ['cheese']]);
-    expect(reservedIngredients(state)).toEqual(['bread', 'butter', 'mozzarella', 'eggs', 'butter']);
+    expect(reservedIngredients(state)).toEqual(['eggs', 'butter', 'bread', 'butter', 'mozzarella']);
   });
 
-  it('rejects a save where two cooks at different stations claim the same last fat', () => {
+  it('keeps two paid trays when the last fat leaves stock', () => {
     const state = service(['salad', 'pancakes'], [
       batch('tomato', 1), batch('cucumber', 1), batch('flour', 1), batch('eggs', 1),
       batch('milk', 1), batch('butter', 1), batch('oil', 1),
@@ -164,11 +171,12 @@ describe('work in progress', () => {
     state.phase = 'night';
     send(state, { type: 'HIRE_WORKER', workerId: 'cook-1' });
     state.phase = 'service';
+    collect(state);
     send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' });
     until(state, () => hero(state).task?.stage === 'working' && state.staff[0]!.task?.stage === 'working');
     reload(state);
-    state.batches.find(b => b.ingredientId === 'butter')!.count = 0;
-    expect(loads(state)).toBe(false);
+    expect(state.batches.find(b => b.ingredientId === 'butter')!.count).toBe(0);
+    expect(loads(state)).toBe(true);
   });
 
   it('has the assistant cut from originals only', () => {
@@ -207,6 +215,8 @@ describe('cutting ahead', () => {
       hero(saved).carrying = null;
       awaitEggs(saved).orders[0]!.dishId = 'salad';
       expect(swaps(saved)).toEqual([swapped ?? []]);
+      expect(send(saved, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' })).toMatchObject({ accepted: true });
+      until(saved, () => !hero(saved).walk);
       expect(send(saved, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' })).toMatchObject({ accepted: true });
       until(saved, () => !hero(saved).task);
       expect(hero(saved).carrying!.swapped).toEqual(swapped);
@@ -241,11 +251,13 @@ describe('estimates, the board and saves', () => {
 
   it('loads a toast being assembled with mozzarella only with F06', () => {
     const state = service(['toast'], [batch('bread', 1), batch('butter', 1), batch('mozzarella', 1)]);
+    collect(state);
     expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'assemble' })).toMatchObject({ accepted: true });
     until(state, () => hero(state).task!.stage === 'working');
     reload(state);
     state.skills = ['F05'];
-    expect(loads(state)).toBe(false);
+    expect(loads(state)).toBe(true);
+    expect(hero(state).carrying?.swapped).toEqual(['cheese']);
   });
 
   it('rejects swaps a recipe cannot have', () => {
