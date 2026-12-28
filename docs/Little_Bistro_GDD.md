@@ -156,10 +156,10 @@ A hybrid of manual and passive actions.
 
 | Operation | Manual (real s, TUNE) | Passive (real s, TUNE) | Note |
 |---|---:|---:|---|
-| Chop a portion | 3 | 6 | 3–5 short swipes or equivalent taps |
+| Chop a portion | 2.5 | 5 | 3–5 short swipes or equivalent taps |
 | Wash a plate | 2 | 6 | Swipe/tap, the washed piece stands on the drainer until it is stacked |
-| Stir | 3 | 6 | Circular gesture or tap |
-| Assemble a dish | 3 | 6 | Tap the ingredients or drag/drop |
+| Stir | 2.5 | 5 | Circular gesture or tap |
+| Assemble a dish | 2.5 | 5 | Tap the ingredients or drag/drop |
 | Fry / boil | Fixed process, manual flipping/removal | The same heat process | Swipes do not speed up heating; passive needs attention until the finish |
 | Clear a table | 2 | 5 | Daughter, ware → rack, carried by hand |
 | Take products | 1 per source | 1 per source | Dry shelf, fridge or tea corner |

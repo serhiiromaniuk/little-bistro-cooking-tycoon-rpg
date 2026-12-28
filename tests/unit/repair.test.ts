@@ -139,10 +139,10 @@ describe('Lev at a broken stove', () => {
     until(game, () => lev(game.state).task?.stage === 'working');
     send(game, { type: 'SET_PASSIVE', characterId: 'hero-1' });
     run(game, 30);
-    expect(lev(game.state).task!.progress).toBe(60);
+    expect(lev(game.state).task!.progress).toBe(72);
     send(game, { type: 'REPAIR' });
-    run(game, 30);
-    expect(lev(game.state).task!.progress).toBe(150);
+    run(game, 20);
+    expect(lev(game.state).task!.progress).toBe(144);
   });
 });
 

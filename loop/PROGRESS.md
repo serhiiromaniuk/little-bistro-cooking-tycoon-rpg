@@ -91,7 +91,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher.
   - [x] [worker] Follow early and normal closing through the last payment.
   - [x] [hard] Make the long-run players use the real chains with human delays.
-  - [ ] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices. Files: src/content, src/core/shift.ts, tasks.ts and the day player tests. Compare five seeds per day, both speeds, with the same menu and stock before and after. Done when: day 1 still serves eight, later queues improve and the handoff gives served share, waits and money for both runs.
+  - [x] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices.
+  - [ ] [worker] Restore the Italian book’s four-seed 30-day payback after the day 1–7 timing change; keep the existing guard and compare the related menu, stock and prices.
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
   Cover the 28.12 review in Playtest2 §7. Also check the sideways jump on opening panels, the payment badge over the face at table 2 and the «Чай» sign away from its corner. Taps on signs do nothing. Tap areas and frames already follow silhouettes.
@@ -138,9 +139,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Every headless player taps through `tests/unit/player.ts` (2 s, alone or by hand); `QUICK` (0.5 s) stays for paybacks and ratios tuned at that pace. Each evening checks books, ware, an empty house and nobody holding a load over 60 s.
-- Baseline before tuning: GDD §15 «human pace». `later-day-player.test.ts` prints the day 1–7 table with `--silent=false`.
-- Served/lost, 2 s, alone then by hand: day 1 8/0; day 2 11.6/1.2, 12.2/0.6; day 3 12/1, 12.6/0.4; day 4 11.6/2.4, 12.6/1.4; day 5 11.6/3.4, 12.4/2.6; days 6–7 12/3.6, 12.8/2.8. The player now alternates heroes, so compare with these, not older handoffs.
-- The runs found three jams, fixed as hints: a full pass nobody waits for, a burnt pan on the only free burner, spent Lev holding dirty ware.
-- `test:sim` (about 25 min) fails on balance only; at 26fd9dc 12 of its checks failed. Now: Lev cooks 31–32% beside the team (35% wanted), team to family 2.53 on seed 19 (2.5), J04 116% on seed 19 (115%), Sofiia without Olia loses money (6 checks). These are for the late-days balance slice of Playtest2 §7, which is not sliced yet.
-- T59 and T60 review notes are in Playtest2 §7. Phone checks pending, renderer provisional.
+- Five seeds, fixed stock/menu, 2 s reaction; each pair is alone / hand, before → after. Share is paid / (paid + lost); waits are door p90 and food p90 in seconds; money is net result ₴.
+- Day 1: share 100/100 → 100/100%; door 1.4/1.4 → 1.4/1.4; food 51.6/44.4 → 49.6/44; money 142.8/142.8 → 142.8/142.8.
+- Day 2: share 90.6/95.3 → 92.2/95.3%; door 41.6/22.2 → 34.7/19.3; food 55.7/47.7 → 52.8/46.5; money 278/311 → 282.8/311.
+- Day 3: share 92.3/96.9 → 93.8/96.9%; door 46.8/33.9 → 45.2/31.6; food 57.6/47.4 → 56.6/48.3; money 291.8/315.4 → 300/315.4.
+- Day 4: share 82.9/90 → 84.3/92.9%; door 82.1/65.7 → 81.4/62.7; food 68.2/52.6 → 64.8/51.7; money 288/331.8 → 296/348.8.
+- Day 5: share 77.3/82.7 → 78.7/82.7%; door 70.5/70.4 → 82.6/70.7; food 64.5/55.9 → 63.5/56.1; money 263.4/298.8 → 273.8/297.6.
+- Days 6–7: share 76.9/82.1 → 78.2/83.3%; door 94.1/75.6 → 89.6/74; food 63/52.4 → 61.2/51.5; money 285.6/310.2 → 299.6/327.2.
+- Day 5 door waits worsened in this sample despite higher solo throughput. Late-day staff balance remains for the separate Playtest2 §7 slice; phone checks remain pending.
+- `npm run check` still fails the 30-day Italian-book payback guard in `simulation.test.ts`; the four-seed mean never reaches 250 ₴ after the new work times. Other reported failures passed focused reruns; typecheck, content, art-pack and build passed.

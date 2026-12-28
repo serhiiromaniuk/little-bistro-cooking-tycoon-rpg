@@ -35,14 +35,14 @@ describe('hand-work breakdowns', () => {
     hero.carrying = raw('salad');
     hero.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'salad' };
     for (let tick = 0; tick < 30; tick++) { state.tick = tick; advanceTasks(state); }
-    expect(hero.task!.progress).toBe(60);
+    expect(hero.task!.progress).toBe(72);
     state.tick = 30;
     const saved = readSnapshot(createSnapshot(state, 1));
     expect(saved.ok).toBe(true);
     if (!saved.ok) return;
     const restored = saved.snapshot.state;
     for (let tick = 30; tick < 60; tick++) { restored.tick = tick; advanceTasks(restored); }
-    expect(restored.characters[0]!.task!.progress).toBe(120);
+    expect(restored.characters[0]!.task!.progress).toBe(144);
 
     for (const id of ['cook-1', 'assistant-1']) {
       const game = createGameState(seed);
@@ -57,7 +57,7 @@ describe('hand-work breakdowns', () => {
       worker.carrying = id === 'assistant-1' ? takeForPrep(game, 'salad', 1, true) : { ...raw('salad'), byStaff: true };
       worker.task = { operationId: 'chop', targetId: 'cutting-board', stage: 'working', progress: 0 };
       for (let tick = 0; tick < 30; tick++) { game.tick = tick; advanceStaff(game); }
-      expect(worker.task?.progress, id).toBe(60);
+      expect(worker.task?.progress, id).toBe(72);
     }
   });
 

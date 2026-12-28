@@ -101,8 +101,8 @@ describe('operation validator', () => {
   it.each<[string, Partial<Operation>, string]>([
     ['an unknown station', { stationIds: ['piano'] }, 'chop: unknown station piano'],
     ['no work', { work: 0 }, 'chop: work must be a positive integer'],
-    ['a fractional rate', { passiveRate: 1.5 }, 'chop: passiveRate must be a positive integer'],
-    ['a negative boost rate', { boostRate: -8, passiveRate: -9 }, 'chop: boostRate must be a positive integer'],
+    ['a non-finite rate', { passiveRate: Infinity }, 'chop: passiveRate must be a finite number of at least 1'],
+    ['a negative boost rate', { boostRate: -8, passiveRate: -9 }, 'chop: boostRate must be a finite number of at least 1'],
     ['no boost', { boostTicks: 0 }, 'chop: boostTicks must be a positive integer'],
     ['a stroke that slows work', { boostRate: 2 }, 'chop: boostRate is below passiveRate'],
   ])('rejects %s', (_rule, change, message) => {

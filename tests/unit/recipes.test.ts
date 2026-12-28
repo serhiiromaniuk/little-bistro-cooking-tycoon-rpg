@@ -287,7 +287,7 @@ describe('the salad', () => {
     expect(reservedIngredients(state)).toEqual([]);
     tick(10);
     const restored = save(state);
-    expect(restored.characters[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'salad', progress: 30 });
+    expect(restored.characters[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'salad', progress: 36 });
     expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
     expect(count(state)).toEqual([0, 0, 0]);
     expect(hero().carrying).toMatchObject({ dishId: 'salad', stepsDone: 1 });

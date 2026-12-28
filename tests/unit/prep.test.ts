@@ -110,8 +110,8 @@ describe('cutting ahead', () => {
       // Passive again after a tap away, so that the pace is the plain one.
       if (hero(state).task?.mode === 'manual') send(state, { type: 'SET_PASSIVE', characterId: 'hero-1' });
     }
-    // 180 for the first and 90 for each of five more, at 3 a tick.
-    expect(ticks).toBe(210);
+    // 180 for the first and 90 for each of five more, at 3.6 a tick.
+    expect(ticks).toBe(175);
     expect([units(state, 'tomato'), units(state, 'cucumber'), units(state, 'oil')]).toEqual([14, 14, 14]);
     expect(state.preps).toEqual([{ id: expect.any(String), dishId: 'salad', costsMinor: Array(6).fill(2600), boosted: 0, worked: 180, lastDay: 6 }]);
     // Nothing moves but the stock: the money is food until it is served or thrown away.

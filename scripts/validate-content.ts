@@ -228,8 +228,11 @@ export function validateOperations(list: readonly Operation[], layout: Layout): 
     for (const stationId of stationIds) {
       if (!layout.entries.some((entry) => entry.id === stationId)) errors.push(`${id}: unknown station ${stationId}`);
     }
-    for (const field of ['work', 'passiveRate', 'boostRate', 'boostTicks'] as const) {
+    for (const field of ['work', 'boostTicks'] as const) {
       if (!Number.isInteger(operation[field]) || operation[field] < 1) errors.push(`${id}: ${field} must be a positive integer`);
+    }
+    for (const field of ['passiveRate', 'boostRate'] as const) {
+      if (!Number.isFinite(operation[field]) || operation[field] < 1) errors.push(`${id}: ${field} must be a finite number of at least 1`);
     }
     // A good stroke never slows the work.
     if (operation.boostRate < operation.passiveRate) errors.push(`${id}: boostRate is below passiveRate`);

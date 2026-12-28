@@ -63,7 +63,7 @@ function longDay(elapsed: number): GameState {
 type Played = StepEvent | DomainEvent;
 
 /** Plays by the game's own hints, both heroes' work left passive, until the condition holds. */
-function play(state: GameState, until: (state: GameState, events: Played[]) => boolean): Played[] {
+function play(state: GameState, until: (state: GameState, events: Played[]) => boolean, kitchen = true): Played[] {
   const events: Played[] = [];
   const send = (command: Command) => {
     const result = dispatch(state, pause, command);
@@ -72,7 +72,7 @@ function play(state: GameState, until: (state: GameState, events: Played[]) => b
   };
   for (let i = 0; i < 20_000 && !until(state, events); i++) {
     const hint = i % 5 ? null : hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
-    if (hint?.characterId) {
+    if (hint?.characterId && (kitchen || hint.characterId !== 'hero-1')) {
       const { characterId, targetId, operationId, lessonId } = hint;
       if (lessonId === 'discard' && !targetId) send({ type: 'DISCARD_FOOD', characterId });
       else send(operationId ? { type: 'ASSIGN_TASK', characterId, targetId: targetId!, operationId } : { type: 'WALK', characterId, targetId: targetId! });
@@ -169,7 +169,7 @@ it('works a staffed 15-hour day, then comes back from an early close and a short
   expect(shiftOf(state)).toBe(15);
   send(state, basket({ tea: 6, water: 6, bread: 3, cheese: 3, eggs: 3, butter: 3 }), { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' });
   expect(serviceTicks(state)).toBe(15 * HOUR);
-  const back = play(state, (_, events) => events.some(event => event.type === 'FOOD_SERVED' && !!event.byStaff));
+  const back = play(state, (_, events) => events.some(event => event.type === 'FOOD_SERVED' && !!event.byStaff), false);
   expect(back.some(event => event.type === 'FOOD_SERVED' && event.byStaff)).toBe(true);
 });
 

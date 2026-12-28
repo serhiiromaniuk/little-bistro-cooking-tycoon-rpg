@@ -24,9 +24,9 @@ const times = (fitted: Fitted, station: ModStation, operationId: string) => {
 
 describe('station modifications (D09)', () => {
   it.each([
-    ['pendulum-knife', 'cutting-board', 'chop', { hand: 30, left: 60 }, { hand: 21, left: 90 }],
-    ['pedal-belt', 'counter', 'assemble', { hand: 30, left: 60 }, { hand: 42, left: 42 }],
-    ['pedal-belt', 'counter', 'mix', { hand: 30, left: 60 }, { hand: 42, left: 42 }],
+    ['pendulum-knife', 'cutting-board', 'chop', { hand: 25, left: 50 }, { hand: 18, left: 75 }],
+    ['pedal-belt', 'counter', 'assemble', { hand: 25, left: 50 }, { hand: 35, left: 35 }],
+    ['pedal-belt', 'counter', 'mix', { hand: 25, left: 50 }, { hand: 35, left: 35 }],
     ['drill-brush', 'sink', 'wash', { hand: 20, left: 60 }, { hand: 12, left: 84 }],
   ] as const)('%s changes the work time of the %s (%s)', (id, station, operationId, without, withIt) => {
     expect(times({}, station, operationId)).toEqual(without);
@@ -240,9 +240,9 @@ describe('fitted stations at work', () => {
 
   it.each([
     // Passive ticks at the «without» share, the boosted six at the «under» one.
-    ['chop', { progress: 78, boosted: 36 }, { progress: 79, boosted: 51 }],
-    ['assemble', { progress: 78, boosted: 36 }, { progress: 85, boosted: 25 }],
-    ['mix', { progress: 78, boosted: 36 }, { progress: 85, boosted: 25 }],
+    ['chop', { progress: 94, boosted: 43 }, { progress: 95, boosted: 62 }],
+    ['assemble', { progress: 94, boosted: 43 }, { progress: 103, boosted: 31 }],
+    ['mix', { progress: 94, boosted: 43 }, { progress: 103, boosted: 31 }],
     // A stroke on the sink lasts five ticks.
     ['wash', { progress: 90, boosted: 45 }, { progress: 107, boosted: 75 }],
   ] as const)('mixes hand and passive work on %s', (operationId, plain, fitted) => {

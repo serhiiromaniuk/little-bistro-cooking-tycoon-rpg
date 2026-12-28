@@ -1,6 +1,7 @@
 // A player follows the same hints as the day-one player, with a two-second reaction.
 import { afterAll, expect, it } from 'vitest';
 import { ingredients } from '../../src/content/ingredients';
+import { findOperation } from '../../src/content/operations';
 import { createGameState } from '../../src/core/state';
 import { ALONE, BY_HAND, createMeter, playDay } from './player';
 
@@ -35,8 +36,19 @@ it.each([1, 2, 3, 4, 5, 6, 7].flatMap(day => [ALONE, BY_HAND].map(habits => ({ d
     resultMinor += report.resultMinor;
   }
   if (day > 1) expect(newDishServed).toBeGreaterThan(0);
+  // Five fixed seeds: protect the observed gains without fixing each individual outcome.
+  const minimumPaid = habits.byHand ? [40, 61, 63, 65, 62, 65, 65] : [40, 59, 60, 59, 59, 61, 61];
+  expect(paid).toBeGreaterThanOrEqual(minimumPaid[day - 1]!);
   const each = (sum: number) => +(sum / SEEDS.length).toFixed(1);
   const { lost: causes, longestHeld, orders, ...measured } = meter.result();
-  rows.push({ day, work: habits.byHand ? 'by hand' : 'alone', paid: each(paid), lost: each(lost), causes: JSON.stringify(causes),
+  rows.push({ day, work: habits.byHand ? 'by hand' : 'alone', paid: each(paid), lost: each(lost), servedPercent: Math.round(100 * paid / (paid + lost)), causes: JSON.stringify(causes),
     revenue: each(revenueMinor / 100), result: each(resultMinor / 100), ...measured, held: longestHeld.ticks / 10, heldBy: `${longestHeld.who} ${longestHeld.what}` });
+});
+
+it('keeps kitchen work at 5 seconds alone and 2.5 seconds with strokes', () => {
+  for (const id of ['chop', 'mix', 'assemble']) {
+    const operation = findOperation(id)!;
+    expect(operation.work / operation.passiveRate).toBe(50);
+    expect(Math.ceil(operation.work / operation.boostRate)).toBe(25);
+  }
 });

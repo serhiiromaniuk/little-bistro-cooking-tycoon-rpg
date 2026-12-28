@@ -57,9 +57,11 @@ Grid stays 12×8, Lev's zone x 0–5, Mira's x 6–11. Only the marked places ch
 5. One load in hands. With a load, the places where it can go next get a soft outline. That replaces the signs.
 6. The shelf takes one load that is not plated: raw, half-made or just off the stove. If Lev holds a load and the player taps a ready pan while the shelf is free, one button says «Відкласти й зняти»: he walks to the shelf and back, and the pan is judged again when he arrives. Unfinished work at the board or counter can also be moved there.
 7. A begun load is finished, set aside or thrown away («Викинути»); it does not go back to the fridge. It may serve any order for the same dish. Thrown or burnt food is one write-off, as now. Lev takes a thrown load to the bin; Mira, with no bin in the hall, throws it where she stands. Throwing away a plated dish leaves a dirty plate in the hands.
-8. Heat, ready windows, burning, quality, mastery, stamina, breakdowns and prices stay. Hand work of chop, mix, assemble and plate becomes 6 s alone, 3 s with good strokes (was 7–8 / 3; TUNE), because every order has one more trip.
+8. Heat, ready windows, burning, quality, mastery, stamina, breakdowns and prices stay. Hand work of chop, mix, assemble and plate takes 5 s alone and about 2.5 s with good strokes (T58 tune, previously 6 / 3).
 
 ### Full chains
+
+The times in this table and the paper run are the original 6 / 3 s estimates, kept for comparison; current hand work is 5 / 2.5 s.
 
 Each arrow is one tap. Every hot dish ends with: take it off the burner → counter → pass.
 
@@ -92,7 +94,7 @@ Is it too much tapping? Today's egg order costs 4 kitchen taps, the new one 5. T
 
 ### Starting numbers and the paper run
 
-All TUNE: take **1 s** per source, hand work of chop, mix, assemble and plate **6 s alone / 3 s** with good strokes, washing **6 / 2 s** a piece, stacking **1 s** a trip, clearing 5 / 2 s, walking 0.3 s a cell. Patience, heating and ready windows stay as they are.
+The original paper-run inputs (TUNE): take **1 s** per source, hand work of chop, mix, assemble and plate **6 s alone / 3 s** with good strokes, washing **6 / 2 s** a piece, stacking **1 s** a trip, clearing 5 / 2 s, walking 0.3 s a cell. Patience, heating and ready windows stay as they are.
 
 A simplified model of the old and the new chains and ware on this layout: average of 200 seeds, one player giving one command at a time to both heroes. "Alone" leaves the work passive and answers after 0.5 or 2 s, "strokes" works by hand and answers after 1 s. It knows no breakdowns, wrong taps or stop list; it is neither the game nor a playtest.
 
