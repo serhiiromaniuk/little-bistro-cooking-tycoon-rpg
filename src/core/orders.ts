@@ -1,5 +1,6 @@
 // Orders and what a hero does on arriving somewhere (TR §3.3 «T13 orders»). Food is not tied to an
 // order, so whatever a guest leaves behind serves the next order of that dish.
+import { kettleAvailable } from './kettle.ts';
 import { keepUsual, observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
@@ -131,6 +132,7 @@ export function pickupFor(state: GameState, hero: CharacterState, targetId: stri
   if (hero.carrying || hero.load) return 'hands-full' as const;
   const order = uncoveredOrders(state).find(({ dishId }) => (dishId === 'tea') === (targetId === 'tea-corner'));
   if (!order) return 'nothing-to-cook' as const;
+  if (order.dishId === 'tea' && !kettleAvailable(state)) return 'kettle-busy' as const;
   if (isSpent(state)) return 'spent' as const;
   if (!wareSpare(state, order.dishId)) return 'no-ware' as const;
   const recipe = takePortion(state, workInProgress(state).free, order.dishId);

@@ -1,3 +1,4 @@
+import { kettleAvailable } from './kettle.ts';
 // Recipes (TR §3.3 «T14 recipes»): where a food stands on its way, the counter's work, what a guest
 // picks and how good the served dish is.
 import { allDishes, findDish, type Dish, type Step } from '../content/dishes.ts';
@@ -48,7 +49,7 @@ export type RecipeEvent =
   | { type: 'DISH_PREPPED'; characterId: HeroId; dishId: string; portions: number };
 
 /** `spent`: Lev's budget is used up, and only what is begun can go on. */
-export type StartRejection = 'nothing-to-cook' | 'no-stock' | 'no-ware' | 'spent';
+export type StartRejection = 'nothing-to-cook' | 'no-stock' | 'no-ware' | 'spent' | 'kettle-busy';
 
 export type AssembleRejection = StartRejection | 'needs-heat' | 'hands-full';
 
@@ -196,7 +197,7 @@ const wanted = (state: GameState, step: Step) => openOrders(state).flatMap(({ or
 export function firstWantedOrder(state: GameState, step: Step) {
   const { free } = workInProgress(state);
   const spent = isSpent(state);
-  return wanted(state, step).find(({ dish, prepared }) => wareSpare(state, dish.id)
+  return wanted(state, step).find(({ dish, prepared }) => (dish.id !== 'tea' || kettleAvailable(state)) && wareSpare(state, dish.id)
     && (prepared || (!spent && takePortion(state, new Map(free), dish.id) !== null)));
 }
 
@@ -207,6 +208,7 @@ export function startRejection(state: GameState, step: Step): StartRejection | n
   if (firstWanted(state, step)) return null;
   const found = wanted(state, step);
   if (!found.length) return 'nothing-to-cook';
+  if (found.every(({ dishId }) => dishId === 'tea') && !kettleAvailable(state)) return 'kettle-busy';
   if (!found.some(({ dishId }) => wareSpare(state, dishId))) return 'no-ware';
   return found.some(({ prepared }) => prepared) ? 'no-ware' : isSpent(state) ? 'spent' : 'no-stock';
 }

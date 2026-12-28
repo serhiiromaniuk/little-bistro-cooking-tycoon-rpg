@@ -4,6 +4,8 @@ import { findDish } from '../../src/content/dishes';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { kitchenMove, orderTickets } from '../../src/core/orders';
+import { useStove } from '../../src/core/heat';
+import { advanceFood } from '../../src/core/recipes';
 import { createPauseController } from '../../src/core/pause';
 import { wareSpare, workInProgress } from '../../src/core/recipes';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -48,6 +50,35 @@ function reload(state: GameState) {
 }
 
 describe('pickup', () => {
+  it('keeps both kettles busy on burners and on the shelf until tea is poured', () => {
+    const state = waiting('tea', 'tea');
+    state.guests.push({ ...structuredClone(state.guests[1]!), id: 'g1-3' });
+    state.orders.push({ id: 'g1-3', guestId: 'g1-3', dishId: 'tea', priceMinor: 3000 });
+    state.items.push('second-burner');
+    const hero = lev(state);
+    hero.cell = { x: 1, y: 5 };
+    expect(pickup(state, 'tea-corner').accepted).toBe(true);
+    advance(state, 10);
+    useStove(state, hero, 'stove');
+    hero.cell = { x: 1, y: 5 };
+    expect(pickup(state, 'tea-corner').accepted).toBe(true);
+    advance(state, 10);
+    useStove(state, hero, 'stove2');
+    expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: false, reason: 'kettle-busy' });
+    state.tick += 100;
+    useStove(state, hero, 'stove');
+    expect(send(state, { type: 'WALK', characterId: 'hero-1', targetId: 'shelf' }).accepted).toBe(true);
+    advance(state, 30);
+    expect(state.aside?.dishId).toBe('tea');
+    expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: false, reason: 'kettle-busy' });
+    const tea = state.aside!;
+    advanceFood(state, tea, 1);
+    state.aside = null;
+    state.orders.shift();
+    state.wares.cup.clean += 1;
+    expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: true });
+  });
+
   it('shows the first unstarted order of each source and uses one target for both product models', () => {
     const state = waiting('tea', 'toast');
     const session = createSession(() => {}, { state });

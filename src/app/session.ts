@@ -406,7 +406,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const refusals: Record<string, string> = {
     'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
     'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
-    'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
+    'kettle-busy': 'Чайник зайнятий', 'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
     'nothing-to-set-aside': 'Це не відкласти', 'aside-taken': 'Полиця зайнята',

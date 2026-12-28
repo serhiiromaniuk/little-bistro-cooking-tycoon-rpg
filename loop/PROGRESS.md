@@ -84,7 +84,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
   - [x] [hard] Pickup beside the old way (Playtest2 §3 rules 1–4).
   - [x] [worker] The shelf for everybody (rule 6).
-  - [ ] [worker] Tea corner and toast. The kettle is filled at the tea corner and stays busy (in hands, on the burner, on the shelf) until its tea is poured at the counter; one per working burner, else «Чайник зайнятий». Butter joins the toast recipe (24 ₴), the basket, substitutes and `EMERGENCY_INGREDIENTS`. Derive the busy kettles from the unplated tea; save no new field. Done when: unit tests pass for two teas on two burners, a third refused, a kettle on the shelf, and a penniless morning that sells six toasts.
+  - [x] [worker] Tea corner and kettles.
+  - [ ] [worker] Butter in toast. Add butter to toast (24 ₴), the basket, substitutes and `EMERGENCY_INGREDIENTS`; test that a penniless morning sells six toasts. Preserve the terrace payback guard: butter alone moves seed 31 from day 40 to day 41, so investigate a slice-appropriate balance fix without weakening the test.
   - [ ] [hard] The switch. `take` becomes the first step of every recipe for Lev, cook Ostap, Olia's prep, containers, lab dishes, hints, tickets and bots, in one slice. Search for `steps[0]`, `steps[1]`, `steps[prepared` and `stepsDone` in `src` and change each. An empty burner, board or counter with empty hands answers «Спершу візьми продукти». Heat stays one step with two actions. Hand work becomes 6 s alone, 3 s with strokes (rule 8). Update `simulation.ts`, `waiting.ts` and the touched browser specs; raise `SCHEMA_VERSION`. Done when: one unit test runs every recipe and variant from source to guest, and `npm run check` is green.
   - [ ] [worker] The last cup, the bin and burnt food (rules 4 and 7). No pickup without clean ware: «Немає чистих чашок» or «Немає чистих тарілок», and the hint points at the rack or the sink, wherever the next dirty piece is; portions promise theirs when taken from the containers. Burnt food stays in the pan until a tap; thrown food goes to the bin beside the shelf; a thrown plated dish leaves the dirty plate in the hands, to be carried to the rack. One write-off each. Done when: a seeded test with the cook working finds no way to hold a filled kettle without a cup, and ledger tests pass for raw, half-made, burnt and plated.
   - [ ] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60. Includes C4 (a cook plating shows the dish twice) and A3 of `docs/Review_2026-12-27.md`; use one loop for heroes and staff in `BistroScene.ts`. Done when: a browser test follows eggs and tea by sprites through every step, for Lev and for Ostap, and finds exactly one at each tick it samples; the commit names the pictures looked at 844×390 beside the style target.
@@ -135,11 +136,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T56 pickup uses `PICKUP` and a passive `take` task; `carrying.picked` marks raw food with zero old steps done. Remove that flag at the switch, and account for the raw food in the snapshot, board, counter, stove and shelf.
-- Pickups follow the actual ingredients after substitutions; a guest leaving before first touch cancels the trip. The old starts still work.
-- The shelf is a station used on arrival (`useShelf`); only «Відкласти й зняти» saves `walk.back`. The kettle of the tea-corner slice can wait there as any unplated load does.
-- The shelf is in `kitchenMove`, so it already gets a work frame while Lev holds an unplated load; it has no station tag.
-- E2E: at most 6 workers; 11 overload this machine and WebKit times out.
-- T56 still needs one last slice, "play day 1 at both phone sizes, fix the three worst delays or wrong taps, replay" (Playtest2 §7): the next planner adds it.
-- Turns: 341 of 412 with this one. T56–T62 need 68 and planners about 8, five too many. Merge slices when T57 and T61 are planned.
-- T58 checks the balance of staffed long shifts: Taras carries but does not wash.
+- T56 pickup uses `PICKUP` and `carrying.picked`; the switch removes the flag and the old starts.
+- Busy kettles are derived from unplated tea and working burners; the old direct starts remain until the switch.
+- Shelf work uses `useShelf`; only «Відкласти й зняти» saves `walk.back`.
+- E2E: use at most 6 workers; 11 overload this machine and WebKit times out.
+- T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.
+- Butter alone shifts the terrace payback test to day 41; the next slice must resolve that regression.
+- T58 checks staffed long-shift balance: Taras carries but does not wash.

@@ -1,3 +1,4 @@
+import { kettleAvailable } from './kettle.ts';
 // Hired staff (TR §3.3 «T23 helper», «T26 staff»): who is on the payroll and on the shift, and the
 // work each takes by himself. His walk and task are his reservations, like a hero's.
 import { handWorkRate, workingStoves } from './breakdowns.ts';
@@ -227,7 +228,7 @@ function cookMove(state: GameState, worker: WorkerState, at?: string, claimed?: 
   const headOrder = open.find(order => order.dishId === headDish);
   for (const order of familyFirst(open, state)) {
     const { dishId, prepared, waitedTicks } = order;
-    if (order === headOrder || !known.includes(dishId) || !wareSpare(state, dishId)) continue;
+    if ((dishId === 'tea' && !kettleAvailable(state)) || order === headOrder || !known.includes(dishId) || !wareSpare(state, dishId)) continue;
     if (yields && dishId !== claimed && waitedTicks < COOK_WAIT_TICKS) continue;
     const { steps } = findDish(dishId)!;
     if (!prepared && !takePortion(state, new Map(free), dishId)) continue;
