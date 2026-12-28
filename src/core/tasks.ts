@@ -315,6 +315,8 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (!work.includes(operationId)) return character.id === 'hero-1' ? 'not-kitchen-work' : 'not-hall-work';
   if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
+  // Fetching for a prep goes straight on to this cut.
+  if (operationId === CHOP_ID && task.operationId === TAKE_ID && task.portions) return 'duplicate-task';
   if (operationId === 'clear' && character.carrying) return 'hands-full';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
   if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';

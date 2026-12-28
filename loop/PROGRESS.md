@@ -82,16 +82,13 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
 - [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
 - [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
-  - [x] [hard] Pickup beside the old way (Playtest2 §3 rules 1–4).
-  - [x] [worker] The shelf for everybody (rule 6).
-  - [x] [worker] Tea corner and kettles.
-  - [x] [worker] Butter in toast.
-  - [x] [hard] The switch.
-  - [x] [worker] The last cup, the bin and burnt food (rules 4 and 7).
-  - [x] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60.
-  - [x] [worker] Next place (rule 5).
-  - [x] [worker] First day again.
-- [ ] T57 All other recipes, 8 turns
+  - [ ] [worker] Play day 1 as a person would and fix what hurts most. Play by taps at 844×390 and 667×320, reacting in 1–2 s and letting work run alone; count taps, waits and wrong taps per order, and name the three worst delays or mistakes in the commit. Fix those three and play again. Files: what the findings need; `tests/e2e/first-day.spec.ts` has the player to start from. Bigger rework of signs, tickets and cards stays in T59. Done when: a unit bot with a 2 s reaction serves all 8 guests of day 1 on several seeds, `first-day.spec` passes, and the handoff has taps per order before and after at both sizes.
+- [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
+  - [ ] [worker] Salad, tomato pasta and soup in the room (days 2–4). The core already runs them; check what the player sees and reads: tray, cut food on the board, pot on the burner, burnt, plate or deep plate, on the shelf, pass and table; ticket step, portrait, lesson cards and the words over each work («нарізати», «викласти», soup is ladled). Improve pictures in `art/food.py` that do not read at game size (final art is T60). Files: `BistroScene.ts`, `orders.ts`, `story.ts`, `TaskPanel.tsx`, `art/food.py`. Done when: `one-food.spec.ts` follows the three dishes by sprites through every step, sharing its helper with eggs and tea, and the screenshots were looked at beside `style-target.jpg`.
+  - [ ] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza. Sandwich and bruschetta go board → counter → burner, pancakes and pizza straight to the counter for whisking or dough. Each stage must be told apart from its neighbours; two dishes may share a stand-in only where the food really looks the same. Done when: `one-food.spec.ts` follows a sandwich and a pizza in the browser, a unit test finds a picture, ticket words and next place for every step of all 12 dishes, and a contact sheet of all stages was looked at.
+  - [ ] [worker] Prepared portions and substitutes. Containers stand on the shelf and show what is in them. Since T56 the prep chooser opens only in the morning: let an empty-handed tap on the board open it in service too when no order waits to be collected, else keep «Спершу візьми продукти». A substitute (F06) is fetched from the place where it lies, and the ticket names it. A tray may hold the shelf while an order waits for a portion: say so. Files: `session.ts walkTo`, `recipes.ts`, `PrepPanel`, `BistroScene.ts`. Done when: `prep.spec.ts` prepares in the morning and in a quiet service, and unit tests keep costs, FIFO, expiry and the six places through cancel, shelf and reload.
+  - [ ] [worker] Lab dishes, book and night screens. Variants follow the base chain with their own products and pictures; the critic and the regular still get their dish. Recipe cards and the lab list the new steps in player words, starting with «Продукти» or the tea corner; menu, basket for 4 portions, report and family book count toast with butter (24 ₴). Files: `MenuTab.tsx`, `LabTab.tsx`, `ShopTab.tsx`, `lab.ts`, `newRecipes.ts`. Done when: unit tests cover a variant for the critic and the regular, and `lab.spec.ts` and `recipes.spec.ts` pass with the night screens looked at at both phone sizes.
+  - [ ] [worker] Days 2–7 with each day's new dish, after the four slices above. A bot with a 2 s reaction plays them alone and by hand on several seeds, then play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance numbers stay for T58 unless a day cannot be played. Done when: a test sees each day's new dish served and no day end with stranded food or ware, and the handoff has served and lost guests per day against §3 «paper run».
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
@@ -136,11 +133,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Done: first day again (`first-day.spec` plays day 1 by taps, about 40 s alone; `window.__bistro.state()` only reads). No state change.
-- At 667×320 a lesson card beside a ticket shows two lines and scrolls; T59 (hints) should give it room. `first-day.spec` checks only 844×390 for cut cards.
-- `viewport.spec` «667x320 … controls fit» fails, also at 4d3dbee: after the `.notice summary` tap the first fridge tap starts nothing.
-- Outlines are still overlapping 96×76 frames (T59 A4). Depth is keyed by a station's near corner, so it covers part of whoever stands at it.
-- Payback swings by weeks with any stock or price change; T58 should judge it over several seeds, and staffed long-shift balance (Taras carries but does not wash).
+- Reviewed T56 (all but its play day). Fixed: with F09 a second cut could be lined up behind fetching for a prep, and that save did not load; the work panel now says «викласти» or «налити»; the products card says «Лев → продукти»; at 667×320 the lesson card waits when an order, «Розмова» and an alert fill the column.
+- Found by random commands on late saves; the repo's `stress.test.ts` never tries `PREP`, `QUEUE_TASK` or `SHELVE_AND_TAKE` (now in the scope of T58 stress).
+- E2E: at most 6 workers and nothing heavy beside it: a frame 0.5 s late pauses the game, and the test then waits behind «Пауза» (this was also the «first fridge tap starts nothing» of `viewport.spec`). `--fully-parallel` works.
+- Notes for later tickets moved into `docs/Playtest2.md` §7 (T58 payback, T59 cards and frames).
 - A prep tray promises no ware until a portion is taken from the shelf.
-- E2E: at most 6 workers; filter by `e2e/name.spec`. The whole suite was not run this turn.
-- T56 still needs a final play-day slice at both phone sizes (Playtest2 §7); the next planner adds it.
+- Depth is keyed by a station's near corner, so it covers part of whoever stands at it.

@@ -123,7 +123,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await expect.poll(async () => { await advance(page, 10); return (await heroes(page))[0]!.carrying?.stepsDone; }).toBe(3);
   await tapTarget(page, 'counter');
   await finishStep(page, 4);
-  await expect(hero(page, 1)).toContainText(NAME);
+  await expect(hero(page, 1)).toHaveAccessibleName(new RegExp(`у руках: ${NAME}`));
   await tapTarget(page, 'pass');
   await expect.poll(async () => { await advance(page, 20); return (await heroes(page))[0]!.carrying; }).toBeNull();
   await page.screenshot({ path: test.info().outputPath('family-pass.png') });

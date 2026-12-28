@@ -62,6 +62,7 @@ async function reloadAndContinue(page: Page) {
 
 test('day 1 is played to the evening by taps, each lesson coming when the story first needs it', async ({ page }) => {
   test.setTimeout(360_000);
+  page.setDefaultTimeout(10_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   await button(page, 'Грати').tap();
@@ -82,7 +83,8 @@ test('day 1 is played to the evening by taps, each lesson coming when the story 
     expect(cards.length, cards.map(card => card.lesson).join()).toBeLessThanOrEqual(1);
     expect(waresWhole(state)).toBe(true);
     const card = cards[0];
-    expect(card?.cut ?? false, `${card?.lesson} is cut off`).toBe(false);
+    // The column takes a frame to fit a card that has just come.
+    if (card?.cut) await expect.poll(async () => (await look(page)).cards.some(({ cut }) => cut), { message: `${card.lesson} is cut off` }).toBe(false);
     if (card && !shown.has(card.lesson)) {
       shown.set(card.lesson, { ...card, state });
       await page.screenshot({ path: test.info().outputPath(`${String(shown.size).padStart(2, '0')}-${card.lesson}.png`) });
@@ -115,7 +117,10 @@ test('day 1 is played to the evening by taps, each lesson coming when the story 
     // The washing card asks for no tap.
     if (move && !(move.lessonId === 'wash' && !move.targetId)) {
       taps.push(`${move.lessonId} ${move.targetId ?? ''}`);
-      await make(page, move, state.activeCharacterId);
+      // The stall pause can also come up in the middle of a move; then the turn starts over.
+      await make(page, move, state.activeCharacterId).catch(async error => {
+        if (!await page.getByRole('dialog', { name: 'Пауза' }).isVisible()) throw error;
+      });
       await hurry(page, 2);
     } else {
       const busy = state.characters.some(hero => hero.walk || hero.task) || state.guests.some(guest => guest.phase !== 'eating');

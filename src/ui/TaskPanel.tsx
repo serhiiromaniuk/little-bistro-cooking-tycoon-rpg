@@ -4,9 +4,9 @@ import { findOperation } from '../content/operations';
 import { createStroke } from './stroke';
 
 /** Hand work at a station. It is shown only while a task is manual (TR §3.3, T11). */
-export type ManualTask = { operationId: string; dishId: string | null; progress: number; swipePx: number; stroke: () => void; letWork: () => void; cancel: () => void; dishwasher?: () => void };
+export type ManualTask = { operationId: string; dishId: string | null; plating?: boolean; progress: number; swipePx: number; stroke: () => void; letWork: () => void; cancel: () => void; dishwasher?: () => void };
 
-export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letWork, cancel, dishwasher, paused }: ManualTask & { paused: boolean }) {
+export function TaskPanel({ operationId, dishId, plating, progress, swipePx, stroke, letWork, cancel, dishwasher, paused }: ManualTask & { paused: boolean }) {
   const gesture = useRef(createStroke());
   const dishOf = useDishOf();
   useEffect(() => {
@@ -21,8 +21,12 @@ export function TaskPanel({ operationId, dishId, progress, swipePx, stroke, letW
   }, []);
   useEffect(() => { if (paused) gesture.current.cancel(); }, [paused]);
   const percent = Math.floor(progress * 100);
-  const { name, prompt } = findOperation(operationId)!;
-  const dish = dishId ? dishOf(dishId)!.name : null;
+  const operation = findOperation(operationId)!;
+  const found = dishId ? dishOf(dishId)! : null;
+  const dish = found?.name;
+  // The counter's one operation both assembles a dish and puts it on its ware.
+  const name = plating ? 'Викладка' : operation.name;
+  const prompt = !plating ? operation.prompt : found?.ware === 'cup' ? 'Торкайся, щоб налити' : 'Торкайся, щоб викласти';
   return <section className="task-panel" aria-label={name}>
     <div className="task-progress" role="progressbar" aria-label={dish ?? 'Порція'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
     <button type="button" className="task-pad"

@@ -115,8 +115,8 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   const bistro = JSON.parse(useSyncExternalStore(session.subscribe, session.bistroSnapshot)) as BistroData | null;
   const night = JSON.parse(useSyncExternalStore(session.subscribe, session.nightSnapshot)) as NightData;
   const progress = useSyncExternalStore(session.subscribe, session.manualProgress);
-  const [operationId, dishId] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
-  const task = progress === null || !operationId ? null : { operationId, dishId: dishId || null, progress, swipePx: session.swipePx(operationId), stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask, dishwasher: operationId === 'wash' && session.dishwasherAvailable() ? session.startDishwasher : undefined };
+  const [operationId, dishId, plating] = useSyncExternalStore(session.subscribe, session.manualWork)?.split(':') ?? [];
+  const task = progress === null || !operationId ? null : { operationId, dishId: dishId || null, plating: plating === 'plate', progress, swipePx: session.swipePx(operationId), stroke: session.stroke, letWork: session.letWork, cancel: session.cancelTask, dishwasher: operationId === 'wash' && session.dishwasherAvailable() ? session.startDishwasher : undefined };
   const saveFailed = useSyncExternalStore(session.subscribe, session.saveFailed);
   const hint = JSON.parse(useSyncExternalStore(session.subscribe, session.hint)) as Hint | null;
   const hintsOn = useSyncExternalStore(session.subscribe, session.hintsOn);

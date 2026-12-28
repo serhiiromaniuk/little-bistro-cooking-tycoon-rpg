@@ -97,7 +97,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
 
       const hud = page.locator('.hud-bottom');
       const lev = hud.getByRole('button', { name: /^Лев,/ }), mira = hud.getByRole('button', { name: /^Міра,/ });
-      await expect(lev).toContainText('Яєчня');
+      await expect(lev).toHaveAccessibleName(/у руках: Яєчня/);
       expect(await paintedIcons(lev, 'hud')).toEqual(['status-carrying']);
       expect(await paintedIcons(mira, 'hud')).toEqual(['status-ready']);
       await page.screenshot({ path: test.info().outputPath(`hud-held-${viewport.width}.png`) });

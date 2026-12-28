@@ -151,6 +151,18 @@ describe('cutting ahead', () => {
     expect([units(state, 'tomato'), state.preps.map(({ costsMinor }) => costsMinor.length)]).toEqual([16, [4]]);
   });
 
+  it('lines up no second cut behind the fetching, which goes on to this one, so that every save loads', () => {
+    const state = morning();
+    state.skills.push('F09');
+    prep(state, 'salad', 2);
+    const queue = (operationId: string, targetId: string) => send(state, { type: 'QUEUE_TASK', characterId: 'hero-1', operationId, targetId });
+    expect(queue('chop', 'cutting-board')).toMatchObject({ accepted: false, reason: 'duplicate-task' });
+    until(state, () => !!hero(state).carrying);
+    expect(queue('chop', 'cutting-board')).toMatchObject({ accepted: false, reason: 'duplicate-task' });
+    until(state, () => hero(state).task?.operationId === 'chop' && hero(state).task!.stage === 'working');
+    reload(state);
+  });
+
   it('covers an order with every portion of a tray, in his hands and on the shelf', () => {
     const state = morning();
     ordered(ordered(state, 'salad'), 'salad');

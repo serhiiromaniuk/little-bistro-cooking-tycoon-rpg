@@ -192,6 +192,8 @@ p.prep-count { justify-content: center; }
   .compact-story { display: block; flex: 0 1 auto; width: 100%; min-height: 44px; overflow-y: auto; pointer-events: auto; touch-action: pan-y; border: 2px solid #efc997; border-radius: .6rem; background: #172126; }
   /* With an order, the conversation and a notice the column ends right over the heroes. */
   .side-column:has(.compact-story) { gap: .25rem; }
+  /* All four do not fit: the lesson card waits, as it does behind two orders. */
+  .side-column:has(.compact-story):has(.notice) .hint-card { display: none; }
   .compact-story summary { min-height: 40px; padding: .6rem; cursor: pointer; }
   .compact-story .story-lines { border: 0; }
   .hud .toasts, .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4.75rem); }

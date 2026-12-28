@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
+import { TaskPanel } from '../../src/ui/TaskPanel';
 import { NightScreen, type NightData } from '../../src/ui/NightScreen';
 import { SkillDetails } from '../../src/ui/SkillTab';
 import { BookTab } from '../../src/ui/BookTab';
@@ -685,6 +686,10 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   expect(hud).toContain('aria-label="Збирання"');
   expect(hud).toContain('Торкайся, щоб збирати: Тост із сиром');
   expect(hud).toContain('Збирає');
+  // Putting a dish on its ware is asked for in its own words.
+  const plating = (dishId: string) => renderToStaticMarkup(createElement(TaskPanel, { operationId: 'assemble', dishId, plating: true, progress: 0, swipePx: 40, stroke: () => {}, letWork: () => {}, cancel: () => {}, paused: false }));
+  expect(plating('tea')).toContain('Торкайся, щоб налити: Чай');
+  expect(plating('fried-eggs')).toContain('Торкайся, щоб викласти: Яєчня');
   run(() => session.manualWork() === null);
   expect(session.message()).toBe('Тост із сиром: зібрано');
   session.walkTo('pass');

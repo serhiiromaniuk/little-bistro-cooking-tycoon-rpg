@@ -63,7 +63,7 @@ export const startLayout: Layout = {
   guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }, { x: 11, y: 0 }, { x: 10, y: 0 }], seats: { 'table-1': { x: 8, y: 1 }, 'table-2': { x: 8, y: 4 } }, chairSides: { 'table-1': 'right', 'table-2': 'right' }, desk: { x: 9, y: 6 }, deskNext: [{ x: 9, y: 7 }, { x: 8, y: 7 }], aisle: [{ x: 9, y: 3 }, { x: 9, y: 2 }, { x: 9, y: 1 }, { x: 9, y: 0 }] },
   entries: [
     // Food along the back wall, then the left wall in one run: sink, drainer, counter, tea corner, shelf.
-    { id: 'dry-shelf', name: 'Комора', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 0, y: 0 }, footprint: one, anchors: [{ x: 0, y: 1 }] },
+    { id: 'dry-shelf', name: 'Продукти', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 0, y: 0 }, footprint: one, anchors: [{ x: 0, y: 1 }] },
     { id: 'fridge', name: 'Продукти', does: 'взяти', idle: 'Тут беруть продукти для замовлення', zone: 'kitchen', position: { x: 1, y: 0 }, footprint: one, anchors: [{ x: 1, y: 1 }] },
     { id: 'cutting-board', name: 'Дошка', does: 'нарізати', idle: 'Тут нарізають. Зараз нічого різати', zone: 'kitchen', position: { x: 2, y: 0 }, footprint: one, anchors: [{ x: 2, y: 1 }] },
     { id: 'stove', name: 'Плита', does: 'готувати', idle: 'Тут готують гаряче', zone: 'kitchen', position: { x: 3, y: 0 }, footprint: one, anchors: [{ x: 3, y: 1 }] },

@@ -27,7 +27,7 @@ import { spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
 import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, type BasketLine } from '../core/stock';
-import { prepDishes, prepQuote, prepRoom, CHOP_ID, TAKE_ID } from '../core/recipes';
+import { nextStep, prepDishes, prepQuote, prepRoom, CHOP_ID, TAKE_ID } from '../core/recipes';
 import { dishOf, familyBookText } from '../core/lab';
 import { followUps, WARN_ID, workOf } from '../core/tasks';
 import { recipeNeeds } from '../core/newRecipes';
@@ -602,8 +602,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedManual = manualProgress();
   /** What is worked by hand, as `operation:dish`, the dish empty for work that makes none. */
   const manualWork = () => {
-    const task = state.characters.find(({ task }) => task?.mode === 'manual')?.task;
-    return task ? `${task.operationId}:${task.dishId ?? ''}` : null;
+    const hero = state.characters.find(({ task }) => task?.mode === 'manual');
+    if (!hero) return null;
+    const { task, carrying } = hero;
+    return `${task!.operationId}:${task!.dishId ?? ''}${task!.dishId && carrying && nextStep(carrying) === 'plate' ? ':plate' : ''}`;
   };
   let announcedWork = manualWork();
   /** The foot and the stride use the same fraction, including between ticks. */

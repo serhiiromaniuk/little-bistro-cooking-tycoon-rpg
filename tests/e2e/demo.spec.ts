@@ -178,7 +178,8 @@ test('the demo script: assemble, switch, cook, hide and reload without losing or
   await page.mouse.up();
   expect((await work(page))!.boostTicks).toBe(0);
   await finishWork(page);
-  await expect.poll(() => completions(page)).toBe(2);
+  // Counted anew since the reload: the plating alone.
+  await expect.poll(() => completions(page)).toBe(1);
   await page.waitForTimeout(500);
   expect(await completions(page)).toBe(1);
   expect(await work(page)).toBeNull();

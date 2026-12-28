@@ -171,6 +171,8 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
+    // Looked at first: the eggs stay ready for 8 s of real time.
+    expect(await signals(page)).toContain('heat-ready');
     expect(await page.evaluate(() => window.__bistro!.decorProp!('pro-knife'))).toMatchObject({ frame: 'pro-knife' });
     await collect(page);
     await marksApart(page, ['pan-stove', 'pan-stove2', 'heat-stove', 'heat-stove2', 'pass']);
@@ -180,7 +182,7 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
       expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
     }
-    expect(await signals(page)).toEqual(expect.arrayContaining(['heat-ready', 'frame-pick']));
+    expect(await signals(page)).toContain('frame-pick');
     const ware = await page.evaluate(() => window.__bistro!.ware!());
     expect(ware.shown['dirty-plate']).toBe('dirty-plates-1');
     expect(ware.shown['clean-plate']).toMatch(/^clean-plates-/);

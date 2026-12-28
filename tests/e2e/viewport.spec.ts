@@ -1,6 +1,6 @@
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs, awaitToast, cooked, plated, takeWares } from '../unit/waiting';
-import { collect, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
+import { advanceUntil, collect, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import type { Page } from '@playwright/test';
 
 for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
@@ -122,8 +122,8 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   // and one may land just after it. Judged by the work and not by the clock, which runs on while a
   // busy machine is late with a tap.
   expect((await heroes(page))[0]!.carrying!.boosted).toBeGreaterThanOrEqual(Math.max(1, strokes - 2) * 6 * 6);
-  // None of the taps on the card reached the room.
-  expect(await page.evaluate(() => window.__bistro!.selected)).toBe('counter');
+  // None of the taps on the card reached the room: the counter's own frame went with the finished work.
+  expect(await page.evaluate(() => window.__bistro!.selected)).toBeNull();
   expect((await heroes(page))[0]!.walk).toBeNull();
 
   // The assembled toast needs the stove next; a new one needs another pickup.
@@ -251,6 +251,12 @@ for (const side of ['left', 'right'] as const) {
     await cameraSettled(page);
     await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
     await expectHudClear(page, side, 13);
+    // With the dish plated a lesson is due, but one order, the story and the notice already fill the column.
+    await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);
+    await expect.poll(() => page.evaluate(() => window.__bistro!.roomSignals!().shown)).toContain('frame-hint');
+    await expect(page.locator('.compact-story')).toBeVisible();
+    // The three of the task panel have gone, and the two of the lesson card wait.
+    await expectHudClear(page, side, 10);
   });
 }
 

@@ -288,7 +288,7 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] Night menu, basket and report count the new toast; recipe cards list the steps.
   - [ ] [worker] Days 2–7 with each day's new dish by bots alone and by hand; fix what blocks.
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
-  - [ ] [hard] Cook Ostap: takes, cooks and plates physically, leaves Lev's order and place alone, own burner.
+  - [ ] [hard] Cook Ostap: takes, cooks and plates physically, leaves Lev's order and place alone, own burner. When both burners hold pans Lev forgot he waits with food in his hands until Lev clears one: decide whether he lifts them or the player is told.
   - [ ] [worker] Olia prepares and washes; priorities of the player still hold.
   - [ ] [worker] Sofiia and Taras in the hall with carrying and reservations.
   - [ ] [worker] Queues of two jobs (F09, D11) with loads in hands; stamina and breaks.
@@ -296,19 +296,19 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] Closing and early close: every load, plate, guest at the till; day report reasons.
   - [ ] [hard] Bots play the new chains with human delays; `simulation.ts`, `waiting.ts` and all long runs.
   - [ ] [worker] Balance for days 1–7: served share, waits and money near the old results; change work times before prices.
-  - [ ] [worker] Balance for late days with staff, larger hall and terrace; upkeep and wages.
+  - [ ] [worker] Balance for late days with staff, larger hall and terrace; upkeep and wages. Payback swings by weeks with any stock or price change: judge it over several seeds.
   - [ ] [worker] Skills and fittings that speed a step: their numbers and texts after the new times.
-  - [ ] [worker] Stress: 20 guests, four staff, save and restore at random ticks, nothing stuck for more than 3 s without a reason.
+  - [ ] [worker] Stress: 20 guests, four staff, save and restore at random ticks, nothing stuck for more than 3 s without a reason. The random commands include `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` on a save with containers, F09 and both burners; that is how the review of T56 found a save that did not load.
 - [ ] T59 Touch, words and the calm shift screen, 14 turns, takes in T49
   - [ ] [hard] Polygons from `art/pack.py`, the hit rule of §5, camera framing by silhouettes; boxes and `hitBox` go; in the overview a place under 28 px opens its zone.
   - [ ] [worker] Active hero is no target; guests stand for their table; the floor does nothing.
   - [ ] [worker] Arrival names for 2 s. Remove `addSigns`, `signSpots` and leader lines. Keep table numbers clear of «Огляд» and staff clear of labels. At 844×390 in the four seeded crowds, check table 5, Mira at the rack and the line. Place departure notices clear of faces and patience bars, including «Черга повна» in the mixed overview. At 844×390 a guest's order picture and patience bar cover Mira's face and tub at the pass and at (7,4).
-  - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles. Check the mixed hall at 844×390 where the frames of tables 4–6 overlap and the board is inside the stove frame.
+  - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles; now shelf and counter, and pass and rack, are framed as one overlapping pair. Check the mixed hall at 844×390 where the frames of tables 4–6 overlap and the board is inside the stove frame.
   - [ ] [hard] The shift screen of RL (d): corners, tickets, portraits, one urgent signal.
   - [ ] [worker] Tickets with dish picture, table, patience, next step; details on tap.
   - [ ] [worker] Pause menu takes what leaves the screen; compact mode at 667×320 and with large text.
   - [ ] [worker] «Місця й дії»: list with action and reason, by touch, keyboard and screen reader.
-  - [ ] [worker] Hints and blocked taps: one line, one at a time, pointing at the model.
+  - [ ] [worker] Hints and blocked taps: one line, one at a time, pointing at the model. At 667×320 a card beside a ticket shows two lines and scrolls. While Mira is active, the card for «Продукти» points at a place half off the screen: point at Lev's portrait first. «Викинути» is offered during a pickup, where it is always refused.
   - [ ] [worker] Table numbers and the shown state pictures. Keep the pan, pass and order tags readable when both burners and all three pass slots are full. Check the seeded kitchen and terrace at 844×390 with the story open.
   - [ ] [worker] The other hero's needs on the portrait after the new steps; with ware in her hands Mira's must not say «Готова».
   - [ ] [worker] A day by taps alone and a day by keyboard, both sizes, both text sizes.
