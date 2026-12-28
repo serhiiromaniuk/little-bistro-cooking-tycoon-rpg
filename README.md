@@ -29,8 +29,6 @@ npm run build && npm run preview           # production build in dist/ and previ
 
 The game starts from the «Грати» (Play) screen. `preview:phone` serves the harness to a phone on the local network. For testing, `?shift=1` or `?shift=2` in the address gives a 1 h or 2 h shift (2 or 4 real minutes) from a new game or the next morning, in `npm run dev` and the harness build only.
 
-In those builds, `?shelf=1` lets Lev put one dish aside at the counter while another cooks. Try the same shift with and without the option to judge whether it helps.
-
 ## Game copy
 
 The game is saved only in this browser. Clearing the browser data deletes it, so save a copy from time to time.

@@ -63,9 +63,6 @@ export function isPlated(food: Food): boolean {
   return nextStep(food) === null;
 }
 
-/** Whether this food still has to go on the stove, so it may be set aside (Playtest1 (a) 6). */
-export const heatAhead = ({ dishId, stepsDone }: Food): boolean => findDish(dishId)!.steps.indexOf('heat') >= stepsDone;
-
 export function newFood(dishId: string, costMinor: number, swapped?: readonly IngredientId[]): Food {
   return { dishId, stepsDone: 0, boosted: 0, worked: 0, doneness: null, platedTick: null, costMinor, ...(swapped?.length && { swapped: [...swapped] }) };
 }

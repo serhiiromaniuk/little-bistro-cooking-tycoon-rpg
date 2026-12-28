@@ -195,7 +195,7 @@ export function setOut(state: GameState, person: Person, targetId: string): bool
   const way = open.find(({ key }) => !taken.has(key)) ?? open.find(({ key }) => { const other = holder(key); return other && makesRoom(other); });
 
   const stepTicks = person.walk?.stepTicks ?? 0;
-  const kept = again?.errand && { errand: again.errand };
+  const kept = again?.back && { back: again.back };
   if (!way) {
     person.walk = { targetId, path: wayToRest(state, person), stepTicks, ...kept, since: again?.since ?? state.tick };
     return true;

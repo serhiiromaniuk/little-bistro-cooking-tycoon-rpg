@@ -32,11 +32,6 @@ export function devShiftOption(search: string): DevShift | null {
   return DEV_SHIFT_HOURS.find(hours => String(hours) === asked) ?? null;
 }
 
-/** Whether `?shelf=1` asks for the place to set a dish aside; only where `?shift=` is heard too. */
-export function shelfOption(search: string): boolean {
-  return (__HARNESS__ || import.meta.env.DEV) && new URLSearchParams(search).get('shelf') === '1';
-}
-
 if (__HARNESS__) {
   window.__bistro = { commit: __BUILD_COMMIT__, mode: import.meta.env.MODE, renderer: null, games: 0, selected: null, actorCount: 0 };
 }

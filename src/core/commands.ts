@@ -17,8 +17,9 @@ import { closeComic, learn, openSection, seeScene, setHints, skipHint, type Stor
 import { type BasketLine } from './stock.ts';
 import { buyStock, type PurchaseEvent, type PurchaseRejection } from './suppliers.ts';
 import type { SupplierId } from '../content/suppliers.ts';
+import type { StoveSlot } from '../content/layout.ts';
 import type { HeatEvent } from './heat.ts';
-import { ASIDE_ID, asideRejection, discardFood, ENTRANCE_ID, refuseOrder, useAside, type AsideRejection, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
+import { ASIDE_ID, discardFood, ENTRANCE_ID, offersShelf, refuseOrder, shelveAndReturn, prioritizeOrder, useRejection, useTarget, type OrderEvent, type UseRejection } from './orders.ts';
 import type { GuestEvent } from './guests.ts';
 import { withRoutes } from './crowd.ts';
 import { cancelWalk, orderWalk, type WalkRejection } from './movement.ts';
@@ -57,8 +58,8 @@ export type Command =
   | { type: 'PRIORITIZE_ORDER'; orderId: string }
   /** Throws away what the hero holds, wherever they are. */
   | { type: 'DISCARD_FOOD'; characterId: string }
-  /** Lev goes to the counter to leave the dish in his hands there, or to take it back. */
-  | { type: 'SET_ASIDE' | 'TAKE_BACK'; characterId: string }
+  /** «Відкласти й зняти»: Lev leaves his load on the shelf and comes back for the pan at `targetId`. */
+  | { type: 'SHELVE_AND_TAKE'; characterId: string; targetId: StoveSlot }
   /** The night's basket from one supplier, bought whole or not at all. */
   | { type: 'BUY_STOCK'; supplierId: SupplierId; lines: BasketLine[] }
   /** At night: the name over the door, and the hall's colours. */
@@ -143,7 +144,7 @@ export type CommandResult =
   | (TickResult & { accepted: false; reason: RejectionReason });
 
 export type RejectionReason =
-  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | AsideRejection | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | 'closed-section' | StaffRejection | LessonRejection | RespecRejection;
+  | DecorRejection | LabRejection | ModificationRejection | FixRejection | 'not-fitted' | RepairRejection | ProjectRejection | SkillRejection | ShiftRejection | ShiftHoursRejection | BreakRejection | 'on-break' | PrepRejection | 'dishwasher-unavailable' | 'unknown-order' | 'empty-hands' | 'paused' | 'wrong-phase' | 'unknown-character' | 'not-walking' | 'resume-blocked' | 'not-paused' | WalkRejection | TaskRejection | QueueRejection | 'nothing-queued' | UseRejection | PurchaseRejection | ItemRejection | LoanRejection | SuppliesRejection | 'unknown-hint' | 'unknown-scene' | 'closed-section' | StaffRejection | LessonRejection | RespecRejection;
 
 const rejected = (reason: RejectionReason): CommandResult => ({ accepted: false, reason, changed: false, events: [] });
 const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, changed: events.length > 0, events });
@@ -151,7 +152,7 @@ const accepted = (events: DomainEvent[]): CommandResult => ({ accepted: true, ch
 const resting = (state: GameState, heroId: HeroId) => heroId === 'hero-1' && breakLeftTicks(state) > 0;
 
 /** The orders a hero can be given that take them off their work. Throwing food away says so itself. */
-const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'PICKUP', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK', 'SET_ASIDE', 'TAKE_BACK']);
+const DROPS: ReadonlySet<Command['type']> = new Set<Command['type']>(['WALK', 'CANCEL_WALK', 'PICKUP', 'ASSIGN_TASK', 'PREP', 'CANCEL_TASK', 'SHELVE_AND_TAKE']);
 
 /** Applies a command atomically to the game and session pause controller. */
 export function dispatch(state: GameState, pause: PauseController, command: Command): CommandResult {
@@ -250,17 +251,14 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       // A refused guest is not warned any more, which can free the hero for the next job.
       return typeof events === 'string' ? rejected(events) : accepted([...events, ...startQueued(state)]);
     }
-    case 'SET_ASIDE':
-    case 'TAKE_BACK': {
+    case 'SHELVE_AND_TAKE': {
       if (isPaused(pause)) return rejected('paused');
       if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return rejected('unknown-character');
       if (resting(state, character.id)) return rejected('on-break');
-      const errand = command.type === 'SET_ASIDE' ? 'put' : 'take';
-      const refused = asideRejection(state, character, errand);
-      if (refused) return rejected(refused);
-      if (character.walk?.errand === errand) return accepted([]);
+      // The pan may have burnt or the shelf filled since the button was shown.
+      if (!offersShelf(state, character, command.targetId)) return rejected(useRejection(state, character, command.targetId) ?? 'nothing-to-set-aside');
       if (character.walk?.targetId !== ASIDE_ID) {
         const ordered = orderWalk(state, character, ASIDE_ID);
         if (typeof ordered === 'string') return rejected(ordered);
@@ -272,8 +270,8 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
         delete character.queued;
         events.push({ type: 'TASK_CANCELLED', characterId: character.id, operationId: task.operationId });
       }
-      if (!character.walk) return accepted([...events, ...useAside(state, character, errand)]);
-      character.walk.errand = errand;
+      if (!character.walk) return accepted([...events, ...shelveAndReturn(state, character, command.targetId)]);
+      character.walk.back = command.targetId;
       return accepted([...events, { type: 'WALK_ORDERED', characterId: character.id, targetId: ASIDE_ID }]);
     }
     case 'DISCARD_FOOD': {

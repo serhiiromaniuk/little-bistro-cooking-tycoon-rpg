@@ -16,7 +16,7 @@ import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
 import { useDishOf } from './familyBook';
 
-const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, aside: { put: false, take: null } };
+const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, shelve: null };
 const emptyQueue: Queue = { queued: null, options: [] };
 const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
   chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стільниця', full: 'стати за стільницю' }, wash: { short: 'мити', full: 'помити посуд' },
@@ -46,7 +46,7 @@ function OpenButton({ open, paused }: { open: () => void; paused: boolean }) {
   return <button className="open-bistro" type="button" onClick={open} disabled={paused || fresh}>Відкрити</button>;
 }
 
-export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, openBistro, viewBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, setAside = () => {}, takeBack = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { served?: number; lost?: number; paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; viewBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; setAside?: () => void; takeBack?: () => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
+export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, openBistro, viewBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, shelveAndTake = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { served?: number; lost?: number; paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; viewBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; shelveAndTake?: () => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
   const dishOf = useDishOf();
   const time = gameClock.minute ?? 0;
   const clock = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
@@ -77,14 +77,10 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
       const state: (typeof HERO_STATES)[number] = held ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
       const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
-      // The place at the counter is Lev's.
-      const aside = id === 'hero-1' ? kitchen.aside : null;
       return <div className="hero" key={id}>
         <button type="button" onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}><span className="hero-face"><HudPortrait who={hero.frame} /><HudIcon of="status" id={doing} /></span><span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}<br />{signal ? <small className={`hero-signal hero-signal-${signal.urgency}`}><span aria-hidden="true">{symbol}</span> {signal.reason}</small> : <small className={moving ? 'hero-moving' : 'hero-idle'}><span aria-hidden="true">{moving ? '➜' : '●'}</span> {step ? <span className="hero-step">{step}</span> : held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : verb ?? `${ready[0]!.toUpperCase()}${ready.slice(1)}`)}</small>}</span></button>
         {id === 'hero-1' && cook?.offer && <button type="button" className="break" disabled={paused || cook.busy} onClick={takeBreak}>Перерва</button>}
         {held && <button type="button" className="discard" onClick={() => discardFood(id)} aria-label={`Викинути з рук ${hero.genitive}`}>Викинути</button>}
-        {aside?.put && <button type="button" className="aside" disabled={paused || !!cook?.resting} onClick={setAside}>Відкласти</button>}
-        {aside?.take && <button type="button" className="aside" disabled={paused || !!cook?.resting} onClick={takeBack}>Забрати: {dishOf(aside.take)!.name}</button>}
       </div>;
     })}<button type="button" onClick={toggleOverview} aria-pressed={overview}>Огляд</button>
       {queue.queued && <button type="button" className="queue-button queued" disabled={paused} onClick={cancelQueued} aria-label={`Прибрати з черги: ${job(queue.queued).full}`}>Далі: {job(queue.queued).short} ✕</button>}
@@ -107,6 +103,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     <div className="toasts">
       {(rejection || message) && <div className={rejection ? "order-rejection" : "order-message"} role="status">{rejection || message}</div>}
       {switchPrompt && <div className="switch-prompt" role="status">Це робота {heroRoles[switchPrompt].genitive}.<button type="button" onClick={() => selectHero(switchPrompt)}>Перемкнути</button></div>}
+      {kitchen.shelve && <div className="switch-prompt" role="status">Руки зайняті.<button type="button" disabled={paused} onClick={shelveAndTake}>Відкласти й зняти</button></div>}
       <div className="toast-story">{story}</div>
     </div>
   </div>;

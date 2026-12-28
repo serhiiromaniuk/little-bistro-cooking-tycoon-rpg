@@ -182,7 +182,8 @@ describe('what the player is told', () => {
     lev(state).carrying = { ...raw('pasta'), stepsDone: 1, worked: 240 };
     const session = createSession(() => {}, { state });
     expect(kitchenOf(session).step).toBeNull();
-    expect(session.roomMarks().stations).toEqual([{ stationId: 'stove', kind: 'put', dishId: 'pasta', number: 1 }]);
+    // The cut pasta can go on the burner, or wait on the shelf.
+    expect(session.roomMarks().stations).toEqual(['shelf', 'stove'].map(stationId => ({ stationId, kind: 'put', dishId: 'pasta', number: 1 })));
     session.walkTo('stove');
     expect(kitchenOf(session).step).toBe('несе пасту з томатами до плити');
     expect(kitchenOf(session).tickets[0]!.who).toBe('Лев несе');

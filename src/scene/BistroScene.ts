@@ -132,6 +132,8 @@ const PICKUP_PER_LINE = 3;
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
 const tagSpots: Record<string, { x: number; y: number }> = { fridge: { x: -20, y: -57 }, 'tea-corner': { x: -26, y: -54 }, 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
+/** Where the load stands on the shelf and where its tag hangs, from the station's foot. */
+const SHELF_FOOD = { x: 0, y: -40 }, SHELF_TAG = { x: -18, y: 26 };
 /** How high over a stove's foot the tag of its pan hangs, above the stage sign, and the tag over that one. */
 const PAN_TAG = 116, OVER_PAN = PAN_TAG + 22;
 
@@ -995,11 +997,10 @@ export class BistroScene extends Phaser.Scene {
           depth: station.depth + 0.4 + slot.y / 100, size: SLOT_SIZE });
       });
     }
-    // The dish set aside waits at the front of the counter, under the work so that hides nothing of it.
     const { aside } = this.session.roomMarks();
     if (aside) {
-      const counter = this.station('counter');
-      wanted.set('aside', { x: counter.x + 10, y: counter.y - 38, frame: foodFrame(aside.dishId, aside.stepsDone), depth: counter.depth + 0.18, size: FOOD.box + 0.1 });
+      const shelf = this.station('shelf');
+      wanted.set('aside', { x: shelf.x + SHELF_FOOD.x, y: shelf.y + SHELF_FOOD.y, frame: foodFrame(aside.dishId, aside.stepsDone), depth: shelf.depth + 0.18, size: FOOD.box + 0.1 });
     }
     const pass = this.station('pass');
     this.session.passFood().forEach((dishId, place) => {
@@ -1125,11 +1126,11 @@ export class BistroScene extends Phaser.Scene {
     door.forEach(({ paid, text, count }, place) => {
       this.tag(`door-${place}`, entrance.x, entrance.y - STATION.h - 40 - place * 24, count > 1 ? `${text} ×${count}` : text, null, paid ? 'paid' : 'lost');
     });
-    // The dish set aside lies at the counter with its ticket, clear of the work and the clean ware.
+    // The load on the shelf is named with its ticket, under it.
     const { aside } = this.session.roomMarks();
     if (aside) {
-      const counter = this.station('counter');
-      this.tag('aside', counter.x + 6, counter.y + 16, aside.number === null ? 'Відкладено' : `Відкладено №${aside.number}`, aside.dishId);
+      const shelf = this.station('shelf');
+      this.tag('aside', shelf.x + SHELF_TAG.x, shelf.y + SHELF_TAG.y, aside.number === null ? 'Відкладено' : `Відкладено №${aside.number}`, aside.dishId);
     }
     const payment = this.session.payment();
     if (payment !== null) {
@@ -1155,6 +1156,8 @@ export class BistroScene extends Phaser.Scene {
       const pan = pans.some(({ slot }) => slot === stationId);
       // What he would only lift is the pan's own tag.
       if (pan && kind === 'take') continue;
+      // The shelf names its own load, and it is no step of any dish.
+      if (stationId === 'shelf') continue;
       // At the counter the tag would cover him at the very work it names.
       if (stationId === 'counter' && this.atWork.get('hero-1') === stationId) continue;
       const station = this.station(stationId), spot = tagSpots[stationId]!;

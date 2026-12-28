@@ -557,7 +557,7 @@ Legend: P0 foundational, P1 needed for release, P2 deferred content (none yet). 
 | T41 P0 | T39 | Clear cooking: order of work and kitchen objects (Playtest1 (a) 6, 7) | Station preview equals the action; a first cup to payment with hints off; no «стійка» in player texts |
 | T42 P1 | T41 | A day that shows its results (Playtest1 (a) 4) | Every leave reason shown; the other hero's urgent signal on the portrait; HUD fits 667×320 |
 | T43 P1 | T41 | Sections open as learned and can be viewed by day (Playtest1 (a) 1, 3) | Section conditions, recipe card, read-only «Бістро» with no tick passing |
-| T44 P2 | T41,T43 | Prototype behind `?shelf=1`: set one dish aside (Playtest1 (a) 6) | Work during heating; nothing changes with the flag off and the place empty |
+| T44 P2 | T41,T43 | Prototype: set one dish aside (Playtest1 (a) 6); replaced by the shelf of T56 | Work during heating; nothing changes with the flag off and the place empty |
 | T28 P1 | T10,T12,T22 | Art/audio pass, Liquid Glass-inspired controls, safe-area and accessibility polish, settings | Q20/Q21/Q24/Q28; original assets; input & visual hierarchy; no expensive effects |
 
 ### R4 / management

@@ -72,7 +72,7 @@ export const startLayout: Layout = {
     { id: 'drainer', name: 'Сушарка', idle: 'Тут сохне помитий посуд', zone: 'kitchen', position: { x: 0, y: 3 }, footprint: one, anchors: [{ x: 1, y: 3 }] },
     { id: 'counter', name: 'Стільниця', does: 'зібрати, викласти', idle: 'Тут збирають страву й викладають на тарілку', zone: 'kitchen', position: { x: 0, y: 4 }, footprint: one, anchors: [{ x: 1, y: 4 }] },
     { id: 'tea-corner', name: 'Чай', idle: 'Чайний куток: чайник і заварка', zone: 'kitchen', position: { x: 0, y: 5 }, footprint: one, anchors: [{ x: 1, y: 5 }] },
-    { id: 'shelf', name: 'Полиця', idle: 'Тут стоятимуть запаси під рукою', zone: 'kitchen', position: { x: 0, y: 6 }, footprint: one, anchors: [{ x: 1, y: 6 }] },
+    { id: 'shelf', name: 'Полиця', idle: 'Сюди можна відкласти ще не викладену страву', zone: 'kitchen', position: { x: 0, y: 6 }, footprint: one, anchors: [{ x: 1, y: 6 }] },
     // The pass and the rack stand on the shared border: kitchen-side anchors first, then the dining side.
     { id: 'pass', name: 'Видача', does: 'Лев → Міра', idle: 'Сюди Лев ставить готове, звідси забирає Міра', zone: 'kitchen', position: { x: 5, y: 2 }, footprint: { w: 1, h: 2 }, anchors: [{ x: 4, y: 2 }, { x: 4, y: 3 }, { x: 6, y: 2 }, { x: 6, y: 3 }] },
     { id: 'rack', name: 'Брудне', idle: 'Гості лишають тут посуд', zone: 'kitchen', position: { x: 5, y: 4 }, footprint: one, anchors: [{ x: 4, y: 4 }, { x: 6, y: 4 }] },

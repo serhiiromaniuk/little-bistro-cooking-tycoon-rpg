@@ -163,7 +163,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T43 stock basket control: real-phone check pending; only an 844×390 browser screenshot was inspected.
 - T43 new-recipe card: check on both phones that its two buttons are easy to tell apart and hit; only an 844×390 browser screenshot was inspected.
 - T43 daytime Bistro: phone checks pending; only an 844×390 browser screenshot was inspected. Renderer choice remains provisional.
-- T44 (`?shelf=1`): check that «Відкласти»/«Забрати» and the «Відкладено» tag are readable and easy to hit, also at 667×320; only an 844×390 browser screenshot was inspected.
+- T56 shelf: on both phones hit the shelf to put down and take back, and «Відкласти й зняти» at a ready pan; is the «Відкладено» tag readable? Browser checks only.
 - Playtest 1 review: check the HUD row with «Бістро», the fullscreen notice and the first hint on both phones, including landscape insets.
 
 - T45: check the 16 figures, hero taps and signs above heads on both phones. Browser checks only.
@@ -178,7 +178,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Dishwasher placement: real phone check postponed; renderer choice remains provisional.
 - T46 fittings: with each fitting in turn, tell which one is on its station on the small phone. Browser checks only.
 - T46 purchases: check the books, availability display, ordering terminal and chairs on a real phone; renderer choice remains provisional.
-- T46 signs and boxes: read the menu board, the bistro's name and the containers in «Огляд» on the small phone, and find the set-aside dish on the counter with `?shelf=1`. Browser checks only.
+- T46 signs and boxes: read the menu board, the bistro's name and the containers in «Огляд» on the small phone, and find the set-aside dish on the shelf. Browser checks only.
 - T46 signals: on the small phone tell the pan stages, low patience, the next dish on the pass with its tables, and a refused tap from a chosen one. Browser checks only.
 - T46 title and icons: on both phones add the game to the Home Screen and look at the pot in the round or square icon, then at the title beside its buttons. Browser checks only.
 - T46 portraits: on both phones check that the faces beside Lev and Mira, in «Книга» and in «Персонал» are sharp and told apart, and that the bottom row still fits with «Перерва», «Викинути» and a lined up job; 667×320 and 844×390 browser screenshots only.

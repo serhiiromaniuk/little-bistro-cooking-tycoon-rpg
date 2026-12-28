@@ -36,13 +36,12 @@ export interface Walk {
   path: Cell[];
   /** Ticks already spent on the step to the first of them. */
   stepTicks: number;
-  /** Lev goes to the counter to set his dish aside or take it back; any other order replaces the walk. */
-  errand?: Errand;
+  /** On the way to the shelf, Lev's pan to take once his load is there (rule 6); any other order replaces the walk. */
+  back?: StoveSlot;
   /** Tick since which they wait for a free cell at the target; the path then only leads to where they wait. */
   since?: number;
 }
 
-export type Errand = 'put' | 'take';
 
 export type TaskStage = 'walking' | 'working';
 export type TaskMode = 'manual' | 'passive';
@@ -225,7 +224,7 @@ export interface GameState {
   orders: Order[];
   /** Food on the pass, oldest first. */
   pass: Food[];
-  /** The one dish Lev set aside at the counter, a prototype behind `?shelf=1` (Playtest1 (a) 6). */
+  /** The one load that is not plated on the shelf (Playtest2 §3 rule 6). */
   aside: Food | null;
   /** Running cash, reconciled against the current day ledger. */
   cashMinor: number;

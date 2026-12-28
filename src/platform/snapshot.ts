@@ -37,7 +37,7 @@ import { isTimedPhase } from '../core/clock.ts';
 import { standApart, TICKS_PER_CELL } from '../core/movement.ts';
 import { cellKey } from '../core/paths.ts';
 import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
-import { ASSEMBLE_ID, MIX_ID, CHOP_ID, TAKE_ID, paidStops, heatAhead, isPlated, nextStep } from '../core/recipes.ts';
+import { ASSEMBLE_ID, MIX_ID, CHOP_ID, TAKE_ID, paidStops, isPlated, nextStep } from '../core/recipes.ts';
 import { ASIDE_ID } from '../core/orders.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { WARE_KINDS, wareOf, waresWhole, roundSize } from '../core/wares.ts';
@@ -45,10 +45,10 @@ import { HALL_WORK, HANDLESS_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } f
 import { cookDishes, FAMILY_SKILL, workerLevel } from '../core/staff.ts';
 import { dishwasherBatch, findModification, MODIFY_SKILL, stationOwned, type Fitted } from '../core/modifications.ts';
 import type { ModStation } from '../content/modifications.ts';
-import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
+import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 93;
+export const SCHEMA_VERSION = 94;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -119,12 +119,12 @@ function readCell(value: unknown, room: Room, sits = false): Cell | null {
 /** A walk from `from`: single steps over free cells that end where the reserved target is used, or where they wait for it. */
 function readWalk(value: unknown, from: Cell, tick: number, room: Room): Walk | null {
   const has = (key: string) => typeof value === 'object' && value !== null && Object.hasOwn(value, key);
-  const runs = has('errand'), waits = has('since');
-  if (!isRecord(value, ['targetId', 'path', 'stepTicks', ...(runs ? ['errand'] as const : []), ...(waits ? ['since'] as const : [])])) return null;
+  const returns = has('back'), waits = has('since');
+  if (!isRecord(value, ['targetId', 'path', 'stepTicks', ...(returns ? ['back'] as const : []), ...(waits ? ['since'] as const : [])])) return null;
   const since = waits ? (value as Record<string, unknown>).since : undefined;
   if (waits && !isInteger(since, 0, tick)) return null;
-  const errand = runs ? (value as Record<string, unknown>).errand : undefined;
-  if (runs && ((errand !== 'put' && errand !== 'take') || value.targetId !== ASIDE_ID)) return null;
+  const back = returns ? STOVE_SLOTS.find(slot => slot === (value as Record<string, unknown>).back) : undefined;
+  if (returns && (!back || value.targetId !== ASIDE_ID)) return null;
   const { targetId, stepTicks } = value;
   if (!isInteger(stepTicks, 0, TICKS_PER_CELL - 1)) return null;
   if (!Array.isArray(value.path) || value.path.length < (waits ? 0 : 1) || value.path.length > maxPathLength(room)) return null;
@@ -141,7 +141,7 @@ function readWalk(value: unknown, from: Cell, tick: number, room: Room): Walk | 
   const entry = room.layout.entries.find(({ id }) => id === targetId);
   const end = path.at(-1) ?? from;
   if (!entry || (!waits && !entry.anchors.some(({ x, y }) => x === end.x && y === end.y))) return null;
-  return { targetId: entry.id, path, stepTicks, ...(runs && { errand: errand as Errand }), ...(waits && { since: since as number }) };
+  return { targetId: entry.id, path, stepTicks, ...(back && { back }), ...(waits && { since: since as number }) };
 }
 
 /** Where the entry is used; a cell of a room not built is refused when it is read. */
@@ -253,8 +253,8 @@ function readHero(value: unknown, tick: number, owned: readonly string[], room: 
   if (!cell) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
   if (value.walk !== null && !walk) return null;
-  // Only Lev runs an errand, and in place of any task.
-  if (walk?.errand && (value.id !== 'hero-1' || value.task !== null)) return null;
+  // Only Lev uses the shelf, and in place of any task.
+  if (walk?.back && (value.id !== 'hero-1' || value.task !== null)) return null;
   let carrying: Food | null = null;
   if (value.carrying !== null) {
     carrying = readFood(value.carrying, tick);
@@ -371,7 +371,7 @@ function readWorker(value: unknown, phase: Phase, tick: number, owned: readonly 
   const inKitchen = (step: Cell) => !worker.zone || inZone(worker.zone, step);
   if (!inKitchen(cell)) return null;
   const walk = value.walk === null ? null : readWalk(value.walk, cell, tick, room);
-  if ((value.walk !== null && !walk) || walk?.errand || (walk && !walk.path.every(inKitchen))) return null;
+  if ((value.walk !== null && !walk) || walk?.back || (walk && !walk.path.every(inKitchen))) return null;
   // Without a task he only steps aside for somebody, which can also happen in the morning.
   if (load && !shift) return null;
   if (value.task === null) return !walk || (walk.targetId === null && works && (shift || phase === 'morning')) ? { id: worker.id, works, xp, level, jobs, cell, walk, task: null, carrying, ...hands } : null;
@@ -661,9 +661,9 @@ function readState(value: unknown): GameState | null {
   // Only plated food goes on the pass.
   if (!pass || !pass.every(food => food !== null && nextStep(food) === null) || !isInteger(cashMinor, 0)) return null;
   if (typeof value.reachedBuildMoney !== 'boolean') return null;
-  // Only a hero's begun dish that still has to go on the stove is set aside, and closing clears it.
+  // The shelf holds a hero's begun dish that is not plated, and closing clears it.
   const aside = value.aside === null ? null : readFood(value.aside, tick);
-  if (value.aside !== null && (!aside || (!aside.stepsDone && !aside.picked) || !heatAhead(aside) || aside.byStaff || phase === 'evening' || phase === 'night')) return null;
+  if (value.aside !== null && (!aside || (!aside.stepsDone && !aside.picked) || isPlated(aside) || aside.byStaff || phase === 'evening' || phase === 'night')) return null;
   const wares = readWares(value.wares);
   const rack = readPieces(value.rack);
   const drainer = readPieces(value.drainer);
