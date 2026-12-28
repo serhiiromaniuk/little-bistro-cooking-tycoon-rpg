@@ -14,7 +14,7 @@ import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, playClip, seatClip, workClip, type SeatPose } from './motion';
 import { guestFoot, seats, type Seat } from './seats';
-import { passingFeet } from './passing';
+import { Passing } from './passing';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
@@ -212,6 +212,7 @@ export class BistroScene extends Phaser.Scene {
   private chairs = new Map<string, { id: string; image: Phaser.GameObjects.Image }>();
   /** The table each seated guest is drawn over. */
   private seated = new Map<string, string>();
+  private readonly passing = new Passing();
   /** Hired staff on the shift, each with their name and job over the head. They are no tap targets. */
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
@@ -429,6 +430,12 @@ export class BistroScene extends Phaser.Scene {
         const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
+      // The drawn width of a figure's picture without its shadow, in world units.
+      window.__bistro.bodyWidth = (frame) => {
+        const image = addArt(this, 0, 0, frame), { left, right } = bounds(silhouette(image));
+        image.destroy();
+        return right - left;
+      };
       window.__bistro.spriteClip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.spriteFrame = (id) => {
         const clip = window.__bistro?.spriteClip?.(id);
@@ -505,7 +512,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -769,7 +776,7 @@ export class BistroScene extends Phaser.Scene {
     const guests = this.session.guests(), workers = this.session.workers();
     const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
     const heroes = this.session.heroes();
-    const feet = passingFeet([...heroes, ...workers, ...guests]);
+    const feet = this.passing.feet([...heroes, ...workers, ...guests], this.session.walkTime());
     const moved = this.syncGuests(guests, feet);
     const staffMoved = this.syncStaff(workers, feet);
     this.people.sync(workers.map(({ id }) => findWorker(id)!.frame), guests.map(look), this.session.arrivals().map(look));

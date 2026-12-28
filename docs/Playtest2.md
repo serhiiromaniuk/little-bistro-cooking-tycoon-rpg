@@ -125,7 +125,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 ### Standing and walking
 
 - **A standing cell belongs to one person.** It is reserved when they set out. If it is taken they use the next listed cell, or wait where they are and try again.
-- **Nobody waits for somebody who walks.** Two people may cross; the scene moves them a quarter of a cell apart so that they pass side by side. This is deliberately not collision physics: it cannot deadlock.
+- **Nobody waits for somebody who walks.** Two people may cross; the scene draws each to their own right so that they pass side by side and their bodies share no floor: a body is 0.72 cells wide, a couple 0.86, and each moves half the sum of the two, eased by distance. Their pictures still overlap, one in front of the other, because from this camera only two cells between the lines would prevent it. This is deliberately not collision physics: it cannot deadlock.
 - Routes go round people who stand, when there is a way. When a place becomes free or taken, routes are checked again.
 - Somebody who has finished, or only waits for another place, steps aside when their place is needed; the longest waiting goes first.
 - **Chairs are furniture.** The seat cell becomes the cell where the chair is drawn: table 1 (8,1), table 2 (8,4), table 3 (7,7), table 5 (7,9); the others already match. The side of the chair is written down so the seated art does not change. Nobody else may walk there; the guest takes one last step onto the chair.

@@ -889,6 +889,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     cancelQueued: () => send({ type: 'CANCEL_QUEUED', characterId: state.activeCharacterId }),
     heroes: () => state.characters.map(({ id, cell, walk, task, carrying }) => (
       { id, cell: { ...cell }, walk: walk ? structuredClone(walk) : null, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, cue: cues.of(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+    /** The clock the drawn walks run on: the tick and the part of the next one that has passed. */
+    walkTime: () => state.tick + driver.fraction(),
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
