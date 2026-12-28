@@ -219,3 +219,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T56 food pictures: on both phones follow eggs and tea and check that the raw tray, the kettle, the pan on the burner (also burnt) and the load in Lev's hands can be told apart. Desktop Chromium only, renderer provisional.
 - T56 next place: on both phones carry each load and check that the outlines read as the places to tap (the boxes of neighbours overlap) and that the first ticket's step is read without scrolling. Desktop 667×320 only, renderer provisional.
 - T56 first day: on both phones play day 1 by the lesson cards alone and note any card that is unclear, late or needs scrolling (at 667×320 with a ticket only its first two lines show). Desktop Chromium only, renderer provisional.
+- T56 reaction-time bot: real-phone day-one play and touch counts remain pending; renderer provisional.
