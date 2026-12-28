@@ -182,12 +182,9 @@ describe('wares in use', () => {
     state.arrivals.push({ id: 'g1-5', tick: state.tick + 1, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 });
     const next = () => state.guests.find(({ id }) => id === 'g1-5');
     run(() => next()?.phase === 'queue' && !next()!.path.length);
-    // Full hands do not stop the clearing.
-    state.characters[1]!.carrying = plated();
-    state.wares.plate.clean--;
     work('hero-2', 'clear', 'table-1');
     expect(state.tableWares['table-1']).toBeNull();
-    expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 3, dirty: 0 }, 1]);
+    expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 4, dirty: 0 }, 1]);
     run(() => next()!.tableId !== null);
     expect(next()!.tableId).toBe('table-1');
   });
@@ -217,6 +214,25 @@ describe('clearing a table', () => {
       expect(spent).toBe(ticks);
       expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
     }
+  });
+
+  it('requires empty hands before clearing or queueing a table', () => {
+    const { state, assign, send } = dirty();
+    const mira = state.characters[1]!;
+    mira.carrying = plated();
+    state.wares.plate.clean--;
+    expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    mira.carrying = null;
+    state.wares.plate.clean++;
+    mira.load = ['plate'];
+    state.wares.plate.clean--;
+    expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
+    expect(state.tableWares['table-1']).toBe('plate');
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+    state.skills.push('D11');
+    state.items.push('chalkboard');
+    expect(assign('hero-2', 'board', 'entrance').accepted).toBe(true);
+    expect(send({ type: 'QUEUE_TASK', characterId: 'hero-2', operationId: 'clear', targetId: 'table-1' })).toMatchObject({ accepted: false, reason: 'hands-full' });
   });
 
   it('moves no ware when cancelled', () => {
@@ -262,13 +278,14 @@ it('recovers from no clean plate with both heroes holding food (Q10)', () => {
   state.wares.plate = { clean: 0, dirty: 0 };
   expect(wareCount(state)).toEqual(WARE_SUPPLY);
   expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-ware' });
+  expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
+  send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
   work('hero-2', 'clear', 'table-1');
   work('hero-1', 'wash');
   work('hero-1', 'assemble');
   expect(state.characters[0]!.carrying!.platedTick).not.toBeNull();
   // The full pass takes the cook's plate once the daughter has made room.
   expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'pass' })).toMatchObject({ accepted: false, reason: 'pass-full' });
-  send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
   walk('hero-2', 'pass');
   walk('hero-1', 'pass');
   expect(state.pass).toHaveLength(3);

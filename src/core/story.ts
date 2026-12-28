@@ -196,7 +196,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   clear: state => {
     const daughter = heroOf(state, 'hero-2');
     const tableId = Object.keys(state.tableWares).find(id => state.tableWares[id] && free(state, id));
-    return tableId && idle(daughter) ? work(daughter, tableId, 'clear') : null;
+    return tableId && idle(daughter) && !daughter.carrying && !daughter.load ? work(daughter, tableId, 'clear') : null;
   },
 
   wash: state => {

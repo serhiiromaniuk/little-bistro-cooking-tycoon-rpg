@@ -82,6 +82,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
   - [x] [hard] Count every piece.
+  - [x] [worker] Require free hands to start or queue clearing.
   - [ ] [worker] Mira and the rack. A table tap clears and carries to the rack without a second tap; another dirty table before that adds a stop, up to three; other jobs wait for free hands. Kitchen side and hall side are used at the same time. Done when: unit tests cover one, three and four tables, a busy approach and closing on the way.
   - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. In `guests.ts`, `movement.ts` and `snapshot.ts` keep the rack stop on reroutes and reload; release it on deposit. Done when: two returners and Mira contend for (6,4) through a reload and each deposits once. Extend `tests/e2e/ware-round.spec.ts` in the display slice.
   - [ ] [worker] Lev takes, washes and stacks. One tap on the rack sends Lev to collect up to three pieces, cups first when none is clean, carry them to the sink, wash them one by one onto the drainer and stack them. A tap on the sink resumes interrupted washing or stacking; with nothing to resume it says «Візьми посуд зі стійки». Strokes and F09 work as before. Done when: tests cover an interruption after each piece and the last cup.
@@ -135,12 +136,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T55: `wareCount`/`waresWhole` in `wares.ts` count every place and run in all simulations. Add the tub, drainer and held clean load to `waresInUse`. SCHEMA_VERSION is 86.
-- Two shortcuts wait for their slices: `clearTable` puts the piece on the rack without Mira's walk, and `toWash`/`takeDirty` let washers and the dishwasher reach the rack from the sink.
-- Lev's rack tap already takes three pieces and a sink tap unloads them; his slice joins both into one job. `load` is on heroes only: Taras's slice adds it to `WorkerState`.
-- `session.wares()` draws rack and hands at the sink until the display slice. `tests/e2e/service.spec.ts` got new ware expectations and was not run; planners, check it first.
-- Reserve (6,4) and the till together before a returner gets up. Recheck the rack stop on reroutes and reload. Mira and Lev use opposite sides.
-- A leaving guest can take a long way round when Mira and the head of the line stand by the door.
-- T59 and T60 have the 844×390 picture fixes in Playtest2 §7. T48 still needs RL 4 and the final cast review.
-- Desktop only. Renderer provisional. Real sheets give 94.61/96 MB textures and 13.35/15 MB offline.
-- T58: the Italian book costs 250 ₴. Four seeds repay it, the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.
+- T55: clearing now requires empty hands; permit dirty loads again when adding Mira's multi-table route.
+- `clearTable` still sends ware straight to the rack; the next slice must replace this shortcut.
+- `toWash`/`takeDirty` still reach the rack from the sink until Lev's slice.
+- `load` is on heroes only; Taras's slice adds it to `WorkerState`.
+- Guest rack stops, reservations and reload remain for their slice; rack sides are (4,4) and (6,4).
+- `tests/e2e/service.spec.ts` has unrun ware expectations from the prior turn.
+- Desktop only; renderer remains provisional pending owner phone checks.

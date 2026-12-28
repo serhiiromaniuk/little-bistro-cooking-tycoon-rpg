@@ -20,9 +20,9 @@ export type TaskEvent =
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
   | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
 
-export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent';
+export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent' | 'hands-full';
 
-export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn';
+export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn' | 'hands-full';
 
 export const WARN_ID = 'warn';
 /** What can be lined up behind another task: Mira's by D11 and Lev's by F09. */
@@ -77,6 +77,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
   if (operationId === 'wash' && isSpent(state)) return 'spent';
   if (operationId === 'clear') {
+    if (character.carrying || character.load) return 'hands-full';
     if (!state.tableWares[stationId]) return 'nothing-to-clear';
     // A walk to a table reserves nothing, but two heroes cannot clear one.
     if ([...state.characters, ...state.staff].some(other => other !== character && other.task?.targetId === stationId)) return 'target-reserved';
@@ -172,6 +173,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (!work.includes(operationId)) return character.id === 'hero-1' ? 'not-kitchen-work' : 'not-hall-work';
   if (!findOperation(operationId)!.stationIds.includes(targetId)) return 'unknown-target';
   if (task.operationId === operationId && task.targetId === targetId) return 'duplicate-task';
+  if (operationId === 'clear' && (character.carrying || character.load)) return 'hands-full';
   if (operationId === 'clear' && !state.tableWares[targetId]) return 'nothing-to-clear';
   if (operationId === 'clear' && state.staff.some(worker => worker.task?.targetId === targetId)) return 'target-reserved';
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
