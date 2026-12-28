@@ -20,7 +20,16 @@ export function dishOf(book: readonly LabBookEntry[], id: string): Dish | undefi
   return entry ? { ...dish, name: entry.name } : dish;
 }
 
-const stepNames: Record<Step, string> = { take: 'взяти продукти', chop: 'нарізати', mix: 'замісити', assemble: 'зібрати', heat: 'приготувати на плиті', plate: 'викласти' };
+/** A recipe as the player does it, a tap at a time, from its source to the pass (docs/Playtest2.md §3). */
+export function recipePath({ id, steps, words }: Dish): string {
+  const names: Record<Step, string> = {
+    take: id === 'tea' ? 'Чайний куток' : 'Продукти', chop: 'нарізати', assemble: 'зібрати',
+    // A dish's own words for its mixing and pouring, without the place.
+    mix: words?.mix?.[1].replace(' на стільниці', '').toLowerCase() ?? 'перемішати',
+    heat: 'на плиту → зняти з плити', plate: words?.plate ? 'налити' : 'викласти',
+  };
+  return [...steps.map(step => names[step]), 'видача'].join(' → ');
+}
 const ingredientName = (id: string) => ingredients.find(i => i.id === id)!.name.toLowerCase();
 
 /** The family book as the text Mira saves to a file: everything needed to cook from it, and no IDs. */
@@ -34,7 +43,7 @@ export function familyBookText(state: Pick<GameState, 'lab' | 'prices' | 'master
       `Основа: ${findDish(variant.base)!.name}`,
       `Заміна: ${ingredientName(variant.removes)} → ${ingredientName(variant.adds)}`,
       `Продукти: ${dish.ingredients.map(ingredientName).join(', ')}`,
-      `Приготування: ${dish.steps.map(step => stepNames[step]).join(' → ')}`,
+      `Приготування: ${recipePath(dish)}`,
       `Посуд: ${dish.ware === 'cup' ? 'чашка' : 'тарілка'}`,
       `Смак: ${dish.tags.map(tag => tagNames[tag]).join(', ')}. ${variant.note}`,
       `Ціна: ${money(state.prices[variantId]!)}`,

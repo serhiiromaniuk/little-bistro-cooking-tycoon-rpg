@@ -1,7 +1,9 @@
 // The family book in service (GDD §5, Q30): each game's own names, and real stock under every portion.
 import { STABLE_SERVINGS } from '../../src/core/skills';
 import { describe, expect, it } from 'vitest';
-import { allDishes, dishPhrase } from '../../src/content/dishes';
+import { allDishes, dishPhrase, findDish } from '../../src/content/dishes';
+import { missingForRecipes } from '../../src/core/stock';
+import { criticColumn } from '../../src/core/reviews';
 import { ingredients } from '../../src/content/ingredients';
 import { variants } from '../../src/content/variants';
 import { stopListOf } from '../../src/core/board';
@@ -9,10 +11,12 @@ import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { menuPortions } from '../../src/core/day';
 import { knownDishes } from '../../src/core/items';
-import { dishOf, familyBookText } from '../../src/core/lab';
+import { dishOf, familyBookText, recipePath } from '../../src/core/lab';
 import { createPauseController } from '../../src/core/pause';
 import { chooseDish } from '../../src/core/recipes';
 import { createGameState, type GameState } from '../../src/core/state';
+import { startLayout } from '../../src/content/layout';
+import { guestTypes } from '../../src/content/guests';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, plated, takeWares } from './waiting';
 
@@ -184,12 +188,80 @@ describe('family book', () => {
     expect(state.training.learning).toBe(TOAST);
   });
 
+  /** A guest of this type at table 1, from whom Mira takes the order, fed and paid. */
+  function visit(state: GameState, type: 'critic' | 'regular') {
+    // Both come from Day 8 on; the stock is a week younger for it.
+    state.phase = 'service';
+    state.day = 8;
+    state.ledger = { openingMinor: state.cashMinor, entries: [] };
+    for (const batch of state.batches) if (batch.expiresDay !== null) batch.expiresDay += 7;
+    if (type === 'regular') state.regular.lastDay = state.day;
+    state.guests = [{ id: 'g8-2', tick: 0, type, budgetMinor: guestTypes.find(({ id }) => id === type)!.budgetMax, returnsDishes: false, substituted: false, greeted: false, warned: false, patience: 2700,
+      phase: 'ordering', sinceTick: state.tick, quality: null, ware: null, tableId: 'table-1', cell: { ...startLayout.guestCells.seats['table-1']! }, path: [], stepTicks: 0 }];
+    const pause = createPauseController();
+    const toTable = (done: () => boolean) => {
+      accept(state, { type: 'WALK', characterId: 'hero-2', targetId: 'table-1' });
+      for (let i = 0; i < 200 && !done(); i++) step(state, pause);
+    };
+    toTable(() => state.orders.length > 0);
+    const { dishId } = state.orders[0]!;
+    state.characters[1]!.carrying = { ...plated(100, dishId), platedTick: state.tick };
+    takeWares(state);
+    toTable(() => !state.characters[1]!.carrying);
+    // A critic eats for 40 s.
+    for (let i = 0; i < 1000 && state.guests[0]!.phase !== 'paying'; i++) step(state, pause);
+    accept(state, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
+    for (let i = 0; i < 200 && !state.tally.paid; i++) step(state, pause);
+    expect(state.tally.paid).toBe(1);
+    loaded(state);
+    return dishId;
+  }
+
+  it('gives the critic the variation that is cooked here best', () => {
+    const state = night([[TOAST, 'Тепла мрія']]);
+    state.menu = ['tea', 'toast', TOAST];
+    state.mastery[TOAST] = 15;
+    expect(visit(state, 'critic')).toBe(TOAST);
+    expect(criticColumn(state.reviews)).toMatchObject({ dishId: TOAST });
+  });
+
+  it('remembers a variation as the regular’s usual and offers it again', () => {
+    const state = night([[TOAST, 'Тепла мрія']]);
+    state.menu = [TOAST];
+    expect(visit(state, 'regular')).toBe(TOAST);
+    expect(state.regular.favorite).toBe(TOAST);
+    // With the rest back on the menu, Mira still knows what «як завжди» is.
+    const again = night([[TOAST, 'Тепла мрія']]);
+    again.menu = ['tea', 'toast', TOAST];
+    again.regular = { ...state.regular };
+    expect(visit(again, 'regular')).toBe(TOAST);
+    expect(again.tally.served).toEqual({ [TOAST]: 1 });
+  });
+
+  it('counts the butter in a toast: menu cost, four portions in the basket and the day’s cost', () => {
+    const state = night([[TOAST, 'Тепла мрія']]);
+    state.batches = [];
+    expect(missingForRecipes(state, [findDish('toast')!.ingredients], [])).toEqual(['bread', 'butter', 'cheese'].map(ingredientId => ({ ingredientId, count: 4 })));
+    expect(missingForRecipes(state, [findDish(TOAST)!.ingredients], [])).toEqual(['bread', 'butter', 'mozzarella'].map(ingredientId => ({ ingredientId, count: 4 })));
+    const sold = ordered(createGameState(1), 'toast');
+    accept(sold, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
+    const pause = createPauseController();
+    for (let i = 0; i < 400 && sold.characters[0]!.task; i++) step(sold, pause);
+    expect(sold.characters[0]!.carrying).toMatchObject({ dishId: 'toast', costMinor: 2400 });
+  });
+
+  it('names each recipe’s steps from its source to the pass', () => {
+    expect(recipePath(findDish('tea')!)).toBe('Чайний куток → на плиту → зняти з плити → налити → видача');
+    expect(recipePath(findDish('pancakes-milk-cream')!)).toBe('Продукти → збити тісто → на плиту → зняти з плити → викласти → видача');
+    expect(recipePath(findDish('pizza')!)).toContain('замісити тісто');
+  });
+
   it('writes the book out in Ukrainian, with no IDs', () => {
     const state = night([[TOAST, 'Тепла мрія'], [PANCAKES, 'Бабусині']], ['breakfast-book']);
     state.mastery[TOAST] = 4;
     state.prices[TOAST] = 9000;
     const text = familyBookText(state);
-    expect(text).toContain('1. Тепла мрія\nОснова: Тост із сиром\nЗаміна: сир → моцарела\nПродукти: хліб, масло, моцарела');
+    expect(text).toContain('1. Тепла мрія\nОснова: Тост із сиром\nЗаміна: сир → моцарела\nПродукти: хліб, масло, моцарела\nПриготування: Продукти → зібрати → на плиту → зняти з плити → викласти → видача');
     expect(text).toContain('Ціна: 90 ₴\nМайстерність: освоєння, подач: 4');
     expect(text).toContain('2. Бабусині');
     expect(text).not.toMatch(/[a-z]/i);

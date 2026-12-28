@@ -2,7 +2,7 @@
 // reload, is cooked, served and paid for by real taps, and Mira's copy of the book.
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { collect, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { bothSizes, collect, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { strips } from '../../src/content/comics';
 import { heroRoles } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
@@ -69,6 +69,8 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await page.waitForTimeout(600);
   await button(page, 'Лев пробує').tap();
   await expect(lab).toContainText('Остання проба: вдалася');
+  await expect(lab).toContainText('Шлях: Продукти → зібрати → на плиту → зняти з плити → викласти → видача');
+  await bothSizes(page, lab.getByLabel('Назва від Міри'), 'family-trial');
   await lab.getByLabel('Назва від Міри').fill(NAME);
   await button(page, 'Записати').tap();
   const comic = page.getByRole('dialog', { name: 'Перша сімейна страва' });
@@ -100,7 +102,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await button(page, 'Меню').tap();
   await button(page, `Додати: ${NAME}`).tap();
   await expect.poll(async () => (await saved(page)).menu).toContain(DISH);
-  await page.screenshot({ path: test.info().outputPath('family-menu.png') });
+  await bothSizes(page, button(page, `Прибрати: ${NAME}`), 'family-menu');
 
   // The next day has one guest, already waiting for the named dish; the rest is real taps.
   const day = await saved(page);
@@ -153,6 +155,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   const text = await readFile((await file.path())!, 'utf8');
   expect(text).toContain(`1. ${NAME}`);
   expect(text).toContain('Продукти: хліб, масло, моцарела');
+  expect(text).toContain('Приготування: Продукти → зібрати');
   expect(text).toContain('Майстерність: знайомство, подач: 1');
-  await page.screenshot({ path: test.info().outputPath('family-lab.png') });
+  await bothSizes(page, button(page, 'Міра: зберегти книгу у файл'), 'family-book');
 });

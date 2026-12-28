@@ -90,7 +90,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Salad, tomato pasta and soup in the room (days 2–4).
   - [x] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza.
   - [x] [worker] Prepared portions and substitutes.
-  - [ ] [worker] Lab dishes, book and night screens. Variants follow the base chain with their own products and pictures; the critic and the regular still get their dish. Recipe cards and the lab list the new steps in player words, starting with «Продукти» or the tea corner; menu, basket for 4 portions, report and family book count toast with butter (24 ₴). Files: `MenuTab.tsx`, `LabTab.tsx`, `ShopTab.tsx`, `lab.ts`, `newRecipes.ts`. Done when: unit tests cover a variant for the critic and the regular, and `lab.spec.ts` and `recipes.spec.ts` pass with the night screens looked at at both phone sizes.
+  - [x] [worker] Lab dishes, book and night screens.
   - [ ] [worker] Days 2–7 with each day's new dish, after the four slices above. A bot with a 2 s reaction plays them alone and by hand on several seeds, then play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance numbers stay for T58 unless a day cannot be played. Done when: a test sees each day's new dish served and no day end with stranded food or ware, and the handoff has served and lost guests per day against §3 «paper run».
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
@@ -139,6 +139,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Prep opens at the board in quiet service; an order awaiting pickup retains the product-first refusal.
-- Prepared portions and substitute routes retain existing FIFO, costs, expiry and reload coverage.
+- `recipePath` (`core/lab.ts`) is the one wording of a recipe's steps: card, menu, lab and family book file.
+- `bothSizes` (`tests/e2e/fixtures.ts`) pictures a night screen at 667×320 and 844×390; `lab.spec.ts` and `recipes.spec.ts` pass.
+- Variants' food pictures, chain and butter costs were already there; tests now cover the critic, the regular and the toast cost.
+- Next: T57 days 2–7 slice.
 - Phone checks remain pending; renderer provisional.

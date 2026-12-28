@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import type { CharacterState, GameState } from '../../src/core/state';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, awaitToast } from '../unit/waiting';
@@ -275,4 +275,14 @@ export async function signsClearOfTickets(page: Page) {
     return { boxes: window.__bistro!.roomSignals!().boxes, tickets: { left: list.left, top: list.top, right: list.right, bottom: list.bottom } };
   });
   for (const key of ['name-counter', 'name-sink']) expect(apart(boxes[key]!, tickets), `${key} ${JSON.stringify([boxes[key], tickets])}`).toBe(true);
+}
+
+/** Pictures of a night screen at both phone sizes, with `shown` in view and nothing off the side. */
+export async function bothSizes(page: Page, shown: Locator, name: string): Promise<void> {
+  for (const [width, height] of [[667, 320], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await shown.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
+    expect(await page.locator('.night-body').evaluate(body => body.scrollWidth - body.clientWidth)).toBe(0);
+  }
 }

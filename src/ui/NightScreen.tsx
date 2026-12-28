@@ -24,6 +24,7 @@ import { UpdateNote } from './UpdateNote';
 import { DistrictBulletin } from './DistrictBulletin';
 import { finishedProjects } from '../core/works';
 import { recipeCards } from '../core/newRecipes';
+import { recipePath } from '../core/lab';
 import { Icon } from './Icon';
 
 export { money };
@@ -95,12 +96,13 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
     </div>
     {/* A new tab starts from its top. */}
     <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
-      {recipeCards(night).map(({ id, name }) => <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
+      {recipeCards(night).map(dish => { const { id, name } = dish; return <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
         <Icon of="dish" id={id} />
         <p><strong>Новий рецепт: {name}</strong></p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail > 1) return; session.acceptRecipe(id); setWanted(null); setTab('stock'); }}>Додати в меню й до кошика</button>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.declineRecipe(id); }}>Не зараз</button>
-      </section>)}
+        <small>Шлях: {recipePath(dish)}</small>
+      </section>; })}
       <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} folded />
       {data.loanPortions !== null && <section className="night-loan" aria-label="Нічна позика">
         <p><strong>Каса мала, а запасів лише на {data.loanPortions} з {NEEDED_PORTIONS} порцій.</strong> Без відсотків, по {money(REPAYMENT_MINOR)} з третього дня; виплата не опустить касу нижче {money(CASH_FLOOR_MINOR)}.</p>

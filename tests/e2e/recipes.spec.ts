@@ -1,7 +1,7 @@
 // Recipes of several stations (T22): a night's shopping and a new recipe on the menu, then a salad and
 // a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { bothSizes, collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { paintedIcons } from './icons';
 import { ingredients } from '../../src/content/ingredients';
 import { heroRoles } from '../../src/content/heroes';
@@ -115,6 +115,9 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await page.reload();
   await resume(page);
 
+  const card = page.getByRole('region', { name: 'Новий рецепт: Паста з томатами' });
+  await expect(card).toContainText('Шлях: Продукти → нарізати → на плиту');
+  await bothSizes(page, card, 'recipe-card');
   for (const name of ['Томат', 'Томат', 'Огірок', 'Олія', 'Олія', 'Паста']) await button(page, `Більше: ${name}`).tap();
   await button(page, 'Купити запаси').tap();
   await expect.poll(async () => (await saved(page)).cashMinor).toBe(90_000 - 6100);
@@ -122,8 +125,8 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await button(page, 'Додати: Овочевий салат').tap();
   await button(page, 'Додати: Паста з томатами').tap();
   await expect(button(page, 'Прибрати: Паста з томатами')).toBeVisible();
-  await expect(page.getByText('Шлях: продукти → дошка → плита → стільниця')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('menu.png') });
+  await expect(page.locator('.night-panel').getByText('Шлях: Продукти → нарізати → на плиту → зняти з плити → викласти → видача')).toBeVisible();
+  await bothSizes(page, button(page, 'Прибрати: Паста з томатами'), 'menu');
   await button(page, 'Перейти до ранку').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('morning');
 

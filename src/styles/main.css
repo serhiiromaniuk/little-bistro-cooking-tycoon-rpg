@@ -355,6 +355,9 @@ p.prep-count { justify-content: center; }
 .night-loan { display: flex; align-items: center; gap: .6rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .25rem .25rem .25rem .6rem; font-size: .8rem; line-height: 1.25; }
 .night-loan p { flex: 1; margin: 0; }
 .night-loan button { flex: none; margin: 0; }
+/* A recipe's steps take their own line, under the name and the two answers. */
+.night-recipe { flex-wrap: wrap; }
+.night-recipe small { flex-basis: 100%; font-size: inherit; }
 .night-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #586463; padding: .3rem 0; }
 .night-row button, .night-tabs button { min-width: 44px; margin: 0; }
 /* A long description must not squeeze the shop button narrower than its longest word. */
