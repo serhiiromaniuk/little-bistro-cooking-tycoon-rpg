@@ -234,3 +234,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T58 Olia: check her sink handoff and clean stacks on both phones; desktop Chromium only, renderer provisional.
 - T58 Sofiia and Taras: on both phones take over Sofiia’s table by tap and read the «Тут уже працює Тарас» refusal; desktop browsers only, renderer provisional.
 - T58 breakdowns with a load: on both phones check that the longer repair panel and the night note on the dishwasher fit; desktop browser only.
+- T58 early closing: check the report on both phones; desktop Chromium only, renderer provisional.

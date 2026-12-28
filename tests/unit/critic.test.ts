@@ -122,6 +122,7 @@ describe('the critic’s review', () => {
     expect(review.dishId).toBe('fried-eggs');
     expect(review.score).toBeGreaterThanOrEqual(CRITIC_PRAISE);
     expect(review.score - passive.score).toBeGreaterThan(10);
+    skilled.phase = 'closing';
     beginEvening(skilled, []);
     expect(eveningReport(skilled).critic).toMatchObject({ praised: true, dishId: 'fried-eggs', displeased: [] });
     expect(skilled.criticPraiseDay).toBe(DAY);
@@ -131,6 +132,7 @@ describe('the critic’s review', () => {
     const state = service();
     refuseOrderOf(state);
     const review = state.reviews[0]!;
+    state.phase = 'closing';
     beginEvening(state, []);
     expect(eveningReport(state).critic).toMatchObject({ praised: false, dishId: null });
     expect(state.criticPraiseDay).toBeNull();
@@ -140,6 +142,7 @@ describe('the critic’s review', () => {
   it('brings more gourmets for the three days after praise, and no longer', () => {
     const state = service();
     praise(state);
+    state.phase = 'closing';
     beginEvening(state, []);
     const gourmets = (day: number, praiseDay: number | null) => {
       const later = { ...state, day, criticPraiseDay: praiseDay };
@@ -162,7 +165,9 @@ describe('the critic’s review', () => {
     };
     const during = restore(state);
     expect(during.reviews).toEqual(state.reviews);
+    state.phase = 'closing';
     beginEvening(state, []);
+    during.phase = 'closing';
     beginEvening(during, []);
     const evening = restore(during);
     expect(evening.criticPraiseDay).toBe(DAY);

@@ -67,6 +67,9 @@ test('the clock opens D05, hangs the sign and closes early with one review for i
   await expect(rating).toContainText('Один відгук лише про надійність: 0 зі 100.');
   // The order left uncooked is judged by its guest, beside the one review for closing.
   await expect(rating).toContainText('відгуків: 2');
+  await expect(page.locator('.report-grid').first()).toContainText('Втрачено');
+  await expect(page.locator('.report-grid').first()).toContainText('Бістро зачинилося');
+  await page.setViewportSize({ width: 844, height: 390 });
   await rating.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('shift-report.png') });
   await reloadAndContinue(page);

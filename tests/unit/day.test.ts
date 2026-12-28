@@ -7,7 +7,7 @@ import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
 import { dirtyWareCount, loadDishwasher, wareCount, waresWhole } from '../../src/core/wares';
 import { uncoveredOrders } from '../../src/core/orders';
-import { dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
+import { beginClosing, beginEvening, lastCall, dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
 import { adviceOf } from '../../src/core/story';
 import { closeBooks, post, type LedgerKind } from '../../src/core/ledger';
 import { reputationAfter } from '../../src/core/reviews';
@@ -335,6 +335,80 @@ describe('closing', () => {
     state.guests = [];
     expect(tick(state).map(event => event.type)).toEqual(['CLOSING_STARTED', 'BOOKS_CLOSED', 'STORY_REWARD', 'EVENING_STARTED']);
     expect(state.phase).toBe('evening');
+  });
+});
+
+describe('closing boundaries', () => {
+  it('keeps the closing deadline and the final report unchanged on repeat entry', () => {
+    const state = house('paying', 'service');
+    const events: StepEvent[] = [];
+    beginClosing(state, events);
+    const started = state.phaseStartTick;
+    state.tick += 50;
+    beginClosing(state, events);
+    expect(state.phaseStartTick).toBe(started);
+    expect(events.filter(event => event.type === 'CLOSING_STARTED')).toHaveLength(1);
+    lastCall(state, events);
+    lastCall(state, events);
+    beginEvening(state, events);
+    const after = structuredClone(state);
+    beginEvening(state, events);
+    beginClosing(state, events);
+    expect(state).toEqual(after);
+    expect(events.filter(event => event.type === 'ORDER_PAID')).toHaveLength(1);
+    expect(events.filter(event => event.type === 'EVENING_STARTED')).toHaveLength(1);
+  });
+
+  it('waits for a payer at the till and settles the other guest at the deadline', () => {
+    const state = house('paying', 'closing');
+    state.phaseStartTick = state.tick;
+    const seated = house('eating', 'closing').guests[0]!;
+    Object.assign(seated, { id: 'g1-2', tableId: 'table-2', cell: { ...seats['table-2']! }, sinceTick: state.tick });
+    state.guests.push(seated);
+    state.orders.push({ id: 'g1-2', guestId: 'g1-2', dishId: 'fried-eggs', priceMinor: 7000 });
+    takeWares(state);
+    for (let i = 0; i < 10; i++) tick(state);
+    expect(state.phase).toBe('closing');
+    expect(state.tally.paid).toBe(0);
+    state.phaseStartTick = state.tick - 599;
+    const events = tick(state);
+    expect(events.filter(event => event.type === 'ORDER_PAID')).toHaveLength(2);
+    expect(state.tally.paid).toBe(2);
+    expect(state.orders).toEqual([]);
+    expect(state.tableWares['table-2']).toBe('plate');
+    expect(waresWhole(state)).toBe(true);
+  });
+
+  it('writes off food in every holder and returns held ware while preserving overnight stock', () => {
+    const state = house('paying', 'closing');
+    state.phase = 'night';
+    state.skills = ['D03', 'D11'];
+    expect(dispatch(state, createPauseController(), { type: 'HIRE_WORKER', workerId: 'helper-1' }).accepted).toBe(true);
+    state.phase = 'closing';
+    const worker = state.staff[0]!;
+    state.stations.stove = pan(state.tick);
+    state.stations.stove2 = pan(state.tick, 'tea');
+    state.characters[0]!.carrying = plated();
+    state.characters[1]!.carrying = plated(100, 'tea');
+    worker.carrying = plated();
+    state.pass = [plated()];
+    state.aside = pan(state.tick).food;
+    worker.load = ['plate'];
+    state.wares.cup.dirty = 1;
+    state.drainer.plate = 1;
+    state.dishwasher = { plate: 1, cup: 0, remaining: 20 };
+    takeWares(state);
+    const batches = structuredClone(state.batches);
+    const expectedWaste = [state.stations.stove.food, state.stations.stove2.food, ...state.characters.map(h => h.carrying!), worker.carrying, ...state.pass, state.aside].reduce((sum, food) => sum + food.costMinor, 0);
+    const events = tick(state);
+    expect(state.phase).toBe('evening');
+    expect(state.tally).toMatchObject({ paid: 1, wasted: { unsold: expectedWaste } });
+    expect(state.ledger.entries.filter(e => e.kind === 'waste').reduce((sum, e) => sum + e.amountMinor, 0)).toBe(expectedWaste);
+    expect(state).toMatchObject({ stations: { stove: null, stove2: null }, pass: [], aside: null, batches, dishwasher: { plate: 1, cup: 0, remaining: 19 }, drainer: { plate: 1 }, wares: { cup: { dirty: 1 } } });
+    expect(worker).toMatchObject({ carrying: null, task: null });
+    expect(worker.load).toBeUndefined();
+    expect(waresWhole(state)).toBe(true);
+    expect(events.filter(e => e.type === 'ORDER_PAID')).toHaveLength(1);
   });
 });
 

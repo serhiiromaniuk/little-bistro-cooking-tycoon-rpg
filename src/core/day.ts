@@ -270,6 +270,7 @@ export function takeSupplies(state: GameState): SuppliesEvent[] | SuppliesReject
 
 /** Nobody new comes in, and whoever has not ordered yet goes home. */
 export function beginClosing(state: GameState, events: Sink<DayEvent | GuestEvent>): void {
+  if (state.phase !== 'service') return;
   state.phase = 'closing';
   state.phaseStartTick = state.tick;
   state.arrivals = [];
@@ -331,6 +332,7 @@ export function lastCall(state: GameState, events: Sink<GuestEvent | OrderEvent 
 
 /** Once, on the way into the evening: work stops, the books are closed, the rating moves and a profit is rewarded. */
 export function beginEvening(state: GameState, events: Sink<DayEvent | BooksEvent | GrowthEvent>): void {
+  if (state.phase !== 'closing') return;
   // Nobody stops halfway, where somebody else may stand.
   endWalks(state);
   for (const hero of state.characters) {
