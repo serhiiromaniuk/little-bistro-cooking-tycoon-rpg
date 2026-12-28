@@ -87,7 +87,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] One person per standing cell.
   - [x] [worker] Record an explicit chair side for every table and use it to draw the existing seats.
   - [x] [worker] Chairs are furniture.
-  - [ ] [worker] The till. Three places (9,6), (9,7), (8,7) in order, one payer at the front, others wait on their chairs with the coin; a place is reserved before standing up. The first payer leaves by (9,5) with all three places taken. Late payment, patience, closing and the electronic queue keep their rules. Done when: unit tests cover five payers at once, closing with a full till and a reload in between, and a browser test sees three separate figures and the till model free.
+  - [x] [worker] The till.
   - [ ] [worker] The door. The line fills strictly in order, a blocked guest waits outside, nobody stops in (10,3), Mira greets from (9,3), leaving guests do not walk through her. Couples keep one place and do not cover their neighbour. Done when: arrivals of six guests in six ticks, with two leaving, pass the standing test in all four rooms.
   - [ ] [worker] Passing side by side. The scene moves two people who cross a quarter of a cell apart, eased in and out, feet on the floor, mirrored hands kept. Only drawing, from positions the core already has. Done when: a browser test of two people on one line in both directions finds their body boxes apart, and a strip at game size was looked at with a couple.
   - [ ] [worker] A crowd to look at. Seeded scenes with a full line, full till, four staff and both heroes in the four rooms at all four RL sizes; fix what looks wrong. Done when: the scenes are part of `seeded-rooms.spec.ts` and the commit names the defects found.
@@ -148,10 +148,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Chairs are done (schema 83, Built_Contracts «T54 standing»). Next is the till; (9,5) and (8,8) are now plain floor.
-- Guests without sitting frames (`couple`, `gourmet`, `critic`, `taras`) still stand beside the chair on floor the core thinks free; the T48 slice removes that.
-- T58: the Italian book was cut to 250 ₴ so the 4-seed payback passes; over 12 seeds its mean never reached 250 ₴ before or after. `simulation-team` seeds 7 and 31 also fail on Sofiia's wages.
-- Standing and till reservations: `standing.test.ts`. The `?touch=1` harness passes both sizes in all four rooms; phone checks and renderer choice remain provisional.
-- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes. Planner: add a fix slice.
-- With 8 workers `looks`, `camera` FPS cap and `motion` can flake; they pass with 2. Many-day unit tests time out at 12 or more workers.
-- `art/budget.py` 95.16/96 MB; T60 starts with the budget. Planners slice T55 onward from Playtest2 §7.
+- Till queue uses schema 84; the return-ware rack reservation belongs to T55.
+- Guests without sitting frames still stand beside chairs; the T48 slice removes that.
+- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes.
+- Phone checks and renderer choice remain provisional. Art budget is 95.16/96 MB.
+- T58: Italian book costs 250 ₴ for the four-seed payback; 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

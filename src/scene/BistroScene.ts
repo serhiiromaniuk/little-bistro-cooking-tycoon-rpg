@@ -1098,7 +1098,7 @@ export class BistroScene extends Phaser.Scene {
       const p = sprite?.image ?? project(guest.foot, view), up = (sprite?.head ?? FIGURE.h) + GUEST_TAG;
       const gone = over.find(({ guestId }) => guestId === guest.id);
       if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - up, gone.text, null, gone.paid ? 'paid' : 'lost');
-      else if (guest.phase === 'paying' || guest.phase === 'to-desk') this.tag(`guest-${guest.id}`, p.x, p.y - up, '● ₴', null);
+      else if (guest.phase === 'paying' || guest.phase === 'to-desk' || guest.wantsToPay) this.tag(`guest-${guest.id}`, p.x, p.y - up, '● ₴', null);
       else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - up, '', guest.dishId);
     }
     const entrance = this.station('entrance');

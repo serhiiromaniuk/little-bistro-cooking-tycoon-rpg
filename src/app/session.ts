@@ -9,7 +9,7 @@ import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
-import { fullPatience, type LeaveReason } from '../core/guests';
+import { fullPatience, mealTicks, type LeaveReason } from '../core/guests';
 import { starsText } from '../content/reviews';
 import { burnerOf, heatingLeftTicks, stoveSign, type StoveSign } from '../core/heat';
 import { stationChange, workTicks } from '../core/modifications';
@@ -919,8 +919,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The pictures to prepare for the rest of the shift, in arrival order. */
     arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
     /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the hatch. */
-    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience, ware }) => (
-      { id, type, phase, tableId, dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
+    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick }) => (
+      { id, type, phase, tableId, wantsToPay: phase === 'eating' && state.tick - sinceTick >= mealTicks(type), dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
         returning: phase === 'to-desk' ? ware : null, smiling: (smiles.get(id) ?? 0) > state.tick })),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),

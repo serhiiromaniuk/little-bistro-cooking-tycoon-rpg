@@ -182,7 +182,10 @@ function deskPlace(state: GameState, guest: Guest): Cell | undefined {
   const payers = state.guests.filter(({ phase }) => phase === 'to-desk' || phase === 'paying');
   if (payers.length > deskNext.length) return undefined;
   const taken = payers.map(payer => cellKey(spotOf(payer)));
-  const free = [desk, ...deskNext].filter(cell => !taken.includes(cellKey(cell)));
+  const places = [desk, ...deskNext];
+  // Do not let a new arrival cut ahead of someone still moving up.
+  if (places.some((cell, i) => !taken.includes(cellKey(cell)) && places.slice(i + 1).some(later => taken.includes(cellKey(later))))) return undefined;
+  const free = places.filter(cell => !taken.includes(cellKey(cell)));
   const doneAt = ({ sinceTick, type }: Guest) => sinceTick + mealTicks(type);
   const ahead = state.guests.filter(other => other.phase === 'eating' && doneAt(other) < doneAt(guest)).length;
   return free.length > ahead ? free[0] : undefined;
@@ -203,7 +206,12 @@ export function leave(state: GameState, guest: Guest, reason: LeaveReason, event
   guest.phase = 'leaving';
   guest.tableId = null;
   guest.sinceTick = 0;
-  route(state, guest, roomOf(state).layout.guestCells.door);
+  const door = roomOf(state).layout.guestCells.door;
+  if (reason === 'paid' && cellKey(guest.cell) === cellKey(roomOf(state).layout.guestCells.desk)) {
+    const exit = { x: 9, y: 5 };
+    guest.path = [...guestWay(state, guest, guest.cell, exit).slice(1), ...guestWay(state, guest, exit, door).slice(1)];
+    guest.stepTicks = 0;
+  } else route(state, guest, door);
   events.push({ type: 'GUEST_LEFT', guestId: guest.id, reason });
 }
 
@@ -267,6 +275,12 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
     route(state, guest, queue[queued]!);
     state.guests.push(guest);
   }
+  // Move the line forward only after the preceding reservation is free.
+  const places = [roomOf(state).layout.guestCells.desk, ...roomOf(state).layout.guestCells.deskNext];
+  for (let i = 1; i < places.length; i++) {
+    const payer = state.guests.find(g => g.phase === 'to-desk' && !g.path.length && cellKey(g.cell) === cellKey(places[i]!));
+    if (payer && !state.guests.some(g => (g.phase === 'to-desk' || g.phase === 'paying') && cellKey(spotOf(g)) === cellKey(places[i - 1]!))) route(state, payer, places[i - 1]!);
+  }
   for (const guest of state.guests) {
     if (guest.phase === 'leaving') { walk(guest); continue; }
     if (guest.phase === 'queue') {
@@ -311,10 +325,10 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
         state.wares[guest.ware].dirty++;
         guest.ware = null;
       }
-      if (arrived) {
+      if (arrived && cellKey(guest.cell) === cellKey(places[0]!)) {
         guest.phase = 'paying';
         guest.sinceTick = state.tick;
-      }
+      } else if (arrived) guest.patience = Math.max(0, guest.patience - 2);
     } else if (guest.phase === 'paying') {
       // A guest who has eaten never leaves unpaid.
       guest.patience = Math.max(0, guest.patience - 2);
