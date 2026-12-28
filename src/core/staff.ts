@@ -11,14 +11,14 @@ import type { GuestEvent } from './guests.ts';
 import type { GrowthEvent } from './growth.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { post, writeOff } from './ledger.ts';
-import { ownerOf, setOut } from './movement.ts';
-import { NO_WARE_WORDS, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
+import { cancelWalk, ownerOf, setOut } from './movement.ts';
+import { dueOrders, NO_WARE_WORDS, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
 import { advanceFood, CHOP_ID, isPlated, holdFor, nextStep, noWare, paidStops, pickupStops, storePrep, takeFood, takeForPrep, takePrep, takePortion, wareSpare } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf, isSinkWork } from './tasks.ts';
 import { hasWashedWare, loadDishwasher, nextAtSink, pickUpFromTable, returnLoad, stackWare, takeFromRack, unloadAtSink, unloadDishwasher, wareOf, washAtSink } from './wares.ts';
-import { HANDS_LOAD, inZone, PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
+import { HANDS_LOAD, inZone, PASS_PLACES, type Food, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
 
@@ -163,6 +163,47 @@ const comingToPass = (state: GameState, worker: WorkerState, withFood: boolean):
 
 /** Whether one more dish will find a place on the pass. */
 const passHasRoom = (state: GameState, worker: WorkerState) => state.pass.length + comingToPass(state, worker, true) < PASS_PLACES;
+
+/** What on the pass the waiter has a guest to take to, each dish standing for one order: the family dish first. */
+function awaitedOnPass(state: GameState, worker: WorkerState): Food[] {
+  const due = dueOrders(state, worker);
+  return familyFirst(state.pass, state).filter(({ dishId }) => {
+    const order = due.findIndex(o => o.dishId === dishId);
+    if (order >= 0) due.splice(order, 1);
+    return order >= 0;
+  });
+}
+
+const mira = (state: GameState) => state.characters.find(({ id }) => id === 'hero-2')!;
+
+/**
+ * Whether what a waiter or the helper is still walking to needs them. A guest may have left, or a hero
+ * taken the job over; then the claim is given up on the way and not at the end of it.
+ */
+function stillWanted(state: GameState, worker: WorkerState): boolean {
+  const { operationId, targetId } = worker.task!;
+  const { carrying } = worker;
+  const hero = mira(state);
+  if (operationId === 'order') return hero.walk?.targetId !== targetId && state.guests.some(g => g.tableId === targetId && g.phase === 'ordering');
+  if (operationId === 'pickup') return awaitedOnPass(state, worker).length > comingToPass(state, worker, false);
+  if (operationId === 'deliver') {
+    return !(hero.walk?.targetId === targetId && hero.carrying?.dishId === carrying!.dishId)
+      && state.guests.some(g => g.tableId === targetId && g.phase === 'waiting-food' && state.orders.some(o => o.guestId === g.id && o.dishId === carrying!.dishId));
+  }
+  if (operationId === 'return') return !dueOrders(state, worker).some(o => o.dishId === carrying!.dishId);
+  // Lev may have gone for the rack or the sink himself.
+  if (operationId === 'fetch') return state.rack.plate + state.rack.cup > 0 && sinkAwaits(state);
+  return true;
+}
+
+/** Why a waiter, by name, stands with a dish in her hands; null while she does not. */
+export function waiterWaits(state: GameState): { name: string; words: string } | null {
+  if (state.phase !== 'service' && state.phase !== 'closing') return null;
+  const worker = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('deliver'));
+  const dishId = worker?.carrying?.dishId;
+  if (!dishId || worker.task || passHasRoom(state, worker) || dueOrders(state, worker).some(o => o.dishId === dishId)) return null;
+  return { name: findWorker(worker.id)!.name, words: 'чекає: видача заповнена' };
+}
 
 type Move = Pick<WorkerTask, 'operationId' | 'targetId' | 'dishId'>;
 
@@ -373,14 +414,13 @@ function takeJob(state: GameState, worker: WorkerState): StaffEvent[] {
       if (move && setOff(state, worker, move)) return !worker.walk ? cookArrives(state, worker) : [];
     } else if (job === 'deliver') {
       const food = worker.carrying;
-      const order = state.orders.find(o => (!food || o.dishId === food.dishId) && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food' && g.tableId));
-      const tableId = order && state.guests.find(g => g.id === order.guestId)!.tableId!;
-      const awaited = state.pass.filter(f => state.orders.some(o => o.dishId === f.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
+      const tableId = food && dueOrders(state, worker).find(o => o.dishId === food.dishId)?.tableId;
       const move: Move | null = food ? (tableId ? { operationId: 'deliver', targetId: tableId } : passHasRoom(state, worker) ? { operationId: 'return', targetId: PASS_ID } : null)
-        : awaited.length > comingToPass(state, worker, false) ? { operationId: 'pickup', targetId: PASS_ID } : null;
+        : awaitedOnPass(state, worker).length > comingToPass(state, worker, false) ? { operationId: 'pickup', targetId: PASS_ID } : null;
       if (move && setOff(state, worker, move)) return !worker.walk ? waiterArrives(state, worker) : [];
     } else if (job === 'order') {
-      const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
+      // A table Mira is walking to is hers.
+      const guest = state.guests.find(g => g.phase === 'ordering' && g.tableId && mira(state).walk?.targetId !== g.tableId && ![...state.characters, ...state.staff].some(actor => actor.task?.targetId === g.tableId));
       if (guest?.tableId && setOff(state, worker, { operationId: 'order', targetId: guest.tableId })) return !worker.walk ? waiterArrives(state, worker) : [];
     } else if (job === 'chop') {
       if (worker.carrying) {
@@ -432,7 +472,7 @@ function waiterArrives(state: GameState, worker: WorkerState): StaffEvent[] {
   const { targetId, operationId } = worker.task!;
   worker.task = null;
   if (operationId === 'pickup') {
-    const wanted = familyFirst(state.pass, state).find(food => state.orders.some(o => o.dishId === food.dishId && state.guests.some(g => g.id === o.guestId && g.phase === 'waiting-food')));
+    const wanted = awaitedOnPass(state, worker)[0];
     if (wanted) worker.carrying = state.pass.splice(state.pass.indexOf(wanted), 1)[0]!;
     return [];
   }
@@ -506,6 +546,10 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
 export function advanceStaff(state: GameState): StaffEvent[] {
   if (state.phase !== 'service' && state.phase !== 'closing') return [];
   return state.staff.filter(worker => worker.works).flatMap(worker => {
+    if (worker.task && worker.walk && !stillWanted(state, worker)) {
+      worker.task = null;
+      cancelWalk(state, worker);
+    }
     const events = worker.task ? work(state, worker) : [];
     if (!worker.task) events.push(...takeJob(state, worker));
     worker.xp += events.filter(event => event.type === 'WORKER_DONE').length;

@@ -505,6 +505,25 @@ describe('Mira\'s round to the rack', () => {
     expect(mira.stops).toEqual(['table-2']);
   });
 
+  it('leaves Mira her table while the helper carries a round of three, then takes it to the sink', () => {
+    const { state, run, mira, clear, dirty, down, restored } = hall(4);
+    Object.assign(state, { phase: 'service', skills: ['D03', 'D11'] });
+    // Somebody is due much later, so the shift does not close over the round.
+    state.arrivals = [{ id: 'g10-1', tick: state.tick + 5000, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2700 }];
+    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['clear', 'carry'], cell: { x: 3, y: 6 }, walk: null, task: null, carrying: null }];
+    const taras = state.staff[0]!;
+    clear('table-1');
+    run(() => taras.load?.length === 3);
+    expect(dirty()).toEqual([]);
+    restored();
+    run(() => down() && !taras.load);
+    expect(state.rack.plate + state.rack.cup).toBeGreaterThan(0);
+    run(() => !state.rack.plate && !state.rack.cup && !taras.load && !taras.task);
+    expect(state.wares).toMatchObject({ plate: { dirty: 3 }, cup: { dirty: 1 } });
+    expect([mira.load, taras.load]).toEqual([undefined, undefined]);
+    restored();
+  });
+
   it('refuses a save whose round is not possible', () => {
     const { state, clear, mira } = hall(3);
     clear('table-1');
@@ -734,6 +753,22 @@ describe('the sink held by the help', () => {
     expect(events).toContainEqual({ type: 'ACTION_SKIPPED', characterId: 'hero-1', targetId: 'rack', reason: 'target-reserved' });
     expect([lev.load, state.rack.plate]).toEqual([undefined, 4]);
     run(() => !state.wares.plate.dirty);
+  });
+
+  it('turns the helper back from the rack at once when Lev goes there or takes the sink', () => {
+    for (const lead of ['rack', 'sink'] as const) {
+      const { state, run, lev, taras, tap, send } = porter();
+      if (lead === 'sink') Object.assign(state.wares.plate, { clean: 1, dirty: 1 });
+      run(() => taras.task?.operationId === 'fetch');
+      taras.jobs = ['carry', 'clear'];
+      state.tableWares['table-1'] = 'cup';
+      state.wares.cup.clean -= 1;
+      if (lead === 'rack') expect(tap('rack').accepted).toBe(true);
+      else expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+      run(() => taras.task?.operationId !== 'fetch');
+      expect(taras.task).toMatchObject({ operationId: 'clear', targetId: 'table-1' });
+      run(() => !lev.task && !lev.walk && !lev.load);
+    }
   });
 
   it('lets a loaded Lev put his plates back', () => {

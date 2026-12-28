@@ -86,7 +86,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
   - [x] [hard] Play Ostap beside Lev through every taught chain, including a prepared portion.
   - [x] [worker] Make Olia’s prep and washing follow the player’s priorities (§§3–4).
-  - [ ] [worker] Play Sofiia and Taras together with Mira. Files: src/core/staff.ts, orders.ts, movement.ts, wares.ts and hall feedback. Keep the family dish priority, share the pass and rack, and release claims when a guest leaves. Done when: waiter and ware tests cover simultaneous service, a departed guest, a three-piece round and Taras meeting Lev at the sink. Check one staffed handoff by taps.
+  - [x] [worker] Play Sofiia and Taras together with Mira.
   - [ ] [worker] Make F09 and D11 follow-ups work with loads, exhausted time and breaks. Files: src/core/tasks.ts, commands.ts, shift.ts, clock.ts and the queue controls. Keep the next job visible until it can start or give a reason it fell away. Done when: queue and shift tests cover a full hand, a busy sink, a guest leaving and a break across a heat deadline, with no duplicate action on resumption.
   - [ ] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher. Files: src/core/breakdowns.ts, heat.ts, wares.ts, modifications.ts and repair controls. Keep the load and explain what can still be done. Done when: breakdown tests cover repair, an alternate burner and night refit with a finished batch, reconciling costs and all eight pieces. Check a repair by taps.
   - [ ] [worker] Follow early and normal closing through the last payment. Files: src/core/clock.ts, orders.ts, staff.ts, wares.ts, day report and evening screen. Account for every load, guest, plate and loss by reason. Done when: closing tests cover each holder, a waiting till and repeat entry, with only intended overnight stock and ware left. Check an early close and its report in the browser.
@@ -138,9 +138,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Olia yields the sink and drainer while Lev collects ware, unless he is spent; a paid prep tray reaches the board first.
-- Ostap yields Lev's claimed order, products and ware; `cookWaits` explains his blocked work.
-- Ostap's claimed ticket still invites Lev to take it; T59 should name him. At 844×390 only the first ticket shows its step without scrolling.
+- Hall claims: `dueOrders` counts a dish in Mira’s or Sofiia’s hands against one order; waiters and the helper drop an errand on the way (`stillWanted`).
+- Olia yields the sink while Lev collects ware; Ostap yields Lev’s claimed order. `cookWaits` and `waiterWaits` say why they stand.
+- Ostap’s claimed ticket still invites Lev to take it; T59 should name him. At 844×390 only the first ticket shows its step without scrolling.
 - T58 still needs late balance, skills and fittings, and the random save stress run after these slices (Playtest2 §7).
 - Five seeds, 2 s reaction, served/lost alone then by hand: day 1 alone 8/0; day 2 11.4/1.4 then 12.2/0.6; day 3 11.8/1.2 then 12.6/0.4.
 - Day 4 11.4/2.6 then 13/1; day 5 11.2/3.8 then 12.4/2.6; days 6 and 7 with pancakes 11.6/4 then 12.6/3.

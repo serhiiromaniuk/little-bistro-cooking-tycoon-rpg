@@ -231,9 +231,9 @@ export function orderWalk(state: GameState, character: CharacterState, targetId:
 }
 
 /** Releases the reserved cell and target and returns the target's ID, or null if there was none. */
-export function cancelWalk(state: GameState, character: CharacterState): string | null {
-  const targetId = character.walk?.targetId ?? null;
-  if (targetId !== null) rest(state, character);
+export function cancelWalk(state: GameState, person: Person): string | null {
+  const targetId = person.walk?.targetId ?? null;
+  if (targetId !== null) rest(state, person);
   return targetId;
 }
 

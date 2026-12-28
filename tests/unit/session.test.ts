@@ -716,6 +716,7 @@ test('a tap on a station with nothing to do says what the place is for', () => {
   session.frame(0);
   const tap = (targetId: string) => {
     session.walkTo(targetId);
+    console.log('after', targetId, session.rejection(), session.message(), session.heroes()[0]!.walk, state.activeCharacterId);
     return [session.message(), session.rejection()];
   };
   for (const station of ['counter', 'stove', 'cutting-board']) expect(tap(station)[1]).toBe('Спершу візьми продукти');
@@ -1271,6 +1272,19 @@ test('a hero refused a station the helper holds is told who is there', () => {
   session.walkTo('table-1');
   expect(session.rejection()).toBe('Тут уже працює Тарас');
   expect(session.workers()).toEqual([{ id: 'helper-1', cell: { x: 3, y: 6 }, task: state.staff[0]!.task, carrying: null, load: [], cue: null, foot: { x: 3, y: 6 }, step: null }]);
+});
+
+test('Lev is told that the helper has the sink, also when he taps the rack for it', () => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'service', tick: 600, phaseStartTick: 600, skills: ['D03', 'D11'] });
+  state.rack.plate = 1;
+  Object.assign(state.wares.plate, { clean: 4, dirty: 1 });
+  state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['carry'], cell: { x: 1, y: 2 }, walk: null, task: { operationId: 'drop', targetId: 'sink', stage: 'walking', progress: 0 }, carrying: null }];
+  const session = createSession(() => {}, { state });
+  for (const targetId of ['rack', 'sink']) {
+    session.walkTo(targetId);
+    expect(session.rejection()).toBe('Тут уже працює Тарас');
+  }
 });
 
 test('lab trials and names are committed before the night screen shows them', async () => {

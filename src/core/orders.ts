@@ -5,7 +5,7 @@ import { keepUsual, observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut } from './breakdowns.ts';
-import { orderWalk, ownerOf, type WalkRejection } from './movement.ts';
+import { orderWalk, ownerOf, zoneOf, type WalkRejection } from './movement.ts';
 import { findOperation } from '../content/operations.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { FUTURE_TIP, REGULAR_PLACE, TRADITION_TIP } from '../content/skills.ts';
@@ -320,9 +320,32 @@ function whoIsOn(state: GameState, cover: Covered | null, number: number, move: 
   return worker.jobs.includes('cook') ? undefined : `${worker.name} несе`;
 }
 
-/** The place on the pass the hall side takes from: the oldest food somebody waits for, else the oldest. */
+/**
+ * The orders `taker` can still bring a dish to, in priority order. A plated dish in another hall hand
+ * stands for one of them, the table they walk to if it fits, unless they are taking it back to the pass.
+ */
+export function dueOrders(state: GameState, taker: CharacterState | WorkerState): { dishId: string; tableId: string }[] {
+  const due = state.orders.flatMap(({ dishId, guestId }) => {
+    const guest = state.guests.find(g => g.id === guestId && g.phase === 'waiting-food');
+    return guest ? [{ dishId, tableId: guest.tableId! }] : [];
+  });
+  for (const other of [...state.characters, ...state.staff]) {
+    const { carrying, walk } = other;
+    if (other === taker || zoneOf(other) !== 'dining' || !carrying || !isPlated(carrying) || walk?.targetId === PASS_ID) continue;
+    const there = due.findIndex(o => o.dishId === carrying.dishId && o.tableId === walk?.targetId);
+    const claim = there < 0 ? due.findIndex(o => o.dishId === carrying.dishId) : there;
+    if (claim >= 0) due.splice(claim, 1);
+  }
+  return due;
+}
+
+const mira = (state: GameState) => state.characters.find(({ id }) => id === 'hero-2')!;
+
+/** The place on the pass Mira takes from: the oldest food nobody else is bringing, else the oldest somebody waits for, else the oldest. */
 function nextOnPass(state: GameState): number {
-  return Math.max(0, state.pass.findIndex(food => tablesFor(state, food.dishId).length > 0));
+  const due = dueOrders(state, mira(state));
+  const open = state.pass.findIndex(food => due.some(o => o.dishId === food.dishId));
+  return open >= 0 ? open : Math.max(0, state.pass.findIndex(food => tablesFor(state, food.dishId).length > 0));
 }
 
 /** The tables whose guests wait for this dish. */
@@ -335,7 +358,8 @@ export function tablesFor(state: GameState, dishId: string): string[] {
 export function passPreview(state: GameState): { place: number; dishId: string; tableIds: string[] } | null {
   if (!state.pass.length) return null;
   const place = nextOnPass(state), { dishId } = state.pass[place]!;
-  return { place, dishId, tableIds: tablesFor(state, dishId) };
+  const open = dueOrders(state, mira(state)).flatMap(o => o.dishId === dishId ? [o.tableId] : []).sort();
+  return { place, dishId, tableIds: open.length ? open : tablesFor(state, dishId) };
 }
 
 /**

@@ -7,7 +7,7 @@ import { daySums } from '../core/ledger';
 import { agree, dishPhrase, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
-import { cookWaits } from '../core/staff';
+import { cookWaits, waiterWaits } from '../core/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience, mealTicks, type LeaveReason } from '../core/guests';
@@ -400,18 +400,20 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
   };
   let announcedRepair = repairSnapshot();
-  const cookWaiting = (id: string) => {
-    const waits = findWorker(id)!.jobs.includes('cook') && cookWaits(state);
+  const staffWaiting = (id: string) => {
+    const { jobs } = findWorker(id)!;
+    const waits = jobs.includes('cook') ? cookWaits(state) : jobs.includes('deliver') ? waiterWaits(state) : null;
     return waits ? { waits: waits.words } : {};
   };
   /**
-   * The news on screen. While there is none, why the cook stands with his food, for as long as he
-   * does: his ticket may be scrolled away. The board and the counter are free again in seconds.
+   * The news on screen. While there is none, why the cook or the waiter stands with food, for as long
+   * as they do: the ticket may be scrolled away. The board and the counter are free again in seconds.
    */
   const shownMessage = (): string | null => {
     if (message) return message;
-    const waits = cookWaits(state);
-    return waits && waits.for !== 'board' && waits.for !== 'counter' ? `${waits.name} ${waits.words}` : null;
+    const cook = cookWaits(state);
+    const waits = cook && cook.for !== 'board' && cook.for !== 'counter' ? cook : waiterWaits(state);
+    return waits ? `${waits.name} ${waits.words}` : null;
   };
   /** Whether Lev had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
@@ -458,7 +460,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Says who of the staff is at the station a hero was refused, or undefined when it is nobody of theirs. */
   const heldByStaff = (command: Extract<Command, { type: 'WALK' | 'PICKUP' | 'ASSIGN_TASK' | 'QUEUE_TASK' }>): string | undefined => {
-    const targetId = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
+    const tapped = command.targetId ?? (command.type === 'ASSIGN_TASK' ? findOperation(command.operationId)?.stationIds[0] : undefined);
+    // The rack is refused only for the sink its pieces would go to.
+    const targetId = tapped === RACK_ID ? 'sink' : tapped;
     const worker = state.staff.find(({ walk, task }) => walk?.targetId === targetId || task?.targetId === targetId);
     return worker && `Тут уже працює ${findWorker(worker.id)!.name}`;
   };
@@ -943,9 +947,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
-    /** The staff on the shift, to draw. `waits`: why the cook stands with food in his hands. */
+    /** The staff on the shift, to draw. `waits`: why the cook or the waiter stands with food. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying, load }) => (
-      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...cookWaiting(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
+      { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...staffWaiting(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */
     containers: () => state.items.includes(CONTAINERS_ID)
       ? state.preps.map(({ dishId, costsMinor, lastDay }) => ({ dishId, portions: costsMinor.length, last: lastDay <= state.day }))
