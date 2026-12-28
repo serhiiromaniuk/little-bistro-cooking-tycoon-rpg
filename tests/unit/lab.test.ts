@@ -17,7 +17,7 @@ function setup() {
     { id: 'bread-old', ingredientId: 'bread', count: 1, unitCostMinor: 80, expiresDay: 2 },
     { id: 'bread-new', ingredientId: 'bread', count: 4, unitCostMinor: 700, expiresDay: 2 },
     { id: 'butter', ingredientId: 'butter', count: 2, unitCostMinor: 60, expiresDay: 10 },
-    { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 120, expiresDay: 7 },
+    { id: 'mozzarella', ingredientId: 'mozzarella', count: 2, unitCostMinor: 120, expiresDay: 12 },
     { id: 'tomato', ingredientId: 'tomato', count: 2, unitCostMinor: 140, expiresDay: 4 },
     { id: 'cheese', ingredientId: 'cheese', count: 2, unitCostMinor: 150, expiresDay: 7 },
   ];

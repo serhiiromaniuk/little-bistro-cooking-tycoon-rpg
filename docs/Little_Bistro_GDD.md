@@ -193,10 +193,10 @@ Starting data for 0.1 (TUNE; all portions are abstract):
 | «Домашній суп» (homemade soup) | carrot, potato, water, stock | products → chop → boil → plate | 85 / 29 |
 | «Гарячий бутерброд» (hot sandwich) | bread, cheese, tomato | products → chop → assemble → stove → plate | 85 / 30 |
 | «Млинці» (pancakes; after the «Домашні сніданки» book) | flour, egg, milk, butter | products → mix → fry → plate | 95 / 32 |
-| «Салат капрезе» (caprese salad; Italian cooking book, 0.2) | mozzarella, tomato, basil, oil | products → chop → plate | 100 / 41 |
-| «Брускета» (bruschetta; same book) | bread, tomato, basil, oil | products → chop → assemble → stove → plate | 95 / 28 |
-| «Паста з грибами» (mushroom pasta; same book) | pasta, champignons, cream | products → chop → boil → plate | 140 / 44 |
-| «Піца Маргарита» (pizza Margherita; same book) | flour, mozzarella, tomato, basil | products → mix → bake on the stove → plate | 130 / 40 |
+| «Салат капрезе» (caprese salad; Italian cooking book, 0.2) | mozzarella, tomato, basil, oil | products → chop → plate | 100 / 31 |
+| «Брускета» (bruschetta; same book) | bread, tomato, basil, oil | products → chop → assemble → stove → plate | 95 / 26 |
+| «Паста з грибами» (mushroom pasta; same book) | pasta, champignons, cream | products → chop → boil → plate | 140 / 34 |
+| «Піца Маргарита» (pizza Margherita; same book) | flour, mozzarella, tomato, basil | products → mix → bake on the stove → plate | 130 / 30 |
 
 **Heat windows** (real seconds, TUNE). Heating → ready window at full quality → overcooking with falling quality → burning and write-off.
 
@@ -223,7 +223,7 @@ F03 and F04 lengthen only the ready window. Vegetable salad and caprese salad ha
 - **Mastery.** +0 / +3 / +6 / +10 for the four mastery levels.
 - **Consequence.** A timely passive dish without mastery gives 79.75, just below the high-quality threshold (80). Manual precision or mastery clears it.
 
-On Day 1 tea, toast and fried eggs are available. On the nights before Days 2–5 salad, pasta, soup and hot sandwich are added to Lev's book in turn. The player adds them to the menu herself. Pancakes are unlocked by buying the «Домашні сніданки» (Home Breakfasts) book with F05. The Italian cooking book (250 ₴, F05) is bought the same way: its four dishes are dearer, their tags aim at office guests, couples and gourmets, and mozzarella (7 days), basil, champignons (5 each) and cream (6) spoil. Each recipe of a book gives Lev 25 XP on the first purchase. Selling a book removes its dishes from the menu but does not take back the experience, nor give it again on a repeat purchase.
+On Day 1 tea, toast and fried eggs are available. On the nights before Days 2–5 salad, pasta, soup and hot sandwich are added to Lev's book in turn. The player adds them to the menu herself. Pancakes are unlocked by buying the «Домашні сніданки» (Home Breakfasts) book with F05. The Italian cooking book (250 ₴, F05) is bought the same way: its four dishes are dearer, their tags aim at office guests, couples and gourmets, and mozzarella, basil, champignons and cream spoil after 12 days. Each recipe of a book gives Lev 25 XP on the first purchase. Selling a book removes its dishes from the menu but does not take back the experience, nor give it again on a repeat purchase.
 
 - **Purchases** happen at night (in the base version delivery is instant, by morning); a future supplier system may introduce lead times and discounts.
 - **Batches.** Products have batches, quantity and price; write-off is FIFO from the first release with inventory (0.0.2). Shelf life in game days applies from 0.2; before that only spoiled and unserved dishes cause losses.
@@ -461,7 +461,7 @@ Shop: basic items for money, professional ones for money + a skill, special ones
 | «Зручні стільці» (comfortable chairs) | 250 | +15% patience of seated guests |
 | «Вініловий програвач» (record player) | 450 | Comfort +12, optional sound |
 | «Професійний ніж» (professional knife) | 450 | −20% chopping time; F01 |
-| «Контейнери» (containers) | 250 | 6 portions of prep; F07 (0.2). If a dish from prep is served within 60 s of the order, the guest leaves a 20 ₴ tip. Tips enter revenue at payment; the menu price and the value rating do not change. |
+| «Контейнери» (containers) | 250 | 6 portions of prep; F07 (0.2). If a dish from prep is served within 60 s of the order, the guest leaves a 30 ₴ tip. Tips enter revenue at payment; the menu price and the value rating do not change. |
 | «Друга конфорка» (second burner) | 800 | +1 parallel heat process |
 | «Домашні сніданки» book (Home Breakfasts) | 300 | Pancake recipe; F05 |
 | Italian cooking book | 250 | 4 recipes; F05, ingredients required (0.2) |

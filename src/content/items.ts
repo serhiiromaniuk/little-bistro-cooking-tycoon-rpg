@@ -1,7 +1,7 @@
 import type { DecorCategory } from './decor.ts';
 
 /** A guest tips for a dish from the containers delivered within this many active ticks. */
-export const PREP_TIP = { ticks: 600, minor: 2000 };
+export const PREP_TIP = { ticks: 600, minor: 3000 };
 
 /** Equipment available in the night shop (prices in minor currency). */
 export interface Item {

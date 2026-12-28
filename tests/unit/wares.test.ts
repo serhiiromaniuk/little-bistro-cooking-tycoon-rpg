@@ -75,6 +75,17 @@ describe('washing wares', () => {
     expect([state.wares.plate, state.drainer.plate]).toEqual([{ clean: 0, dirty: 5 }, 1]);
     expect(state.characters.every(hero => hero.carrying)).toBe(true);
   });
+  it('announces each automatically continued wash', () => {
+    const state = createGameState(0), pause = createPauseController();
+    state.wares.plate = { clean: 4, dirty: 2 };
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    const events: StepEvent[] = [];
+    while (state.wares.plate.dirty === 2) step(state, pause, events);
+    expect(events.filter(event => event.type === 'TASK_COMPLETED' || event.type === 'TASK_ASSIGNED')).toEqual([
+      { type: 'TASK_COMPLETED', characterId: 'hero-1', operationId: 'wash' },
+      { type: 'TASK_ASSIGNED', characterId: 'hero-1', operationId: 'wash' },
+    ]);
+  });
   it('does not move a ware when cancelled, and resumes a saved wash', () => {
     const state = createGameState(0), pause = createPauseController();
     state.wares.plate = { clean: 5, dirty: 1 };

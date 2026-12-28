@@ -38,6 +38,11 @@ describe('long-running player simulations', () => {
             expect(run.row.prepped).toBeGreaterThan(40);
           }
         }
+        if (strategy === italianRun) {
+          for (const dishId of ['caprese', 'bruschetta', 'mushroom-pasta', 'pizza']) {
+            expect(runs.some(run => run.log.some(event => event.type === 'FOOD_SERVED' && event.dishId === dishId))).toBe(true);
+          }
+        }
         const together = mean(runs);
         const payback = paybackDay(mean(family), together, item);
         expect(payback).not.toBeNull();

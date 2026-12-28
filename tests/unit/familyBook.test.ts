@@ -115,7 +115,7 @@ describe('family book', () => {
     accept(state, { type: 'PICKUP', characterId: 'hero-1', targetId: 'fridge' });
     const pause = createPauseController();
     for (let i = 0; i < 400 && state.characters[0]!.task; i++) step(state, pause);
-    expect(state.characters[0]!.carrying).toMatchObject({ dishId: TOAST, costMinor: 3300 });
+    expect(state.characters[0]!.carrying).toMatchObject({ dishId: TOAST, costMinor: 2500 });
     expect(['bread', 'mozzarella', 'cheese'].map(id => stockOf(state, id))).toEqual([before[0]! - 1, before[1]! - 1, before[2]]);
     expect(loaded(state).characters[0]!.carrying).toEqual(state.characters[0]!.carrying);
   });
@@ -129,7 +129,7 @@ describe('family book', () => {
     accept(state, { type: 'PREP', characterId: 'hero-1', dishId: 'salad-cucumber-basil', portions: 2 });
     const pause = createPauseController();
     for (let i = 0; i < 600 && !state.preps.length; i++) step(state, pause);
-    expect(state.preps).toMatchObject([{ dishId: 'salad-cucumber-basil', costsMinor: [2100, 2100] }]);
+    expect(state.preps).toMatchObject([{ dishId: 'salad-cucumber-basil', costsMinor: [1900, 1900] }]);
     expect(['tomato', 'basil', 'cucumber'].map(id => stockOf(state, id))).toEqual([before[0]! - 2, before[1]! - 2, before[2]]);
     expect(loaded(state).preps).toEqual(state.preps);
   });
@@ -150,7 +150,7 @@ describe('family book', () => {
     accept(state, { type: 'WALK', characterId: 'hero-2', targetId: 'cash-desk' });
     for (let i = 0; i < 100 && !state.tally.paid; i++) step(state, pause);
     expect(state.ledger.entries.filter(({ kind }) => kind === 'sale' || kind === 'cogs').map(({ kind, amountMinor }) => [kind, amountMinor]))
-      .toEqual([['cogs', 3300], ['sale', 7500]]);
+      .toEqual([['cogs', 2500], ['sale', 7500]]);
     expect(state.tally.served).toEqual({ [TOAST]: 1 });
     loaded(state);
   });

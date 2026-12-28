@@ -175,6 +175,7 @@ function fatherMove(state: GameState): Command | null {
   if (carrying && nextStep(carrying) === 'assemble') return work('assemble');
   if (pan && heatOf(pan, state.tick).stage !== 'heating') return carrying && heatOf(pan, state.tick).stage !== 'burnt' ? { type: 'DISCARD_FOOD', characterId } : walkTo('stove');
   if (carrying) return pan ? null : walkTo('stove');
+  if (state.aside) return walkTo('shelf');
   const wash = washMove(state);
   if (wash) return wash;
   const dish = uncoveredOrders(state)[0]?.dishId;
@@ -210,7 +211,7 @@ function drain(state: GameState): boolean {
   state.arrivals = [];
   // Closing would end the day at the last guest, with the dishes still to wash.
   state.phase = 'service';
-  const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.load || hero.task)
+  const clean = () => !state.guests.length && !state.pass.length && !state.aside && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.load || hero.task)
     && !Object.values(state.tableWares).some(Boolean) && !WARE_KINDS.some(kind => toWash(state, kind)) && !hasWashedWare(state);
   for (let tick = 0; tick < 4000; tick++) {
     if (clean()) return true;
@@ -349,7 +350,7 @@ it('preserves random sessions across saves without breaking task and station inv
   for (const [name, count] of Object.entries(counts)) expect(count, name).toBeGreaterThan(0);
   expect([...happened].sort()).toEqual([
     'ACTION_SKIPPED', 'BOOKS_CLOSED', 'CHARACTER_SELECTED', 'CLOSING_STARTED', 'DAY_STARTED', 'DISH_ASSEMBLED', 'DISH_CHOPPED', 'DISH_DISCARDED', 'DISH_LOADED', 'DISH_PLATED', 'DISH_TAKEN', 'DISH_UNAVAILABLE', 'EVENING_STARTED', 'FOOD_DISCARDED', 'FOOD_PASSED', 'FOOD_PICKED',
-    'FOOD_SERVED', 'FOOD_SET_ASIDE', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'INGREDIENTS_TAKEN', 'LEVEL_UP', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STEP_DROPPED', 'STORY_REWARD',
+    'FOOD_SERVED', 'FOOD_SET_ASIDE', 'FOOD_TAKEN_BACK', 'GUEST_ARRIVED', 'GUEST_GREETED', 'GUEST_LEFT', 'GUEST_SEATED', 'INGREDIENTS_TAKEN', 'LEVEL_UP', 'NIGHT_STARTED', 'ORDER_DROPPED', 'ORDER_PAID', 'ORDER_TAKEN', 'PAUSED', 'RESUMED', 'STEP_DROPPED', 'STORY_REWARD',
     'TASK_ASSIGNED', 'TASK_BOOSTED', 'TASK_CANCELLED', 'TASK_COMPLETED', 'TASK_MODE_CHANGED', 'VIEW_CHANGED', 'WALK_CANCELLED', 'WALK_ORDERED', 'WARE_PUT', 'WARE_TAKEN', 'no-stock', 'stockout',
   ]);
   expect([...accepted].sort()).toEqual(['ASSIGN_TASK', 'CANCEL_TASK', 'CANCEL_WALK', 'DISCARD_FOOD', 'GESTURE_PROGRESS', 'GO_TO_NIGHT', 'PAUSE', 'PICKUP', 'REFUSE_ORDER', 'RESUME', 'SELECT_CHARACTER', 'SET_PASSIVE', 'START_NEXT_DAY', 'TOGGLE_OVERVIEW', 'WALK']);

@@ -221,17 +221,17 @@ describe('tips for quick service from the containers', () => {
 
   it('adds the future kitchen tip to the preparation tip and keeps it on reload', () => {
     const state = served(true, 600, true);
-    expect(state.orders[0]!.tipMinor).toBe(2500);
+    expect(state.orders[0]!.tipMinor).toBe(3500);
     const events: StepEvent[] = [];
     lastCall(state, events);
     countEvents(state.tally, events);
-    expect(reload(state).tally.tipsMinor).toBe(2500);
+    expect(reload(state).tally.tipsMinor).toBe(3500);
   });
 
-  it.each(['desk', 'closing'] as const)('adds 20 ₴ once at the %s, even after a reload', method => {
+  it.each(['desk', 'closing'] as const)('adds 30 ₴ once at the %s, even after a reload', method => {
     const state = served(true, 600);
     const before = state.cashMinor;
-    expect(state.orders[0]).toMatchObject({ priceMinor: 7500, tipMinor: 2000 });
+    expect(state.orders[0]).toMatchObject({ priceMinor: 7500, tipMinor: 3000 });
     expect(todayRecord(state).revenueMinor).toBe(0);
     const events: StepEvent[] = [];
     if (method === 'desk') {
@@ -243,9 +243,9 @@ describe('tips for quick service from the containers', () => {
       lastCall(state, events);
     }
     countEvents(state.tally, events);
-    expect(events).toContainEqual(expect.objectContaining({ type: 'ORDER_PAID', priceMinor: 7500, tipMinor: 2000 }));
-    expect(state.cashMinor - before).toBe(9500);
-    expect(todayRecord(state)).toMatchObject({ revenueMinor: 9500, cogsMinor: 2600, tally: { paid: 1, tipsMinor: 2000 } });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'ORDER_PAID', priceMinor: 7500, tipMinor: 3000 }));
+    expect(state.cashMinor - before).toBe(10500);
+    expect(todayRecord(state)).toMatchObject({ revenueMinor: 10500, cogsMinor: 2600, tally: { paid: 1, tipsMinor: 3000 } });
   });
 
   it('rejects a tip of the wrong amount or one attached before service', () => {
@@ -254,7 +254,7 @@ describe('tips for quick service from the containers', () => {
     expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(false);
     const waiting = ordered(morning(), 'salad');
     waiting.phase = 'service';
-    waiting.orders[0]!.tipMinor = 2000;
+    waiting.orders[0]!.tipMinor = 3000;
     expect(readSnapshot(createSnapshot(waiting, 1)).ok).toBe(false);
   });
 

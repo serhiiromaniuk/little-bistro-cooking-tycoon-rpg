@@ -290,7 +290,7 @@ function washOn(state: GameState, hero: CharacterState, task: TaskState): TaskEv
   washAtSink(state);
   if (sinkJob(state, hero) !== 'wash') return startSinkJob(state, hero);
   hero.task = { ...task, progress: 0, boostTicks: 0, boosted: 0 };
-  return [];
+  return [{ type: 'TASK_ASSIGNED', characterId: hero.id, operationId: WASH_ID }];
 }
 
 /** With a piece just picked up: on to the next table of the round, or with them all to the rack. */

@@ -75,10 +75,10 @@ Each arrow is one tap. Every hot dish ends with: take it off the burner → coun
 | **Домашній суп** (4) | «Продукти»: potato, water, carrot, broth → board: cut → burner: pot, 30 s → take off → counter: ladle into a deep plate (counts as a plate) → pass | 6 | 38 / 44 | 85 / 29 |
 | **Гарячий бутерброд** (5) | «Продукти»: bread, cheese, tomato → board: cut tomato → counter: lay on open bread → burner, 12 s → take off → counter: plate → pass | 7 | 23 / 32 | 85 / 30 |
 | **Млинці** (book) | «Продукти»: flour, eggs, milk, butter → counter: whisk → burner, 14 s → take off → counter: stack, plate → pass | 6 | 22 / 28 | 95 / 32 |
-| **Салат капрезе** (book) | «Продукти»: mozzarella, tomato, basil, oil → board: slice → counter: lay in turns, basil, oil → pass | 4 | 8 / 14 | 100 / 41 |
-| **Брускета** (book) | «Продукти»: bread, tomato, basil, oil → board: cut tomato and basil → counter: spread on bread → burner, 10 s → take off → counter: plate → pass | 7 | 21 / 30 | 95 / 28 |
-| **Паста з грибами** (book) | «Продукти»: pasta, mushrooms, cream → board: cut mushrooms → burner: pot, 22 s → take off → counter: toss, plate → pass | 6 | 30 / 36 | 140 / 44 |
-| **Піца Маргарита** (book) | «Продукти»: flour, mozzarella, tomato, basil → counter: dough, tomato, cheese → burner: covered pan, 20 s → take off → counter: slice, plate → pass | 6 | 28 / 34 | 130 / 40 |
+| **Салат капрезе** (book) | «Продукти»: mozzarella, tomato, basil, oil → board: slice → counter: lay in turns, basil, oil → pass | 4 | 8 / 14 | 100 / 31 |
+| **Брускета** (book) | «Продукти»: bread, tomato, basil, oil → board: cut tomato and basil → counter: spread on bread → burner, 10 s → take off → counter: plate → pass | 7 | 21 / 30 | 95 / 26 |
+| **Паста з грибами** (book) | «Продукти»: pasta, mushrooms, cream → board: cut mushrooms → burner: pot, 22 s → take off → counter: toss, plate → pass | 6 | 30 / 36 | 140 / 34 |
+| **Піца Маргарита** (book) | «Продукти»: flour, mozzarella, tomato, basil → counter: dough, tomato, cheese → burner: covered pan, 20 s → take off → counter: slice, plate → pass | 6 | 28 / 34 | 130 / 30 |
 
 Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. Walking adds 5–8 s to an order, from the pass back to the pass (0.3 s a cell): eggs and salads 4.8, pasta and soup 5.4, tea 6.0, toast, pancakes and pizza 7.2, hot sandwich and bruschetta 7.8. Lev is free while a pan heats.
 
