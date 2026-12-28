@@ -87,7 +87,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   return <section className="strategy-screen night-screen" aria-labelledby="night-title">
     <div className="strategy-content night-content night-head">
       <div className="night-title">
-        <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`} · Брудний посуд: {data.dirtyWare} шт.</p></div>
+        <div><h2 id="night-title">Ніч · День {day}</h2><p>Каса: {money(cash)}{data.debtMinor > 0 && ` · борг: ${money(data.debtMinor)}`}{data.dirtyWare > 0 && ` · брудний посуд: ${data.dirtyWare}`}</p></div>
         <UpdateNote save={session.saveForUpdate} />
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
       </div>

@@ -103,8 +103,9 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
       await page.screenshot({ path: test.info().outputPath(`hud-held-${viewport.width}.png`) });
       await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
 
-      const sink = await targetPoint(page, 'sink');
-      await page.touchscreen.tap(sink.x, sink.y);
+      // The plate he threw away waits on the rack; from there he goes on to the sink by himself.
+      const rack = await targetPoint(page, 'rack');
+      await page.touchscreen.tap(rack.x, rack.y);
       await expect.poll(() => paintedIcons(lev, 'hud'), { timeout: 15_000 }).toEqual(['status-wash']);
       await expect(hud.getByRole('button', { name: /^Потім:/ }).first()).toBeVisible();
       for (const button of await hud.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });

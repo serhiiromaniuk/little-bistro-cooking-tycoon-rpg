@@ -40,7 +40,8 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   initial.tableWares['table-2'] = 'plate';
   initial.items.push('dishwasher');
   initial.skills.push('F05', 'F14');
-  initial.wares.plate = { clean: 0, dirty: 5 };
+  // One clean plate for the toast; the other dirty one is on table 2.
+  initial.wares.plate = { clean: 1, dirty: 4 };
   initial.wares.cup = { clean: 1, dirty: 1 };
   await page.goto('/?renderer=canvas');
   await playMorning(page);
@@ -62,17 +63,14 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await expect(dishwasher).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('dishwasher.png') });
   await dishwasher.tap();
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.dishwasher).toMatchObject({ plate: 5, cup: 1 });
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.dishwasher).toMatchObject({ plate: 4, cup: 1 });
   await page.getByRole('button', { name: 'Пауза' }).tap();
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await page.evaluate(() => window.__bistro!.advanceFrames!(100));
   await tapTarget(page, 'counter');
   const pad = page.locator('.task-pad');
   await expect(pad).toBeVisible();
-  await page.evaluate(() => window.__bistro!.advanceFrames!(20));
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.wares.plate.clean).toBe(5);
   expect((await heroes(page))[0]!.task?.operationId).toBe('assemble');
   while (((await heroes(page))[0]!.task?.progress ?? 210) < 105) {
     await pad.tap();
@@ -90,6 +88,9 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   expect(assembled.boosted).toBeGreaterThan(0);
   expect(assembled.boosted).toBeLessThan(assembled.worked);
   await tapTarget(page, 'stove');
+  // The machine has washed meanwhile and holds its clean load until somebody stacks it.
+  await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.dishwasher?.remaining).toBe(0);
+  expect((await savedSlots(page)).primary!.state.wares.plate.clean).toBe(1);
   await advanceUntil(page, () => ticket(page).and(page.getByLabel(/Готовий/)).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Готовий/, { timeout: 20_000 });
   await tapTarget(page, 'stove');
@@ -145,7 +146,11 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await advanceUntil(page, async () => (await heroes(page))[1]!.task).toBeNull();
   await expect.poll(async () => (await heroes(page))[1]!.task, { timeout: 10_000 }).toBeNull();
   await hero(page, 1).tap();
+  // The clean load comes out first, then the two plates off the rack are washed.
   await tapTarget(page, 'sink');
+  await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.dishwasher).toBeNull();
+  await advanceUntil(page, async () => (await heroes(page))[0]!.task).toBeNull();
+  await tapTarget(page, 'rack');
   await advanceUntil(page, () => page.locator('.task-pad').isVisible()).toBe(true);
   await expect(page.locator('.task-pad')).toBeVisible();
   await page.getByRole('button', { name: 'Хай робить сам' }).tap();
@@ -154,8 +159,8 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await page.getByRole('button', { name: 'Пауза' }).tap();
   const state = (await savedSlots(page)).primary!.state;
   expect(state.tableWares['table-2']).toBeNull();
-  expect(state.wares.plate).toEqual({ clean: 5, dirty: 0 });
-  expect(state.rack).toEqual({ plate: 1, cup: 0 });
+  expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+  expect(state.rack).toEqual({ plate: 0, cup: 0 });
   expect(state.wares.cup).toEqual({ clean: 2, dirty: 0 });
   expect(state.cashMinor).toBe(95_500);
   expect(state.batches.find(batch => batch.ingredientId === 'bread')?.count).toBe(5);

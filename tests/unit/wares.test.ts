@@ -9,6 +9,7 @@ import { hintOf } from '../../src/core/story';
 import { setOut, standApart } from '../../src/core/movement';
 import { RACK_ENTRY_ID } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
+import { wareSpare } from '../../src/core/recipes';
 import { nextAtSink, wareCount, washAtSink, waresInUse } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, cooked, plated, takeWares } from './waiting';
@@ -489,6 +490,26 @@ describe('Mira\'s round to the rack', () => {
       expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
     }
   });
+});
+
+it('keeps the last clean plate for the salad still being cut or set aside', () => {
+  const { state, send, assign } = kitchen(awaitEggs(createGameState(0), 2));
+  state.phase = 'service';
+  state.arrivals = [];
+  state.menu.push('salad');
+  Object.assign(state.orders[0]!, { dishId: 'salad' });
+  for (const ingredientId of ['tomato', 'cucumber', 'oil'] as const) state.batches.push({ ...state.batches[0]!, id: `x-${ingredientId}`, ingredientId, count: 6 });
+  state.wares.plate = { clean: 1, dirty: 0 };
+  state.rack.plate = 5;
+  expect(wareSpare(state, 'fried-eggs')).toBe(true);
+  expect(assign('hero-1', 'chop').accepted).toBe(true);
+  expect(state.characters[0]!.task).toMatchObject({ operationId: 'chop', dishId: 'salad' });
+  // The cook asks the same question before he begins the eggs.
+  expect(wareSpare(state, 'fried-eggs')).toBe(false);
+  send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
+  expect(wareSpare(state, 'fried-eggs')).toBe(true);
+  state.aside = cooked();
+  expect(wareSpare(state, 'fried-eggs')).toBe(false);
 });
 
 it('recovers from no clean plate with the pass full and a table dirty (Q10)', () => {

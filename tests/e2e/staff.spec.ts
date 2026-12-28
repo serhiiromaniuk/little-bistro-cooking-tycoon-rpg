@@ -36,6 +36,8 @@ test('the helper is hired at night, carries what the assistant washes, and both 
 
   await button(page, 'Зрозуміло').tap();
 
+  // Two plates and a cup on the rack, one plate on the table.
+  await expect(page.locator('.night-title')).toContainText('брудний посуд: 4');
   await button(page, 'Герої').tap();
   const card = page.getByRole('region', { name: 'Тарас' });
   await page.getByRole('button', { name: /^Я не можу розірватися/ }).tap();

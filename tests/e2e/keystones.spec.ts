@@ -202,8 +202,7 @@ test('a place for regulars brings its guests, then gives way to the future kitch
     guest.patience = fullPatience(guest.type, state.day);
     guest.sinceTick = state.tick;
     // Wash the cups used by the previous two guests before preparing this dish.
-    state.wares.cup.clean += state.wares.cup.dirty;
-    state.wares.cup.dirty = 0;
+    state.wares.cup.dirty = state.rack.cup = state.drainer.cup = 0;
     state.characters[1]!.carrying = { ...plated(100, state.orders[0]!.dishId), platedTick: state.tick };
     takeWares(state);
   });

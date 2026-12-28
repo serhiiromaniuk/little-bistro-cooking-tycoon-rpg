@@ -28,6 +28,8 @@ async function resume(page: Page) {
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   // No fullscreen here, so the Home Screen note comes up as on an iPhone; a player puts it away.
   await button(page, 'Зрозуміло').tap();
+  // The dialogs are up before the room can be asked about its heroes.
+  await page.waitForFunction(() => window.__bistro?.heroes);
 }
 
 /** Taps the station and waits until the food in the cook's hands has that many steps done. */

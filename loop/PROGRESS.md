@@ -80,18 +80,16 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
 - [x] T47 Guests who differ (RL (b)), 4 turns
 - [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
-- [ ] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
-  - [x] [hard] Count every piece.
-  - [x] [worker] Require free hands to start or queue clearing.
-  - [x] [worker] Mira and the rack.
-  - [x] [worker] Guests return their dish to the rack on the way to the till, holding both reservations.
-  - [x] [worker] Lev takes, washes and stacks.
-  - [x] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing.
-  - [x] [worker] Show it.
-  - [x] [worker] Olia washes ware at the sink and stacks it from the drainer.
-  - [x] [worker] Helper Taras carries ware from tables to the rack and from the rack to the sink, using the same places and hands; only Taras crosses zones.
-  - [x] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them.
-- [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
+- [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
+- [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
+  - [ ] [hard] Pickup beside the old way (Playtest2 §3 rules 1–4). New command and task in `src/core`: a tap on «Продукти» (dry shelf and fridge, one target) or the tea corner takes the first unstarted order of that source, or says why it is blocked, and never skips it. Lev visits the shelf, then the fridge, 1 s each. At the first touch the whole recipe leaves the stock (FIFO, substitutes, cost) and the ware is promised (`wareSpare`); cancelled before it, nothing is spent; after it, he finishes even if the guest leaves. The room shows the order before he walks; «Першим» changes it until the first touch. The old starts still work. Raise `SCHEMA_VERSION`. Done when: unit tests cover two waiting orders, a change on the way, the last egg taken by the cook, a guest leaving at each moment and a reload during pickup.
+  - [ ] [worker] The shelf for everybody (rule 6). `aside` moves from the counter to the shelf (0,6) and takes any unplated load, also half-made work from board or counter. At a ready pan with full hands and a free shelf, one button «Відкласти й зняти»: he walks to the shelf and back, and the pan is judged again on arrival. Delete `?shelf=1`, its harness flag and the T44 contract; no dish beside dirty ware in his hands. Files: `core/orders.ts`, `commands.ts`, `snapshot.ts`, `session.ts`, `Hud.tsx`. Done when: unit tests cover a full shelf, a pan that burns on the way, closing and reload, and `shelf.spec.ts` does it by taps without the flag.
+  - [ ] [worker] Tea corner and toast. The kettle is filled at the tea corner and stays busy (in hands, on the burner, on the shelf) until its tea is poured at the counter; one per working burner, else «Чайник зайнятий». Butter joins the toast recipe (24 ₴), the basket, substitutes and `EMERGENCY_INGREDIENTS`. Derive the busy kettles from the unplated tea; save no new field. Done when: unit tests pass for two teas on two burners, a third refused, a kettle on the shelf, and a penniless morning that sells six toasts.
+  - [ ] [hard] The switch. `take` becomes the first step of every recipe for Lev, cook Ostap, Olia's prep, containers, lab dishes, hints, tickets and bots, in one slice. Search for `steps[0]`, `steps[1]`, `steps[prepared` and `stepsDone` in `src` and change each. An empty burner, board or counter with empty hands answers «Спершу візьми продукти». Heat stays one step with two actions. Hand work becomes 6 s alone, 3 s with strokes (rule 8). Update `simulation.ts`, `waiting.ts` and the touched browser specs; raise `SCHEMA_VERSION`. Done when: one unit test runs every recipe and variant from source to guest, and `npm run check` is green.
+  - [ ] [worker] The last cup, the bin and burnt food (rules 4 and 7). No pickup without clean ware: «Немає чистих чашок» or «Немає чистих тарілок», and the hint points at the rack or the sink, wherever the next dirty piece is; portions promise theirs when taken from the containers. Burnt food stays in the pan until a tap; thrown food goes to the bin beside the shelf; a thrown plated dish leaves the dirty plate in the hands, to be carried to the rack. One write-off each. Done when: a seeded test with the cook working finds no way to hold a filled kettle without a cup, and ledger tests pass for raw, half-made, burnt and plated.
+  - [ ] [worker] One food, one picture: a tray in the hands, cut, in the pan with its stage, on the shelf, plated, always drawn at one place, from present art and simple stand-ins until T60. Includes C4 (a cook plating shows the dish twice) and A3 of `docs/Review_2026-12-27.md`; use one loop for heroes and staff in `BistroScene.ts`. Done when: a browser test follows eggs and tea by sprites through every step, for Lev and for Ostap, and finds exactly one at each tick it samples; the commit names the pictures looked at 844×390 beside the style target.
+  - [ ] [worker] Next place (rule 5). With a load in hands, the places where it can go get a soft outline, from `kitchenMove` alone; the first ticket names the step and the table («Візьми яйця · стіл 2») or the reason it is blocked, and the portrait agrees. Signs stay until T59. Done when: a unit test compares the outlines with `kitchenMove` for every state of tea, eggs and toast, also with dirty ware in hands, and one browser check sees them at 667×320.
+  - [ ] [worker] First day again. Lessons, hints and comic captions teach the tea corner, «Продукти», take off, plate, rack, washing and stacking, each when the story first needs it, at most one at a time. Files: `content/story.ts`, `core/story.ts`, `content/comics.ts`. Done when: a new `tests/e2e/first-day.spec.ts` plays day 1 to the evening by taps only, without harness commands that change the game (the test clock may hurry waiting), and replaces older specs that repeat its parts.
 - [ ] T57 All other recipes, 8 turns
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
@@ -137,7 +135,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Taras carries but does not wash; T58 should check staffed long-shift balance.
-- Food written off and dishes held by guests already walking to the till still reach the rack without a walk at last call.
-- The dishwasher batch still has no room cue.
-- Desktop only; renderer remains provisional pending owner phone checks.
+- T55 is reviewed and ticked. Fixed: the last clean plate was not kept for a dish still being cut, and the night header pushed the shop off the small phone.
+- Five browser tests had failed unseen since the ware slices: run every spec that taps the sink, the rack or a dirty table, not only the new one.
+- `takeWares` (`tests/unit/waiting.ts`) can now be called again later in a shift.
+- E2E: at most 6 workers; 11 overload this machine and WebKit times out.
+- T56 still needs one last slice, "play day 1 at both phone sizes, fix the three worst delays or wrong taps, replay" (Playtest2 §7): the next planner adds it.
+- Turns: 339 of 412 with this one. T56–T62 need 70 and planners about 8, five too many: merge slices when T57 and T61 are planned.
+- T58 checks the balance of staffed long shifts: Taras carries but does not wash.
+- Desktop only; the renderer stays provisional until the owner's phone checks.

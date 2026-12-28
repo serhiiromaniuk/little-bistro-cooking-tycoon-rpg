@@ -148,10 +148,14 @@ export function beginFood(state: GameState, dishId: string, atBoard = false, mak
  */
 export function wareSpare(state: GameState, dishId: string): boolean {
   const kind = wareOf(dishId);
+  // What is cut into the containers is promised a ware only when it is taken from them.
+  const stored = ({ id, task }: Holder) => task?.operationId === CHOP_ID
+    && (id === 'assistant-1' || ('portions' in task && !!task.portions && state.items.includes(CONTAINERS_ID)));
   const coming = [
-    ...[...state.characters, ...state.staff].flatMap(({ carrying, task }) => carrying ? (isPlated(carrying) ? [] : [carrying.dishId])
-      : task?.dishId && task.operationId !== CHOP_ID ? [task.dishId] : []),
+    ...[...state.characters, ...state.staff].flatMap(holder => holder.carrying ? (isPlated(holder.carrying) ? [] : [holder.carrying.dishId])
+      : holder.task?.dishId && !stored(holder) ? [holder.task.dishId] : []),
     ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
+    ...(state.aside ? [state.aside.dishId] : []),
   ];
   return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
 }

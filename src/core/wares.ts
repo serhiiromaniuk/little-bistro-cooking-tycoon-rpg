@@ -8,11 +8,11 @@ import { isPlated } from './recipes.ts';
 import { HANDS_LOAD, WARE_SUPPLY, type CharacterState, type Food, type GameState } from './state.ts';
 
 export const DISHWASHER_TICKS = 120;
-/** Wares of one batch. */
+/** Wares of one batch, before fittings. */
 export const DISHWASHER_LOAD = 6;
 export const WARE_KINDS: readonly WareKind[] = ['plate', 'cup'];
 
-/** Load up to six wares while Lev is working at the sink. */
+/** Loads the machine while Lev is working at the sink. */
 export function startDishwasher(state: GameState): boolean {
   const cook = state.characters.find(hero => hero.id === 'hero-1')!;
   if (cook.task?.operationId !== 'wash' || cook.task.stage !== 'working' || !loadDishwasher(state)) return false;
@@ -73,7 +73,7 @@ export function stackWare(state: GameState): void {
   }
 }
 
-/** What is left of Lev's job at the sink: washing, which his full hands begin, then stacking, or nothing. */
+/** Puts a clean batch from the machine on the stacks. */
 export function unloadDishwasher(state: GameState): void {
   const batch = state.dishwasher;
   if (!batch || batch.remaining > 0) return;
@@ -82,6 +82,7 @@ export function unloadDishwasher(state: GameState): void {
   state.dishwasher = null;
 }
 
+/** What is left of Lev's job at the sink: washing, which his full hands begin, then stacking, or nothing. */
 export function sinkJob(state: GameState, hero: CharacterState): 'wash' | 'stack' | null {
   if (hero.load || nextAtSink(state)) return 'wash';
   return hasWashedWare(state) || state.dishwasher?.remaining === 0 ? 'stack' : null;

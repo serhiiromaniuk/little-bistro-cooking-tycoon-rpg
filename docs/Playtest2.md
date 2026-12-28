@@ -302,7 +302,7 @@ They slice 4–8 at a time from this list, in this order.
 - [ ] T59 Touch, words and the calm shift screen, 14 turns, takes in T49
   - [ ] [hard] Polygons from `art/pack.py`, the hit rule of §5, camera framing by silhouettes; boxes and `hitBox` go; in the overview a place under 28 px opens its zone.
   - [ ] [worker] Active hero is no target; guests stand for their table; the floor does nothing.
-  - [ ] [worker] Arrival names for 2 s. Remove `addSigns`, `signSpots` and leader lines. Keep table numbers clear of «Огляд» and staff clear of labels. At 844×390 in the four seeded crowds, check table 5, Mira at the rack and the line. Place departure notices clear of faces and patience bars, including «Черга повна» in the mixed overview.
+  - [ ] [worker] Arrival names for 2 s. Remove `addSigns`, `signSpots` and leader lines. Keep table numbers clear of «Огляд» and staff clear of labels. At 844×390 in the four seeded crowds, check table 5, Mira at the rack and the line. Place departure notices clear of faces and patience bars, including «Черга повна» in the mixed overview. At 844×390 a guest's order picture and patience bar cover Mira's face and tub at the pass and at (7,4).
   - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles. Check the mixed hall at 844×390 where the frames of tables 4–6 overlap and the board is inside the stove frame.
   - [ ] [hard] The shift screen of RL (d): corners, tickets, portraits, one urgent signal.
   - [ ] [worker] Tickets with dish picture, table, patience, next step; details on tap.
@@ -310,14 +310,14 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] «Місця й дії»: list with action and reason, by touch, keyboard and screen reader.
   - [ ] [worker] Hints and blocked taps: one line, one at a time, pointing at the model.
   - [ ] [worker] Table numbers and the shown state pictures. Keep the pan, pass and order tags readable when both burners and all three pass slots are full. Check the seeded kitchen and terrace at 844×390 with the story open.
-  - [ ] [worker] The other hero's needs on the portrait after the new steps.
+  - [ ] [worker] The other hero's needs on the portrait after the new steps; with ware in her hands Mira's must not say «Готова».
   - [ ] [worker] A day by taps alone and a day by keyboard, both sizes, both text sizes.
   - [ ] [worker] RL 5 and RL 6 with the new numbers, safe edges included.
   - [ ] [worker] Old browser tests that tap boxes or read signs: move them to places and state.
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
   - [ ] [hard] Free the room's source after painting; `budget.py` counts it, the new sheets and the street.
   - [ ] [hard] Dry shelf, drainer, tea corner and shelf in the style of the fridge and stove; judged at game size.
-  - [ ] [worker] Sink, dishwasher and rack (A15), one worktop line along the wall.
+  - [ ] [worker] Sink, dishwasher and rack (A15), one worktop line along the wall. The bought dishwasher stands in front of the drainer now, not under it, and shows nothing of its batch: make empty, running and clean but unstacked look different.
   - [ ] [worker] Pans, pots and kettles at the burner, on it and in hands.
   - [ ] [hard] Food stages for tea, eggs, toast: tray, prepared, in the pan, ready, burnt, plated.
   - [ ] [worker] The same for the four dishes of days 2–5.

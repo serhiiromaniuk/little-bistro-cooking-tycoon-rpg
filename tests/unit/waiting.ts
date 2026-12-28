@@ -3,9 +3,9 @@ import { findDish } from '../../src/content/dishes';
 import { startLayout } from '../../src/content/layout';
 import { chooseDish, newFood } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
-import type { Food, GameState, Pan } from '../../src/core/state';
+import { WARE_SUPPLY, type Food, type GameState, type Pan } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
-import { sinkJob, takesFromRack, waresInUse } from '../../src/core/wares';
+import { sinkJob, takesFromRack, WARE_KINDS, waresInUse } from '../../src/core/wares';
 import type { Command } from '../../src/core/commands';
 
 /** What one portion costs at list prices. */
@@ -30,11 +30,10 @@ export function plated(doneness = 100, dishId = 'fried-eggs'): Food {
   return { ...raw(dishId), stepsDone: steps.length, worked, doneness, platedTick: 0 };
 }
 
-/** Takes the wares of the food a test put into play out of the clean ones. */
+/** Leaves in the clean stacks what is neither at the sink nor in use, so it can be called again later in a shift. */
 export function takeWares(state: GameState): GameState {
   const used = waresInUse(state);
-  state.wares.plate.clean -= used.plate;
-  state.wares.cup.clean -= used.cup;
+  for (const kind of WARE_KINDS) state.wares[kind].clean = WARE_SUPPLY[kind] - state.wares[kind].dirty - used[kind];
   return state;
 }
 
