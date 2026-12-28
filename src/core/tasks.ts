@@ -89,7 +89,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     if (task && isSinkWork(task.operationId)) return handsOn(state, character) ? setMode(character, 'manual') : [];
     const job = sinkJob(state, character);
     if (!job) return 'nothing-to-wash';
-    if (isSpent(state)) return 'spent';
+    if (job === WASH_ID && isSpent(state)) return 'spent';
     operationId = job;
     stationId = findOperation(job)!.stationIds[0]!;
   }
@@ -328,7 +328,7 @@ function queueRejection(state: GameState, character: CharacterState, operationId
     // With nothing at the sink it would begin at the rack, so only behind work that leaves his hands free.
     const fillsHands = (!!character.carrying || !!task.dishId) && !(task.portions && state.items.includes(CONTAINERS_ID));
     if (!sinkJob(state, character) && (fillsHands || !(state.rack.plate + state.rack.cup))) return 'nothing-to-wash';
-    if (isSpent(state)) return 'spent';
+    if (isSpent(state) && sinkJob(state, character) !== STACK_ID) return 'spent';
   }
   if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';
   return null;

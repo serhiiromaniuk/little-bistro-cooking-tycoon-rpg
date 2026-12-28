@@ -85,6 +85,7 @@ export function unloadDishwasher(state: GameState): void {
 
 /** What is left of Lev's job at the sink: washing, which his full hands begin, then stacking, or nothing. */
 export function sinkJob(state: GameState, hero: CharacterState): 'wash' | 'stack' | null {
+  if (!hero.load && isSpent(state) && (hasWashedWare(state) || state.dishwasher?.remaining === 0)) return 'stack';
   if (hero.load || nextAtSink(state)) return 'wash';
   return hasWashedWare(state) || state.dishwasher?.remaining === 0 ? 'stack' : null;
 }

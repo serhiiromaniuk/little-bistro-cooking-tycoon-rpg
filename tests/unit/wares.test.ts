@@ -402,6 +402,38 @@ describe('Mira\'s round to the rack', () => {
     run(down);
   });
 
+  it('keeps the queued job valid through cancelling and returning to the rack', () => {
+    const { state, send, run, mira, clear, restored } = hall(1);
+    state.skills.push('D03', 'D11');
+    state.items.push('chalkboard');
+    clear('table-1');
+    expect(send({ type: 'QUEUE_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' }).accepted).toBe(true);
+    run(() => !!mira.load && !!mira.walk);
+    expect(send({ type: 'CANCEL_WALK', characterId: 'hero-2' }).accepted).toBe(true);
+    restored();
+    expect(send({ type: 'WALK', characterId: 'hero-2', targetId: 'rack' }).accepted).toBe(true);
+    restored();
+    run(() => !mira.load);
+    restored();
+    expect(mira.task?.operationId).toBe('board');
+  });
+
+  it('starts the queue immediately if a rack tap puts down ware without a walk', () => {
+    const { state, send, run, mira, clear, restored } = hall(1);
+    state.skills.push('D03', 'D11');
+    state.items.push('chalkboard');
+    clear('table-1');
+    expect(send({ type: 'QUEUE_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' }).accepted).toBe(true);
+    run(() => !!mira.load && !!mira.walk);
+    expect(send({ type: 'CANCEL_WALK', characterId: 'hero-2' }).accepted).toBe(true);
+    mira.cell = { x: 6, y: 4 };
+    mira.walk = null;
+    restored();
+    expect(send({ type: 'WALK', characterId: 'hero-2', targetId: 'rack' }).accepted).toBe(true);
+    expect(mira.task?.operationId).toBe('board');
+    restored();
+  });
+
   it('goes to the rack with what she has when the round is cancelled', () => {
     const { state, send, run, mira, clear, dirty, down } = hall(3);
     for (const id of ['table-1', 'table-2', 'table-3']) clear(id);

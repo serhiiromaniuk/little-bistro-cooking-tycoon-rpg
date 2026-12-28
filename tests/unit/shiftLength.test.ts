@@ -13,7 +13,7 @@ import { dayScores, reputationAfter } from '../../src/core/reviews';
 import { nextStep } from '../../src/core/recipes';
 import { budgetLeftTicks, isSpent, kitchenCoverage, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
-import { explanationOf, hintOf } from '../../src/core/story';
+import { explanationOf, hintOf, wareHint } from '../../src/core/story';
 import { lessons } from '../../src/content/story';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { ShiftTab } from '../../src/ui/ShiftTab';
@@ -330,6 +330,27 @@ describe('the length of the day', () => {
 });
 
 describe('Lev’s budget', () => {
+  it.each(['drainer', 'dishwasher'] as const)('lets spent Lev stack clean plates from the %s without Olia', source => {
+    let state = longDay(7 * HOUR);
+    state.arrivals = [];
+    state.story.learned = ['open', 'order', 'tea', 'load', 'take', 'plate', 'pass', 'serve', 'pay', 'clear', 'rack'];
+    state.items.push('dishwasher');
+    state.wares.plate = { clean: 0, dirty: 1 };
+    if (source === 'drainer') state.drainer.plate = 5;
+    else state.dishwasher = { plate: 5, cup: 0, remaining: 0 };
+    awaitEggs(state);
+    expect(isSpent(state)).toBe(true);
+    expect(wareHint(state)).toBe('sink');
+    expect(hintOf(state)).toEqual({ lessonId: 'wash', characterId: 'hero-1', targetId: 'sink', operationId: 'wash' });
+    expect(order(state, { type: 'WALK', characterId: 'hero-1', targetId: 'rack' })).toBeNull();
+    state = reload(state);
+    run(state, s => !s.characters[0]!.task && !s.characters[0]!.walk);
+    state = reload(state);
+    expect(state.wares.plate).toEqual({ clean: 5, dirty: 1 });
+    expect(state.drainer.plate).toBe(0);
+    expect(state.dishwasher).toBeNull();
+    expect(order(state, wash)).toBe('spent');
+  });
   it('leaves a six-hour day as it was, to its last tick', () => {
     const state = createGameState(1);
     Object.assign(state, { day: 2, phase: 'service', tick: 6 * HOUR - 1 });

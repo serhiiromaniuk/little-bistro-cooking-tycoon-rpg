@@ -117,6 +117,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 4. Lev taps the rack: he takes up to three pieces (cups first when no clean cup is left) and carries them to the sink himself. He washes them one by one, 6 s / 2 s each. Each washed piece stands on the drainer.
 5. When the last is washed he **stacks them on the counter, 1 s, in the same job**. Only stacked pieces can be used. If he is called away, a tap on the sink goes on with washing and stacking. No drying time.
 6. Dishwasher: the tub at the sink collects what the trips of up to three bring; the machine takes up to 6 pieces from it (8 with `double-rack`), 12 s as now. The clean load stays inside until somebody unloads and stacks it, 1 s.
+   After his work budget runs out, Lev can still stack clean ware, including a finished batch, but cannot start washing.
 7. Taras carries from tables to the rack and from the rack to the sink. Olia washes. Both use the same places and hands.
 8. Closing leaves dirty and washed pieces where they are; the dish of a guest who is still seated stays on their table; pieces in hands go to the nearest rack or drainer. Food written off from hands, shelf and pass leaves its plate dirty on the rack.
 

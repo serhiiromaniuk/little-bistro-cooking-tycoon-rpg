@@ -227,10 +227,11 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   // Said while he washes, and afterwards only of a job that was left.
   wash: state => {
     const cook = cookOf(state);
-    if (!cook || isSpent(state)) return null;
+    if (!cook) return null;
     if (cook.task?.operationId === 'wash') return { characterId: null, targetId: null, operationId: null };
     if (!idle(cook)) return null;
     const job = sinkJob(state, cook);
+    if (isSpent(state) && job !== 'stack') return null;
     // A tap on the sink also starts stacking, which is done at the drainer.
     return job && free(state, job === 'stack' ? 'drainer' : 'sink') ? work(cook, 'sink', 'wash') : null;
   },
@@ -258,14 +259,16 @@ export function hintOf(state: GameState): Hint | null {
  */
 export function wareHint(state: GameState): 'sink' | 'rack' | null {
   const cook = cookOf(state);
-  if (!state.story.hints || !cook || cook.carrying || isSpent(state) || (state.phase !== 'service' && state.phase !== 'closing')) return null;
+  if (!state.story.hints || !cook || cook.carrying || (state.phase !== 'service' && state.phase !== 'closing')) return null;
   const seen = new Set<boolean>();
   for (const { dishId } of openOrders(state)) {
     // Tea waits at the tea corner and food at «Продукти», each with a first order of its own.
     const tea = dishId === 'tea';
     if (seen.has(tea)) continue;
     seen.add(tea);
-    const at = wareSpare(state, dishId) ? null : dirtyAt(state, wareOf(dishId));
+    const kind = wareOf(dishId);
+    const stackable = sinkJob(state, cook) === 'stack' && (state.drainer[kind] || (state.dishwasher?.remaining === 0 && state.dishwasher[kind]));
+    const at = wareSpare(state, dishId) ? null : isSpent(state) ? stackable ? 'sink' : null : dirtyAt(state, kind);
     if (at) return at;
   }
   return null;

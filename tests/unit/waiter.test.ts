@@ -5,6 +5,9 @@ import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders'
 import { hireWorker, advanceStaff, setWorkerJobs } from '../../src/core/staff';
 import { createGameState } from '../../src/core/state';
 import { assignTask } from '../../src/core/tasks';
+import { step } from '../../src/core/clock';
+import { dispatch } from '../../src/core/commands';
+import { createPauseController } from '../../src/core/pause';
 import { waresInUse } from '../../src/core/wares';
 import { closeBooks } from '../../src/core/ledger';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -133,6 +136,25 @@ describe('waiter delivering food', () => {
     expect(assignTask(state, state.characters[1]!, 'warn', 'table-1')).toMatchObject([{ type: 'TASK_ASSIGNED' }]);
     expect(state.staff[0]!.task?.targetId).toBe(state.characters[1]!.task?.targetId);
     expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
+  });
+  it('starts the queued job when Sofiia serves the guest before Mira can warn them', () => {
+    const state = ready(), pause = createPauseController();
+    state.skills = ['D03', 'D04', 'D11'];
+    state.items.push('chalkboard');
+    runUntil(state, () => state.staff[0]!.task?.operationId === 'deliver');
+    expect(dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'warn', targetId: 'table-1' }).accepted).toBe(true);
+    expect(dispatch(state, pause, { type: 'QUEUE_TASK', characterId: 'hero-2', operationId: 'board', targetId: 'entrance' }).accepted).toBe(true);
+    let servedWhileWarning = false;
+    for (let i = 0; i < 200 && state.guests[0]!.phase !== 'eating'; i++) {
+      const warning = state.characters[1]!.task?.operationId === 'warn';
+      step(state, pause);
+      if ((state.guests[0]!.phase as string) === 'eating') servedWhileWarning = warning;
+      expect(readSnapshot(JSON.parse(JSON.stringify(createSnapshot(state, 1)))).ok).toBe(true);
+    }
+    expect(state.guests[0]!.phase).toBe('eating');
+    expect(servedWhileWarning).toBe(true);
+    expect(state.characters[1]!.task?.operationId).toBe('board');
+    expect(state.characters[1]!.queued).toBeUndefined();
   });
   it('resumes both pickup and delivery walks after reload', () => {
     let state = ready();

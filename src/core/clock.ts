@@ -97,6 +97,7 @@ function tick(state: GameState, events: StepEvent[]): void {
   // Last, so that a task finished or called off on this tick passes its place on at once.
   events.push(...startQueued(state));
   events.push(...advanceStaff(state));
+  events.push(...startQueued(state));
   // What was done on the last tick of a phase still counts.
   advancePhase(state, events);
 }

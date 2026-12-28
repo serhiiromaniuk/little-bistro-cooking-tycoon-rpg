@@ -244,6 +244,7 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       }
       // A hero already standing there has arrived; otherwise the step that arrives acts.
       if (!character.walk) events.push(...useTarget(state, character, command.targetId));
+      events.push(...startQueued(state));
       return accepted(events);
     }
     case 'PRIORITIZE_ORDER': {

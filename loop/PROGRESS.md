@@ -82,7 +82,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
 - [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
 - [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
-  - [ ] [worker] Fix two blockers. (1) A saved `queued` job without a task is refused as `corrupt` and the game stays paused until reload (Mira walks to warn a guest, waiter Sofiia serves the guest first): call `startQueued` again after `advanceStaff` in `src/core/clock.ts`, also cover `WALK` after `CANCEL_WALK`. (2) A spent Lev may not unload and stack (`src/core/tasks.ts` sink job), so clean plates stay in the dishwasher or drainer until closing: refuse only washing; tap and hint follow. Done when: unit tests reproduce both through `readSnapshot` and a spent-Lev shift without Olia.
+  - [x] [worker] Fix two blockers.
   - [ ] [worker] Fix: Lev takes plates from the rack while Taras holds the sink and both stall (refuse with `target-reserved`); a spent Lev washes the whole pile (finish the piece, then stack); a finished dishwasher batch blocks sale and refit at night. Make `tests/unit/standing.test.ts` send `PICKUP` and use the dishwasher. One kettle: the kettle Lev carries and boils is the one in the tea corner. Plating button must not say «збирати»; the place is «Продукти» everywhere, not «комора». Done when: unit tests cover the three bugs and the texts.
   - [ ] [worker] Play day 1 as a person would and fix what hurts most. Play by taps at 844×390 and 667×320, reacting in 1–2 s and letting work run alone; count taps, waits and wrong taps per order, and name the three worst delays or mistakes in the commit. Fix those three and play again. Files: what the findings need; `tests/e2e/first-day.spec.ts` has the player to start from. Bigger rework of signs, tickets and cards stays in T59. Done when: a unit bot with a 2 s reaction serves all 8 guests of day 1 on several seeds, `first-day.spec` passes, and the handoff has taps per order before and after at both sizes.
 - [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
@@ -138,9 +138,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Reviewed T56 (all but its play day). Fixed: with F09 a second cut could be lined up behind fetching for a prep, and that save did not load; the work panel now says «викласти» or «налити»; the products card says «Лев → продукти»; at 667×320 the lesson card waits when an order, «Розмова» and an alert fill the column.
-- Found by random commands on late saves; the repo's `stress.test.ts` never tries `PREP`, `QUEUE_TASK` or `SHELVE_AND_TAKE` (now in the scope of T58 stress).
-- E2E: at most 6 workers and nothing heavy beside it: a frame 0.5 s late pauses the game, and the test then waits behind «Пауза» (this was also the «first fridge tap starts nothing» of `viewport.spec`). `--fully-parallel` works.
-- Notes for later tickets moved into `docs/Playtest2.md` §7 (T58 payback, T59 cards and frames).
+- A spent Lev stacks clean ware before washing, even when dirty ware is at the sink; he still refuses new washing.
+- The next T56 slice covers stopping after the current wash piece and other sink and dishwasher blockers.
+- `stress.test.ts` does not try `PREP`, `QUEUE_TASK` or `SHELVE_AND_TAKE`; T58 covers that gap.
+- E2E: use at most 6 workers and nothing heavy beside it; a frame 0.5 s late pauses the game. `--fully-parallel` works.
 - A prep tray promises no ware until a portion is taken from the shelf.
 - Depth is keyed by a station's near corner, so it covers part of whoever stands at it.
