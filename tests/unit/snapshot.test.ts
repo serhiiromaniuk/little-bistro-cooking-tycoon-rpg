@@ -1084,11 +1084,15 @@ describe('queued hall work in a save', () => {
     expect(result.ok && result.snapshot.state.characters[1]!.queued).toEqual({ operationId: 'board', targetId: 'entrance' });
   });
 
+  it('keeps a job that waits without a task, as for a table a worker holds', () => {
+    const result = read(state => { state.characters[1]!.task = null; });
+    expect(result.ok && result.snapshot.state.characters[1]).toMatchObject({ task: null, queued: { operationId: 'board', targetId: 'entrance' } });
+  });
+
   it('rejects a queue no game could hold', () => {
     const changes: ((state: ReturnType<typeof lined>) => void)[] = [
       state => { state.skills = ['D03']; },
       state => { state.items = []; },
-      state => { state.characters[1]!.task = null; },
       state => { state.characters[1]!.queued = { operationId: 'wash', targetId: 'sink' }; },
       state => { state.characters[1]!.queued = { operationId: 'clear', targetId: 'table-1' }; },
       state => { state.characters[1]!.queued = { operationId: 'board', targetId: 'table-2' }; },

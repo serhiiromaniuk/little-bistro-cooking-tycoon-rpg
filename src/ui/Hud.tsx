@@ -16,7 +16,7 @@ import { ShiftPanel, type ShiftChooser } from './ShiftPanel';
 import { RepairPanel, type RepairChooser } from './RepairPanel';
 import { useDishOf } from './familyBook';
 
-const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, shelve: null };
+const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null };
 const emptyQueue: Queue = { queued: null, options: [] };
 const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
   chop: { short: 'різати', full: 'нарізати' }, assemble: { short: 'стільниця', full: 'стати за стільницю' }, wash: { short: 'мити', full: 'помити посуд' },
@@ -68,8 +68,8 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const verb = operation?.verb;
       const waits = status.split(',').includes(`${id}:waiting`);
       const held = kitchen.hands[index] ? dishOf(kitchen.hands[index])!.name : null;
-      // Lev says his step with its dish.
-      const step = id === 'hero-1' ? kitchen.step : null;
+      // Lev says his step with its dish, Mira where the ware in her hands goes.
+      const step = id === 'hero-1' ? kitchen.step : kitchen.miraStep;
       const description = step ?? (waits ? 'чекає місця' : moving ? 'у дорозі' : verb?.toLowerCase() ?? ready);
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;

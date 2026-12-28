@@ -9,7 +9,17 @@ import { standApart } from '../../src/core/movement';
 import { createPauseController } from '../../src/core/pause';
 import { levelCost } from '../../src/core/growth';
 import { heatOf } from '../../src/core/heat';
-import { uncoveredOrders } from '../../src/core/orders';
+import { levCall, miraCall, offersShelf, orderTickets, ticketFor, uncoveredOrders, waitingLine } from '../../src/core/orders';
+import { guestTypes } from '../../src/content/guests';
+import { competingKeystone, skills } from '../../src/content/skills';
+import { staff } from '../../src/content/staff';
+import { fullPatience } from '../../src/core/guests';
+import { breakLeftTicks } from '../../src/core/shift';
+import { hintOf } from '../../src/core/story';
+import { followUps, workOf } from '../../src/core/tasks';
+import { wareCount } from '../../src/core/wares';
+import type { LessonId } from '../../src/content/story';
+import { nextMove, stranded } from './player';
 import { isPlated, nextStep } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
 import { createGameState, inHomeZone, worksAt, type GameState, type HeroId } from '../../src/core/state';
@@ -137,7 +147,7 @@ function invariants(state: GameState, seed: number, tick: number) {
       || [hero.walk?.targetId, task?.targetId].some(target => target && !worksAt(hero.id, target));
     if (foreign || (hero.id === 'hero-2' && hero.carrying && !isPlated(hero.carrying))) throw Error(`foreign work of ${hero.id}: seed ${seed}, tick ${tick}`);
     if (task) {
-      if (task.progress < 0 || task.progress >= findOperation(task.operationId)!.work || !Number.isInteger(task.progress)) throw Error(`progress: seed ${seed}, tick ${tick}`);
+      if (task.progress < 0 || task.progress >= workOf(task.operationId, state.items, task.operationId === 'chop' ? task.portions : undefined) || !Number.isInteger(task.progress)) throw Error(`progress: seed ${seed}, tick ${tick}`);
       if (task.mode === 'manual') manual++;
     }
     // A walk and task to the same station are the same owner.
@@ -362,3 +372,193 @@ it('preserves random sessions across saves without breaking task and station inv
     if (!drain(state)) throw Error(`stuck from ${before}`);
   }
 }, 60_000);
+
+// The finished kitchen: everything bought and learned, four hired hands, 20 guests in one shift.
+
+const STAND_TICKS = 30;
+const KITCHEN_SEEDS = 12;
+
+function send(state: GameState, pause: ReturnType<typeof createPauseController>, input: Command) {
+  const result = dispatch(state, pause, input);
+  if (!result.accepted) throw Error(`${input.type}: ${result.reason}`);
+}
+
+/** The morning of a late day, with a full team hired the night before. */
+function fullKitchen(seed: number): GameState {
+  const state = createGameState(seed);
+  const pause = createPauseController();
+  state.day = 11;
+  state.phase = 'night';
+  // Everything but the second and third keystone, which exclude each other.
+  for (const { id } of skills) if (!competingKeystone(id, state.skills)) state.skills.push(id);
+  state.items = ['containers', 'second-burner', 'breakfast-book', 'italian-book', 'chalkboard', ...(seed % 2 ? ['dishwasher'] : []), ...(seed % 3 ? [] : ['e-queue', 'pro-knife'])];
+  state.menu = dishes.map(({ id }) => id);
+  // What the hidden skills ask of the past.
+  state.wroteOff = true;
+  state.mastery = Object.fromEntries(dishes.map(({ id }) => [id, 100]));
+  state.breaks = 3;
+  for (const { id } of staff) send(state, pause, { type: 'HIRE_WORKER', workerId: id });
+  state.training.taught = ['salad', 'pasta', 'soup', 'hot-sandwich'];
+  send(state, pause, { type: 'SET_ASSISTANT_PREP', dishId: (['salad', 'pasta', 'soup'] as const)[seed % 3]!, count: 1 + seed % 6 });
+  send(state, pause, { type: 'START_NEXT_DAY' });
+  state.batches = ingredients.map(({ id, unitCostMinor }) => ({ id, ingredientId: id, count: 60, unitCostMinor, expiresDay: expiryOf(id, state.day) }));
+  return state;
+}
+
+/** Twenty guests on the opening, some close together and some apart. */
+function invite(state: GameState, next: (limit: number) => number) {
+  let tick = state.tick;
+  state.arrivals = Array.from({ length: 20 }, (_, i) => {
+    tick += 1 + next(500);
+    const type = guestTypes[next(guestTypes.length)]!;
+    return { id: `g${state.day}-${i + 1}`, tick, type: type.id, budgetMinor: type.budgetMax, returnsDishes: next(100) < type.returnChance, patience: fullPatience(type.id, state.day) };
+  });
+}
+
+/** What a busy or careless player may tap beside the sensible move. */
+function stray(next: (limit: number) => number, state: GameState): Command {
+  const characterId = heroes[next(2)]!;
+  const hero = state.characters.find(({ id }) => id === characterId)!;
+  const lev = state.characters[0]!;
+  const any = <T,>(list: readonly T[]) => list[next(list.length)]!;
+  if (next(3) === 0) {
+    const slot = (['stove', 'stove2'] as const).find(slot => offersShelf(state, lev, slot));
+    if (slot) return { type: 'SHELVE_AND_TAKE', characterId: lev.id, targetId: slot };
+  }
+  const queueable = followUps(state, hero);
+  if (queueable.length && next(2)) return { type: 'QUEUE_TASK', characterId, ...any(queueable) };
+  switch (next(16)) {
+    case 0: case 1: case 2: return { type: 'PREP', characterId: 'hero-1', dishId: any(['salad', 'pasta', 'soup', 'hot-sandwich', 'caprese', 'bruschetta']), portions: 1 + next(6) };
+    case 3: return { type: 'WALK', characterId, targetId: any(targets) };
+    case 4: return { type: 'WALK', characterId, targetId: any(['shelf', 'stove', 'stove2', 'rack', 'pass']) };
+    case 5: return { type: 'PICKUP', characterId: 'hero-1', targetId: any(['fridge', 'tea-corner']) };
+    case 6: return { type: 'ASSIGN_TASK', characterId, operationId: any(['chop', 'assemble', 'wash', 'clear', 'board']), targetId: undefined };
+    case 7: return { type: 'CANCEL_TASK', characterId };
+    case 8: return { type: 'CANCEL_WALK', characterId };
+    case 9: return { type: 'DISCARD_FOOD', characterId };
+    case 10: return { type: 'REFUSE_ORDER', orderId: state.orders.length ? any(state.orders).id : 'none' };
+    case 11: return { type: 'PRIORITIZE_ORDER', orderId: state.orders.length ? any(state.orders).id : 'none' };
+    case 12: return { type: 'TAKE_BREAK' };
+    case 13: return { type: 'START_DISHWASHER' };
+    case 14: return { type: 'CANCEL_QUEUED', characterId };
+    default: return { type: 'QUEUE_TASK', characterId, operationId: any(['chop', 'assemble', 'wash', 'clear', 'board']), targetId: any(targets) };
+  }
+}
+
+/** Whether the hints, with the more urgent of them put aside, name a move for this hero. */
+function hinted(state: GameState, heroId: HeroId): boolean {
+  const learned: LessonId[] = [];
+  for (;;) {
+    const hint = hintOf({ ...state, story: { ...state.story, learned, hints: true } });
+    if (!hint) return false;
+    if (hint.characterId === heroId) return true;
+    learned.push(hint.lessonId);
+  }
+}
+
+/** What the player can read of why this person stands, or null. */
+function reasonFor(state: GameState, id: string): string | null {
+  if (state.staff.some(other => other.id === id)) {
+    // Their words are on a ticket or in the line that stays up.
+    const waits = `${staff.find(other => other.id === id)!.name} чекає`;
+    return [...orderTickets(state).map(ticket => ticket.next), waitingLine(state)].find(words => words?.startsWith(waits)) ?? null;
+  }
+  const hero = state.characters.find(other => other.id === id)!;
+  // Lev's portrait says where his load goes next, or why it cannot; on his break it counts it down.
+  if (hero.id === 'hero-1' && (breakLeftTicks(state) || levCall(state))) return levCall(state) ?? 'break';
+  if (hero.id === 'hero-2' && miraCall(state)) return miraCall(state);
+  if (hinted(state, hero.id)) return 'hint';
+  return hero.carrying && ticketFor(state, hero.carrying) !== null ? 'ticket' : null;
+}
+
+/** Since when each person has not moved on with what they hold or have lined up. */
+function watch() {
+  const since = new Map<string, { as: string; tick: number }>();
+  return (state: GameState, report: (id: string, what: string) => void) => {
+    if (state.phase !== 'service' && state.phase !== 'closing') return since.clear();
+    for (const person of [...state.characters, ...state.staff]) {
+      const { id, carrying, load, task, walk, cell } = person;
+      const queued = 'queued' in person ? person.queued : undefined;
+      if (!carrying && !load && !queued) { since.delete(id); continue; }
+      const as = JSON.stringify([cell, walk?.stepTicks, task?.operationId, task?.progress, carrying?.dishId, carrying?.stepsDone, load, queued]);
+      const last = since.get(id);
+      if (last?.as !== as) since.set(id, { as, tick: state.tick });
+      else if (state.tick - last.tick > STAND_TICKS && !reasonFor(state, id)) {
+        report(id, `${carrying ? `${carrying.dishId}, step ${carrying.stepsDone}` : load ? 'ware' : 'a queued job'}${task ? ` at ${task.operationId} (${task.stage})` : ''}${walk ? ` walking to ${walk.targetId}` : ''}`);
+      }
+    }
+  };
+}
+
+it('keeps a full kitchen moving, or says why not, through random taps and reloads', () => {
+  const accepted = new Set<Command['type']>();
+  const silent = new Map<string, string>();
+  let reloads = 0, served = 0, bothBurners = 0, linedUp = 0, preppedOnShelf = 0;
+  for (let seed = 1; seed <= KITCHEN_SEEDS; seed++) {
+    const next = random(seed);
+    const uninterrupted = fullKitchen(seed);
+    let reloaded = fullKitchen(seed);
+    const pauseA = createPauseController(), pauseB = createPauseController();
+    const look = watch();
+    let last: HeroId | undefined;
+    const issue = (input: Command, tick: number) => {
+      const a = dispatch(uninterrupted, pauseA, input);
+      const b = dispatch(reloaded, pauseB, input);
+      if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`command mismatch: seed ${seed}, tick ${tick}, ${input.type}`);
+      if (a.accepted && a.changed) accepted.add(input.type);
+      served += a.events.filter(({ type }) => type === 'FOOD_SERVED').length;
+      return a.accepted;
+    };
+    issue({ type: 'OPEN_BISTRO' }, 0);
+    const shift = random(seed + 1000);
+    for (const state of [uninterrupted, reloaded]) invite(state, random(seed + 2000));
+    for (let tick = 0; uninterrupted.phase !== 'evening'; tick++) {
+      if (tick > 30_000) throw Error(`the day does not end: seed ${seed}`);
+      // After the last guest has come in the player only finishes the day.
+      const careless = tick < 6000;
+      if (careless && shift(25) === 0) issue(stray(next, uninterrupted), tick);
+      // The sensible move, a second or two after it could be seen.
+      if (tick % 15 === 0) {
+        const move = nextMove(uninterrupted, last);
+        if (move) {
+          if ('characterId' in move) {
+            last = move.characterId as HeroId;
+            if (move.characterId !== uninterrupted.activeCharacterId) issue({ type: 'SELECT_CHARACTER', characterId: move.characterId }, tick);
+          }
+          issue(move, tick);
+        }
+      }
+      const eventsA: StepEvent[] = [], eventsB: StepEvent[] = [];
+      step(uninterrupted, pauseA, eventsA);
+      step(reloaded, pauseB, eventsB);
+      if (JSON.stringify(eventsA) !== JSON.stringify(eventsB)) throw Error(`step mismatch: seed ${seed}, tick ${tick}`);
+      served += eventsA.filter(({ type }) => type === 'FOOD_SERVED').length;
+      invariants(uninterrupted, seed, tick);
+      if (uninterrupted.stations.stove && uninterrupted.stations.stove2) bothBurners++;
+      if (uninterrupted.characters.some(({ queued }) => queued)) linedUp++;
+      if (uninterrupted.preps.length) preppedOnShelf++;
+      const count = wareCount(uninterrupted);
+      if (count.plate + count.cup !== 8 || !waresWhole(reloaded)) throw Error(`pieces: seed ${seed}, tick ${tick}`);
+      look(uninterrupted, (id, what) => {
+        const key = `${id}: ${what}`;
+        if (!silent.has(key)) silent.set(key, `seed ${seed}, tick ${uninterrupted.tick}`);
+      });
+      if (next(200) === 0) {
+        const saved = createSnapshot(reloaded, 1, '2026-01-01T00:00:00.000Z');
+        const result = readSnapshot(JSON.parse(JSON.stringify(saved)));
+        if (!result.ok) throw Error(`invalid save (${result.reason}): seed ${seed}, tick ${tick}: ${JSON.stringify(saved.state)}`);
+        expect(result.snapshot.state).toEqual(reloaded);
+        reloaded = result.snapshot.state;
+        reloads++;
+      }
+    }
+    expect(reloaded, `final state for seed ${seed}`).toEqual(uninterrupted);
+    expect(stranded(uninterrupted), `left behind, seed ${seed}`).toEqual([]);
+  }
+  expect(Object.fromEntries(silent)).toEqual({});
+  expect([...accepted]).toEqual(expect.arrayContaining(['PREP', 'QUEUE_TASK', 'SHELVE_AND_TAKE']));
+  expect(reloads).toBeGreaterThan(100);
+  // The kitchen was worked: guests served, both burners, lined up jobs and filled containers.
+  expect(served).toBeGreaterThan(KITCHEN_SEEDS * 5);
+  for (const ticks of [bothBurners, linedUp, preppedOnShelf]) expect(ticks).toBeGreaterThan(100);
+}, 120_000);

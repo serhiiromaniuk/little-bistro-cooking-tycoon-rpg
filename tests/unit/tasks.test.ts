@@ -5,7 +5,8 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, type HeroId } from '../../src/core/state';
 import { fullPatience, type Guest } from '../../src/core/guests';
 import { awaitEggs, raw } from './waiting';
-import type { TaskEvent } from '../../src/core/tasks';
+import { startQueued, type TaskEvent } from '../../src/core/tasks';
+import { levCall, miraCall } from '../../src/core/orders';
 
 /** A new game. hero-1 starts in the kitchen, two cells of walking from the cutting board. */
 function game() {
@@ -469,5 +470,47 @@ describe('the daughter’s queue (D11)', () => {
     expect(one.daughter()).toMatchObject({ task: null });
     expect(one.daughter()).not.toHaveProperty('queued');
     expect(one.queue()).toMatchObject({ accepted: false, reason: 'wrong-phase' });
+  });
+});
+
+describe('what a waiting person says (T58)', () => {
+  /** Lev with work behind him, a job lined up and nothing to do yet, and Olya at a station. */
+  const lined = (operationId: string, targetId: string) => {
+    const state = createGameState(0);
+    state.phase = 'service';
+    state.characters[0]!.queued = { operationId, targetId };
+    state.staff.push({ id: 'assistant-1', works: true, xp: 0, level: 1, jobs: ['chop', 'wash'], cell: { x: 3, y: 5 }, walk: null, carrying: null,
+      task: { operationId: 'chop', targetId: operationId === 'wash' ? 'drainer' : targetId === 'counter' ? 'counter' : 'cutting-board', stage: 'working', progress: 0 } });
+    return state;
+  };
+
+  it('drops counter work lined up for empty hands instead of waiting for the counter', () => {
+    const state = lined('assemble', 'counter');
+    expect(startQueued(state)).toEqual([{ type: 'TASK_QUEUE_SKIPPED', characterId: 'hero-1', targetId: 'counter', reason: 'take-first' }]);
+    expect(state.characters[0]).not.toHaveProperty('queued');
+  });
+
+  it('keeps it for food that needs the counter, and says why', () => {
+    const state = lined('assemble', 'counter');
+    state.characters[0]!.carrying = raw('toast');
+    state.characters[0]!.carrying.stepsDone = 1;
+    expect(startQueued(state)).toEqual([]);
+    expect(state.characters[0]).toHaveProperty('queued');
+    expect(levCall(state)).toBe('Стільниця зайнята');
+  });
+
+  it('says that washing waits for the drainer a helper is at', () => {
+    const state = lined('wash', 'sink');
+    state.drainer.plate = 1;
+    state.wares.plate.clean -= 1;
+    expect([startQueued(state), levCall(state)]).toEqual([[], 'Мийка зайнята']);
+  });
+
+  it('tells where the ware left in Mira’s hands goes', () => {
+    const state = createGameState(0);
+    state.phase = 'service';
+    expect(miraCall(state)).toBeNull();
+    state.characters[1]!.load = ['plate'];
+    expect(miraCall(state)).toBe('Віднеси посуд на стійку');
   });
 });

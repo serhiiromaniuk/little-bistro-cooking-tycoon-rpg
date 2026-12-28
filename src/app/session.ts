@@ -7,7 +7,7 @@ import { daySums } from '../core/ledger';
 import { agree, dishPhrase, findDish } from '../content/dishes';
 import { findOperation, operations } from '../content/operations';
 import { findWorker } from '../content/staff';
-import { cookWaits, waiterWaits } from '../core/staff';
+import { assistantWaits, cookWaits, waiterWaits } from '../core/staff';
 import { heroRoles } from '../content/heroes';
 import { isTimedPhase, ticksToActiveMs, ticksToGameMinutes, TICKS_PER_GAME_MINUTE, type StepEvent } from '../core/clock';
 import { fullPatience, mealTicks, type LeaveReason } from '../core/guests';
@@ -17,7 +17,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, levCall, loadPlaces, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
+import { cookVerb, kitchenMove, levCall, miraCall, loadPlaces, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, waitingLine, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -127,6 +127,8 @@ export interface Kitchen {
   pass: string[];
   /** What Lev is doing to which dish, or where he takes it; null when that needs no words. */
   step: string | null;
+  /** What Mira has to do with dirty ware left in her hands. */
+  miraStep: string | null;
   /** The pan «Відкласти й зняти» is offered for, after a tap on it with full hands. */
   shelve: StoveSlot | null;
 }
@@ -376,6 +378,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
     pass: state.pass.map(({ dishId }) => dishId),
     step: levStep(),
+    miraStep: miraCall(state),
     shelve: shelving && state.tick < shelving.until && isTimedPhase(state.phase) && !breakLeftTicks(state) && offersShelf(state, cook(), shelving.slot) ? shelving.slot : null,
   } satisfies Kitchen);
   let announcedKitchen = kitchenSnapshot();
@@ -408,19 +411,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedRepair = repairSnapshot();
   const staffWaiting = (id: string) => {
     const { jobs } = findWorker(id)!;
-    const waits = jobs.includes('cook') ? cookWaits(state) : jobs.includes('deliver') ? waiterWaits(state) : null;
+    const waits = jobs.includes('cook') ? cookWaits(state) : jobs.includes('deliver') ? waiterWaits(state) : jobs.includes('chop') ? assistantWaits(state) : null;
     return waits ? { waits: waits.words } : {};
   };
-  /**
-   * The news on screen. While there is none, why the cook or the waiter stands with food, for as long
-   * as they do: the ticket may be scrolled away. The board and the counter are free again in seconds.
-   */
-  const shownMessage = (): string | null => {
-    if (message) return message;
-    const cook = cookWaits(state);
-    const waits = cook && cook.for !== 'board' && cook.for !== 'counter' ? cook : waiterWaits(state);
-    return waits ? `${waits.name} ${waits.words}` : null;
-  };
+  /** The news on screen. While there is none, why a hired hand stands with food, for as long as they do. */
+  const shownMessage = (): string | null => message ?? waitingLine(state);
   /** Whether Lev had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
   let wasPatched = patchActive(state);
@@ -954,7 +949,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     room: () => roomOf(state).layout,
     closedTables: () => closedTables(state),
     building: () => !!state.works && state.works.daysLeft > 0,
-    /** The staff on the shift, to draw. `waits`: why the cook or the waiter stands with food. */
+    /** The staff on the shift, to draw. `waits`: why the cook, the waiter or the helper stands with food. */
     workers: () => state.staff.filter(({ works }) => works).map(({ id, cell, walk, task, carrying, load }) => (
       { id, cell: { ...cell }, task: task ? { ...task } : null, carrying: carrying ? { ...carrying } : null, load: [...load ?? []], cue: cues.of(id), ...staffWaiting(id), ...motionOf(cell, walk?.path ?? [], walk?.stepTicks ?? 0) })),
     /** What the containers hold, the oldest first, to draw; null without them. `last`: it goes tonight. */

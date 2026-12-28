@@ -261,8 +261,8 @@ function readHero(value: unknown, tick: number, owned: readonly string[], room: 
     if (!carrying) return null;
   }
   const task = value.task === null ? null : readTask(value.task, cell, walk, carrying, owned);
-  // A job lined up behind clearing outlasts the last table, until the ware is down.
-  if ((value.task !== null && !task) || (queues && !task && !(value.id === 'hero-2' && loaded))) return null;
+  // A lined up job can outlast its task, while it waits for free hands or a free station.
+  if (value.task !== null && !task) return null;
   const hero: CharacterState = { id: value.id, cell, walk, task, carrying };
   if (queues) {
     const queued = readQueued((value as Record<string, unknown>).queued, task);

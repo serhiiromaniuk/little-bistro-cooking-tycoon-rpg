@@ -384,8 +384,13 @@ export function startQueued(state: GameState): (TaskEvent | WareEvent)[] {
       return [{ type: 'TASK_QUEUE_SKIPPED', characterId: character.id, targetId: queued.targetId, reason: 'nothing-to-wash' }];
     }
     delete character.queued;
-    const events = assignTask(state, character, queued.operationId, queued.targetId);
+    let events = assignTask(state, character, queued.operationId, queued.targetId);
     if (typeof events !== 'string') return events;
+    // A held counter or board is waited for only by food that can be worked there once it is free.
+    if (events === 'target-reserved') {
+      const never = queued.operationId === ASSEMBLE_ID ? assembleRejection(state, character) : queued.operationId === CHOP_ID ? chopRejection(character) : null;
+      if (never && never !== 'hands-full') events = never;
+    }
     if (events === 'target-reserved' || events === 'hands-full' || events === 'spent') {
       character.queued = queued;
       return [];

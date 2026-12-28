@@ -16,11 +16,11 @@ import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { isTable, roomOf } from './room.ts';
 import { firstGuest } from '../content/story.ts';
 import { findWorker, WAITER_TIP_MINOR } from '../content/staff.ts';
-import { cookDishes, cookWaits } from './staff.ts';
+import { assistantWaits, cookDishes, cookWaits, waiterWaits } from './staff.ts';
 import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, holdFor, isPlated, nextStep, pickupStops, qualityOf, takePortion, takePrep, wareSpare, type StartRejection, type PrepRejection, noWare, type NoWare } from './recipes.ts';
-import { handsHoldWare, putOnRack, sinkHeld, takesFromRack, wareOf, type WareEvent } from './wares.ts';
+import { handsHoldWare, putOnRack, sinkHeld, sinkJob, takesFromRack, wareOf, type WareEvent } from './wares.ts';
 import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { unitsOf, type Units } from './substitutes.ts';
@@ -410,8 +410,24 @@ export function levCall(state: GameState): string | null {
   if ((state.phase !== 'service' && state.phase !== 'closing') || breakLeftTicks(state) > 0) return null;
   const lev = state.characters.find(({ id }) => id === 'hero-1')!;
   if (lev.carrying || lev.load) return loadCall(state, lev).words;
+  const waits = washWaits(state, lev);
+  if (waits) return waits;
   const [first] = orderTickets(state);
   return first?.call?.lev ? first.call.words : null;
+}
+
+/** Why the washing lined up for Lev has not begun, or null. Counter and board work waits only with food in hand. */
+function washWaits(state: GameState, lev: CharacterState): string | null {
+  if (lev.task || lev.queued?.operationId !== 'wash') return null;
+  const job = sinkJob(state, lev);
+  if (isSpent(state) && job !== 'stack') return 'Лев відпрацював своє';
+  return ownerOf(state, job === 'stack' ? 'drainer' : 'sink') ? 'Мийка зайнята' : null;
+}
+
+/** What Mira's portrait says of dirty ware left in her hands, or null. */
+export function miraCall(state: GameState): string | null {
+  const mira = state.characters.find(({ id }) => id === 'hero-2')!;
+  return (state.phase === 'service' || state.phase === 'closing') && mira.load && !mira.task && !mira.walk?.targetId ? 'Віднеси посуд на стійку' : null;
 }
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
@@ -458,6 +474,17 @@ export function orderTickets(state: GameState): Ticket[] {
     const who = place === null ? undefined : whoIsOn(state, covers.get(order) ?? null, place, move);
     return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(call && { call: { line: line!, words: call.words, lev: call.lev } }), ...(who && { who }), number: place, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
   });
+}
+
+/**
+ * The line that stays up while a hired hand stands with food: the ticket may be scrolled away, or
+ * there is none. The cook's board and counter are free again in seconds, so there his ticket is enough.
+ */
+export function waitingLine(state: GameState): string | null {
+  const cook = cookWaits(state);
+  const onTicket = cook && (cook.for === 'board' || cook.for === 'counter') && orderTickets(state).some(({ next }) => next === `${cook.name} ${cook.words}`);
+  const waits = (onTicket ? null : cook) ?? waiterWaits(state) ?? assistantWaits(state);
+  return waits ? `${waits.name} ${waits.words}` : null;
 }
 
 /** Why a hero can do nothing at the target now, or null. Besides another hero's work, only a stove, broken or busy, the shelf, the pass and the rack refuse. */

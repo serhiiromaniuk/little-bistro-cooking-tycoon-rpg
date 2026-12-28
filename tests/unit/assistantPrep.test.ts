@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assistantPrepCount } from '../../src/core/assistantPrep';
 import { createGameState } from '../../src/core/state';
+import { waitingLine } from '../../src/core/orders';
 import { awaitEggs } from './waiting';
 
 function setup() {
@@ -43,4 +44,16 @@ describe('assistant preparation planning', () => {
     state.items = [];
     expect(assistantPrepCount(state, 'salad', 2)).toBe(0);
   });
+});
+
+it('says why the helper stands with a tray while the board is taken', () => {
+  const state = setup();
+  state.phase = 'service';
+  const worker = { works: true, xp: 0, level: 1, walk: null };
+  state.staff.push({ ...worker, id: 'assistant-1', jobs: ['chop', 'wash'], cell: { x: 3, y: 5 }, task: null,
+    carrying: { dishId: 'salad', stepsDone: 1, boosted: 0, worked: 0, doneness: null, platedTick: null, costMinor: 2, prep: { costsMinor: [2], swapped: [[]], lastDay: 2 } } });
+  expect(waitingLine(state)).toBeNull();
+  state.staff.push({ ...worker, id: 'cook-1', jobs: ['cook'], cell: { x: 3, y: 4 }, carrying: null,
+    task: { operationId: 'chop', targetId: 'cutting-board', stage: 'working', progress: 0 } });
+  expect(waitingLine(state)).toBe('Оля чекає: дошка зайнята');
 });

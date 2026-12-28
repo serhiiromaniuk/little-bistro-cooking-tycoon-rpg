@@ -205,6 +205,14 @@ export function waiterWaits(state: GameState): { name: string; words: string } |
   return { name: findWorker(worker.id)!.name, words: 'чекає: видача заповнена' };
 }
 
+/** Why the kitchen helper, by name, stands with a prep tray; null while she does not. */
+export function assistantWaits(state: GameState): { name: string; words: string } | null {
+  if (state.phase !== 'service' && state.phase !== 'closing') return null;
+  const worker = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('chop'));
+  if (!worker?.carrying?.prep || worker.task || !ownerOf(state, 'cutting-board')) return null;
+  return { name: findWorker(worker.id)!.name, words: 'чекає: дошка зайнята' };
+}
+
 type Move = Pick<WorkerTask, 'operationId' | 'targetId' | 'dishId'>;
 
 /**

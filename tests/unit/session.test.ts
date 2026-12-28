@@ -653,13 +653,13 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [], step: null, shelve: null });
+    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
     expect(hud.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
     expect(hud).not.toContain('Видача');
   });
-  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'], step: null, shelve: null });
+  const hud = render({ tickets: [], hands: [null, 'fried-eggs'], pass: ['fried-eggs', 'fried-eggs'], step: null, miraStep: null, shelve: null });
   expect(hud).toContain('Каса: 970 ₴');
   expect(hud).toContain('Видача 2/3');
   expect(hud).toContain('aria-label="Міра, готова, у руках: Яєчня"');

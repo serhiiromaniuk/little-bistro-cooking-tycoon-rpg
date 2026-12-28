@@ -85,7 +85,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
   - [x] [hard] Balance the first week and the late days at the human pace of `tests/unit/player.ts` (GDD §15 «human pace»).
-  - [ ] [worker] Stress the finished kitchen in `tests/unit/stress.test.ts`: 20 guests, four staff, both burners, containers and F09, with `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` among the random commands and a save and restore at random ticks. Nobody with food, ware or a queued job stands longer than 3 s without a reason the player can read (`cookWaits`, `waiterWaits`, ticket, hint). Fix what it finds. Done when: several seeds pass, all three commands are among the accepted ones, and 8 pieces are counted at every tick.
+  - [x] [worker] Stress the finished kitchen in `tests/unit/stress.test.ts`: 20 guests, four staff, both burners, containers and F09, with `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` among the random commands and a save and restore at random ticks.
 - [ ] T59 Touch, words and the calm shift screen (with T49), 8 turns
 
   Playtest2 §5, §7 «T59» and RL (d). The defects listed in §7 belong to the slice that rebuilds that part. Check pictures at 844×390 and 667×320 against the style target. The tap rule and the frames follow silhouettes since T56.
@@ -140,11 +140,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Balance of T58 is done; its stress slice is next. To end T62 at 412: T58 1 turn, T59 8, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
-- At `ALONE` Days 4–7 serve 90–97%, Lev cooks 42–44% beside the team, and the terrace pays back on Day 35 on the mean of seeds 7, 19, 31. Numbers and what was tuned: GDD §15.
-- Lev's share needs his break: `staffedRun` now takes it and learns F11–F13. Without them it was 31% on seed 7.
-- One seed proves little: the terrace alone moves by weeks. The author's 8 orders of each family dish are now judged on the mean of seeds 1–4, no longer on seeds 1 and 2 each (the soup got 6 on seed 1).
-- `test:sim` takes about 50 minutes. The human-pace runs moved to `simulation-pace.test.ts` to share the cores. Nothing heavy may run beside `check`, or its long tests time out.
-- `awaitEggs` gives a guest Day 1 patience on any day on purpose: tests need them to stay.
+- All T58 slices are done; a planner ticks it. T59 is next. To end T62 at 412: T59 8, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
+- At `ALONE` Days 4–7 serve 90–97%, Lev cooks 42–44% beside the team, the terrace pays back on Day 35 on the mean of seeds 7, 19, 31 (GDD §15). One seed proves little.
+- `test:sim` takes about 50 minutes. Nothing heavy may run beside `check`, or its long tests time out.
 - A slice that changes work times, costs or phases must also run the browser specs that name them: `decor`, `prep`, `lab`, `recipes`, `history`, `late-game`, and for tips `keystones`.
 - Under load the game clock runs on while a test looks for its tap. Use `resumeWithLooks` before a race.
+- `awaitEggs` gives a guest Day 1 patience on any day on purpose: tests need them to stay.
+- A portrait or staff wait added by the T59 hints slice has a guard: the full-kitchen run in `stress.test.ts` reads `levCall`, `miraCall`, tickets and `waitingLine`.
