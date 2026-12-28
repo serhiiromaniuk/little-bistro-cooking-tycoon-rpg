@@ -3,7 +3,7 @@
 // names a move the core takes. A scene is read off the state too, and stops nothing.
 import { allDishes } from '../content/dishes.ts';
 import { dishOf } from './lab.ts';
-import { heroRoles } from '../content/heroes.ts';
+import { heroRoles, RACK_ENTRY_ID } from '../content/heroes.ts';
 import { money } from '../content/money.ts';
 import { WEEK_DAYS, type Tally } from './day.ts';
 import { daySums } from './ledger.ts';
@@ -26,7 +26,7 @@ import { burnerOf, heatOf, stoveRejection } from './heat.ts';
 import { ownerOf } from './movement.ts';
 import { DESK_ID, PASS_ID, orderTickets, useRejection } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep } from './recipes.ts';
-import { hasDirtyWare, toWash, WARE_KINDS, handsHoldWare } from './wares.ts';
+import { sinkJob, takesFromRack, toWash, WARE_KINDS, handsHoldWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
 import { unseenRecipes } from './newRecipes.ts';
 
@@ -202,7 +202,10 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
   wash: state => {
     const cook = cookOf(state);
     if (!cook) return null;
-    return !isSpent(state) && (hasDirtyWare(state) || cook.load) && idle(cook) && free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
+    if (isSpent(state) || !idle(cook)) return null;
+    // What waits at the sink or on the drainer comes before another trip to the rack.
+    if (sinkJob(state, cook)) return free(state, 'sink') ? work(cook, 'sink', 'wash') : null;
+    return !cook.carrying && takesFromRack(state, cook) ? walk(cook, RACK_ENTRY_ID) : null;
   },
 };
 

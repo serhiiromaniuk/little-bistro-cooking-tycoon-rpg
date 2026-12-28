@@ -123,10 +123,8 @@ describe('Lev at a broken stove', () => {
     expect(send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' })).toMatchObject({ accepted: true });
     until(game, () => lev(game.state).task?.stage === 'working');
     expect(send(game, { type: 'START_DISHWASHER' })).toMatchObject({ accepted: false, reason: 'broken' });
-    until(game, () => !lev(game.state).task);
-    expect(game.state.wares.plate).toEqual({ clean: 4, dirty: 2 });
-    send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
-    until(game, () => lev(game.state).task?.stage === 'working');
+    until(game, () => game.state.drainer.plate === 1);
+    expect(game.state.wares.plate).toEqual({ clean: 3, dirty: 2 });
     send(game, { type: 'REPAIR' });
     expect(send(game, { type: 'START_DISHWASHER' })).toMatchObject({ accepted: true });
   });

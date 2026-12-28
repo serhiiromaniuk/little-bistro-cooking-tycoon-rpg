@@ -12,11 +12,11 @@ import { burnerOf, heatOf } from './heat.ts';
 import { post, writeOff } from './ledger.ts';
 import { ownerOf, setOut } from './movement.ts';
 import { freeUnits, openOrders, PASS_ID, serveAtTable, takeOrderAtTable, type OrderEvent } from './orders.ts';
-import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, nextStep, storePrep, takePortion, workInProgress } from './recipes.ts';
+import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, nextStep, storePrep, takePortion, wareSpare, workInProgress } from './recipes.ts';
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
-import { workOf } from './tasks.ts';
-import { clearTable, hasDirtyWare, loadDishwasher, wareOf, washWare } from './wares.ts';
+import { workOf, isSinkWork } from './tasks.ts';
+import { clearTable, hasDirtyWare, hasWashedWare, loadDishwasher, stackWare, wareOf, washWare } from './wares.ts';
 import { inZone, PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
@@ -140,7 +140,8 @@ const openJob: Record<'clear' | 'wash', (state: GameState) => string | undefined
   clear: state => Object.keys(state.tableWares).find(tableId => state.tableWares[tableId]
     && ![...state.characters, ...state.staff].some(({ task }) => task?.targetId === tableId)
     && !state.characters.some(({ stops }) => stops?.includes(tableId))),
-  wash: state => hasDirtyWare(state) && !ownerOf(state, 'sink') ? 'sink' : undefined,
+  // What Lev washed and left on the drainer is stacked by a washer too.
+  wash: state => (hasDirtyWare(state) || (hasWashedWare(state) && !ownerOf(state, 'drainer'))) && !ownerOf(state, 'sink') ? 'sink' : undefined,
 };
 
 /** A task that is on its way, or already there when he stands where it is done. False when there is no way. */
@@ -173,24 +174,14 @@ function placeFor(state: GameState, worker: WorkerState, step: Step | null, dish
   return free('counter') ? { operationId: step === 'mix' ? 'mix' : 'assemble', targetId: 'counter' } : null;
 }
 
-/** Whether a clean ware is left for this dish once all food already on its way to one has its own. */
-function wareSpare(state: GameState, dishId: string): boolean {
-  const kind = wareOf(dishId);
-  const coming = [
-    ...[...state.characters, ...state.staff].flatMap(({ carrying, task }) => carrying ? (isPlated(carrying) ? [] : [carrying.dishId])
-      : task?.dishId && task.operationId !== CHOP_ID ? [task.dishId] : []),
-    ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
-  ];
-  return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
-}
-
 /**
  * Whether the dish in his hands can get no ware while Lev is spent: none is clean or in the
  * dishwasher, and nobody on the shift washes.
  */
 const neverPlated = (state: GameState, food: NonNullable<WorkerState['carrying']>) =>
   nextStep(food) === 'plate' && !state.wares[wareOf(food.dishId)].clean && !state.dishwasher?.[wareOf(food.dishId)]
-  && isSpent(state) && !state.staff.some(({ works, jobs }) => works && jobs.includes('wash'));
+  && isSpent(state) && !state.staff.some(({ works, jobs }) => works && jobs.includes('wash'))
+  && !state.characters.some(({ task }) => task && isSinkWork(task.operationId));
 
 /** Whether Lev can begin an order now: he has work time left, is not on a break and nothing is on his hands. */
 function headCookFree(state: GameState): boolean {
@@ -374,7 +365,11 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
   if (task.progress < total) return [];
   worker.task = null;
   // The other hero may have done it first: a lined up job or the dishwasher takes no notice of him.
-  if (job === 'wash') return washWare(state) ? [done(1)] : [];
+  if (job === 'wash') {
+    const washed = washWare(state);
+    if (!ownerOf(state, 'drainer')) stackWare(state);
+    return washed ? [done(1)] : [];
+  }
   const dirty = !!state.tableWares[task.targetId];
   clearTable(state, task.targetId);
   return dirty ? [done(1)] : [];

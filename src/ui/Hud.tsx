@@ -76,7 +76,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const symbol = signal?.urgency === 'critical' ? '▲' : signal?.urgency === 'warning' ? '◆' : '●';
       // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
       const state: (typeof HERO_STATES)[number] = held ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
-      const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.id ?? state;
+      const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
       // The place at the counter is Lev's.
       const aside = id === 'hero-1' ? kitchen.aside : null;
       return <div className="hero" key={id}>

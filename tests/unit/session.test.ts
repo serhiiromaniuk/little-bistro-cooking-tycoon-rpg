@@ -268,12 +268,14 @@ test('a rack tap sends Lev for the dirty ware, says so and shows no piece less',
   expect(step()).toBe('іде по брудний посуд');
   let now = 0;
   while (session.walking() !== '') session.frame(now += 100);
-  expect(step()).toBe('тримає брудний посуд');
+  // He goes straight on to the sink, washes what he holds and stacks it.
+  expect(step()).toBe('миє посуд');
   expect(session.wares().plate).toEqual({ clean: 2, dirty: 4 });
-  session.walkTo('stove');
-  expect(session.rejection()).toBe('Руки зайняті');
-  session.walkTo('sink');
-  expect(step()).toBe('несе посуд до мийки');
+  const until = (said: string | null) => { for (let i = 0; step() !== said; i++) { if (i > 400) throw new Error(`never ${said}`); session.frame(now += 100); } };
+  until('іде складати посуд');
+  until('складає посуд');
+  until(null);
+  expect(session.wares().plate).toEqual({ clean: 5, dirty: 1 });
 });
 
 test('rejected orders explain the reason until the next accepted order', () => {
@@ -702,7 +704,7 @@ test('a tap on a station with nothing to do says what the place is for', () => {
   };
   expect(tap('counter')).toEqual(['Тут збирають страву й викладають на тарілку', null]);
   expect(tap('stove')).toEqual(['Тут готують гаряче', null]);
-  expect(tap('sink')).toEqual(['Тут миють брудний посуд', null]);
+  expect(tap('sink')).toEqual(['Візьми посуд зі стійки', null]);
   expect(session.heroes()[0]).toMatchObject({ task: null, walk: null });
   expect(tap('fridge')).toEqual(['Продукти беруться звідси самі', null]);
   expect(tap('pass')).toEqual(['Сюди Лев ставить готове, звідси забирає Міра', null]);

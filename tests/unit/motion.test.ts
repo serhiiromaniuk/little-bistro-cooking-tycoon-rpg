@@ -42,8 +42,8 @@ describe('clips', () => {
 
   it('gives Lev the clip of each of his operations', () => {
     const his = operations.filter(({ stationIds }) => stationIds.some(id => worksAt('hero-1', id))).map(({ id }) => id);
-    const wanted: Record<string, ClipId> = { chop: 'chop', wash: 'wash', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach' };
-    expect(his.sort()).toEqual(['assemble', 'chop', 'mix', 'wash']);
+    const wanted: Record<string, ClipId> = { chop: 'chop', wash: 'wash', stack: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach' };
+    expect(his.sort()).toEqual(['assemble', 'chop', 'mix', 'stack', 'wash']);
     for (const [operationId, clip] of Object.entries(wanted)) {
       expect(workClip('lev', operationId)).toBe(clip);
       const { ticks, frames } = { ticks: 1, ...clips[clip] };

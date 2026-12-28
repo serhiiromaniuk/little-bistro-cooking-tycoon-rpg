@@ -5,7 +5,7 @@ import { createPauseController } from '../../src/core/pause';
 import { createGameState, heroStartCells, type HeroId } from '../../src/core/state';
 import { heatOf } from '../../src/core/heat';
 import { nextStep, startFood } from '../../src/core/recipes';
-import { hasDirtyWare, toWash, waresWhole } from '../../src/core/wares';
+import { waresWhole } from '../../src/core/wares';
 import { uncoveredOrders } from '../../src/core/orders';
 import { dayReport, eveningReport, loanOffered, menuPortions, spendingReport, startNextDay, suppliesOffered, todayRecord, weekReport } from '../../src/core/day';
 import { adviceOf } from '../../src/core/story';
@@ -18,7 +18,7 @@ import { ingredients } from '../../src/content/ingredients';
 import { dishes } from '../../src/content/dishes';
 import type { GameState } from '../../src/core/state';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { pan, plated, takeWares } from './waiting';
+import { pan, plated, takeWares, washMove } from './waiting';
 import { expiryOf } from '../../src/core/stock';
 
 /** A save and a load, as between two sessions; reading also checks that the wares add up. */
@@ -41,6 +41,12 @@ function play(seed: number, player: boolean, reloads = false, state = createGame
   const task = (hero: HeroId, operationId: string, targetId: string) => {
     const result = dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: hero, operationId, targetId });
     events.push(...result.events);
+  };
+  /** Sends Lev on with the washing, if any waits for him. */
+  const washUp = () => {
+    const move = washMove(state);
+    if (move) events.push(...dispatch(state, pause, move).events);
+    return move !== null;
   };
   while (true) {
     if (player && (state.phase === 'service' || state.phase === 'closing')) {
@@ -65,13 +71,17 @@ function play(seed: number, player: boolean, reloads = false, state = createGame
         else if (food && nextStep(food) === 'plate') {
           const ware = food.dishId === 'tea' ? 'cup' : 'plate';
           if (state.wares[ware].clean) task(cook.id, 'assemble', 'counter');
-          else if (toWash(state, ware)) task(cook.id, 'wash', 'sink');
+          else washUp();
         } else if (!food && pan && heatOf(pan, state.tick).stage !== 'heating') send(cook.id, 'stove');
-        else if (!food && !pan && uncoveredOrders(state).length) {
-          const order = uncoveredOrders(state)[0]!;
-          if (order.dishId === 'toast') task(cook.id, 'assemble', 'counter');
-          else send(cook.id, 'stove');
-        } else if (!food && !pan && hasDirtyWare(state)) task(cook.id, 'wash', 'sink');
+        else if (!food && !pan) {
+          const order = uncoveredOrders(state)[0];
+          const short = !state.wares.plate.clean || !state.wares.cup.clean;
+          // Washing waits for the orders, unless a kind of clean ware has run out.
+          if ((order && !short) || !washUp()) {
+            if (order?.dishId === 'toast') task(cook.id, 'assemble', 'counter');
+            else if (order) send(cook.id, 'stove');
+          }
+        }
       }
     }
     const tickEvents: StepEvent[] = [];

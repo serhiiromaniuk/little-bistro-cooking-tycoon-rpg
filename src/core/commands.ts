@@ -1,7 +1,7 @@
 import { nameBistro, paintHall, type DecorEvent, type DecorRejection } from './decor.ts';
 import { tryVariant, nameVariant, type LabEvent, type LabRejection } from './lab.ts';
 import { changeFitting, type ModificationRejection, type FixRejection } from './modifications.ts';
-import { startDishwasher, type WareEvent } from './wares.ts';
+import { sinkJob, startDishwasher, type WareEvent } from './wares.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { isOut } from './breakdowns.ts';
 import { patch, repair, type RepairEvent, type RepairRejection } from './repair.ts';
@@ -28,7 +28,7 @@ import { dismissWorker, hireWorker, setShift, setWorkerJobs, setAssistantPrep, s
 import { ASSEMBLE_ID, type PrepRejection, type RecipeEvent } from './recipes.ts';
 import { addPauseReason, isPaused, resume, type PauseController } from './pause.ts';
 import type { GameState, HeroId, View } from './state.ts';
-import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
+import { assignPrep, assignTask, cancelQueued, cancelTask, followFocus, queueTask, setPassive, startQueued, startSinkJob, stroke, type QueueRejection, type TaskEvent, type TaskRejection } from './tasks.ts';
 
 export type Command =
   | { type: 'SELECT_CHARACTER'; characterId: string }
@@ -408,7 +408,10 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       if (isPaused(pause)) return rejected('paused');
       if (!isTimedPhase(state.phase)) return rejected('wrong-phase');
       if (isOut(state, 'dishwasher')) return rejected('broken');
-      return startDishwasher(state) ? accepted([{ type: 'DISHWASHER_STARTED' }]) : rejected('dishwasher-unavailable');
+      if (!startDishwasher(state)) return rejected('dishwasher-unavailable');
+      // With the sink emptied into the machine, what was washed by hand is still to be stacked.
+      const lev = state.characters.find(({ id }) => id === 'hero-1')!;
+      return accepted([{ type: 'DISHWASHER_STARTED' }, ...sinkJob(state, lev) === 'stack' ? startSinkJob(state, lev) : []]);
     }
     case 'PATCH': {
       if (isPaused(pause)) return rejected('paused');

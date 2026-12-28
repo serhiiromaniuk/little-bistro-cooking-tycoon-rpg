@@ -13,9 +13,9 @@ import { uncoveredOrders } from '../../src/core/orders';
 import { isPlated, nextStep } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
 import { createGameState, inHomeZone, worksAt, type GameState, type HeroId } from '../../src/core/state';
-import { hasDirtyWare, wareOf, waresWhole } from '../../src/core/wares';
+import { hasDirtyWare, hasWashedWare, wareOf, waresWhole } from '../../src/core/wares';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
-import { awaitEggs, costOf } from './waiting';
+import { awaitEggs, costOf, washMove } from './waiting';
 import { expiryOf } from '../../src/core/stock';
 
 const heroes: HeroId[] = ['hero-1', 'hero-2'];
@@ -164,11 +164,12 @@ function fatherMove(state: GameState): Command | null {
   const walkTo = (targetId: string): Command => ({ type: 'WALK', characterId, targetId });
   const work = (operationId: string): Command => ({ type: 'ASSIGN_TASK', characterId, operationId });
   if (carrying && isPlated(carrying)) return state.pass.length < 3 ? walkTo('pass') : { type: 'DISCARD_FOOD', characterId };
-  if (carrying && nextStep(carrying) === 'plate') return state.wares[wareOf(carrying.dishId)].clean ? work('assemble') : work('wash');
+  if (carrying && nextStep(carrying) === 'plate') return state.wares[wareOf(carrying.dishId)].clean ? work('assemble') : washMove(state);
   if (carrying && nextStep(carrying) === 'assemble') return work('assemble');
   if (pan && heatOf(pan, state.tick).stage !== 'heating') return carrying && heatOf(pan, state.tick).stage !== 'burnt' ? { type: 'DISCARD_FOOD', characterId } : walkTo('stove');
   if (carrying) return pan ? null : walkTo('stove');
-  if (hasDirtyWare(state)) return work('wash');
+  const wash = washMove(state);
+  if (wash) return wash;
   const dish = uncoveredOrders(state)[0]?.dishId;
   if (!dish) return null;
   const first = findDish(dish)!.steps[0];
@@ -180,6 +181,8 @@ function daughterMove(state: GameState): Command | null {
   const daughter = state.characters[1]!, characterId = daughter.id;
   const walkTo = (targetId: string): Command => ({ type: 'WALK', characterId, targetId });
   const waiting = (dishId: string) => state.guests.find(guest => guest.phase === 'waiting-food' && state.orders.some(order => order.guestId === guest.id && order.dishId === dishId));
+  // A cancelled walk leaves the ware in her hands.
+  if (daughter.load) return walkTo('rack');
   if (daughter.carrying) {
     const guest = waiting(daughter.carrying.dishId);
     return guest ? walkTo(guest.tableId!) : { type: 'DISCARD_FOOD', characterId };
@@ -202,7 +205,7 @@ function drain(state: GameState): boolean {
   // Closing would end the day at the last guest, with the dishes still to wash.
   state.phase = 'service';
   const clean = () => !state.guests.length && !state.pass.length && !state.stations.stove && !state.characters.some(hero => hero.carrying || hero.load || hero.task)
-    && !Object.values(state.tableWares).some(Boolean) && !hasDirtyWare(state);
+    && !Object.values(state.tableWares).some(Boolean) && !hasDirtyWare(state) && !hasWashedWare(state);
   for (let tick = 0; tick < 4000; tick++) {
     if (clean()) return true;
     // Neither patience nor the end of the shift may do the heroes' work for them.

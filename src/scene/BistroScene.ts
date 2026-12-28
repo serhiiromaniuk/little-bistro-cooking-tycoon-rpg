@@ -1242,8 +1242,9 @@ export class BistroScene extends Phaser.Scene {
   }
   private sortDepth() {
     const objects = [...new Set([...this.targets, ...this.actors]), ...this.chairs.values(), ...this.guests.values(), ...this.staff.values()];
-    // The table's foot is its near corner. A figure standing there is in front of the top.
-    const key = (id: string) => depthKey(this.feet.get(id)!, id.startsWith('table-') ? `0-${id}` : id);
+    // The foot of a table or station is its near corner. A figure standing there is in front of it.
+    const furniture = new Set(wholeRoom.entries.map(entry => entry.id));
+    const key = (id: string) => depthKey(this.feet.get(id)!, furniture.has(id) ? `0-${id}` : id);
     objects.sort((a, b) => compareDepth(key(a.id), key(b.id)));
     objects.forEach((object, index) => object.image.setDepth(index + 1));
     for (const [id, station] of this.atWork) {

@@ -34,7 +34,7 @@ import { recipeNeeds } from '../core/newRecipes';
 import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { handsHoldWare, hasDirtyWare, nextToWash, roundSize, takesFromRack, toWash } from '../core/wares';
+import { handsHoldWare, nextAtSink, nextToWash, roundSize, sinkJob, takesFromRack, toWash } from '../core/wares';
 import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -328,6 +328,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     if (target) {
       if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
       if (target === 'sink') return load ? 'несе посуд до мийки' : 'іде мити посуд';
+      if (target === 'drainer' && task?.operationId === 'stack') return 'іде складати посуд';
       if (target === RACK_ID) return takesFromRack(state, cook()) ? 'іде по брудний посуд' : load ? 'несе посуд до стійки' : null;
       const move = kitchenMove(state, target);
       if (!move) return null;
@@ -338,6 +339,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }
     if (task?.stage !== 'working') return load ? 'тримає брудний посуд' : null;
     if (task.operationId === 'wash') return 'миє посуд';
+    if (task.operationId === 'stack') return 'складає посуд';
     return task.dishId ? `${cookVerb(state)} ${thing(task.dishId)}` : null;
   };
   const marksNow = (): RoomMarks => {
@@ -407,7 +409,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
     'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
-    'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Немає посуду для миття', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
+    'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', 'no-ware': 'Немає чистого посуду',
     'no-stock': 'Немає продуктів', 'nothing-to-serve': 'Немає замовлення для подачі', 'wrong-dish': 'Це не та страва', 'nothing-to-cook': 'Немає що готувати',
     'hands-full': 'Руки зайняті', 'pass-full': 'Видача заповнена', 'empty-hands': 'У руках нічого немає',
     'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
@@ -427,7 +429,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const idleWords = (command: Command, refused: string | null, emptyPass: boolean): string | undefined => {
     if (command.type !== 'WALK' && command.type !== 'ASSIGN_TASK') return undefined;
     const { targetId } = command;
-    const nothing = refused ? refused === 'nothing-to-cook' || refused === 'nothing-to-wash'
+    // The sink with nothing on it says where the washing begins.
+    if (refused === 'nothing-to-wash') return refusals[refused];
+    const nothing = refused ? refused === 'nothing-to-cook'
       : command.type === 'WALK' && (IDLE_WALKS.includes(targetId!) || emptyPass);
     return nothing && targetId ? findEntry(targetId)?.idle : undefined;
   };
@@ -453,7 +457,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** What is said of work lost half done, by operation. */
   const dropped: Record<string, string> = {
-    chop: 'Нарізання кинуто', assemble: 'Збирання кинуто', mix: 'Перемішування кинуто', wash: 'Миття посуду кинуто', clear: 'Прибирання столу кинуто', board: 'Запис на дошці кинуто',
+    chop: 'Нарізання кинуто', assemble: 'Збирання кинуто', mix: 'Перемішування кинуто', wash: 'Миття посуду кинуто', stack: 'Складання посуду кинуто', clear: 'Прибирання столу кинуто', board: 'Запис на дошці кинуто',
   };
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
@@ -787,7 +791,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       if (hero.id === 'hero-1') {
         const targets = marksNow().stations.map(m => m.stationId);
         if (hero.carrying && hero.carrying.stepsDone === findDish(hero.carrying.dishId)?.steps.length && state.pass.length < 3) targets.push(PASS_ID);
-        if (hasDirtyWare(state) || hero.load) targets.push('sink');
+        if (sinkJob(state, hero)) targets.push('sink');
+        else if (!hero.carrying && takesFromRack(state, hero)) targets.push(RACK_ID);
         return targets;
       }
       const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
@@ -927,7 +932,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       return { plate: count('plate'), cup: count('cup') };
     },
     /** The kind of ware that whoever is at the sink is washing. */
-    washing: () => nextToWash(state),
+    washing: () => nextAtSink(state) ?? nextToWash(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
     tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {
       const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');

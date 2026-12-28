@@ -34,7 +34,7 @@ export type StartRejection = 'nothing-to-cook' | 'no-stock' | 'no-ware' | 'spent
 
 export type AssembleRejection = StartRejection | 'needs-heat' | 'hands-full';
 
-export type PrepRejection = 'unknown-dish' | 'bad-count' | 'no-containers' | 'containers-full' | 'hands-full' | 'no-stock' | 'spent';
+export type PrepRejection = 'unknown-dish' | 'bad-count' | 'no-containers' | 'containers-full' | 'hands-full' | 'no-ware' | 'no-stock' | 'spent';
 
 /** The step this food needs next, or null once it is plated. */
 export function nextStep({ dishId, stepsDone }: Food): Step | null {
@@ -143,6 +143,20 @@ export function beginFood(state: GameState, dishId: string, atBoard = false, mak
 }
 
 /**
+ * Whether a clean ware is left for this dish once all food already on its way to one has its own.
+ * Nothing is begun without it, or food would be left in hands that cannot go for ware.
+ */
+export function wareSpare(state: GameState, dishId: string): boolean {
+  const kind = wareOf(dishId);
+  const coming = [
+    ...[...state.characters, ...state.staff].flatMap(({ carrying, task }) => carrying ? (isPlated(carrying) ? [] : [carrying.dishId])
+      : task?.dishId && task.operationId !== CHOP_ID ? [task.dishId] : []),
+    ...Object.values(state.stations).flatMap(pan => pan ? [pan.food.dishId] : []),
+  ];
+  return state.wares[kind].clean > coming.filter(id => wareOf(id) === kind).length;
+}
+
+/**
  * The dishes a station can begin with this step for the orders, in priority order: a new one for an
  * order with no food, or the next step of a prepared portion.
  */
@@ -158,9 +172,8 @@ const wanted = (state: GameState, step: Step) => openOrders(state).flatMap(({ or
 export function firstWantedOrder(state: GameState, step: Step) {
   const { free } = workInProgress(state);
   const spent = isSpent(state);
-  return wanted(state, step).find(({ dish, prepared }) => prepared
-    ? step !== 'plate' || state.wares[dish.ware].clean > 0
-    : !spent && takePortion(state, new Map(free), dish.id) !== null);
+  return wanted(state, step).find(({ dish, prepared }) => wareSpare(state, dish.id)
+    && (prepared || (!spent && takePortion(state, new Map(free), dish.id) !== null)));
 }
 
 export const firstWanted = (state: GameState, step: Step): string | undefined => firstWantedOrder(state, step)?.dishId;
@@ -170,6 +183,7 @@ export function startRejection(state: GameState, step: Step): StartRejection | n
   if (firstWanted(state, step)) return null;
   const found = wanted(state, step);
   if (!found.length) return 'nothing-to-cook';
+  if (!found.some(({ dishId }) => wareSpare(state, dishId))) return 'no-ware';
   return found.some(({ prepared }) => prepared) ? 'no-ware' : isSpent(state) ? 'spent' : 'no-stock';
 }
 
@@ -183,6 +197,8 @@ export function prepRejection(state: GameState, hero: CharacterState, dishId: st
   if (!Number.isInteger(portions) || portions < 1) return 'bad-count';
   if (!state.items.includes(CONTAINERS_ID)) {
     if (portions > 1) return 'no-containers';
+    // Without the containers the portion stays in his hands, so it needs its ware at once.
+    if (!hero.carrying && !wareSpare(state, dishId)) return 'no-ware';
   } else if (preparedPortions(state.preps) + portions > PREP_PLACES) return 'containers-full';
   if (hero.carrying || hero.load) return 'hands-full';
   if (isSpent(state)) return 'spent';

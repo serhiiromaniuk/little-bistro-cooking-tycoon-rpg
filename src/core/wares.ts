@@ -54,13 +54,43 @@ function takeDirty(state: GameState, kind: WareKind, count: number): void {
   state.rack[kind] -= count - atSink;
 }
 
-/** What is washed next: plates first, unless the last clean cup is already in use. */
-export function nextToWash(state: GameState): WareKind | null {
-  const plates = toWash(state, 'plate');
-  if (toWash(state, 'cup') && (!state.wares.cup.clean || !plates)) return 'cup';
-  return plates ? 'plate' : null;
+/** Plates first, unless the last clean cup is already in use. */
+function firstOf(state: GameState, dirty: (kind: WareKind) => number): WareKind | null {
+  if (dirty('cup') && (!state.wares.cup.clean || !dirty('plate'))) return 'cup';
+  return dirty('plate') ? 'plate' : null;
 }
 
+/** What a hired washer or the dishwasher takes next, from the sink or the rack. */
+export const nextToWash = (state: GameState): WareKind | null => firstOf(state, kind => toWash(state, kind));
+
+/** What Lev washes next: only what has been brought to the sink. */
+export const nextAtSink = (state: GameState): WareKind | null => firstOf(state, kind => state.wares[kind].dirty);
+
+/** Lev washes one piece at the sink and stands it on the drainer. */
+export function washAtSink(state: GameState): void {
+  const kind = nextAtSink(state);
+  if (!kind) return;
+  state.wares[kind].dirty -= 1;
+  state.drainer[kind] += 1;
+}
+
+export const hasWashedWare = ({ drainer }: GameState): boolean => drainer.plate + drainer.cup > 0;
+
+/** Puts what stands on the drainer on the clean stacks. */
+export function stackWare(state: GameState): void {
+  for (const kind of WARE_KINDS) {
+    state.wares[kind].clean += state.drainer[kind];
+    state.drainer[kind] = 0;
+  }
+}
+
+/** What is left of Lev's job at the sink: washing, which his full hands begin, then stacking, or nothing. */
+export function sinkJob(state: GameState, hero: CharacterState): 'wash' | 'stack' | null {
+  if (hero.load || nextAtSink(state)) return 'wash';
+  return hasWashedWare(state) ? 'stack' : null;
+}
+
+/** A hired washer's one piece, stacked at once; until T55 has the staff use the drainer. */
 export function washWare(state: GameState): boolean {
   const kind = nextToWash(state);
   if (!kind) return false;
@@ -75,7 +105,7 @@ export function wareOf(dishId: string): WareKind {
 
 /** The pieces that are neither in the clean stacks nor dirty at the sink. */
 export function waresInUse(state: GameState): Record<WareKind, number> {
-  const used: Record<WareKind, number> = { ...state.rack };
+  const used: Record<WareKind, number> = { plate: state.rack.plate + state.drainer.plate, cup: state.rack.cup + state.drainer.cup };
   const food: (Food | null)[] = [...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying)];
   for (const item of food) if (item && isPlated(item)) used[wareOf(item.dishId)] += 1;
   const pieces = [...state.guests.map(guest => guest.ware), ...Object.values(state.tableWares), ...state.characters.flatMap(({ load }) => load ?? [])];
@@ -94,7 +124,7 @@ export function wareCount(state: GameState): Record<WareKind, number> {
 /** Whether no piece is lost, doubled or owed, which holds after every tick and command. */
 export function waresWhole(state: GameState): boolean {
   const count = wareCount(state);
-  return WARE_KINDS.every(kind => count[kind] === WARE_SUPPLY[kind] && state.wares[kind].clean >= 0 && state.wares[kind].dirty >= 0 && state.rack[kind] >= 0);
+  return WARE_KINDS.every(kind => count[kind] === WARE_SUPPLY[kind] && state.wares[kind].clean >= 0 && state.wares[kind].dirty >= 0 && state.rack[kind] >= 0 && state.drainer[kind] >= 0);
 }
 
 /** A dirty piece put on the rack, by a guest or by whoever cleared it away. */

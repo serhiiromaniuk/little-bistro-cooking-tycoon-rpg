@@ -5,7 +5,8 @@ import { chooseDish, newFood } from '../../src/core/recipes';
 import { ingredients } from '../../src/content/ingredients';
 import type { Food, GameState, Pan } from '../../src/core/state';
 import type { Guest } from '../../src/core/guests';
-import { waresInUse } from '../../src/core/wares';
+import { sinkJob, takesFromRack, waresInUse } from '../../src/core/wares';
+import type { Command } from '../../src/core/commands';
 
 /** What one portion costs at list prices. */
 export function costOf(dishId: string): number {
@@ -64,4 +65,11 @@ export function wantDish(state: GameState, guest: Guest, dishId: string): void {
   let rngState = 0;
   while (chooseDish({ ...state, rngState }, guest)!.id !== dishId) rngState += 1;
   state.rngState = rngState;
+}
+
+/** Lev's next move in the washing: what is left at the sink, else a trip to the rack; null when neither. */
+export function washMove(state: GameState): Command | null {
+  const lev = state.characters[0]!;
+  if (sinkJob(state, lev)) return { type: 'ASSIGN_TASK', characterId: lev.id, operationId: 'wash' };
+  return !lev.carrying && takesFromRack(state, lev) ? { type: 'WALK', characterId: lev.id, targetId: 'rack' } : null;
 }

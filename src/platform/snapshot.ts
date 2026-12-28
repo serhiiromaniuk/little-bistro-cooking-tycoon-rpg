@@ -41,14 +41,14 @@ import { ASSEMBLE_ID, MIX_ID, CHOP_ID, heatAhead, isPlated, nextStep } from '../
 import { ASIDE_ID } from '../core/orders.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { WARE_KINDS, wareOf, waresWhole, roundSize } from '../core/wares.ts';
-import { HALL_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
+import { HALL_WORK, HANDLESS_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
 import { cookDishes, FAMILY_SKILL, workerLevel } from '../core/staff.ts';
 import { dishwasherBatch, findModification, MODIFY_SKILL, stationOwned, type Fitted } from '../core/modifications.ts';
 import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 88;
+export const SCHEMA_VERSION = 89;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -179,7 +179,8 @@ function readTask(value: unknown, cell: Cell, walk: Walk | null, carrying: Food 
   if (mode === 'passive' && boostTicks > 0) return null;
   // Which guest it is for is checked once the guests are read.
   const guestId = warns ? (value as Record<string, unknown>).guestId : undefined;
-  if (operation.id === WARN_ID && (typeof guestId !== 'string' || mode !== 'passive')) return null;
+  if (HANDLESS_WORK.includes(operation.id) && mode !== 'passive') return null;
+  if (operation.id === WARN_ID && typeof guestId !== 'string') return null;
   if (stage === 'walking') {
     if (walk?.targetId !== targetId || mode !== 'passive' || progress > 0) return null;
   } else if (stage !== 'working' || walk || !isAnchor(targetId, cell)) {
@@ -606,7 +607,7 @@ function canFinish({ task, carrying }: CharacterState | WorkerState, free: Units
 
 /** Returns a new GameState built from valid data, or null. */
 function readState(value: unknown): GameState | null {
-  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'aside', 'cashMinor', 'reachedBuildMoney', 'wares', 'rack', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'newRecipes', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'devShift', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
+  if (!isRecord(value, ['seed', 'rngState', 'tick', 'day', 'phase', 'phaseStartTick', 'activeCharacterId', 'characters', 'staff', 'view', 'stations', 'arrivals', 'guests', 'orders', 'pass', 'aside', 'cashMinor', 'reachedBuildMoney', 'wares', 'rack', 'drainer', 'tableWares', 'batches', 'deliveries', 'ledger', 'tally', 'history', 'items', 'menu', 'stopList', 'reputation', 'reviews', 'growth', 'story', 'newRecipes', 'skills', 'lab', 'book', 'regular', 'criticPraiseDay', 'prices', 'dishwasher', 'fitted', 'soldItems', 'loan', 'mastery', 'preps', 'wroteOff', 'seatingStopped', 'earlyCloseTicks', 'shiftHours', 'devShift', 'breakTick', 'repairTick', 'patchTicks', 'breaks', 'training', 'assistantPrep', 'familyDish', 'works', 'built', 'bistro'])) return null;
   const { seed, rngState, tick, day, phase, phaseStartTick, activeCharacterId, view, characters, cashMinor } = value;
   if (!isView(view)) return null;
   if (!isInteger(seed, 0, 0xffff_ffff) || !isInteger(rngState, 0, 0xffff_ffff)) return null;
@@ -636,13 +637,14 @@ function readState(value: unknown): GameState | null {
   const aside = value.aside === null ? null : readFood(value.aside, tick);
   if (value.aside !== null && (!aside || !aside.stepsDone || !heatAhead(aside) || aside.byStaff || phase === 'evening' || phase === 'night')) return null;
   const wares = readWares(value.wares);
-  const rack = readRack(value.rack);
+  const rack = readPieces(value.rack);
+  const drainer = readPieces(value.drainer);
   const tableWares = readTableWares(value.tableWares, room);
   const batches = readBatches(value.batches, day);
   const preps = readPreps(value.preps, day);
   const deliveries = batches && readDeliveries(value.deliveries, day, phase, batches);
   if (!deliveries) return null;
-  if (!wares || !rack || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
+  if (!wares || !rack || !drainer || !tableWares || !batches || !preps || typeof value.wroteOff !== 'boolean') return null;
   // A first step takes the ingredients only when it finishes, so they must still be there.
   // The assistant reserves nothing and looks again on every tick.
   const substitute = Array.isArray(value.skills) && value.skills.includes(SUBSTITUTES_SKILL);
@@ -670,6 +672,7 @@ function readState(value: unknown): GameState | null {
     wroteOff: value.wroteOff,
     wares,
     rack,
+    drainer,
     dishwasher: null,
     fitted: {},
     works,
@@ -1136,7 +1139,8 @@ function readWares(value: unknown): GameState['wares'] | null {
   return wares;
 }
 
-function readRack(value: unknown): GameState['rack'] | null {
+/** A count of each ware, for the rack and the drainer. */
+function readPieces(value: unknown): GameState['rack'] | null {
   if (!isRecord(value, WARE_KINDS)) return null;
   const { plate, cup } = value;
   return isInteger(plate, 0, WARE_SUPPLY.plate) && isInteger(cup, 0, WARE_SUPPLY.cup) ? { plate, cup } : null;
@@ -1147,8 +1151,8 @@ function readLoad(value: unknown, { id, carrying, task }: CharacterState): WareK
   if (!Array.isArray(value) || value.length < 1 || value.length > HANDS_LOAD || carrying || task?.dishId) return null;
   // With ware in her hands Mira only clears further tables.
   if (id === 'hero-2' && task && task.operationId !== 'clear') return null;
-  // Whoever washes has put theirs down first.
-  if (task?.operationId === 'wash' && task.stage === 'working') return null;
+  // Whoever washes has put theirs down first, and only washed pieces are stacked.
+  if ((task?.operationId === 'wash' && task.stage === 'working') || task?.operationId === 'stack') return null;
   const load = Array.from(value).filter(kind => WARE_KINDS.some(known => known === kind)) as WareKind[];
   return load.length === value.length ? load : null;
 }

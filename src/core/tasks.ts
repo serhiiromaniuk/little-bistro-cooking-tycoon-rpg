@@ -8,10 +8,11 @@ import { cancelWalk, orderWalk, ownerOf, setOut, type WalkRejection } from './mo
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { prepDishes, ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
-import { handsHoldWare, hasDirtyWare, pickUpFromTable, roundSize, unloadAtSink, useRack, washWare, type WareEvent } from './wares.ts';
+import { handsHoldWare, pickUpFromTable, roundSize, sinkJob, stackWare, takesFromRack, unloadAtSink, useRack, washAtSink, type WareEvent } from './wares.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isSpent } from './shift.ts';
-import { HANDS_LOAD, worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode } from './state.ts';
+import { CONTAINERS_ID } from './stock.ts';
+import { HANDS_LOAD, worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode, type TaskState } from './state.ts';
 
 export type TaskEvent =
   | { type: 'TASK_ASSIGNED'; characterId: HeroId; operationId: string }
@@ -28,6 +29,12 @@ export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' |
 export type TaskRejection = 'spent' | 'unknown-operation' | 'no-task' | 'not-manual' | WalkRejection | AssembleRejection | PrepRejection | 'nothing-to-wash' | 'nothing-to-clear' | 'no-board' | 'nothing-to-warn' | 'hands-full';
 
 export const WARN_ID = 'warn';
+const WASH_ID = 'wash';
+const STACK_ID = 'stack';
+/** A warning and the stacking take their own time, so there is nothing to do by hand. */
+export const HANDLESS_WORK: readonly string[] = [WARN_ID, STACK_ID];
+/** Washing and stacking are one job at the sink. */
+export const isSinkWork = (operationId: string): boolean => operationId === WASH_ID || operationId === STACK_ID;
 /** What can be lined up behind another task: Mira's by D11 and Lev's by F09. */
 export const HALL_WORK: readonly string[] = ['clear', 'board'];
 // Literal IDs: the modules that name them import this one.
@@ -57,8 +64,7 @@ function handsOn(state: GameState, character: CharacterState): boolean {
 /** Changes a working task's mode. Leaving manual drops the boost and keeps the progress. */
 function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
   const { task } = character;
-  // A warning takes its own time, so there is nothing to do by hand.
-  if (!task || task.stage !== 'working' || task.mode === mode || (mode === 'manual' && task.operationId === WARN_ID)) return [];
+  if (!task || task.stage !== 'working' || task.mode === mode || (mode === 'manual' && HANDLESS_WORK.includes(task.operationId))) return [];
   task.mode = mode;
   task.boostTicks = 0;
   return [{ type: 'TASK_MODE_CHANGED', characterId: character.id, mode }];
@@ -71,14 +77,21 @@ function setMode(character: CharacterState, mode: TaskMode): TaskEvent[] {
 export function assignTask(state: GameState, character: CharacterState, operationId: string, targetId?: string): TaskEvent[] | TaskRejection {
   const operation = findOperation(operationId);
   if (!operation) return 'unknown-operation';
-  const stationId = targetId ?? operation.stationIds[0]!;
+  let stationId = targetId ?? operation.stationIds[0]!;
   if (!operation.stationIds.includes(stationId)) return 'unknown-target';
   if (!worksAt(character.id, stationId)) return 'other-hero';
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   const { task } = character;
+  // A tap for either part of the sink job goes on with what is left of it.
+  if (isSinkWork(operationId)) {
+    if (task && isSinkWork(task.operationId)) return handsOn(state, character) ? setMode(character, 'manual') : [];
+    const job = sinkJob(state, character);
+    if (!job) return 'nothing-to-wash';
+    if (isSpent(state)) return 'spent';
+    operationId = job;
+    stationId = findOperation(job)!.stationIds[0]!;
+  }
   if (task && task.targetId === stationId && (task.operationId === operationId || ([ASSEMBLE_ID, MIX_ID].includes(task.operationId) && [ASSEMBLE_ID, MIX_ID].includes(operationId)))) return handsOn(state, character) ? setMode(character, 'manual') : [];
-  if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
-  if (operationId === 'wash' && isSpent(state)) return 'spent';
   // Another dirty table before the rack is one more stop, not a change of mind.
   const onRound = operationId === 'clear' && (task?.operationId === 'clear' || !!character.load);
   if (operationId === 'clear') {
@@ -116,7 +129,7 @@ export function assignTask(state: GameState, character: CharacterState, operatio
     if (operationId === CHOP_ID && worksAt(character.id, stationId)) {
       const reason = chopRejection(state, character);
       if (!reason) dishId = firstWanted(state, 'chop')!;
-      else if (firstWanted(state, 'chop') || reason === 'no-stock' || reason === 'spent') return reason;
+      else if (firstWanted(state, 'chop') || reason === 'no-ware' || reason === 'no-stock' || reason === 'spent') return reason;
     }
     return null;
   })();
@@ -133,8 +146,8 @@ export function assignTask(state: GameState, character: CharacterState, operatio
   if (!onRound) delete character.queued;
   delete character.stops;
   const working = !character.walk;
-  if (working && operationId === 'wash') unloadAtSink(state, character);
-  const mode = working && operationId !== WARN_ID && handsOn(state, character) ? 'manual' : 'passive';
+  if (working && operationId === WASH_ID) unloadAtSink(state, character);
+  const mode = working && !HANDLESS_WORK.includes(operationId) && handsOn(state, character) ? 'manual' : 'passive';
   character.task = { operationId, targetId: stationId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId, ...(guestId && { guestId }) };
   return [{ type: 'TASK_ASSIGNED', characterId: character.id, operationId }];
 }
@@ -177,9 +190,40 @@ export function cancelTask(state: GameState, character: CharacterState): (TaskEv
     ...handsHoldWare(character) ? takeToRack(state, character) : []];
 }
 
-/** Sends a hero with a load to put it down. One who stands at the rack does so at once. */
-function takeToRack(state: GameState, hero: CharacterState): WareEvent[] {
-  return setOut(state, hero, RACK_ENTRY_ID) && !hero.walk ? useRack(state, hero) : [];
+/** Sends a hero to the rack, to put a load down or to take one. One who stands there does so at once. */
+function takeToRack(state: GameState, hero: CharacterState): (TaskEvent | WareEvent)[] {
+  return setOut(state, hero, RACK_ENTRY_ID) && !hero.walk ? arriveAtRack(state, hero) : [];
+}
+
+/** What a hero does at the rack. What Lev takes off it he carries on to the sink and washes. */
+export function arriveAtRack(state: GameState, hero: CharacterState): (TaskEvent | WareEvent)[] {
+  const events = useRack(state, hero);
+  return events[0]?.type === 'WARE_TAKEN' ? [...events, ...startSinkJob(state, hero)] : events;
+}
+
+/**
+ * Sends Lev on with whatever is left of the job at the sink. Where a hired washer holds the sink he
+ * stays as he is, load and all, until it is tapped.
+ */
+export function startSinkJob(state: GameState, hero: CharacterState): TaskEvent[] {
+  const job = sinkJob(state, hero);
+  if (!job) return [];
+  const targetId = findOperation(job)!.stationIds[0]!;
+  const owner = ownerOf(state, targetId);
+  if ((owner && owner !== hero) || !setOut(state, hero, targetId)) return [];
+  const working = !hero.walk;
+  if (working && job === WASH_ID) unloadAtSink(state, hero);
+  const mode = working && job === WASH_ID && handsOn(state, hero) ? 'manual' : 'passive';
+  hero.task = { operationId: job, targetId, stage: working ? 'working' : 'walking', mode, progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+  return [{ type: 'TASK_ASSIGNED', characterId: hero.id, operationId: job }];
+}
+
+/** With a piece on the drainer: on to the next one, or with them all to the stacks. */
+function washOn(state: GameState, hero: CharacterState, task: TaskState): TaskEvent[] {
+  washAtSink(state);
+  if (sinkJob(state, hero) !== 'wash') return startSinkJob(state, hero);
+  hero.task = { ...task, progress: 0, boostTicks: 0, boosted: 0 };
+  return [];
 }
 
 /** With a piece just picked up: on to the next table of the round, or with them all to the rack. */
@@ -210,8 +254,13 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   // While she clears, a tap on another table adds it to the round, so there is nothing to line up.
   if (operationId === 'clear' && task.operationId === 'clear') return 'duplicate-task';
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
-  if (operationId === 'wash' && !hasDirtyWare(state) && !character.load) return 'nothing-to-wash';
-  if (operationId === 'wash' && isSpent(state)) return 'spent';
+  if (operationId === WASH_ID) {
+    if (task.operationId === STACK_ID) return 'duplicate-task';
+    // With nothing at the sink it would begin at the rack, so only behind work that leaves his hands free.
+    const fillsHands = !!character.carrying || (!!task.dishId && !(task.portions && state.items.includes(CONTAINERS_ID)));
+    if (!sinkJob(state, character) && (fillsHands || !(state.rack.plate + state.rack.cup))) return 'nothing-to-wash';
+    if (isSpent(state)) return 'spent';
+  }
   if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';
   return null;
 }
@@ -242,7 +291,7 @@ export function cancelQueued(character: CharacterState): TaskEvent[] | 'nothing-
  * A hero whose task has ended takes up the lined up job. It is judged now, like a fresh order, and
  * one with nothing left to do is dropped.
  */
-export function startQueued(state: GameState): TaskEvent[] {
+export function startQueued(state: GameState): (TaskEvent | WareEvent)[] {
   return state.characters.flatMap((character) => {
     const { task, queued } = character;
     // A lined up job waits until the ware is down.
@@ -250,6 +299,10 @@ export function startQueued(state: GameState): TaskEvent[] {
     delete character.queued;
     // The board would take a practice chop with nothing to cut, which is no job to line up.
     if (queued.operationId === CHOP_ID && chopRejection(state, character)) return [];
+    // With nothing waiting at the sink, the washing begins at the rack, which takes free hands.
+    if (queued.operationId === WASH_ID && !sinkJob(state, character)) {
+      return character.carrying || isSpent(state) || !takesFromRack(state, character) ? [] : takeToRack(state, character);
+    }
     const events = assignTask(state, character, queued.operationId, queued.targetId);
     return typeof events === 'string' ? [] : events;
   });
@@ -282,11 +335,11 @@ export function followFocus(state: GameState): TaskEvent[] {
 function arrive(state: GameState, character: CharacterState): OrderEvent | null {
   const task = character.task!;
   task.stage = 'working';
-  if (task.operationId === 'wash' && isSpent(state)) {
+  if (task.operationId === WASH_ID && isSpent(state)) {
     character.task = null;
     return { type: 'ACTION_SKIPPED', characterId: character.id, targetId: task.targetId, reason: 'spent' };
   }
-  if (task.operationId === 'wash') unloadAtSink(state, character);
+  if (task.operationId === WASH_ID) unloadAtSink(state, character);
   if (task.dishId === null) return null;
   const chops = task.operationId === CHOP_ID;
   // Its own dish would otherwise count as already being made.
@@ -329,7 +382,8 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
       events.push(finishPrep(state, character, { ...task, boosted: Math.round(task.boosted * one / work) }, one));
     } else if (task.dishId) events.push(finishStep(state, character, task, work));
     if (task.operationId === 'board') writeBoard(state);
-    if (task.operationId === 'wash') washWare(state);
+    if (task.operationId === WASH_ID) events.push(...washOn(state, character, task));
+    if (task.operationId === STACK_ID) stackWare(state);
     if (task.operationId === 'clear') {
       pickUpFromTable(state, character, task.targetId);
       events.push(...carryOn(state, character));

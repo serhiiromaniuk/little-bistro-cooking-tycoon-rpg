@@ -21,12 +21,16 @@ export interface Operation {
   boostRate: number;
   /** Ticks of boost one good stroke gives; strokes never stack. */
   boostTicks: number;
+  /** The operation whose picture a hero's button shows for this one, when it has none of its own. */
+  icon?: string;
 }
 
 export const operations: readonly Operation[] = [
   { id: 'chop', name: 'Нарізання', verb: 'Нарізає', prompt: 'Торкайся, щоб різати', stationIds: ['cutting-board'], work: 240, passiveRate: 3, boostRate: 8, boostTicks: 6 },
   { id: 'board', name: 'Дошка меню', verb: 'Пише меню', prompt: 'Торкайся, щоб писати', stationIds: ['entrance'], work: 240, passiveRate: 3, boostRate: 6, boostTicks: 6 },
   { id: 'wash', name: 'Миття посуду', verb: 'Миє посуд', prompt: 'Торкайся, щоб мити', stationIds: ['sink'], work: 180, passiveRate: 3, boostRate: 9, boostTicks: 5 },
+  // The end of the washing (TR §3.3 «T55 ware»): always this long, and never worked by hand.
+  { id: 'stack', name: 'Складання посуду', verb: 'Складає посуд', prompt: 'Складає посуд', stationIds: ['drainer'], work: 30, passiveRate: 3, boostRate: 3, boostTicks: 1, icon: 'wash' },
   { id: 'mix', name: 'Перемішування', verb: 'Перемішує', prompt: 'Торкайся, щоб перемішувати', stationIds: ['counter'], work: 210, passiveRate: 3, boostRate: 7, boostTicks: 6 },
   // Taking the dirty dish off a table (TR §3.3, T14).
   { id: 'clear', name: 'Прибирання столу', verb: 'Прибирає стіл', prompt: 'Торкайся, щоб прибрати', stationIds: tables, work: 300, passiveRate: 6, boostRate: 15, boostTicks: 5 },

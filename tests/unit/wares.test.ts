@@ -67,7 +67,7 @@ describe('washing wares', () => {
     expect(wash().accepted).toBe(true);
     while (state.characters[0]!.task?.stage === 'walking') step(state, pause);
     for (let i = 0; i < 60; i++) step(state, pause);
-    expect(state.wares.plate).toEqual({ clean: 1, dirty: 5 });
+    expect([state.wares.plate, state.drainer.plate]).toEqual([{ clean: 0, dirty: 5 }, 1]);
     expect(state.characters.every(hero => hero.carrying)).toBe(true);
   });
   it('does not move a ware when cancelled, and resumes a saved wash', () => {
@@ -85,7 +85,7 @@ describe('washing wares', () => {
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     for (let i = 0; i < 50; i++) step(read.snapshot.state, pause);
-    expect(read.snapshot.state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+    expect([read.snapshot.state.wares.plate, read.snapshot.state.drainer.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
   });
   it('finishes with four boosted strokes in 20 ticks', () => {
     const state = createGameState(0), pause = createPauseController();
@@ -96,20 +96,22 @@ describe('washing wares', () => {
       if (i % 5 === 0) dispatch(state, pause, { type: 'GESTURE_PROGRESS', characterId: 'hero-1' });
       step(state, pause);
     }
-    expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+    expect([state.wares.plate, state.drainer.plate]).toEqual([{ clean: 5, dirty: 0 }, 1]);
   });
   it('prioritizes a dirty cup when none are clean, otherwise a plate', () => {
     const state = createGameState(0), pause = createPauseController();
     state.wares.plate = { clean: 5, dirty: 1 };
     state.wares.cup = { clean: 0, dirty: 2 };
-    const wash = () => {
-      dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
-      while (state.characters[0]!.task) step(state, pause);
-    };
-    wash();
-    expect(state.wares.cup).toEqual({ clean: 1, dirty: 1 });
-    wash();
-    expect(state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+    dispatch(state, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    const washed: string[] = [];
+    while (state.characters[0]!.task) {
+      step(state, pause);
+      const drained = `${state.drainer.plate} ${state.drainer.cup}`;
+      if (washed.at(-1) !== drained) washed.push(drained);
+    }
+    // No cup is clean until the stacking, so both go before the plate.
+    expect(washed).toEqual(['0 0', '0 1', '0 2', '1 2', '0 0']);
+    expect(state.wares).toEqual({ plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } });
   });
 });
 
@@ -444,9 +446,11 @@ describe('Mira\'s round to the rack', () => {
     run(() => !mira.task);
     expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
     expect([lev.walk?.targetId, mira.walk?.targetId]).toEqual(['rack', 'rack']);
-    run(() => down() && !lev.walk);
-    expect([lev.cell, mira.cell]).toEqual([{ x: 4, y: 4 }, { x: 6, y: 4 }]);
-    expect((lev.load?.length ?? 0) + state.rack.plate).toBe(3);
+    run(() => !!lev.load);
+    expect(lev.cell).toEqual({ x: 4, y: 4 });
+    run(() => down() && !lev.task);
+    expect(mira.cell).toEqual({ x: 6, y: 4 });
+    expect(state.wares.plate.clean + state.rack.plate).toBe(6);
   });
 
   it('keeps the helper off the tables of the round', () => {
@@ -485,29 +489,38 @@ describe('Mira\'s round to the rack', () => {
   });
 });
 
-it('recovers from no clean plate with both heroes holding food (Q10)', () => {
-  const { state, send, assign, work, walk } = kitchen();
-  state.characters[0]!.carrying = cooked();
-  state.characters[1]!.carrying = plated();
-  state.pass = [plated(), plated(), plated()];
-  state.tableWares['table-1'] = 'plate';
+it('recovers from no clean plate with the pass full and a table dirty (Q10)', () => {
+  const { state, send, work, walk, run } = kitchen(awaitEggs(createGameState(0)));
+  const lev = state.characters[0]!;
+  state.phase = 'service';
+  state.arrivals = [];
+  // Salads, so that nothing ready covers the order for eggs.
+  const salad = () => plated(100, 'salad');
+  state.characters[1]!.carrying = salad();
+  state.pass = [salad(), salad(), salad()];
   state.tableWares['table-2'] = 'plate';
+  state.rack.plate = 1;
   state.wares.plate = { clean: 0, dirty: 0 };
   expect(wareCount(state)).toEqual(WARE_SUPPLY);
-  expect(assign('hero-1', 'assemble')).toMatchObject({ accepted: false, reason: 'no-ware' });
-  expect(assign('hero-2', 'clear', 'table-1')).toMatchObject({ accepted: false, reason: 'hands-full' });
+  // Nothing is begun that has no plate to go on, so his hands stay free for the rack.
+  expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'stove' })).toMatchObject({ accepted: false, reason: 'no-ware' });
   send({ type: 'DISCARD_FOOD', characterId: 'hero-2' });
-  work('hero-2', 'clear', 'table-1');
-  work('hero-1', 'wash');
+  work('hero-2', 'clear', 'table-2');
+  run(() => !state.characters[1]!.load);
+  send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' });
+  run(() => !lev.task && !lev.walk);
+  expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 3, dirty: 0 }, 0]);
+  walk('hero-1', 'stove');
+  run(() => state.tick - state.stations.stove!.startTick >= 120);
+  walk('hero-1', 'stove');
   work('hero-1', 'assemble');
-  expect(state.characters[0]!.carrying!.platedTick).not.toBeNull();
+  expect(lev.carrying!.platedTick).not.toBeNull();
   // The full pass takes the cook's plate once the daughter has made room.
   expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'pass' })).toMatchObject({ accepted: false, reason: 'pass-full' });
   walk('hero-2', 'pass');
   walk('hero-1', 'pass');
   expect(state.pass).toHaveLength(3);
-  expect(state.characters[0]!.carrying).toBeNull();
-  expect([state.wares.plate, state.rack.plate]).toEqual([{ clean: 0, dirty: 0 }, 1]);
+  expect(lev.carrying).toBeNull();
 });
 
 it('loads a single passive dishwasher batch, conserves it across reload and resumes after closing', () => {
@@ -531,7 +544,7 @@ it('loads a single passive dishwasher batch, conserves it across reload and resu
   expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(false);
   expect(state).toEqual(washing);
   for (let i = 0; i < 60; i++) step(state, pause);
-  expect(state.wares.cup.clean).toBe(1);
+  expect(state.drainer.cup).toBe(1);
   const read = readSnapshot(createSnapshot(state, 1));
   expect(read.ok).toBe(true);
   if (!read.ok) return;
@@ -561,44 +574,46 @@ describe('the rack', () => {
     Object.assign(game.state.rack, { plate, cup });
     game.state.wares = { plate: { clean: 6 - plate, dirty: 0 }, cup: { clean: 2 - cup, dirty: 0 } };
     const [lev, mira] = game.state.characters as [GameState['characters'][number], GameState['characters'][number]];
-    return { ...game, lev, mira };
+    /** Lev goes for ware and sets off to the sink with it. */
+    const fetch = () => {
+      expect(game.send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+      game.run(() => lev.task?.operationId === 'wash');
+    };
+    return { ...game, lev, mira, fetch };
   }
 
   it('fills Lev\'s hands with up to three pieces, and he puts them down at the sink before he washes', () => {
-    const { state, walk, assign, run, lev } = stacked(5, 1);
-    walk('hero-1', 'rack');
-    expect(lev).toMatchObject({ cell: { x: 4, y: 4 }, load: ['plate', 'plate', 'plate'], carrying: null });
+    const { state, fetch, run, lev } = stacked(5, 1);
+    fetch();
+    expect(lev).toMatchObject({ cell: { x: 4, y: 4 }, load: ['plate', 'plate', 'plate'], carrying: null, task: { targetId: 'sink', stage: 'walking' } });
     expect(state.rack).toEqual({ plate: 2, cup: 1 });
-    expect(assign('hero-1', 'wash').accepted).toBe(true);
     run(() => lev.task?.stage === 'working');
     expect(lev).not.toHaveProperty('load');
     expect(state.wares.plate).toEqual({ clean: 1, dirty: 3 });
     run(() => !lev.task);
-    expect([state.wares.plate, state.rack]).toEqual([{ clean: 2, dirty: 2 }, { plate: 2, cup: 1 }]);
+    expect([state.wares.plate, state.rack]).toEqual([{ clean: 4, dirty: 0 }, { plate: 2, cup: 1 }]);
   });
 
   it('takes the cups first when none is clean, and only what is there', () => {
-    const { walk, lev, state } = stacked(3, 2);
-    walk('hero-1', 'rack');
+    const { fetch, lev } = stacked(3, 2);
+    fetch();
     expect(lev.load).toEqual(['cup', 'cup', 'plate']);
-    state.rack.plate = 0;
-    state.wares.plate.clean += 2;
     const few = stacked(1, 0);
-    few.walk('hero-1', 'rack');
+    few.fetch();
     expect(few.lev.load).toEqual(['plate']);
     // He was not full, so another piece that came meanwhile joins them.
     few.state.rack.plate = 1;
     few.state.wares.plate.clean -= 1;
-    few.walk('hero-1', 'rack');
+    few.fetch();
     expect(few.lev.load).toEqual(['plate', 'plate']);
   });
 
   it('takes the load back when Lev can carry no more', () => {
-    const { state, send, walk, lev } = stacked(4, 0);
-    walk('hero-1', 'rack');
-    const put = send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' });
-    expect(put).toMatchObject({ accepted: true, changed: true, events: [{ type: 'WARE_PUT', characterId: 'hero-1', count: 3 }] });
-    expect(lev).not.toHaveProperty('load');
+    const { state, send, fetch, run, lev } = stacked(4, 0);
+    fetch();
+    expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+    run(() => !lev.load);
+    expect(lev.task).toBeNull();
     expect(state.rack.plate).toBe(4);
   });
 
@@ -617,12 +632,12 @@ describe('the rack', () => {
   });
 
   it('gives nothing to hands that hold food, and hands with ware take no food', () => {
-    const { state, send, walk, assign, lev, mira } = stacked(3, 0);
+    const { state, send, walk, assign, fetch, lev, mira } = stacked(3, 0);
     lev.carrying = plated();
     state.wares.plate.clean -= 1;
     expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' })).toMatchObject({ accepted: false, reason: 'hands-full' });
     walk('hero-1', 'pass');
-    walk('hero-1', 'rack');
+    fetch();
     expect(lev.load).toHaveLength(3);
     awaitEggs(state);
     state.phase = 'service';
@@ -637,8 +652,8 @@ describe('the rack', () => {
   });
 
   it('gets the ware in hands back when the day ends', () => {
-    const { state, pause, walk, lev } = stacked(2, 2);
-    walk('hero-1', 'rack');
+    const { state, pause, fetch, lev } = stacked(2, 2);
+    fetch();
     state.phase = 'closing';
     step(state, pause);
     expect(state.phase).toBe('evening');
@@ -648,8 +663,170 @@ describe('the rack', () => {
   });
 });
 
+describe('Lev takes, washes and stacks', () => {
+  /** A plate and both cups on the rack, so no cup is clean. */
+  function job() {
+    const game = kitchen();
+    Object.assign(game.state.rack, { plate: 1, cup: 2 });
+    takeWares(game.state);
+    const lev = game.state.characters[0]!;
+    const tap = (targetId: string) => game.send({ type: 'WALK', characterId: 'hero-1', targetId });
+    const resume = () => game.assign('hero-1', 'wash');
+    const drained = () => game.state.drainer.plate + game.state.drainer.cup;
+    const done = () => !lev.task && !lev.walk;
+    const restored = () => {
+      const read = readSnapshot(createSnapshot(game.state, 1));
+      expect(read.ok && read.snapshot.state).toEqual(game.state);
+    };
+    const whole = () => {
+      expect([game.state.wares, game.state.drainer, game.state.rack])
+        .toEqual([{ plate: { clean: 6, dirty: 0 }, cup: { clean: 2, dirty: 0 } }, { plate: 0, cup: 0 }, { plate: 0, cup: 0 }]);
+    };
+    return { ...game, lev, tap, resume, drained, done, restored, whole };
+  }
+
+  it('does it all on one tap of the rack, the stacking in 1 s beside the counter', () => {
+    const { state, pause, tap, run, lev, drained, done, whole } = job();
+    expect(tap('rack').accepted).toBe(true);
+    run(() => drained() === 3);
+    expect(lev).toMatchObject({ task: { operationId: 'stack', targetId: 'drainer', mode: 'passive' } });
+    expect(state.wares.cup.clean).toBe(0);
+    run(() => lev.task!.stage === 'working');
+    expect(lev.cell).toEqual({ x: 1, y: 3 });
+    let ticks = 0;
+    for (; lev.task; ticks++) step(state, pause);
+    expect([ticks, done()]).toEqual([10, true]);
+    whole();
+  });
+
+  it.each([0, 1, 2, 3])('goes on from a tap on the sink when called away after %i washed pieces', (washed) => {
+    const { state, tap, resume, run, lev, drained, done, restored, whole } = job();
+    tap('rack');
+    run(() => lev.task?.stage === 'working' && drained() === washed || (washed === 3 && lev.task?.operationId === 'stack'));
+    expect(tap('fridge').accepted).toBe(true);
+    run(done);
+    // The cups go first. None can be used before the stacking.
+    expect(state.drainer).toEqual({ plate: washed === 3 ? 1 : 0, cup: Math.min(washed, 2) });
+    expect(state.wares).toEqual({ plate: { clean: 5, dirty: washed === 3 ? 0 : 1 }, cup: { clean: 0, dirty: Math.max(0, 2 - washed) } });
+    restored();
+    expect(resume().accepted).toBe(true);
+    expect(lev.task).toMatchObject({ operationId: washed === 3 ? 'stack' : 'wash' });
+    restored();
+    run(done);
+    whole();
+  });
+
+  it('goes on with the stacking when called away from it', () => {
+    const { tap, resume, run, lev, drained, done, restored, whole } = job();
+    tap('rack');
+    run(() => lev.task?.operationId === 'stack' && lev.task.stage === 'working' && lev.task.progress > 0);
+    tap('fridge');
+    run(done);
+    expect(drained()).toBe(3);
+    expect(resume().accepted).toBe(true);
+    expect(lev.task).toMatchObject({ operationId: 'stack', progress: 0 });
+    // A second tap changes nothing.
+    expect(resume()).toMatchObject({ accepted: true, changed: false });
+    restored();
+    run(done);
+    whole();
+  });
+
+  it('keeps the load through a cancelled walk to the sink', () => {
+    const { send, tap, resume, run, lev, done, restored, whole } = job();
+    tap('rack');
+    run(() => !!lev.load);
+    expect(send({ type: 'CANCEL_WALK', characterId: 'hero-1' }).accepted).toBe(true);
+    run(done);
+    expect(lev.load).toEqual(['cup', 'cup', 'plate']);
+    restored();
+    expect(resume().accepted).toBe(true);
+    run(done);
+    whole();
+  });
+
+  it('refuses the sink with nothing to go on with, whatever the rack holds', () => {
+    const { state, resume, lev } = job();
+    expect(resume()).toMatchObject({ accepted: false, reason: 'nothing-to-wash' });
+    expect(lev).toMatchObject({ task: null, walk: null });
+    expect(state.rack).toEqual({ plate: 1, cup: 2 });
+  });
+
+  it('leaves washed and dirty pieces where they are over closing', () => {
+    const { state, pause, tap, run, lev, drained, restored } = job();
+    tap('rack');
+    run(() => drained() === 1);
+    state.phase = 'closing';
+    step(state, pause);
+    expect(state.phase).toBe('evening');
+    expect(lev.task).toBeNull();
+    expect([state.drainer, state.wares.cup.dirty, state.wares.plate.dirty]).toEqual([{ plate: 0, cup: 1 }, 1, 1]);
+    restored();
+  });
+
+  it('stacks what was washed by hand once the dishwasher has the rest', () => {
+    const { state, send, tap, run, lev, drained, done, whole } = job();
+    state.items.push('dishwasher');
+    state.skills.push('F05', 'F14');
+    tap('rack');
+    run(() => drained() === 1);
+    expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(true);
+    expect(lev.task).toMatchObject({ operationId: 'stack' });
+    run(() => done() && !state.dishwasher);
+    whole();
+  });
+
+  it('lines the washing up behind other work (F09), from the rack only when that leaves his hands free', () => {
+    const { state, send, assign, run, lev, done, whole } = job();
+    state.skills.push('F07', 'F09');
+    state.items.push('containers');
+    state.menu.push('salad');
+    state.batches.push(...(['tomato', 'cucumber', 'oil'] as const).map(ingredientId => ({ id: ingredientId, ingredientId, count: 4, unitCostMinor: 100, expiresDay: null })));
+    const queue = () => send({ type: 'QUEUE_TASK', characterId: 'hero-1', operationId: 'wash', targetId: 'sink' });
+    // Cut food would stay in his hands.
+    assign('hero-1', 'chop');
+    lev.task!.dishId = 'salad';
+    expect(queue()).toMatchObject({ accepted: false, reason: 'nothing-to-wash' });
+    send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
+    expect(send({ type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 }).accepted).toBe(true);
+    expect(queue().accepted).toBe(true);
+    run(() => !lev.queued && done());
+    expect(state.preps).toHaveLength(1);
+    whole();
+  });
+
+  it('keeps his load while a hired washer holds the sink, who also stacks what he left', () => {
+    const { state, pause, tap, run, lev, done } = job();
+    state.phase = 'service';
+    state.arrivals = [];
+    state.staff = [{ id: 'helper-1', works: true, xp: 0, level: 1, jobs: ['wash'], cell: { x: 1, y: 2 }, walk: null,
+      task: { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 }, carrying: null }];
+    tap('rack');
+    run(() => done() && !!lev.load);
+    expect(lev.load).toHaveLength(3);
+    delete lev.load;
+    Object.assign(state.drainer, { plate: 1, cup: 2 });
+    for (let i = 0; i < 1000 && state.drainer.cup; i++) step(state, pause);
+    expect([state.drainer, state.wares.cup]).toEqual([{ plate: 0, cup: 0 }, { clean: 2, dirty: 0 }]);
+  });
+
+  it('refuses a save that stacks with full hands or by hand', () => {
+    const { state, tap, run, lev } = job();
+    tap('rack');
+    run(() => lev.task?.operationId === 'stack' && lev.task.stage === 'working');
+    const loads = () => readSnapshot(createSnapshot(state, 1)).ok;
+    expect(loads()).toBe(true);
+    lev.task!.mode = 'manual';
+    expect(loads()).toBe(false);
+    lev.task!.mode = 'passive';
+    lev.load = ['plate'];
+    state.drainer.plate -= 1;
+    expect(loads()).toBe(false);
+  });
+});
+
 it('counts six plates and two cups at every tick, after every command and after every reload of twelve seeded shifts', () => {
-  const seen = { rack: 0, load: 0, sink: 0, table: 0, guest: 0, food: 0, machine: 0 };
+  const seen = { rack: 0, load: 0, sink: 0, drainer: 0, table: 0, guest: 0, food: 0, machine: 0 };
   const pause = createPauseController();
   for (let seed = 0; seed < 12; seed++) {
     let state = createGameState(seed);
@@ -694,6 +871,7 @@ it('counts six plates and two cups at every tick, after every command and after 
         if (state.rack.plate + state.rack.cup) seen.rack++;
         if (state.characters.some(({ load }) => load)) seen.load++;
         if (state.wares.plate.dirty + state.wares.cup.dirty) seen.sink++;
+        if (state.drainer.plate + state.drainer.cup) seen.drainer++;
         if (Object.values(state.tableWares).some(Boolean)) seen.table++;
         if (state.guests.some(({ ware }) => ware)) seen.guest++;
         if (state.pass.length) seen.food++;

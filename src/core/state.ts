@@ -182,6 +182,8 @@ export interface GameState {
   wares: Wares;
   /** The dirty pieces on the rack between the kitchen and the hall. It has a slot for each, so it is never full. */
   rack: Record<WareKind, number>;
+  /** Washed pieces on the drainer, which cannot be used until they are stacked. */
+  drainer: Record<WareKind, number>;
   /** Wares in the running dishwasher and ticks remaining; null when idle. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
   fitted: import('./modifications.ts').Fitted;
@@ -305,6 +307,7 @@ export function createGameState(seed: number, devShift: DevShift | null = null):
     built: [],
     wares: { plate: { clean: WARE_SUPPLY.plate, dirty: 0 }, cup: { clean: WARE_SUPPLY.cup, dirty: 0 } },
     rack: { plate: 0, cup: 0 },
+    drainer: { plate: 0, cup: 0 },
     tableWares: Object.fromEntries(Object.keys(startLayout.guestCells.seats).map((tableId) => [tableId, null])),
     arrivals: [],
     seatingStopped: false,

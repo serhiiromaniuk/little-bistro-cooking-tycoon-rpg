@@ -272,10 +272,13 @@ describe('the salad', () => {
     expect(count(restored)).toEqual([1, 1, 1]);
   });
 
-  it('waits with the cut food for a clean plate', () => {
-    const { state, chop, assemble, counter, hero } = ordered();
+  it('is not cut without a clean plate, and waits with the cut food when the plate has gone', () => {
+    const { state, send, chop, assemble, counter, hero } = ordered();
     state.wares.plate = { clean: 0, dirty: 6 };
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'chop' })).toMatchObject({ accepted: false, reason: 'no-ware' });
+    state.wares.plate = { clean: 1, dirty: 5 };
     chop();
+    state.wares.plate = { clean: 0, dirty: 6 };
     expect(assemble()).toMatchObject({ accepted: false, reason: 'no-ware' });
     state.wares.plate = { clean: 1, dirty: 5 };
     counter();

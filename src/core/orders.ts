@@ -18,8 +18,9 @@ import { findWorker } from '../content/staff.ts';
 import { cookDishes } from './staff.ts';
 import { callOffWarning, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
-import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, workInProgress, type PrepRejection } from './recipes.ts';
-import { handsHoldWare, putOnRack, takesFromRack, useRack, wareOf, type WareEvent } from './wares.ts';
+import { ASSEMBLE_ID, CHOP_ID, assembleRejection, chooseDish, chopRejection, counterOrder, firstWantedOrder, heatAhead, holdFor, isPlated, nextStep, prepRejection, qualityOf, takePortion, wareSpare, workInProgress, type PrepRejection } from './recipes.ts';
+import { handsHoldWare, putOnRack, takesFromRack, wareOf, type WareEvent } from './wares.ts';
+import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import type { Units } from './substitutes.ts';
 import type { IngredientId } from '../content/ingredients.ts';
@@ -300,6 +301,7 @@ export function orderTickets(state: GameState): Ticket[] {
     if (ticketState === 'waiting') {
       const recipe = takePortion(state, free, order.dishId);
       if (!recipe) next = 'Немає продуктів';
+      else if (!wareSpare(state, order.dishId)) next = 'Немає чистого посуду';
       else {
         swapped = recipe.swaps.map(swap => swap.ingredient);
         const cook = state.staff.find(({ id, works }) => works && findWorker(id)!.jobs.includes('cook'));
@@ -334,14 +336,14 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
 }
 
 /** What a hero does on arriving at a target, judged at this tick. */
-export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent | WareEvent)[] {
+export function useTarget(state: GameState, hero: CharacterState, targetId: string): (OrderEvent | HeatEvent | GuestEvent | GrowthEvent | WareEvent | TaskEvent)[] {
   // Work of the other hero is refused also where arriving does nothing.
   if (!isInstalled(state, targetId) || (!isUsedOnArrival(targetId) && worksAt(hero.id, targetId))) return [];
   const reason = useRejection(state, hero, targetId);
   if (reason) return [{ type: 'ACTION_SKIPPED', characterId: hero.id, targetId, reason }];
   if (isStove(targetId)) return useStove(state, hero, targetId);
   if (targetId === PASS_ID) return usePass(state, hero);
-  if (targetId === RACK_ID) return useRack(state, hero);
+  if (targetId === RACK_ID) return arriveAtRack(state, hero);
   if (targetId === DESK_ID) return useDesk(state, hero);
   if (targetId === ENTRANCE_ID) return greetQueue(state);
   return useTable(state, hero, targetId);

@@ -85,7 +85,7 @@ describe('the first order', () => {
     const state = createGameState(seed);
     expect(followHints(state, () => state.story.learned.includes('pay'))).toEqual([
       'open', 'order hero-2 table-1', 'load hero-1 stove', 'take hero-1 stove', 'plate hero-1 counter', 'pass hero-1 pass',
-      'serve hero-2 pass', 'serve hero-2 table-1', 'wash hero-1 sink', 'pay hero-2 cash-desk',
+      'serve hero-2 pass', 'serve hero-2 table-1', 'wash hero-1 rack', 'pay hero-2 cash-desk',
     ]);
     expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
     expect(state.cashMinor).toBe(93_000);
@@ -111,7 +111,8 @@ describe('the first order', () => {
     until(state, () => state.guests[0]!.phase === 'paying');
     // Washing before the payment, although the card asks for the money.
     expect(hintOf(state)!.lessonId).toBe('pay');
-    go(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    walk(state, 'hero-1', 'rack');
+    until(state, () => !state.characters[0]!.task);
     walk(state, 'hero-2', 'cash-desk');
     expect(state.story.learned).toEqual(['open', 'order', 'load', 'take', 'plate', 'pass', 'serve', 'wash', 'pay']);
     expect(state.cashMinor).toBe(93_000);
