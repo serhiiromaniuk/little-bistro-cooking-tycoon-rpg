@@ -25,7 +25,7 @@ export interface Project {
     floor: Cell & Size & { zone: ZoneId | 'terrace' };
     /** New stations and tables, all standing on the new floor. */
     entries: readonly LayoutEntry[];
-    /** Where the guest of each new table sits. */
+    /** The chair cell of each new table, where its guest sits. */
     seats: Readonly<Record<string, Cell>>;
     chairSides: Readonly<Record<string, ChairSide>>;
   };
@@ -42,7 +42,7 @@ export const projects: readonly Project[] = [
       // The hall grows away from the door, which stays on its outer wall.
       floor: { zone: 'dining', x: 6, y: 8, w: 6, h: 3 },
       entries: [table(3, 7, 8, 6), table(4, 10, 8, 11), table(5, 7, 10, 6), table(6, 10, 10, 11)],
-      seats: { 'table-3': { x: 8, y: 8 }, 'table-4': { x: 9, y: 8 }, 'table-5': { x: 8, y: 10 }, 'table-6': { x: 9, y: 10 } },
+      seats: { 'table-3': { x: 7, y: 7 }, 'table-4': { x: 9, y: 8 }, 'table-5': { x: 7, y: 9 }, 'table-6': { x: 9, y: 10 } },
       chairSides: { 'table-3': 'right', 'table-4': 'left', 'table-5': 'right', 'table-6': 'left' },
     },
   },

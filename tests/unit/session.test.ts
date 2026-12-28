@@ -396,7 +396,7 @@ test('a guest is followed from the door to the seat on interpolated feet that st
   }
   // No frame moves the guest by more than the half tick it covers.
   for (let i = 1; i < feet.length; i++) expect(Math.abs(feet[i]!.x - feet[i - 1]!.x) + Math.abs(feet[i]!.y - feet[i - 1]!.y)).toBeLessThanOrEqual(0.5);
-  expect(session.guests()[0]).toMatchObject({ phase: 'ordering', cell: { x: 9, y: 2 }, foot: { x: 9, y: 2 } });
+  expect(session.guests()[0]).toMatchObject({ phase: 'ordering', cell: { x: 8, y: 1 }, foot: { x: 8, y: 1 } });
   for (let i = 0; i < 10; i++) session.frame(now += 100);
   expect(session.guests()[0]!.patience).toBeLessThan(1);
 });
@@ -414,7 +414,7 @@ test('order events show messages and request checkpoints', () => {
   state.activeCharacterId = 'hero-2';
   state.characters[1].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 1000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });
@@ -909,7 +909,7 @@ test('a full unattended Day 1 advances through the frame driver in 660 seconds p
 test('the seated guest patience bar never exceeds full with comfy chairs', () => {
   const state = createGameState(1); state.phase = 'service'; state.items = ['comfy-chairs'];
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 3105,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const session = createSession(() => {}, { state });
   expect(session.guests()[0]!.patience).toBe(1);
 });
@@ -961,7 +961,7 @@ test('a greeted guest smiles for a moment', () => {
   Object.assign(state, { phase: 'service', tick: 700, arrivals: [], activeCharacterId: 'hero-2' });
   state.characters[1]!.cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const session = createSession(() => {}, { state });
   expect(session.guests()[0]!.smiling).toBe(false);
   session.walkTo('table-1');
@@ -1181,7 +1181,7 @@ test('a new fact announces itself once alongside the order, and survives a save'
   state.growth['hero-2'].xp = 20;
   state.activeCharacterId = 'hero-2'; state.characters[1].cell = { x: 7, y: 2 };
   state.guests = [{ id: 'g1-1', tick: 0, type: 'grandma', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 1000,
-    phase: 'ordering', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
+    phase: 'ordering', tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null }];
   const saves: typeof state[] = [];
   const writer = { autosave: (s: typeof state) => { saves.push(structuredClone(s)); return Promise.resolve(); }, drain: () => Promise.resolve() } as unknown as import('../../src/platform/writer').SaveWriter;
   const session = createSession(() => {}, { state, writer });

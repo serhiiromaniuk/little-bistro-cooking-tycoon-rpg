@@ -28,7 +28,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   const service = awaitEggs(fresh, 2);
   service.built = ['larger-hall'];
   for (const table of ['table-3', 'table-4', 'table-5', 'table-6']) service.tableWares[table] = null;
-  service.guests.push({ ...service.guests[1]!, id: 'g7-3', tableId: 'table-3', cell: { x: 8, y: 8 } });
+  service.guests.push({ ...service.guests[1]!, id: 'g7-3', tableId: 'table-3', cell: { x: 7, y: 7 } });
   service.orders.push({ ...service.orders[1]!, id: 'g7-3', guestId: 'g7-3' });
   Object.assign(service.orders[0]!, { dishId: 'tea', priceMinor: 3000 });
   for (const guest of service.guests) guest.patience = 3600;

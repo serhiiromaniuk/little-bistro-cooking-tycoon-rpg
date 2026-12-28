@@ -120,7 +120,7 @@ function crowdedKitchen() {
   const state = awaitEggs(fresh, 2);
   state.built = ['larger-hall'];
   for (const table of ['table-3', 'table-4', 'table-5', 'table-6']) state.tableWares[table] = null;
-  for (const [id, tableId, cell] of [['g8-3', 'table-3', { x: 8, y: 8 }], ['g8-4', 'table-4', { x: 9, y: 8 }]] as const) {
+  for (const [id, tableId, cell] of [['g8-3', 'table-3', { x: 7, y: 7 }], ['g8-4', 'table-4', { x: 9, y: 8 }]] as const) {
     state.guests.push({ ...state.guests[1]!, id, tableId, cell });
     state.orders.push({ ...state.orders[1]!, id, guestId: id });
   }

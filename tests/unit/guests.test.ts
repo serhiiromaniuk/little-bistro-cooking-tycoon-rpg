@@ -16,7 +16,7 @@ const pause = createPauseController();
 function service(seed = 1) { const state = createGameState(seed); state.phase = 'service'; planDay(state); return state; }
 function guest(id: string, phase: Guest['phase'], patience: number, tableId: string | null = null): Guest {
   return { id, tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase, tableId,
-    cell: phase === 'ordering' ? { x: 9, y: tableId === 'table-1' ? 2 : 5 } : { x: 10, y: 2 }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 };
+    cell: phase === 'ordering' ? { x: 8, y: tableId === 'table-1' ? 1 : 4 } : { x: 10, y: 2 }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 };
 }
 
 describe('guest service', () => {
@@ -149,7 +149,7 @@ it('plans twelve ordered Day 2 arrivals deterministically', () => {
 it('adds exactly 15% of full patience when the guest sits, once, and preserves it on reload', () => {
   const state = service(); state.arrivals = []; state.items = ['comfy-chairs'];
   state.guests = [guest('g1-1', 'to-table', 2600, 'table-1')];
-  state.guests[0]!.cell = { x: 9, y: 2 };
+  state.guests[0]!.cell = { x: 8, y: 1 };
   expect(advanceGuests(state)).toContainEqual({ type: 'GUEST_SEATED', guestId: 'g1-1', tableId: 'table-1' });
   expect(state.guests[0]!.patience).toBe(2600 + 2700 * 0.15);
   const loaded = readSnapshot(createSnapshot(state, 1));
@@ -242,7 +242,7 @@ describe('greeting', () => {
 
 it.each([['student', 200], ['grandma', 300], ['office', 150], ['couple', 400], ['gourmet', 350]] as const)('keeps a %s at the table for %i ticks without spending patience', (type, duration) => {
   const state = service(); state.arrivals = [];
-  state.guests = [{ ...guest('g1-1', 'eating', 800, 'table-1'), type, cell: { x: 9, y: 2 }, sinceTick: 10 }];
+  state.guests = [{ ...guest('g1-1', 'eating', 800, 'table-1'), type, cell: { x: 8, y: 1 }, sinceTick: 10 }];
   state.tick = 10 + duration - 1;
   advanceGuests(state);
   expect(state.guests[0]).toMatchObject({ phase: 'eating', tableId: 'table-1', patience: 800 });

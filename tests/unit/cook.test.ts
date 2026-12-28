@@ -4,6 +4,7 @@ import { findDish } from '../../src/content/dishes';
 import { COOK_WAIT_TICKS, findWorker, LESSON_MINOR } from '../../src/content/staff';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
+import { burnerOf, heatOf } from '../../src/core/heat';
 import { eveningReport } from '../../src/core/day';
 import { fullPatience } from '../../src/core/guests';
 import { closeBooks, daySums } from '../../src/core/ledger';
@@ -340,7 +341,12 @@ it.each([{ seed: 3, items: [] as string[] }, { seed: 8, items: ['second-burner']
       const held = [...state.characters, ...state.staff].flatMap(({ task }) => task ? [task.targetId] : []);
       expect(new Set(held).size).toBe(held.length);
       const waiting = count(state.orders.filter(order => state.guests.some(g => g.id === order.guestId && g.phase === 'waiting-food')).map(({ dishId }) => dishId));
-      const existing = count([...[...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying), state.stations.stove?.food, state.stations.stove2?.food]
+      // A burnt pan is no portion any more: its order is open again and is cooked anew.
+      const pans = (['stove', 'stove2'] as const).map(slot => {
+        const pan = state.stations[slot];
+        return pan && heatOf(pan, state.tick, state.skills, burnerOf(state, slot)).stage !== 'burnt' ? pan.food : undefined;
+      });
+      const existing = count([...[...state.pass, ...[...state.characters, ...state.staff].map(({ carrying }) => carrying), ...pans]
         .flatMap(food => food ? [food.dishId] : []), ...heldDishes(state).map(({ id }) => id)]);
       for (const [dishId, amount] of Object.entries(existing)) expect(amount, `${dishId} at tick ${state.tick}`).toBeLessThanOrEqual(waiting[dishId] ?? 0);
       state = reload(state);

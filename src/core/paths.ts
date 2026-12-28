@@ -17,10 +17,13 @@ export function createPaths(layout: Layout = startLayout) {
       for (let x = position.x; x < position.x + footprint.w; x++) blocked.add(key({ x, y }));
     }
   }
+  // Chairs are furniture too, but the one a guest comes to or gets up from: a route may only begin or end there.
+  const chairs = new Set(Object.values(layout.guestCells.seats).map(key));
   // The floor is what the zones cover: an enlarged room need not fill the whole grid.
-  const free = ({ x, y }: Cell) => Number.isInteger(x) && Number.isInteger(y)
+  const unbuilt = ({ x, y }: Cell) => Number.isInteger(x) && Number.isInteger(y)
     && x >= 0 && y >= 0 && x < w && y < h && !blocked.has(key({ x, y }))
     && zoneIds.some((zone) => inArea(floor, zone, { x, y }));
+  const free = (cell: Cell) => !chairs.has(key(cell)) && unbuilt(cell);
   const cache = new Map<string, Cell[] | null>();
 
   /** The shortest route from a cell to the first one that is accepted, both included. */
@@ -49,15 +52,17 @@ export function createPaths(layout: Layout = startLayout) {
 
   /**
    * Includes both endpoints; null means either endpoint is invalid or unreachable. `within` keeps the
-   * route in one zone, and `round` keeps it off these cells between its endpoints.
+   * route in one zone, and `round` keeps it off these cells between its endpoints. A chair is passable
+   * only as an endpoint.
    */
   function findPath(from: Cell, to: Cell, within?: ZoneId, round?: ReadonlySet<string>): Cell[] | null {
-    const open = (cell: Cell) => free(cell) && (!within || inArea(floor, within, cell));
+    const start = key(from), goal = key(to), isGoal = (cell: Cell) => key(cell) === goal;
+    const open = (cell: Cell) => unbuilt(cell) && (!chairs.has(key(cell)) || key(cell) === start || isGoal(cell))
+      && (!within || inArea(floor, within, cell));
     if (!open(from) || !open(to)) return null;
-    const goal = key(to), isGoal = (cell: Cell) => key(cell) === goal;
     // Who stands where changes all the time, so only the empty room is remembered.
     if (round) return search(from, isGoal, cell => open(cell) && (isGoal(cell) || !round.has(key(cell))));
-    const routeKey = `${key(from)}:${goal}:${within ?? ''}`;
+    const routeKey = `${start}:${goal}:${within ?? ''}`;
     if (!cache.has(routeKey)) cache.set(routeKey, search(from, isGoal, open));
     const path = cache.get(routeKey)!;
     return path && copy(path);

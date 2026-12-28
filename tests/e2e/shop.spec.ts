@@ -28,7 +28,7 @@ function seededEvening(seed: number) {
   const state = createGameState(seed);
   Object.assign(state, { tick: 6599, phase: 'service', phaseStartTick: 600 });
   state.guests = [{ id: 'g1-1', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience: 2000,
-    phase: 'eating', sinceTick: 6599, quality: 80, ware: 'plate', tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 }];
+    phase: 'eating', sinceTick: 6599, quality: 80, ware: 'plate', tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0 }];
   state.orders = [{ id: 'g1-1', guestId: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000 }];
   takeWares(state);
   post(state, 'cogs', consumeIngredients(state.batches, findDish('fried-eggs')!.ingredients)!, 'g1-1');

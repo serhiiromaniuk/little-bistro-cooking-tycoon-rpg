@@ -96,9 +96,9 @@ const begunStep = ({ walk }: Person): Cell[] => walk && walk.stepTicks > 0 ? [wa
  */
 function wayToRest(state: GameState, person: Person): Cell[] {
   const { layout, paths } = roomOf(state);
-  const { door, queue, seats, desk, deskNext } = layout.guestCells;
+  const { door, queue, desk, deskNext } = layout.guestCells;
   const taken = takenSpots(state, person);
-  for (const cell of [door, ...queue, ...Object.values(seats), desk, ...deskNext]) taken.add(cellKey(cell));
+  for (const cell of [door, ...queue, desk, ...deskNext]) taken.add(cellKey(cell));
   const begun = begunStep(person), from = begun[0] ?? person.cell;
   if (!taken.has(cellKey(from))) return begun;
   const stations = new Set(layout.entries.flatMap(({ anchors }) => anchors.map(cellKey)));

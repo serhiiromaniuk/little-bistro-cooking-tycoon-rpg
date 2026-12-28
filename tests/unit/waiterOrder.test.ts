@@ -8,7 +8,7 @@ function seated() {
   state.phase = 'service';
   const guest: Guest = { id: 'g1-2', tick: 0, type: 'student', budgetMinor: 7000, returnsDishes: true,
     substituted: false, greeted: false, warned: false, patience: 1000, phase: 'ordering', tableId: 'table-1',
-    cell: { x: 9, y: 2 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null };
+    cell: { x: 8, y: 1 }, path: [], stepTicks: 0, sinceTick: 0, quality: null, ware: null };
   state.guests = [guest];
   return state;
 }

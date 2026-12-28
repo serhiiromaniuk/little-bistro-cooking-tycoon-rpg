@@ -449,7 +449,7 @@ describe('the daughter’s queue (D11)', () => {
     const one = hall();
     Object.assign(one.state, { skills: ['D03', 'D04', 'D11'], phase: 'service' });
     one.state.tableWares['table-1'] = null;
-    one.state.guests.push({ id: 'g1-1', type: 'student', budgetMinor: 100_000, tick: 0, returnsDishes: false, substituted: false, greeted: true, warned: false, patience: fullPatience('student', 1), phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 } as Guest);
+    one.state.guests.push({ id: 'g1-1', type: 'student', budgetMinor: 100_000, tick: 0, returnsDishes: false, substituted: false, greeted: true, warned: false, patience: fullPatience('student', 1), phase: 'waiting-food', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0 } as Guest);
     one.state.orders.push({ id: 'g1-1', guestId: 'g1-1', dishId: 'toast', priceMinor: 5500 });
     expect(one.send({ type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'warn', targetId: 'table-1' }).accepted).toBe(true);
     one.queue();

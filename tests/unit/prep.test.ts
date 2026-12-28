@@ -177,7 +177,7 @@ describe('tips for quick service from the containers', () => {
     state.phase = 'service';
     state.menu = ['salad'];
     state.guests.push({ id: `g${state.day}-1`, tick: 0, type: 'student', budgetMinor: 7500, returnsDishes: true, substituted: false, greeted: false, warned: false,
-      patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
+      patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0 });
     state.items.push('e-queue');
     takeSeatedOrders(state);
     const start = state.tick;
@@ -249,7 +249,7 @@ describe('using a prepared portion', () => {
     state.menu = ['pasta'];
     state.items.push('e-queue');
     state.guests.push({ id: 'g5-1', tick: 0, type: 'student', budgetMinor: 100_000, returnsDishes: true, substituted: false, greeted: false, warned: false,
-      patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 9, y: 2 }, path: [], stepTicks: 0 });
+      patience: fullPatience('student', 5), phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId: 'table-1', cell: { x: 8, y: 1 }, path: [], stepTicks: 0 });
     takeSeatedOrders(state);
     expect(state.orders.map(order => order.dishId)).toEqual(['pasta']);
     expect(orderTickets(state)[0]).toMatchObject({ state: 'prepared', next: 'Є порція: на плиту' });

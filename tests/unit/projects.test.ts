@@ -36,12 +36,13 @@ describe('the larger hall', () => {
 
     const old = createPaths(startLayout);
     const wereFree = cellsOf({ x: 0, y: 0, ...startLayout.size }).filter(old.isFree);
-    expect(wereFree.filter(cell => !paths.isFree(cell))).toEqual([]);
+    // Only the chair of table 3 stands on floor that was there. Everybody starts a morning on their start cell.
+    expect(wereFree.filter(cell => !paths.isFree(cell))).toEqual([hall.adds.seats['table-3']]);
   });
 
   it('adds no floor behind the kitchen', () => {
     expect(paths.isFree({ x: 2, y: 9 })).toBe(false);
-    expect(paths.isFree({ x: 7, y: 9 })).toBe(true);
+    expect(paths.isFree({ x: 8, y: 9 })).toBe(true);
   });
 
   it('lets guests reach every seat, the desk and the dish return inside the hall', () => {
@@ -74,7 +75,7 @@ describe('project validator', () => {
 
   it('refuses a variant that blocks the new tables off', () => {
     const errors = validateProjects([variant({ entries: [...hall.adds.entries, wall({ x: 6, y: 9 }, 6)] })]);
-    expect(errors).toContain('larger-hall: guest cell 8,10: blocked or unreachable');
+    expect(errors).toContain('larger-hall: guest cell 7,9: blocked or unreachable');
     expect(errors).toContain('larger-hall: table-5: not reached inside the dining zone');
   });
 

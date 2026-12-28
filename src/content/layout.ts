@@ -43,7 +43,7 @@ export interface Layout {
   /** Open floor outside, beyond the hall's own rectangle. It belongs to the hall. */
   terrace?: Cell & Size;
   entries: readonly LayoutEntry[];
-  guestCells: { door: Cell; queue: readonly Cell[]; seats: Readonly<Record<string, Cell>>; chairSides: Readonly<Record<string, ChairSide>>; desk: Cell; /** Where the next payers stand, in order, while the desk is taken. */ deskNext: readonly Cell[] };
+  guestCells: { door: Cell; queue: readonly Cell[]; /** The chair of each table: furniture, so only its own guest sets foot there. */ seats: Readonly<Record<string, Cell>>; chairSides: Readonly<Record<string, ChairSide>>; desk: Cell; /** Where the next payers stand, in order, while the desk is taken. */ deskNext: readonly Cell[] };
 }
 
 /** Whether a cell is floor of this zone, built or not as the layout has it. */
@@ -60,7 +60,7 @@ export const startLayout: Layout = {
     kitchen: { x: 0, y: 0, w: 6, h: 8 },
     dining: { x: 6, y: 0, w: 6, h: 8 },
   },
-  guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }, { x: 11, y: 0 }, { x: 10, y: 0 }], seats: { 'table-1': { x: 9, y: 2 }, 'table-2': { x: 9, y: 5 } }, chairSides: { 'table-1': 'right', 'table-2': 'right' }, desk: { x: 9, y: 6 }, deskNext: [{ x: 9, y: 7 }, { x: 8, y: 7 }] },
+  guestCells: { door: { x: 10, y: 3 }, queue: [{ x: 10, y: 2 }, { x: 10, y: 1 }, { x: 11, y: 1 }, { x: 11, y: 0 }, { x: 10, y: 0 }], seats: { 'table-1': { x: 8, y: 1 }, 'table-2': { x: 8, y: 4 } }, chairSides: { 'table-1': 'right', 'table-2': 'right' }, desk: { x: 9, y: 6 }, deskNext: [{ x: 9, y: 7 }, { x: 8, y: 7 }] },
   entries: [
     // Food along the back wall, then the left wall in one run: sink, drainer, counter, tea corner, shelf.
     { id: 'dry-shelf', name: 'Комора', idle: 'Продукти беруться звідси самі', zone: 'kitchen', position: { x: 0, y: 0 }, footprint: one, anchors: [{ x: 0, y: 1 }] },

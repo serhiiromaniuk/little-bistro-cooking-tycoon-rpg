@@ -71,12 +71,15 @@ export function validateLayout(layout: Layout): string[] {
   // Nobody can be asked to step out of a guest's cell.
   for (const { id, anchors } of layout.entries) for (const { x, y } of anchors) if (cells.some(cell => cell.x === x && cell.y === y)) errors.push(`${id}: anchor ${x},${y} is a guest cell`);
   const free = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && onFloor(cell) && !occupied.has(`${cell.x},${cell.y}`);
+  const chairs = new Set(Object.values(layout.guestCells.seats).map(({ x, y }) => `${x},${y}`));
   const visited = new Set<string>();
   const todo = free(layout.guestCells.door) ? [layout.guestCells.door] : [];
   for (let i = 0; i < todo.length; i++) {
     const cell = todo[i], key = `${cell.x},${cell.y}`;
     if (visited.has(key)) continue;
     visited.add(key);
+    // A chair is reached, never walked across.
+    if (chairs.has(key)) continue;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = { x: cell.x + dx, y: cell.y + dy };
       if (free(next) && !visited.has(`${next.x},${next.y}`)) todo.push(next);
@@ -134,7 +137,7 @@ export function validateProjects(list: readonly Project[]): string[] {
       if (overlaps || floor.x < 0 || floor.y < 0 || grown.w * grown.h !== old.w * old.h + floor.w * floor.h) errors.push(`${id}: floor must extend the ${floor.zone} zone to a larger rectangle`);
     }
     for (const weather of project.closedIn ?? []) if (!weathers.some(({ id }) => id === weather)) errors.push(`${id}: unknown weather ${weather}`);
-    // A cell that was free stays free, so a saved walk still has somewhere to go.
+    // Nothing new stands on the old floor. A chair may: a project opens in the morning, with everybody on their start cells.
     for (const { id: entryId, position, footprint } of entries) {
       const last = { x: position.x + footprint.w - 1, y: position.y + footprint.h - 1 };
       if (![position, last].every(cell => isInside(cell, floor))) errors.push(`${id}: ${entryId} does not stand on the new floor`);

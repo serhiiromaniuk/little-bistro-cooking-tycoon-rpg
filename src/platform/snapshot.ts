@@ -35,6 +35,7 @@ import { findOperation } from '../content/operations.ts';
 import { findWorker, staff, type WorkerJob, type WorkerOperation } from '../content/staff.ts';
 import { isTimedPhase } from '../core/clock.ts';
 import { standApart, TICKS_PER_CELL } from '../core/movement.ts';
+import { cellKey } from '../core/paths.ts';
 import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, heatAhead, isPlated, nextStep } from '../core/recipes.ts';
 import { ASIDE_ID } from '../core/orders.ts';
@@ -47,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 82;
+export const SCHEMA_VERSION = 83;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -105,10 +106,14 @@ function isIsoDate(value: unknown): value is string {
   return !Number.isNaN(time) && new Date(time).toISOString() === value;
 }
 
-function readCell(value: unknown, { paths }: Room): Cell | null {
+const isChair = ({ layout }: Room, cell: Cell) => Object.values(layout.guestCells.seats).some(seat => cellKey(seat) === cellKey(cell));
+
+/** A cell somebody can be in: free floor, or a chair for those who `sits` allows one. */
+function readCell(value: unknown, room: Room, sits = false): Cell | null {
   if (!isRecord(value, ['x', 'y'])) return null;
   const { x, y } = value;
-  return isInteger(x, 0) && isInteger(y, 0) && paths.isFree({ x, y }) ? { x, y } : null;
+  if (!isInteger(x, 0) || !isInteger(y, 0)) return null;
+  return room.paths.isFree({ x, y }) || (sits && isChair(room, { x, y })) ? { x, y } : null;
 }
 
 /** A walk from `from`: single steps over free cells that end where the reserved target is used, or where they wait for it. */
@@ -461,7 +466,7 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     const arrival = readArrival({ id: item.id, tick: item.tick, type: item.type, budgetMinor: item.budgetMinor, returnsDishes: item.returnsDishes, patience: item.patience }, day,
       // A greeting, chairs and a warning raise it above the type's own.
       30 * PATIENCE_CAP);
-    const cell = readCell(item.cell, room);
+    const cell = readCell(item.cell, room, true);
     if (!arrival || arrival.tick > tick || !cell || !isInteger(item.stepTicks, 0, TICKS_PER_CELL - 1) || !Array.isArray(item.path) || item.path.length > maxPathLength(room)) return null;
     if (typeof item.phase !== 'string' || !Object.hasOwn(seatedPhases, item.phase)) return null;
     const phase = item.phase as GuestPhase;
@@ -479,7 +484,7 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     if (ware !== null && ware !== 'plate' && ware !== 'cup') return null;
     const path: Cell[] = [];
     for (const part of item.path) {
-      const next = readCell(part, room), prev = path.at(-1) ?? cell;
+      const next = readCell(part, room, true), prev = path.at(-1) ?? cell;
       if (!next || Math.abs(next.x - prev.x) + Math.abs(next.y - prev.y) !== 1) return null;
       path.push(next);
     }
@@ -489,6 +494,9 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     const targets = seated ? [seats[tableId as string]!] : phase === 'to-desk' || phase === 'paying' ? [desk, ...deskNext] : phase === 'leaving' ? [door] : null;
     const end = path.at(-1) ?? cell;
     if (targets && !targets.some(target => target.x === end.x && target.y === end.y)) return null;
+    // A guest is only on their own chair, or getting up from one: there, or finishing the step onto it.
+    const own = seated ? cellKey(seats[tableId as string]!) : null;
+    if ([cell, ...path].some((part, i) => isChair(room, part) && (own ? cellKey(part) !== own : i > (item.stepTicks ? 1 : 0)))) return null;
     guests.push({ ...arrival, substituted, greeted, warned, phase, sinceTick, quality: quality as number | null, ware, tableId: tableId as string | null, cell, path, stepTicks: item.stepTicks });
   }
   return guests.filter(g => g.phase === 'queue').length <= room.layout.guestCells.queue.length ? guests : null;

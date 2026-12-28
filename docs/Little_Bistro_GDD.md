@@ -223,7 +223,7 @@ F03 and F04 lengthen only the ready window. Vegetable salad and caprese salad ha
 - **Mastery.** +0 / +3 / +6 / +10 for the four mastery levels.
 - **Consequence.** A timely passive dish without mastery gives 79.75, just below the high-quality threshold (80). Manual precision or mastery clears it.
 
-On Day 1 tea, toast and fried eggs are available. On the nights before Days 2–5 salad, pasta, soup and hot sandwich are added to Lev's book in turn. The player adds them to the menu herself. Pancakes are unlocked by buying the «Домашні сніданки» (Home Breakfasts) book with F05. The Italian cooking book (300 ₴, F05) is bought the same way: its four dishes are dearer, their tags aim at office guests, couples and gourmets, and mozzarella (7 days), basil, champignons (5 each) and cream (6) spoil. Each recipe of a book gives Lev 25 XP on the first purchase. Selling a book removes its dishes from the menu but does not take back the experience, nor give it again on a repeat purchase.
+On Day 1 tea, toast and fried eggs are available. On the nights before Days 2–5 salad, pasta, soup and hot sandwich are added to Lev's book in turn. The player adds them to the menu herself. Pancakes are unlocked by buying the «Домашні сніданки» (Home Breakfasts) book with F05. The Italian cooking book (250 ₴, F05) is bought the same way: its four dishes are dearer, their tags aim at office guests, couples and gourmets, and mozzarella (7 days), basil, champignons (5 each) and cream (6) spoil. Each recipe of a book gives Lev 25 XP on the first purchase. Selling a book removes its dishes from the menu but does not take back the experience, nor give it again on a repeat purchase.
 
 - **Purchases** happen at night (in the base version delivery is instant, by morning); a future supplier system may introduce lead times and discounts.
 - **Batches.** Products have batches, quantity and price; write-off is FIFO from the first release with inventory (0.0.2). Shelf life in game days applies from 0.2; before that only spoiled and unserved dishes cause losses.
@@ -464,7 +464,7 @@ Shop: basic items for money, professional ones for money + a skill, special ones
 | «Контейнери» (containers) | 250 | 6 portions of prep; F07 (0.2). If a dish from prep is served within 60 s of the order, the guest leaves a 20 ₴ tip. Tips enter revenue at payment; the menu price and the value rating do not change. |
 | «Друга конфорка» (second burner) | 800 | +1 parallel heat process |
 | «Домашні сніданки» book (Home Breakfasts) | 300 | Pancake recipe; F05 |
-| Italian cooking book | 300 | 4 recipes; F05, ingredients required (0.2) |
+| Italian cooking book | 250 | 4 recipes; F05, ingredients required (0.2) |
 | «Посудомийка» (dishwasher) | 2400 | Passive washing of a batch; F14 |
 | «Електронна черга» (electronic queue) | 1200 | Partial automation of order taking; D11 |
 | «Авто-стоп-лист» (auto stop list) | 1800 | Shows availability from stock, reservations and ready dishes; replaces manual board updates while the player owns it; D12 (0.2) |
