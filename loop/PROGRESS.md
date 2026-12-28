@@ -92,7 +92,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Add eased floor offsets for opposing walkers.
   - [x] [worker] Complete passing side by side: keep body boxes apart, including a couple, without changing core positions or mirrored hands.
   - [x] [worker] Seeded crowd scenes.
-  - [ ] [worker] Fix the crowd: in the seeded scenes, payment tags and patience bars cluster over the full till and staff labels obscure people; inspect all four rooms at all four RL sizes and fix other defects found.
+  - [x] [worker] Fix the crowd: in the seeded scenes, payment tags and patience bars cluster over the full till and staff labels obscure people; inspect all four rooms at all four RL sizes and fix other defects found.
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4, §7), 8 turns
 - [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
 - [ ] T57 All other recipes, 8 turns
@@ -150,10 +150,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The crowd scenes are in `seeded-rooms.spec.ts`; the visual cleanup is the next T54 slice.
-- Passing keeps floor boxes apart, but pictures overlap; a couple can hide behind Mira.
+- Till: one coin (`atTill` in `session.guests()`); bars over guests on their feet show only below half and are stacked (`stackBars`). Staff captions are gone early (T59); station names and ware signs remain.
+- Passing keeps floor boxes apart, but pictures overlap; a couple can hide behind Mira. Station names behind people and «Стіл 5» under «Огляд» in the overview go with T59.
 - A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
 - Couples stand until their T48 clips are made.
-- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes.
+- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec` (checked on 924e0af); seeded terrace flakes.
 - Phone checks and renderer choice remain provisional. Art textures are 87.25/96 MB.
 - T58: Italian book costs 250 ₴ for the four-seed payback; the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

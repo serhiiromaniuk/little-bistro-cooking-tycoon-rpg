@@ -174,16 +174,17 @@ export function headroom(id: string) {
 
 /** Below this share of patience the bar turns into a red saw with a warning mark, and below half it is amber. */
 const LOW_PATIENCE = 0.25, HALF_PATIENCE = 0.5;
-/** A bar in the line is smaller, so that it stays clear of the face behind. */
+/** A bar over somebody on their feet is smaller, so that it stays clear of the face behind. */
 const QUEUE_BAR = 0.7;
 
 /**
  * The patience bar of a guest with this share left: its pictures, how far its middle is above their head in
- * units, and its size beside its frame. Null in the line while they are calm, where it would only crowd.
+ * units, and its size beside its frame. Null over somebody on their feet (in the line, on the way or at
+ * the till) while they are calm, where bars would only crowd each other.
  */
-export function patienceMark(share: number, queued: boolean) {
-  if (queued && share >= HALF_PATIENCE) return null;
-  const low = share < LOW_PATIENCE, size = queued ? QUEUE_BAR : 1;
+export function patienceMark(share: number, afoot: boolean) {
+  if (afoot && share >= HALF_PATIENCE) return null;
+  const low = share < LOW_PATIENCE, size = afoot ? QUEUE_BAR : 1;
   return {
     track: low ? 'patience-track-low' : 'patience-track', fill: low ? 'patience-low' : share >= HALF_PATIENCE ? 'patience-good' : 'patience-fair',
     // The bottom of the track stays a little over the head.

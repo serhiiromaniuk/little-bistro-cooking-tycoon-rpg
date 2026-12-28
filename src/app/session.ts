@@ -23,7 +23,8 @@ import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
 import { activeBreakdown, patchActive, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
-import { TICKS_PER_CELL } from '../core/movement';
+import { spotOf, TICKS_PER_CELL } from '../core/movement';
+import { cellKey } from '../core/paths';
 import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, preparedPortions, type BasketLine } from '../core/stock';
 import { prepDishes, prepQuote, startRejection, CHOP_ID } from '../core/recipes';
@@ -921,9 +922,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** The pictures to prepare for the rest of the shift, in arrival order. */
     arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
     /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the hatch. */
-    guests: () => state.guests.map(({ id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick }) => (
-      { id, type, phase, tableId, wantsToPay: phase === 'eating' && state.tick - sinceTick >= mealTicks(type), dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
-        returning: phase === 'to-desk' ? ware : null, smiling: (smiles.get(id) ?? 0) > state.tick })),
+    guests: () => state.guests.map((guest) => {
+      const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;
+      /** Next to pay: at the desk or on the way to it. The others at the till only wait behind. */
+      const atTill = (phase === 'paying' || phase === 'to-desk') && cellKey(spotOf(guest)) === cellKey(roomOf(state).layout.guestCells.desk);
+      return { id, type, phase, tableId, atTill, wantsToPay: phase === 'eating' && state.tick - sinceTick >= mealTicks(type), dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
+        returning: phase === 'to-desk' ? ware : null, smiling: (smiles.get(id) ?? 0) > state.tick };
+    }),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),
     refuseOrder: (orderId: string) => send({ type: 'REFUSE_ORDER', orderId }),
     /** An order for the hero in front, like a tap on the table: Lev is offered the switch to Mira. */

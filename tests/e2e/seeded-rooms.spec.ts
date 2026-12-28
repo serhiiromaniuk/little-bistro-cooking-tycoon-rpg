@@ -114,7 +114,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       state.tableWares = Object.fromEntries(Object.keys(seats).map(id => [id, null]));
       const template = state.guests[0]!;
       const places = [desk, ...deskNext, ...queue];
-      state.guests = places.map((cell, i) => ({ ...template, id: `g8-${i + 1}`, type: (['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer', 'student', 'grandma'] as const)[i]!, phase: i === 0 ? 'paying' : i < 3 ? 'to-desk' : 'queue', tableId: null, quality: i < 3 ? 80 : null, patience: 2700, sinceTick: i === 0 ? 1000 : 0, cell: { ...cell }, path: [], ware: null }));
+      state.guests = places.map((cell, i) => ({ ...template, id: `g8-${i + 1}`, type: (['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer', 'student', 'grandma'] as const)[i]!, phase: i === 0 ? 'paying' : i < 3 ? 'to-desk' : 'queue', tableId: null, quality: i < 3 ? 80 : null, patience: 300, sinceTick: i === 0 ? 1000 : 0, cell: { ...cell }, path: [], ware: null }));
       for (const guest of state.guests) guest.budgetMinor = guestTypes.find(type => type.id === guest.type)!.budgetMin;
       state.orders = state.guests.slice(0, 3).map(guest => ({ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 }));
       state.staff = staff.map(person => ({ id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell: { ...person.startCell }, walk: null, task: null, carrying: null }));
@@ -135,6 +135,12 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await cameraSettled(page);
+      // One coin at the till, and no bar or tag of a guest lies on another's.
+      const { marks, boxes } = await page.evaluate(() => ({ marks: window.__bistro!.marks!(), boxes: window.__bistro!.roomSignals!().boxes }));
+      expect(marks.filter(({ text }) => text.includes('₴'))).toHaveLength(1);
+      const signals = Object.entries(boxes).filter(([key]) => /^(guest|patience)-/.test(key));
+      expect(signals.filter(([key]) => key.startsWith('patience-')).length).toBeGreaterThan(2);
+      expect(signals.flatMap(([key, a], i) => signals.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([other]) => `${key} on ${other}`))).toEqual([]);
       await page.screenshot({ path: info.outputPath('crowd.png') });
     });
   }

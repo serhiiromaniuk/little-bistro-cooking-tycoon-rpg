@@ -101,7 +101,7 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 | Bottom left | Two portraits with a status icon and at most three words; the other hero's most urgent need; «Огляд» |
 | Bottom right | At most three actions that are possible now: break, throw away, queue, repair, set aside |
 
-In the room a patience bar sits just over the guest's head; in the line it is smaller and shows only below half.
+In the room a patience bar sits just over a seated guest's head; over somebody on their feet (line, way, till) it is smaller and shows only below half. Bars that would overlap are stacked.
 
 More orders or actions than three show as «+2», and one tap opens the full list. A critical alert stays visible during hand work.
 

@@ -153,7 +153,7 @@ Decision: buttons, portraits and every row of the list «Місця й дії» 
 
 - When the active hero arrives at a place, its name appears above it, stays, and fades out: 2 s together, the last 0.4 s is the fade. Walking away ends it. No repeat while he stands there. Reduced motion: no fade.
 - No permanent station names, action lines, ware signs, staff captions or leader lines, in the overview neither. No setting to bring them back.
-- What stays: the small table number on the table, the bistro name fixed above the door, state pictures (wanted dish, coin, patience, ready, burning, broken). Counts of ware are seen as stacks.
+- What stays: the small table number on the table, the bistro name fixed above the door, state pictures (wanted dish, coin, patience, ready, burning, broken). Counts of ware are seen as stacks. The till has one coin, over whoever pays next (and over a guest still waiting on their chair for a place there).
 - A blocked tap says why in one short line.
 
 ### Outside
@@ -302,7 +302,7 @@ They slice 4–8 at a time from this list, in this order.
 - [ ] T59 Touch, words and the calm shift screen, 14 turns, takes in T49
   - [ ] [hard] Polygons from `art/pack.py`, the hit rule of §5, camera framing by silhouettes; boxes and `hitBox` go; in the overview a place under 28 px opens its zone.
   - [ ] [worker] Active hero is no target; guests stand for their table; the floor does nothing.
-  - [ ] [worker] Arrival names for 2 s; remove `addSigns`, `signSpots`, leader lines, staff captions and ware signs.
+  - [ ] [worker] Arrival names for 2 s; remove `addSigns`, `signSpots`, leader lines and ware signs (staff captions went in T54).
   - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles.
   - [ ] [hard] The shift screen of RL (d): corners, tickets, portraits, one urgent signal.
   - [ ] [worker] Tickets with dish picture, table, patience, next step; details on tap.
