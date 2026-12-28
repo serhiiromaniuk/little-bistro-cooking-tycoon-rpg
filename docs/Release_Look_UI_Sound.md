@@ -25,7 +25,7 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 ## (a) Art quality and coverage — T45, T46
 
-**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. If that is not enough, make the HUD compact first: orders without their next step, then the actions behind one button. The room shrinks last, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall) and the containers join a view when that covers nothing tapped and the room shrinks by at most 7%, in the overview 40%. The fit reserves space for the work panel and first message when it can, and counts every chair and till place as taken. During hand work the panel counts as a fixed part of the HUD so the camera can keep the board and stove clear. Other panels, messages and guests coming and going leave the room still.
+**Framing.** The floor is a diamond, so the corners of the screen are free. Zone views fit the active zone to the height of the screen and the HUD lives in the corners. Shift the view where a HUD box would cover a station, table or guest of that zone. The HUD is compact at 667×320 and with «Великий текст», not by the camera's choice. The room shrinks to clear it, and never below release acceptance 1; if even that leaves something covered, the view that covers the least wins. The menu board and name sign (right of the hall) and the containers join a view when that covers nothing tapped and the room shrinks by at most 7%, in the overview 40%. The fit reserves space for the work panel and first message when it can, and counts every chair and till place as taken. During hand work the panel counts as a fixed part of the HUD so the camera can keep the board and stove clear. Other panels, messages and guests coming and going leave the room still.
 
 **Canvas.** It takes the shape of the viewport, from 16:9 to 20:9, and is 900 px high («Висока», the default) or 720 («Економна»). That is at most 2000×900, fewer pixels than the 1920×1080 trial. The world stays 960×540 units. If the high setting averages under 45 rendered FPS over ten continuous active seconds at the 60 FPS cap, drop to 720 once for the session; a pause, resize or change of cap starts the count again. An explicit `?size=` in the harness is never changed.
 
@@ -97,7 +97,7 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 |---|---|
 | Top left | One line: time, cash, rating. Tap: the day so far, shift, stop list, all notices. |
 | Top right | «Бістро» and pause; «Відкрити» in the morning |
-| Left | Up to three orders: number, dish picture, table, patience. The first also says its next step. Tap one for its guest, price, substitution, warning, «Першим», «Попередити», «Відмовити», which still asks once more. |
+| Left | Up to three orders: number, dish picture, table, patience. The first also says its next step or its reason. Tap one for its guest, price, substitution, warning, «Першим», «Попередити», «Відмовити», which still asks once more. «+N» beside the third opens them all. The list never scrolls. |
 | Bottom left | Two portraits with a status icon and at most three words; the other hero's most urgent need; «Огляд» |
 | Bottom right | At most three actions that are possible now: break, throw away, queue, repair, set aside |
 

@@ -2,6 +2,7 @@ import { TICKS_PER_GAME_MINUTE } from '../core/clock';
 import { CLOSING_TICKS } from '../core/day';
 import { EARLY_CLOSE_SCORE } from '../core/reviews';
 import { PASS_PLACES } from '../core/state';
+import type { ReactNode } from 'react';
 import type { ShiftOffer } from '../app/session';
 import type { Notice } from './notices';
 import { Button, Card, Chip, Panel } from './parts';
@@ -24,9 +25,9 @@ function ShiftChoices({ offer: { stopped, leaving, orders }, setSeating, closeEa
   </section>;
 }
 
-export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, notices, shift, close }: {
+export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, notices, shift, story, close }: {
   day: number; serviceEnd: string | null; served: number; lost: number; pass: number; stopList: readonly string[];
-  notices: readonly Notice[]; shift: ShiftChooser | null; close: () => void;
+  notices: readonly Notice[]; shift: ShiftChooser | null; story?: ReactNode; close: () => void;
 }) {
   const dishOf = useDishOf();
   return <Panel title={`День ${day}`} className="shift-panel" close={close}>
@@ -41,5 +42,6 @@ export function ShiftPanel({ day, serviceEnd, served, lost, pass, stopList, noti
       </li>)}</ul>
     </Card>}
     {shift && <ShiftChoices {...shift} />}
+    {story}
   </Panel>;
 }

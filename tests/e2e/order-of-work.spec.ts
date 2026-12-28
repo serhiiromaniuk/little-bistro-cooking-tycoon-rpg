@@ -43,7 +43,8 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await expect(page.locator('.hint-card')).toHaveCount(0);
 
   await expect.poll(() => mark(page, 'station-tea-corner')).toEqual(['1', 'tea']);
-  await button(page, /^Першим: Яєчня, стіл 3/).tap();
+  await page.locator('.ticket[aria-label^="Яєчня, стіл 3"] button').tap();
+  await button(page, 'Першим').tap();
   await expect.poll(() => mark(page, 'station-fridge')).toEqual(['1', 'fried-eggs']);
   await placesClearOfTickets(page);
   await page.screenshot({ path: test.info().outputPath('preview.png') });
@@ -53,7 +54,7 @@ test('the third order goes first, and its dish is followed from the pass to a ta
   await expect(page.getByRole('button', { name: /^Лев, несе яєчню до плити/ })).toBeVisible();
   await advanceUntil(page, async () => mark(page, 'pan-stove')).toEqual(['1', null]);
   expect(await page.evaluate(() => window.__bistro!.decorProp!('pan-stove')?.frame)).toBe('food-fried-eggs-1');
-  await expect(page.locator('.ticket').first()).toContainText('На плиті');
+  await expect(page.locator('.ticket').first().getByRole('button')).toHaveAttribute('aria-label', /На плиті/);
   expect((await mark(page, 'time-stove'))![0]).toMatch(/^\d+с$/);
   await tap(page, 'stove');
   await expect(page.getByText(/^Яєчня ще готується · ще \d+ с$/)).toBeVisible();

@@ -1,7 +1,7 @@
 // The first night, led by its hints, then what the guest book, the report and the skill map keep (T19,
 // T20, Q25). The test clock hurries the waiting.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, skipComic } from './fixtures';
+import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, skipComic, ticketOf } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -132,8 +132,8 @@ test('the first night leads by its hints to a purchase and the guest book, which
   await tapTarget(guest.tableId!);
   const ticket = page.locator('.ticket');
   const ticketSays = (label: RegExp) => advanceUntil(page, () => ticket.and(page.getByLabel(label)).count()).toBe(1);
-  await advanceUntil(page, () => ticket.filter({ hasText: 'Чай' }).count()).toBe(1);
-  await expect(ticket).toContainText('Чай', { timeout: 10000 });
+  await advanceUntil(page, () => ticketOf(page, 'Чай').count()).toBe(1);
+  await expect(ticket).toHaveAttribute('aria-label', /^Чай/, { timeout: 10000 });
   await page.getByRole('button', { name: /^Лев,/ }).tap();
   await collect(page, 'tea-corner');
   await tapTarget('stove');
@@ -197,7 +197,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await targetPoint(page, 'table-1');
   await page.screenshot({ path: test.info().outputPath('guests.png') });
   await tapTable();
-  await expect(page.locator('.ticket')).toContainText('Чай', { timeout: 10_000 });
+  await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /^Чай/, { timeout: 10_000 });
   await tapTable();
   await expect(page.locator('.ticket')).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
   await expect.poll(async () => {
@@ -231,21 +231,28 @@ test('Mira warns a waiting guest once, and the warning stays spent after a reloa
   await reloadAndContinue(page);
   const ticket = page.locator('.ticket');
   const warn = button(page, 'Попередити');
+  const openTicket = () => ticket.getByRole('button').tap();
   // Lev is in front, and the hall is not his.
+  await openTicket();
   await warn.tap();
   await expect(page.locator('.switch-prompt')).toContainText('Це робота Міри');
   await button(page, 'Перемкнути').tap();
   await page.setViewportSize({ width: 667, height: 320 });
   await cameraSettled(page);
+  await openTicket();
   await page.screenshot({ path: test.info().outputPath('warning-offer.png') });
   await warn.tap();
+  await openTicket();
   await expect(button(page, 'Міра йде')).toBeDisabled();
   await expect(ticket).toHaveAttribute('aria-label', /попереджено/, { timeout: 15_000 });
   await expect(warn).toHaveCount(0);
+  await button(page, 'Закрити').tap();
   await expect.poll(async () => (await saved(page))?.guests[0]?.warned).toBe(true);
   await page.screenshot({ path: test.info().outputPath('warning-spent.png') });
   await reloadAndContinue(page);
   await expect(ticket).toHaveAttribute('aria-label', /попереджено/);
+  await openTicket();
+  await expect(page.locator('.ticket-panel')).toContainText('Гостя попереджено');
   await expect(warn).toHaveCount(0);
 });
 

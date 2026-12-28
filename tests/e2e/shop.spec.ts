@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
 import { paintedIcons } from './icons';
 import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
@@ -178,8 +178,8 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await skipTo(page, first!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
-  await advanceUntil(page, () => ticket(page).filter({ hasText: 'Яєчня' }).count()).toBe(1);
-  await expect(ticket(page)).toContainText('Яєчня', { timeout: 10_000 });
+  await advanceUntil(page, () => ticketOf(page, 'Яєчня').count()).toBe(1);
+  await expect(ticket(page)).toHaveAttribute('aria-label', /^Яєчня/, { timeout: 10_000 });
   await serveAndCharge(page, 'fried-eggs');
   await expect(page.locator('.hud-info')).toContainText('666 ₴');
 
@@ -193,8 +193,8 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await skipTo(page, second!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
-  await advanceUntil(page, () => ticket(page).filter({ hasText: 'Чай' }).count()).toBe(1);
-  await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
+  await advanceUntil(page, () => ticketOf(page, 'Чай').count()).toBe(1);
+  await expect(ticket(page)).toHaveAttribute('aria-label', /^Чай/, { timeout: 10_000 });
   await expect(ticket(page)).toHaveAttribute('aria-label', /31 ₴/);
   await page.screenshot({ path: test.info().outputPath('board.png') });
   await serveAndCharge(page, 'tea');
@@ -384,7 +384,7 @@ test('after a loan is spent the emergency menu feeds the next day', async ({ pag
   await skipTo(page, first!.tick + 60);
   await hero(page, 2);
   await tap(page, 'table-1');
-  await expect(ticket(page)).toContainText('Чай', { timeout: 10_000 });
+  await expect(ticket(page)).toHaveAttribute('aria-label', /^Чай/, { timeout: 10_000 });
   await serveAndCharge(page, 'tea');
   await expect(page.locator('.hud-info')).toContainText('80 ₴');
   const end = await saved(page);

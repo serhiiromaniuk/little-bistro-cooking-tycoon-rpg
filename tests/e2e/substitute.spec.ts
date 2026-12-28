@@ -19,11 +19,13 @@ test('an order without butter is made with oil and shows the quality it costs', 
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.locator('.fullscreen-note button').tap();
 
+  await page.locator('.ticket button').tap();
   const swap = page.locator('.ticket-swap');
-  await expect(swap).toHaveText('масло → олія · якість −5');
+  await expect(swap).toHaveText('Заміна: масло → олія · якість −5');
   // The line is whole on the small screen.
   expect(await swap.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('substitute-ticket.png') });
+  await page.getByRole('button', { name: 'Закрити' }).tap();
 
   await collect(page);
   const stove = await targetPoint(page, 'stove');
@@ -31,5 +33,6 @@ test('an order without butter is made with oil and shows the quality it costs', 
   await expect.poll(async () => (await savedSlots(page)).primary!.state.stations.stove?.food, { timeout: 15_000 })
     .toMatchObject({ costMinor: 2300, swapped: ['butter'] });
   expect((await savedSlots(page)).primary!.state.batches.map(({ count }) => count)).toEqual([0, 0]);
-  await expect(swap).toHaveText('масло → олія · якість −5');
+  await page.locator('.ticket button').tap();
+  await expect(swap).toHaveText('Заміна: масло → олія · якість −5');
 });

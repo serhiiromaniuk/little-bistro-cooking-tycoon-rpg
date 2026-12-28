@@ -33,7 +33,7 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
       await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
-      await expect(page.locator('.ticket')).toHaveCount(state.guests.length);
+      await expect(page.locator('.ticket')).toHaveCount(Math.min(state.guests.length, 3));
       await page.waitForFunction(() => !!window.__bistro?.touch);
       // No place is named, and every table in the room has its number.
       expect(await page.evaluate(names => window.__bistro!.words!().filter(word => names.includes(word)), entries.map(({ name }) => name))).toEqual([]);

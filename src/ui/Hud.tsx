@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { agree } from '../content/dishes';
 import { HERO_STATES, heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
@@ -7,7 +7,7 @@ import { START_REPUTATION } from '../core/reviews';
 import type { HeroId, QueuedTask } from '../core/state';
 import type { CookState, Kitchen, Queue } from '../app/session';
 import { aggregateNotices, type Notice } from './notices';
-import { OrderTickets } from './OrderTickets';
+import { OrdersPanel, OrderTickets, TicketPanel, TICKETS_SHOWN } from './OrderTickets';
 import { TaskPanel, type ManualTask } from './TaskPanel';
 import { HudPortrait, HudIcon } from './HudArt';
 import { PrepPanel, type PrepChooser } from './PrepPanel';
@@ -18,6 +18,13 @@ import { money } from '../content/money';
 import { useDishOf } from './familyBook';
 
 const timeText = (time: number) => `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
+/** A phone as small as 667×320 takes the compact form, as «Великий текст» does on any. */
+const SMALL_SCREEN = '(max-width: 740px), (max-height: 360px)';
+function watchSmallScreen(changed: () => void) {
+  const query = matchMedia(SMALL_SCREEN);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+}
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null };
 const emptyQueue: Queue = { queued: null, options: [] };
 const kitchenJobs: Partial<Record<string, { short: string; full: string }>> = {
@@ -48,15 +55,16 @@ function OpenButton({ open, paused }: { open: () => void; paused: boolean }) {
   return <Button tone="main" className="open-bistro" onClick={open} disabled={paused || fresh}>Відкрити</Button>;
 }
 
-export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, openBistro, viewBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], serviceEnd, stopList = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, shelveAndTake = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story }: { served?: number; lost?: number; paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; viewBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; serviceEnd?: number; stopList?: readonly string[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; shelveAndTake?: () => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode }) {
+export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, openBistro, viewBistro, pause, selectHero, activeHero, toggleOverview, overview, switchPrompt, walking, status = '', rejection = null, message = null, notices = [], serviceEnd, stopList = [], task = null, cash = 0, reputation = START_REPUTATION, kitchen = emptyKitchen, refuseOrder = () => {}, prioritizeOrder = () => {}, warnGuest = () => {}, discardFood = () => {}, shelveAndTake = () => {}, queue = emptyQueue, queueTask = () => {}, cancelQueued = () => {}, cook = null, takeBreak = () => {}, prep = null, shift = null, repair = null, hintCard, story, largeText = false }: { served?: number; lost?: number; paused?: boolean; minute: number; clock: { day: number; phase: string; minute: number | null }; openBistro: () => void; viewBistro: () => void; pause: () => void; selectHero: (id: string) => void; activeHero: string; toggleOverview: () => void; overview: boolean; switchPrompt: HeroId | null; walking: string; status?: string; rejection?: string | null; message?: string | null; notices?: readonly Notice[]; serviceEnd?: number; stopList?: readonly string[]; task?: ManualTask | null; cash?: number; reputation?: number; kitchen?: Kitchen; refuseOrder?: (orderId: string) => void; prioritizeOrder?: (orderId: string) => void; warnGuest?: (orderId: string) => void; discardFood?: (heroId: string) => void; shelveAndTake?: () => void; queue?: Queue; queueTask?: (job: QueuedTask) => void; cancelQueued?: () => void; cook?: CookState | null; takeBreak?: () => void; prep?: PrepChooser | null; shift?: ShiftChooser | null; repair?: RepairChooser | null; hintCard?: ReactNode; story?: ReactNode; largeText?: boolean }) {
   const dishOf = useDishOf();
   const clock = gameClock.minute === null ? null : timeText(gameClock.minute);
   const alert = aggregateNotices(notices);
-  const [panel, setPanel] = useState<'day' | 'repair' | 'actions' | null>(null);
+  const compact = useSyncExternalStore(watchSmallScreen, () => matchMedia(SMALL_SCREEN).matches, () => false) || largeText;
+  const [panel, setPanel] = useState<'day' | 'repair' | 'actions' | 'orders' | { orderId: string } | null>(null);
   const close = () => setPanel(null);
-  function open(next: 'day' | 'repair' | 'actions', button: HTMLButtonElement) {
+  function open(next: NonNullable<typeof panel>, button?: HTMLButtonElement) {
     // Touch in Safari does not focus the trigger by itself.
-    button.focus();
+    button?.focus();
     setPanel(next);
   }
   const shiftOpen = panel === 'day' && !paused;
@@ -86,9 +94,20 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     if ((!more && panel === 'actions') || (!repair && panel === 'repair')) close();
   }, [more, panel, repair]);
   const actionsOpen = panel === 'actions' && more && !paused;
+  const ticket = typeof panel === 'object' && panel ? kitchen.tickets.find(({ id }) => id === panel.orderId) : undefined;
+  const ordersOpen = panel === 'orders' && kitchen.tickets.length > TICKETS_SHOWN && !paused;
+  // An order that is gone takes its panel with it.
+  const gone = (typeof panel === 'object' && !!panel && !ticket) || (panel === 'orders' && kitchen.tickets.length <= TICKETS_SHOWN);
+  useEffect(() => { if (gone) close(); }, [gone]);
+  // The compact form says a step once: the first ticket has it, so Lev's portrait does not repeat it.
+  const first = kitchen.tickets[0];
+  const onTicket = compact && first ? first.call?.words ?? first.next : null;
+  // A full column sends the talk behind the top line: three tickets fill it, two with large text, where a hint counts as one.
+  const rows = kitchen.tickets.length + (largeText && kitchen.tickets.length === 1 && hintCard ? 1 : 0);
+  const storyInColumn = kitchen.tickets.length > 0 && rows < (largeText ? 2 : TICKETS_SHOWN);
   const rating = starsText(reputation);
   const day = `День ${gameClock.day}`;
-  return <div className="hud" aria-label="Ігрова панель">
+  return <div className="hud" data-compact={compact || undefined} aria-label="Ігрова панель">
     <div className="hud-top">
       <Button className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={event => open('day', event.currentTarget)}
         aria-label={`${day}${clock ? `, ${clock}` : ''}. Каса: ${money(cash)}. Рейтинг: ${rating}`}>
@@ -120,7 +139,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const state: (typeof HERO_STATES)[number] = held ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
       const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
       const words = shortSignal ?? verb ?? step ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ready);
-      const text = words[0]!.toUpperCase() + words.slice(1);
+      const text = !signal && !verb && step !== null && step === onTicket ? '' : words[0]!.toUpperCase() + words.slice(1);
       const statusClass = signal ? `hero-signal hero-signal-${signal.urgency}` : moving ? 'hero-moving' : 'hero-idle';
       return <div className="hero" key={id}>
         <Button onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
@@ -141,14 +160,16 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     <div className="panel-spot" />
     {/* The chooser takes the place of the hand work; a pause covers both. */}
     {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
-    {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} close={close} />}
+    {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} story={storyInColumn ? null : story} close={close} />}
+    {ticket && !paused && <TicketPanel key={ticket.id} ticket={ticket} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} close={close} />}
+    {ordersOpen && <OrdersPanel tickets={kitchen.tickets} open={orderId => open({ orderId })} close={close} />}
     {repairOpen && <RepairPanel {...repair} close={close} />}
     <div className="side-column">
-      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} />}
+      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} open={(orderId, button) => open({ orderId }, button)} showAll={button => open('orders', button)} />}
       {/* With tickets the camera frames the room beside this column; without them the room leaves the right edge free.
           Two orders fill the column by themselves, so then the hint waits. */}
       {kitchen.tickets.length === 1 && hintCard}
-      {story && kitchen.tickets.length > 0 && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
+      {story && storyInColumn && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
     </div>
     {kitchen.tickets.length === 0 && hintCard}
     <div className="toasts">

@@ -4,7 +4,7 @@ import { findDish } from '../../src/content/dishes';
 import { lookOf } from '../../src/content/looks';
 import { hireWorker } from '../../src/core/staff';
 import { awaitEggs, pan, raw, takeWares } from '../unit/waiting';
-import { advanceUntil, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const saved = async (page: Page): Promise<GameState | undefined> => (await savedSlots(page)).primary?.state;
@@ -92,20 +92,21 @@ test('Ostap says why he waits with a toast while Lev’s pans fill both burners,
   await page.addStyleTag({ content: '.dev-panel { display: none; }' });
 
   const why = 'Остап чекає: обидві конфорки зайняті';
-  const ticket = page.locator('.ticket').filter({ hasText: 'Тост із сиром' });
+  // Not the first order, so the reason is in what its button says, not on the card.
+  const ticket = ticketOf(page, 'Тост із сиром').getByRole('button');
   await advanceUntil(page, () => says(page)).toBe('Остап · чекає: обидві конфорки зайняті · тост із сиром');
   await expect(page.getByRole('status').filter({ hasText: why })).toBeVisible();
-  await expect(ticket).toContainText(why);
+  await expect(ticket).toHaveAttribute('aria-label', new RegExp(why));
   await page.screenshot({ path: test.info().outputPath('cook-waits.png') });
 
   // The eggs get ready: he leaves both pans where they are, and the reason stays up.
   await advanceUntil(page, () => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(1125);
-  await expect(ticket).toContainText(why);
+  await expect(ticket).toHaveAttribute('aria-label', new RegExp(why));
   await expect(page.getByRole('status').filter({ hasText: why })).toBeVisible();
   const stove = await targetPoint(page, 'stove');
   await page.touchscreen.tap(stove.x, stove.y);
   await advanceUntil(page, () => says(page)).toBe('Остап · стежить за плитою');
-  await expect(ticket).toContainText('Готує Остап');
+  await expect(ticket).toHaveAttribute('aria-label', /Готує Остап/);
   await expect(page.getByRole('status').filter({ hasText: why })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('cook-goes-on.png') });
   await advanceUntil(page, async () => (await saved(page))?.pass.map(({ dishId, byStaff }) => [dishId, byStaff])).toEqual([['toast', true]]);

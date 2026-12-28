@@ -1,7 +1,7 @@
 // Recipes of several stations (T22): a night's shopping and a new recipe on the menu, then a salad and
 // a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { bothSizes, collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { bothSizes, collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
 import { paintedIcons } from './icons';
 import { ingredients } from '../../src/content/ingredients';
 import { heroRoles } from '../../src/content/heroes';
@@ -14,7 +14,9 @@ import { awaitEggs, plated, takeWares } from '../unit/waiting';
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const hero = (page: Page, n: 1 | 2) => button(page, new RegExp(`^${heroRoles[`hero-${n}`].name},`)).tap();
 const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
-const next = (page: Page, dish: string) => page.locator('.ticket', { hasText: dish }).locator('strong');
+// Only the first card shows its step; every card's button says its own.
+const onTicket = (page: Page, dish: string) => ticketOf(page, dish).getByRole('button');
+const saying = (words: string) => new RegExp(`\\. ${words}\\. `);
 const carried = async (page: Page, index = 0) => (await heroes(page))[index]!.carrying;
 const advance = (page: Page, ticks: number) => page.evaluate((count) => window.__bistro!.advanceFrames!(count), ticks);
 
@@ -52,8 +54,8 @@ async function serve(page: Page, dishId: string, tableId: string) {
   await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe(dishId);
   await expect.poll(async () => (await carried(page, 1))?.dishId, { timeout: 15_000 }).toBe(dishId);
   await tap(page, tableId);
-  await advanceUntil(page, () => page.locator('.ticket', { hasText: findDish(dishId)!.name }).evaluate((el) => el.className)).toMatch(/ticket-(eating|paying)/);
-  await expect(page.locator('.ticket', { hasText: findDish(dishId)!.name })).toHaveClass(/ticket-(eating|paying)/, { timeout: 15_000 });
+  await advanceUntil(page, () => ticketOf(page, findDish(dishId)!.name).evaluate((el) => el.className)).toMatch(/ticket-(eating|paying)/);
+  await expect(ticketOf(page, findDish(dishId)!.name)).toHaveClass(/ticket-(eating|paying)/, { timeout: 15_000 });
 }
 
 test('menu, stock and order rows show the pictures of their dishes and products at 667×320', async ({ page }) => {
@@ -98,7 +100,7 @@ test('menu, stock and order rows show the pictures of their dishes and products 
   await expect(page.locator('.ticket')).toHaveCount(2);
   expect(await paintedIcons(page.locator('.tickets'), 'hud')).toEqual(ordered.map(id => `dish-${id}`));
   // Nothing of an order's words is cut off beside its picture.
-  expect(await page.locator('.ticket').evaluateAll(all => all.flatMap(row => [...row.querySelectorAll('.ticket-text span, .ticket-text strong')]
+  expect(await page.locator('.ticket').evaluateAll(all => all.flatMap(row => [...row.querySelectorAll('button *')]
     .filter(el => el.getBoundingClientRect().right > row.getBoundingClientRect().right || (el.clientWidth && el.scrollWidth > el.clientWidth))
     .map(el => el.textContent)))).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('icons-orders.png') });
@@ -145,9 +147,9 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   await resume(page);
 
   await collect(page);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Наріж на дошці · стіл 1');
+  await expect(onTicket(page, 'Овочевий салат')).toHaveAttribute('aria-label', saying('Наріж на дошці · стіл 1'));
   await work(page, 'cutting-board', 2);
-  await expect(next(page, 'Овочевий салат')).toHaveText('Виклади на стільниці · стіл 1');
+  await expect(onTicket(page, 'Овочевий салат')).toHaveAttribute('aria-label', saying('Виклади на стільниці · стіл 1'));
   await work(page, 'counter', 3);
   await pass(page);
 
@@ -164,18 +166,18 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   expect((await heroes(page))[0]!.task!.progress).toBeGreaterThan(30);
   await advanceUntil(page, async () => (await carried(page))?.stepsDone).toBe(2);
   await expect.poll(async () => (await carried(page))?.stepsDone, { timeout: 20_000 }).toBe(2);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Поставити на плиту');
+  await expect(onTicket(page, 'Паста з томатами')).toHaveAttribute('aria-label', saying('Поставити на плиту'));
   await tap(page, 'stove');
-  await advanceUntil(page, () => next(page, 'Паста з томатами').textContent()).toBe('Зачекати біля плити');
-  await expect(next(page, 'Паста з томатами')).toHaveText('Зачекати біля плити', { timeout: 15_000 });
+  await advanceUntil(page, () => onTicket(page, 'Паста з томатами').getAttribute('aria-label')).toMatch(saying('Зачекати біля плити'));
+  await expect(onTicket(page, 'Паста з томатами')).toHaveAttribute('aria-label', saying('Зачекати біля плити'), { timeout: 15_000 });
 
   // It boils while the daughter serves the salad.
   await serve(page, 'salad', 'table-1');
   await advance(page, findDish('pasta')!.heatingTicks);
   await hero(page, 1);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Зніми з плити · стіл 2');
+  await expect(onTicket(page, 'Паста з томатами')).toHaveAttribute('aria-label', saying('Зніми з плити · стіл 2'));
   await work(page, 'stove', 3);
-  await expect(next(page, 'Паста з томатами')).toHaveText('Виклади на стільниці · стіл 2');
+  await expect(onTicket(page, 'Паста з томатами')).toHaveAttribute('aria-label', saying('Виклади на стільниці · стіл 2'));
   await work(page, 'counter', 4);
   await page.screenshot({ path: test.info().outputPath('pasta.png') });
   await pass(page);
@@ -227,11 +229,11 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   await page.reload();
   await resume(page);
   await collect(page);
-  await expect(next(page, 'Млинці')).toHaveText('Збий тісто на стільниці · стіл 1');
+  await expect(onTicket(page, 'Млинці')).toHaveAttribute('aria-label', saying('Збий тісто на стільниці · стіл 1'));
   await work(page, 'counter', 2);
   await tap(page, 'stove');
-  await advanceUntil(page, () => next(page, 'Млинці').textContent()).toBe('Зачекай біля плити · стіл 1');
-  await expect(next(page, 'Млинці')).toHaveText('Зачекай біля плити · стіл 1', { timeout: 15_000 });
+  await advanceUntil(page, () => onTicket(page, 'Млинці').getAttribute('aria-label')).toMatch(saying('Зачекай біля плити · стіл 1'));
+  await expect(onTicket(page, 'Млинці')).toHaveAttribute('aria-label', saying('Зачекай біля плити · стіл 1'), { timeout: 15_000 });
   await advance(page, 140);
   await work(page, 'stove', 3);
   await work(page, 'counter', 4);
@@ -283,7 +285,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', a
   await page.reload();
   await resume(page);
   await collect(page);
-  await expect(next(page, 'Салат капрезе')).toHaveText('Наріж на дошці · стіл 1');
+  await expect(onTicket(page, 'Салат капрезе')).toHaveAttribute('aria-label', saying('Наріж на дошці · стіл 1'));
   await work(page, 'cutting-board', 2);
   await work(page, 'counter', 3);
   await pass(page);

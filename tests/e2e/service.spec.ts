@@ -1,6 +1,6 @@
 // One guest from the real day plan, with both heroes and a reload before payment (Q07, Q11).
 import type { Page } from '@playwright/test';
-import { leaveShift, collect, advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning } from './fixtures';
+import { leaveShift, collect, advanceUntil, expect, heroes, savedSlots, targetPoint, test, playMorning, ticketOf } from './fixtures';
 import { heroRoles } from '../../src/content/heroes';
 
 async function tapTarget(page: Page, id: string) {
@@ -54,8 +54,8 @@ test('the dishwasher runs during toast assembly, then the plate is washed and a 
   await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.guests[0]?.phase).toBe('ordering');
   await expect.poll(async () => (await savedSlots(page)).primary?.state.guests[0]?.phase, { timeout: 10_000 }).toBe('ordering');
   await tapTarget(page, 'table-1');
-  await advanceUntil(page, () => ticket(page).filter({ hasText: 'Тост із сиром' }).count()).toBe(1);
-  await expect(ticket(page)).toContainText('Тост із сиром', { timeout: 10_000 });
+  await advanceUntil(page, () => ticketOf(page, 'Тост із сиром').count()).toBe(1);
+  await expect(ticket(page)).toHaveAttribute('aria-label', /^Тост із сиром/, { timeout: 10_000 });
   await hero(page, 1).tap();
   await tapTarget(page, 'sink');
   const dishwasher = page.getByRole('button', { name: 'Запустити посудомийку' });

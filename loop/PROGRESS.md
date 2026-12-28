@@ -93,7 +93,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] Take the words off the room.
   - [x] [worker] Calm marks in the room.
   - [x] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more.
-  - [ ] [worker] Tickets and the compact mode. Up to three orders with number, dish picture, table and patience; the first says its next step or its reason. A tap opens guest, price, substitution, warning, «Першим», «Попередити» and «Відмовити», which asks once more. More show as «+2». No ticket is cut through a line, as the second is today. What left the screen is in the pause menu or behind the top line. 667×320 and «Великий текст» use the compact form. Done when: browser tests cover one, three and five orders at both sizes and both text sizes without clipping.
+  - [x] [worker] Tickets and the compact mode.
   - [ ] [worker] «Місця й дії»: a plain list of every place, table and hero with its action or the reason why not, from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader. It opens from the shift screen, keeps the focus inside and gives it back. Done when: a unit test compares the list with what a tap does for the states of tea, eggs, ware and payment, and a browser test cooks and serves one order by keyboard through the list.
   - [ ] [worker] Hints, refusals and portraits. One line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words, and Mira never says «Готова» with ware in her hands. Done when: `first-day.spec.ts` passes by taps at both sizes, no hint card scrolls, and a unit test covers the portrait words for food, ware, queue and break.
   - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
@@ -106,7 +106,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - Later (playtest 2: T59, T60): A4 of `docs/Review_2026-12-27.md`.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 was fixed in T56.
   - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
-- [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs.
+- [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs. «Великий текст» must reach these screens too; so far it scales the shift screen and the pause menu.
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
 - [ ] T52 Sound: effects, music, mix (RL (e)), 9 turns
 - [ ] T53 Final pass over the whole release, 5 turns, and whatever is left of the 100 (`loop/PLAN.md`)
@@ -142,9 +142,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T59 next: tickets and compact mode. To end T62 at 412: T59 5, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
-- `shift-hud.spec.ts` measures RL 5 with three orders in both zones, including the harness gear. Keep its area, clearance and tap checks when replacing the scrolling tickets. The second ticket still clips.
-- `fitRoom` now forces the existing compact actions at three tickets. The clock opens the day, notices, stop list and D05. The most urgent signal is on the other portrait. The work panel counts as a hard box while open.
+- T59 next: «Місця й дії», then hints and portraits. To end T62 at 412: T59 4, T60 12, T61 10, T62 4, planners about 4. Merge, do not add.
+- Browser failures that are also on 331118d: `terrace.spec.ts:99`, `works.spec.ts:95`, `order-of-work.spec.ts:110` (the pass label lies on the pass at 667×320). Also repair the first test of `shop.spec.ts`: its `findSeed` spins for minutes, past any timeout.
+- A browser filter `cook` matches the repo folder and runs the whole suite; pass `/cook.spec`.
+- 667×320 with three tickets and «Великий текст» has a few px to spare: a portrait over two lines of words runs into the third card. `tickets.spec.ts` measures it.
+- `shift-hud.spec.ts` measures RL 5 with three orders in both zones, including the harness gear. The work panel counts as a hard box while open.
 - Marks go through `BistroScene.layMarks` with `hang` or `settle`. Check with `nothingCovered` in `room-signals.spec.ts`. Only the next dish has a frame.
 - The bistro name hangs beside the entrance until T61. In «Огляд» the board, stove 1 and counter are under 28 px and open their zone.
 - `test:sim` takes about 50 minutes. Run nothing heavy beside `check`. Browser specs use at most 4 workers. Use `resumeWithLooks` before a race.

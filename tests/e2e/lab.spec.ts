@@ -114,7 +114,7 @@ test('a trial becomes a named dish that is cooked, sold and written out', async 
   await button(page, 'Назад').tap();
   await load(page, day);
   const ticket = page.locator('.ticket');
-  await expect(ticket).toContainText(NAME);
+  await expect(ticket).toHaveAttribute('aria-label', new RegExp(`^${NAME}`));
 
   await collect(page);
   await tapTarget(page, 'counter');

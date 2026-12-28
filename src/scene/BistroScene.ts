@@ -592,7 +592,7 @@ export class BistroScene extends Phaser.Scene {
     const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
       .filter(box => box.width && box.height)
       .map(box => ({ left: Math.round(box.left - origin.left) - padding, top: Math.round(box.top - origin.top) - padding, right: Math.round(box.right - origin.left) + padding, bottom: Math.round(box.bottom - origin.top) + padding }));
-    const hard = boxes('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > :not(details), .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
+    const hard = boxes('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > :not(details, .tickets), .ticket, .ticket-more, .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
     const work = boxes('.task-panel');
     if (work.length) hard.push(...work);
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
@@ -625,11 +625,10 @@ export class BistroScene extends Phaser.Scene {
     const hall = this.framing === 'kitchen' || !signBoxes ? [] : [signBoxes.name, ...signBoxes.board ? [signBoxes.board] : []];
     return this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall;
   }
-  /** The view in CSS px. Makes the orders compact before it makes the room smaller. */
+  /** The view in CSS px. */
   private fitRoom(): CameraTransform {
     const { width, height } = this.canvasBox();
     const layout = this.session.room(), places = this.outlines(), { guests, line } = this.guestSpots();
-    const hud = document.querySelector<HTMLElement>('.hud');
     const fit = () => {
       const { hard, talk, soft } = this.hudBoxes(), taken = [...hard, ...talk];
       for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(0, 1)], taken]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
@@ -638,14 +637,7 @@ export class BistroScene extends Phaser.Scene {
       }
       return null;
     };
-    if (hud?.querySelector('.ticket:nth-child(3)')) hud.dataset.compact = 'actions';
-    else if (hud) delete hud.dataset.compact;
-    let target = fit();
-    if (hud?.querySelector('.tickets') && !hud.dataset.compact) for (const level of ['steps', 'actions']) {
-      if (target) break;
-      hud.dataset.compact = level;
-      target = fit();
-    }
+    const target = fit();
     const { hard, talk } = this.hudBoxes(), taken = [...hard, ...talk];
     const room = target ?? frameSilhouettes(this.framing, width, height, taken, layout, places, guests, SHRINK_FIRST)
       // Then the tables matter more than the heads of those who sit there.
@@ -698,7 +690,7 @@ export class BistroScene extends Phaser.Scene {
     if (moved || this.viewKey() !== this.cameraSize) {
       this.framing = framing;
       this.aimCamera(resize || graphics.reducedMotion() || this.session.paused(), !moved);
-      // The orders may have become compact while fitting.
+      // The fit may have moved what the key reads.
       this.cameraSize = this.viewKey();
     }
     this.cameraMotion.step(delta);

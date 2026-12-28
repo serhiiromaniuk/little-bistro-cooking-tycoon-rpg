@@ -14,6 +14,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
       <button type="button" onClick={keepCopy}>Зберегти копію</button>
       <button type="button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>Графіка</button>
       <button type="button" onClick={() => setHints(!hints)}>Підказки: {hints ? 'увімкнено' : 'вимкнено'}</button>
+      <button type="button" aria-pressed={settings.largeText} onClick={() => setSettings({ largeText: !settings.largeText })}>Великий текст</button>
     </div>
     <OfflineNote />
     {showSettings && <div className="graphics-settings" aria-label="Налаштування графіки">

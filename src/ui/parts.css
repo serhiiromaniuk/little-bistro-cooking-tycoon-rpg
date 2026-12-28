@@ -38,6 +38,13 @@
   --type-title: 20px;
   --heading: Kurale, Georgia, serif;
 }
+/* «Великий текст»: every size 1.2 times larger. */
+.game-screen[data-large-text] {
+  --text-scale: 1.2;
+  --type-small: 15.6px;
+  --type: 16.8px;
+  --type-title: 24px;
+}
 
 .ui-button {
   min-width: 44px;
@@ -57,7 +64,9 @@
 .ui-button:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; }
 .ui-button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .ui-icon-button { width: 44px; padding: 0; font-size: 18px; }
-.ui-chip { display: inline-flex; align-items: center; gap: var(--space-1); font: 400 17px/1 var(--heading); white-space: nowrap; }
+.ui-chip { display: inline-flex; align-items: center; gap: var(--space-1); font: 400 calc(17px * var(--text-scale, 1))/1 var(--heading); white-space: nowrap; }
+.ui-meter { display: block; flex: none; height: 4px; overflow: hidden; border-radius: 2px; background: #5b676d; }
+.ui-meter i { display: block; height: 100%; background: var(--gold); }
 .ui-card {
   padding: var(--space-2) var(--space-3);
   background: #fff9ed;

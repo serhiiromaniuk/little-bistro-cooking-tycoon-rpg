@@ -15,6 +15,11 @@ export function Chip({ children }: { children: ReactNode }) {
   return <span className="ui-chip">{children}</span>;
 }
 
+/** A length, so it reads without its colour; whoever shows it also says the number. */
+export function Meter({ value }: { value: number }) {
+  return <span className="ui-meter" aria-hidden="true"><i style={{ width: `${value}%` }} /></span>;
+}
+
 export function Card({ children }: { children: ReactNode }) {
   return <div className="ui-card">{children}</div>;
 }

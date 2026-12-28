@@ -63,8 +63,6 @@ button:disabled { opacity: .6; cursor: default; }
 .hero-face > .icon { position: absolute; top: -3px; left: -3px; --icon: 18px; box-shadow: 0 0 0 1px #4f3527; }
 .night-row > .icon + * { flex: 1; min-width: 0; }
 .night-preps li > .icon, .portions > .icon { display: inline-block; --icon: 28px; margin-right: .4rem; vertical-align: middle; }
-/* Two lines of an order's words high, so the third runs the full width under it. */
-.ticket-text > .icon { float: left; --icon: 26px; margin-right: .25rem; border-radius: .35rem; }
 .portrait-head { display: flex; align-items: center; gap: .75rem; --portrait: 64px; }
 .portrait-head > div { min-width: 0; }
 .night-content .portrait-head p { margin: .2rem 0; }
@@ -92,41 +90,45 @@ button:disabled { opacity: .6; cursor: default; }
 .hero-idle { color: #d6f3c8; }
 .hero-moving { color: #ffe28b; }
 /* The camera frames the room to the right of the tickets. */
-.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 56px); left: calc(var(--safe-left) + .5rem); width: 13rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
-/* About two and a quarter rows: the edge of a third shows that the list scrolls. */
-.tickets { flex: 0 1 auto; width: 100%; min-height: 3rem; max-height: 7.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
-.ticket { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 3rem; margin-bottom: .25rem; padding: 1px 1px 1px .5rem; border: 1px solid #5b676d; border-radius: .6rem; background: #29343af5; font-size: .75rem; line-height: 1.25; }
-.ticket:last-child { margin-bottom: 0; }
-.ticket-text { min-width: 0; overflow-wrap: anywhere; }
-.ticket-text span { display: block; }
-.ticket-text strong { color: #ffe28b; }
-.ticket-text .ticket-swap { color: #ffb4a8; }
-.ticket-impatient { border-color: #ff8d7e; border-width: 2px; }
-.ticket-impatient .ticket-waits { color: #ffb4a8; }
-
-.hud .ticket button { flex: none; min-width: 4rem; padding: .2rem; font-size: .7rem; }
-.hud .ticket .ticket-confirm { flex: 1; background: #9c2a12; }
-/* A third button needs a wider column; the camera frames the room from where the tickets end. */
-.side-column:has(.ticket-warn) { width: 17.5rem; }
-.side-column:has(.ticket-buttons, .ticket-confirm) { width: 17.5rem; }
-.hud .ticket:has(.ticket-warn) button:not(.ticket-text) { min-width: 4rem; padding: .2rem; font-size: .65rem; }
-.ticket-buttons { display: flex; gap: .375rem; }
-/* Three buttons leave no room for the text beside them. */
-.hud:not([data-compact="actions"]) .ticket:has(.ticket-warn) { flex-wrap: wrap; padding: .25rem .5rem; }
-.hud:not([data-compact="actions"]) .ticket:has(.ticket-warn) .ticket-text { flex-basis: 100%; }
-.ticket-actions { display: none; }
-/* The first one still says its step. */
-.hud[data-compact] .ticket:not(.ticket-first) .ticket-next strong { display: none; }
-.hud[data-compact="actions"] .side-column > :is(.tickets, .hint-card, .compact-story) { width: 11rem; }
-.hud[data-compact="actions"] .tickets:has(.ticket:nth-child(3)) { width: 168px; }
-.hud[data-compact="actions"] .ticket-actions { display: block; }
-/* The narrow column gives the picture its width out of «Дії» and the ticket's edge. */
-.hud[data-compact="actions"] .ticket { gap: .25rem; padding-left: .25rem; }
-.hud[data-compact="actions"] .ticket button.ticket-actions { min-width: 44px; }
-.hud[data-compact="actions"] .ticket-buttons { display: none; }
-.hud[data-compact="actions"] .ticket-buttons[data-open="true"] { display: flex; flex-direction: column; flex: 1; }
-.hud[data-compact="actions"] .ticket:has(.ticket-buttons[data-open="true"]) .ticket-text { display: none; }
+.side-column { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; top: calc(var(--safe-top) + 56px); left: calc(var(--safe-left) + .5rem); width: 11rem; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
+/* At most three whole tickets and «+N» beside the third: the list never scrolls and never shrinks. Only the
+   first has words to fill the column; the others are as narrow as they can be, so more of the room shows. */
+.tickets { display: flex; flex: none; flex-wrap: wrap; gap: var(--space-1); width: 100%; margin: 0; padding: 0; list-style: none; }
+.tickets > li { display: grid; }
+.tickets > .ticket-first { flex: 0 0 100%; }
+/* Room for «+N» beside it, and too wide for two to share a row. */
+.tickets > .ticket:not(.ticket-first) { flex: 0 0 calc(100% - 44px - var(--space-1)); }
+.hud .ticket-open { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 3px var(--space-2); text-align: left; }
+.hud[data-compact] .ticket-open { gap: 1px; padding: 2px 6px; }
+.ticket-head { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.ticket-head .icon { --icon: 26px; border-radius: .35rem; }
+.hud[data-compact] .ticket-head .icon { --icon: 24px; }
+.ticket-number { min-width: 1ch; font: 400 var(--type-title)/1 var(--heading); color: var(--gold); }
+.ticket-alert { margin-left: auto; color: #ffb4a8; }
+.ticket-next { display: block; overflow-wrap: anywhere; color: #ffe28b; }
+.hud .ticket-impatient .ticket-open { border: 2px solid #ff8d7e; }
+.ticket-impatient .ui-meter i { background: #ff8d7e; }
+.ticket-swap { color: var(--danger); }
+.ticket-panel { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 64px); }
+.ticket-panel .icon { display: inline-block; --icon: 28px; margin-right: var(--space-2); vertical-align: middle; }
+/* «Відмовити», and «Ні» in its place, keep the right column. */
+.ticket-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.ticket-refuse { grid-column: 3; }
+.ticket-confirm { grid-column: 1; }
+/* One height, also where «Так, відмовити» takes two lines. */
+.ticket-buttons .ui-button { min-height: 52px; }
+.ui-panel.orders-panel { width: min(520px, 100% - var(--safe-left) - var(--safe-right) - 16px); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 64px); }
+.order-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.order-list li { display: grid; }
+.hud .order-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; text-align: left; }
+.order-row .icon { --icon: 32px; }
+.order-row small { display: block; font-size: var(--type-small); font-weight: 400; }
 .compact-story { display: none; }
+/* The top line is wider with large text, so messages go under it. */
+.game-screen[data-large-text] .hud .toasts { top: calc(var(--safe-top) + 4rem); }
+/* Larger words on a portrait of the same width: less of it goes to the face and the edges, and the column starts higher. */
+.game-screen[data-large-text] .hud-bottom .hero > button { padding: 2px; --portrait: 28px; line-height: 1.15; }
+.game-screen[data-large-text] .side-column { top: calc(var(--safe-top) + 54px); }
 /* Messages sit between the day and the buttons at the top, where they block no tap. */
 .toasts { position: absolute; top: calc(var(--safe-top) + .5rem); left: calc(var(--safe-left) + 16rem); right: calc(var(--safe-right) + 8rem); display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
 /* The task panel reaches further in than «Пауза». */
@@ -134,15 +136,15 @@ button:disabled { opacity: .6; cursor: default; }
 /* In the morning «Відкрити» takes that place, so they go below it. */
 .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4rem); }
 /* The heroes talking, under the messages; taps go through to the room. */
-.story-lines { max-width: min(27rem, calc(100% - 1rem)); padding: .35rem .7rem; border: 2px solid #efc997; border-radius: .6rem; background: #172126e6; color: #fffaf0; font-size: .8rem; line-height: 1.3; text-align: left; }
+.story-lines { max-width: min(27rem, calc(100% - 1rem)); padding: .35rem .7rem; border: 2px solid #efc997; border-radius: .6rem; background: #172126e6; color: #fffaf0; font-size: calc(.8rem * var(--text-scale, 1)); line-height: 1.3; text-align: left; }
 .story-lines p, .strategy-content .story-lines p { margin: 0; }
 .story-lines p + p { margin-top: .2rem; }
 /* The morning paper uses the empty ticket strip, leaving the hall visible. */
 .toasts .district-morning { position: absolute; left: -15.5rem; width: 12rem; max-width: none; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 8.25rem); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
-.district-morning h3 { margin: 0 0 .3rem; font-size: .85rem; }
+.district-morning h3 { margin: 0 0 .3rem; font-size: calc(.85rem * var(--text-scale, 1)); }
 .district-morning .story-lines { max-width: none; padding: .35rem 0 0; border: 0; background: none; }
-.switch-prompt { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: .8rem; line-height: 1.3; }
-.order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: .85rem; }
+.switch-prompt { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; border-radius: .6rem; border: 2px solid #ffdf71; background: #29343ae8; font-size: calc(.8rem * var(--text-scale, 1)); line-height: 1.3; }
+.order-rejection, .order-message { padding: .3rem .7rem; border-radius: .6rem; background: #29343af5; border: 2px solid #ff8d7e; font-size: calc(.85rem * var(--text-scale, 1)); }
 .order-message { border-color: #d6f3c8; }
 
 /* The whole work card stops taps from reaching the room. */
@@ -155,10 +157,10 @@ button:disabled { opacity: .6; cursor: default; }
 .task-actions { display: flex; gap: var(--space-1); }
 .task-actions button { flex: 1; padding: var(--space-1); }
 /* The board's chooser, over the right of the room, clear of the tickets and of both rows of the HUD. */
-.prep-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem; pointer-events: auto; right: calc(var(--safe-right) + .5rem); top: calc(var(--safe-top) + 3.75rem); bottom: calc(var(--safe-bottom) + 3.75rem); width: 22rem; max-height: 16rem; padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: .75rem; line-height: 1.25; }
+.prep-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem; pointer-events: auto; right: calc(var(--safe-right) + .5rem); top: calc(var(--safe-top) + 3.75rem); bottom: calc(var(--safe-bottom) + 3.75rem); width: 22rem; max-height: 16rem; padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
 .prep-dishes { display: flex; flex-direction: column; gap: .375rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.prep-dishes h2 { margin: 0; font-size: .8rem; color: #efc997; }
-.hud .prep-dishes button { display: flex; align-items: center; gap: .3rem; flex: none; min-width: 0; padding: .2rem .4rem; font-size: .75rem; text-align: left; }
+.prep-dishes h2 { margin: 0; font-size: calc(.8rem * var(--text-scale, 1)); color: #efc997; }
+.hud .prep-dishes button { display: flex; align-items: center; gap: .3rem; flex: none; min-width: 0; padding: .2rem .4rem; font-size: calc(.75rem * var(--text-scale, 1)); text-align: left; }
 .prep-dishes .icon { --icon: 32px; }
 .hud .prep-dishes button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
 .prep-quote { display: flex; flex-direction: column; gap: .25rem; min-height: 0; text-align: center; }
@@ -171,7 +173,7 @@ p.prep-count { justify-content: center; }
 .prep-swap { color: #ffb4a8; }
 .prep-refusal { color: #ffb4a8; font-weight: 700; }
 .prep-actions { display: flex; flex: none; gap: .375rem; }
-.hud .prep-actions button { min-width: 44px; padding: .2rem .4rem; font-size: .75rem; }
+.hud .prep-actions button { min-width: 44px; padding: .2rem .4rem; font-size: calc(.75rem * var(--text-scale, 1)); }
 .hud .prep-actions button:first-child { flex: 1; }
 .night-preps ul { margin: 0; padding-left: 1.2rem; }
 .night-preps mark { background: #ffdf71; color: #172126; padding: 0 .2rem; border-radius: .2rem; }
@@ -185,9 +187,9 @@ p.prep-count { justify-content: center; }
   .compact-story summary { min-height: 40px; padding: .6rem; cursor: pointer; }
   .compact-story .story-lines { border: 0; }
   .hud .toasts, .hud:has(.open-bistro) .toasts { top: calc(var(--safe-top) + 4.75rem); }
-  .hud:has(.tickets) .toasts { left: calc(var(--safe-left) + 18.5rem); }
+  .hud:has(.tickets) .toasts { left: calc(var(--safe-left) + 12rem); }
   .hud:has(.tickets) .toasts { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 9rem); }
-  .hud:has(.tickets) .toasts > * { max-width: 100%; padding: .25rem; font-size: .75rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .hud:has(.tickets) .toasts > * { max-width: 100%; padding: .25rem; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.15; overflow-wrap: anywhere; }
   .hud:has(.tickets) .toasts .story-lines { overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
   .hud-bottom .hero > button { width: 110px; --portrait: 32px; }
   .hud-actions .ui-button { max-width: 92px; }
@@ -214,7 +216,7 @@ p.prep-count { justify-content: center; }
 .pause-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 /* The list gives way on a low screen and scrolls; the dev panel's corner stays clear of it. */
 .pause-overlay:has(.hint-list) { padding: .5rem 0 3.5rem; gap: .5rem; }
-.hint-list { min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; width: min(26rem, 90%); margin: 0; padding: .5rem .75rem; list-style: none; border-radius: .6rem; background: #172126f2; font-size: .8rem; line-height: 1.35; }
+.hint-list { min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; width: min(26rem, 90%); margin: 0; padding: .5rem .75rem; list-style: none; border-radius: .6rem; background: #172126f2; font-size: calc(.8rem * var(--text-scale, 1)); line-height: 1.35; }
 .hint-list li + li { margin-top: .35rem; }
 .save-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .start-buttons h2 { flex-basis: 100%; margin: 0; text-align: center; }
@@ -229,11 +231,11 @@ p.prep-count { justify-content: center; }
 }
 
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
-.fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
+.fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
 .fullscreen-note button { min-width: 0; min-height: 44px; padding: .3rem; }
 
 /* In the right-hand strip under «Пауза», or under the tickets: it covers no control down to 667x320. */
-.hint-card { display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; padding: .4rem; border: 2px solid #6fe0ff; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: .75rem; line-height: 1.25; }
+.hint-card { display: flex; flex-direction: column; gap: .375rem; pointer-events: auto; padding: .4rem; border: 2px solid #6fe0ff; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
 .hud > .hint-card { position: absolute; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 10rem; }
 /* A fixed height, so the buttons stay put from one hint to the next. */
 .hint-text { height: 5rem; overflow-y: auto; touch-action: pan-y; }
@@ -241,13 +243,11 @@ p.prep-count { justify-content: center; }
 .side-column .hint-card { flex: 0 1 auto; width: 100%; min-height: 0; }
 .side-column .hint-text { flex: 0 1 auto; height: 4rem; min-height: 1rem; }
 .hint-actions { display: flex; flex: none; gap: .375rem; }
-.hud .hint-actions button { flex: 1; min-width: 0; padding: .2rem; font-size: .7rem; line-height: 1.15; }
-/* On a short phone the column ends right over the heroes. A lesson card is wider and in smaller type, and the
-   ticket beside it gives up its third line: the patience is over the guest's head too. */
+.hud .hint-actions button { flex: 1; min-width: 0; padding: .2rem; font-size: calc(.7rem * var(--text-scale, 1)); line-height: 1.15; }
+/* On a short phone the column ends right over the heroes. A lesson card is wider and in smaller type. */
 @media (max-height: 360px) {
   .side-column:has(.hint-card) { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem); }
-  .side-column:has(.hint-card) .ticket :is(.ticket-waits, .ticket-swap) { display: none; }
-  .hud[data-compact] .side-column > .hint-card, .side-column .hint-card { width: 13rem; font-size: .6875rem; line-height: 1.2; }
+  .hud[data-compact] .side-column > .hint-card, .side-column .hint-card { width: 13rem; font-size: calc(.6875rem * var(--text-scale, 1)); line-height: 1.2; }
 }
 .game-screen:has(.hint-card[data-lesson="open"]) .open-bistro { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 
@@ -264,8 +264,6 @@ p.prep-count { justify-content: center; }
 .run-actions button { flex: 1; }
 .run-interrupted { font-weight: 700; color: #9c2a12; }
 .run-result textarea { width: 100%; font: .75rem ui-monospace, monospace; }
-
-.hud .ticket .ticket-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: .7rem; line-height: 1.2; background: transparent; border: 0; padding: .15rem; }
 
 /* The evening and the night cover the room and its HUD, under the pause and «Назад». */
 .strategy-screen { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; background: #172126; color: #fffaf0; padding: calc(var(--safe-top) + .75rem) calc(var(--safe-right) + 1rem) calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem); }
@@ -399,12 +397,12 @@ p.prep-count { justify-content: center; }
 .comic-list { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; max-width: 95%; max-height: 5.5rem; overflow-y: auto; touch-action: pan-y; }
 
 /* Graphics controls scroll independently on a short landscape screen. */
-.graphics-settings { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem .8rem; width: min(42rem, 90%); padding: .4rem; border-radius: .6rem; background: #172126; font-size: .85rem; }
+.graphics-settings { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem .8rem; width: min(42rem, 90%); padding: .4rem; border-radius: .6rem; background: #172126; font-size: calc(.85rem * var(--text-scale, 1)); }
 .graphics-settings label { display: flex; align-items: center; gap: .35rem; }
 .graphics-settings select { min-height: 44px; font: inherit; }
 .graphics-settings input { width: 24px; height: 24px; }
 .graphics-settings p { flex-basis: 100%; max-width: none; }
-.game-screen[data-opaque="true"] :is(.hud-info, .ticket, .story-lines, .switch-prompt, .order-rejection, .order-message, .task-panel) { background-color: #29343a; }
+.game-screen[data-opaque="true"] :is(.hud-info, .story-lines, .switch-prompt, .order-rejection, .order-message, .task-panel) { background-color: #29343a; }
 .game-screen[data-opaque="true"] :is(.hint-card, .fullscreen-note, .hint-list, .dev-panel-content) { background-color: #172126; }
 
 /* Warm, inexpensive glass on controls; content remains opaque and readable. */

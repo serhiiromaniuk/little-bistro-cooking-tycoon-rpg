@@ -380,7 +380,7 @@ export function canOrder(state: GameState, { id }: Dish): boolean {
 export type TicketState = 'waiting' | Cover | 'eating' | 'paying';
 
 /** What the player is shown of one order. `tableId` is null once the guest has left the table. */
-export interface Ticket { id: string; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning;
+export interface Ticket { id: string; guestType: Guest['type']; dishId: string; priceMinor: number; tableId: string | null; state: TicketState; next: string; warning?: Warning;
   /** What the first ticket says in place of `next`: `words` without the table, and whether it is Lev's to do. */
   call?: { line: string; words: string; lev: boolean };
   number: number | null; patience: number | null;
@@ -468,17 +468,18 @@ export function orderTickets(state: GameState): Ticket[] {
     const warning = warningOf(state, guest);
     const line = call && (call.blocked ? call.words : `${call.words} · стіл ${guest.tableId!.split('-')[1]}`);
     const who = place === null ? undefined : whoIsOn(state, covers.get(order) ?? null, place, move);
-    return { id: order.id, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(call && { call: { line: line!, words: call.words, lev: call.lev } }), ...(who && { who }), number: place, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
+    return { id: order.id, guestType: guest.type, dishId: order.dishId, priceMinor: order.priceMinor, tableId: guest.tableId, state: ticketState, next, ...(call && { call: { line: line!, words: call.words, lev: call.lev } }), ...(who && { who }), number: place, patience: guest.phase === 'waiting-food' ? Math.min(100, Math.max(0, Math.round(100 * guest.patience / fullPatience(guest.type, state.day)))) : null, ...(warning && { warning }), ...(swapped?.length && { swapped }) };
   });
 }
 
 /**
- * The line that stays up while a hired hand stands with food: the ticket may be scrolled away, or
- * there is none. The cook's board and counter are free again in seconds, so there his ticket is enough.
+ * The line that stays up while a hired hand stands with food: only the first ticket says why, and there
+ * may be none. The cook's board and counter are free again in seconds, so there the first ticket is enough.
  */
 export function waitingLine(state: GameState): string | null {
   const cook = cookWaits(state);
-  const onTicket = cook && (cook.for === 'board' || cook.for === 'counter') && orderTickets(state).some(({ next }) => next === `${cook.name} ${cook.words}`);
+  const first = cook && (cook.for === 'board' || cook.for === 'counter') ? orderTickets(state)[0] : undefined;
+  const onTicket = !!cook && (first?.call?.words ?? first?.next) === `${cook.name} ${cook.words}`;
   const waits = (onTicket ? null : cook) ?? waiterWaits(state) ?? assistantWaits(state);
   return waits ? `${waits.name} ${waits.words}` : null;
 }

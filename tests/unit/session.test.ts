@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
+import { TicketPanel } from '../../src/ui/OrderTickets';
 import { TaskPanel } from '../../src/ui/TaskPanel';
 import { NightScreen, type NightData } from '../../src/ui/NightScreen';
 import { SkillDetails } from '../../src/ui/SkillTab';
@@ -653,9 +654,12 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   const render = (kitchen: Kitchen) => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', cash: 97_000, kitchen }));
   states.forEach((state, i) => {
     const tableId = state === 'paying' ? null : 'table-2';
-    const hud = render({ tickets: [{ id: 'g1-1', dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null }], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null });
+    const ticket = { id: 'g1-1', guestType: 'student' as const, dishId: 'fried-eggs', priceMinor: 7000, tableId, state, next: 'Наступний крок', number: i < 4 ? 1 : null, patience: i < 4 ? 100 : null };
+    const hud = render({ tickets: [ticket], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null });
     expect(hud).toContain(`Яєчня, ${tableId ? 'стіл 2 · 70 ₴' : '70 ₴'}: ${names[i]}`);
-    expect(hud.includes('>Відмовити<')).toBe(i < 4);
+    const panel = renderToStaticMarkup(createElement(TicketPanel, { ticket, close: () => {}, refuse: () => {}, prioritize: () => {}, warn: () => {} }));
+    expect(panel).toContain('Студент · 70 ₴');
+    expect(panel.includes('>Відмовити<')).toBe(i < 4);
     expect(hud).not.toContain('Викинути');
     expect(hud).not.toContain('Видача');
   });
@@ -822,9 +826,10 @@ test('ticket prioritization updates the session and the rendered next step', () 
   const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
   expect(kitchen.tickets.map(ticket => ticket.id)).toEqual(['g1-2', 'g1-1']);
   const hud = renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'morning', minute: 510 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '', kitchen }));
+  // The first says its step; the one behind it says it only to a screen reader and in its panel.
+  expect(hud.match(/class="ticket-next"/g)).toHaveLength(1);
   expect(hud).toContain('Взяти продукти');
-  expect(hud).toContain('Першим');
-  expect(hud).toContain('Терпіння:');
+  expect(hud).toContain('Терпіння 100%');
 });
 
 test('the evening and the night follow on from the last guest, saved at each step', async () => {
@@ -1116,7 +1121,7 @@ test('the card names the hero and the station, asks for the portrait, and the pa
   expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');
   expect(card('hero-2')).toContain('Зрозуміло');
   expect(card('hero-2')).not.toContain('Без підказок');
-  const overlay = renderToStaticMarkup(createElement(PauseOverlay, { settings: { fps: 60, sharpness: 'high', motion: 'system', opaque: false }, setSettings: () => {}, resume: () => {}, keepCopy: () => {}, hints: false, setHints: () => {} }));
+  const overlay = renderToStaticMarkup(createElement(PauseOverlay, { settings: { fps: 60, sharpness: 'high', motion: 'system', opaque: false, largeText: false }, setSettings: () => {}, resume: () => {}, keepCopy: () => {}, hints: false, setHints: () => {} }));
   expect(overlay).toContain('Підказки: вимкнено');
   for (const { text } of lessons) expect(overlay).toContain(text);
 });

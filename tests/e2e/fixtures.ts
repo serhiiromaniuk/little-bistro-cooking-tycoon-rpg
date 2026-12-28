@@ -275,14 +275,18 @@ export const signals = (page: Page) => page.evaluate(() => window.__bistro!.room
 type Rect = { left: number; top: number; right: number; bottom: number };
 export const apart = (a: Rect, b: Rect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
+/** The ticket of an order of this dish. The card shows its picture, so the name is in its label. */
+export const ticketOf = (page: Page, dish: string) => page.locator(`.ticket[aria-label^="${dish}"]`);
+
 /** The counter and the sink stay clear of the orders on the screen. */
 export async function placesClearOfTickets(page: Page) {
   await cameraSettled(page);
-  const { places, tickets } = await page.evaluate(() => {
-    const list = document.querySelector('.tickets')!.getBoundingClientRect();
-    return { places: ['counter', 'sink'].map(id => window.__bistro!.targetRect!(id)!), tickets: { left: list.left, top: list.top, right: list.right, bottom: list.bottom } };
-  });
-  for (const place of places) expect(apart(place, tickets), JSON.stringify([place, tickets])).toBe(true);
+  const { places, tickets } = await page.evaluate(() => ({
+    places: ['counter', 'sink'].map(id => window.__bistro!.targetRect!(id)!),
+    // The cards, not the list: the room shows beside the narrow ones.
+    tickets: [...document.querySelectorAll('.ticket, .ticket-more')].map(card => { const { left, top, right, bottom } = card.getBoundingClientRect(); return { left, top, right, bottom }; }),
+  }));
+  for (const place of places) for (const ticket of tickets) expect(apart(place, ticket), JSON.stringify([place, ticket])).toBe(true);
 }
 
 /** Pictures of a night screen at both phone sizes, with `shown` in view and nothing off the side. */

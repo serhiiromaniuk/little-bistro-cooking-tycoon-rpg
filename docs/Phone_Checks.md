@@ -237,3 +237,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T58 early closing: check the report on both phones; desktop Chromium only, renderer provisional.
 - T59 calm marks: on both phones play a full hall and check that bars and pictures stay with their owners without jumping as people walk, and that places are found without frames. Desktop browsers only, renderer provisional.
 - T59 shift HUD: check the corners, clock, +2 actions and repair visibility on both phones. Desktop Chromium and WebKit only, renderer provisional.
+- T59 tickets: on both phones, with and without «Великий текст», check three cards and «+N» clear the portraits, and open, warn and refuse by thumb. Desktop Chromium only, renderer provisional.

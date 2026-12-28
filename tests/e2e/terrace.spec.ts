@@ -42,7 +42,7 @@ async function continueFrom(page: Page, state: GameState) {
 async function expectClear(page: Page, ids: string[]) {
   await cameraSettled(page);
   const covered = () => page.evaluate((ids) => {
-    const controls = [...document.querySelectorAll('button, .hud-info, .tickets, .hint-card, .notice, .fullscreen-note, .story-lines, .switch-prompt')]
+    const controls = [...document.querySelectorAll('button, .hud-info, .ticket, .ticket-more, .hint-card, .notice, .fullscreen-note, .story-lines, .switch-prompt')]
       .map(element => ({ name: element.textContent!.slice(0, 40), box: element.getBoundingClientRect() })).filter(({ box }) => box.width && box.height);
     return ids.flatMap(id => {
       const table = window.__bistro!.targetRect!(id)!;

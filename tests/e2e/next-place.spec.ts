@@ -44,13 +44,13 @@ test('at 667×320 the places for the load in Lev’s hands are unmarked and in r
   await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await load(page, waiting());
-  await expect(firstStep(page)).toHaveText('Візьми хліб · стіл 1');
+  await expect(firstStep(page)).toHaveText('Візьми хліб');
   await expect(firstStep(page)).toBeInViewport();
   await expect(page.getByRole('button', { name: /^Лев, Візьми хліб/ })).toBeVisible();
 
   await collect(page);
   await reachable(page, ['counter', 'shelf']);
-  await expect(firstStep(page)).toHaveText('Збери на стільниці · стіл 1');
+  await expect(firstStep(page)).toHaveText('Збери на стільниці');
   await expect(firstStep(page)).toBeInViewport();
   await expect(page.getByRole('button', { name: /^Лев, Збери на стільниці/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('toast-tray.png') });
@@ -59,7 +59,7 @@ test('at 667×320 the places for the load in Lev’s hands are unmarked and in r
   const shelf = await targetPoint(page, 'shelf');
   await page.touchscreen.tap(shelf.x, shelf.y);
   await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.carrying)).toBeNull();
-  await expect(firstStep(page)).toHaveText('Забери з полиці · стіл 1');
+  await expect(firstStep(page)).toHaveText('Забери з полиці');
 
   await load(page, waiting(state => {
     state.characters[0]!.load = ['plate', 'plate'];

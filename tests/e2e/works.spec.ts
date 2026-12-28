@@ -35,7 +35,7 @@ async function continueFrom(page: Page, state: GameState) {
 async function expectTablesClear(page: Page) {
   await cameraSettled(page);
   const covered = () => page.evaluate(() => {
-    const controls = [...document.querySelectorAll('button, .hud-info, .tickets, .hint-card, .notice, .fullscreen-note, .story-lines, .switch-prompt')]
+    const controls = [...document.querySelectorAll('button, .hud-info, .ticket, .ticket-more, .hint-card, .notice, .fullscreen-note, .story-lines, .switch-prompt')]
       .map(element => ({ name: element.textContent!.slice(0, 40), box: element.getBoundingClientRect() })).filter(({ box }) => box.width && box.height);
     return [1, 2, 3, 4, 5, 6].flatMap(number => {
       const table = window.__bistro!.targetRect!(`table-${number}`)!;
