@@ -28,26 +28,17 @@ for (const [width, height, hero, head, largeHero, largeHead] of [
       await expect(page.locator('.tickets')).toHaveCount(0);
       const result = await page.evaluate(id => {
         const game = window.__bistro!;
-        const box = game.targetRect!(id)!;
-        const canvas = document.querySelector('canvas')!;
-        return {
-          ...game.figureSize!(id)!,
-          framing: game.camera!().framing,
-          tap: { x: (box.left + box.right) / 2, y: box.top + (box.bottom - box.top) / 7 },
-          hitHeight: box.bottom - box.top,
-          hitWidth: box.right - box.left,
-          zoom: game.camera!().zoom * canvas.getBoundingClientRect().height / canvas.height,
-        };
+        return { ...game.figureSize!(id)!, framing: game.camera!().framing };
       }, state.activeCharacterId);
       await page.screenshot({ path: info.outputPath('morning.png') });
       expect(result.framing).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
       expect(result.height).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHero : hero);
       expect(result.head).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHead : head);
-      expect(result.hitHeight / result.zoom).toBeCloseTo(84);
-      expect(result.hitWidth / result.zoom).toBeCloseTo(76);
-      // This strip above the eyes used to be outside the hero's tap area.
-      await page.touchscreen.tap(result.tap.x, result.tap.y);
-      await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe(state.activeCharacterId);
+      // The hero in front has no tap area (TR §3.3): a finger on them reaches what is behind, if anything.
+      const point = (await page.evaluate(id => window.__bistro!.picturePoint!(id), state.activeCharacterId))!;
+      await page.touchscreen.tap(point.x, point.y);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
+      expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe(state.activeCharacterId);
     });
   }
 }

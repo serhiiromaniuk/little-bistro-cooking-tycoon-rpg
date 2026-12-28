@@ -108,7 +108,9 @@ test('each of the three places on the pass is marked, with its tables beside the
       return { label: boxes.pass!, pick: boxes.pick!, shelf: window.__bistro!.targetRect!('pass')! };
     });
     expect(apart(label, shelf)).toBe(true);
-    expect(pick.left >= shelf.left && pick.right <= shelf.right && pick.top >= shelf.top && pick.bottom <= shelf.bottom).toBe(true);
+    // The frame is on the shelf's model; a dish at its end may hang a little over the edge.
+    const x = (pick.left + pick.right) / 2, y = (pick.top + pick.bottom) / 2;
+    expect(x > shelf.left && x < shelf.right && y > shelf.top && y < shelf.bottom).toBe(true);
     picks.push({ x: pick.left, y: pick.top });
     await page.screenshot({ path: test.info().outputPath(`place-${place + 1}.png`) });
     await page.getByRole('button', { name: 'Назад', exact: true }).tap();

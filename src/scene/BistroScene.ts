@@ -396,6 +396,8 @@ export class BistroScene extends Phaser.Scene {
       // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const target = this.hit(p.x, p.y);
+      // What the finger landed on; the frame round it can be dropped again at once.
+      if (__HARNESS__ && window.__bistro) window.__bistro.tapped = target?.id ?? null;
       if (target?.id.startsWith('hero-')) this.session.selectHero(target.id);
       else if (target) this.session.walkTo(target.id);
       this.refused = this.session.switchPrompt() !== null;
@@ -422,19 +424,17 @@ export class BistroScene extends Phaser.Scene {
         }
         return null;
       };
+      // The middle of what is drawn of a target: where a player aims.
+      window.__bistro.picturePoint = (id) => {
+        const target = this.targets.find(item => item.id === id);
+        if (!target?.image.visible) return null;
+        const { left, top, right, bottom } = bounds(silhouette(target.image));
+        return this.screenPoint((left + right) / 2, (top + bottom) / 2);
+      };
       window.__bistro.targetRect = (id) => {
         const target = this.targets.find(item => item.id === id);
         if (!target) return null;
         return this.screenBox(this.bounds(target));
-      };
-      window.__bistro.overlap = () => {
-        for (let y = 60; y < 500; y += 2) for (let x = 100; x < 850; x += 2) {
-          const hits = this.hits(x, y);
-          if (![[0, 0], [-5, -5], [5, 5]].every(([dx, dy]) => this.hit(x + dx, y + dy)?.id === 'cutting-board' && this.hits(x + dx, y + dy).some(t => t.id === 'fridge'))) continue;
-          const point = this.screenPoint(x, y);
-          if (document.elementFromPoint(point.x, point.y) === this.game.canvas) return { ...point, front: hits[0].id, behind: hits[1].id };
-        }
-        return null;
       };
       window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
@@ -536,7 +536,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.overlap = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -1270,18 +1270,25 @@ export class BistroScene extends Phaser.Scene {
     }
     for (const [id, table] of this.seated) this.guests.get(id)?.image.setDepth(this.station(table).depth + AT_TABLE);
   }
+  /** The box round what is drawn of a target: its frames keep to the model and leave the neighbours alone. */
   private bounds(target: Target) {
-    const { image, moving } = target, { w, h } = moving ? FIGURE : STATION;
-    return { ...hitBox(image.x, image.y, w, h), height: h + 12 };
+    const box = bounds(silhouette(target.image));
+    return { ...box, height: box.bottom - box.top };
   }
   /** The box of a target for a frame round it, this much larger on every side. */
   private around(target: Target, more: number) {
     const { left, top, right, height } = this.bounds(target);
     return { left: left - more, top: top - more, width: right - left + 2 * more, height: height + 2 * more };
   }
-  /** The front one first. A hero leaning over a station has its whole depth, and the station still comes first. */
-  private hits(x: number, y: number) {
-    return this.targets.filter(t => { if (!t.image.visible) return false; const b = this.bounds(t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }).sort((a, b) => Math.floor(b.image.depth) - Math.floor(a.image.depth));
+  /** What a tap can land on, as drawn, in CSS px. The hero in front has no tap area; a seated guest stands for their table. */
+  private tapShapes() {
+    const active = this.session.activeHero();
+    const shapes = this.targets.filter(t => t.image.visible && t.id !== active).map(({ id, image }) => ({ id, image }));
+    for (const [guest, id] of this.seated) {
+      const image = this.guests.get(guest)?.image;
+      if (image) shapes.push({ id, image });
+    }
+    return shapes.map(({ id, image }) => ({ id, depth: image.depth, points: silhouette(image).map(p => this.screenPoint(p.x, p.y)) }));
   }
   /** Freeze the drawn frame for a sweep of taps. Try another standing cell without advancing the shift. */
   private touchView(cell?: Cell) {
@@ -1294,26 +1301,16 @@ export class BistroScene extends Phaser.Scene {
       this.sortDepth();
     };
     if (cell) stand(cell);
-    const shapes = this.targets.filter(t => t.image.visible && t.id !== this.session.activeHero());
-    const guests = this.session.guests().flatMap(({ id, tableId }) => tableId ? [{ id: tableId, image: this.guests.get(id)!.image }] : []);
-    const pick = picker([...shapes, ...guests].map(({ id, image }) => ({
-      id: id === 'dry-shelf' ? 'fridge' : id === 'drainer' ? 'sink' : id,
-      depth: image.depth,
-      points: silhouette(image).map(p => this.screenPoint(p.x, p.y)),
-    })));
+    // The dry shelf shares the fridge's tap in the measurement, and the drainer the sink's: each pair is one place.
+    const pick = picker(this.tapShapes().map(shape => ({ ...shape, id: shape.id === 'dry-shelf' ? 'fridge' : shape.id === 'drainer' ? 'sink' : shape.id })));
     if (cell) stand(foot);
     return { pick, hud: this.hudBoxes(0).hard };
   }
-  /** The frontmost target, except that the active hero wins over any station drawn across them. */
+  /** The frontmost silhouette under the finger, else the nearest within 8 CSS px (TR §3.3). */
   private hit(x: number, y: number) {
-    if (this.touchScene) {
-      const p = this.screenPoint(x, y);
-      const id = this.touchView().pick(p.x, p.y);
-      return this.targets.find(t => t.id === id);
-    }
-    const hits = this.hits(x, y);
-    if (hits[0]?.id.startsWith('hero-')) return hits[0];
-    return hits.find(t => t.id === this.session.activeHero()) ?? hits[0];
+    const point = this.screenPoint(x, y);
+    const id = picker(this.tapShapes())(point.x, point.y);
+    return this.targets.find(t => t.id === id);
   }
   private screenPoint(x: number, y: number) {
     const camera = this.cameras.main;

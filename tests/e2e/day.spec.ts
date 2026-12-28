@@ -140,6 +140,8 @@ test('20 late-game days keep scene resources bounded across day and night', asyn
   await page.reload();
   await resumeSaved(page);
   await expect(page.getByRole('heading', { name: 'Ніч · День 40' })).toBeVisible();
+  // A held screen still draws its one first frame, which may come after the heading.
+  await expect.poll(() => page.evaluate(() => window.__bistro?.loopCounts?.().draws)).toBeGreaterThan(0);
   const baseline = await held(page);
   const objects: number[] = [baseline.liveObjects];
   expect(baseline.liveObjects).toBeGreaterThan(0);

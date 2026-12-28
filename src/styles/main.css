@@ -250,6 +250,13 @@ p.prep-count { justify-content: center; }
 .side-column .hint-text { flex: 0 1 auto; height: 4rem; min-height: 1rem; }
 .hint-actions { display: flex; flex: none; gap: .375rem; }
 .hud .hint-actions button { flex: 1; min-width: 0; padding: .2rem; font-size: .7rem; line-height: 1.15; }
+/* On a short phone the column ends right over the heroes. A lesson card is wider and in smaller type, and the
+   ticket beside it gives up its third line: the patience is over the guest's head too. */
+@media (max-height: 360px) {
+  .side-column:has(.hint-card) { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.25rem); }
+  .side-column:has(.hint-card) .ticket :is(.ticket-waits, .ticket-swap) { display: none; }
+  .hud[data-compact] .side-column > .hint-card, .side-column .hint-card { width: 13rem; font-size: .6875rem; line-height: 1.2; }
+}
 .game-screen:has(.hint-card[data-lesson="open"]) .open-bistro { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 
 .rotate-hint { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #29343a; color: #fffaf0; text-align: center; font-weight: 700; }

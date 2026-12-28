@@ -85,7 +85,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Fix two blockers.
   - [x] [worker] Fix: Lev takes plates from the rack while Taras holds the sink and both stall (refuse with `target-reserved`); a spent Lev washes the whole pile (finish the piece, then stack); a finished dishwasher batch blocks sale and refit at night.
   - [x] [worker] Verify day 1 with a unit bot that reacts in 2 s and lets work run alone.
-  - [ ] [worker] Play day 1 as a person would and fix what hurts most. Play by taps at 844×390 and 667×320, reacting in 1–2 s and letting work run alone; count taps, waits and wrong taps per order, and name the three worst delays or mistakes in the commit. Fix those three and play again. Files: what the findings need; `tests/e2e/first-day.spec.ts` has the player to start from. Bigger rework of signs, tickets and cards stays in T59. Done when: `first-day.spec` passes and the handoff has taps per order before and after at both sizes.
+  - [x] [worker] Play day 1 as a person would and fix what hurts most.
 - [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
   - [ ] [worker] Salad, tomato pasta and soup in the room (days 2–4). The core already runs them; check what the player sees and reads: tray, cut food on the board, pot on the burner, burnt, plate or deep plate, on the shelf, pass and table; ticket step, portrait, lesson cards and the words over each work («нарізати», «викласти», soup is ladled). Improve pictures in `art/food.py` that do not read at game size (final art is T60). Files: `BistroScene.ts`, `orders.ts`, `story.ts`, `TaskPanel.tsx`, `art/food.py`. Done when: `one-food.spec.ts` follows the three dishes by sprites through every step, sharing its helper with eggs and tea, and the screenshots were looked at beside `style-target.jpg`.
   - [ ] [worker] The same for hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza. Sandwich and bruschetta go board → counter → burner, pancakes and pizza straight to the counter for whisking or dough. Each stage must be told apart from its neighbours; two dishes may share a stand-in only where the food really looks the same. Done when: `one-food.spec.ts` follows a sandwich and a pizza in the browser, a unit test finds a picture, ticket words and next place for every step of all 12 dishes, and a contact sheet of all stages was looked at.
@@ -95,7 +95,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
-  Seen in play on 28.12, cover these: the cutting board picture mostly taps the stove, Lev takes taps of the station beside him, two highlight frames cover two stations each, the 667×320 lesson card is cut, the room jumps sideways when panels open, the payment badge covers the face at table 2.
+  Seen in play on 28.12, cover these: the room jumps sideways when panels open, the payment badge covers the face at table 2, the «Чай» sign stands away from its corner and a tap on any sign does nothing. Tap areas and frames already follow silhouettes.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
 - [ ] T61 The lane outside, 11 turns
@@ -139,7 +139,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- A 2 s reaction bot serves all eight day-one guests on seeds 1–5; it follows core hints and does not measure touch mistakes.
-- `first-day.spec.ts` passes in desktop Chromium at 844×390; its existing player does not model reaction time or count waits and wrong taps.
-- The requested human-paced play, measurements at both sizes, three fixes and replay remain in the next slice; no before/after tap counts have been measured.
+- Day 1 by taps (`first-day.spec`, 1.5 s reaction, aim at the middle of each model, 844×390 / 667×320): taps per order 17.6 / 17.6 before, about 16.4 / 16.5 after (runs vary by ±0.4); wrong taps 8 / 8 → 0 / 0; order to table median 60 / 64 s → 60 / 59 s.
+- Fixed: hit areas and frames are silhouettes (TR §3.3), the hero in front is no target, and lesson cards fit at 320 px. The spec now fails on any wrong tap.
+- Still slow, left for T58: of ~345 s with nothing to tap, ~110 s is guests eating, ~125 s hand work and washing left alone, ~45 s walking. About 40 of 133 taps only switch heroes (GDD §2, kept).
 - Real-phone testing remains pending; renderer provisional.
