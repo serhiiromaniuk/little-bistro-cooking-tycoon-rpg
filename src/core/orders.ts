@@ -422,7 +422,7 @@ export function orderTickets(state: GameState): Ticket[] {
     } else if (ticketState === 'eating') next = 'Гість їсть';
     else if (ticketState === 'paying') next = 'Прийняти оплату';
     else {
-      next = covers.get(order)!.next;
+      next = ticketState === 'prepared' && state.aside ? 'Полиця зайнята' : covers.get(order)!.next;
       if (place === 1) call = coverCall(state, order, covers.get(order)!);
     }
     const warning = warningOf(state, guest);

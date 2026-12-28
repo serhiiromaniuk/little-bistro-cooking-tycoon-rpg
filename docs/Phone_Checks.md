@@ -224,3 +224,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T57 food: check salad, pasta and soup stages and soup wording on both phones; desktop Chromium only, renderer provisional.
 - T57 other six dishes: tell each stage of hot sandwich, pancakes, caprese, bruschetta, mushroom pasta and pizza apart on both phones (the pizza lid and bread stages are small); desktop only, renderer provisional.
+
+- T57 prep: check shelf containers and quiet-service chooser on both phones; desktop browser only, renderer provisional.

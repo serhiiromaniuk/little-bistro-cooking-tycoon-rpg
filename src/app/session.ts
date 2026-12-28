@@ -16,7 +16,7 @@ import { stationChange, workTicks } from '../core/modifications';
 import type { ModStation } from '../content/modifications';
 import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, serviceTicks, type DevShift } from '../core/shift';
 import { swipePx } from '../content/skills';
-import { cookVerb, kitchenMove, levCall, loadPlaces, NO_WARE_WORDS, offersShelf, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
+import { cookVerb, kitchenMove, levCall, loadPlaces, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
@@ -51,7 +51,7 @@ import type { BistroData, NightData } from '../ui/NightScreen';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
 
-/** The morning board offers prep when Lev has empty hands. */
+/** The board offers prep when Lev has empty hands and no order needs collecting. */
 const BOARD_ID = 'cutting-board';
 /** How long a greeted guest is seen smiling. */
 export const SMILE_TICKS = 20;
@@ -868,10 +868,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       setPrompt(null);
       shelving = null;
       closePrep();
-      // The morning board offers a prep when Lev has empty hands.
+      // Offer prep when no order is waiting for pickup.
       const nothingToCut = targetId === BOARD_ID && !cook().carrying
         && state.characters.find(({ id }) => id === state.activeCharacterId)!.task?.targetId !== BOARD_ID;
-      if (nothingToCut && state.phase === 'morning' && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
+      if (nothingToCut && !openOrders(state).length && worksAt(state.activeCharacterId, BOARD_ID) && isTimedPhase(state.phase) && !phasePending) {
         const offered = prepDishes(state);
         const first = offered.find(dishId => !prepQuote(state, cook(), dishId, 1).rejection) ?? offered[0];
         if (first) {

@@ -114,8 +114,6 @@ const LAID: ReadonlySet<string> = new Set([CHOP_ID, MIX_ID, ASSEMBLE_ID]);
 /** The iron on a burner, from the stove's foot: the frames of food have its middle left of theirs. */
 const PAN = { x: 4, y: -48 };
 
-/** Where the containers stand: the free floor of the kitchen, below the counter. */
-const containerSpot = { x: 2.5, y: 4.9 };
 /** The height of a prep in the list: its box beside two lines of words. */
 const CONTAINER_ROW = 27;
 
@@ -906,9 +904,10 @@ export class BistroScene extends Phaser.Scene {
   private station(id: string) {
     return this.targets.find(target => target.id === id)!.image;
   }
-  /** The containers as a list on the floor: no tap target, and under everybody who walks over it. */
+  /** The containers and their contents beside the shelf. */
   private addContainers() {
-    const { x, y } = project(containerSpot, view);
+    const shelf = project({ x: 0, y: 6 }, view);
+    const x = shelf.x, y = shelf.y - 85;
     this.containerBoxes = this.add.graphics().setDepth(0.6);
     const style = { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fbf8ee', resolution: 2 };
     this.containerTitle = this.add.text(x, y, '', { ...style, backgroundColor: '#29343a', padding: { x: 5, y: 2 } }).setOrigin(0.5, 0).setDepth(0.7);

@@ -134,3 +134,23 @@ test('portions cut in the morning serve two orders and the rest expires in the r
   await until(page, button(page, 'До ночі'));
   await expect(page.locator('.report-detail', { hasText: 'з них прострочено' })).toContainText(money(costOf('salad')));
 });
+
+
+test('the board prepares portions during quiet service', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(0);
+  Object.assign(state, { day: 4, phase: 'service', phaseStartTick: state.tick, menu: ['tea', 'salad'], items: ['containers'], skills: ['F07'], wroteOff: true, story: { learned: [], opened: [], hints: false },
+    batches: ([['tomato', 3, 5], ['cucumber', 3, 5], ['oil', 3, null]] as const).map(([ingredientId, count, expiresDay]) => ({ id: ingredientId, ingredientId, count, unitCostMinor: ingredients.find(item => item.id === ingredientId)!.unitCostMinor, expiresDay })) });
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+  await tap(page, 'cutting-board');
+  const chooser = page.getByRole('dialog', { name: 'Заготовка' });
+  await expect(chooser).toBeVisible();
+  await chooser.getByRole('button', { name: 'Нарізати 1 порцію' }).tap();
+  await advanceUntil(page, () => containers(page)).toEqual(['Контейнери', `${findDish('salad')!.name}\n×1`]);
+  await cameraSettled(page);
+  await page.screenshot({ path: test.info().outputPath('service-containers.png') });
+});

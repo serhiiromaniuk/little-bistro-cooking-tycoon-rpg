@@ -554,6 +554,28 @@ describe('the chooser at the board', () => {
     expect(session.heroes()[0]!.task).toMatchObject({ portions: 2 });
   });
 
+  it('offers prep in quiet service, but asks for products while an order awaits pickup', () => {
+    const quiet = morning();
+    quiet.phase = 'service';
+    const { offer } = board(quiet);
+    expect(offer()).toMatchObject({ dishId: 'salad' });
+    const busy = morning();
+    busy.phase = 'service';
+    ordered(busy, 'salad');
+    const pending = board(busy);
+    expect(pending.offer()).toBeNull();
+    expect(pending.session.rejection()).toBe('Спершу візьми продукти');
+  });
+
+  it('names the occupied shelf on every ticket waiting for a portion', () => {
+    const state = morning();
+    prepped(state, 'salad', 2);
+    ordered(ordered(state, 'salad'), 'salad');
+    state.aside = { dishId: 'pasta', stepsDone: 1, costMinor: 100, boosted: 0, worked: 0, doneness: null, platedTick: null };
+    expect(orderTickets(state).map(ticket => ticket.next)).toEqual(['Полиця зайнята', 'Полиця зайнята']);
+    expect(orderTickets(state)[0]!.call?.words).toBe('Полиця зайнята');
+  });
+
   it('closes when the player turns to something else, and is not for Mira', () => {
     const { session, offer } = board();
     session.walkTo('stove');
