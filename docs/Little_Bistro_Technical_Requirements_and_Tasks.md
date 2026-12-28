@@ -601,6 +601,7 @@ Design, limits and numbered acceptance: [Release_Look_UI_Sound.md](Release_Look_
 | T60 P1 | T59 | Kitchen art, food stages, hands, moving objects | Every stage and place seen once in final art |
 | T61 P1 | T60 | The lane outside | Both expansions, weather, memory, pause |
 | T62 P1 | T61 | Whole shifts and tuning | 8, 12 and 20 guests played |
+| T63 P1 | T62 | Free camera: swipe pan, pinch zoom (GDD §4) | Drag and pinch run no command; taps right at every zoom; browser tests on touch |
 
 ### Cross-cutting (R0 onward)
 

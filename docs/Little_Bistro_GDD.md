@@ -130,6 +130,9 @@ Starting map: kitchen (dry shelf and fridge, cutting board, single-burner stove,
 - **Decor** may be cosmetic, with no mandatory buff.
 - **Data.** Sizes, station variants and interaction points are described by data.
 
+- **Free camera** (T63). A swipe pans and a pinch zooms within the room limits; neither runs a command.
+- **No highlights.** Places, tables and people get no frames or outlines.
+
 On a switch the camera moves for 180–250 ms (TUNE), then rests on the zone instead of constantly following the character.
 
 - **Overview** does not switch the active hero; interacting with the other's zone suggests a switch and does not run a command covertly.
