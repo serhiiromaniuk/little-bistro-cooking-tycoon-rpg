@@ -9,16 +9,22 @@ import { hintOf } from '../../src/core/story';
 import { waresWhole } from '../../src/core/wares';
 
 const additions = ['salad', 'pasta', 'soup', 'hot-sandwich'];
+/** Days 6 and 7 bring no dish of Lev's own; the breakfast book adds pancakes. */
+const newest = (day: number) => additions[day - 2] ?? 'pancakes';
 
-it.each([2, 3, 4, 5].flatMap(day => [false, true].map(byHand => ({ day, byHand }))))
+it.each([2, 3, 4, 5, 6, 7].flatMap(day => [false, true].map(byHand => ({ day, byHand }))))
 ('plays day $day across five seeds, hand work $byHand', ({ day, byHand }) => {
-  let newDishServed = 0;
+  let newDishServed = 0, served = 0, lost = 0;
   for (const seed of [1, 2, 3, 4, 5]) {
     const state = createGameState(seed);
     state.day = day;
     state.menu.push(...additions.slice(0, day - 1));
+    if (day > 5) {
+      state.menu.push('pancakes');
+      state.items.push('breakfast-book');
+    }
     // Isolate service from the preceding nights' shopping and expiry.
-    state.batches = ingredients.map(({ id, unitCostMinor }) => ({ id, ingredientId: id, count: 20, unitCostMinor, expiresDay: null }));
+    state.batches = ingredients.map(({ id, unitCostMinor }) => ({ id, ingredientId: id, count: 40, unitCostMinor, expiresDay: null }));
     const pause = createPauseController();
     let pending = '', since = 0;
     for (let tick = 0; state.phase !== 'evening' && tick < 15000; tick++) {
@@ -42,11 +48,15 @@ it.each([2, 3, 4, 5].flatMap(day => [false, true].map(byHand => ({ day, byHand }
       expect(waresWhole(state)).toBe(true);
     }
     expect(state.phase).toBe('evening');
-    newDishServed += state.tally.served[additions[day - 2]!] ?? 0;
+    newDishServed += state.tally.served[newest(day)] ?? 0;
+    served += Object.values(state.tally.served).reduce((sum, count) => sum + count, 0);
+    lost += Object.values(state.tally.lost).reduce((sum, count) => sum + count!, 0);
     expect(state.characters.every(hero => !hero.carrying)).toBe(true);
     expect(state.pass).toEqual([]);
     expect(state.aside).toBeNull();
     expect(Object.values(state.stations).every(station => !station)).toBe(true);
   }
   expect(newDishServed).toBeGreaterThan(0);
+  // The record against Playtest2 §3 «paper run»; T58 balances it.
+  console.log(`day ${day} ${byHand ? 'strokes' : 'alone'}: served ${served / 5}, lost ${lost / 5}`);
 });

@@ -422,7 +422,13 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const refusal = (reason: string, targetId?: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с`
       // A broken thing is refused with what still works.
-      : reason === 'broken' ? faultText(activeBreakdown(state)!) : refusals[reason];
+      : reason === 'broken' ? faultText(activeBreakdown(state)!)
+      : (reason === 'wrong-dish' || reason === 'nothing-to-serve') && unwanted() ? 'Цю страву вже ніхто не чекає' : refusals[reason];
+  /** Mira carries a dish whose guest has gone. */
+  const unwanted = () => {
+    const held = state.characters.find(({ id }) => id === 'hero-2')!.carrying;
+    return !!held && !tablesFor(state, held.dishId).length;
+  };
   /**
    * What a station is for, said to a tap that finds nothing to do there (Playtest1 (a) 7), or
    * undefined. A walk to one of `IDLE_WALKS` never has anything to do.

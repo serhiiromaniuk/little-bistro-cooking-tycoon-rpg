@@ -566,6 +566,7 @@ function expected({ lessonId, targetId }: Hint): string[] {
     case 'pass': return ['FOOD_PASSED'];
     case 'serve': return targetId === 'pass' ? ['FOOD_PICKED'] : ['FOOD_SERVED'];
     case 'pay': return ['ORDER_PAID'];
+    case 'return': return ['FOOD_PASSED'];
     case 'discard': return ['FOOD_DISCARDED'];
     case 'tea': case 'products': case 'assemble': case 'plate': case 'chop': case 'clear': case 'rack': case 'wash': return ['TASK_ASSIGNED'];
     // Night hints are bought, not walked to; they have their own tests above.

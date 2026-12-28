@@ -24,7 +24,7 @@ import { fullPatience } from './guests.ts';
 import { workingStoves } from './breakdowns.ts';
 import { burnerOf, heatOf } from './heat.ts';
 import { ownerOf } from './movement.ts';
-import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, useRejection, openOrders } from './orders.ts';
+import { ASIDE_ID, DESK_ID, PASS_ID, kitchenMove, orderTickets, pickupFor, tablesFor, useRejection, openOrders } from './orders.ts';
 import { assembleRejection, chopRejection, isPlated, nextStep, wareSpare } from './recipes.ts';
 import { dirtyAt, sinkJob, takesFromRack, toWash, wareOf, WARE_KINDS, handsHoldWare } from './wares.ts';
 import { PASS_PLACES, stoveSlots, type CharacterState, type GameState, type HeroId } from './state.ts';
@@ -194,6 +194,13 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
     return onPass && idle(daughter) && !daughter.carrying && free(state, PASS_ID) ? walk(daughter, PASS_ID) : null;
   },
 
+  // Whoever wanted what Mira carries has gone: back on the pass it serves the next order of that dish.
+  return: state => {
+    const daughter = heroOf(state, 'hero-2');
+    const held = idle(daughter) && daughter.carrying && isPlated(daughter.carrying) ? daughter.carrying.dishId : null;
+    return held && !tablesFor(state, held).length && free(state, PASS_ID) && !useRejection(state, daughter, PASS_ID) ? walk(daughter, PASS_ID) : null;
+  },
+
   // A full pass and food nobody waits for: only «Викинути» frees those hands.
   discard: state => {
     if (state.pass.length < PASS_PLACES) return null;
@@ -238,7 +245,7 @@ const moves: Record<LessonId, (state: GameState) => Move | null> = {
 };
 
 /** What cannot wait comes first. Passing comes before serving, so the cook is shown the pass. */
-const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'discard', 'pay', 'order', 'load', 'tea', 'products', 'assemble', 'chop', 'clear', 'rack', 'wash'];
+const urgency: readonly LessonId[] = ['open', 'take', 'plate', 'pass', 'serve', 'return', 'discard', 'pay', 'order', 'load', 'tea', 'products', 'assemble', 'chop', 'clear', 'rack', 'wash'];
 /** At night food comes before comfort, and what costs money before what costs SP. */
 const nightUrgency: readonly LessonId[] = ['stock', 'shop', 'skill'];
 
@@ -324,7 +331,9 @@ const taughtBy: Readonly<Record<string, readonly LessonId[]>> = {
 /** What shows that a dish has been fetched from its source: the first thing done to it after that. */
 const FIRST_WORK: readonly string[] = ['DISH_LOADED', 'DISH_CHOPPED', 'DISH_MIXED', 'DISH_ASSEMBLED', 'DISH_PLATED'];
 
-function lessonsOf({ type, operationId, dishId }: { type: string; operationId?: string; dishId?: string }): readonly LessonId[] {
+function lessonsOf({ type, operationId, dishId, characterId }: { type: string; operationId?: string; dishId?: string; characterId?: string | null }): readonly LessonId[] {
+  // Only what was carried out to the hall comes back to the pass by Mira's hands.
+  if (type === 'FOOD_PASSED' && characterId === 'hero-2') return ['return'];
   if (type === 'TASK_COMPLETED') return operationId === 'wash' || operationId === 'clear' ? [operationId] : [];
   const source: LessonId[] = FIRST_WORK.includes(type) ? [dishId === 'tea' ? 'tea' : 'products'] : [];
   return [...source, ...taughtBy[type] ?? []];

@@ -488,6 +488,18 @@ describe('the hint for a full pass', () => {
     return state;
   }
 
+  it('sends Mira back to the pass with a dish whose guest has gone, and learns it', () => {
+    const state = jammed('hero-2');
+    state.pass = [state.pass[0]!];
+    state.story.learned = lessons.map(({ id }) => id).filter(id => id !== 'return');
+    const hint = hintOf(state)!;
+    expect(hint).toEqual({ lessonId: 'return', characterId: 'hero-2', targetId: 'pass', operationId: null });
+    expect(send(state, { type: 'WALK', characterId: 'hero-2', targetId: 'pass' }).accepted).toBe(true);
+    for (let tick = 0; tick < 100 && hero(state, 'hero-2').carrying; tick++) step(state, pause);
+    expect(state.pass.map(({ dishId }) => dishId)).toEqual(['tea', 'toast']);
+    expect(state.story.learned).toContain('return');
+  });
+
   it('names the hero whose food nobody waits for, and «Викинути» ends it', () => {
     for (const holder of ['hero-1', 'hero-2'] as const) {
       const state = jammed(holder);

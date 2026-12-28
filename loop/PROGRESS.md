@@ -92,7 +92,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Prepared portions and substitutes.
   - [x] [worker] Lab dishes, book and night screens.
   - [x] [worker] Days 2–5 with each day's new dish: a 2 s reaction bot plays five seeds alone and by hand.
-  - [ ] [worker] Play days 6–7 with the 2 s bot alone and by hand across several seeds, and play days 2, 4 and 5 by taps; fix what blocks or confuses. Balance stays for T58 unless a day cannot be played. Verify no day ends with stranded food or ware and record served and lost guests per day against §3 «paper run».
+  - [x] [worker] Play days 6–7 with the 2 s bot alone and by hand across several seeds, and play days 2, 4 and 5 by taps; fix what blocks or confuses.
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
 - [ ] T59 Touch, words and the calm shift screen (with T49), 14 turns
 
@@ -140,8 +140,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T57 bot: days 2–5, 5 seeds, fresh stocked states; each new dish served across the seeds, alone and with strokes.
-- Average served/lost (alone; strokes): day 2 11.4/1.4; 12.2/0.6, day 3 11.4/1.6; 12.6/0.4.
-- Day 4 11.4/2.6; 13/1, day 5 11.2/3.8; 11.8/3. Compare §3 paper run: 12 guests, 0 lost (simplified model).
-- Evening can leave dirty ware on tables, rack or drainer; no food in heroes' hands in these runs. Verify closing and next day in remaining slice/T58.
-- Days 6–7 and taps for days 2, 4 and 5 remain; phone checks pending, renderer provisional.
+- T57 slices are all done; the planner ticks the ticket. Fixed: Mira held a departed guest's dish until closing with no hint (lesson `return`).
+- Served/lost per day, 2 s bot alone; strokes, 5 seeds: d2 11.4/1.4; 12.2/0.6 · d3 11.8/1.2; 12.6/0.4 · d4 11.4/2.6; 13/1.
+- d5 11.2/3.8; 12.4/2.6 · d6 and d7 (with pancakes, identical runs) 11.6/4; 12.6/3.
+- For T58: §3 paper run loses 0 of 12 guests; the game loses 3–4 of 15 on days 5–7 (2 tables, 1 burner), mostly patience spent in the queue, the rest at closing.
+- Nothing stays in hands, pass, shelf or pans at evening; dirty ware carries over days as designed. Taps on days 2, 4, 5: no wrong taps.
+- For T59: at 667×320 the pass and counter signs overlap and tickets cover part of the kitchen. Phone checks pending, renderer provisional.
