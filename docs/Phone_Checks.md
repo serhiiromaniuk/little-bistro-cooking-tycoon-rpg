@@ -206,3 +206,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T54 one person per cell: on a phone, with staff on the shift, check that people stepping aside looks natural and «Чекає місця» is clear.
 - Chair side metadata preserves the existing seating layout; real-phone checks remain pending.
 - T54 passing: on both phones, watch Mira and a couple cross on one line and check that it reads as passing side by side. Desktop Chromium and WebKit only.
+
+- T54 crowds: inspect the full line, till and staff in all four rooms on both phones; desktop browser scenes only, renderer provisional.

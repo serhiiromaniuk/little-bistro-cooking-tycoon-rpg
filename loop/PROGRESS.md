@@ -91,7 +91,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] The door.
   - [x] [worker] Add eased floor offsets for opposing walkers.
   - [x] [worker] Complete passing side by side: keep body boxes apart, including a couple, without changing core positions or mirrored hands.
-  - [ ] [worker] A crowd to look at. Seeded scenes with a full line, full till, four staff and both heroes in the four rooms at all four RL sizes; fix what looks wrong. Done when: the scenes are part of `seeded-rooms.spec.ts` and the commit names the defects found.
+  - [x] [worker] Seeded crowd scenes.
+  - [ ] [worker] Fix the crowd: in the seeded scenes, payment tags and patience bars cluster over the full till and staff labels obscure people; inspect all four rooms at all four RL sizes and fix other defects found.
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4, §7), 8 turns
 - [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
 - [ ] T57 All other recipes, 8 turns
@@ -149,9 +150,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Passing is in `src/scene/passing.ts`: «apart» means floor boxes sized to the bodies. Screen pictures still overlap (Playtest2 §5); on one line a couple briefly hides one of its pair behind Mira.
-- The door uses schema 85; arrivals wait outside. A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
-- Couples remain standing until their T48 clips are made; their standing art was narrowed.
+- The crowd scenes are in `seeded-rooms.spec.ts`; the visual cleanup is the next T54 slice.
+- Passing keeps floor boxes apart, but pictures overlap; a couple can hide behind Mira.
+- A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
+- Couples stand until their T48 clips are made.
 - Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes.
-- Phone checks and renderer choice remain provisional. Art textures are 87.25/96 MB by `npm run check`.
+- Phone checks and renderer choice remain provisional. Art textures are 87.25/96 MB.
 - T58: Italian book costs 250 ₴ for the four-seed payback; the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.
