@@ -518,7 +518,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) {
       if (event.type === 'GUEST_LEFT') depart(event.guestId, event.reason);
-      if (event.type === 'ACTION_SKIPPED') setMessage(refusal(event.reason, event.targetId)!);
+      if (event.type === 'ACTION_SKIPPED' || event.type === 'TASK_QUEUE_SKIPPED') setMessage(refusal(event.reason, event.targetId) ?? 'Наступну роботу вже не виконати');
       // Nothing else on screen tells that the tap was heard.
       else if (event.type === 'STOP_ADDED') setMessage(`Потім стіл ${event.targetId.split('-')[1]}`);
       else if (event.type === 'STEP_DROPPED') { if (dropped[event.operationId]) setMessage(`${dropped[event.operationId]}, почни спочатку`); }
@@ -559,7 +559,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   /** Food, order, phase and hint changes are saved at once. Money has its own critical commit. */
   const savesNow = (event: DomainEvent | StepEvent) => phaseChanges.has(event.type) || event.type.startsWith('DISH_') || event.type.startsWith('FOOD_') || event.type.startsWith('WARE_')
     || event.type === 'HINT_SKIPPED' || event.type === 'HINTS_SET' || event.type === 'SEATING_SET' || event.type === 'BREAK_STARTED'
-    || event.type === 'REPAIRED' || event.type === 'PATCHED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
+    || event.type === 'REPAIRED' || event.type === 'PATCHED' || event.type === 'ORDER_TAKEN' || event.type === 'ORDER_DROPPED' || event.type === 'ACTION_SKIPPED' || event.type === 'TASK_QUEUE_SKIPPED' || isStockout(event) || (event.type === 'GUEST_LEFT' && (event.reason === 'informed' || event.reason === 'priced-out'));
   const showMoney = (money: ReturnType<typeof moneyOf>, news = '') => {
     // Only a payment brings money in; what was spent needs no message. A level reached by the same
     // payment is said with it, or this message would hide it.

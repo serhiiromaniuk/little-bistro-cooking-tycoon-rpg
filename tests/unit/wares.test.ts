@@ -1048,7 +1048,7 @@ describe('Lev takes, washes and stacks', () => {
     whole();
   });
 
-  it('lines the washing up behind other work (F09), from the rack only when that leaves his hands free', () => {
+  it('lines washing up behind work and waits for food to leave his hands', () => {
     const { state, send, assign, run, lev, done, whole } = job();
     state.skills.push('F07', 'F09');
     state.items.push('containers');
@@ -1058,11 +1058,23 @@ describe('Lev takes, washes and stacks', () => {
     // Cut food would stay in his hands.
     lev.carrying = raw('salad');
     assign('hero-1', 'chop');
-    expect(queue()).toMatchObject({ accepted: false, reason: 'nothing-to-wash' });
-    send({ type: 'CANCEL_TASK', characterId: 'hero-1' });
-    binLoad(state);
-    expect(send({ type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 }).accepted).toBe(true);
     expect(queue().accepted).toBe(true);
+    run(() => !lev.task);
+    expect(lev.queued?.operationId).toBe('wash');
+    expect(state.rack).toEqual({ plate: 1, cup: 2 });
+    binLoad(state);
+    run(() => !lev.queued && done());
+    whole();
+  });
+
+  it('washes from the rack after a prepared batch is put away', () => {
+    const { state, send, run, lev, done, whole } = job();
+    state.skills.push('F07', 'F09');
+    state.items.push('containers');
+    state.menu.push('salad');
+    state.batches.push(...(['tomato', 'cucumber', 'oil'] as const).map(ingredientId => ({ id: ingredientId, ingredientId, count: 4, unitCostMinor: 100, expiresDay: null })));
+    expect(send({ type: 'PREP', characterId: 'hero-1', dishId: 'salad', portions: 2 }).accepted).toBe(true);
+    expect(send({ type: 'QUEUE_TASK', characterId: 'hero-1', operationId: 'wash', targetId: 'sink' }).accepted).toBe(true);
     run(() => !lev.queued && done());
     expect(state.preps).toHaveLength(1);
     whole();

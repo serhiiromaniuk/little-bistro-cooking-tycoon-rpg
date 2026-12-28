@@ -12,6 +12,8 @@ import { createPauseController } from '../../src/core/pause';
 import { dayScores, reputationAfter } from '../../src/core/reviews';
 import { nextStep } from '../../src/core/recipes';
 import { budgetLeftTicks, isSpent, kitchenCoverage, serviceTicks, shiftOf, type ShiftHours } from '../../src/core/shift';
+import { heatOf } from '../../src/core/heat';
+import { startQueued } from '../../src/core/tasks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { explanationOf, hintOf, wareHint } from '../../src/core/story';
 import { lessons } from '../../src/content/story';
@@ -421,6 +423,28 @@ describe('Lev’s budget', () => {
 });
 
 describe('the break (F11)', () => {
+  it('holds a spent cook’s queued washing through a break while the pan burns, then starts it once', () => {
+    const state = longDay(7 * HOUR + 300);
+    state.skills.push('F09');
+    state.arrivals = [];
+    awaitEggs(state);
+    state.stations.stove = pan(state.tick);
+    state.wares.plate.dirty = 1;
+    const hero = state.characters[0]!;
+    hero.queued = { operationId: 'wash', targetId: 'sink' };
+    expect(isSpent(state)).toBe(true);
+    expect(startQueued(state)).toEqual([]);
+    expect(hero.queued).toBeDefined();
+    expect(order(state, { type: 'TAKE_BREAK' })).toBeNull();
+    const events = run(state, ({ tick }) => tick === state.breakTick! + 299);
+    expect(hero.queued).toBeDefined();
+    expect(hero.task).toBeNull();
+    expect(heatOf(state.stations.stove!, state.tick).stage).toBe('burnt');
+    step(state, pause, events);
+    expect(hero.queued).toBeUndefined();
+    expect(hero.task?.operationId).toBe('wash');
+    expect(events.filter(event => event.type === 'TASK_ASSIGNED' && event.operationId === 'wash')).toHaveLength(1);
+  });
   it('rests Lev once a shift, across a reload, while the pan goes on heating', () => {
     const state = longDay(2 * HOUR);
     awaitEggs(state, 2);

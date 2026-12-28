@@ -13,7 +13,7 @@ import { createPauseController } from '../../src/core/pause';
 import { serviceTicks, shiftAllowed } from '../../src/core/shift';
 import { createGameState, type GameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
-import { followUps } from '../../src/core/tasks';
+import { followUps, startQueued } from '../../src/core/tasks';
 import { waresWhole, wareOf } from '../../src/core/wares';
 import { orderTickets } from '../../src/core/orders';
 import { cookWaits } from '../../src/core/staff';
@@ -641,5 +641,44 @@ describe('Lev’s second job (F09)', () => {
     expect(queue(state, 'chop', 'cutting-board').accepted).toBe(true);
     until(state, () => !lev(state).task);
     expect(lev(state)).not.toHaveProperty('queued');
+  });
+
+  it('waits for a busy sink and starts the rack load just once', () => {
+    const state = createGameState(1);
+    Object.assign(state, { phase: 'service', skills: ['F09'], arrivals: [] });
+    const hero = lev(state);
+    state.rack.plate = 1;
+    hero.queued = { operationId: 'wash', targetId: 'sink' };
+    state.staff = [{ id: 'assistant-1', works: true, xp: 0, level: 1, jobs: ['wash'], cell: { x: 1, y: 2 }, walk: null,
+      task: { operationId: 'wash', targetId: 'sink', stage: 'working', progress: 0 }, carrying: null }];
+    expect(startQueued(state)).toEqual([]);
+    expect(hero.queued).toBeDefined();
+    state.staff = [];
+    const events = until(state, () => !!hero.task && !hero.queued);
+    expect(events.filter(event => event.type === 'WARE_TAKEN')).toHaveLength(1);
+    expect(hero.task?.operationId).toBe('wash');
+  });
+
+  it('explains when a queued table is already clear', () => {
+    const state = createGameState(1);
+    state.phase = 'service';
+    const mira = state.characters[1]!;
+    mira.queued = { operationId: 'clear', targetId: 'table-1' };
+    expect(startQueued(state)).toEqual([{ type: 'TASK_QUEUE_SKIPPED', characterId: 'hero-2', targetId: 'table-1', reason: 'nothing-to-clear' }]);
+    expect(startQueued(state)).toEqual([]);
+  });
+
+  it('reports a follow-up with no food after the guest leaves, only once', () => {
+    const state = awaiting(createGameState(1), 'fried-eggs');
+    Object.assign(state, { phase: 'service', skills: ['F07', 'F09'], menu: ['tea', 'salad'], arrivals: [] });
+    state.wares.plate.dirty = 1;
+    expect(send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+    expect(queue(state, 'chop', 'cutting-board').accepted).toBe(true);
+    expect(send(state, { type: 'REFUSE_ORDER', orderId: state.orders[0]!.id }).accepted).toBe(true);
+    const events = until(state, () => !lev(state).task && !lev(state).queued);
+    expect(events.filter(event => event.type === 'TASK_QUEUE_SKIPPED')).toEqual([
+      { type: 'TASK_QUEUE_SKIPPED', characterId: 'hero-1', targetId: 'cutting-board', reason: 'take-first' },
+    ]);
+    expect(startQueued(state)).toEqual([]);
   });
 });

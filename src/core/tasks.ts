@@ -10,8 +10,7 @@ import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { prepDishes, ASSEMBLE_ID, MIX_ID, TAKE_ID, counterOperation, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, paidStops, prepQuote, prepStops, takeForPrep, takeFood, type AssembleRejection, type PrepRejection, type RecipeEvent, type StartRejection } from './recipes.ts';
 import { handsHoldWare, pickUpFromTable, roundSize, sinkJob, stackWare, takesFromRack, unloadAtSink, unloadDishwasher, useRack, washAtSink, type WareEvent } from './wares.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
-import { isSpent } from './shift.ts';
-import { CONTAINERS_ID } from './stock.ts';
+import { breakLeftTicks, isSpent } from './shift.ts';
 import { HANDS_LOAD, worksAt, type CharacterState, type GameState, type HeroId, type QueuedTask, type TaskMode, type TaskState } from './state.ts';
 
 export type TaskEvent =
@@ -23,7 +22,8 @@ export type TaskEvent =
   | { type: 'TASK_COMPLETED'; characterId: HeroId; operationId: string }
   /** Another dirty table joins Mira's round. */
   | { type: 'STOP_ADDED'; characterId: HeroId; targetId: string }
-  | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string };
+  | { type: 'TASK_QUEUED' | 'TASK_UNQUEUED'; characterId: HeroId; operationId: string }
+  | { type: 'TASK_QUEUE_SKIPPED'; characterId: HeroId; targetId: string; reason: TaskRejection };
 
 export type QueueRejection = 'target-reserved' | 'skill-locked' | 'other-hero' | 'no-task' | 'queue-full' | 'not-hall-work' | 'not-kitchen-work' | 'unknown-target' | 'duplicate-task' | 'nothing-to-clear' | 'no-board' | 'nothing-to-wash' | 'nothing-to-cook' | 'spent' | 'hands-full';
 
@@ -325,10 +325,8 @@ function queueRejection(state: GameState, character: CharacterState, operationId
   if (operationId === 'board' && (!state.items.includes('chalkboard') || state.items.includes(AUTO_STOP_LIST))) return 'no-board';
   if (operationId === WASH_ID) {
     if (task.operationId === STACK_ID) return 'duplicate-task';
-    // With nothing at the sink it would begin at the rack, so only behind work that leaves his hands free.
-    const fillsHands = (!!character.carrying || !!task.dishId) && !(task.portions && state.items.includes(CONTAINERS_ID));
-    if (!sinkJob(state, character) && (fillsHands || !(state.rack.plate + state.rack.cup))) return 'nothing-to-wash';
-    if (isSpent(state) && sinkJob(state, character) !== STACK_ID) return 'spent';
+    // A rack load can wait until the food in his hands has been put down.
+    if (!sinkJob(state, character) && !(state.rack.plate + state.rack.cup)) return 'nothing-to-wash';
   }
   if (operationId === CHOP_ID && !prepDishes(state).length) return 'nothing-to-cook';
   return null;
@@ -363,16 +361,36 @@ export function cancelQueued(character: CharacterState): TaskEvent[] | 'nothing-
 export function startQueued(state: GameState): (TaskEvent | WareEvent)[] {
   return state.characters.flatMap((character) => {
     const { task, queued } = character;
-    // A lined up job waits until the ware is down.
-    if (task || !queued || handsHoldWare(character)) return [];
-    delete character.queued;
-    if (queued.operationId === CHOP_ID && chopRejection(character)) return [];
+    if (queued?.operationId === WASH_ID && task && isSinkWork(task.operationId)) {
+      delete character.queued;
+      return [];
+    }
+    // Never interrupt a load, a destination, or Lev's break to start the follow-up.
+    if (task || !queued || character.walk?.targetId || (character.id === 'hero-1' && breakLeftTicks(state))) return [];
+    if (handsHoldWare(character)) {
+      if (queued.operationId !== WASH_ID || isSpent(state)) return [];
+      const events = startSinkJob(state, character);
+      if (character.task) delete character.queued;
+      return events;
+    }
+    if (queued.operationId === WASH_ID && isSpent(state) && sinkJob(state, character) !== STACK_ID) return [];
     // With nothing waiting at the sink, the washing begins at the rack, which takes free hands.
     if (queued.operationId === WASH_ID && !sinkJob(state, character)) {
-      return character.carrying || isSpent(state) || !takesFromRack(state, character) ? [] : takeToRack(state, character);
+      if (character.carrying || state.rack.plate + state.rack.cup > 0 && !takesFromRack(state, character)) return [];
+      if (takesFromRack(state, character)) {
+        return takeToRack(state, character);
+      }
+      delete character.queued;
+      return [{ type: 'TASK_QUEUE_SKIPPED', characterId: character.id, targetId: queued.targetId, reason: 'nothing-to-wash' }];
     }
+    delete character.queued;
     const events = assignTask(state, character, queued.operationId, queued.targetId);
-    return typeof events === 'string' ? [] : events;
+    if (typeof events !== 'string') return events;
+    if (events === 'target-reserved' || events === 'hands-full' || events === 'spent') {
+      character.queued = queued;
+      return [];
+    }
+    return [{ type: 'TASK_QUEUE_SKIPPED', characterId: character.id, targetId: queued.targetId, reason: events }];
   });
 }
 
