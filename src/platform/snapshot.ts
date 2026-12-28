@@ -48,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 84;
+export const SCHEMA_VERSION = 85;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -441,10 +441,11 @@ function readArrival(value: unknown, day: number, perSecond = 33): Arrival | nul
       typeof returnsDishes !== 'boolean' || !isInteger(patience, 0, tuning.patienceSeconds * perSecond)) return null;
   return { id, tick, type: tuning.id, budgetMinor, returnsDishes, patience };
 }
-function readArrivals(value: unknown, day: number, tick: number): Arrival[] | null {
+/** `waiting`: in service, somebody due who cannot come in yet is still among them. */
+function readArrivals(value: unknown, day: number, tick: number, waiting: boolean): Arrival[] | null {
   if (!Array.isArray(value) || value.length > (day === 1 ? 8 : 1000)) return null;
   const arrivals = value.map(item => readArrival(item, day));
-  if (arrivals.some((item, i) => !item || item.tick <= tick || (i > 0 && item.tick <= arrivals[i - 1]!.tick))) return null;
+  if (arrivals.some((item, i) => !item || (!waiting && item.tick <= tick) || (i > 0 && item.tick <= arrivals[i - 1]!.tick))) return null;
   return arrivals as Arrival[];
 }
 type GuestPhase = Guest['phase'];
@@ -826,7 +827,7 @@ function readState(value: unknown): GameState | null {
   if (STOVE_SLOTS.some(slot => !isInstalled(state, slot) && (state.stations[slot] || state.characters.some(({ walk }) => walk?.targetId === slot)))) return null;
   if (!Array.isArray(value.stopList) || value.stopList.some(id => typeof id !== 'string' || !state.menu.includes(id)) || new Set(value.stopList).size !== value.stopList.length) return null;
   state.stopList = [...value.stopList];
-  const arrivals = readArrivals(value.arrivals, day, tick);
+  const arrivals = readArrivals(value.arrivals, day, tick, phase === 'service');
   const guests = readGuests(value.guests, day, tick, room);
   if (!arrivals || !guests) return null;
   const ids = [...arrivals, ...guests].map(item => item.id);

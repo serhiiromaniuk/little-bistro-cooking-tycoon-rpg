@@ -105,7 +105,7 @@ PADDING = {'pass': (0, 4, 0, 0),
            'terrace': (4, 4, 4, 0), 'terrace-closed': (4, 4, 4, 0)}
 
 
-def couple(name, apart=0.24):
+def couple(name, apart=0.16):
     import bpy
     from mathutils import Vector
     from people import COUPLES, person

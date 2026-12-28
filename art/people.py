@@ -980,7 +980,8 @@ CAST = {
                    shoulders=1.05, look=dict(iris='#4C7F8C', jaw=1.03, eye=0.98, nose=1.1, mouth=1.05)),
 }
 
-# A couple is one guest: the two stand on one foot point, the first on the left (`couple()` in game.py).
+# A couple is one guest: the two stand on one foot point, shoulder to shoulder, so that they keep to
+# their own cell; the first on the left (`couple()` in game.py).
 COUPLES = {
     'couple-1': (dict(hair_color='#51403A', top='#629C89', legs='#4B4F5C', seed=7,
                      part=-0.6, look=dict(iris='#4C7F8C', jaw=1.02, nose=1.1)),

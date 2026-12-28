@@ -68,6 +68,12 @@ export function createPaths(layout: Layout = startLayout) {
     return path && copy(path);
   }
 
+  /** The shortest route from a cell to another over these cells alone, both ends included. */
+  function pathOver(from: Cell, to: Cell, cells: ReadonlySet<string>): Cell[] | null {
+    const goal = key(to);
+    return search(from, cell => key(cell) === goal, cell => free(cell) && cells.has(key(cell)));
+  }
+
   /** The way to the nearest accepted cell, `from` included. */
   function pathToNearest(from: Cell, accept: (cell: Cell) => boolean, within?: ZoneId): Cell[] | null {
     return search(from, accept, cell => free(cell) && (!within || inArea(floor, within, cell)));
@@ -91,5 +97,5 @@ export function createPaths(layout: Layout = startLayout) {
     }
     return best;
   }
-  return { findPath, pathToNearest, anchorsOf, pathToEntry, isFree: free };
+  return { findPath, pathOver, pathToNearest, anchorsOf, pathToEntry, isFree: free };
 }

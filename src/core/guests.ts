@@ -4,7 +4,7 @@ import { guestTypes, type GuestTypeId } from '../content/guests.ts';
 import type { WareKind } from '../content/dishes.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { inArea, startLayout, type Cell } from '../content/layout.ts';
-import { cancelWalk, routeRound, spotOf, standingCells, TICKS_PER_CELL } from './movement.ts';
+import { cancelWalk, makeWay, routeRound, spotOf, standingCells, standingPeople, TICKS_PER_CELL } from './movement.ts';
 import { cellKey } from './paths.ts';
 import { roomOf } from './room.ts';
 import { closedTables, openProjects } from './works.ts';
@@ -164,9 +164,10 @@ function scripted(arrival: Arrival): Arrival {
 /** Where guests who return their dishes hand them in: the hall side of the dirty rack. */
 export const HATCH_CELL: Cell = startLayout.entries.find(({ id }) => id === RACK_ENTRY_ID)!.anchors.find(cell => inArea(startLayout, 'dining', cell))!;
 
-/** Round whoever stands on the way, and past the rack with a dish to return. Both ends are included. */
+/** Round whoever stands on the way, heroes and staff before guests, and past the rack with a dish to return. Both ends are included. */
 export function guestWay(state: GameState, guest: Guest, from: Cell, to: Cell, standing = standingCells(state)): Cell[] {
-  const leg = (start: Cell, end: Cell) => routeRound(state, start, end, 'dining', standing)!;
+  const people = standingPeople(state);
+  const leg = (start: Cell, end: Cell) => routeRound(state, start, end, 'dining', standing, people)!;
   return guest.phase === 'to-desk' && guest.ware ? [...leg(from, HATCH_CELL), ...leg(HATCH_CELL, to).slice(1)] : leg(from, to);
 }
 /** The end of the route is the guest's from now on. A begun step is finished first, so a guest never jumps. */
@@ -197,6 +198,26 @@ function walk(guest: Guest): boolean {
   }
   return guest.path.length === 0;
 }
+/** Why somebody at the door goes away again, apart from a full line. */
+function refusalOf(state: GameState, { budgetMinor }: Arrival): LeaveReason | null {
+  // «Повна посадка» is read at the door, so whoever goes away has nothing to judge.
+  if (state.seatingStopped) return 'informed';
+  if (!hasBoard(state)) return null;
+  const affordable = allDishes.filter(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= budgetMinor);
+  if (affordable.some(dish => !stopListOf(state).includes(dish.id))) return null;
+  return affordable.length ? 'informed' : 'priced-out';
+}
+
+/**
+ * The line fills strictly in order: everyone ahead stands on their place, and the way to this one, up the
+ * aisle and over the places still empty, is clear.
+ */
+function canEnter(state: GameState, place: number): boolean {
+  if (state.guests.some(({ phase, path }) => phase === 'queue' && path.length)) return false;
+  const { door, queue, aisle } = roomOf(state).layout.guestCells;
+  return makeWay(state, door, queue[place]!, [...aisle, ...queue.slice(place)]);
+}
+
 export function leave(state: GameState, guest: Guest, reason: LeaveReason, events: { push(event: GuestEvent): unknown }): void {
   const order = state.orders.find(order => order.guestId === guest.id);
   callOffWarning(state, guest.id);
@@ -251,24 +272,18 @@ export function advanceGuests(state: GameState): (GuestEvent | GrowthEvent)[] {
   const events: (GuestEvent | GrowthEvent)[] = [];
   const { door, queue, seats } = roomOf(state).layout.guestCells;
   const closed = closedTables(state);
-  while (state.arrivals.length && state.arrivals[0].tick <= state.tick) {
-    const arrival = state.arrivals.shift()!;
+  // Guests come in one by one. Whoever cannot yet, and everyone due after them, waits outside in `arrivals`.
+  while (state.arrivals.length && state.arrivals[0]!.tick <= state.tick) {
+    const arrival = state.arrivals[0]!;
+    const queued = state.guests.filter(g => g.phase === 'queue').length;
+    const refusal = refusalOf(state, arrival) ?? (queued >= queue.length ? 'full' : null);
+    if (!refusal && !canEnter(state, queued)) break;
+    state.arrivals.shift();
     events.push({ type: 'GUEST_ARRIVED', guestId: arrival.id });
     // Whether or not there is room, this was the visit.
     if (arrival.type === 'regular') state.regular.lastDay = state.day;
-    // «Повна посадка» is read at the door, so whoever goes away has nothing to judge.
-    if (state.seatingStopped) {
-      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'informed' });
-      continue;
-    }
-    if (hasBoard(state) && !allDishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor && !stopListOf(state).includes(dish.id))) {
-      const affordable = allDishes.some(dish => state.menu.includes(dish.id) && state.prices[dish.id]! <= arrival.budgetMinor);
-      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: affordable ? 'informed' : 'priced-out' });
-      continue;
-    }
-    const queued = state.guests.filter(g => g.phase === 'queue').length;
-    if (queued >= queue.length) {
-      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: 'full' });
+    if (refusal) {
+      events.push({ type: 'GUEST_LEFT', guestId: arrival.id, reason: refusal });
       continue;
     }
     const guest: Guest = { ...arrival, substituted: false, greeted: false, warned: false, phase: 'queue', sinceTick: 0, quality: null, ware: null, tableId: null, cell: { ...door }, path: [], stepTicks: 0 };

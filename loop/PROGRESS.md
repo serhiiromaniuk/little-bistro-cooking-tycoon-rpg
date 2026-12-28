@@ -88,7 +88,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Record an explicit chair side for every table and use it to draw the existing seats.
   - [x] [worker] Chairs are furniture.
   - [x] [worker] The till.
-  - [ ] [worker] The door. The line fills strictly in order, a blocked guest waits outside, nobody stops in (10,3), Mira greets from (9,3), leaving guests do not walk through her. Couples keep one place and do not cover their neighbour. Done when: arrivals of six guests in six ticks, with two leaving, pass the standing test in all four rooms.
+  - [x] [worker] The door.
   - [ ] [worker] Passing side by side. The scene moves two people who cross a quarter of a cell apart, eased in and out, feet on the floor, mirrored hands kept. Only drawing, from positions the core already has. Done when: a browser test of two people on one line in both directions finds their body boxes apart, and a strip at game size was looked at with a couple.
   - [ ] [worker] A crowd to look at. Seeded scenes with a full line, full till, four staff and both heroes in the four rooms at all four RL sizes; fix what looks wrong. Done when: the scenes are part of `seeded-rooms.spec.ts` and the commit names the defects found.
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4, §7), 8 turns
@@ -148,8 +148,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
+- The door uses schema 85: due guests wait outside in `arrivals` (Built_Contracts «Door»). No browser spec was run for it.
+- Couples were re-rendered narrower (`couple()` apart 0.16); the T48 slice's couple clips follow that.
+- A leaving guest may still tour the hall when Mira and the head of the line both stand by the door.
 - Till queue uses schema 84; the return-ware rack reservation belongs to T55.
 - Guests without sitting frames still stand beside chairs; the T48 slice removes that.
 - Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec`; seeded terrace flakes.
-- Phone checks and renderer choice remain provisional. Art budget is 95.16/96 MB.
+- Phone checks and renderer choice remain provisional. Art budget is 95.14/96 MB.
 - T58: Italian book costs 250 ₴ for the four-seed payback; 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

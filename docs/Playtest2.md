@@ -131,7 +131,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 - **Chairs are furniture.** The seat cell becomes the cell where the chair is drawn: table 1 (8,1), table 2 (8,4), table 3 (7,7), table 5 (7,9); the others already match. The side of the chair is written down so the seated art does not change. Nobody else may walk there; the guest takes one last step onto the chair.
 - Mira serves table 2 from (7,5) or (8,6). Mira's start cell moves from (8,4) to (7,4). Cell (9,5) stays free as the way out from the till.
 - **Till** (10,6): Mira behind it at (10,5). Payers at (9,6), (9,7), (8,7); only the first pays. A guest reserves a place before leaving the chair, and with a dish to return also the rack; until both are free they stay seated and show the coin there.
-- **Entrance**: (10,3) is only walked through. Mira greets from (9,3). The line keeps its five cells and fills strictly in order; a guest whose way is blocked waits outside.
+- **Entrance**: (10,3) is only walked through. Mira greets from (9,3). The line keeps its five cells and fills strictly in order, each newcomer coming up the aisle (9,3)–(9,0) once the one before stands; a guest whose way is blocked waits outside, and whoever only stands idle in it steps aside.
 
 ### Tap areas
 

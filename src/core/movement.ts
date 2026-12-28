@@ -51,10 +51,14 @@ export function takenSpots(state: GameState, person?: object): Set<string> {
 export const standApart = (state: GameState): boolean =>
   takenSpots(state).size === peopleIn(state).length + guestsIn(state).length;
 
-/** The cells people stand in right now. */
+/** The cells heroes and staff stand in right now. */
+export const standingPeople = (state: GameState): Set<string> =>
+  new Set(peopleIn(state).filter(({ walk }) => !walk?.path.length).map(({ cell }) => cellKey(cell)));
+
+/** The cells anybody stands in right now, guests too. */
 export function standingCells(state: GameState): Set<string> {
   return new Set([
-    ...peopleIn(state).filter(({ walk }) => !walk?.path.length).map(({ cell }) => cellKey(cell)),
+    ...standingPeople(state),
     ...guestsIn(state).filter(({ path }) => !path.length).map(({ cell }) => cellKey(cell)),
   ]);
 }
@@ -63,27 +67,33 @@ export function standingCells(state: GameState): Set<string> {
 const crossings = (path: readonly Cell[], standing: ReadonlySet<string>) =>
   path.slice(0, -1).filter(cell => standing.has(cellKey(cell))).length;
 
-/** The shortest route round everybody who stands, or through them when there is no other. Both ends are included. */
-export function routeRound(state: GameState, from: Cell, to: Cell, within?: ZoneId, standing: ReadonlySet<string> = standingCells(state)): Cell[] | null {
+/**
+ * The shortest route round everybody who stands, or through them when there is no other. Both ends are
+ * included. Whoever is in `firm` is gone round even where others have to be passed.
+ */
+export function routeRound(state: GameState, from: Cell, to: Cell, within?: ZoneId, standing: ReadonlySet<string> = standingCells(state), firm?: ReadonlySet<string>): Cell[] | null {
   const { paths } = roomOf(state);
   const plain = paths.findPath(from, to, within);
-  return plain && crossings(plain.slice(1), standing) ? paths.findPath(from, to, within, standing) ?? plain : plain;
+  if (!plain || !crossings(plain.slice(1), standing)) return plain;
+  return paths.findPath(from, to, within, standing) ?? (firm && paths.findPath(from, to, within, firm)) ?? plain;
 }
 
 /**
  * Looks at the rest of a route again, since a place may have been taken or left on it. A begun step is
- * always finished, and only a better route replaces the old one. `plan` includes both ends.
+ * always finished, and only a better route replaces the old one. `plan` includes both ends. Passing
+ * one of `firm` is worse than passing any number of the others.
  */
-export function recheckRoute(walker: { cell: Cell; path: Cell[]; stepTicks: number }, standing: ReadonlySet<string>, plan: (from: Cell, to: Cell) => Cell[] | null): Cell[] {
+export function recheckRoute(walker: { cell: Cell; path: Cell[]; stepTicks: number }, standing: ReadonlySet<string>, plan: (from: Cell, to: Cell) => Cell[] | null, firm?: ReadonlySet<string>): Cell[] {
+  const cost = (way: readonly Cell[]) => crossings(way, standing) + (firm ? 100 * crossings(way, firm) : 0);
   const { cell, path, stepTicks } = walker;
   const begun = stepTicks > 0 ? path.slice(0, 1) : [];
   const from = begun[0] ?? cell, rest = path.slice(begun.length), to = rest.at(-1);
   if (!to) return path;
-  const met = crossings(rest, standing);
+  const met = cost(rest);
   if (!met && rest.length <= Math.abs(to.x - from.x) + Math.abs(to.y - from.y)) return path;
   const next = plan(from, to)?.slice(1);
   if (!next?.length) return path;
-  const meets = crossings(next, standing);
+  const meets = cost(next);
   return meets < met || (meets === met && next.length < rest.length) ? [...begun, ...next] : path;
 }
 
@@ -96,9 +106,9 @@ const begunStep = ({ walk }: Person): Cell[] => walk && walk.stepTicks > 0 ? [wa
  */
 function wayToRest(state: GameState, person: Person): Cell[] {
   const { layout, paths } = roomOf(state);
-  const { door, queue, desk, deskNext } = layout.guestCells;
+  const { door, queue, desk, deskNext, aisle } = layout.guestCells;
   const taken = takenSpots(state, person);
-  for (const cell of [door, ...queue, desk, ...deskNext]) taken.add(cellKey(cell));
+  for (const cell of [door, ...queue, desk, ...deskNext, ...aisle]) taken.add(cellKey(cell));
   const begun = begunStep(person), from = begun[0] ?? person.cell;
   if (!taken.has(cellKey(from))) return begun;
   const stations = new Set(layout.entries.flatMap(({ anchors }) => anchors.map(cellKey)));
@@ -112,6 +122,27 @@ function wayToRest(state: GameState, person: Person): Cell[] {
 function rest(state: GameState, person: Person): void {
   const path = wayToRest(state, person);
   person.walk = path.length ? { targetId: null, path, stepTicks: person.walk?.stepTicks ?? 0 } : null;
+}
+
+/**
+ * Whether these cells lead from one to another past everybody who stands. Heroes and staff who only
+ * stand about on the way step aside first.
+ */
+export function makeWay(state: GameState, from: Cell, to: Cell, over: readonly Cell[]): boolean {
+  const { paths } = roomOf(state);
+  const open = () => {
+    const standing = standingCells(state);
+    return new Set(over.map(cellKey).filter(cell => !standing.has(cell)));
+  };
+  if (paths.pathOver(from, to, open())) return true;
+  const idle = peopleIn(state).filter(({ walk, task }) => !walk && !task);
+  const without = open();
+  for (const { cell } of idle) if (over.some(one => cellKey(one) === cellKey(cell))) without.add(cellKey(cell));
+  const way = paths.pathOver(from, to, without);
+  if (!way) return false;
+  const on = new Set(way.map(cellKey));
+  for (const person of idle) if (on.has(cellKey(person.cell))) rest(state, person);
+  return paths.pathOver(from, to, open()) !== null;
 }
 
 /**

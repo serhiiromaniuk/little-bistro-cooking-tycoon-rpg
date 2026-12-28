@@ -243,6 +243,93 @@ describe('routes', () => {
   });
 });
 
+describe('the door', () => {
+  const rooms = [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']];
+  const { door, queue } = startLayout.guestCells;
+  const greeting = at(9, 3);
+
+  /** Every open table taken, two of the guests about to give up, and six more due on the six ticks after. */
+  function rush(built: string[]) {
+    const state = createGameState(1);
+    Object.assign(state, { day: 10, phase: 'service', tick: 100, phaseStartTick: 100, built });
+    const seats = roomOf(state).layout.guestCells.seats;
+    state.tableWares = Object.fromEntries(Object.keys(seats).map(id => [id, null]));
+    const one = (n: number, type: 'student' | 'couple', tick: number) => ({ id: `g10-${n}`, tick, type, budgetMinor: guestTypes.find(({ id }) => id === type)!.budgetMin, returnsDishes: false, patience: 900 });
+    const open = Object.keys(seats).filter(id => !closedTables(state).includes(id));
+    state.guests = open.map((tableId, i) => ({ ...one(i + 1, 'student', 0), patience: i < 2 ? 4 : 900, substituted: false, greeted: false, warned: false,
+      phase: 'ordering', sinceTick: 0, quality: null, ware: null, tableId, cell: { ...seats[tableId]! }, path: [], stepTicks: 0 }));
+    state.arrivals = [1, 2, 3, 4, 5, 6].map(i => one(20 + i, i % 2 ? 'couple' : 'student', 100 + i));
+    return state;
+  }
+  const inLine = (state: GameState) => state.guests.filter(({ phase }) => phase === 'queue');
+
+  /** Runs on, holding the standing test and the order of the line after every tick. */
+  function watch(state: GameState, ticks: number) {
+    for (let i = 0; i < ticks; i++) {
+      step(state, pause);
+      expect(sharedCell(state), `tick ${state.tick}`).toBeUndefined();
+      expect(standing(state), `tick ${state.tick}`).not.toContain(key(door));
+      const line = inLine(state), stood = line.filter(({ path }) => !path.length).map(({ cell }) => key(cell));
+      // Whoever stands in the line has nobody walking through them, and nobody newer is nearer the head.
+      for (const guest of line) if (guest.path.length) expect(stood, `tick ${state.tick}: ${guest.id}`).not.toContain(key(guest.cell));
+      line.forEach((guest, place) => expect(key(guest.path.at(-1) ?? guest.cell), `tick ${state.tick}: ${guest.id}`).toBe(key(queue[place]!)));
+      expect(line.map(({ id }) => id)).toEqual(line.map(({ id }) => id).sort());
+    }
+  }
+
+  it.each(rooms)('takes six guests in six ticks while two leave, with rooms %s %s', (...built) => {
+    const state = rush(built.filter(id => typeof id === 'string'));
+    const mira = state.characters[1]!;
+    // She has greeted and only stands there, which shuts the way up beside the line.
+    mira.cell = { ...greeting };
+    watch(state, 30);
+    const after = reload(state);
+    watch(after, 120);
+    expect(after.arrivals).toEqual([]);
+    expect(inLine(after).map(({ id, cell, path }) => [id, key(cell), path.length]))
+      .toEqual([23, 24, 25, 26].map((n, place) => [`g10-${n}`, key(queue[place]!), 0]));
+    expect(after.guests.filter(({ id }) => id === 'g10-21' || id === 'g10-22').map(({ tableId }) => tableId !== null)).toEqual([true, true]);
+    expect(after.characters[1]!.cell).not.toEqual(greeting);
+  });
+
+  it.each(rooms)('keeps guests outside while Mira is busy by the door, and nobody who leaves walks through her, with rooms %s %s', (...built) => {
+    const state = rush(built.filter(id => typeof id === 'string'));
+    const mira = state.characters[1]!;
+    mira.cell = { ...greeting };
+    mira.task = { operationId: 'board', targetId: 'entrance', stage: 'working', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: null };
+    state.items = ['chalkboard'];
+    for (let i = 0; i < 60; i++) {
+      step(state, pause);
+      expect(sharedCell(state)).toBeUndefined();
+      expect(standing(state)).not.toContain(key(door));
+      if (mira.task) for (const guest of state.guests) if (guest.phase === 'leaving') expect(guest.path.map(key), `tick ${state.tick}`).not.toContain(key(greeting));
+    }
+    // The first walked in while the head of the line was free; the next cannot get past.
+    expect(state.arrivals.length).toBeGreaterThan(0);
+    const waiting = reload(state);
+    watch(waiting, 250);
+    expect(waiting.characters[1]!.task).toBeNull();
+    expect(waiting.arrivals).toEqual([]);
+    expect(inLine(waiting)).toHaveLength(4);
+  });
+
+  it('sends a sixth away from a full line, and nobody due waits past closing', () => {
+    const state = rush([]);
+    state.guests.forEach(guest => { guest.patience = 900; });
+    const events: { type: string; reason?: string }[] = [];
+    for (let i = 0; i < 100; i++) step(state, pause, events as never);
+    expect(inLine(state)).toHaveLength(5);
+    expect(events.filter(({ type }) => type === 'GUEST_LEFT')).toEqual([{ type: 'GUEST_LEFT', guestId: 'g10-26', reason: 'full' }]);
+    const late = rush([]);
+    step(late, pause);
+    step(late, pause);
+    expect(late.arrivals.length).toBeGreaterThan(0);
+    late.tick = late.phaseStartTick + 100_000;
+    step(late, pause);
+    expect(late.arrivals).toEqual([]);
+  });
+});
+
 describe('places at the desk', () => {
   it('are taken in order, and whoever finds none stays on the chair until one is free', () => {
     const state = bigDay(3);
