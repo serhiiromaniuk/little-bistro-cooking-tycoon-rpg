@@ -555,6 +555,7 @@ describe('saved food and cash', () => {
     ['a timed guest who is not timed', (state) => { state.guests[0].phase = 'waiting-food'; }],
     ['a payer at a table', (state) => { state.guests[1].tableId = 'table-2'; }],
     ['a payer away from the desk', (state) => { state.guests[1].cell = { x: 9, y: 4 }; }],
+    ['a payer behind the front of the line', (state) => { state.guests[1].cell = { x: 9, y: 7 }; }],
     ['a payer without an order', (state) => { state.orders.pop(); }],
     ['an unknown phase', (state) => { state.guests[0].phase = 'toString'; }],
   ])('rejects %s', (_, damage) => {

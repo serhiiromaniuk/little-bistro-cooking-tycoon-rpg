@@ -3,7 +3,7 @@ import { createGameState } from '../../src/core/state';
 import { wholeRoom } from '../../src/core/room';
 import { guestTypes } from '../../src/content/guests';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 
 for (const [width, height] of [[844, 390], [667, 320]] as const) {
   test(`new guests sit at ${width}×${height}`, async ({ page }, info) => {
@@ -25,8 +25,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await page.goto('/?renderer=canvas');
     await seedSave(page, state);
     await page.reload();
-    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await resumeWithLooks(page, Math.min(8, state.guests.length));
     const note = page.getByRole('note').getByRole('button');
     if (await note.isVisible()) await note.tap();
     await cameraSettled(page);
@@ -65,8 +64,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await page.goto('/?renderer=canvas');
     await seedSave(page, state);
     await page.reload();
-    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await resumeWithLooks(page, 8);
     const note = page.getByRole('note').getByRole('button');
     if (await note.isVisible()) await note.tap();
     await cameraSettled(page);

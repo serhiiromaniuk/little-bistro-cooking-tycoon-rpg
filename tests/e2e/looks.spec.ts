@@ -1,6 +1,6 @@
 // RL (b): a guest's look follows from the type and ID, so a reload changes nobody.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, playMorning, savedSlots, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, playMorning, savedSlots, seedSave, test } from './fixtures';
 import { guestTypes, type GuestTypeId } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
 import { strips } from '../../src/content/comics';
@@ -47,11 +47,6 @@ async function looks(page: Page, ids: readonly string[]) {
   return Object.fromEntries((await read()).map((look, i) => [ids[i], look]));
 }
 
-async function resume(page: Page) {
-  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-}
-
 for (const [width, height] of [[844, 390], [667, 320]] as const) {
   test(`new seated guests in the larger hall at ${width}×${height}`, async ({ page }, info) => {
     test.setTimeout(120_000);
@@ -64,7 +59,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
       expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
       await seedSave(page, state);
       await page.reload();
-      await resume(page);
+      await resumeWithLooks(page, 8);
       for (const guest of state.guests.filter(guest => guest.tableId)) {
         const look = lookOf(guest.type, guest.id);
         await expect.poll(() => page.evaluate(id => window.__bistro?.spriteClip?.(id), guest.id)).toMatch(new RegExp(`^${look}-sit-front-0[12]$`));
@@ -191,7 +186,7 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await resume(page);
+  await resumeWithLooks(page, 8);
   await expect.poll(() => looks(page, ids)).toEqual(expected);
 
   // The door is full, so the next guest turns back with nothing to judge.
@@ -205,7 +200,7 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   expect(left.guests.map(guest => guest.id)).toEqual(ids);
 
   await page.reload();
-  await resume(page);
+  await resumeWithLooks(page, 8);
   await expect.poll(() => looks(page, ids)).toEqual(expected);
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();
@@ -229,7 +224,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     }
     await seedSave(page, state);
     await page.reload();
-    await resume(page);
+    await resumeWithLooks(page, 8);
     const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
     const first = new Set(chosen.slice(0, 8));
     const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
@@ -252,7 +247,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     await page.getByRole('button', { name: 'Назад' }).tap();
     await seedSave(page, start);
     await page.reload();
-    await resume(page);
+    await resumeWithLooks(page, 2);
     await expect.poll(() => looks(page, start.guests.map(guest => guest.id))).toEqual(
       Object.fromEntries(start.guests.map(guest => [guest.id, lookOf(guest.type, guest.id)])));
     if (await note.isVisible()) await note.tap();

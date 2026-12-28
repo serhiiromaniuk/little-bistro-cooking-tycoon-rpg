@@ -811,7 +811,7 @@ export class BistroScene extends Phaser.Scene {
       const sits = !!cast[look]?.includes('sit');
       const base = guestFoot(guest, seat, seat && (sits ? seat.chair : seat.stand));
       const offset = feet.get(guest.id)!;
-      const foot = { x: base.x + offset.x - guest.foot.x, y: base.y + offset.y - guest.foot.y };
+      const foot = { x: base.x + (offset.x - guest.foot.x), y: base.y + (offset.y - guest.foot.y) };
       const p = project(foot, view);
       if (!sprite) {
         sprite = { id: guest.id, seat, head: 0, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };

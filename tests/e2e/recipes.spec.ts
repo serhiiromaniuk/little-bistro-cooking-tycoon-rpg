@@ -94,7 +94,7 @@ test('menu, stock and order rows show the pictures of their dishes and products 
   await page.reload();
   await resume(page);
   await expect(page.locator('.ticket')).toHaveCount(2);
-  expect(await paintedIcons(page.locator('.tickets'))).toEqual(ordered.map(id => `dish-${id}`));
+  expect(await paintedIcons(page.locator('.tickets'), 'hud')).toEqual(ordered.map(id => `dish-${id}`));
   // Nothing of an order's words is cut off beside its picture.
   expect(await page.locator('.ticket').evaluateAll(all => all.flatMap(row => [...row.querySelectorAll('.ticket-text span, .ticket-text strong')]
     .filter(el => el.getBoundingClientRect().right > row.getBoundingClientRect().right || (el.clientWidth && el.scrollWidth > el.clientWidth))

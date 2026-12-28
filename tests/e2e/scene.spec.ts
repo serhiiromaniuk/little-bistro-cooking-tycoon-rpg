@@ -1,5 +1,6 @@
 import { alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame } from './fixtures';
 import { createGameState } from '../../src/core/state';
+import { startLayout } from '../../src/content/layout';
 import type { Guest } from '../../src/core/guests';
 import type { Page } from '@playwright/test';
 
@@ -226,11 +227,12 @@ test('portrait status follows a walk from departure through arrival', async ({ p
 test('guests are drawn from the state, and the sprites of one who left are destroyed', async ({ page }) => {
   const state = createGameState(0);
   Object.assign(state, { tick: 700, phase: 'service', phaseStartTick: 600 });
-  const guest = (n: number, type: Guest['type'], phase: Guest['phase'], x: number, y: number, patience: number, tableId: string | null = null): Guest =>
-    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: type === 'couple' ? 9000 : type === 'gourmet' ? 10000 : 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase, tableId, cell: { x, y }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 });
+  const { seats, queue } = startLayout.guestCells;
+  const guest = (n: number, type: Guest['type'], patience: number, tableId: string | null = null): Guest =>
+    ({ id: `g1-${n}`, tick: 620, type, budgetMinor: type === 'couple' ? 9000 : type === 'gourmet' ? 10000 : 7000, returnsDishes: true, substituted: false, greeted: false, warned: false, patience, phase: tableId ? 'ordering' : 'queue', tableId, cell: { ...(tableId ? seats[tableId]! : queue[n - 3]!) }, path: [], stepTicks: 0, quality: null, ware: null, sinceTick: 0 });
   // The first one has 8 s left; the two in the queue show a half and a nearly spent bar.
-  state.guests = [guest(1, 'student', 'ordering', 9, 2, 160, 'table-1'), guest(2, 'grandma', 'ordering', 9, 5, 3600, 'table-2'),
-    guest(3, 'office', 'queue', 10, 2, 1200), guest(4, 'couple', 'queue', 10, 1, 500), guest(5, 'gourmet', 'queue', 11, 1, 1200)];
+  state.guests = [guest(1, 'student', 160, 'table-1'), guest(2, 'grandma', 3600, 'table-2'),
+    guest(3, 'office', 1200), guest(4, 'couple', 500), guest(5, 'gourmet', 1200)];
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();

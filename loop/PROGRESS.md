@@ -79,21 +79,16 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
 - [x] T47 Guests who differ (RL (b)), 4 turns
-- [ ] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
-  - [x] [hard] Write the rules.
-  - [x] [worker] Validate every current station approach in all room combinations.
-  - [x] [worker] New kitchen places.
-  - [x] [hard] Prove touch and framing before any render.
-  - [x] [hard] One person per standing cell.
-  - [x] [worker] Record an explicit chair side for every table and use it to draw the existing seats.
-  - [x] [worker] Chairs are furniture.
-  - [x] [worker] The till.
-  - [x] [worker] The door.
-  - [x] [worker] Add eased floor offsets for opposing walkers.
-  - [x] [worker] Complete passing side by side: keep body boxes apart, including a couple, without changing core positions or mirrored hands.
-  - [x] [worker] Seeded crowd scenes.
-  - [x] [worker] Fix the crowd: in the seeded scenes, payment tags and patience bars cluster over the full till and staff labels obscure people; inspect all four rooms at all four RL sizes and fix other defects found.
-- [ ] T55 Ware is carried (`docs/Playtest2.md` §4, §7), 8 turns
+- [x] T54 Rules, grey layout, standing (`docs/Playtest2.md` §2, §5), 9 turns
+- [ ] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
+  - [ ] [hard] Count every piece. One check adds up clean and dirty counts, `tableWares`, guests' ware, plated food and the dishwasher, and runs in every simulation. Then the first new place: the rack, with who puts there, who takes, snapshot validation and tests. Hands get a ware load (up to three pieces) beside `carrying`, never both. `SCHEMA_VERSION` rises. The later slices add tub and drainer the same way. Done when: seeded shifts count 6 plates and 2 cups at every tick, after every command and after save and restore.
+  - [ ] [worker] Mira and the rack. A table tap clears and carries to the rack without a second tap; another dirty table before that adds a stop, up to three; other jobs wait for free hands. Kitchen side and hall side are used at the same time. Done when: unit tests cover one, three and four tables, a busy approach and closing on the way.
+  - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. In `guests.ts`, `movement.ts` and `snapshot.ts` keep the rack stop on reroutes and reload; release it on deposit. Done when: two returners and Mira contend for (6,4) through a reload and each deposits once. Extend `tests/e2e/ware-round.spec.ts` in the display slice.
+  - [ ] [worker] Lev takes, washes and stacks. One tap on the rack sends Lev to collect up to three pieces, cups first when none is clean, carry them to the sink, wash them one by one onto the drainer and stack them. A tap on the sink resumes interrupted washing or stacking; with nothing to resume it says «Візьми посуд зі стійки». Strokes and F09 work as before. Done when: tests cover an interruption after each piece and the last cup.
+  - [ ] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing. An interrupted sink job is finished before a new pickup. Done when: `wares.test.ts` covers each case and no piece is lost.
+  - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
+  - [ ] [worker] Helper Taras and Olia use the same places and hands; Taras crosses between the zones, nobody else. Done when: the staff unit tests and one staffed browser shift pass with the count of 8.
+  - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
 - [ ] T56 Tea, eggs and toast, step by step (§3), 11 turns
 - [ ] T57 All other recipes, 8 turns
 - [ ] T58 Staff, breakdowns, closing, balance, 11 turns
@@ -101,21 +96,10 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 13 turns
 - [ ] T61 The lane outside, 11 turns
 - [ ] T62 Whole shifts and tuning, 4 turns
-- [ ] T48 People and objects that move (RL (c)), 12 turns; 4 spent on heroes, cues and staff
-  - [x] [hard] Load pictures by need (RL (c) «Loading»).
-  - [x] [hard] Guests sit, eat and smile, for the four looks each of `student` and `grandma`: the 26 frames of RL (c), with the scene playing them for every guest phase, including the ware a guest returns, in their hand.
-  - [x] [worker] Fix C1 and C2 of `docs/Review_2026-12-27.md`: a small HUD sheet instead of the whole icon and portrait pages, `art/budget.py` reads the real page sheets and passes under 96 MB with the full cast; leaving while a person's sheet loads throws nothing.
-  - [x] [hard] People look friendly and belong to the room: A1, A2, A5 and A9 of `docs/Review_2026-12-27.md` in `art/people.py`.
+- [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
   - Later (playtest 2: T56, T59, T60): A3 and A4 of `docs/Review_2026-12-27.md`.
-  - [x] [worker] C3 and C5-C9 of `docs/Review_2026-12-27.md`: a failed sheet is retried later, cleanup is tested while a sheet is pending, the weak tests assert what is painted, comics count in the art limit, the unused frame goes.
-  - [x] [worker] A8, A11, A13 and A14 of `docs/Review_2026-12-27.md`: whole shadows, a warmer hall, patience bars just above each guest, livelier comic panels.
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 goes to T56.
-  - [x] [worker] Give the 26 frames to `office`, `freelancer`, `regular` and `oksana` (10 sheets) through the same clips.
-  - [x] [worker] Give the 26 frames to `gourmet`, `critic` and `taras` (6 sheets).
-  - [x] [worker] Give the 26 frames to `couple` (4 sheets).
-  - Later (playtest 2: T60): objects move (RL (c) «Playing»).
-  - Later (playtest 2: T60): prove RL 4.
-  - Later (playtest 2: T60): the 30-day proof that nobody is without a picture.
+  - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
 - [ ] T50 The other screens (RL (d)), 12 turns
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
 - [ ] T52 Sound: effects, music, mix (RL (e)), 9 turns
@@ -151,9 +135,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All 28 looks have their 26 frames. A couple's bench replaces the chair while they sit and is mostly hidden behind them; `seats.stand` is now only for a sheet still loading.
-- Till bars are stacked; staff captions are gone early (T59). Pictures can overlap while passing.
-- A leaving guest can still tour the hall when Mira and the head of the line stand by the door.
-- Chromium parent failures: `day.spec`, `portraits.spec`, `recipes.spec`, `terrace.spec` (checked on 924e0af); seeded terrace flakes.
-- Phone checks and renderer choice remain provisional. With real sheets `art/budget.py` gives textures 94.61/96 MB and offline 13.35/15 MB.
-- T58: Italian book costs 250 ₴ for the four-seed payback; the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.
+- T55 starts with the eight-piece count. Follow Playtest2 §7 for dependent fixtures, bots, contracts and specs. Each saved change raises SCHEMA_VERSION from 85.
+- Reserve (6,4) and the till together before a returner gets up. Recheck the rack stop on reroutes and reload. Mira and Lev use opposite sides.
+- A leaving guest can take a long way round when Mira and the head of the line stand by the door.
+- T59 and T60 have the 844×390 picture fixes in Playtest2 §7. T48 still needs RL 4 and the final cast review.
+- Desktop only. Renderer provisional. Real sheets give 94.61/96 MB textures and 13.35/15 MB offline.
+- T58: the Italian book costs 250 ₴. Four seeds repay it, the 12-seed mean misses it, and team seeds 7 and 31 fail on Sofiia's wages.

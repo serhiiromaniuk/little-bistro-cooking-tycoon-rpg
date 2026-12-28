@@ -12,9 +12,11 @@ import { fullNight } from './late-game-fixture';
 const sheet = JSON.parse(readFileSync(new URL('../../src/ui/art/portraits.json', import.meta.url), 'utf8')) as {
   frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>; meta: { size: { w: number; h: number } };
 };
+const hud = JSON.parse(readFileSync(new URL('../../src/ui/art/hud.json', import.meta.url), 'utf8')) as typeof sheet;
 
 /** Which face each portrait really paints: the part of the picture under its box, looked up in the sheet. */
 async function faces(page: Page, within: string) {
+  const expected = within === '.hud-bottom' ? hud : sheet;
   const shown = await page.locator(`${within} .portrait`).evaluateAll(elements => Promise.all(elements.map(async element => {
     const { width, height } = element.getBoundingClientRect(), style = getComputedStyle(element);
     const image = new Image();
@@ -28,10 +30,10 @@ async function faces(page: Page, within: string) {
       picture: { w: image.naturalWidth, h: image.naturalHeight }, square: Math.abs(width - height) < 0.5, width };
   })));
   return shown.map(({ picture, square, width, ...part }) => {
-    expect(picture).toEqual(sheet.meta.size);
+    expect(picture).toEqual(expected.meta.size);
     expect(square).toBe(true);
     expect(width).toBeGreaterThanOrEqual(32);
-    return Object.entries(sheet.frames).find(([, { frame }]) => JSON.stringify(frame) === JSON.stringify(part))?.[0] ?? part;
+    return Object.entries(expected.frames).find(([, { frame }]) => JSON.stringify(frame) === JSON.stringify(part))?.[0] ?? part;
   });
 }
 

@@ -7,7 +7,7 @@ import { guestTypes } from '../../src/content/guests';
 import { staff } from '../../src/content/staff';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
-import { cameraSettled, expect, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
@@ -27,7 +27,7 @@ const cutSigns = (page: Page) => page.evaluate(() => {
 });
 
 for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
-  for (const room of ['kitchen', 'hall', 'terrace'] as const) {
+  for (const room of ['hall', 'terrace'] as const) {
     test(`${room} seeded at ${width}×${height}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -41,7 +41,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         state.guests.push(guest);
         state.orders.push({ ...state.orders[1]!, id: guest.id, guestId: guest.id });
       }
-      state.activeCharacterId = room === 'kitchen' ? 'hero-1' : 'hero-2';
+      state.activeCharacterId = 'hero-2';
       state.items.push('second-burner');
       state.stations.stove = pan(875);
       state.stations.stove2 = pan(1000);
@@ -53,28 +53,26 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       await page.goto('/?renderer=canvas');
       await seedSave(page, state);
       await page.reload();
-      await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+      await resumeWithLooks(page, state.guests.length);
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await cameraSettled(page);
       await expect(page.locator('.ticket')).toHaveCount(room === 'terrace' ? 3 : 2);
-      expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
-      if (room !== 'kitchen') {
-        const students = await page.evaluate(ids => ids.map(id => ({
-          type: window.__bistro!.spriteFrame!(id), clip: window.__bistro!.spriteClip!(id),
-        })), state.guests.map(({ id }) => id));
-        expect(students).toEqual(state.guests.map(({ id }) => ({
-          type: 'student', clip: expect.stringMatching(`^${lookOf('student', id)}-sit-front-0[12]$`),
-        })));
-        expect(new Set(students.map(({ clip }) => clip!.split('-sit-')[0])).size).toBe(students.length);
-        const guests = await page.evaluate(() => Object.entries(window.__bistro!.roomSignals!().boxes)
-          .filter(([key]) => key.startsWith('guest-')).map(([, box]) => box));
-        expect(guests).toHaveLength(room === 'terrace' ? 3 : 2);
-        for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) {
-          const a = guests[i]!, b = guests[j]!;
-          expect(a.left >= b.right - 0.5 || b.left >= a.right - 0.5 || a.top >= b.bottom - 0.5 || b.top >= a.bottom - 0.5).toBe(true);
-        }
+      expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe('dining');
+      const readStudents = () => page.evaluate(ids => ids.map(id => ({
+        type: window.__bistro!.spriteFrame!(id), clip: window.__bistro!.spriteClip!(id),
+      })), state.guests.map(({ id }) => id));
+      await expect.poll(readStudents).toEqual(state.guests.map(({ id }) => ({
+        type: 'student', clip: expect.stringMatching(`^${lookOf('student', id)}-sit-front-0[12]$`),
+      })));
+      const students = await readStudents();
+      expect(new Set(students.map(({ clip }) => clip!.split('-sit-')[0])).size).toBe(students.length);
+      const guests = await page.evaluate(() => Object.entries(window.__bistro!.roomSignals!().boxes)
+        .filter(([key]) => key.startsWith('guest-')).map(([, box]) => box));
+      expect(guests).toHaveLength(room === 'terrace' ? 3 : 2);
+      for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) {
+        const a = guests[i]!, b = guests[j]!;
+        expect(a.left >= b.right - 0.5 || b.left >= a.right - 0.5 || a.top >= b.bottom - 0.5 || b.top >= a.bottom - 0.5).toBe(true);
       }
       if (width === 667 && room === 'terrace') {
         const story = page.locator('.compact-story');
@@ -93,11 +91,22 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         await expect(story.locator('.story-lines')).toContainText('Тераса готова');
         await story.locator('summary').tap();
       }
-      await page.screenshot({ path: info.outputPath(`${room}.png`) });
-      if (room === 'kitchen') expect(await cutSigns(page)).toEqual([]);
-      if (width === 667) {
-        await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
-        await page.screenshot({ path: info.outputPath(`${room}-grey.png`) });
+      const capture = async (name: string) => {
+        await page.screenshot({ path: info.outputPath(`${name}.png`) });
+        if (width === 667) {
+          const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+          await page.screenshot({ path: info.outputPath(`${name}-grey.png`) });
+          await grey.evaluate(element => element.parentNode?.removeChild(element));
+        }
+      };
+      await capture(room);
+      if (room === 'hall') {
+        // The same pans, orders and ware are visible from Lev's side.
+        await page.getByRole('button', { name: /^Лев,/ }).tap();
+        await cameraSettled(page);
+        expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe('kitchen');
+        await capture('kitchen');
+        expect(await cutSigns(page)).toEqual([]);
       }
     });
   }
@@ -111,7 +120,9 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       state.day = 8;
       state.built = [...built];
       const { queue, desk, deskNext, seats } = roomOf(state).layout.guestCells;
-      state.tableWares = Object.fromEntries(Object.keys(seats).map(id => [id, null]));
+      // Keep all five waiting while the sheets load. The staff can clear these tables in play.
+      state.tableWares = Object.fromEntries(Object.keys(seats).map((id, i) => [id, i < 6 ? 'plate' : 'cup']));
+      takeWares(state);
       const template = state.guests[0]!;
       const places = [desk, ...deskNext, ...queue];
       state.guests = places.map((cell, i) => ({ ...template, id: `g8-${i + 1}`, type: (['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer', 'student', 'grandma'] as const)[i]!, phase: i === 0 ? 'paying' : i < 3 ? 'to-desk' : 'queue', tableId: null, quality: i < 3 ? 80 : null, patience: 300, sinceTick: i === 0 ? 1000 : 0, cell: { ...cell }, path: [], ware: null }));
@@ -131,10 +142,17 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       const figures = await page.evaluate(ids => ids.map(id => ({ id, position: window.__bistro!.spritePosition!(id), frame: window.__bistro!.spriteFrame!(id) })), ids);
       expect(figures.every(figure => figure.position && figure.frame)).toBe(true);
       expect(new Set(figures.map(({ position }) => `${position!.x},${position!.y}`)).size).toBe(ids.length);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.perf!().guestTextures)).toBe(8);
       await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await cameraSettled(page);
+      await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.map(g => g.id)))
+        .toEqual(state.guests.map(({ type, id }) => expect.stringMatching(`^${lookOf(type, id)}(?:-idle-front-02)?$`)));
+      // Staff can start clearing. The line and till must still be full after the art loads.
+      const guests = figures.slice(0, state.guests.length);
+      expect(await page.evaluate(ids => ids.map(id => window.__bistro!.spritePosition!(id)), guests.map(g => g.id)))
+        .toEqual(guests.map(({ position }) => position));
       // One coin at the till, and no bar or tag of a guest lies on another's.
       const { marks, boxes } = await page.evaluate(() => ({ marks: window.__bistro!.marks!(), boxes: window.__bistro!.roomSignals!().boxes }));
       expect(marks.filter(({ text }) => text.includes('₴'))).toHaveLength(1);

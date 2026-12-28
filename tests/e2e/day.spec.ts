@@ -144,6 +144,13 @@ test('20 late-game days keep scene resources bounded across day and night', asyn
   const objects: number[] = [baseline.liveObjects];
   expect(baseline.liveObjects).toBeGreaterThan(0);
   expect(baseline.textures).toBeGreaterThan(0);
+  // The first service fills the eight-look cache. Count the actual sheets separately so a leak
+  // elsewhere cannot hide in the difference between a cold and a warm cache.
+  const checkTextures = (sample: typeof baseline) => {
+    expect(sample.guestTextures).toBeLessThanOrEqual(8);
+    expect(sample.textures - sample.guestTextures).toBe(baseline.textures - baseline.guestTextures);
+  };
+  let peakLooks = 0;
   let nightDraws = baseline.draws;
   for (let day = 41; day <= 60; day++) {
     await button(page, 'Перейти до ранку').tap();
@@ -151,19 +158,21 @@ test('20 late-game days keep scene resources bounded across day and night', asyn
     await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(nightDraws);
     const morning = await counts(page);
     objects.push(morning.liveObjects);
-    expect(morning.textures).toBe(baseline.textures);
+    checkTextures(morning);
+    peakLooks = Math.max(peakLooks, morning.guestTextures);
     await finishDay(page);
     const evening = await held(page);
     objects.push(evening.liveObjects);
-    expect(evening.textures).toBe(baseline.textures);
+    checkTextures(evening);
     await button(page, 'До ночі').tap();
     await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
     const night = await held(page);
     nightDraws = night.draws;
     objects.push(night.liveObjects);
-    expect(night.textures).toBe(baseline.textures);
+    checkTextures(night);
     expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
     await expect(page.locator('canvas')).toHaveCount(1);
   }
+  expect(peakLooks).toBe(8);
   expect(Math.max(...objects) - Math.min(...objects)).toBeLessThanOrEqual(8);
 });

@@ -1,6 +1,6 @@
 // «Тераса» (GDD §10): bought at night, seats a guest on a dry day and stands closed in rain.
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { guestTypes } from '../../src/content/guests';
 import { explanations, lessons } from '../../src/content/story';
 import { step } from '../../src/core/clock';
@@ -19,9 +19,12 @@ const until = (state: GameState, done: () => boolean) => {
 };
 const saved = async (page: Page) => (await savedSlots(page)).primary!.state;
 
-async function resume(page: Page) {
-  await page.getByRole('button', { name: 'Продовжити' }).tap();
-  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+async function resume(page: Page, guests = 0) {
+  if (guests) await resumeWithLooks(page, guests);
+  else {
+    await page.getByRole('button', { name: 'Продовжити' }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  }
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
 }
@@ -32,7 +35,7 @@ async function continueFrom(page: Page, state: GameState) {
   await expect(page.getByRole('button', { name: 'Продовжити' })).toBeVisible();
   await seedSave(page, state);
   await page.reload();
-  await resume(page);
+  await resume(page, state.guests.length);
 }
 
 /** These tables are whole on the screen with no control over any part of their tap area. */
@@ -59,7 +62,7 @@ function crowd(state: GameState): void {
   state.arrivals = [1, 2, 3].map(i => ({ id: `g${state.day}-${i}`, tick: state.tick + i * 5, type: 'student' as const, budgetMinor, returnsDishes: true, patience: fullPatience('student', state.day) }));
 }
 
-const terrace = (page: Page) => page.evaluate(() => [window.__bistro!.terrace!(), window.__bistro!.terraceSign!()]);
+const terrace = (page: Page) => page.evaluate(() => [window.__bistro?.terrace?.(), window.__bistro?.terraceSign?.()]);
 
 test('the terrace is built, seats a guest on a dry day and is closed in rain', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
@@ -137,7 +140,8 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   await expect.poll(() => terrace(page)).toEqual(['terrace-closed', 'Тераса зачинена']);
   await page.getByRole('button', { name: /^Міра/ }).tap();
   await expectClear(page, ['table-1', 'table-2', 'table-7', 'table-8']);
-  await page.screenshot({ path: testInfo.outputPath('rain.png') });
   await page.getByRole('button', { name: 'Огляд' }).tap();
   await expectClear(page, ['table-1', 'table-2', 'table-7', 'table-8']);
+  // Leave the screenshot until after the camera has settled: a slow capture can pause the game.
+  await page.screenshot({ path: testInfo.outputPath('rain.png') });
 });

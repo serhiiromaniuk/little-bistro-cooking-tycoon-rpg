@@ -168,13 +168,10 @@ Logical world coordinates are an orthogonal grid or simple points; the isometric
 - **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor.
 - **Sorting.** Do not sort everything every frame, only moving objects and changes.
 - **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
-- **Actors.** A standing cell and a chair belong to one person, reserved when they set out; if it is taken they use the next listed cell or wait and try again. People cross only while walking, and the scene draws them side by side. There is no collision physics; exclusive station ownership prevents resource conflicts ([Playtest2.md](Playtest2.md) §5).
-- **Movement** takes distance/speed ticks; path and progress are restored from the save, and the position is deterministic.
-
 Hit areas are the silhouettes of the models, as polygons from the art data; priority: modal/HUD → frontmost silhouette → nearest silhouette within 8 CSS px. The active hero is no target, and a tap on a guest means their table (Playtest2 §5).
 
 - **Overview.** The overview must not silently assign a task to the other hero.
-- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
+- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47 and T54 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Camera.** Camera zoom/tween is 180–250 ms, with no tween under reduced motion; hit testing uses the current transform, not the old one.
 - **Resize.** A resize does not recreate the game instance.

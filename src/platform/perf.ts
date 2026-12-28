@@ -60,5 +60,6 @@ export class PerfSampler {
 export type PerfSummary = ReturnType<PerfSampler['summary']> & {
   commit: string; renderer: 'webgl' | 'canvas' | null; size: string; cap: number; scene: string; userAgent: string;
   draws: number; callbacks: number; liveObjects: number; textures: number;
+  guestTextures: number;
   tickMs: null; saveMs: null; audioActive: null; activeTasks: null; phase: import('../core/state').Phase; tick: number;
 };

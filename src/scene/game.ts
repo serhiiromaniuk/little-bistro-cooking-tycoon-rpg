@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { guestTypes } from '../content/guests';
 import { graphics } from '../platform/settings';
 import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
@@ -137,6 +138,8 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     window.__bistro.loopCounts = () => ({ draws: sampler.draws, callbacks: game.loop.frame });
     window.__bistro.perf = () => ({
       ...details(), ...sampler.summary(), draws: sampler.draws, callbacks: game.loop.frame,
+      guestTextures: Object.keys(game.textures.list).filter(key =>
+        guestTypes.some(({ id }) => key === `art-${id}` || key.startsWith(`art-${id}-`))).length,
       activeTasks: null, phase: session.snapshot().phase, tick: session.snapshot().tick,
     });
     game.events.once(Phaser.Core.Events.DESTROY, () => {

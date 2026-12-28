@@ -62,6 +62,13 @@ export async function playMorning(page: Page) {
   await skipComic(page);
 }
 
+/** For fixed crowd pictures, let the sheets decode during the paused restore before the first live draw. */
+export async function resumeWithLooks(page: Page, expected: number) {
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.perf?.().guestTextures)).toBe(expected);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+}
+
 /** From the title: loads the save, proves it stays at `expected` until resumed, then resumes. */
 export async function continueFrom(page: Page, expected: number) {
   const resume = page.getByRole('button', { name: 'Продовжити', exact: true });

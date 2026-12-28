@@ -255,10 +255,10 @@ If the owner wants one run of 100 for everything, see question 1.
 - [ ] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
   - [ ] [hard] Count every piece. One check adds up clean and dirty counts, `tableWares`, guests' ware, plated food and the dishwasher, and runs in every simulation. Then the first new place: the rack, with who puts there, who takes, snapshot validation and tests. Hands get a ware load (up to three pieces) beside `carrying`, never both. `SCHEMA_VERSION` rises. The later slices add tub and drainer the same way. Done when: seeded shifts count 6 plates and 2 cups at every tick, after every command and after save and restore.
   - [ ] [worker] Mira and the rack. A table tap clears and carries to the rack without a second tap; another dirty table before that adds a stop, up to three; other jobs wait for free hands. Kitchen side and hall side are used at the same time. Done when: unit tests cover one, three and four tables, a busy approach and closing on the way.
-  - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations; nothing jumps. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. Done when: a new `tests/e2e/ware-round.spec.ts` sees the cup in her hand, on the rack and only then in Lev's.
+  - [ ] [worker] Guests return their dish to the rack on the way to the till, holding both reservations. A guest with a dish leaves the chair only when both are free. The first grandma's cup teaches it. In `guests.ts`, `movement.ts` and `snapshot.ts` keep the rack stop on reroutes and reload; release it on deposit. Done when: two returners and Mira contend for (6,4) through a reload and each deposits once. Extend `tests/e2e/ware-round.spec.ts` in the display slice.
   - [ ] [worker] Lev takes, washes and stacks. One tap on the rack sends Lev to collect up to three pieces, cups first when none is clean, carry them to the sink, wash them one by one onto the drainer and stack them. A tap on the sink resumes interrupted washing or stacking; with nothing to resume it says «Візьми посуд зі стійки». Strokes and F09 work as before. Done when: tests cover an interruption after each piece and the last cup.
   - [ ] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing. An interrupted sink job is finished before a new pickup. Done when: `wares.test.ts` covers each case and no piece is lost.
-  - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Done when: a browser test follows one plate from table to stack by its sprites and a grey picture at 667×320 tells clean from dirty.
+  - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
   - [ ] [worker] Helper Taras and Olia use the same places and hands; Taras crosses between the zones, nobody else. Done when: the staff unit tests and one staffed browser shift pass with the count of 8.
   - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
 - [ ] T56 Tea, eggs and toast, step by step (`docs/Playtest2.md` §3), 11 turns
@@ -302,14 +302,14 @@ They slice 4–8 at a time from this list, in this order.
 - [ ] T59 Touch, words and the calm shift screen, 14 turns, takes in T49
   - [ ] [hard] Polygons from `art/pack.py`, the hit rule of §5, camera framing by silhouettes; boxes and `hitBox` go; in the overview a place under 28 px opens its zone.
   - [ ] [worker] Active hero is no target; guests stand for their table; the floor does nothing.
-  - [ ] [worker] Arrival names for 2 s; remove `addSigns`, `signSpots`, leader lines and ware signs (staff captions went in T54).
-  - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles.
+  - [ ] [worker] Arrival names for 2 s. Remove `addSigns`, `signSpots` and leader lines. Keep table numbers clear of «Огляд» and staff clear of labels. At 844×390 in the four seeded crowds, check table 5, Mira at the rack and the line. Place departure notices clear of faces and patience bars, including «Черга повна» in the mixed overview.
+  - [ ] [worker] A4: outline only on the chosen place and the possible next places, no yellow rectangles. Check the mixed hall at 844×390 where the frames of tables 4–6 overlap and the board is inside the stove frame.
   - [ ] [hard] The shift screen of RL (d): corners, tickets, portraits, one urgent signal.
   - [ ] [worker] Tickets with dish picture, table, patience, next step; details on tap.
   - [ ] [worker] Pause menu takes what leaves the screen; compact mode at 667×320 and with large text.
   - [ ] [worker] «Місця й дії»: list with action and reason, by touch, keyboard and screen reader.
   - [ ] [worker] Hints and blocked taps: one line, one at a time, pointing at the model.
-  - [ ] [worker] Table numbers and the shown state pictures; nothing covers food in a pan.
+  - [ ] [worker] Table numbers and the shown state pictures. Keep the pan, pass and order tags readable when both burners and all three pass slots are full. Check the seeded kitchen and terrace at 844×390 with the story open.
   - [ ] [worker] The other hero's needs on the portrait after the new steps.
   - [ ] [worker] A day by taps alone and a day by keyboard, both sizes, both text sizes.
   - [ ] [worker] RL 5 and RL 6 with the new numbers, safe edges included.
@@ -324,7 +324,7 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] The same for the five book dishes; variants share them.
   - [ ] [worker] Hero and cook clips: take, carry a tray, pour, carry a tub, stack; shared frames where possible.
   - [ ] [worker] Staff and guests with ware in hands.
-  - [ ] [worker] Smaller food on the pass (A10), slots, whole shadows, fuller floor (A7).
+  - [ ] [worker] Smaller food on the pass (A10), slots, whole shadows, fuller floor (A7). In the ten-type hall at 844×390 check the couple on both sides: show the bench behind them and keep the dish, both faces and adjacent guests clear.
   - [ ] [worker] Flame, steam, sizzle, water, fridge door, at most 4 frames each (the entrance door is in T61).
   - [ ] [worker] Contact sheets in colour and grey, winning tap squares again with final art.
   - [ ] [worker] The whole cast in 30 days of clips, stress scene, 20 scene changes and frame times (RL 4).

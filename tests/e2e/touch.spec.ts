@@ -1,8 +1,9 @@
 import { isShared } from '../../src/content/heroes';
+import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, seedSave, targetPoint, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -28,8 +29,7 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
       await page.goto('/?renderer=canvas&touch=1');
       await seedSave(page, state);
       await page.reload();
-      await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
-      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+      await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await expect(page.locator('.ticket')).toHaveCount(state.guests.length);

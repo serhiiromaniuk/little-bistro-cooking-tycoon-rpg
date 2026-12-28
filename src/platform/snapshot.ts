@@ -492,7 +492,7 @@ function readGuests(value: unknown, day: number, tick: number, room: Room): Gues
     const still = phase === 'ordering' || phase === 'waiting-food' || phase === 'eating' || phase === 'paying';
     if ((!path.length && item.stepTicks !== 0) || (still && path.length)) return null;
     const { seats, desk, deskNext, door } = room.layout.guestCells;
-    const targets = seated ? [seats[tableId as string]!] : phase === 'to-desk' || phase === 'paying' ? [desk, ...deskNext] : phase === 'leaving' ? [door] : null;
+    const targets = seated ? [seats[tableId as string]!] : phase === 'to-desk' ? [desk, ...deskNext] : phase === 'paying' ? [desk] : phase === 'leaving' ? [door] : null;
     const end = path.at(-1) ?? cell;
     if (targets && !targets.some(target => target.x === end.x && target.y === end.y)) return null;
     // A guest is only on their own chair, or getting up from one: there, or finishing the step onto it.

@@ -211,3 +211,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T54 crowd signals: on both phones check that the one till coin and the small stacked patience bars in a crowded hall read clearly. Desktop browsers only, renderer provisional.
 - T48 gourmet, critic and Taras: inspect seated and eating clips on both phones; desktop checks only, renderer provisional.
 - T48 couples: on both phones check that the two on a bench read as two people and the bench is noticed; desktop Chromium only, renderer provisional.
+- T54 review: on both phones check the full queue, till and table 5 beside «Огляд» at landscape size. Desktop views only, renderer provisional.
