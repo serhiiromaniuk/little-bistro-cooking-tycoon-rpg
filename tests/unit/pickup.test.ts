@@ -3,6 +3,7 @@ import { createSession } from '../../src/app/session';
 import { findDish } from '../../src/content/dishes';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
+import { kettlesAtHome } from '../../src/core/kettle';
 import { kitchenMove, orderTickets } from '../../src/core/orders';
 import { useStove } from '../../src/core/heat';
 import { advanceFood } from '../../src/core/recipes';
@@ -77,6 +78,24 @@ describe('pickup', () => {
     state.orders.shift();
     state.wares.cup.clean += 1;
     expect(pickup(state, 'tea-corner')).toMatchObject({ accepted: true });
+  });
+
+  it('takes the kettle out of the tea corner while Lev carries and boils it, and puts it back once poured', () => {
+    const state = waiting('tea');
+    expect(kettlesAtHome(state)).toBe(1);
+    expect(pickup(state, 'tea-corner').accepted).toBe(true);
+    advance(state, 30);
+    expect([lev(state).carrying?.dishId, kettlesAtHome(state)]).toEqual(['tea', 0]);
+    useStove(state, lev(state), 'stove');
+    expect(kettlesAtHome(state)).toBe(0);
+    state.tick += 100;
+    useStove(state, lev(state), 'stove');
+    expect(kettlesAtHome(state)).toBe(0);
+    advanceFood(state, lev(state).carrying!, 1);
+    expect(kettlesAtHome(state)).toBe(1);
+    // The second kettle comes with the second burner.
+    state.items.push('second-burner');
+    expect(kettlesAtHome(state)).toBe(2);
   });
 
   it('shows the first unstarted order of each source and uses one target for both product models', () => {

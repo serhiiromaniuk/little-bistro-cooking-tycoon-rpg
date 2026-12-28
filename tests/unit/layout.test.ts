@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { lessons } from '../../src/content/story';
 import { contentTexts, validateApproaches, validateBudgets, validateDishes, validateNames, validateGuestTypes, validateLayout, validateOperations } from '../../scripts/validate-content';
 import { guestTypes } from '../../src/content/guests';
 import { heroRoles } from '../../src/content/heroes';
@@ -10,6 +12,13 @@ import { operations, type Operation } from '../../src/content/operations';
 function withStove(change: Partial<LayoutEntry>): Layout {
   return { ...startLayout, entries: startLayout.entries.map((entry) => (entry.id === 'stove' ? { ...entry, ...change } : entry)) };
 }
+
+it('calls the place of food «Продукти» everywhere, never «комора»', () => {
+  expect(startLayout.entries.filter(({ id }) => id === 'fridge' || id === 'dry-shelf').map(({ name }) => name)).toEqual(['Продукти', 'Продукти']);
+  expect(lessons.find(({ id }) => id === 'products')!.title).toBe('Продукти');
+  const sources = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(file => /\.tsx?$/.test(file));
+  expect(sources.filter(file => /комор/i.test(readFileSync(`src/${file}`, 'utf8')))).toEqual([]);
+});
 
 describe('start layout', () => {
   it('passes validation', () => {

@@ -211,7 +211,9 @@ describe('dishwasher rack in play', () => {
     expect(state.dishwasher?.remaining).toBe(1);
     advanceDishwasher(state);
     expect(state.dishwasher?.remaining).toBe(0);
-    expect(fitting(state, 'dishwasher', null)).toMatchObject({ accepted: false, reason: 'item-busy' });
+    // Washed, the batch holds nothing up: it moves to the drainer.
+    expect(fitting(state, 'dishwasher', null).accepted).toBe(true);
+    expect([state.dishwasher, state.drainer]).toEqual([null, { plate: 6, cup: 2 }]);
   });
 });
 

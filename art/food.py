@@ -530,11 +530,13 @@ def raw_pizza():
 # Cooked, and still in the iron.
 
 def heated_tea():
+    # The tea corner's kettle (art/stations.py): teal, a brass lid and a dark handle.
     disc(0, 0, 1, 10, 2, '#23282B')
-    blob(-1.5, 0, 7.5, 10, '#B4522A', high=0.8)
-    disc(-1.5, 0, 14.8, 4.5, 1.4, '#83391E')
-    hoop(-1.5, 0, 14, 5.5, 1.1, '#23282B', standing=True)
-    rod((6, 0, 7), (15, 0, 13.5), 1.8, '#B4522A', metallic=0.6)
+    blob(-1.5, 0, 7.5, 10, '#3E8E98', high=0.8)
+    disc(-1.5, 0, 14.8, 4.5, 1.4, '#C79A45', bevel=0.4)
+    blob(-1.5, 0, 16.4, 1.5, '#3B2E28')
+    hoop(-1.5, 0, 14, 5.5, 1.1, '#3B2E28', standing=True)
+    rod((6, 0, 7), (15, 0, 13.5), 1.8, '#3E8E98')
 
 
 def heated_eggs():

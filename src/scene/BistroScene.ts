@@ -74,6 +74,8 @@ const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
 /** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
 const FLOOR_MIDDLE = { x: 0, y: -16 };
+/** Where each kettle of the tea corner stands beside the floor middle; the second comes with the second burner. */
+const KETTLES = [{ x: 0, y: 0 }, { x: 14, y: 3 }];
 /** The dishwasher stands under the drainer, drawn this much smaller so that it fits below the top. */
 const DISHWASHER_SIZE = 0.75;
 
@@ -1009,6 +1011,11 @@ export class BistroScene extends Phaser.Scene {
           depth: station.depth + 0.4 + slot.y / 100, size: SLOT_SIZE });
       });
     }
+    // One in Lev's hands, on a burner or set aside is not in the tea corner.
+    const teaCorner = this.station('tea-corner');
+    KETTLES.slice(0, this.session.kettles()).forEach(({ x, y }, i) => {
+      wanted.set(`kettle-${i}`, { x: teaCorner.x + FLOOR_MIDDLE.x + x, y: teaCorner.y + FLOOR_MIDDLE.y + y, frame: 'kettle', depth: teaCorner.depth + 0.4 + i / 100 });
+    });
     const { aside } = this.session.roomMarks();
     if (aside) {
       const shelf = this.station('shelf');

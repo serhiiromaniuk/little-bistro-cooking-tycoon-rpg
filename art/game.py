@@ -74,7 +74,7 @@ SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills
 # CSS px are 48 to a side; the page never shows one larger.
 ICON_SIDE = 48
 SHEETS = {
-    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'dishwasher',
+    'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'kettle', 'dishwasher',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': (*(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
              # Just taken, on its tray, and burnt in the iron. Tea's load is its kettle, and tea does not burn.

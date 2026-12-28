@@ -176,15 +176,20 @@ def counter():
     cloth(0.02, 0.14, 0.638, 0.44, 0.34, 0.05)
 
 
-def tea_corner():
-    wall_cabinet()
+def kettle():
+    """The tea corner's kettle, its spout to the room: a picture of its own (art/decor.py), gone while Lev has it."""
     z = 0.645
-    # A kettle with its spout to the room, a red tea tin and a jug of bottled water.
     ball((0.0, 0.06, z + 0.13), 0.17, '#3E8E98', scale=(1, 1, 0.85), roughness=0.2)
     cylinder((0.0, 0.06, z + 0.275), 0.075, 0.03, BRASS, metallic=0.9)
     ball((0.0, 0.06, z + 0.31), 0.025, '#3B2E28')
     ring((0.0, 0.06, z + 0.27), 0.14, 0.018, '#3B2E28', metallic=0).rotation_euler.x = math.pi / 2
     cylinder((0.19, 0.06, z + 0.17), 0.028, 0.18, '#3E8E98', rotation=(0, math.pi / 3.2, 0))
+
+
+def tea_corner():
+    wall_cabinet()
+    z = 0.645
+    # A red tea tin and a jug of bottled water beside the kettle's place.
     cylinder((-0.26, 0.3, z + 0.11), 0.09, 0.22, '#B0392F', roughness=0.35)
     cylinder((-0.26, 0.3, z + 0.235), 0.095, 0.035, BRASS, metallic=0.9)
     # The same bottled water as on the dry shelf: nothing here may read as a cup.

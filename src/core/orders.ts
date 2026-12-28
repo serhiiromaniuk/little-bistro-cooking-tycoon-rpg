@@ -20,7 +20,7 @@ import { cookDishes } from './staff.ts';
 import { callOffVisit, canWarn, fullPatience, greet, leave, type Guest, type GuestEvent } from './guests.ts';
 import { burnerOf, heatOf, stoveRejection, useStove, type HeatEvent, type HeatRejection } from './heat.ts';
 import { ASSEMBLE_ID, CHOP_ID, TAKE_ID, assembleRejection, chooseDish, holdFor, isPlated, nextStep, pickupStops, qualityOf, takePortion, takePrep, wareSpare, type StartRejection, type PrepRejection, noWare, type NoWare } from './recipes.ts';
-import { handsHoldWare, putOnRack, takesFromRack, wareOf, type WareEvent } from './wares.ts';
+import { handsHoldWare, putOnRack, sinkHeld, takesFromRack, wareOf, type WareEvent } from './wares.ts';
 import { arriveAtRack, type TaskEvent } from './tasks.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { unitsOf, type Units } from './substitutes.ts';
@@ -442,6 +442,8 @@ export function useRejection(state: GameState, hero: CharacterState, targetId: s
   if (targetId === ASIDE_ID) return shelfRejection(state, hero);
   if ((targetId === 'cutting-board' || targetId === 'counter') && !hero.carrying && !hero.load) return ownerOf(state, targetId) ? 'target-reserved' : 'take-first';
   if (targetId === RACK_ID && takesFromRack(state, hero)) return hero.carrying ? 'hands-full' : isSpent(state) ? 'spent' : null;
+  // With empty hands a tap on the rack is for washing, which has to wait for the sink. A load can still go back.
+  if (targetId === RACK_ID && heroRoles[hero.id].zone === 'kitchen' && !hero.load && state.rack.plate + state.rack.cup && sinkHeld(state, hero)) return 'target-reserved';
   if (targetId === PASS_ID && hero.load) return 'hands-full';
   // Mira's jobs wait until the ware is on the rack. Arriving at a table of her round is not a job.
   if (handsHoldWare(hero) && targetId !== RACK_ID && hero.task?.targetId !== targetId) return 'hands-full';

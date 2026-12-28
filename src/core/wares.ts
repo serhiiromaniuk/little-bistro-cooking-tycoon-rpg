@@ -4,6 +4,7 @@ import { findDish, type WareKind } from '../content/dishes.ts';
 import { heroRoles } from '../content/heroes.ts';
 import { dishwasherBatch } from './modifications.ts';
 import { isOut } from './breakdowns.ts';
+import { ownerOf } from './movement.ts';
 import { isPlated } from './recipes.ts';
 import { isSpent } from './shift.ts';
 import { HANDS_LOAD, WARE_SUPPLY, type CharacterState, type Food, type GameState } from './state.ts';
@@ -74,6 +75,17 @@ export function stackWare(state: GameState): void {
   }
 }
 
+/**
+ * Takes a finished batch out of the machine onto the drainer, where it waits to be stacked: the
+ * machine can then be sold or refitted.
+ */
+export function emptyDishwasher(state: GameState): void {
+  const batch = state.dishwasher;
+  if (!batch || batch.remaining > 0) return;
+  for (const kind of WARE_KINDS) state.drainer[kind] += batch[kind];
+  state.dishwasher = null;
+}
+
 /** Puts a clean batch from the machine on the stacks. */
 export function unloadDishwasher(state: GameState): void {
   const batch = state.dishwasher;
@@ -125,13 +137,20 @@ export function putOnRack(state: GameState, kind: WareKind): void {
 
 export type WareEvent = { type: 'WARE_TAKEN' | 'WARE_PUT'; characterId: CharacterState['id']; count: number };
 
+/** Whether a hired hand holds the sink, so that nothing Lev brought there could be put down. */
+export function sinkHeld(state: GameState, hero: CharacterState): boolean {
+  const owner = ownerOf(state, 'sink');
+  return !!owner && owner.id !== hero.id;
+}
+
 /**
- * Whether a tap on the rack has this hero take pieces off it, which only the kitchen side does. Once
- * spent, Lev with ware in his hands only puts it down: he can start no washing.
+ * Whether a tap on the rack has this hero take pieces off it, which only the kitchen side does, and
+ * not while another holds the sink. Once spent, Lev with ware in his hands only puts it down: he can
+ * start no washing.
  */
 export const takesFromRack = (state: GameState, hero: CharacterState): boolean =>
   heroRoles[hero.id].zone === 'kitchen' && state.rack.plate + state.rack.cup > 0 && (hero.load?.length ?? 0) < HANDS_LOAD
-  && !(hero.load && isSpent(state));
+  && !(hero.load && isSpent(state)) && !sinkHeld(state, hero);
 
 /** Where Lev can next lay hands on a dirty or unstacked piece of this kind, or null. */
 export function dirtyAt(state: GameState, kind: WareKind): 'sink' | 'rack' | null {

@@ -690,6 +690,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   const plating = (dishId: string) => renderToStaticMarkup(createElement(TaskPanel, { operationId: 'assemble', dishId, plating: true, progress: 0, swipePx: 40, stroke: () => {}, letWork: () => {}, cancel: () => {}, paused: false }));
   expect(plating('tea')).toContain('Торкайся, щоб налити: Чай');
   expect(plating('fried-eggs')).toContain('Торкайся, щоб викласти: Яєчня');
+  for (const dishId of ['tea', 'toast', 'fried-eggs']) expect(plating(dishId)).not.toMatch(/збира/i);
   run(() => session.manualWork() === null);
   expect(session.message()).toBe('Тост із сиром: зібрано');
   session.walkTo('pass');

@@ -315,8 +315,8 @@ describe('rendered art', () => {
     expect(headroom('student-2')).toBeLessThan(headroom('student-3'));
   });
 
-  it('has a picture for every bought piece of the hall, the knife, dishwasher, signs and fitting', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
+  it('has a picture for every bought piece of the hall, the knife, kettle, dishwasher, signs and fitting', () => {
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'kettle', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
   });
 

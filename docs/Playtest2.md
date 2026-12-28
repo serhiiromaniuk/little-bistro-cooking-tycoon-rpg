@@ -83,7 +83,7 @@ Times count 1 s for each source, 3 s or 6 s for each hand job and the heating. W
 - Owner's question «а що ще треба, сам хліб смажиться і все?»: a toast needs butter and cheese and is put together before the pan.
 - Butter joins the emergency supplies (`stock.ts EMERGENCY_INGREDIENTS`), or a penniless morning cannot make a toast.
 - Water for pasta and pizza is tap water in the picture only: no new cost.
-- **Kettles**: one per burner; the second comes with the second burner. A kettle that is lifted or set aside is busy: «Чайник зайнятий».
+- **Kettles**: one per burner; the second comes with the second burner. The free ones are seen in the tea corner. A kettle that is lifted or set aside is busy: «Чайник зайнятий».
 - **Prepared portions**: tap the containers on the shelf to take one; it starts after the board step. Limits, expiry and tips stay.
 - **Lab dishes** use the chain of their base recipe.
 - **Staff** follow the same steps, sources and hands. No worker has an invisible supply.
@@ -114,7 +114,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 1. A guest who leaves the dish: it stays on the table. Mira taps the table, clears it (as now, 5 s / 2 s) and **carries the piece to the rack by herself**. Another dirty table tapped before she puts it down adds a stop, up to three pieces. Any other job waits until her hands are free.
 2. A guest who returns the dish carries it to the rack on the way to the till.
 3. The rack has a slot for all 8 pieces, so it can never be full and needs no extra rule. The pressure comes from running out of clean ware.
-4. Lev taps the rack: he takes up to three pieces (cups first when no clean cup is left) and carries them to the sink himself. He washes them one by one, 6 s / 2 s each. Each washed piece stands on the drainer.
+4. Lev taps the rack: he takes up to three pieces (cups first when no clean cup is left) and carries them to the sink himself. While a hired hand holds the sink he takes none (`target-reserved`); a load in hands can still go back. He washes them one by one, 6 s / 2 s each. Each washed piece stands on the drainer.
 5. When the last is washed he **stacks them on the counter, 1 s, in the same job**. Only stacked pieces can be used. If he is called away, a tap on the sink goes on with washing and stacking. No drying time.
 6. Dishwasher: the tub at the sink collects what the trips of up to three bring; the machine takes up to 6 pieces from it (8 with `double-rack`), 12 s as now. The clean load stays inside until somebody unloads and stacks it, 1 s.
    After his work budget runs out, Lev can still stack clean ware, including a finished batch, but cannot start washing.

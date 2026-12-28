@@ -9,6 +9,7 @@ import random
 from corner import BEAM, GREEN, IRON, RED, jar, paint, slab, surface, top
 from food import block, prism
 from render import PX, ball, box, cylinder, finish, material, ring, shape
+from stations import kettle
 
 BRASS, TERRACOTTA, LINEN, PETAL = '#C79A45', '#B4623A', '#F2E8D5', '#FFC22E'
 UPRIGHT = (math.pi / 2, 0, 0)  # turns a cylinder's round end to the room
@@ -527,6 +528,7 @@ DECOR = {
     'family-photos': (family_photos, (36, 48), (18, 64), None),
     'dishwasher': (dishwasher, (56, 60), (28, 42), ((28, 42), (20, 8))),
     'pro-knife': (pro_knife, (38, 24), (19, 12), None),
+    'kettle': (kettle, (48, 56), (24, 48), None),
     'turbo-burner': (turbo_burner, (64, 60), (32, 48), None),
     'flame-spreader': (flame_spreader, (64, 56), (32, 46), None),
     'pendulum-knife': (pendulum_knife, (44, 72), (28, 68), None),

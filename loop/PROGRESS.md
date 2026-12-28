@@ -83,7 +83,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
 - [ ] T56 Tea, eggs and toast, step by step (§3), 9 turns
   - [x] [worker] Fix two blockers.
-  - [ ] [worker] Fix: Lev takes plates from the rack while Taras holds the sink and both stall (refuse with `target-reserved`); a spent Lev washes the whole pile (finish the piece, then stack); a finished dishwasher batch blocks sale and refit at night. Make `tests/unit/standing.test.ts` send `PICKUP` and use the dishwasher. One kettle: the kettle Lev carries and boils is the one in the tea corner. Plating button must not say «збирати»; the place is «Продукти» everywhere, not «комора». Done when: unit tests cover the three bugs and the texts.
+  - [x] [worker] Fix: Lev takes plates from the rack while Taras holds the sink and both stall (refuse with `target-reserved`); a spent Lev washes the whole pile (finish the piece, then stack); a finished dishwasher batch blocks sale and refit at night.
   - [ ] [worker] Play day 1 as a person would and fix what hurts most. Play by taps at 844×390 and 667×320, reacting in 1–2 s and letting work run alone; count taps, waits and wrong taps per order, and name the three worst delays or mistakes in the commit. Fix those three and play again. Files: what the findings need; `tests/e2e/first-day.spec.ts` has the player to start from. Bigger rework of signs, tickets and cards stays in T59. Done when: a unit bot with a 2 s reaction serves all 8 guests of day 1 on several seeds, `first-day.spec` passes, and the handoff has taps per order before and after at both sizes.
 - [ ] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
   - [ ] [worker] Salad, tomato pasta and soup in the room (days 2–4). The core already runs them; check what the player sees and reads: tray, cut food on the board, pot on the burner, burnt, plate or deep plate, on the shelf, pass and table; ticket step, portrait, lesson cards and the words over each work («нарізати», «викласти», soup is ladled). Improve pictures in `art/food.py` that do not read at game size (final art is T60). Files: `BistroScene.ts`, `orders.ts`, `story.ts`, `TaskPanel.tsx`, `art/food.py`. Done when: `one-food.spec.ts` follows the three dishes by sprites through every step, sharing its helper with eggs and tea, and the screenshots were looked at beside `style-target.jpg`.
@@ -138,8 +138,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- A spent Lev stacks clean ware before washing, even when dirty ware is at the sink; he still refuses new washing.
-- The next T56 slice covers stopping after the current wash piece and other sink and dishwasher blockers.
+- Spent-mid-wash and both wording fixes were already in; they now have tests. A batch still washing when the day ends stays unsellable that night.
+- The tea corner's kettle is its own `decor` sprite (`KETTLES` in `BistroScene.ts`); `art/pack.py` packs only the sheets of the last render, so render all changed ones in one run.
+- No browser spec was run this turn; next is the day 1 play slice.
 - `stress.test.ts` does not try `PREP`, `QUEUE_TASK` or `SHELVE_AND_TAKE`; T58 covers that gap.
 - E2E: use at most 6 workers and nothing heavy beside it; a frame 0.5 s late pauses the game. `--fully-parallel` works.
 - A prep tray promises no ware until a portion is taken from the shelf.

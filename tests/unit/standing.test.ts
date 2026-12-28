@@ -6,7 +6,7 @@ import { dishes } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { ingredients } from '../../src/content/ingredients';
 import { staff } from '../../src/content/staff';
-import { step } from '../../src/core/clock';
+import { step, type StepEvent } from '../../src/core/clock';
 import { lastCall } from '../../src/core/day';
 import { dispatch, type Command } from '../../src/core/commands';
 import { advanceWalks, setOut, TICKS_PER_CELL } from '../../src/core/movement';
@@ -46,8 +46,8 @@ function reload(state: GameState): GameState {
 /** Heroes, all four workers and both extra rooms, as the day opens. */
 function bigDay(seed: number): GameState {
   const state = createGameState(seed);
-  Object.assign(state, { day: 10, phase: 'night', skills: ['D01', 'D03', 'D11', 'F01', 'F05', 'F07', 'F09', 'F10'], reputation: 9000, built: projects.map(({ id }) => id),
-    items: ['second-burner', 'containers'], menu: dishes.filter(({ book }) => !book).map(({ id }) => id), wroteOff: true });
+  Object.assign(state, { day: 10, phase: 'night', skills: ['D01', 'D03', 'D11', 'F01', 'F05', 'F07', 'F09', 'F10', 'F14'], reputation: 9000, built: projects.map(({ id }) => id),
+    items: ['second-burner', 'containers', 'dishwasher'], menu: dishes.filter(({ book }) => !book).map(({ id }) => id), wroteOff: true });
   state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
   state.batches = ingredients.map(({ id, shelfDays }) => ({ id, ingredientId: id, count: 400, unitCostMinor: 100, expiresDay: shelfDays === null ? null : 10 + shelfDays }));
   state.assistantPrep = { dishId: 'salad', count: 4 };
@@ -63,7 +63,8 @@ function bigDay(seed: number): GameState {
 }
 
 /** Does something useful half of the time and wanders the rest, so that everybody gets in the way. */
-function play(state: GameState, dice: { rngState: number }) {
+function play(state: GameState, dice: { rngState: number }, events: StepEvent[]) {
+  const send = (command: Command) => { events.push(...dispatch(state, pause, command).events as StepEvent[]); };
   const pick = <T>(list: readonly T[]) => list[drawInt(dice, list.length)];
   const [lev, mira] = state.characters as [CharacterState, CharacterState];
   const useful = drawInt(dice, 2) === 0;
@@ -72,13 +73,16 @@ function play(state: GameState, dice: { rngState: number }) {
     const target = !useful ? pick(roomOf(state).layout.entries.filter(({ zone }) => zone === 'dining'))!.id
       : state.guests.some(({ phase }) => phase === 'paying') ? 'cash-desk' : mira.carrying ? asking ?? 'table-1' : asking ?? 'pass';
     const dirty = Object.keys(state.tableWares).filter(id => state.tableWares[id]);
-    if (useful && dirty.length && drawInt(dice, 3) === 0) send(state, { type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: pick(dirty)! });
-    else send(state, { type: 'WALK', characterId: 'hero-2', targetId: target });
-  } else if (drawInt(dice, 12) === 0) send(state, { type: 'CANCEL_WALK', characterId: 'hero-2' });
+    if (useful && dirty.length && drawInt(dice, 3) === 0) send({ type: 'ASSIGN_TASK', characterId: 'hero-2', operationId: 'clear', targetId: pick(dirty)! });
+    else send({ type: 'WALK', characterId: 'hero-2', targetId: target });
+  } else if (drawInt(dice, 12) === 0) send({ type: 'CANCEL_WALK', characterId: 'hero-2' });
   if (!lev.walk && !lev.task) {
-    if (useful) send(state, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: pick(['chop', 'assemble', 'wash'])! });
-    else send(state, { type: 'WALK', characterId: 'hero-1', targetId: pick(['pass', 'stove', 'stove2', 'rack', 'counter', 'sink', 'shelf'])! });
-  } else if (drawInt(dice, 12) === 0) send(state, { type: 'CANCEL_WALK', characterId: 'hero-1' });
+    if (useful) {
+      if (drawInt(dice, 2) === 0) send({ type: 'PICKUP', characterId: 'hero-1', targetId: pick(['fridge', 'dry-shelf', 'tea-corner'])! });
+      else send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: pick(['chop', 'assemble', 'wash'])! });
+    } else send({ type: 'WALK', characterId: 'hero-1', targetId: pick(['pass', 'stove', 'stove2', 'rack', 'counter', 'sink', 'shelf'])! });
+  } else if (drawInt(dice, 12) === 0) send({ type: 'CANCEL_WALK', characterId: 'hero-1' });
+  if (lev.task?.operationId === 'wash' && lev.task.stage === 'working' && drawInt(dice, 2) === 0) send({ type: 'START_DISHWASHER' });
 }
 
 describe('twenty busy shifts', () => {
@@ -90,10 +94,11 @@ describe('twenty busy shifts', () => {
       let fullest = 0;
       const shared: string[] = [];
       const note = () => { const cell = sharedCell(state); if (cell) shared.push(`${state.tick}: ${cell}`); if (!waresWhole(state)) throw Error(`seed ${seed}, tick ${state.tick}: ware is lost`); };
+      const events: StepEvent[] = [];
       while (state.phase === 'service' || state.phase === 'closing') {
-        step(state, pause);
+        step(state, pause, events);
         note();
-        if (state.tick % 6 === 0) { play(state, dice); note(); }
+        if (state.tick % 6 === 0) { play(state, dice, events); note(); }
         if (state.tick % 701 === 0) state = reload(state);
         fullest = Math.max(fullest, state.guests.filter(({ tableId }) => tableId).length);
         for (const { id, walk } of [...state.characters, ...state.staff]) if (walk?.since !== undefined) {
@@ -105,6 +110,9 @@ describe('twenty busy shifts', () => {
       expect(shared, `seed ${seed}`).toEqual([]);
       expect(fullest, `seed ${seed}`).toBe(8 - closedTables(state).length);
       expect(state.tally.paid, `seed ${seed}`).toBeGreaterThan(5);
+      // Lev starts dishes of his own and the machine takes its share of the washing.
+      expect(events.filter(e => e.type === 'INGREDIENTS_TAKEN' && e.characterId === 'hero-1').length, `seed ${seed}`).toBeGreaterThan(0);
+      expect(events.filter(e => e.type === 'DISHWASHER_STARTED').length, `seed ${seed}`).toBeGreaterThan(0);
       expect(Object.keys(state.tally.helped).sort(), `seed ${seed}`).toEqual(expect.arrayContaining(['clear', 'cook', 'deliver', 'order', 'wash']));
     }
     // The run means nothing unless people did want each other's places.

@@ -5,7 +5,7 @@ import type { Dish } from '../content/dishes.ts';
 import { skills as allSkills } from '../content/skills.ts';
 import type { Breakdown } from './breakdowns.ts';
 import { TICKS_PER_GAME_HOUR } from './shift.ts';
-import { DISHWASHER_LOAD, DISHWASHER_TICKS } from './wares.ts';
+import { DISHWASHER_LOAD, DISHWASHER_TICKS, emptyDishwasher } from './wares.ts';
 import type { GameState } from './state.ts';
 import { post } from './ledger.ts';
 
@@ -120,7 +120,8 @@ export function fixRejection(state: Pick<GameState, 'phase' | 'skills' | 'cashMi
 
 /** Whether something is in the machine or on the burner, so that its fitting cannot change. */
 export function fittingBusy({ dishwasher, stations }: Pick<GameState, 'dishwasher' | 'stations'>, station: ModStation): boolean {
-  if (station === 'dishwasher') return !!dishwasher;
+  // A finished batch holds nothing up: it is moved to the drainer first.
+  if (station === 'dishwasher') return !!dishwasher?.remaining;
   return (station === 'stove' || station === 'stove2') && !!stations[station];
 }
 
@@ -131,6 +132,7 @@ export function changeFitting(state: GameState, station: ModStation, id: string 
   if (id === null) {
     if (!state.fitted[station]) return 'not-fitted';
     if (fittingBusy(state, station)) return 'item-busy';
+    if (station === 'dishwasher') emptyDishwasher(state);
     state.fitted = unfit(state.fitted, station);
     return null;
   }
@@ -138,6 +140,7 @@ export function changeFitting(state: GameState, station: ModStation, id: string 
   if (reason) return reason;
   if (fittingBusy(state, station)) return 'item-busy';
   if (!post(state, 'equipment', findModification(id)!.priceMinor, id)) return 'not-enough-money';
+  if (station === 'dishwasher') emptyDishwasher(state);
   state.fitted = fit(state.fitted, station, id);
   return null;
 }

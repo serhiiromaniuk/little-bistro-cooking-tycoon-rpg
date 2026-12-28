@@ -35,6 +35,7 @@ import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type DomainEvent } from '../core/commands';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
 import { dirtyWareCount, handsHoldWare, nextAtSink, roundSize, sinkJob, takesFromRack } from '../core/wares';
+import { kettlesAtHome } from '../core/kettle';
 import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt, HANDS_LOAD } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
@@ -944,6 +945,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     /** The kind of ware that whoever is at the sink is washing. */
     washing: () => nextAtSink(state),
+    kettles: () => kettlesAtHome(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
     tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {
       const guest = state.guests.find((g) => g.tableId === id && g.phase === 'eating');
