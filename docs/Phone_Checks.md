@@ -205,3 +205,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T54 touch: try `?touch=1` on both phones with tickets open and Lev at the counter. Desktop Chromium and WebKit only, renderer provisional.
 - T54 one person per cell: on a phone, with staff on the shift, check that people stepping aside looks natural and «Чекає місця» is clear.
 - Chair side metadata preserves the existing seating layout; real-phone checks remain pending.
+
+- T54 passing offsets: inspect the finished side-by-side crossing on both phones; desktop proof remains incomplete.

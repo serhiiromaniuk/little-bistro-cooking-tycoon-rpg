@@ -14,6 +14,7 @@ import { PREP_PLACES } from '../core/stock';
 import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, playClip, seatClip, workClip, type SeatPose } from './motion';
 import { guestFoot, seats, type Seat } from './seats';
+import { passingFeet } from './passing';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
@@ -767,13 +768,15 @@ export class BistroScene extends Phaser.Scene {
   private syncPeople() {
     const guests = this.session.guests(), workers = this.session.workers();
     const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
-    const moved = this.syncGuests(guests);
-    const staffMoved = this.syncStaff(workers);
+    const heroes = this.session.heroes();
+    const feet = passingFeet([...heroes, ...workers, ...guests]);
+    const moved = this.syncGuests(guests, feet);
+    const staffMoved = this.syncStaff(workers, feet);
     this.people.sync(workers.map(({ id }) => findWorker(id)!.frame), guests.map(look), this.session.arrivals().map(look));
-    return moved || staffMoved;
+    return { moved: moved || staffMoved, feet };
   }
   /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
-  private syncGuests(guests: ReturnType<Session['guests']>) {
+  private syncGuests(guests: ReturnType<Session['guests']>, feet: Map<string, Cell>) {
     let moved = false;
     for (const [id, sprite] of this.guests) {
       if (guests.some(guest => guest.id === id)) continue;
@@ -788,7 +791,9 @@ export class BistroScene extends Phaser.Scene {
       let sprite = this.guests.get(guest.id);
       const seat = (guest.tableId ? seats.get(guest.tableId) : sprite?.seat) ?? null;
       const sits = !!cast[look]?.includes('sit');
-      const foot = guestFoot(guest, seat, seat && (sits ? seat.chair : seat.stand));
+      const base = guestFoot(guest, seat, seat && (sits ? seat.chair : seat.stand));
+      const offset = feet.get(guest.id)!;
+      const foot = { x: base.x + offset.x - guest.foot.x, y: base.y + offset.y - guest.foot.y };
       const p = project(foot, view);
       if (!sprite) {
         sprite = { id: guest.id, seat, head: 0, image: addArt(this, p.x, p.y, look), bubble: addArt(this, p.x, p.y, 'bubble-order').setDepth(99998), patience: this.addBar('patience-track', 'patience-good', PATIENCE_DEPTH) };
@@ -819,7 +824,7 @@ export class BistroScene extends Phaser.Scene {
     return moved;
   }
   /** Makes, moves and destroys the sprites of the staff. Returns whether depths may have changed. */
-  private syncStaff(workers: ReturnType<Session['workers']>) {
+  private syncStaff(workers: ReturnType<Session['workers']>, feet: Map<string, Cell>) {
     let moved = false;
     for (const [id, sprite] of this.staff) {
       if (workers.some(worker => worker.id === id)) continue;
@@ -831,7 +836,8 @@ export class BistroScene extends Phaser.Scene {
       moved = true;
     }
     for (const { id, task, carrying, foot, step, cell, cue } of workers) {
-      const p = project(foot, view);
+      const drawn = feet.get(id) ?? foot;
+      const p = project(drawn, view);
       const person = this.people.picture(findWorker(id)!.frame);
       let sprite = this.staff.get(id);
       if (!sprite) {
@@ -841,8 +847,8 @@ export class BistroScene extends Phaser.Scene {
         this.staff.set(id, sprite);
       }
       const previous = this.feet.get(id);
-      if (previous?.x !== foot.x || previous.y !== foot.y) {
-        this.feet.set(id, foot);
+      if (previous?.x !== drawn.x || previous.y !== drawn.y) {
+        this.feet.set(id, drawn);
         sprite.image.setPosition(p.x, p.y);
         sprite.label.setPosition(p.x, p.y - STAFF_LABEL);
         moved = true;
@@ -1327,10 +1333,11 @@ export class BistroScene extends Phaser.Scene {
     this.drawHintMark();
     if (!this.touchScene) this.syncMarks();
     if (this.session.paused()) return;
-    let moved = this.syncPeople();
+    const people = this.syncPeople();
+    let moved = people.moved;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
-      const { x, y } = hero?.foot ?? { x: actor.baseX, y: actor.baseY };
+      const { x, y } = people.feet.get(actor.id) ?? { x: actor.baseX, y: actor.baseY };
       const p = project({ x, y }, view);
       const previous = this.feet.get(actor.id)!;
       if (previous.x !== x || previous.y !== y) {
