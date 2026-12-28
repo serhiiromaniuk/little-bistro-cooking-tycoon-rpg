@@ -209,6 +209,11 @@ function apply(state: GameState, pause: PauseController, command: Command): Comm
       const character = state.characters.find(({ id }) => id === command.characterId);
       if (!character) return { accepted: false, reason: 'unknown-character', changed: false, events: [] };
       if (resting(state, character.id)) return rejected('on-break');
+      // Finish an interrupted sink job before collecting another load.
+      if (character.id === 'hero-1' && command.targetId === 'rack' && !character.carrying && !character.load && sinkJob(state, character)) {
+        const events = assignTask(state, character, 'wash');
+        return typeof events === 'string' ? rejected(events) : accepted(events);
+      }
       // The walk to a station is the tap on it, so a tap that could do nothing moves nobody.
       const unusable = useRejection(state, character, command.targetId);
       if (unusable) return rejected(unusable);

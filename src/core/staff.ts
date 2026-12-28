@@ -16,7 +16,7 @@ import { advanceFood, beginFood, CHOP_ID, cutPortions, firstWanted, isPlated, ne
 import { PREP_PLACES } from './stock.ts';
 import { breakLeftTicks, isSpent } from './shift.ts';
 import { workOf, isSinkWork } from './tasks.ts';
-import { clearTable, hasDirtyWare, hasWashedWare, loadDishwasher, stackWare, wareOf, washWare } from './wares.ts';
+import { clearTable, hasDirtyWare, hasWashedWare, loadDishwasher, stackWare, unloadDishwasher, wareOf, washWare } from './wares.ts';
 import { inZone, PASS_PLACES, type GameState, type WorkerState, type WorkerTask } from './state.ts';
 
 export type StaffRejection = 'wrong-phase' | 'skill-locked' | 'unknown-worker' | 'already-hired' | 'not-hired' | 'bad-jobs';
@@ -141,7 +141,7 @@ const openJob: Record<'clear' | 'wash', (state: GameState) => string | undefined
     && ![...state.characters, ...state.staff].some(({ task }) => task?.targetId === tableId)
     && !state.characters.some(({ stops }) => stops?.includes(tableId))),
   // What Lev washed and left on the drainer is stacked by a washer too.
-  wash: state => (hasDirtyWare(state) || (hasWashedWare(state) && !ownerOf(state, 'drainer'))) && !ownerOf(state, 'sink') ? 'sink' : undefined,
+  wash: state => (hasDirtyWare(state) || ((hasWashedWare(state) || state.dishwasher?.remaining === 0) && !ownerOf(state, 'drainer'))) && !ownerOf(state, 'sink') ? 'sink' : undefined,
 };
 
 /** A task that is on its way, or already there when he stands where it is done. False when there is no way. */
@@ -360,12 +360,15 @@ function work(state: GameState, worker: WorkerState): StaffEvent[] {
     worker.task = null;
     return [{ type: 'DISHWASHER_STARTED' }, done(state.dishwasher!.plate + state.dishwasher!.cup)];
   }
-  const total = workOf(job, state.items);
-  task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(job)!.passiveRate));
+  const unloading = job === 'wash' && state.dishwasher?.remaining === 0 && !ownerOf(state, 'drainer');
+  const operation = unloading ? 'stack' : job;
+  const total = workOf(operation, state.items);
+  task.progress = Math.min(total, task.progress + progressRate(state, worker, findOperation(operation)!.passiveRate));
   if (task.progress < total) return [];
   worker.task = null;
   // The other hero may have done it first: a lined up job or the dishwasher takes no notice of him.
   if (job === 'wash') {
+    if (unloading) { unloadDishwasher(state); return [done(1)]; }
     const washed = washWare(state);
     if (!ownerOf(state, 'drainer')) stackWare(state);
     return washed ? [done(1)] : [];

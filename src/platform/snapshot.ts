@@ -48,7 +48,7 @@ import type { ModStation } from '../content/modifications.ts';
 import { createGameState, inHomeZone, inZone, isInstalled, worksAt, HANDS_LOAD, PASS_PLACES, WARE_SUPPLY, type CharacterState, type Errand, type Food, type GameState, type HeroId, type Pan, type Phase, type QueuedTask, type Stations, type TaskState, type View, type Walk, type WorkerState, type WorkerTask } from '../core/state.ts';
 
 /** Raise by one when the shape or meaning of the saved state changes. Older saves are refused, not migrated, until 0.1 (TR §4.2). */
-export const SCHEMA_VERSION = 89;
+export const SCHEMA_VERSION = 90;
 export const CONTENT_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -839,7 +839,7 @@ function readState(value: unknown): GameState | null {
     // Without what skills hasten: a batch may have started before one was learned or given back.
     const { load, ticks } = dishwasherBatch(fitted);
     if (!isRecord(batch, ['plate', 'cup', 'remaining']) || !isInteger(batch.plate, 0, load) || !isInteger(batch.cup, 0, WARE_SUPPLY.cup)
-      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > load || !isInteger(batch.remaining, 1, ticks)
+      || batch.plate + batch.cup < 1 || batch.plate + batch.cup > load || !isInteger(batch.remaining, 0, ticks)
       || !state.items.includes('dishwasher')) return null;
     state.dishwasher = { plate: batch.plate, cup: batch.cup, remaining: batch.remaining };
   }

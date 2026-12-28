@@ -8,7 +8,7 @@ import { cancelWalk, orderWalk, ownerOf, setOut, type WalkRejection } from './mo
 import type { OrderEvent } from './orders.ts';
 import { canWarn, warnGuest, type GuestEvent } from './guests.ts';
 import { prepDishes, ASSEMBLE_ID, MIX_ID, counterOperation, assembleDish, assembleRejection, CHOP_ID, chopRejection, finishPrep, finishStep, firstWanted, prepRejection, type AssembleRejection, type PrepRejection, type RecipeEvent } from './recipes.ts';
-import { handsHoldWare, pickUpFromTable, roundSize, sinkJob, stackWare, takesFromRack, unloadAtSink, useRack, washAtSink, type WareEvent } from './wares.ts';
+import { handsHoldWare, pickUpFromTable, roundSize, sinkJob, stackWare, takesFromRack, unloadAtSink, unloadDishwasher, useRack, washAtSink, type WareEvent } from './wares.ts';
 import { RACK_ENTRY_ID } from '../content/heroes.ts';
 import { isSpent } from './shift.ts';
 import { CONTAINERS_ID } from './stock.ts';
@@ -383,7 +383,7 @@ export function advanceTasks(state: GameState): (TaskEvent | RecipeEvent | Order
     } else if (task.dishId) events.push(finishStep(state, character, task, work));
     if (task.operationId === 'board') writeBoard(state);
     if (task.operationId === WASH_ID) events.push(...washOn(state, character, task));
-    if (task.operationId === STACK_ID) stackWare(state);
+    if (task.operationId === STACK_ID) { stackWare(state); unloadDishwasher(state); }
     if (task.operationId === 'clear') {
       pickUpFromTable(state, character, task.targetId);
       events.push(...carryOn(state, character));

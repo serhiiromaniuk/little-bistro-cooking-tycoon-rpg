@@ -86,7 +86,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Mira and the rack.
   - [x] [worker] Guests return their dish to the rack on the way to the till, holding both reservations.
   - [x] [worker] Lev takes, washes and stacks.
-  - [ ] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing. An interrupted sink job is finished before a new pickup. Done when: `wares.test.ts` covers each case and no piece is lost.
+  - [x] [worker] The dishwasher under the drainer: load up to 6 (8 with `double-rack`) from the tub, 12 s, hold the clean load, unload and stack; breakdown and a batch over closing.
   - [ ] [worker] Show it. Slots on the rack, tub in the hands, pieces on the drainer and stacks on the counter, from the art of `ware.webp`; the two ware signs go. Keep the rack clear of Mira and the pass. Done when: `tests/e2e/ware-round.spec.ts` follows the first grandma's cup in her hand, on the rack and only then in Lev's, and one plate from table to stack by its sprites. A grey picture at 667×320 tells clean from dirty.
   - [ ] [worker] Helper Taras and Olia use the same places and hands; Taras crosses between the zones, nobody else. Done when: the staff unit tests and one staffed browser shift pass with the count of 8.
   - [ ] [worker] Closing and morning: what is on tables, rack, drainer and in the machine stays there overnight, the night screen says how many pieces are dirty, the morning starts with them. Done when: a two-day test passes for a full rack and a running dishwasher.
@@ -136,9 +136,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Sink job: `wash` then `stack` (`tasks.ts`); Built_Contracts «T14 wares, T55 rack» has the rules.
-- T56 rule 4 (ware promised at the start) is already in: without it Lev stood with food and could not reach the rack. Pointing at the sink is still T56's.
-- Dishwasher slice: START_DISHWASHER still loads from sink and rack; a rack tap with leftovers at the sink takes more and washes all.
-- Staff slice: washers skip the drainer (piece goes clean at once, sweeping the drainer too); Taras still clears straight to the rack.
-- Display slice: drainer pieces are not drawn, Mira's and Lev's loads show as dirty at the sink; `ware.spec.ts` (and likely `service.spec.ts`) still wash rack pieces one per sink tap, so update and run them.
+- Staff washers still reach the rack and bypass the drainer; the staff slice replaces this.
+- Display slice: drainer pieces are not drawn; rack and hands show at the sink. Update its browser specs.
 - Desktop only; renderer remains provisional pending owner phone checks.

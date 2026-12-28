@@ -51,7 +51,7 @@ describe('station modifications (D09)', () => {
 
   it('makes the dishwasher batch bigger and longer', () => {
     expect(dishwasherBatch({})).toEqual({ load: 6, ticks: 120 });
-    expect(dishwasherBatch(fit({}, 'dishwasher', 'double-rack'))).toEqual({ load: 9, ticks: 168 });
+    expect(dishwasherBatch(fit({}, 'dishwasher', 'double-rack'))).toEqual({ load: 8, ticks: 168 });
   });
 
   it('adds to a breakdown and the knife without leaving the limits', () => {
@@ -210,8 +210,8 @@ describe('dishwasher rack in play', () => {
     for (let i = 0; i < 167; i++) advanceDishwasher(state);
     expect(state.dishwasher?.remaining).toBe(1);
     advanceDishwasher(state);
-    expect(state.wares.plate.clean + state.wares.cup.clean).toBe(8);
-    expect(fitting(state, 'dishwasher', null).accepted).toBe(true);
+    expect(state.dishwasher?.remaining).toBe(0);
+    expect(fitting(state, 'dishwasher', null)).toMatchObject({ accepted: false, reason: 'item-busy' });
   });
 });
 

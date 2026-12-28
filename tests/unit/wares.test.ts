@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { breakdownOf } from '../../src/core/breakdowns';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
@@ -562,9 +563,67 @@ it('loads a single passive dishwasher batch, conserves it across reload and resu
   restored.phase = 'morning';
   restored.phaseStartTick = restored.tick;
   for (let i = 0; i < remaining; i++) step(restored, pause);
+  expect(restored.dishwasher).toEqual({ plate: 6, cup: 0, remaining: 0 });
+  expect(readSnapshot(createSnapshot(restored, 3)).ok).toBe(true);
+  expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(false);
+  expect(dispatch(restored, pause, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+  for (let i = 0; restored.characters[0]!.task && i < 500; i++) step(restored, pause);
   expect(restored.dishwasher).toBeNull();
   expect(restored.wares.plate.clean).toBe(6);
   expect(wareCount(restored)).toEqual(WARE_SUPPLY);
+});
+
+
+it('loads only the tub and respects the double rack', () => {
+  for (const fitted of [false, true]) {
+    const { state, send, run } = kitchen();
+    state.items.push('dishwasher');
+    state.skills.push('F05', 'F14');
+    if (fitted) state.fitted = { dishwasher: 'double-rack' };
+    state.wares.plate = { clean: 0, dirty: 6 };
+    state.wares.cup = { clean: 0, dirty: fitted ? 2 : 1 };
+    state.rack.cup = fitted ? 0 : 1;
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+    run(() => state.characters[0]!.task?.stage === 'working');
+    expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(true);
+    expect(state.dishwasher).toMatchObject({ plate: 6, cup: fitted ? 2 : 0 });
+    expect(state.rack.cup).toBe(fitted ? 0 : 1);
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+  }
+});
+
+
+it('refuses a broken dishwasher but finishes a batch already running', () => {
+  let seed = 0;
+  while (breakdownOf(seed, 8, ['dishwasher'])?.fault.id !== 'dishwasher') seed++;
+  const state = createGameState(seed), pause = createPauseController();
+  state.items.push('dishwasher');
+  state.skills.push('F05', 'F14');
+  state.day = 8;
+  state.wares.plate = { clean: 5, dirty: 1 };
+  const send = (command: Command) => dispatch(state, pause, command);
+  expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+  while (state.characters[0]!.task?.stage === 'walking') step(state, pause);
+  expect(send({ type: 'START_DISHWASHER' })).toMatchObject({ accepted: false, reason: 'broken' });
+  state.repairTick = state.tick;
+  expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(true);
+  state.repairTick = null;
+  for (let i = 0; i < 120; i++) { step(state, pause); expect(wareCount(state)).toEqual(WARE_SUPPLY); }
+  expect(state.dishwasher).toEqual({ plate: 1, cup: 0, remaining: 0 });
+});
+
+it('finishes interrupted sink work before a rack pickup', () => {
+  const { state, send, run } = kitchen();
+  state.wares.plate = { clean: 4, dirty: 1 };
+  state.rack.plate = 1;
+  expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+  run(() => !state.characters[0]!.task && !state.characters[0]!.walk);
+  expect(state.rack.plate).toBe(1);
+  expect(state.wares.plate.clean).toBe(5);
+  expect(send({ type: 'WALK', characterId: 'hero-1', targetId: 'rack' }).accepted).toBe(true);
+  run(() => !state.characters[0]!.task && !state.characters[0]!.walk);
+  expect(state.rack.plate).toBe(0);
+  expect(wareCount(state)).toEqual(WARE_SUPPLY);
 });
 
 describe('the rack', () => {
@@ -772,7 +831,10 @@ describe('Lev takes, washes and stacks', () => {
     run(() => drained() === 1);
     expect(send({ type: 'START_DISHWASHER' }).accepted).toBe(true);
     expect(lev.task).toMatchObject({ operationId: 'stack' });
-    run(() => done() && !state.dishwasher);
+    run(() => done() && state.dishwasher?.remaining === 0);
+    expect(send({ type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' }).accepted).toBe(true);
+    run(done);
+    expect(state.dishwasher).toBeNull();
     whole();
   });
 

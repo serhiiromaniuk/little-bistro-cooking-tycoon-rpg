@@ -23,10 +23,10 @@ export function startDishwasher(state: GameState): boolean {
 /** Fills the dishwasher, if it is there, sound, free and there is something to wash. Whoever does it must be at the sink. */
 export function loadDishwasher(state: GameState): boolean {
   // A batch already running finishes even if the machine then breaks.
-  if (!state.items.includes('dishwasher') || isOut(state, 'dishwasher') || state.dishwasher || !hasDirtyWare(state)) return false;
+  if (!state.items.includes('dishwasher') || isOut(state, 'dishwasher') || state.dishwasher || !nextAtSink(state)) return false;
   const { load, ticks } = dishwasherBatch(state.fitted, state.skills);
-  const plate = Math.min(load, toWash(state, 'plate'));
-  const cup = Math.min(load - plate, toWash(state, 'cup'));
+  const plate = Math.min(load, state.wares.plate.dirty);
+  const cup = Math.min(load - plate, state.wares.cup.dirty);
   takeDirty(state, 'plate', plate);
   takeDirty(state, 'cup', cup);
   state.dishwasher = { plate, cup, remaining: ticks };
@@ -35,10 +35,7 @@ export function loadDishwasher(state: GameState): boolean {
 
 export function advanceDishwasher(state: GameState): void {
   const batch = state.dishwasher;
-  if (!batch || --batch.remaining > 0) return;
-  state.wares.plate.clean += batch.plate;
-  state.wares.cup.clean += batch.cup;
-  state.dishwasher = null;
+  if (batch && batch.remaining > 0) batch.remaining--;
 }
 
 /**
@@ -85,9 +82,17 @@ export function stackWare(state: GameState): void {
 }
 
 /** What is left of Lev's job at the sink: washing, which his full hands begin, then stacking, or nothing. */
+export function unloadDishwasher(state: GameState): void {
+  const batch = state.dishwasher;
+  if (!batch || batch.remaining > 0) return;
+  state.wares.plate.clean += batch.plate;
+  state.wares.cup.clean += batch.cup;
+  state.dishwasher = null;
+}
+
 export function sinkJob(state: GameState, hero: CharacterState): 'wash' | 'stack' | null {
   if (hero.load || nextAtSink(state)) return 'wash';
-  return hasWashedWare(state) ? 'stack' : null;
+  return hasWashedWare(state) || state.dishwasher?.remaining === 0 ? 'stack' : null;
 }
 
 /** A hired washer's one piece, stacked at once; until T55 has the staff use the drainer. */

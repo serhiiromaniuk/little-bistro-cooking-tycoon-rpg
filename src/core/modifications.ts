@@ -90,7 +90,7 @@ export function heatTimes(dish: Pick<Dish, 'heatingTicks' | 'readyTicks' | 'over
 
 export function dishwasherBatch(fitted: Fitted, skills: readonly string[] = []) {
   return {
-    load: Math.round((DISHWASHER_LOAD * statPercent(fitted, 'dishwasher', 'load')) / 100),
+    load: Math.min(8, Math.round((DISHWASHER_LOAD * statPercent(fitted, 'dishwasher', 'load')) / 100)),
     ticks: Math.round((DISHWASHER_TICKS * statPercent(fitted, 'dishwasher', 'cycle', stationChange(skills))) / 100),
   };
 }

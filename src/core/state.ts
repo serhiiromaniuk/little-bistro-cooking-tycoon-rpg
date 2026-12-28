@@ -184,7 +184,7 @@ export interface GameState {
   rack: Record<WareKind, number>;
   /** Washed pieces on the drainer, which cannot be used until they are stacked. */
   drainer: Record<WareKind, number>;
-  /** Wares in the running dishwasher and ticks remaining; null when idle. */
+  /** Wares in the dishwasher and ticks remaining (zero when clean); null when empty. */
   dishwasher: { plate: number; cup: number; remaining: number } | null;
   fitted: import('./modifications.ts').Fitted;
   batches: Batch[];
