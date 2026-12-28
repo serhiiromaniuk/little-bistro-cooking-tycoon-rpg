@@ -8,6 +8,7 @@ export function RepairPanel({ offer, pay, patch, close }: RepairChooser & { clos
   return <section className="repair-panel" aria-label="Ремонт">
     <h2>{offer.headline}</h2>
     <p>{offer.stillWorks}</p>
+    {offer.kept && <p>{offer.kept}</p>}
     <p>Після ремонту все працює одразу. Без нього поломка мине до завтра.</p>
     {!offer.affordable && <p>У касі бракує грошей.</p>}
     <div>

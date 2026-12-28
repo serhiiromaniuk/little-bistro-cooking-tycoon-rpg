@@ -22,7 +22,7 @@ import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
-import { activeBreakdown, patchActive, faultText, isSlow, SLOW_PERCENT, stationOf } from '../core/breakdowns';
+import { activeBreakdown, patchActive, faultText, isOut, isSlow, keptLoad, SLOW_PERCENT, stationOf } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
 import { spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
@@ -118,7 +118,7 @@ export interface CookState {
   busy: boolean;
 }
 /** Today's breakdown while it can be repaired. */
-export interface RepairOffer { headline: string; stillWorks: string; costMinor: number; affordable: boolean; patch?: { costMinor: number; affordable: boolean; left: number } }
+export interface RepairOffer { headline: string; stillWorks: string; kept?: string; costMinor: number; affordable: boolean; patch?: { costMinor: number; affordable: boolean; left: number } }
 export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
@@ -208,6 +208,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const spent = isSpent(state);
     if (spent && !wasSpent) setMessage('Лев відпрацював своє: доготує тільки почате');
     wasSpent = spent;
+    const patched = patchActive(state);
+    const back = activeBreakdown(state);
+    // A new day forgets the patches, so only one that wore off today is told.
+    if (wasPatched && !patched && state.patchTicks.length && back) setMessage(`Тимчасовий ремонт більше не тримає: ${back.fault.headline.toLowerCase()}`);
+    wasPatched = patched;
     previousStages = stages;
     if (message && state.tick >= messageUntil) message = null;
     if (rejection && state.tick >= rejectionUntil) rejection = null;
@@ -397,7 +402,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const broken = isTimedPhase(state.phase) ? activeBreakdown(state) : null;
     const fix = broken && state.skills.includes('D10') ? temporaryFixOf(broken) : null;
     const left = fix ? Math.max(0, Math.ceil(((state.patchTicks.at(-1) ?? -fix.holdTicks) + fix.holdTicks - state.tick) / TICKS_PER_GAME_MINUTE)) : 0;
-    return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
+    const kept = broken && keptLoad(state);
+    return JSON.stringify(broken ? { headline: broken.fault.headline, stillWorks: broken.stillWorks, ...(kept ? { kept } : {}), costMinor: broken.repairMinor, affordable: state.cashMinor >= broken.repairMinor, ...(fix ? { patch: { costMinor: fix.costMinor, affordable: state.phase !== 'morning' && state.cashMinor >= fix.costMinor, left } } : {}) } satisfies RepairOffer : null);
   };
   let announcedRepair = repairSnapshot();
   const staffWaiting = (id: string) => {
@@ -417,6 +423,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Whether Lev had already run out, so that it is said once. */
   let wasSpent = isSpent(state);
+  let wasPatched = patchActive(state);
   /** The hint to show and whether hints are on, as one string that changes with them. */
   const hint = () => JSON.stringify(hintOf(state) ?? (explanationOf(state) ? { lessonId: explanationOf(state), characterId: null, targetId: null, operationId: null } : null));
   const hintsOn = () => state.story.hints;
@@ -436,7 +443,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
-    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с`
+    reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с${isOut(state, targetId as StoveSlot) || isSlow(state, targetId as StoveSlot) ? ' · через поломку довше' : ''}`
       // A broken thing is refused with what still works.
       : reason === 'broken' ? faultText(activeBreakdown(state)!)
       : (reason === 'wrong-dish' || reason === 'nothing-to-serve') && unwanted() ? 'Цю страву вже ніхто не чекає' : refusals[reason];

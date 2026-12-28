@@ -1,6 +1,6 @@
 import { STOVE_SLOTS } from '../content/layout.ts';
 import { findDish } from '../content/dishes.ts';
-import { workingStoves } from './breakdowns.ts';
+import { isOut, workingStoves } from './breakdowns.ts';
 import type { Food, GameState } from './state.ts';
 
 /** A kettle returns only when its tea is poured, regardless of where it waits. */
@@ -11,8 +11,15 @@ function kettlesAway(state: GameState): number {
   return foods.filter(food => food?.dishId === 'tea' && food.stepsDone < findDish('tea')!.steps.length).length;
 }
 
-export const kettleAvailable = (state: GameState): boolean => kettlesAway(state) < workingStoves(state).length;
+/** One comes with each burner. */
+const kettlesOwned = (state: GameState): number => state.items.includes('second-burner') ? 2 : 1;
 
-/** The kettles standing in the tea corner: one comes with each burner. */
-export const kettlesAtHome = (state: GameState): number =>
-  Math.max(0, (state.items.includes('second-burner') ? 2 : 1) - kettlesAway(state));
+/** A kettle and a working burner for it: one left on a dead burner takes none of the working ones. */
+export function kettleAvailable(state: GameState): boolean {
+  const away = kettlesAway(state);
+  const stuck = STOVE_SLOTS.filter(slot => state.stations[slot]?.food.dishId === 'tea' && isOut(state, slot)).length;
+  return away < kettlesOwned(state) && away - stuck < workingStoves(state).length;
+}
+
+/** The kettles standing in the tea corner. */
+export const kettlesAtHome = (state: GameState): number => Math.max(0, kettlesOwned(state) - kettlesAway(state));

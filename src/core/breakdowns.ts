@@ -99,6 +99,22 @@ export function stoveSlowUntil(state: Today, slot: StoveSlot): number {
   return broken?.fault.id === slot ? state.repairTick ?? Infinity : 0;
 }
 
+/**
+ * What becomes of what is already on or in the broken thing, for the player: nothing is lost. Null
+ * when there is nothing there, or the fault is repaired or patched.
+ */
+export function keptLoad(state: Today & Pick<GameState, 'stations' | 'dishwasher' | 'wares'>): string | null {
+  const broken = activeBreakdown(state);
+  if (!broken || patchActive(state)) return null;
+  const { id } = broken.fault;
+  if (id === 'stove' || id === 'stove2') return state.stations[id] ? 'Страва на ній не пропала: доготується, тільки повільніше. Зніми, коли буде готова.' : null;
+  if (id === 'dishwasher') {
+    if (!state.dishwasher) return null;
+    return state.dishwasher.remaining ? 'Посуд у машині домиється. Коли буде готовий, вийми й склади його.' : 'Чистий посуд у машині не пропав: його можна вийняти й скласти.';
+  }
+  return id === 'sink' && state.wares.plate.dirty + state.wares.cup.dirty ? 'Посуд у мийці лишається: його можна мити, тільки довше.' : null;
+}
+
 /** What the player is told of a fault, with what still works. */
 export const faultText = ({ fault, stillWorks }: Breakdown): string => `${fault.headline}. ${stillWorks}`;
 

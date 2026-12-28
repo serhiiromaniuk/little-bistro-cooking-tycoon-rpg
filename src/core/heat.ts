@@ -9,7 +9,7 @@ import { post } from './ledger.ts';
 import { findDish } from '../content/dishes.ts';
 import { nextStep } from './recipes.ts';
 import type { CharacterState, Food, GameState, HeroId, Pan } from './state.ts';
-import type { StoveSlot } from '../content/layout.ts';
+import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 
 /** GDD §5: doneness is 100 while ready and falls to 40 at the edge of burning, where tea stays. */
 const DONENESS_LOST = 60;
@@ -73,6 +73,25 @@ export function heatingTicksOf({ food, startTick }: Pan, { slot, fitted, slowUnt
     at = end;
   }
   throw new Error('Unreachable heat interval');
+}
+
+/**
+ * Notes how far each pan left on a burner has come and returns what restores it once the day has
+ * changed, so that the new day's fault, or yesterday's repair being forgotten, does not rewrite it.
+ */
+export function keepHeat(state: GameState): () => void {
+  const kept = STOVE_SLOTS.flatMap(slot => {
+    const pan = state.stations[slot];
+    return pan ? [{ slot, pan, onStove: state.tick - pan.startTick, heating: heatingTicksOf(pan, burnerOf(state, slot)) }] : [];
+  });
+  return () => {
+    for (const { slot, pan, onStove, heating } of kept) {
+      const next = heatingTicksOf({ food: pan.food, startTick: state.tick }, burnerOf(state, slot));
+      // A heating pan keeps its share of the way, a ready one the time it has stood.
+      const since = onStove < heating ? Math.floor((onStove * next) / heating) : next + onStove - heating;
+      pan.startTick = Math.max(0, state.tick - since);
+    }
+  };
 }
 
 /** Ticks until the food in a pan is ready, 0 once it is. */

@@ -88,7 +88,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Make Olia’s prep and washing follow the player’s priorities (§§3–4).
   - [x] [worker] Play Sofiia and Taras together with Mira.
   - [x] [worker] Make F09 and D11 follow-ups work with loads, exhausted time and breaks.
-  - [ ] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher. Files: src/core/breakdowns.ts, heat.ts, wares.ts, modifications.ts and repair controls. Keep the load and explain what can still be done. Done when: breakdown tests cover repair, an alternate burner and night refit with a finished batch, reconciling costs and all eight pieces. Check a repair by taps.
+  - [x] [worker] Play a breakdown with work already on the burner, in the sink or in the dishwasher.
   - [ ] [worker] Follow early and normal closing through the last payment. Files: src/core/clock.ts, orders.ts, staff.ts, wares.ts, day report and evening screen. Account for every load, guest, plate and loss by reason. Done when: closing tests cover each holder, a waiting till and repeat entry, with only intended overnight stock and ware left. Check an early close and its report in the browser.
   - [ ] [hard] Make the long-run players use the real chains with human delays. Files: tests/unit/simulation.ts, waiting.ts, simulation*.test.ts and the day players. Measure commands per minute, waits, departures by cause and cash for solo and staffed shifts, alone and by hand. Done when: the long runs and a replayed seed finish without stranded work, with stock, ware and ledger reconciled. Record the baseline for §3 tuning.
   - [ ] [worker] Tune days 1–7 against §3 and the old results, starting with work times before patience or prices. Files: src/content, src/core/shift.ts, tasks.ts and the day player tests. Compare five seeds per day, both speeds, with the same menu and stock before and after. Done when: day 1 still serves eight, later queues improve and the handoff gives served share, waits and money for both runs.
@@ -138,9 +138,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- F09/D11 follow-ups wait through loads, reserved stations, spent time and breaks; invalidated jobs report why they fell away.
-- Hall claims: `dueOrders` counts a dish in Mira’s or Sofiia’s hands against one order; waiters and the helper drop an errand on the way (`stillWanted`).
-- Olia yields the sink while Lev collects ware; Ostap yields Lev’s claimed order. `cookWaits` and `waiterWaits` say why they stand.
+- A broken thing keeps its load; `keptLoad` words it for the repair panel. `keepHeat` carries a pan across days. A pan left on a stove overnight is still allowed: the closing slice decides if that stock is intended.
+- Hall claims: `dueOrders` counts a dish in Mira’s or Sofiia’s hands against one order; waiters and the helper drop an errand on the way (`stillWanted`). Olia yields the sink to Lev; `cookWaits` and `waiterWaits` say why staff stand.
 - Ostap’s claimed ticket still invites Lev to take it; T59 should name him. At 844×390 only the first ticket shows its step without scrolling.
 - T58 still needs late balance, skills and fittings, and the random save stress run after these slices (Playtest2 §7).
 - Five seeds, 2 s reaction, served/lost alone then by hand: day 1 alone 8/0; day 2 11.4/1.4 then 12.2/0.6; day 3 11.8/1.2 then 12.6/0.4.

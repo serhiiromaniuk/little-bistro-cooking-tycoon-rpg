@@ -39,7 +39,7 @@ const statNames: Record<ModEffect['stat'], string> = {
   hand: 'час роботи під дотиками', left: 'час роботи без дотиків', heating: 'час нагрівання', window: 'час, поки страва не зіпсується', cycle: 'час миття', load: 'посуду за раз',
 };
 const busyText: Partial<Record<ModStation, string>> = {
-  stove: 'На плиті стоїть страва: зніми її вранці.', stove2: 'На конфорці стоїть страва: зніми її вранці.', dishwasher: 'Посудомийка ще миє.',
+  stove: 'На плиті стоїть страва: зніми її вранці.', stove2: 'На конфорці стоїть страва: зніми її вранці.', dishwasher: 'Посудомийка ще миє: доробити її можна наступної ночі.',
 };
 
 function Effect({ effect }: { effect: ModEffect }) {
@@ -58,6 +58,7 @@ function Fittings({ data, cash, session }: { data: NightData; cash: number; sess
       return <section className="staff-card" key={station} aria-label={stationNames[station]}>
         <p><strong>{stationNames[station]}</strong> · {fitted ? `стоїть «${fitted.name}»` : 'без доробок'}</p>
         {session && busy && <p role="status">{busyText[station]}</p>}
+        {session && station === 'dishwasher' && data.dishwasher && !busy && <p role="status">Чистий посуд із машини піде на сушарку, нічого не пропаде.</p>}
         {modifications.filter(part => part.stations.includes(station)).map(part => <div key={part.id}>
           <p><strong>{part.name}</strong> · {money(part.priceMinor)}{!session && part === fitted && ' · ✓ стоїть'}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}</p>
           <ul><Effect effect={part.gain} /><Effect effect={part.cost} /></ul>

@@ -24,8 +24,8 @@ export interface Fault {
 
 export const faults: readonly Fault[] = [
   { id: 'stove', headline: 'Барахлить плита', forecast: 'Плита іскрить: завтра з нею буде клопіт.', repairMinor: { from: 20_000, to: 40_000 },
-    standIn: { item: 'second-burner', text: 'Плита не гріє, але друга конфорка працює.' }, slowText: 'Плита гріє слабко: усе на ній готується довше.' },
-  { id: 'stove2', needs: 'second-burner', headline: 'Згасла друга конфорка', forecast: 'Друга конфорка блимає: завтра може згаснути.', repairMinor: { from: 15_000, to: 30_000 },
+    standIn: { item: 'second-burner', text: 'Нове на плиту не поставити, але друга конфорка працює.' }, slowText: 'Плита гріє слабко: усе на ній готується довше.' },
+  { id: 'stove2', needs: 'second-burner', headline: 'Не розпалюється друга конфорка', forecast: 'Друга конфорка блимає: завтра може не розпалитися.', repairMinor: { from: 15_000, to: 30_000 },
     standIn: { text: 'Перша плита гріє як завжди.' } },
   { id: 'cutting-board', headline: 'Затупився ніж і хитається дошка', forecast: 'Ніж уже ледве ріже: завтра нарізати буде важко.', repairMinor: { from: 8_000, to: 15_000 },
     slowText: 'Нарізати можна, тільки повільніше.' },
@@ -33,6 +33,6 @@ export const faults: readonly Fault[] = [
     slowText: 'Збирати й викладати страви можна, тільки повільніше.' },
   { id: 'sink', headline: 'Засмітилася мийка', forecast: 'Вода в мийці ледве сходить: завтра вона засмітиться.', repairMinor: { from: 10_000, to: 25_000 },
     slowText: 'Мити посуд можна, тільки повільніше.' },
-  { id: 'dishwasher', needs: 'dishwasher', headline: 'Зупинилася посудомийка', forecast: 'Посудомийка гуркоче: завтра може стати.', repairMinor: { from: 25_000, to: 50_000 },
+  { id: 'dishwasher', needs: 'dishwasher', headline: 'Не запускається посудомийка', forecast: 'Посудомийка гуркоче: завтра може не запуститися.', repairMinor: { from: 25_000, to: 50_000 },
     standIn: { text: 'Посуд можна мити руками в мийці.' } },
 ];

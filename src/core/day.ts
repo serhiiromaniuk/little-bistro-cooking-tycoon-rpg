@@ -2,7 +2,7 @@
 // evening that closes the books, the night, and what is kept of a finished day.
 import { day1Gift, gainXp, PROFIT_XP, type Growth, type GrowthEvent } from './growth.ts';
 import { leave, ratingFlowRatio, type GuestEvent, type LeaveReason } from './guests.ts';
-import type { HeatEvent } from './heat.ts';
+import { keepHeat, type HeatEvent } from './heat.ts';
 import { CASH_FLOOR_MINOR, closeBooks, daySums, LOAN_MINOR, post, salesToCover, type BooksEvent, type DaySums } from './ledger.ts';
 import { addSupplies, coveredPortions, EMERGENCY_DISHES, holdsSupplies, preparedPortions, receiveDeliveries, removeExpired, stockOn } from './stock.ts';
 import { SUBSTITUTES_SKILL } from './substitutes.ts';
@@ -367,6 +367,7 @@ export function goToNight(state: GameState, events: Sink<GrowthEvent>): boolean 
 export function startNextDay(state: GameState, devShift: GameState['devShift'] = null): boolean {
   if (state.phase !== 'night') return false;
   closeRecipeNight(state);
+  const resumeHeat = keepHeat(state);
   state.history = [...state.history, todayRecord(state)].slice(-HISTORY_DAYS);
   state.day += 1;
   state.devShift = devShift;
@@ -396,5 +397,6 @@ export function startNextDay(state: GameState, devShift: GameState['devShift'] =
   for (const worker of state.staff) worker.cell = { ...findWorker(worker.id)!.startCell };
   state.phase = 'morning';
   state.phaseStartTick = state.tick;
+  resumeHeat();
   return true;
 }

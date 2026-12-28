@@ -3,15 +3,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createSession } from '../../src/app/session';
 import { faults, type FaultId } from '../../src/content/breakdowns';
-import { breakdownOf, SLOW_PERCENT, workingStoves, type Breakdown } from '../../src/core/breakdowns';
+import { breakdownOf, keptLoad, SLOW_PERCENT, workingStoves, type Breakdown } from '../../src/core/breakdowns';
 import { step } from '../../src/core/clock';
-import { burnerOf, heatingTicksOf } from '../../src/core/heat';
+import { burnerOf, heatingTicksOf, heatOf } from '../../src/core/heat';
+import { kettleAvailable } from '../../src/core/kettle';
 import { dispatch } from '../../src/core/commands';
 import { eveningReport } from '../../src/core/day';
 import { createPauseController } from '../../src/core/pause';
 import { newFood } from '../../src/core/recipes';
 import { hireWorker } from '../../src/core/staff';
-import { createGameState, type GameState } from '../../src/core/state';
+import { createGameState, type GameState, WARE_SUPPLY } from '../../src/core/state';
+import { wareCount } from '../../src/core/wares';
+import { takeWares } from './waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { DistrictBulletin } from '../../src/ui/DistrictBulletin';
 
@@ -366,5 +369,150 @@ describe('D10 temporary repair', () => {
       expect(current.state.tick - start).toBe((2400 - start) + Math.ceil((HEATING - (2400 - start)) * 1.5));
       expect(current.state.staff[0]!.carrying?.byStaff).toBe(true);
     }
+  });
+});
+
+const HELD = 'Страва на ній не пропала: доготується, тільки повільніше. Зніми, коли буде готова.';
+
+/** Money in the till is the morning's and every entry since: a repair, the upkeep, a fitting. */
+const spent = (state: GameState) => state.ledger.openingMinor - state.cashMinor;
+const stageOf = (state: GameState) => heatOf(state.stations.stove!, state.tick, state.skills, burnerOf(state, 'stove')).stage;
+
+/** Closes the day with nobody in the house, as far as the night screen. */
+function toNight(game: Game) {
+  game.state.phase = 'closing';
+  run(game, 1);
+  expect(game.state.phase).toBe('evening');
+  expect(send(game, { type: 'GO_TO_NIGHT' })).toMatchObject({ accepted: true });
+}
+
+describe('work already there when a thing breaks', () => {
+  it('keeps the pan when the patch wears off, cooks on the other burner and pays both repairs', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    game.state.skills = ['D09', 'D10'];
+    const patched = send(game, { type: 'PATCH' });
+    expect(patched).toMatchObject({ accepted: true });
+    game.state.tick = 2380;
+    expect(keptLoad(game.state)).toBeNull();
+    const first = fry(game);
+    expect(keptLoad(game.state)).toBeNull();
+    run(game, 2400 - game.state.tick);
+    expect(keptLoad(game.state)).toBe(HELD);
+    lev(game.state).carrying = newFood(EGGS, 0);
+    const second = fry(game, 'stove2');
+    run(game, HEATING);
+    expect(walk(game, 'stove2')).toMatchObject({ accepted: true });
+    expect(game.state.tick - second).toBe(HEATING);
+    until(game, () => !game.state.stations.stove2);
+    expect(send(game, { type: 'REPAIR' })).toMatchObject({ accepted: true });
+    expect(keptLoad(game.state)).toBeNull();
+    lev(game.state).carrying = null;
+    until(game, () => walk(game, 'stove').accepted);
+    until(game, () => !game.state.stations.stove);
+    expect(game.state.tick).toBeGreaterThan(first + HEATING);
+    expect(spent(game.state)).toBe(Math.round(game.fault.repairMinor / 4 / 1000) * 1000 + game.fault.repairMinor);
+    expect(eveningReport(game.state).repairMinor).toBe(spent(game.state));
+    expect(wareCount(game.state)).toEqual(WARE_SUPPLY);
+  });
+
+  it('gives a pan left overnight the heat it had, whatever broke by morning', () => {
+    const night = (onStove: number) => {
+      const game = broken('stove', 'out', ['second-burner']);
+      Object.assign(game.state, { day: 7, phase: 'night', tick: 1_000 });
+      game.state.stations.stove = { food: newFood(EGGS, 0), startTick: 1_000 - onStove };
+      expect(send(game, { type: 'START_NEXT_DAY' })).toMatchObject({ accepted: true });
+      return game;
+    };
+    // Half done on a sound stove is half done on the broken one.
+    const heating = night(HEATING / 2);
+    expect(heating.state.tick - heating.state.stations.stove!.startTick).toBe(WEAK_HEATING / 2);
+    expect(keptLoad(heating.state)).toBe(HELD);
+    expect(reload(heating.state).stations).toEqual(heating.state.stations);
+    send(heating, { type: 'REPAIR' });
+    expect(heatingTicksOf(heating.state.stations.stove!, burnerOf(heating.state, 'stove')) - WEAK_HEATING / 2).toBe(HEATING / 2);
+    // A ready dish stays ready.
+    expect(stageOf(night(HEATING + 10).state)).toBe('ready');
+  });
+
+  it('keeps yesterday\u2019s weak heat when the next day is sound', () => {
+    const game = broken('stove', 'slow');
+    expect(breakdownOf(game.state.seed, 9, [])).toBeNull();
+    Object.assign(game.state, { phase: 'night', tick: 1_000 });
+    game.state.stations.stove = { food: newFood(EGGS, 0), startTick: 1_000 - 90 };
+    send(game, { type: 'START_NEXT_DAY' });
+    expect(game.state.tick - game.state.stations.stove!.startTick).toBe(60);
+    expect(stageOf(game.state)).toBe('heating');
+  });
+
+  it('leaves the second kettle for the sound burner while one waits on the dead one', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    expect(kettleAvailable(game.state)).toBe(true);
+    game.state.stations.stove = { food: newFood('tea', 0), startTick: game.state.tick };
+    expect(kettleAvailable(game.state)).toBe(true);
+    game.state.stations.stove2 = { food: newFood('tea', 0), startTick: game.state.tick };
+    expect(kettleAvailable(game.state)).toBe(false);
+  });
+
+  it('keeps the dishes at a blocked sink', () => {
+    const game = broken('sink', 'slow');
+    expect(keptLoad(game.state)).toBeNull();
+    game.state.wares.plate = { clean: 4, dirty: 2 };
+    expect(keptLoad(game.state)).toBe('Посуд у мийці лишається: його можна мити, тільки довше.');
+    send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    until(game, () => !lev(game.state).task);
+    expect(game.state.wares.plate).toEqual({ clean: 6, dirty: 0 });
+    expect(wareCount(game.state)).toEqual(WARE_SUPPLY);
+  });
+
+  it('finishes the batch in a dead dishwasher, which the night refit sets on the drainer', () => {
+    const game = broken('dishwasher', 'out', ['dishwasher']);
+    const { state } = game;
+    state.skills = ['F05', 'F14', 'D09', 'D10'];
+    state.wares = { plate: { clean: 0, dirty: 6 }, cup: { clean: 0, dirty: 2 } };
+    takeWares(state);
+    const patchCost = Math.round(game.fault.repairMinor / 4 / 1000) * 1000;
+    send(game, { type: 'PATCH' });
+    state.tick = 2350;
+    send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'wash' });
+    until(game, () => lev(state).task?.stage === 'working');
+    expect(send(game, { type: 'START_DISHWASHER' })).toMatchObject({ accepted: true });
+    run(game, 2400 - state.tick);
+    expect(keptLoad(state)).toBe('Посуд у машині домиється. Коли буде готовий, вийми й склади його.');
+    run(game, 120);
+    expect(keptLoad(state)).toBe('Чистий посуд у машині не пропав: його можна вийняти й скласти.');
+    expect(state.dishwasher).toEqual({ plate: 6, cup: 0, remaining: 0 });
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+    send(game, { type: 'REPAIR' });
+    toNight(game);
+    const { upkeepMinor } = eveningReport(state);
+    expect(send(game, { type: 'FIT_STATION', station: 'dishwasher', id: 'double-rack' })).toMatchObject({ accepted: true });
+    expect([state.dishwasher, state.drainer.plate, state.wares.cup.dirty]).toEqual([null, 6, 2]);
+    expect(spent(state)).toBe(patchCost + game.fault.repairMinor + upkeepMinor + 40_000);
+    expect(eveningReport(state).repairMinor).toBe(patchCost + game.fault.repairMinor);
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+    const restored = reload(state);
+    expect([restored.drainer, restored.cashMinor]).toEqual([state.drainer, state.cashMinor]);
+    send(game, { type: 'START_NEXT_DAY' });
+    expect(state.history.at(-1)).toMatchObject({ repairMinor: patchCost + game.fault.repairMinor, equipmentMinor: 40_000 });
+    expect(send(game, { type: 'ASSIGN_TASK', characterId: 'hero-1', operationId: 'stack' })).toMatchObject({ accepted: true });
+    until(game, () => !lev(state).task);
+    expect(state.wares.plate.clean).toBe(6);
+    expect(wareCount(state)).toEqual(WARE_SUPPLY);
+  });
+
+  it('tells when a patch wears off and what is kept', () => {
+    const game = broken('stove', 'out', ['second-burner']);
+    game.state.skills = ['D09', 'D10'];
+    game.state.story.learned.push('first-evening', 'first-helper', 'first-week');
+    send(game, { type: 'PATCH' });
+    game.state.tick = 2390;
+    game.state.stations.stove = { food: newFood(EGGS, 0), startTick: 2390 };
+    // The session plays its own copy.
+    const session = createSession(() => {}, { state: game.state });
+    for (let now = 0; now <= 3_000; now += 100) session.frame(now);
+    expect(session.message()).toBe('Тимчасовий ремонт більше не тримає: барахлить плита');
+    expect(JSON.parse(session.repairSnapshot())).toMatchObject({ kept: HELD });
+    session.walkTo('stove');
+    expect(session.rejection()).toContain('· через поломку довше');
   });
 });
