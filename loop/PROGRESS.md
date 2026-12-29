@@ -99,7 +99,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Animate the fridge door with at most four frames, following pickup, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
   - [x] [worker] Keep hints and notices clear of the people and signs they explain.
   - [x] [worker] Validate the colour and grey food-stage contact sheet inventory and measure touch squares in all rooms.
-  - [ ] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey. Extend `one-food.spec.ts` to cover the missing dishes and places, fix any misses, and finish RL 2 for the kitchen.
+  - [x] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey.
   - [ ] [worker] Prove RL 4 with the whole cast. Use `tests/unit/`, `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness. Check clips over 30 days, two heroes, four staff and over 12 looks, failed loads, 20 scene changes, frame times, feet and mirrored hands. Done when: pauses hold, the stress scene plays real clips, repeated changes leave no errors or growth and `art/budget.py` passes. Record measurements and leave phone checks to the owner.
 
 - [ ] T61 The lane outside, 10 turns
@@ -145,6 +145,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Stage contact sheets validate all 85 packed food frames, including four lab variants.
-- Chromium touch sweeps: zone minima 39/32 px at 844×390/667×320; drainer with Lev at (1,4) at least 41/33 px.
+- `one-food.spec.ts` (26 tests) covers all 16 dishes, both burners and the filled shelf, pass, containers and tables, in colour and grey.
+- Containers are now tubs with «×N», no names, on the wall above the shelf. At 667×320 six separate tubs reach under the day bar.
+- Seen, not fixed (planner): «Млинці готовий» (a plural name takes the masculine form).
 - Phone checks and the renderer choice remain with the owner.

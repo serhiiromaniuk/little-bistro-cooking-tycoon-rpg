@@ -5,12 +5,12 @@ import { advanceUntil, apart, cameraSettled, expect, resumeAfterGap, resumeWithL
 import { lookOf } from '../../src/content/looks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
-import { findDish } from '../../src/content/dishes';
+import { findDish, labDishes } from '../../src/content/dishes';
 import { ingredients } from '../../src/content/ingredients';
 import { pickupStops } from '../../src/core/recipes';
 import { expiryOf } from '../../src/core/stock';
 import { createPauseController } from '../../src/core/pause';
-import { awaitEggs, raw } from '../unit/waiting';
+import { awaitEggs, plated, raw, takeWares } from '../unit/waiting';
 
 type Picture = { at: string; frame: string };
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -94,7 +94,25 @@ async function seen(page: Page, dishId: string, place: string | RegExp, shot?: s
   }, { timeout: 30_000, intervals: [10] });
   if (typeof place === 'string') await there.toBe(place);
   else await there.toMatch(place);
-  if (shot) await page.screenshot({ path: test.info().outputPath(`${shot}.png`) });
+  if (shot) await colourAndGrey(page, shot);
+}
+
+/** The screen as it is, and again with no colour to tell things apart by. */
+async function colourAndGrey(page: Page, name: string) {
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+  await page.screenshot({ path: test.info().outputPath(`${name}-grey.png`) });
+  await grey.evaluate(style => style.parentNode!.removeChild(style));
+}
+
+/** Waits for Lev to finish taking, two ticks at a time, so that no stop on the way falls between two samples. */
+async function taken(page: Page) {
+  await expect.poll(async () => {
+    await resumeAfterGap(page);
+    const task = await page.evaluate(() => window.__bistro!.heroes!()[0]!.task);
+    if (task) await page.evaluate(() => window.__bistro!.advanceFrames!(2));
+    return task;
+  }, { timeout: 30_000, intervals: [10] }).toBeNull();
 }
 
 /**
@@ -236,16 +254,27 @@ test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ pa
   await atCounter(page, 'cook', 'cook-1', 'tea', 'pour-tea');
 });
 
+/** Both recipe books bought, and every good family variation written down. */
+function withBooks(state: GameState) {
+  state.items.push('breakfast-book', 'italian-book');
+  // The family book is opened by the joint skill, which comes after a dish is learned well.
+  state.mastery = { toast: 8 };
+  state.skills = ['F05', 'F06', 'D01', 'D02', 'J01'];
+  state.lab.book = labDishes.map(({ id }, i) => ({ variantId: id, name: `Домашня ${'абвг'[i]}` }));
+  for (const { id, priceMinor } of labDishes) state.prices[id] = priceMinor;
+  // Naming a dish brings a comic, which is read here.
+  state.story = { learned: ['first-dish'], opened: [], hints: false };
+}
+
 function waitingForDish(dishId: string, day: number): GameState {
   const state = createGameState(1);
   state.day = day;
   awaitEggs(state);
   state.menu = ['tea', dishId];
-  state.items.push('italian-book');
+  withBooks(state);
   const dish = findDish(dishId)!;
   Object.assign(state.orders[0]!, { dishId, priceMinor: dish.priceMinor });
   state.guests[0]!.patience = 3600;
-  state.story = { learned: [], opened: [], hints: false };
   for (const ingredientId of dish.ingredients) state.batches.push({ id: `test-${ingredientId}`, ingredientId, count: 3, unitCostMinor: ingredients.find(item => item.id === ingredientId)!.unitCostMinor, expiresDay: expiryOf(ingredientId, day - 1) });
   return serving(state);
 }
@@ -255,7 +284,9 @@ const work: Record<string, [place: string, pad: RegExp]> = {
   chop: ['cutting-board', /щоб різати/], mix: ['counter', /щоб перемішувати/], assemble: ['counter', /щоб збирати/], plate: ['counter', /щоб викласти/],
 };
 
-for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5]] as const) {
+// Fried eggs and tea have their journey above, so this is every other dish, the family's own among them.
+for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5],
+  ['pancakes', 5], ['caprese', 5], ['bruschetta', 5], ['mushroom-pasta', 5], ...labDishes.map(({ id }) => [id, 5] as const)] as const) {
   test(`Lev carries ${dishId} from products to the table`, async ({ page }) => {
     test.setTimeout(120_000);
     const { steps, words } = findDish(dishId)!;
@@ -264,7 +295,7 @@ for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 
     await load(page, waitingForDish(dishId, day));
     await tap(page, 'fridge');
     await seen(page, dishId, 'hero-1 -0', `${dishId}-tray`);
-    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.task)).toBeNull();
+    await taken(page);
     const path = ['hero-1 -0'];
     for (let i = 1; i < steps.length; i += 1) {
       const step = steps[i]!, frame = after(i + 1);
@@ -303,7 +334,7 @@ for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 
     await seen(page, dishId, 'meal-table-1', `${dishId}-table`);
     await followed(page, dishId, [...path, 'pass-0', 'hero-2', 'meal-table-1']);
     await gathered(page, 'lev', 'hero-1', dishId, pickupStops(dishId, findDish(dishId)!.ingredients));
-    await atCounter(page, 'lev', 'hero-1', dishId, dishId === 'soup' ? 'pour-soup' : null);
+    await atCounter(page, 'lev', 'hero-1', dishId, words?.plate ? `pour-${dishId}` : null);
   });
 }
 
@@ -315,34 +346,35 @@ async function shoot(page: Page, name: string) {
     const before = await page.evaluate(() => window.__bistro!.loopCounts!().draws);
     await page.waitForFunction(before => window.__bistro!.loopCounts!().draws >= before + 2, before);
     await cameraSettled(page);
-    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
-    const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
-    await page.screenshot({ path: test.info().outputPath(`${name}-${width}-grey.png`) });
-    await grey.evaluate(style => style.parentNode!.removeChild(style));
+    await colourAndGrey(page, `${name}-${width}`);
   }
 }
 
-for (const [left, right] of [['fried-eggs', 'toast'], ['tea', 'tea']] as const) {
+// Every dish that goes on a burner, in pairs whose time at full doneness overlaps.
+for (const [left, right] of [['fried-eggs', 'toast'], ['tea', 'tea'], ['pasta', 'mushroom-pasta'], ['soup', 'soup-water-milk'],
+  ['pancakes', 'pancakes-milk-cream'], ['hot-sandwich', 'toast-cheese-mozzarella'], ['bruschetta', 'pizza']] as const) {
   test(`${left} and ${right} show their stages on two burners`, async ({ page }) => {
     test.setTimeout(120_000);
     const state = serving(waiting());
+    withBooks(state);
     state.items.push('second-burner');
-    const pan = (dishId: string) => {
-      const stepsDone = findDish(dishId)!.steps.indexOf('heat');
-      // All steps between taking and heating are work of the hands.
-      return { food: { ...raw(dishId), stepsDone, worked: 180 * (stepsDone - 1) }, startTick: state.tick };
-    };
+    const heat = (dishId: string) => findDish(dishId)!.steps.indexOf('heat');
+    // All steps between taking and heating are work of the hands.
+    const pan = (dishId: string) => ({ food: { ...raw(dishId), stepsDone: heat(dishId), worked: 180 * (heat(dishId) - 1) }, startTick: state.tick });
     state.stations = { stove: pan(left), stove2: pan(right) };
     await load(page, state);
     const pans = () => page.evaluate(() => ['pan-stove', 'pan-stove2'].map(id => window.__bistro!.decorProp!(id)!.frame));
     const tea = left === 'tea';
-    expect(await pans()).toEqual(tea ? ['food-tea-0', 'food-tea-0'] : ['food-fried-eggs-heating', 'food-toast-heating']);
+    const each = (frame: (dishId: string) => string) => [left, right].map(frame);
+    expect(await pans()).toEqual(each(id => tea ? 'food-tea-0' : `food-${id}-heating`));
     await shoot(page, `${left}-raw`);
-    await advanceUntil(page, pans).toEqual(tea ? ['food-tea-1', 'food-tea-1'] : ['food-fried-eggs-1', 'food-toast-2']);
+    await advanceUntil(page, pans).toEqual(each(id => `food-${id}-${heat(id)}`));
     await shoot(page, `${left}-ready`);
-    if (tea) return;
-    await advanceUntil(page, pans).toEqual(['food-fried-eggs-burnt', 'food-toast-burnt']);
-    await shoot(page, `${left}-burnt`);
+    if (!tea) {
+      await advanceUntil(page, pans).toEqual(each(id => `food-${id}-burnt`));
+      await shoot(page, `${left}-burnt`);
+    }
+    if (left !== 'fried-eggs') return;
     // Neither kettle is in use: both stand clear of each other and of all the clean ware.
     const ware = await page.evaluate(ids => ids.map(id => window.__bistro!.decorProp!(id)!), ['kettle-0', 'kettle-1', 'clean-plate', 'clean-cup']);
     expect(ware.map(({ frame }) => frame)).toEqual(['kettle', 'kettle', 'clean-plates-6', 'clean-cups-2']);
@@ -372,3 +404,33 @@ for (const [dishId, day] of [['pasta', 3], ['soup', 4]] as const) {
     await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'pan-stove -heating', 'pan-stove -burnt']);
   });
 }
+
+// The places that hold food while nobody is at work on it, all filled at once: the shelf, the three
+// places of the pass, the six containers and the tables.
+test('the shelf, the full pass, the containers and the tables each show their food', async ({ page }) => {
+  test.setTimeout(120_000);
+  const state = serving(awaitEggs(createGameState(1), 2));
+  withBooks(state);
+  state.items.push('containers');
+  const meals = ['pancakes-milk-cream', 'soup-water-milk'];
+  meals.forEach((dishId, i) => {
+    Object.assign(state.orders[i]!, { dishId, priceMinor: findDish(dishId)!.priceMinor });
+    Object.assign(state.guests[i]!, { phase: 'eating', sinceTick: state.tick, quality: 80, ware: 'plate' });
+  });
+  const passed = ['caprese', 'salad-cucumber-basil', 'toast-cheese-mozzarella'];
+  // A cold dish has never been on the stove.
+  state.pass = passed.map(dishId => ({ ...plated(100, dishId), ...!findDish(dishId)!.steps.includes('heat') && { doneness: null } }));
+  state.aside = { ...raw('bruschetta'), stepsDone: 3, worked: 360 };
+  const kept = ['salad', 'pasta', 'soup', 'hot-sandwich', 'bruschetta', 'mushroom-pasta'];
+  state.preps = kept.map(dishId => ({ id: `prep-${dishId}`, dishId, costsMinor: [1000], boosted: 0, worked: 180, lastDay: state.day + 1 }));
+  takeWares(state);
+  await load(page, state);
+  const shown = () => page.evaluate(() => window.__bistro!.food!().filter(({ at }) => !at.startsWith('tag-')).map(({ at, frame }) => `${at} ${frame.replace('food-', '')}`).sort());
+  await expect.poll(shown).toEqual([
+    'aside bruschetta-2',
+    ...kept.map(id => `list ${id}`),
+    ...meals.map((id, i) => `meal-table-${i + 1} ${id}`),
+    ...passed.map((id, i) => `pass-${i} ${id}`),
+  ].sort());
+  await shoot(page, 'places');
+});

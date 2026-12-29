@@ -137,12 +137,15 @@ const LAID: ReadonlySet<string> = new Set([CHOP_ID, MIX_ID, ASSEMBLE_ID]);
  * Where the middle of a dish being made is, from the foot of its station. On the counter it lies at the near
  * corner, before the clean stacks and short of the head of whoever leans over it.
  */
-const COUNTER_FOOD = { x: -4, y: -39 }, BOARD_FOOD = { x: 0, y: -51 };
+const COUNTER_FOOD = { x: -2, y: -37.5 }, BOARD_FOOD = { x: 0, y: -51 };
 /** Where the middle of a food frame is over a burner, from the stove's foot, for its iron to stand on the ring. */
 const PAN = { x: 0, y: -48.5 };
 
-/** The height of a prep in the list: its box beside two lines of words. */
-const CONTAINER_ROW = 27;
+/**
+ * The containers stand in rows of two on the wall above the shelf, their right edge and foot measured
+ * from the middle of the shelf's cell, so that they lie over no station of the wall.
+ */
+const CONTAINERS = { x: 108, y: -68 }, CONTAINER_ROW = 31, CONTAINER_TITLE = 20;
 
 /**
  * The colour of the words in each tag. A paid guest's box is a green pill and a lost one's a red
@@ -233,9 +236,9 @@ export class BistroScene extends Phaser.Scene {
   private extrasAimed = '';
   /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
-  private containerBoxes!: Phaser.GameObjects.Graphics;
   private containerTitle!: Phaser.GameObjects.Text;
-  private containerRows: { box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
+  private containerHead!: ReturnType<typeof addPanel>;
+  private containerRows: { panel: ReturnType<typeof addPanel>; box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; cell: Box }[] = [];
   private people!: PeopleArt;
   private guests = new Map<string, GuestSprite>();
   /** One at every seat, empty ones too, sorted by depth with the rest of the room. */
@@ -543,10 +546,15 @@ export class BistroScene extends Phaser.Scene {
           name: screen(name),
           board: board && screen(board),
           lines: this.boardLabels.filter(label => label.visible).map(label => label.text),
-          boxes: this.containerRows.filter(({ box }) => box.visible).map(({ box }) => screen({ left: box.getBounds().left, top: box.getBounds().top, right: box.getBounds().right, bottom: box.getBounds().bottom })),
+          boxes: this.containerRows.filter(({ box }) => box.visible).map(({ cell }) => screen(cell)),
         };
       };
-      window.__bistro.containers = () => [this.containerTitle, ...this.containerRows.map(({ label }) => label)].filter(text => text.visible).map(text => text.text);
+      // Each tub as the dish in its picture, then what is written beside it.
+      window.__bistro.containers = () => [
+        ...this.containerTitle.visible ? [this.containerTitle.text] : [],
+        ...this.containerRows.filter(({ box }) => box.visible)
+          .map(({ image, label }) => `${this.session.dishName(image.frame.name.replace('food-', ''))}\n${label.text.replace('\n', ' · ')}`),
+      ];
       // Screen points are right only once the current transform has been drawn.
       let drawn: unknown;
       this.events.on('render', () => { drawn = this.cameraMotion.current(); });
@@ -1043,27 +1051,26 @@ export class BistroScene extends Phaser.Scene {
   private station(id: string) {
     return this.targets.find(target => target.id === id)!.image;
   }
-  /** The containers and their contents beside the shelf. */
+  /** The containers and their contents above the shelf. */
   private addContainers() {
-    const shelf = project({ x: 0, y: 6 }, view);
-    const x = shelf.x, y = shelf.y - 85;
-    this.containerBoxes = this.add.graphics().setDepth(0.6);
-    const style = { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#fbf8ee', resolution: 2 };
-    this.containerTitle = this.add.text(x, y, '', { ...style, backgroundColor: '#29343a', padding: { x: 5, y: 2 } }).setOrigin(0.5, 0).setDepth(0.7);
+    const style = { fontFamily: 'sans-serif', fontSize: '12px', fontStyle: 'bold', color: tagColors.plain, resolution: 2 };
+    this.containerHead = addPanel(this, 'tag-plain', 0.65);
+    this.containerTitle = this.add.text(0, 0, '', style).setOrigin(0.5).setDepth(0.7);
     // `syncContainers` puts each where it belongs.
     this.containerRows = Array.from({ length: PREP_PLACES }, () => ({
-      box: addArt(this, x, y, 'container').setDepth(0.8),
-      image: setFood(this.add.image(x, y, BLANK), foodFrame('salad'), FOOD.box).setDepth(0.81),
-      label: this.add.text(x, y, '', style).setOrigin(0, 0.5).setDepth(0.81),
+      panel: addPanel(this, 'tag-plain', 0.75),
+      box: addArt(this, 0, 0, 'container').setDepth(0.8),
+      image: setFood(this.add.image(0, 0, BLANK), foodFrame('salad'), FOOD.box).setDepth(0.81),
+      label: this.add.text(0, 0, '', style).setOrigin(0, 0.5).setDepth(0.81),
+      cell: { left: 0, top: 0, right: 0, bottom: 0 },
     }));
   }
   /**
-   * Each prep is an open tub with the picture of its food, the dish's name and the portions left, so
-   * no colour is needed to tell them apart. A mark and a word say which goes tonight.
+   * Each prep is an open tub with the picture of its food and the portions left, so no colour is needed
+   * to tell them apart. A mark and a word say which goes tonight.
    */
   private syncContainers() {
     const preps = this.session.containers();
-    this.containerBoxes.clear();
     this.containerTitle.setVisible(preps !== null).setText(preps?.length ? 'Контейнери' : 'Контейнери порожні');
     const lines = this.containerRows.map((row, i) => {
       const prep = preps?.[i];
@@ -1072,23 +1079,29 @@ export class BistroScene extends Phaser.Scene {
       row.label.setVisible(!!prep);
       if (prep) {
         row.image.setFrame(foodFrame(prep.dishId));
-        row.label.setText(`${this.session.dishName(prep.dishId)}\n×${prep.portions}${prep.last ? ' · ⚠ сьогодні' : ''}`);
-      }
-      return prep ? { ...row, last: prep.last } : null;
+        row.label.setText(`×${prep.portions}${prep.last ? '\n⚠ сьогодні' : ''}`);
+      } else row.panel(null);
+      return prep ? row : null;
     }).filter(line => line !== null);
-    // Two columns, so that six preps stay clear of the buttons under the kitchen.
+    // Two columns, so that six preps stay low.
     const columns = lines.length > 1 ? 2 : 1;
-    const cell = 46 + Math.max(0, ...lines.map(({ label }) => label.width));
-    const { x, y } = this.containerTitle, left = x - (cell * columns + 3 * (columns - 1)) / 2;
-    this.containerBox = lines.length
-      ? { left, right: 2 * x - left, top: y, bottom: y + 20 + Math.ceil(lines.length / columns) * CONTAINER_ROW } : undefined;
-    lines.forEach(({ box, image, label, last }, i) => {
-      const from = left + (i % columns) * (cell + 3), top = y + 20 + Math.floor(i / columns) * CONTAINER_ROW;
-      this.containerBoxes.fillStyle(0x29343a, 0.96).fillRoundedRect(from, top, cell, CONTAINER_ROW - 2, 4);
-      if (last) this.containerBoxes.lineStyle(2, 0xffdf71).strokeRoundedRect(from, top, cell, CONTAINER_ROW - 2, 4);
-      box.setPosition(from + 20, top + CONTAINER_ROW / 2 + 4);
-      image.setPosition(from + 20, top + CONTAINER_ROW / 2 - 1);
-      label.setPosition(from + 42, top + CONTAINER_ROW / 2);
+    const wide = 47 + Math.max(0, ...lines.map(({ label }) => label.width));
+    const head = this.containerTitle.width + 10, width = Math.max(head, lines.length ? wide * columns + 3 * (columns - 1) : 0);
+    // They go up before the stations do.
+    const shelf = project(startLayout.entries.find(({ id }) => id === 'shelf')!.position, view);
+    const right = shelf.x + CONTAINERS.x, left = right - width;
+    const top = shelf.y + CONTAINERS.y - Math.ceil(lines.length / columns) * CONTAINER_ROW - CONTAINER_TITLE;
+    this.containerBox = lines.length ? { left, right, top, bottom: shelf.y + CONTAINERS.y } : undefined;
+    if (preps === null) this.containerHead(null);
+    else this.containerHead({ left: left + (width - head) / 2, top, width: head, height: CONTAINER_TITLE - 1 });
+    this.containerTitle.setPosition(left + width / 2, top + CONTAINER_TITLE / 2);
+    lines.forEach((row, i) => {
+      const x = left + (i % columns) * (wide + 3), y = top + CONTAINER_TITLE + Math.floor(i / columns) * CONTAINER_ROW;
+      row.cell = { left: x, top: y, right: x + wide, bottom: y + CONTAINER_ROW - 2 };
+      row.panel({ left: x, top: y, width: wide, height: CONTAINER_ROW - 2 });
+      row.box.setPosition(x + 20, y + CONTAINER_ROW / 2 + 3);
+      row.image.setPosition(x + 20, y + CONTAINER_ROW / 2 - 2);
+      row.label.setPosition(x + 39, y + CONTAINER_ROW / 2 - 1);
     });
   }
   /** Draws the food and ware in hands, on the pass, the rack and the drainer, what lies on the tables, the work at stations and the equipment. */

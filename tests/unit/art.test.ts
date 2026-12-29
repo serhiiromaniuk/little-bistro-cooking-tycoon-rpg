@@ -237,6 +237,26 @@ describe('rendered art', () => {
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
   });
 
+  it('cuts no kitchen picture at the edge of its frame', () => {
+    // A picture that runs out of its render leaves solid pixels on the side of the frame it was cut at.
+    const script = `import sys
+sys.path.insert(0, 'art')
+from preview import packed
+cut = []
+for sheet in ('food', 'ware', 'decor', 'stations'):
+    frames, art = packed(sheet)
+    for name, data in frames.items():
+        box, trim, source = data['frame'], data['spriteSourceSize'], data['sourceSize']
+        x, y, w, h = box['x'], box['y'], box['w'], box['h']
+        alpha = art.crop((x, y, x + w, y + h)).getchannel('A')
+        sides = ((trim['x'] == 0, (0, 0, 1, h)), (trim['y'] == 0, (0, 0, w, 1)),
+                 (trim['x'] + w == source['w'], (w - 1, 0, w, h)), (trim['y'] + h == source['h'], (0, h - 1, w, h)))
+        if any(at_edge and alpha.crop(side).getextrema()[1] > 64 for at_edge, side in sides):
+            cut.append(name)
+assert not cut, cut`;
+    expect(() => execFileSync('python3', ['-c', script])).not.toThrow();
+  });
+
   it('includes every packed food frame in the stage review and rejects omissions', () => {
     const script = `import sys
 sys.path.insert(0, 'art')
