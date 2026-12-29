@@ -23,7 +23,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -1122,7 +1122,13 @@ export class BistroScene extends Phaser.Scene {
         wanted.set(key, { x: station.x + at.x, y: station.y + at.y - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + 0.7, size: pour ? FOOD.held : atCounter ? FOOD.counter : FOOD.work });
         if (pour && image && this.atWork.get(id) === working.targetId) wanted.set(`pour-${id}`, { ...inHand(id, image), frame: pour, flip: image.flipX });
       } else {
-        if (wares.washing) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${wares.washing}`, depth: station.depth + 0.2 });
+        if (wares.washing) {
+          wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${wares.washing}`, depth: station.depth + 0.2 });
+          const visible = this.cameras.main.worldView.contains(station.x + BASIN.x, station.y + BASIN.y);
+          const frame = !visible && !graphics.reducedMotion() ? this.props.get('sink-water')?.frame.name ?? 'sink-water-0'
+            : sinkWaterFrame(working.progress, !graphics.reducedMotion());
+          wanted.set('sink-water', { x: station.x + BASIN.x, y: station.y + BASIN.y - 10, frame, depth: station.depth + 0.25 });
+        }
       }
     }
     // Under whoever leans over the stove.

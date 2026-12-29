@@ -369,3 +369,8 @@ export function showRoom(scene: Phaser.Scene, image: Phaser.GameObjects.Image, r
   image.setTexture(paintedKey(room)).setOrigin(0).setPosition(x / scale, y / scale).setScale(1 / scale);
   for (const file of [room, maskOf(room)]) scene.textures.remove(sheetKey(file));
 }
+
+/** A still first picture is also used when motion is reduced or the sink is off screen. */
+export function sinkWaterFrame(progress: number, moving: boolean) {
+  return `sink-water-${moving ? Math.floor(progress / 6) % 2 : 0}`;
+}

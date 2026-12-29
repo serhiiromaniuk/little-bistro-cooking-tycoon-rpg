@@ -152,6 +152,14 @@ def burnt():
         bar(-7 * side, -7, 7 * side, 7, 4.6, 0.8, 3 + side * 0.05, CORAL)
 
 
+# A narrow stream and separate droplets read against the dark basin at phone size.
+def sink_water(phase):
+    bar(-3, 8, -2, -3, 2.8, 0, 1, '#83C9F4')
+    bar(0, 8, 1, -1, 1.5, 0.5, 1.5, '#DCEFF1')
+    for x, y in ((-5, -5 - phase), (3, -7 + phase)):
+        solid(circle(1.5, x, y), 0, 1.5, '#83C9F4', 0.2)
+
+
 # --- bars. The game shows as much of a fill as is left, from the left.
 
 def patience_track():
@@ -198,6 +206,7 @@ def middle(width, height):
 
 
 MODELS = {
+    **{f'sink-water-{i}': (lambda i=i: sink_water(i * 2), *middle(18, 24)) for i in range(2)},
     'bubble-order': (bubble_order, (38, 38), (19, 36)),
     'bubble-smile': (bubble_smile, (36, 36), (18, 35)),
     'heat-heating': (heat(heating), *middle(32, 32)),

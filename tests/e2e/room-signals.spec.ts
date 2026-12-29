@@ -91,7 +91,7 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
-  await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+  const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
 
   await expect.poll(() => signals(page)).toEqual(expect.arrayContaining([
     'bubble-order', 'heat-heating', 'heat-ready',
@@ -111,6 +111,24 @@ test('every state has a mark of its own in grey on the small phone', async ({ pa
   // Work with the hands shows how far it is.
   await tap(page, 'sink');
   await advanceUntil(page, async () => (await signals(page)).filter(id => id.startsWith('progress'))).toEqual(['progress-fill', 'progress-track']);
+  const water = () => page.evaluate(() => window.__bistro!.decorProp!('sink-water')?.frame ?? null);
+  await expect.poll(water).toMatch(/^sink-water-[01]$/);
+  const firstWater = await water();
+  await advanceUntil(page, water).not.toBe(firstWater);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await cameraSettled(page);
+  await grey.evaluate(style => style.parentNode?.removeChild(style));
+  await page.screenshot({ path: test.info().outputPath('sink-water.png') });
+  await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  const frozen = await water();
+  await page.evaluate(() => window.__bistro!.advanceFrames!(20));
+  expect(await water()).toBe(frozen);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(water).toBe('sink-water-0');
+  await advanceUntil(page, water).toBeNull();
   // A tap leaves no frame behind.
   expect((await signals(page)).filter(name => name.startsWith('frame-'))).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('washing.png') });
