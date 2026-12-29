@@ -270,3 +270,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 burner flame, steam and sizzle: check readability and motion on a real phone; not yet tested.
 
 - T60 fridge door: check on a real phone that the open door and lit shelves read beside Lev during the one-second pickup; not yet tested.
+
+- T60 hints and room marks: check faces, orders and patience beside notices on both phones; renderer remains provisional.

@@ -640,14 +640,17 @@ export class BistroScene extends Phaser.Scene {
    * go. The `line` joins a view that has room for it at full size.
    */
   private guestSpots(): { guests: Box[]; line: Box[] } {
-    if (this.framing === 'kitchen') return { guests: [], line: [] };
+    // At a zone change include the heroes' current faces, including the one at the edge of the other zone.
+    // Their movement does not retarget the camera.
+    const faces = this.keepClear().filter(([key]) => key.startsWith('face-hero-')).map(([, box]) => ({ left: box.left - 6, right: box.right + 6, top: box.top - 6, bottom: box.bottom + 6 }));
+    if (this.framing === 'kitchen') return { guests: faces, line: [] };
     const { seats: chairs, queue, desk, deskNext } = this.session.room().guestCells;
     const box = (foot: Cell): Box => {
       const { x, y } = project(foot, view);
       return { left: x - GUEST.w / 2, right: x + GUEST.w / 2, top: y - GUEST.h, bottom: y };
     };
     const standing = ({ x, y }: Cell) => box({ x: x + 0.5, y: y + 0.5 });
-    return { guests: [...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
+    return { guests: [...faces, ...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
   }
   /** The outlines of everything that stands in the room, for the camera. */
   private outlines() {
@@ -666,15 +669,15 @@ export class BistroScene extends Phaser.Scene {
     const layout = this.session.room(), places = this.outlines(), { guests, line } = this.guestSpots();
     const fit = () => {
       const { hard, talk, soft } = this.hudBoxes(), taken = [...hard, ...talk];
-      // The place of the work panel before the line: the panel would move the room when it opens, the line never does.
-      for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(1)], [...taken, ...soft.slice(0, 1)], taken]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
+      // Keep the line clear even when the work panel cannot fit at full size.
+      for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(0, 1)]]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
         const room = frameSilhouettes(this.framing, width, height, boxes, layout, places, people, 1);
         if (room) return room;
       }
       return null;
     };
     const target = fit();
-    const { hard, talk } = this.hudBoxes(), taken = [...hard, ...talk];
+    const { hard, talk, soft } = this.hudBoxes(), taken = [...hard, ...talk, ...soft.slice(0, 1)];
     const room = target ?? frameSilhouettes(this.framing, width, height, taken, layout, places, guests, SHRINK_FIRST)
       // Then the tables matter more than the heads of those who sit there.
       ?? frameSilhouettes(this.framing, width, height, taken, layout, places, [], 0)
@@ -706,7 +709,7 @@ export class BistroScene extends Phaser.Scene {
     const shown = [...this.guestSpots().guests, ...this.extrasShown];
     const hidden = (view: CameraTransform, boxes: Box[]) => hiddenArea(view, this.framing, width, height, boxes, this.session.room(), this.outlines(), shown);
     // Nor may the old view give up the place of the work panel that the new one leaves free, or the panel would move it.
-    if (again && same && kept && kept.zoom === next.zoom && hidden(kept, [...hard, ...talk]) < 0.01 && hidden(kept, soft.slice(1)) <= hidden(next, soft.slice(1)) + 0.01) return;
+    if (again && same && kept && kept.zoom === next.zoom && hidden(kept, [...hard, ...talk, ...soft.slice(0, 1)]) <= hidden(next, [...hard, ...talk, ...soft.slice(0, 1)]) + 0.01 && hidden(kept, soft.slice(1)) <= hidden(next, soft.slice(1)) + 0.01) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
   }
@@ -757,7 +760,7 @@ export class BistroScene extends Phaser.Scene {
       return [[`face-${id}`, { left: x - half, right: x + half, top, bottom }]];
     });
     const people = new Set<string>(figures.map(([id]) => id));
-    const held = [...this.props].filter(([key]) => people.has(key) || /^(return|load|work|pour|pan|pass)-/.test(key))
+    const held = [...this.props].filter(([key, image]) => people.has(key) || /^(return|load|work|pour|pan|pass)-/.test(key) || artPlace(image.frame.name)?.sheet === 'food')
       .map(([key, image]): [string, Box] => [`held-${key}`, bounds(silhouette(image))]);
     return [...faces, ...held];
   }
@@ -804,7 +807,7 @@ export class BistroScene extends Phaser.Scene {
     }
     const signs = [...this.tableNumbers.values(), this.nameSign, this.fullSign, this.terraceSign, this.worksSign]
       .filter(text => text.visible).map(text => text.getBounds() as Box);
-    this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs,
+    this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
       ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
     this.layBars();
     this.layHint();

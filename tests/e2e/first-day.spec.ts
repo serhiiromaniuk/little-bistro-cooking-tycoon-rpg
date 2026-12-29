@@ -124,6 +124,18 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
       expect((await look(page)).cards.filter(({ cut }) => cut), `${card.lesson} is cut off`).toEqual([]);
     }
     if (card && !shown.has(card.lesson)) {
+      if (['tea', 'products', 'rack', 'pay'].includes(card.lesson)) {
+        await settle(page);
+        const covered = await page.evaluate(() => {
+          const card = document.querySelector('.hint-card')!.getBoundingClientRect();
+          const { boxes, clear } = window.__bistro!.roomSignals!();
+          const overlaps = (box: { left: number; right: number; top: number; bottom: number }) =>
+            Math.min(card.right, box.right) - Math.max(card.left, box.left) > 1 && Math.min(card.bottom, box.bottom) - Math.max(card.top, box.top) > 1;
+          return [...Object.entries(clear).filter(([key]) => key.startsWith('face-')),
+            ...Object.entries(boxes).filter(([key]) => /^(guest-|patience-)/.test(key))].filter(([, box]) => overlaps(box)).map(([key, box]) => ({ key, box, card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom } }));
+        });
+        expect(covered, `${card.lesson} hides a face or guest mark`).toEqual([]);
+      }
       shown.set(card.lesson, { ...card, state });
       await page.screenshot({ path: test.info().outputPath(`${String(shown.size).padStart(2, '0')}-${card.lesson}.png`) });
     }
