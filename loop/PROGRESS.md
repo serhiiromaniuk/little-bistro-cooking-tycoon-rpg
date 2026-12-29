@@ -91,7 +91,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Nothing on the shift screen is cut or lost.
   - [x] [worker] Keep keyboard focus inside pause and return it to the opener.
   - [x] [worker] A whole day by keyboard.
-  - [ ] [worker] Check the shift screen, its panels and pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
+  - [x] [worker] Check pause controls at both sizes and text sizes with safe edges.
+  - [ ] [worker] Check the shift screen and its panels at both sizes and text sizes with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
+  - [ ] [worker] Complete pause accessibility checks for all text, controls, comics and hints, including contrast, clipping, spoken names and Ukrainian only (RL 6).
   - [ ] [worker] Merge repeated browser tests without leaving behavior untested. The suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Reach at most 20 minutes and name the merges in the commit.
 
 
@@ -147,10 +149,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `keyboard-day.spec.ts` plays Day 1 by keys in both browsers at both sizes and text sizes; its 8 runs add a few minutes to the suite, which the merge slice must count.
-- A new overlay takes `trapTab`, and a new screen needs an entry for `useKeptFocus` (`ui/parts.tsx`): a Tab that leaves the page pauses the game on `blur`.
-- `pause.spec.ts` had failed since «Назад» moved into pause (and a stale fridge point in WebKit hid behind that); fixed, timing projects included.
-- Under `page.clock`, `requestAnimationFrame` runs only when the test advances the clock.
+- Pause access spec covers basic controls, simulated safe edges and large text in Chromium and WebKit; the remaining pause content and shift panels need the follow-up audits above.
+- `keyboard-day.spec.ts` adds eight full-day runs; count them in the browser-suite merge.
+- A new overlay takes `trapTab`; a new screen needs `useKeptFocus` in `ui/parts.tsx`.
+- Under `page.clock`, animation frames run only when the test advances the clock.
 - Portrait cues live in `content/cues.ts`; HUD growth can break `shift-hud` or `tickets` at 667×320.
 - `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.
