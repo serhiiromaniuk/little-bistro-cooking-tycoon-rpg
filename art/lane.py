@@ -417,6 +417,20 @@ def passer(cyclist=False):
             link((x+.26, -y+dy, z+.39), (x+.26, -y, z+.62), .025, '#76583C')
     return list(set(bpy.context.collection.objects) - before)
 
+def shutter(opening=0):
+    """One neighbour's shutters swing apart over the already open window."""
+    before = set(bpy.context.collection.objects)
+    u, front, height = 1.55, -2.15, 1.5
+    # Each leaf pivots about its outside edge; its narrowing reveals the glass below.
+    for side in (-1, 1):
+        width = 0.38 * (1 - opening)
+        center = u + side * (0.39 - width / 2)
+        block(center, front + 0.16, height - 0.87, width, 0.10, 0.96, GREEN(), 0.012)
+        for z in (-0.28, 0.28):
+            block(center, front + 0.22, height - 0.87 + z, width, 0.035, 0.045, BEAM(), 0.008)
+    return list(set(bpy.context.collection.objects) - before)
+
+
 def moving_parts(waves):
     """
     Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
@@ -438,3 +452,5 @@ def moving_parts(waves):
     yield 'sparrows', sparrows(), False, []
     yield 'cyclist', passer(True), False, []
     yield 'neighbour', passer(), False, []
+    yield 'shutter-closed', shutter(), False, []
+    yield 'shutter-half', shutter(0.55), False, []

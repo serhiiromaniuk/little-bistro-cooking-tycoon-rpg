@@ -165,15 +165,24 @@ describe('the rare visitors', () => {
       active = visible.length > 0;
     }
     expect(starts.length).toBeGreaterThan(50);
-    expect(frames).toEqual(new Set(['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour']));
+    expect(frames).toEqual(new Set(['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour', 'shutter-closed', 'shutter-half']));
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i]! - ends[i - 1]!).toBeGreaterThanOrEqual(200);
       expect(starts[i]! - ends[i - 1]!).toBeLessThanOrEqual(601);
     }
   });
 
+  it('opens and closes the shutter at the same window', () => {
+    let draw = 0;
+    const visitor = createStreet(laneBox, () => draw++ % 2 ? 0.8 : 0).parts.find(part => part.id === 'visitors')!;
+    const closed = visitor.poses(220)[0]!, opened = visitor.poses(270)[0]!, closedAgain = visitor.poses(330)[0]!;
+    expect([closed.frame, opened.frame, closedAgain.frame]).toEqual(['shutter-closed', 'shutter-half', 'shutter-closed']);
+    expect(Math.hypot(closed.x - opened.x, closed.y - opened.y)).toBeLessThan(3);
+    expect([closed.alpha, opened.alpha, closedAgain.alpha]).toEqual([1, 1, 1]);
+  });
+
   it.each([
-    ['cat', 0], ['sparrows', 0.25], ['cyclist', 0.5], ['neighbour', 0.75],
+    ['cat', 0], ['sparrows', 0.2], ['cyclist', 0.4], ['neighbour', 0.6], ['shutter', 0.8],
   ])('keeps the %s in its area and holds it at a covered pose', (_kind, choice) => {
     let draw = 0;
     const street = createStreet(laneBox, () => draw++ % 2 ? choice : 0);

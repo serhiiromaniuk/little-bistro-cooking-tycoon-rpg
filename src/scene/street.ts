@@ -115,21 +115,22 @@ function visitors(boxOf: FrameBox, random: () => number): Part {
     const centre = middle(boxOf(frame));
     return [frame, { x: centre.x - laneOrigin.x, y: centre.y - laneOrigin.y }];
   }));
-  const radius = Math.max(...['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour'].map(frame => {
+  const radius = Math.max(...['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour', 'shutter-closed', 'shutter-half'].map(frame => {
     const box = boxOf(frame); return Math.max(box.right - box.left, box.bottom - box.top);
   }));
-  const visits: { start: number; kind: 'cat' | 'sparrows' | 'cyclist' | 'neighbour' }[] = [];
+  const shutter = middle(boxOf('shutter-closed'));
+  const visits: { start: number; kind: 'cat' | 'sparrows' | 'cyclist' | 'neighbour' | 'shutter' }[] = [];
   const duration = 160;
   const extend = (age: number) => {
     while (!visits.length || visits[visits.length - 1]!.start + duration < age) {
       const start = (visits.length ? visits[visits.length - 1]!.start + duration : 0) + 200 + 400 * random();
-      visits.push({ start, kind: (['cat', 'sparrows', 'cyclist', 'neighbour'] as const)[Math.min(3, Math.floor(random() * 4))]! });
+      visits.push({ start, kind: (['cat', 'sparrows', 'cyclist', 'neighbour', 'shutter'] as const)[Math.min(4, Math.floor(random() * 5))]! });
     }
   };
   return {
     id: 'visitors',
-    area: { left: Math.min(from.x + dx, to.x + dx, birds.x - 40, laneFrom.x, laneTo.x) - radius, right: Math.max(from.x + dx, to.x + dx, birds.x + 40, laneFrom.x, laneTo.x) + radius,
-      top: Math.min(from.y + dy, to.y + dy, birds.y - 35, laneFrom.y, laneTo.y) - radius, bottom: Math.max(from.y + dy, to.y + dy, birds.y, laneFrom.y, laneTo.y) + radius },
+    area: { left: Math.min(from.x + dx, to.x + dx, birds.x - 40, laneFrom.x, laneTo.x, shutter.x) - radius, right: Math.max(from.x + dx, to.x + dx, birds.x + 40, laneFrom.x, laneTo.x, shutter.x) + radius,
+      top: Math.min(from.y + dy, to.y + dy, birds.y - 35, laneFrom.y, laneTo.y, shutter.y) - radius, bottom: Math.max(from.y + dy, to.y + dy, birds.y, laneFrom.y, laneTo.y, shutter.y) + radius },
     poses: age => {
       extend(age);
       const visit = visits.find(v => age >= v.start && age < v.start + duration);
@@ -141,6 +142,10 @@ function visitors(boxOf: FrameBox, random: () => number): Part {
         const progress = elapsed / duration;
         return [{ frame: visit.kind, x: laneFrom.x + (laneTo.x - laneFrom.x) * progress + offset.x,
           y: laneFrom.y + (laneTo.y - laneFrom.y) * progress + offset.y, angle: 0, scale: 1, alpha }];
+      }
+      if (visit?.kind === 'shutter') {
+        const frame = elapsed < 45 || elapsed >= 115 ? 'shutter-closed' : 'shutter-half';
+        return [{ frame, ...middle(boxOf(frame)), angle: 0, scale: 1, alpha }];
       }
       if (visit?.kind === 'sparrows') return [{ frame: 'sparrows', x: birds.x - 30 * (1 - share), y: birds.y - 25 * (1 - share), angle: 0, scale: 1, alpha }];
       return [{ frame: elapsed >= 50 && elapsed < 110 ? 'cat-sit' : 'cat-walk',
