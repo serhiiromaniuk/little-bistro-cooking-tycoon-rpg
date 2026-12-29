@@ -5,6 +5,7 @@ import { guestTypes } from '../../src/content/guests';
 import { mealTicks } from '../../src/core/guests';
 import { awaitEggs } from '../unit/waiting';
 import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
+import { readFileSync } from 'node:fs';
 
 test('new guests sit at both phone sizes', async ({ page }, info) => {
   const fresh = createGameState(1);
@@ -112,7 +113,20 @@ test('the couples on both sides carry their plates back in their hands', async (
       const id = key.slice('return-'.length);
       if (seen.has(id)) continue;
       seen.add(id);
-      expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toMatch(/^couple-\d-walk-(front|back)-0\d$/);
+      const drawn = await page.evaluate(id => ({
+        clip: window.__bistro!.spriteClip!(id),
+        person: window.__bistro!.spritePosition!(id),
+        plate: window.__bistro!.decorProp!(`return-${id}`),
+      }), id);
+      expect(drawn.clip).toMatch(/^couple-\d-walk-(front|back)-0\d$/);
+      const sheet = JSON.parse(readFileSync(new URL(`../../src/scene/art/${drawn.clip!.slice(0, 8)}.json`, import.meta.url), 'utf8')) as
+        { frames: Record<string, { hand?: number[]; foot: number[] }> };
+      const frame = sheet.frames[drawn.clip!];
+      expect(frame).toBeDefined();
+      const { hand, foot } = frame!;
+      expect(hand).toBeDefined();
+      expect(Math.abs(drawn.plate!.x - drawn.person!.x)).toBeCloseTo(Math.abs(hand![0]! - foot[0]!) / 3, 5);
+      expect(drawn.plate!.y - drawn.person!.y).toBeCloseTo((hand![1]! - foot[1]!) / 3, 5);
       await cameraSettled(page);
       await page.screenshot({ path: info.outputPath(`returning-${id}.png`) });
     }

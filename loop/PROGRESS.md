@@ -101,7 +101,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Validate the colour and grey food-stage contact sheet inventory and measure touch squares in all rooms.
   - [x] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey.
   - [x] [worker] Check 30 days of planned guest clips and every guest look's phases.
-  - [ ] [worker] Prove RL 4 with the whole cast in the stress harness. Use `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness; play real clips with two heroes, four staff and over 12 looks. Check failed loads, pause and reduced motion, 20 scene changes without errors or growth, frame times, feet and mirrored hands; run `art/budget.py` and record measurements.
+  - [x] [worker] Check returning couples' plate positions against their hand points and run the look and guest clip browser checks.
+  - [ ] [worker] Prove RL 4 with real clips for two heroes, four staff and over 12 looks in the stress harness; check failed loads, pause and reduced motion, feet and mirrored hands.
+  - [ ] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
 
 - [ ] T61 The lane outside, 10 turns
   - [ ] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7). Compare three compositions with `docs/art/style-target.jpg` at 844×390, keep the best in `art/` and pack the picture separately. Reserve space for the taller entrance and its name above the door: the overview now shows the name floating beyond the wall. In the terrace patch keep «Тераса зачинена» whole on screen and clear of table 7 and the HUD. Done when: the chosen picture fits the room at both phone sizes and `art/budget.py` counts it and the moving sheet within RL limits.
@@ -146,7 +148,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- A seed-1 30-day planner sample has 385 arrivals and 26 looks; all guest phases resolve to packed frames, and phase tests cover all 28 looks.
-- RL 4 stress, browser, timing and memory evidence remains in the next slice; the stress scene still uses decorative figures.
-- Full `npm run check` was interrupted after several minutes in Vitest without a summary; focused motion and art tests passed.
-- Phone checks and the renderer choice remain with the owner.
+- Chromium look and guest-clip specs passed; returning couples' plates match stored hand points on both sides.
+- `art/budget.py`: start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB and repaint peak 95.69 MB.
+- The stress scene still uses decorative figures; full-cast motion, timing and resource evidence remain open.
+- `npm run check` passed typecheck but was stopped after several minutes without a Vitest summary.
