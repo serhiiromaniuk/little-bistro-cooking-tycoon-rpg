@@ -212,6 +212,14 @@ describe('rendered art', () => {
     ]);
   });
 
+  it.each([['room', 1085], ['room-large', 1205]] as const)(
+    'keeps the %s foundation below the front floor edge in its frame', (id, bottom) => {
+      const { sourceSize, spriteSourceSize: trim } = artPlace(id)!.frame;
+      expect(sourceSize).toEqual({ w: 2400, h: 1350 });
+      expect(trim.y + trim.h).toBeGreaterThan(bottom);
+      expect(trim.y + trim.h).toBeLessThan(sourceSize.h);
+    });
+
   it('has a picture for everyone, every station, both rooms and both states of the terrace', () => {
     const wanted = [...people, ...stations, 'room', 'room-large', 'terrace', 'terrace-closed'];
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);

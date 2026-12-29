@@ -283,3 +283,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61: check the name above the door and «Тераса зачинена» beside table 7 on both phones. Desktop Chromium only, renderer provisional.
 - T61 lane: on both phones check that the frame rate holds with the 1400×800 picture behind the room, in «Стрес · 20» too, and that names and numbers read over it. Desktop Chromium and WebKit only, renderer provisional.
 - T61 seated fallbacks: check guests at both sides of tables on real phones; desktop Chromium and WebKit only, renderer provisional.
+- T61 foundation: inspect the building edges on both phones; real-device checks remain pending.

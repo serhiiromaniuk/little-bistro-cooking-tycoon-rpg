@@ -357,7 +357,7 @@ def wear(cells):
 def floor(depth):
     random.seed(11)
     marble = lambda name, tint, gain: mottled(photo(name, 'marble_01', tint, gain, 0.3, 0.22, 0.10, True), '#FFFFFF', '#DCD4C2')
-    slab((3.0, -4.0, -0.14), (6.0, 8.0, 0.24), photo('kitchen-grout', 'painted_plaster_wall', '#ABA997', 1.3, 0.8, 1.0, 0.1, True), 0.008)
+    slab((3.0, -4.0, -0.14), (6.0, 8.0, 0.24), photo('foundation', 'marble_01', '#B9A58C', 2.0, 0.4, 0.5, 0.2, True), 0.008)
     # A checker of two shades, each tile a little its own, with a few warmer ones laid in as repairs.
     pale = [marble(f'floor-{i}', tint, 2.55) for i, tint in enumerate(('#F2F6E8', '#F4F1E2', '#E9F0E4'))]
     shade = [marble(f'floor-shade-{i}', tint, 2.35) for i, tint in enumerate(('#E4EBDC', '#E7E4D3', '#D9E3D6'))]
@@ -369,7 +369,7 @@ def floor(depth):
     wear(((1, 3), (3, 5), (4, 6), (2, 1), (1, 7), (5, 3), (3, 2)))
     drain(3.5, -4.5)
     # The hall: boards along grid x, pale until the game tints them, on the same stone base.
-    slab((9.0, -depth / 2, -0.15), (6.0, depth, 0.22), photo('floor-base', 'marble_01', '#DDE0D2', 2.3, 0.3, 0.3, 0.1, True), 0.01)
+    slab((9.0, -depth / 2, -0.15), (6.0, depth, 0.22), photo('foundation', 'marble_01', '#B9A58C', 2.0, 0.4, 0.5, 0.2, True), 0.01)
     slab((9.0, -depth / 2, -0.035), (5.98, depth - 0.02, 0.03), photo('gap', 'wood_table_001', '#7A6248', 5.0, 0.7, 1.0, 0.1, True), 0.004)
     boards = [photo(f'hall-board{i}', 'wood_table_001', tint, gain, 0.6 + i * 0.07, 1.0, 0.25, True) for i, (tint, gain) in enumerate(
         (('#FFFAF0', 34), ('#F6EEDF', 31), ('#FFFDF6', 37)))]
