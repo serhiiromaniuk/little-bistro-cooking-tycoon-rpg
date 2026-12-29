@@ -136,20 +136,21 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const verb = operation?.verb;
       const waits = status.split(',').includes(`${id}:waiting`);
       const held = kitchen.hands[index] ? dishOf(kitchen.hands[index])!.name : null;
+      const ware = kitchen.wareHands?.[index] ?? false;
       // Lev says his step with its dish, Mira where the ware in her hands goes.
       const step = id === 'hero-1' ? kitchen.step : kitchen.miraStep;
-      const description = step ?? (waits ? 'чекає місця' : moving ? 'у дорозі' : verb?.toLowerCase() ?? ready);
+      const description = step ?? (waits ? 'чекає місця' : moving ? 'у дорозі' : verb?.toLowerCase() ?? (ware ? 'з посудом' : ready));
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;
       const shortSignal = signal?.short ?? signal?.reason;
       // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
-      const state: (typeof HERO_STATES)[number] = held ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
+      const state: (typeof HERO_STATES)[number] = held || ware ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
       const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
-      const words = shortSignal ?? verb ?? step ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ready);
+      const words = shortSignal ?? verb ?? step ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ware ? 'З посудом' : ready);
       const text = !signal && !verb && step !== null && step === onTicket ? '' : words[0]!.toUpperCase() + words.slice(1);
       const statusClass = signal ? `hero-signal hero-signal-${signal.urgency}` : moving ? 'hero-moving' : 'hero-idle';
       return <div className="hero" key={id}>
-        <Button onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
+        <Button onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ware ? ', у руках: посуд' : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
           <span className="hero-face"><HudPortrait who={hero.frame} /><HudIcon of="status" id={doing} /></span>
           <span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}
             <small className={statusClass}>{step && !signal ? <span className="hero-step">{text}</span> : text}</small>

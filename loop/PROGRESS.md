@@ -96,7 +96,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Tickets and the compact mode.
   - [x] [worker] «Місця й дії»: open an accessible panel from the shift screen and select either hero.
   - [x] [worker] «Місця й дії»: add every installed place and table, with its action or reason from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader.
-  - [ ] [worker] Hints, refusals and portraits. One line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words, and Mira never says «Готова» with ware in her hands. Done when: `first-day.spec.ts` passes by taps at both sizes, no hint card scrolls, and a unit test covers the portrait words for food, ware, queue and break.
+  - [x] [worker] Mira’s portrait identifies ware in her hands.
+  - [ ] [worker] Hints and refusals: one line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first. A blocked tap says why in one short line. No «Викинути» during a pickup, where it is always refused. Done when: `first-day.spec.ts` passes by taps at both sizes and no hint card scrolls.
+  - [ ] [worker] The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words. Add a unit test covering portrait words for food, ware, queue and break.
   - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
@@ -143,7 +145,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T59 «Місця й дії» is complete (`src/app/places.ts`); next slice: hints, refusals and portraits.
+- First-day Chromium fails on scrolling hint cards: `load` at 844×390, `plate` at 667×320.
 - Browser failures noted on 331118d: `terrace.spec.ts:99`, `works.spec.ts:95`, `order-of-work.spec.ts:110`; `shop.spec.ts` seed search spins.
 - Browser filters should use `/name.spec`; a bare `cook` matches the repository path.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.

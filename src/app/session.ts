@@ -125,6 +125,8 @@ export interface Kitchen {
   tickets: ReturnType<typeof orderTickets>;
   /** The dish in each hero's hands, hero 1 first. */
   hands: (string | null)[];
+  /** Whether each hero carries dirty ware, including while walking or working. */
+  wareHands?: boolean[];
   /** The trip from stock must finish, and a trip to the bin is already underway. */
   noDiscard?: HeroId[];
   /** The dishes on the pass, oldest first. */
@@ -379,6 +381,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const kitchenSnapshot = () => JSON.stringify({
     tickets: orderTickets(state),
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
+    wareHands: state.characters.map(({ load }) => !!load?.length),
     noDiscard: state.characters.filter(({ task, walk }) => task?.operationId === TAKE_ID || walk?.bin).map(({ id }) => id),
     pass: state.pass.map(({ dishId }) => dishId),
     step: levStep(),

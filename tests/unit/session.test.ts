@@ -671,6 +671,27 @@ test('the HUD names every ticket state, offers refusal until serving, and shows 
   expect(hud).not.toContain('Викинути з рук Лева');
 });
 
+test('Mira’s portrait names carried ware while idle or walking', () => {
+  const state = createGameState(0);
+  state.phase = 'service';
+  state.characters[1]!.load = ['plate'];
+  const session = createSession(() => {}, { state });
+  const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
+  expect(kitchen.wareHands).toEqual([false, true]);
+  const render = (walking: string, step: string | null) => renderToStaticMarkup(createElement(Hud, {
+    minute: 0, clock: { day: 1, phase: 'service', minute: 540 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {},
+    selectHero: () => {}, activeHero: 'hero-2', toggleOverview: () => {}, overview: false, switchPrompt: null, walking,
+    kitchen: { ...kitchen, miraStep: step },
+  }));
+  expect(render('', kitchen.miraStep)).toContain('у руках: посуд');
+  const walking = render('hero-2', null);
+  expect(walking).toContain('aria-label="Міра, у дорозі, у руках: посуд"');
+  expect(walking).not.toContain('Міра, готова');
+  const standing = render('', null);
+  expect(standing).toContain('aria-label="Міра, з посудом, у руках: посуд"');
+  expect(standing).toContain('З посудом');
+});
+
 test('the counter opens its own panel, and messages and the portrait use the names', () => {
   const state = awaitEggs(createGameState(1));
   state.orders[0]!.dishId = 'toast';
