@@ -74,7 +74,7 @@ Design and reasons: `docs/Playtest1.md`; "(a) N" in a slice means its section (a
 
 Design and limits: `docs/Release_Look_UI_Sound.md` ("RL"). Keep the order of the tickets.
 
-Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 100 main turns, 312 to 412. T63, T48 (rest), T50–T53 follow, to 458 (`loop/PLAN.md`). The number after a ticket is its share of turns.
+Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, then T63, T48 (rest) and T50, to main turn 462. T51–T53 wait for the owner (decision of 2026-12-29 below, which wins over the numbers in `loop/PLAN.md`). The number after a ticket is its share of turns.
 
 - [x] T45 Sharp, full-screen room and the new art pipeline (RL (a)), 6 turns
 - [x] T46 Everything the player sees is drawn (RL (a) «Coverage»), 18 turns including food and two for comics
@@ -86,27 +86,20 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T58 Staff, breakdowns, closing, balance, 11 turns
 - [x] T59 Touch, words and the calm shift screen (with T49), 8 turns
 
-- [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
-
-  Playtest2 §7 «T60», RL (a), (c), acceptance 4 and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390, check `art/budget.py` after build and run `touch.spec.ts` for station changes.
-
-  - [x] [hard] Lev and Ostap take products, carry a tray and pour tea or soup.
-  - [x] [worker] Carry the tub and stack each washed piece.
-  - [x] [worker] Keep the selected dish visible at the full pass when Mira stands in front of it.
-  - [x] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack.
-  - [x] [worker] Animate sink water with at most four frames, following washing, pausing and reduced motion.
-  - [x] [worker] Animate flame, steam and sizzle on both burners with at most four frames, following actual heat, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
-  - [x] [worker] Animate the fridge door with at most four frames, following pickup, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
-  - [x] [worker] Keep hints and notices clear of the people and signs they explain.
-  - [x] [worker] Validate the colour and grey food-stage contact sheet inventory and measure touch squares in all rooms.
-  - [x] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey.
-  - [x] [worker] Check 30 days of planned guest clips and every guest look's phases.
-  - [x] [worker] Check returning couples' plate positions against their hand points and run the look and guest clip browser checks.
-  - [x] [worker] Prove RL 4 with real clips for two heroes, four staff and over 12 looks in the stress harness; check failed loads, pause and reduced motion, feet and mirrored hands.
-  - [x] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
+- [x] T60 Kitchen art, food stages, hands, moving objects, 12 turns
 
 - [ ] T61 The lane outside, 10 turns
-  - [x] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7).
+
+  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390 with `docs/art/style-target.jpg`, run `art/budget.py` after the build: the repaint peak is 94.86 of 96 MB, with 1.05 MB of that kept for the moving sheet. A change of framing or of a station runs `camera.spec.ts`, `touch.spec.ts`, `figures.spec.ts` and `first-day.spec.ts`. After these slices a last one looks at every room, weather and size for ten minutes and measures peak memory, offline reload and start (Playtest2 §7).
+
+  - [ ] [worker] Draw the lane behind the room. `lane.webp` is packed but nothing loads it. Load it alone after the first drawn frame, never through `essentials` or `SCENE_FAILED`, with the retry of a missing room; until then, and past its edge, a plain ground colour near its lawn in place of `#29343a`. Top left at (−220, −130), under room and terrace. Files: `src/scene/art.ts`, `BistroScene.ts`, `game.ts`. Check that the menu board, «Повна посадка», door tags and table numbers read over it. Done when: a browser test plays on with a slow and a failed lane, an offline reload draws it, the resource counts of `day.spec.ts` and `stress-perf.spec.ts` hold, and the three views were looked at in all four rooms at 844×390 and 667×320.
+  - [ ] [worker] Seat every guest. With six looks in memory the seventh and later seated guests use the standing picture and stand beside their chairs: tables 7 and 8 in `all-types-844.png` of `guest-clips.spec.ts`. Add one seated front frame for each guest type to the standing sheet (about 0.8 MB, `art/game.py`, `art/pack.py`), use it for sit, eat and pleased while the look is missing, mirrored and cut by the table like the others. Files: `src/scene/motion.ts`, `BistroScene.ts`, `art/budget.py`. Done when: a unit test covers all types, `guest-clips.spec.ts` and `looks.spec.ts` find nobody seated in a standing picture, and the peak stays under 96 MB.
+  - [ ] [worker] Give the building outer walls, a plinth and ground under it, and guests a real door (review A6, A12). The opening is at least 1.6 units, with a short low wall on each side and a leaf of at most four frames that opens for whoever comes or goes and stops off screen, under pause and reduced motion. The name hangs above it: now it floats beside table 1, and a full queue hides its letters. Files: `art/rooms.py`, `art/stations.py`, `art/game.py`, `BistroScene.ts`. Done when: the name is whole with five in the queue in all four rooms at both sizes, the queue, table 1 and Mira at (9,3) stay clear, and `touch.spec.ts` keeps its squares.
+  - [ ] [worker] Lane versions for the larger hall and the terrace, as patches over the same picture: the hall takes the pear tree and the lawn below it, the lane goes round the terrace, and no tree, bed or bush shows through a floor. Load only the patches a room needs, also after works are finished at night. Files: `art/lane.py`, `art/pack.py`, `art.ts`, `BistroScene.ts`. Done when: `seeded-rooms.spec.ts` pictures the four combinations at the four RL sizes without a seam or a stray object, and `art/budget.py` counts the patches.
+  - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
+  - [ ] [worker] Rare visitors: a cat that walks the wall and sits down, sparrows, a cyclist, a neighbour with a basket, a shutter; one at a time, every 20–60 s, from the scene's own random numbers, never the core's. Same sheet, same rules for pause, reduced motion and taps. Files: `art/lane.py`, `src/scene/street.ts`. Done when: a unit test over an hour of game time finds one at a time, the gaps and every visitor, and the pictures of each were looked at.
+  - [ ] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`. Tints and small frames, no second lane picture, and signs, faces and HUD keep their contrast. Done when: a browser test changes hour and weather through a seeded save, and pictures of rain, frost and evening at 844×390 were compared with the style target.
+  - [ ] [worker] Guests come up the lane for the last 2–3 s before their arrival tick and go away down it; whoever is refused at the door turns and walks away. Only drawing: the core, the save and the arrival tick do not change, and a reload in between shows nobody twice. Their looks load in time or they stand in the fallback. Files: `src/app/session.ts`, `BistroScene.ts`, `src/scene/street.ts`. Done when: browser tests follow one paying and one refused guest from lane to door and back, with the terrace too, and a pause holds them.
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
@@ -133,6 +126,7 @@ Planners keep this section and apply it to every slice they write.
 - 2026-12-27: about 100 loop turns for this release. The owner judges everything afterwards, so do not wait for approvals in between.
 - 2026-12-28: free camera (swipe to pan, pinch to zoom, T63). No highlights of places at all: the player remembers where things are, the 2 s name identifies them.
 - 2026-12-27, playtest 2: real steps from product to plate, ware is carried, one person per place, tap areas like the models, names for 2 s only, a living street outside; about 100 more turns.
+- 2026-12-29: 50 more turns, to main turn 462, but stop before sound: do not slice T51–T53. When T50 is ticked, say so under "Needs owner" and end with BLOCKED.
 
 ## Needs owner
 
@@ -148,7 +142,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61: the packed lane is a separate 1400×800 picture at 1×. Place its top left at (−220, −130) behind the room when wiring the optional load.
-- The name follows the top of the entrance sprite. Check it with a full queue when raising the door.
-- Six guest looks fit with the lane and a 512×512 motion reserve. Recheck `art/budget.py` after adding door frames.
-- Compared three layouts over the starting room and checked the closed terrace at both sizes in Chromium. Phone checks remain pending.
+- 407 main turns before this review. T60 is ticked; T61 has eight slices and needs one more, the ten-minute look and measurements. Then T62.
+- A zone was framed around the heroes' current faces, so stations moved between visits. It is framed by places and guest cells only; keep it so.
+- Dishes on the pass no longer swap places when the choice changes.
+- Browser suite: 565 passed and 10 failed in 17.4 min, then 39 passed and 1 failed in 6.1 min for timing. All failed cases passed on reruns after the fixes.
+- Most of the other failures came from the game's own pause after a long frame gap on a busy machine. `targetPoint` and `advanceUntil` now go on as a player would. Run one browser job at a time.
+- `npm run check` passed before these scene and browser-test fixes; types, build and the affected browser specs passed after them.
+- T61 lane: a separate 1400×800 picture at 1×, top left at (−220, −130). Nothing loads it yet.
+- Repaint peak 94.86 of 96 MB with six looks. Phone checks and the renderer choice remain with the owner.

@@ -149,9 +149,12 @@ export async function cameraSettled(page: Page) {
 
 /** Where to tap a target, once the scene has loaded and the camera stands still. */
 export async function targetPoint(page: Page, id: string) {
-  await cameraSettled(page);
   let point: { x: number; y: number } | null = null;
-  await expect.poll(async () => point = await page.evaluate((id) => window.__bistro?.targetPoint?.(id) ?? null, id)).not.toBeNull();
+  await expect.poll(async () => {
+    // A slow renderer can pause the game on the way, where no place can be tapped and the camera never settles.
+    await resumeAfterGap(page);
+    return point = await page.evaluate((id) => window.__bistro?.camera?.().settled && window.__bistro.targetPoint?.(id) || null, id);
+  }, { timeout: 15_000 }).not.toBeNull();
   return point!;
 }
 
@@ -256,13 +259,15 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
 
 /** A slow renderer can pause a shift between two actions. Go on as a player would. */
 export async function resumeAfterGap(page: Page) {
-  if (await page.evaluate(() => window.__bistro!.session!().reasons.join() === 'unexpected-gap'))
+  if (await page.evaluate(() => window.__bistro?.session?.().reasons.join() === 'unexpected-gap'))
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
 /** Advance the real game clock in small steps while waiting for an observed value. */
 export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
   return expect.poll(async () => {
+    // Right after a reload the scene may still be loading.
+    await page.waitForFunction(() => window.__bistro?.session);
     await resumeAfterGap(page);
     const value = await read();
     await page.evaluate(() => window.__bistro!.advanceFrames!(10));

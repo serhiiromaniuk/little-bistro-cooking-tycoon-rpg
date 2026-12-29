@@ -131,7 +131,9 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
           const { boxes, clear } = window.__bistro!.roomSignals!();
           const overlaps = (box: { left: number; right: number; top: number; bottom: number }) =>
             Math.min(card.right, box.right) - Math.max(card.left, box.left) > 1 && Math.min(card.bottom, box.bottom) - Math.max(card.top, box.top) > 1;
-          return [...Object.entries(clear).filter(([key]) => key.startsWith('face-')),
+          // The other zone's hero, half out of this view, may stand behind the card, which asks for their portrait.
+          const away = { kitchen: 'face-hero-2', dining: 'face-hero-1' }[window.__bistro!.camera!().framing];
+          return [...Object.entries(clear).filter(([key]) => key.startsWith('face-') && key !== away),
             ...Object.entries(boxes).filter(([key]) => /^(guest-|patience-)/.test(key))].filter(([, box]) => overlaps(box)).map(([key, box]) => ({ key, box, card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom } }));
         });
         expect(covered, `${card.lesson} hides a face or guest mark`).toEqual([]);

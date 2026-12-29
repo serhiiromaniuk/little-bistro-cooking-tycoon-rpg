@@ -117,9 +117,9 @@ test('each of the three places on the pass is marked, with its tables named besi
     await page.screenshot({ path: test.info().outputPath(`place-${place + 1}.png`) });
     await leaveShift(page);
   }
-  // From the far end of the shelf to the near one.
+  // From the kitchen's end of the shelf to the far one, whichever dish is chosen.
   for (const [a, b] of [[0, 1], [1, 2]] as const) {
-    expect(picks[b]!.x).toBeLessThan(picks[a]!.x - 10);
-    expect(picks[b]!.y).toBeGreaterThan(picks[a]!.y + 5);
+    expect(picks[b]!.x).toBeGreaterThan(picks[a]!.x + 10);
+    expect(picks[b]!.y).toBeLessThan(picks[a]!.y - 5);
   }
 });

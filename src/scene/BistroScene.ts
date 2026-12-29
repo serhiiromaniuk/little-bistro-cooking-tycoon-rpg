@@ -116,12 +116,11 @@ function terraceBox() {
 }
 
 /**
- * Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner.
+ * Where each dish on the pass lies, along its top from the kitchen's end, clear of Mira for the oldest; the foot
+ * of the pass is its near corner. The place never follows the choice, or dishes would move with nobody near.
  * The middle one stands over the middle of the top, and the step leaves a gap between any two dishes.
  */
-const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 16 - (place - 1) * 24, y: y - 51.5 + (place - 1) * 8 });
-/** The next dish sits at the kitchen end, clear of Mira on the hall side. */
-const passPlace = (place: number, selected: number | undefined) => selected === undefined ? place : place === selected ? 2 : place === 2 ? selected : place;
+const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x - 8 + place * 24, y: y - 43.5 - place * 8 });
 
 const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
   [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;
@@ -653,20 +652,18 @@ export class BistroScene extends Phaser.Scene {
   }
   /**
    * Every place where a guest sits or pays, taken or not, so that the room stands still while they come and
-   * go. The `line` joins a view that has room for it at full size.
+   * go. The `line` joins a view that has room for it at full size. Never where the heroes are now: a return to a
+   * zone has to find each place where it was.
    */
   private guestSpots(): { guests: Box[]; line: Box[] } {
-    // At a zone change include the heroes' current faces, including the one at the edge of the other zone.
-    // Their movement does not retarget the camera.
-    const faces = this.keepClear().filter(([key]) => key.startsWith('face-hero-')).map(([, box]) => ({ left: box.left - 6, right: box.right + 6, top: box.top - 6, bottom: box.bottom + 6 }));
-    if (this.framing === 'kitchen') return { guests: faces, line: [] };
+    if (this.framing === 'kitchen') return { guests: [], line: [] };
     const { seats: chairs, queue, desk, deskNext } = this.session.room().guestCells;
     const box = (foot: Cell): Box => {
       const { x, y } = project(foot, view);
       return { left: x - GUEST.w / 2, right: x + GUEST.w / 2, top: y - GUEST.h, bottom: y };
     };
     const standing = ({ x, y }: Cell) => box({ x: x + 0.5, y: y + 0.5 });
-    return { guests: [...faces, ...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
+    return { guests: [...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
   }
   /** The outlines of everything that stands in the room, for the camera. */
   private outlines() {
@@ -817,7 +814,7 @@ export class BistroScene extends Phaser.Scene {
     // The dish that goes next is marked where it lies.
     this.pick.setVisible(!!marks.pass);
     if (marks.pass) {
-      const shelf = this.station('pass'), { x, y } = passSpot(shelf, passPlace(marks.pass.place, marks.pass.place));
+      const shelf = this.station('pass'), { x, y } = passSpot(shelf, marks.pass.place);
       this.pick.setPosition(x, y).setDepth(this.passPickDepth(marks.pass.place) + 0.01);
       this.placed.push(['pick', bounds(silhouette(this.pick))]);
     }
@@ -1248,8 +1245,7 @@ export class BistroScene extends Phaser.Scene {
     const pass = this.station('pass');
     const picked = this.session.roomMarks().pass?.place;
     this.session.passFood().forEach((dishId, place) => {
-      const drawn = passPlace(place, picked);
-      wanted.set(`pass-${place}`, { ...passSpot(pass, drawn), frame: foodFrame(dishId), depth: place === picked ? this.passPickDepth(place) : pass.depth + 0.5 + drawn / 10, size: FOOD.passed });
+      wanted.set(`pass-${place}`, { ...passSpot(pass, place), frame: foodFrame(dishId), depth: place === picked ? this.passPickDepth(place) : pass.depth + 0.7 - place / 10, size: FOOD.passed });
     });
     for (const { id, dirty, eating } of this.session.tables()) {
       const table = this.station(id);
@@ -1315,7 +1311,7 @@ export class BistroScene extends Phaser.Scene {
   }
   /** Keep the selected dish and its frame visible when a person stands in front of the pass. */
   private passPickDepth(place: number) {
-    const pass = this.station('pass'), point = passSpot(pass, passPlace(place, place));
+    const pass = this.station('pass'), point = passSpot(pass, place);
     const box = { left: point.x - 18, right: point.x + 18, top: point.y - 14, bottom: point.y + 14 };
     const people = [...this.actors, ...this.staff.values(), ...this.guests.values()];
     return Math.max(pass.depth + 0.9, ...people.filter(({ image }) => overlap(box, bounds(silhouette(image))) > 0).map(({ image }) => image.depth + 0.1));
