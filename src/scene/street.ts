@@ -109,27 +109,39 @@ function visitors(boxOf: FrameBox, random: () => number): Part {
   const origin = middle(boxOf('cat-walk'));
   const dx = origin.x - spot(14.6, 2, 0.05).x, dy = origin.y - spot(14.6, 2, 0.05).y;
   const birds = middle(boxOf('sparrows'));
-  const radius = Math.max(...['cat-walk', 'cat-sit', 'sparrows'].map(frame => {
+  const laneFrom = spot(13.2, -5, -0.18), laneTo = spot(13.2, 1, -0.18);
+  const laneOrigin = spot(13.2, 0, -0.18);
+  const passers = Object.fromEntries(['cyclist', 'neighbour'].map(frame => {
+    const centre = middle(boxOf(frame));
+    return [frame, { x: centre.x - laneOrigin.x, y: centre.y - laneOrigin.y }];
+  }));
+  const radius = Math.max(...['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour'].map(frame => {
     const box = boxOf(frame); return Math.max(box.right - box.left, box.bottom - box.top);
   }));
-  const visits: { start: number; kind: 'cat' | 'sparrows' }[] = [];
+  const visits: { start: number; kind: 'cat' | 'sparrows' | 'cyclist' | 'neighbour' }[] = [];
   const duration = 160;
   const extend = (age: number) => {
     while (!visits.length || visits[visits.length - 1]!.start + duration < age) {
       const start = (visits.length ? visits[visits.length - 1]!.start + duration : 0) + 200 + 400 * random();
-      visits.push({ start, kind: random() < 0.5 ? 'cat' : 'sparrows' });
+      visits.push({ start, kind: (['cat', 'sparrows', 'cyclist', 'neighbour'] as const)[Math.min(3, Math.floor(random() * 4))]! });
     }
   };
   return {
     id: 'visitors',
-    area: { left: Math.min(from.x + dx, to.x + dx, birds.x - 40) - radius, right: Math.max(from.x + dx, to.x + dx, birds.x + 40) + radius,
-      top: Math.min(from.y + dy, to.y + dy, birds.y - 35) - radius, bottom: Math.max(from.y + dy, to.y + dy, birds.y) + radius },
+    area: { left: Math.min(from.x + dx, to.x + dx, birds.x - 40, laneFrom.x, laneTo.x) - radius, right: Math.max(from.x + dx, to.x + dx, birds.x + 40, laneFrom.x, laneTo.x) + radius,
+      top: Math.min(from.y + dy, to.y + dy, birds.y - 35, laneFrom.y, laneTo.y) - radius, bottom: Math.max(from.y + dy, to.y + dy, birds.y, laneFrom.y, laneTo.y) + radius },
     poses: age => {
       extend(age);
       const visit = visits.find(v => age >= v.start && age < v.start + duration);
       const elapsed = visit ? age - visit.start : 0;
       const share = elapsed < 50 ? elapsed / 50 : elapsed < 110 ? 1 : (160 - elapsed) / 50;
       const alpha = visit ? Math.max(0, fade(elapsed / duration, 0.05)) : 0;
+      if (visit?.kind === 'cyclist' || visit?.kind === 'neighbour') {
+        const offset = passers[visit.kind]!;
+        const progress = elapsed / duration;
+        return [{ frame: visit.kind, x: laneFrom.x + (laneTo.x - laneFrom.x) * progress + offset.x,
+          y: laneFrom.y + (laneTo.y - laneFrom.y) * progress + offset.y, angle: 0, scale: 1, alpha }];
+      }
       if (visit?.kind === 'sparrows') return [{ frame: 'sparrows', x: birds.x - 30 * (1 - share), y: birds.y - 25 * (1 - share), angle: 0, scale: 1, alpha }];
       return [{ frame: elapsed >= 50 && elapsed < 110 ? 'cat-sit' : 'cat-walk',
         x: from.x + dx + (to.x - from.x) * share, y: from.y + dy + (to.y - from.y) * share,

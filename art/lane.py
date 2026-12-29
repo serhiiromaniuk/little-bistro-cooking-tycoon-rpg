@@ -381,6 +381,42 @@ def sparrows():
     return list(set(bpy.context.collection.objects) - before)
 
 
+
+def passer(cyclist=False):
+    """A neighbour and a cyclist sized for the distant paving, with readable silhouettes."""
+    from mathutils import Vector
+    before = set(bpy.context.collection.objects)
+    x, y, z = 13.2, 0.0, -0.18
+    def link(a, b, radius, color):
+        a, b = Vector(a), Vector(b)
+        obj = cylinder((a + b) / 2, radius, (b - a).length, color)
+        obj.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
+    if cyclist:
+        for dy in (-0.48, 0.48):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.28, minor_radius=0.035, location=(x, -y + dy, z + 0.31), rotation=(0, math.pi / 2, 0))
+            finish(bpy.context.object, '#34434A', 0.8, 0, 0)
+            ball((x, -y + dy, z + 0.31), 0.055, '#B9B1A0')
+        for a, b in [((x, -y-.48, z+.31), (x, -y, z+.37)), ((x, -y, z+.37), (x, -y+.48, z+.31)), ((x, -y+.48, z+.31), (x, -y+.18, z+.70)), ((x, -y+.18, z+.70), (x, -y, z+.37)), ((x, -y-.48, z+.31), (x, -y-.18, z+.68)), ((x, -y-.18, z+.68), (x, -y+.18, z+.70))]:
+            link(a, b, 0.035, '#A65336')
+        link((x, -y+.18, z+.7), (x, -y+.28, z+.86), .035, '#35454B')
+        link((x, -y, z+.78), (x, -y-.18, z+.42), .08, '#4A5863')
+        ball((x, -y-.05, z+.91), .23, '#608A80', scale=(.75, 1, 1.1))
+        link((x, -y+.04, z+.98), (x, -y+.28, z+.86), .065, '#608A80')
+        ball((x, -y-.08, z+1.20), .16, '#D9AB85')
+        ball((x, -y-.08, z+1.31), .17, '#BCA36C', scale=(1, 1, .38))
+    else:
+        for dy in (-.12, .12):
+            link((x, -y+dy, z+.12), (x, -y+dy, z+.48), .075, '#66574D')
+            ball((x, -y+dy+.04, z+.09), .10, '#493E38', scale=(.8, 1.3, .55))
+        ball((x, -y, z+.66), .26, '#9A716D', scale=(.8, 1, 1.25))
+        ball((x, -y, z+1.08), .16, '#DAB08B')
+        ball((x, -y-.02, z+1.19), .16, '#766353', scale=(1, 1, .55))
+        link((x+.18, -y, z+.82), (x+.26, -y+.04, z+.46), .065, '#9A716D')
+        ball((x+.26, -y+.04, z+.37), .19, '#B28A55', scale=(.85, 1, .65))
+        for dy in (-.14, .14):
+            link((x+.26, -y+dy, z+.39), (x+.26, -y, z+.62), .025, '#76583C')
+    return list(set(bpy.context.collection.objects) - before)
+
 def moving_parts(waves):
     """
     Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
@@ -400,3 +436,5 @@ def moving_parts(waves):
     yield 'cat-walk', cat(), False, []
     yield 'cat-sit', cat(True), False, []
     yield 'sparrows', sparrows(), False, []
+    yield 'cyclist', passer(True), False, []
+    yield 'neighbour', passer(), False, []

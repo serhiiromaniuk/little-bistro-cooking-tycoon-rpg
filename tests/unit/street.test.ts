@@ -149,7 +149,7 @@ describe('the clocks of the lane', () => {
 
 
 describe('the rare visitors', () => {
-  it('shares one schedule with 20–60 second gaps and shows both kinds over an hour', () => {
+  it('shares one schedule with 20–60 second gaps and shows every kind over an hour', () => {
     let seed = 17;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const street = createStreet(laneBox, random), visitor = street.parts.find(part => part.id === 'visitors')!;
@@ -165,20 +165,34 @@ describe('the rare visitors', () => {
       active = visible.length > 0;
     }
     expect(starts.length).toBeGreaterThan(50);
-    expect(frames).toEqual(new Set(['cat-walk', 'cat-sit', 'sparrows']));
+    expect(frames).toEqual(new Set(['cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour']));
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i]! - ends[i - 1]!).toBeGreaterThanOrEqual(200);
       expect(starts[i]! - ends[i - 1]!).toBeLessThanOrEqual(601);
     }
   });
 
-  it('holds a visitor before a covered pose and resumes after the cover leaves', () => {
-    const street = createStreet(laneBox, () => 0.75), visitor = street.parts.find(part => part.id === 'visitors')!;
-    run(street, 0, 510);
+  it.each([
+    ['cat', 0], ['sparrows', 0.25], ['cyclist', 0.5], ['neighbour', 0.75],
+  ])('keeps the %s in its area and holds it at a covered pose', (_kind, choice) => {
+    let draw = 0;
+    const street = createStreet(laneBox, () => draw++ % 2 ? choice : 0);
+    const visitor = street.parts.find(part => part.id === 'visitors')!;
+    run(street, 0, 220);
+    const pose = visitor.poses(visitor.age)[0]!;
+    expect(pose.alpha).toBeGreaterThan(0);
+    for (let age = 201; age < 360; age++) {
+      const box = poseBox(visitor.poses(age)[0]!);
+      if (!box) continue;
+      expect(box.left).toBeGreaterThanOrEqual(visitor.area.left);
+      expect(box.right).toBeLessThanOrEqual(visitor.area.right);
+      expect(box.top).toBeGreaterThanOrEqual(visitor.area.top);
+      expect(box.bottom).toBeLessThanOrEqual(visitor.area.bottom);
+    }
     const mark = cover(visitor.area), age = visitor.age;
-    run(street, 510, 10, everywhere, [mark]);
+    run(street, 220, 10, everywhere, [mark]);
     expect(visitor.age).toBe(age);
-    run(street, 520, 10);
+    run(street, 230, 10);
     expect(visitor.age).toBe(age + 10);
   });
 });
