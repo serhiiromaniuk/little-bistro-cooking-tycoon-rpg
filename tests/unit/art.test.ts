@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
 import type Phaser from 'phaser';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes, findDish } from '../../src/content/dishes';
@@ -21,6 +23,7 @@ import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
 import hud from '../../src/ui/art/hud.json';
 
+const runFile = promisify(execFile);
 const guests = guestTypes.flatMap(({ id }) => [1, 2, 3, 4].map(n => lookOf(id, `g1-${n}`)));
 const looks = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`));
 const people = [...new Set([...Object.values(heroRoles).map(({ frame }) => frame), ...looks, ...guests, ...staff.map(({ frame }) => frame)])];
@@ -237,7 +240,7 @@ describe('rendered art', () => {
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
   });
 
-  it('cuts no kitchen picture at the edge of its frame', () => {
+  it('cuts no kitchen picture at the edge of its frame', async () => {
     // A picture that runs out of its render leaves solid pixels on the side of the frame it was cut at.
     const script = `import sys
 sys.path.insert(0, 'art')
@@ -254,10 +257,10 @@ for sheet in ('food', 'ware', 'decor', 'stations'):
         if any(at_edge and alpha.crop(side).getextrema()[1] > 64 for at_edge, side in sides):
             cut.append(name)
 assert not cut, cut`;
-    expect(() => execFileSync('python3', ['-c', script])).not.toThrow();
+    await expect(runFile('python3', ['-c', script])).resolves.toBeDefined();
   });
 
-  it('includes every packed food frame in the stage review and rejects omissions', () => {
+  it('includes every packed food frame in the stage review and rejects omissions', async () => {
     const script = `import sys
 sys.path.insert(0, 'art')
 from preview import packed, stage_rows
@@ -272,7 +275,7 @@ except ValueError as error:
     assert 'food-soup-water-milk-heating' in str(error)
 else:
     raise AssertionError('missing lab frame accepted')`;
-    expect(() => execFileSync('python3', ['-c', script])).not.toThrow();
+    await expect(runFile('python3', ['-c', script])).resolves.toBeDefined();
   });
 
   it('shows by the stage of a pan whether eggs, toast and tea are raw, ready or burnt', () => {

@@ -274,3 +274,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 hints and room marks: check faces, orders and patience beside notices on both phones; renderer remains provisional.
 - T60 food stages and drainer: check readability and touch on both phones; desktop Chromium only.
 - T60 containers and counter: on both phones check that each tub's dish reads without its name and the mixing bowl stands clear of the plates. Desktop Chromium only, renderer provisional.
+
+- T60 cast motion: check feet and carried ware in both facings on real phones; not yet tested.

@@ -100,7 +100,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Keep hints and notices clear of the people and signs they explain.
   - [x] [worker] Validate the colour and grey food-stage contact sheet inventory and measure touch squares in all rooms.
   - [x] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey.
-  - [ ] [worker] Prove RL 4 with the whole cast. Use `tests/unit/`, `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness. Check clips over 30 days, two heroes, four staff and over 12 looks, failed loads, 20 scene changes, frame times, feet and mirrored hands. Done when: pauses hold, the stress scene plays real clips, repeated changes leave no errors or growth and `art/budget.py` passes. Record measurements and leave phone checks to the owner.
+  - [x] [worker] Check 30 days of planned guest clips and every guest look's phases.
+  - [ ] [worker] Prove RL 4 with the whole cast in the stress harness. Use `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness; play real clips with two heroes, four staff and over 12 looks. Check failed loads, pause and reduced motion, 20 scene changes without errors or growth, frame times, feet and mirrored hands; run `art/budget.py` and record measurements.
 
 - [ ] T61 The lane outside, 10 turns
   - [ ] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7). Compare three compositions with `docs/art/style-target.jpg` at 844×390, keep the best in `art/` and pack the picture separately. Reserve space for the taller entrance and its name above the door: the overview now shows the name floating beyond the wall. In the terrace patch keep «Тераса зачинена» whole on screen and clear of table 7 and the HUD. Done when: the chosen picture fits the room at both phone sizes and `art/budget.py` counts it and the moving sheet within RL limits.
@@ -145,7 +146,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `one-food.spec.ts` (26 tests) covers all 16 dishes, both burners and the filled shelf, pass, containers and tables, in colour and grey.
-- Containers are now tubs with «×N», no names, on the wall above the shelf. At 667×320 six separate tubs reach under the day bar.
-- Seen, not fixed (planner): «Млинці готовий» (a plural name takes the masculine form).
+- A seed-1 30-day planner sample has 385 arrivals and 26 looks; all guest phases resolve to packed frames, and phase tests cover all 28 looks.
+- RL 4 stress, browser, timing and memory evidence remains in the next slice; the stress scene still uses decorative figures.
+- Full `npm run check` was interrupted after several minutes in Vitest without a summary; focused motion and art tests passed.
 - Phone checks and the renderer choice remain with the owner.

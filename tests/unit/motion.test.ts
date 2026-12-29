@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { lookOf } from '../../src/content/looks';
+import { planDay } from '../../src/core/guests';
+import { createGameState } from '../../src/core/state';
 import { heroRoles } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
 import { operations } from '../../src/content/operations';
@@ -121,7 +124,7 @@ describe('clips', () => {
       'to-desk': { clip: 'walk', seated: false }, paying: { clip: 'idle', seated: false }, leaving: { clip: 'walk', seated: false },
     };
     expect(Object.keys(cast).filter(person => cast[person]!.includes('sit'))).toEqual([...['student', 'grandma', 'office', 'freelancer', 'gourmet', 'couple'].flatMap(type => [1, 2, 3, 4].map(n => `${type}-${n}`)), 'regular', 'oksana', 'critic', 'taras']);
-    for (const person of ['student-1', 'grandma-4', 'gourmet-1', 'couple-2', 'critic', 'taras']) for (const [phase, { clip, seated }] of Object.entries(wanted) as [keyof typeof guestClips, { clip: ClipId; seated: boolean }][]) {
+    for (const person of Object.keys(cast).filter(person => cast[person]!.includes('sit'))) for (const [phase, { clip, seated }] of Object.entries(wanted) as [keyof typeof guestClips, { clip: ClipId; seated: boolean }][]) {
       expect(guestClips[phase]).toBe(clip);
       expect(seatClip({ phase, smiling: false }), phase).toBe(seated ? clip : null);
       expect(seatClip({ phase, smiling: true }), phase).toBe(seated ? 'pleased' : null);
@@ -134,6 +137,30 @@ describe('clips', () => {
         expect(playClip(person, i * ticks, { ...state, reduced: true }), phase).toEqual({ frame: first, flip: left });
       }
     }
+  });
+
+  it('resolves thirty days of planned guest looks to playable clips', () => {
+    const looks = new Set<string>();
+    let arrivals = 0;
+    for (let day = 1; day <= 30; day++) {
+      const state = createGameState(1);
+      state.day = day;
+      state.phase = 'service';
+      planDay(state);
+      for (const guest of state.arrivals) {
+        const person = lookOf(guest.type, guest.id);
+        looks.add(person);
+        arrivals++;
+        for (const phase of Object.keys(guestClips) as (keyof typeof guestClips)[]) {
+          const seat = seatClip({ phase, smiling: false });
+          const step = guestClips[phase] === 'walk' ? { dx: 1, dy: 0, distance: 0.25 } : null;
+          const pose = playClip(person, 7, { step, seat: seat ? { clip: seat, left: false } : null });
+          expect(artPlace(pose.frame), `${guest.id} ${phase}`).toBeDefined();
+        }
+      }
+    }
+    expect(arrivals).toBeGreaterThan(30);
+    expect(looks.size).toBeGreaterThan(12);
   });
 
   it('plays every staff errand, with a held pose for handoffs without reach', () => {
