@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { alone, expect, setHidden, startNewGame, test, playMorning } from './fixtures';
+import { alone, expect, setHidden, startNewGame, targetPoint, test, playMorning } from './fixtures';
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Пауза' });
 const resumeButton = (page: Page) => page.getByRole('button', { name: 'Продовжити' });
@@ -18,11 +18,6 @@ async function play(page: Page, query = '?renderer=canvas', prepare?: () => Prom
   await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBeGreaterThan(3);
 }
 
-async function fridgePoint(page: Page) {
-  await expect.poll(() => page.evaluate(() => window.__bistro!.targetPoint!('fridge'))).not.toBeNull();
-  return (await page.evaluate(() => window.__bistro!.targetPoint!('fridge')))!;
-}
-
 /** Waits past the gap limit, then checks that nothing moved and no frame was drawn or even requested. */
 async function expectFrozen(page: Page, ms = 1500) {
   const before = await world(page);
@@ -33,7 +28,7 @@ async function expectFrozen(page: Page, ms = 1500) {
 
 /** Taps «Продовжити» and checks that play goes on from the frozen state, not from the wall clock. */
 async function resumeWithoutCatchUp(page: Page, frozen: Awaited<ReturnType<typeof world>>) {
-  await page.evaluate(() => document.querySelector('.pause-overlay button')!.addEventListener('click', () => {
+  await page.evaluate(() => document.querySelector('.pause-actions button')!.addEventListener('click', () => {
     Object.assign(window, { resumedAt: performance.now() });
   }, { capture: true, once: true }));
   await resumeButton(page).tap();
@@ -54,7 +49,7 @@ async function resumeWithoutCatchUp(page: Page, frozen: Awaited<ReturnType<typeo
 for (const renderer of ['webgl', 'canvas'] as const) {
   test(`${renderer}: «Пауза» freezes the world and station taps until «Продовжити»`, alone(renderer), async ({ page }) => {
     await play(page, `?renderer=${renderer}`);
-    const fridge = await fridgePoint(page);
+    const fridge = await targetPoint(page, 'fridge');
     await pauseButton(page).tap();
     await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
     expect(await page.evaluate(() => window.__bistro!.session!())).toMatchObject({ paused: true, reasons: ['manual'] });
@@ -66,7 +61,9 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     expect(await page.evaluate(() => window.__bistro!.selected)).toBeNull();
     await test.info().attach(`paused-${renderer}`, { body: await page.screenshot(), contentType: 'image/png' });
     await resumeWithoutCatchUp(page, frozen);
-    await page.touchscreen.tap(fridge.x, fridge.y);
+    // Read again: the camera may have made room for a note since the first look.
+    const again = await targetPoint(page, 'fridge');
+    await page.touchscreen.tap(again.x, again.y);
     await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
   });
 }
@@ -202,7 +199,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
     expect(await expectFrozen(page)).toEqual(frozen);
 
     await resumeWithoutCatchUp(page, frozen);
-    const fridge = await fridgePoint(page);
+    const fridge = await targetPoint(page, 'fridge');
     await page.touchscreen.tap(fridge.x, fridge.y);
     await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
   });

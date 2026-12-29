@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Strip } from '../content/comics';
+import { trapTab } from './parts';
 import './Comic.css';
 
 /** One strip over the whole game (TR §3.3 «T37 comic»). A tap anywhere turns the panel; the last one closes it. */
@@ -7,7 +8,7 @@ export function Comic({ strip, close }: { strip: Strip; close: () => void }) {
   const [at, setAt] = useState(0);
   const panel = strip.panels[at]!;
   const last = at === strip.panels.length - 1;
-  return <div className="comic" role="dialog" aria-modal="true" aria-label={strip.title} onClick={() => last ? close() : setAt(at + 1)}>
+  return <div className="comic" role="dialog" aria-modal="true" aria-label={strip.title} onKeyDown={trapTab} onClick={() => last ? close() : setAt(at + 1)}>
     <div className="comic-picture" aria-hidden="true">
       <div className="comic-panel">
         {/* The key drops the last picture at once, so the next words never lie over it. */}

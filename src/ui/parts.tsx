@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import './parts.css';
 
 type ButtonProps = ComponentProps<'button'> & { tone?: 'main' | 'quiet' | 'danger' };
@@ -24,6 +24,44 @@ export function Card({ children }: { children: ReactNode }) {
   return <div className="ui-card">{children}</div>;
 }
 
+/** Tab and Shift+Tab go round inside what covers the screen, never to what lies behind it. */
+export function trapTab(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab') return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+  const first = controls[0], last = controls.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+}
+
+/**
+ * A control that goes away takes the focus with it, and the next Tab may then leave the page and pause the
+ * game: give the focus to the first way on. Only while the player is on the keys, so that a tap draws no ring.
+ */
+export function useKeptFocus(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const element = root.current!;
+    let keyed = false, held = document.activeElement;
+    const key = () => { keyed = true; };
+    const pointer = () => { keyed = false; };
+    const focus = () => { held = document.activeElement; };
+    // A change of the screen may come long after the press, as after the save that opens the bistro.
+    const watch = new MutationObserver(() => {
+      if (keyed && held && !held.isConnected && document.activeElement === document.body)
+        element.querySelector<HTMLElement>('.hud-info:enabled, .pause-actions button, #day-title, #night-title')?.focus();
+    });
+    watch.observe(element, { childList: true, subtree: true });
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('pointerdown', pointer, true);
+    window.addEventListener('focusin', focus);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('pointerdown', pointer, true);
+      window.removeEventListener('focusin', focus);
+    };
+  }, [root]);
+}
+
 /** Native modal focus and return, with the room still visible around the paper. */
 export function Panel({ title, className, close, children, trapFocus = false }: { title: string; className: string; close: () => void; children: ReactNode; trapFocus?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,12 +73,7 @@ export function Panel({ title, className, close, children, trapFocus = false }: 
   return <dialog ref={dialog} className={`ui-panel ${className}`} aria-label={title} onCancel={close}
     onKeyDown={event => {
       if (event.key === 'Escape') close();
-      if (trapFocus && event.key === 'Tab') {
-        const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-        const first = controls[0], last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
+      if (trapFocus) trapTab(event);
     }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;

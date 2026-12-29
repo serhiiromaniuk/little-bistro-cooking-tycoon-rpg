@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { trapTab } from './parts';
 import { OfflineNote } from './StartButtons';
 import type { GraphicsSettings } from '../platform/settings';
 import { strips } from '../content/comics';
@@ -17,13 +18,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
       });
     };
   }, []);
-  return <div ref={overlay} className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" onKeyDown={event => {
-    if (event.key !== 'Tab') return;
-    const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
-    const first = controls[0], last = controls.at(-1);
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  }}>
+  return <div ref={overlay} className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" onKeyDown={trapTab}>
     <button className="back-button" type="button" onClick={leave}>Назад</button>
     <h2 id="pause-title">Пауза</h2>
     <div className="pause-actions">

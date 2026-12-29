@@ -90,7 +90,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   - [x] [worker] Nothing on the shift screen is cut or lost.
   - [x] [worker] Keep keyboard focus inside pause and return it to the opener.
-  - [ ] [worker] A whole day by keyboard. A browser test plays Day 1 from title to night with keys only through «Місця й дії», without harness commands except the clock, as `first-day.spec.ts` does by taps; fix blockers and pass in both browsers at both sizes and text sizes.
+  - [x] [worker] A whole day by keyboard.
   - [ ] [worker] Check the shift screen, its panels and pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
   - [ ] [worker] Merge repeated browser tests without leaving behavior untested. The suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Reach at most 20 minutes and name the merges in the commit.
 
@@ -147,8 +147,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Pause traps keyboard focus, includes «Назад» and returns focus on resume; its targeted test covers both phone sizes and text sizes in both browsers.
-- The full keyboard day, remaining access audit and browser suite consolidation are separate slices above.
+- `keyboard-day.spec.ts` plays Day 1 by keys in both browsers at both sizes and text sizes; its 8 runs add a few minutes to the suite, which the merge slice must count.
+- A new overlay takes `trapTab`, and a new screen needs an entry for `useKeptFocus` (`ui/parts.tsx`): a Tab that leaves the page pauses the game on `blur`.
+- `pause.spec.ts` had failed since «Назад» moved into pause (and a stale fridge point in WebKit hid behind that); fixed, timing projects included.
+- Under `page.clock`, `requestAnimationFrame` runs only when the test advances the clock.
 - Portrait cues live in `content/cues.ts`; HUD growth can break `shift-hud` or `tickets` at 667×320.
 - `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.

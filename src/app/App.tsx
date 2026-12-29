@@ -22,6 +22,7 @@ import { renderProfile } from '../scene/profile';
 import { DayReport } from '../ui/DayReport';
 import { BistroScreen, NightScreen, type BistroData, type NightData } from '../ui/NightScreen';
 import { Hud } from '../ui/Hud';
+import { useKeptFocus } from '../ui/parts';
 import { HintCard } from '../ui/HintCard';
 import { UpdateNote } from '../ui/UpdateNote';
 import { StoryLines } from '../ui/StoryLines';
@@ -83,6 +84,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
   ] : [];
   const parent = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
+  useKeptFocus(shell);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [note, setNote] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);

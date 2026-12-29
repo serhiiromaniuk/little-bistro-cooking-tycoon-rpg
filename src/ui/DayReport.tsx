@@ -85,7 +85,7 @@ export function DayReport({ name, seed, items, finished = [], report, days, week
   return <section className="strategy-screen" aria-labelledby="day-title">
     <div className="strategy-content">
       <p className="report-bistro">{name}</p>
-      <h2 id="day-title">Вечір · День {report.day}</h2>
+      <h2 id="day-title" tabIndex={-1}>Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
       {report.critic && <Column column={report.critic} />}
       <DistrictBulletin seed={seed} items={items} finished={finished} day={report.day + 1} />
