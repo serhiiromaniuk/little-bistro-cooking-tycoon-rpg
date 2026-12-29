@@ -71,6 +71,18 @@ describe('clips', () => {
     expect(heroRoles['hero-2'].frame).toBe('mira');
   });
 
+  it('holds the tub in both hands for dirty ware, walking or standing', () => {
+    for (const person of ['lev', 'helper']) {
+      expect(playClip(person, 0, { step: { dx: 1, dy: 0, distance: 0.25 }, loaded: true })).toEqual({ frame: `${person}-haul-front-03`, flip: false });
+      expect(playClip(person, 0, { step: { dx: -1, dy: 0, distance: 0 }, loaded: true })).toEqual({ frame: `${person}-haul-back-01`, flip: true });
+      // Taking off the rack is not a reach with one hand while the tub is held.
+      for (const operationId of ['take', 'put']) expect(playClip(person, 7, { loaded: true, work: { operationId, left: true } })).toEqual({ frame: `${person}-haul-front-01`, flip: true });
+      for (const frame of ['front-01', 'back-01']) expect(artPlace(`${person}-haul-${frame}`)!.frame.hand).toBeDefined();
+    }
+    expect(playClip('lev', 0, { carrying: true }).frame).toBe('lev-carry-front-01');
+    expect(playClip('mira', 0, { loaded: true }).frame).toBe('mira-carry-front-01');
+  });
+
   it('turns Lev to the station he stands at', () => {
     for (const [id, left] of [['cutting-board', false], ['stove', false], ['stove2', false], ['pass', false], ['sink', true], ['counter', true]] as const) {
       const { anchors: [cell], position, footprint } = station(id);
@@ -120,7 +132,7 @@ describe('clips', () => {
       helper: { clear: 'clear', wash: 'wash' },
       waiter: { order: 'write', pickup: 'reach', deliver: 'reach', return: 'reach' },
       cook: { chop: 'chop', mix: 'stir', assemble: 'stir', heat: 'stir', gather: 'gather', pour: 'pour', pass: 'carry' },
-      assistant: { chop: 'chop', wash: 'wash', gather: 'carry' },
+      assistant: { chop: 'chop', wash: 'wash', stack: 'reach', gather: 'carry' },
     } as const;
     for (const [person, errands] of Object.entries(jobs)) {
       for (const [operationId, clip] of Object.entries(errands)) {
@@ -133,8 +145,10 @@ describe('clips', () => {
       }
       for (const [dx, dy, direction, flip] of [[1, 0, 'front', false], [0, 1, 'front', true], [0, -1, 'back', false], [-1, 0, 'back', true]] as const) {
         for (let i = 0; i < 4; i++) {
-          const pose = playClip(person, 0, { step: { dx, dy, distance: i / 8 }, carrying: true });
-          expect(pose).toEqual({ frame: `${person}-carry-${direction}-0${i + 1}`, flip });
+          // The helper carries no food: his load is the tub.
+          const hauls = person === 'helper';
+          const pose = playClip(person, 0, { step: { dx, dy, distance: i / 8 }, carrying: !hauls, loaded: hauls });
+          expect(pose).toEqual({ frame: `${person}-${hauls ? 'haul' : 'carry'}-${direction}-0${i + 1}`, flip });
           expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
         }
       }

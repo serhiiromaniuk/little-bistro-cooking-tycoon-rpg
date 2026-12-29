@@ -562,14 +562,17 @@ def pose_at(clip, direction, phase, guest=False):
     `height`, `hips` (aside, back) and `legs` by side as foot ahead, knee ahead and foot off the floor.
     One cycle of a walk is half a cell. The planted shoe moves back as the other swings through.
     A `guest` walks with the near forearm raised, as the hand may have ware for the hatch.
+    A `haul` is a walk with the tub of dirty ware (art/ware.py): between both hands in front, and on the near
+    hip when they walk away, or the back would hide it.
     """
     if clip in WORK:
         return work_pose(clip, phase)
     if clip in SEATED:
         return seat_pose(clip, phase)
     angle = math.tau * phase
-    stride = clip in ('walk', 'carry')
+    stride = clip in ('walk', 'carry', 'haul')
     carrying = clip == 'carry'
+    hauling = clip == 'haul'
     turn = 174 if direction == 'back' else 75 if stride else 34
     near = -1 if turn > 90 else 1
     height = 0.0
@@ -592,14 +595,25 @@ def pose_at(clip, direction, phase, guest=False):
         swing = side * math.cos(angle)
         if carrying:
             arms[side] = (0.14 + 0.04 * swing, 1.42 - 0.04 * swing, 0, 0)
+        elif hauling and direction == 'front':
+            # Elbows out, a hand at each end of the tub.
+            arms[side] = (0.12, 1.36, 0.62, -0.12)
+        elif hauling and side == near:
+            # Round the tub from behind.
+            arms[side] = (-0.05, 1.5, 0.7, -0.05)
         elif stride and guest and side == near:
             arms[side] = (0.1 - 0.16 * swing, 1.32, 0.05, 0.1)
         elif stride:
             arms[side] = (-0.83 * swing, 0.42, 0, 0)
         else:
             arms[side] = (0.04 * math.cos(angle), 0.42, 0, 0)
+    holds, grip = near if stride and guest else None, {}
+    if hauling:
+        lean = -0.02
+        holds, grip = ('both', {side: 'fist' for side in (-1, 1)}) if direction == 'front' else (near, {near: 'fist'})
     return dict(turn=turn, height=height, lean=lean, head=head, nod=0, hips=(0, 0), legs=legs, arms=arms, tool=None,
-                seated=False, carrying=carrying, holds=near if stride and guest else None)
+                seated=False, carrying=carrying, holds=holds, grip=grip,
+                hip=hauling and direction == 'back')
 
 
 def couple_poses(clip, direction, phase):
@@ -787,8 +801,8 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         if pose and pose['carrying'] and side == (-1 if pose['turn'] > 90 else 1):
             hold = palm + Vector((0, 0, 0.04))
         elif pose and pose.get('holds') == side:
-            # A vessel is hung on the point itself, all else lies on the hand.
-            hold = palm if grip else palm + Vector((0, -0.05, 0.03))
+            # A vessel is hung on the point itself, all else lies on the hand. A tub on the hip sits under it.
+            hold = palm + Vector((-side * 0.01, 0, -0.07)) if pose.get('hip') else palm if grip else palm + Vector((0, -0.05, 0.03))
         elif pose and pose['tool'] and side == -1:
             held_tool(*pose['tool'], palm)
             hold = palm + Vector((0, 0, 0.04))
@@ -906,6 +920,9 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
     elif prop == 'ladle' and not pose:
         tube([(0.295, -0.09, 0.42), (0.4, -0.12, 0.66)], [0.018, 0.018], '#754727', 0.5)
         ball((0.407, -0.123, 0.69), 0.058, '#996033', scale=(1, 0.6, 1.2))
+    if pose and pose.get('holds') == 'both':
+        # The tub rests in both fists, its bottom well under them.
+        hold = (palms[-1] + palms[1]) / 2 + Vector((0, -0.04, -0.13))
     # Tilt the torso about the hips, keeping the shoes and chair on the floor.
     body = bpy.data.objects.new('torso', None)
     bpy.context.collection.objects.link(body)

@@ -16,15 +16,15 @@ STANDING = {name.removesuffix('-1'): name for name in PEOPLE if name not in ('le
 # Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
 ONE_SIDED = ('sit', 'eat', 'pleased', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour', 'write', 'clear', 'talk')
 # Food can lie in the hands of these, so each frame stores the point.
-HANDED = ('carry', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour')
+HANDED = ('carry', 'haul', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour')
 # The way back of a `reach` and a `gather` is their way out in reverse, so only that is drawn; motion.ts plays it both ways.
 CLIPS = {
     'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 3, 'talk': 6},
-    'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 3, 'gather': 3, 'pour': 2},
-    'helper': {'idle': 2, 'walk': 8, 'carry': 4, 'clear': 4, 'wash': 4},
+    'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'haul': 4, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 3, 'gather': 3, 'pour': 2},
+    'helper': {'idle': 2, 'walk': 8, 'haul': 4, 'clear': 4, 'wash': 4},
     'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 3},
     'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4, 'gather': 3, 'pour': 2},
-    'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
+    'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4, 'reach': 3},
 }
 GUESTS = (*LOOKS, 'regular', 'oksana', 'critic', 'taras')
 CLIPS.update({name: {'idle': 2, 'walk': 8, 'sit': 2, 'eat': 4, 'pleased': 2} for name in GUESTS})

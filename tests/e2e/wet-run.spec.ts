@@ -42,10 +42,38 @@ test('the door shows the batch in grey, including the clean wait before stacking
   await advanceUntil(page, () => start.isVisible()).toBe(true);
   await start.tap();
   await expect.poll(door).toBe('dishwasher-running');
+  // All that was at the sink went in: no piece stays behind in the stack or the basin.
+  const ware = () => page.evaluate(() => window.__bistro!.ware!().shown);
+  const clean = { 'clean-plate': 'clean-plates-3', 'clean-cup': 'clean-cups-1' };
+  await expect.poll(ware).toEqual(clean);
   await shot('running');
   await advanceUntil(page, door).toBe('dishwasher-clean');
   expect(await page.evaluate(() => window.__bistro!.state!().dishwasher?.remaining)).toBe(0);
   await shot('clean');
+  // Out of the machine each piece goes through his hands to its stack.
+  expect(await ware()).toEqual(clean);
+  const again = await targetPoint(page, 'sink');
+  await page.touchscreen.tap(again.x, again.y);
+  const rooms = await page.evaluate(async () => {
+    const seen: Record<string, string>[] = [];
+    const frame = () => new Promise(requestAnimationFrame);
+    for (let i = 0; i < 100 && window.__bistro!.state!().dishwasher; i++) {
+      window.__bistro!.advanceFrames!(1);
+      await frame();
+      await frame();
+      seen.push(window.__bistro!.ware!().shown);
+    }
+    return seen;
+  });
+  const held = rooms.map(room => room['stack-hero-1']).filter(Boolean);
+  expect(held.filter((piece, i) => piece !== held[i - 1])).toEqual(['clean-plates-1', 'clean-cups-1']);
+  const count = (frame?: string) => Number(frame?.split('-')[2] ?? 0);
+  const stacks = rooms.map(room => count(room['clean-plate']) + count(room['clean-cup']));
+  expect(stacks).toEqual([...stacks].sort((a, b) => a - b));
+  // Nothing but the stacks and the one piece in his hands: never a tub, never one twice.
+  for (const room of rooms) expect(Object.keys(room).filter(key => !['clean-plate', 'clean-cup', 'stack-hero-1'].includes(key))).toEqual([]);
+  expect(rooms.at(-1)).toEqual({ 'clean-plate': 'clean-plates-6', 'clean-cup': 'clean-cups-2' });
+  await expect.poll(door).toBe('dishwasher');
   await grey.evaluate(style => style.parentNode!.removeChild(style));
   await page.setViewportSize({ width: 844, height: 390 });
   await shot('wet-run');

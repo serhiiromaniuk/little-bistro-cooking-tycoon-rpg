@@ -260,3 +260,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 kitchen floor and pass: check that three dishes on the pass read apart and the floor props do not look like places to tap. Desktop Chromium only, renderer provisional.
 - T60 hands: on both phones check that the tray, the poured kettle and pot and the dish on the counter read at a glance. Desktop Chromium only, renderer provisional.
 - T59 review: on both phones check the three-order view with large text and the first payment hints over Mira. Desktop browsers only, renderer provisional.
+- T60 ware in hands: on both phones check that the tub reads as carried, from behind too, and that single pieces can be seen going from the drainer to the stacks. Desktop Chromium only, renderer provisional.

@@ -923,7 +923,7 @@ export class BistroScene extends Phaser.Scene {
     // Taking products lasts one clip, which goes with the work from its first touch.
     const tick = cue ? cue.age : doing?.operationId === 'gather' ? task!.progress : this.session.snapshot().tick + ahead;
     const { frame, flip } = playClip(person, tick, {
-      ...state, carrying: !!carrying || !!loaded, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
+      ...state, carrying: !!carrying, loaded, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
       reduced: graphics.reducedMotion(), previous,
     });
     if (frame !== previous.frame) image.setFrame(frame);
@@ -1089,13 +1089,16 @@ export class BistroScene extends Phaser.Scene {
       const image = this.guests.get(id)?.image;
       if (returning && image) wanted.set(`return-${id}`, { ...inHand(id, image), frame: `dirty-${returning}`, size: FOOD.held });
     }
+    const wares = this.session.wares();
     // Each food has one picture: in the hands, or on the station where it is worked on.
     for (const { id, task, carrying, load } of [...this.session.heroes(), ...this.session.workers()]) {
       const image = this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image;
       const working = task?.stage === 'working' ? task : null;
       const laid = !!carrying && !!working && LAID.has(working.operationId);
       if (carrying && image && !laid) wanted.set(id, { ...inHand(id, image), frame: foodFrame(carrying.dishId, carrying.stepsDone), size: inIron(carrying.dishId, carrying.stepsDone) ? FOOD.iron : FOOD.held });
-      if (load.length && image) wanted.set(`load-${id}`, { ...inHand(id, image), frame: tubFrame(load), size: TUB_SIZE });
+      // With the tub in both hands or on the hip it lies the other way than in its picture, or as that when they turn.
+      if (load.length && image) wanted.set(`load-${id}`, { ...inHand(id, image), frame: tubFrame(load), size: TUB_SIZE, flip: image.frame.name.includes('-haul-') && !image.flipX });
+      if (image && wares.held?.id === id) wanted.set(`stack-${id}`, { ...inHand(id, image), frame: stackFrame('clean', wares.held.kind, 1)!, size: SLOT_SIZE });
       if (!working || (!laid && working.operationId !== 'wash')) continue;
       const station = this.station(working.targetId), key = `work-${id}`;
       // For whoever has no clip for the work yet, the work itself moves as it advances.
@@ -1108,8 +1111,7 @@ export class BistroScene extends Phaser.Scene {
         wanted.set(key, { x: station.x + at.x, y: station.y + at.y - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + 0.7, size: pour ? FOOD.held : atCounter ? FOOD.counter : FOOD.work });
         if (pour && image && this.atWork.get(id) === working.targetId) wanted.set(`pour-${id}`, { ...inHand(id, image), frame: pour, flip: image.flipX });
       } else {
-        const kind = this.session.washing();
-        if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
+        if (wares.washing) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${wares.washing}`, depth: station.depth + 0.2 });
       }
     }
     // Under whoever leans over the stove.
@@ -1117,7 +1119,6 @@ export class BistroScene extends Phaser.Scene {
       const stove = this.station(slot);
       wanted.set(`pan-${slot}`, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame: panFrame(dishId, stepsDone, this.session.stoveStage(slot)!), depth: stove.depth + 0.7, size: FOOD.iron });
     }
-    const wares = this.session.wares();
     for (const [id, spot] of Object.entries(wareSpots)) {
       const station = this.station(id);
       wareKinds.forEach(kind => {

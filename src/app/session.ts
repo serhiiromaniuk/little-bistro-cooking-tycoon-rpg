@@ -37,9 +37,8 @@ import { ingredients, type IngredientId } from '../content/ingredients';
 import { dispatch, type Command, type CommandResult, type DomainEvent } from '../core/commands';
 import { placeRows, type Tap } from './places';
 import { addPauseReason, clearPauseReason, createPauseController, isPaused, resume, type PauseReason } from '../core/pause';
-import { dirtyWareCount, nextAtSink, takesFromRack } from '../core/wares';
+import { dirtyWareCount, takesFromRack } from '../core/wares';
 import { kettlesAtHome } from '../core/kettle';
-import type { WareKind } from '../content/dishes';
 import { createGameState, focusedZone, worksAt } from '../core/state';
 import { createFrameDriver } from '../platform/driver';
 import { createSnapshot } from '../platform/snapshot';
@@ -50,6 +49,7 @@ import { closedTables } from '../core/works';
 import { createCheckpoints } from './checkpoints';
 import { createArrivals } from './arrivals';
 import { createCues } from './cues';
+import { shownWares } from './shownWares';
 import { guestNotices } from '../ui/notices';
 import type { BistroData, NightData } from '../ui/NightScreen';
 
@@ -1024,13 +1024,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     labBookSnapshot: () => JSON.stringify(state.lab.book),
     /** The family book as a text file holds it. */
     familyBookText: () => familyBookText(committedState),
-    /** The ware to draw where it stands: the clean stacks, the dirty pieces at the sink and on the rack, and the washed ones on the drainer. */
-    wares: () => {
-      const count = (kind: WareKind) => ({ ...state.wares[kind], rack: state.rack[kind], drainer: state.drainer[kind] });
-      return { plate: count('plate'), cup: count('cup') };
-    },
-    /** The kind of ware that whoever is at the sink is washing. */
-    washing: () => nextAtSink(state),
+    /**
+     * The ware to draw where it stands: the clean stacks, the dirty pieces at the sink and on the rack, the
+     * washed ones on the drainer, and the one being washed or stacked.
+     */
+    wares: () => shownWares(state),
     kettles: () => kettlesAtHome(state),
     /** What lies on each table, to draw: the dirty dish left there, or the dish its guest is eating. */
     tables: () => Object.entries(state.tableWares).map(([id, dirty]) => {

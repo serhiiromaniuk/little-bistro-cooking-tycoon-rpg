@@ -91,7 +91,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   Playtest2 §7 «T60», RL (a), (c), acceptance 4 and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390, check `art/budget.py` after build and run `touch.spec.ts` for station changes.
 
   - [x] [hard] Lev and Ostap take products, carry a tray and pour tea or soup.
-  - [ ] [worker] Carry the tub and stack each washed piece. Animate Lev and the kitchen help from rack to sink, drainer and counter. In `11-wash.png` the tub hangs outside Lev’s arm. Follow interrupted washing and the clean dishwasher batch. Files: people sheets, `motion.ts`, `BistroScene.ts`, `session.ts`. Done when: `ware-round.spec.ts` and `wet-run.spec.ts` follow the same pieces through the hands and stacks, with no extra tub or lost ware in either direction.
+  - [x] [worker] Carry the tub and stack each washed piece.
   - [ ] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack. In `full-pass.png` Mira hides the selected eggs. Use the drawn hand point for each direction and standing fallback. Check the bench, faces, dish and neighbouring guests on both sides in the ten-type hall. Files: `art/people.py`, `art/game.py`, `motion.ts`, `BistroScene.ts`, `seats.ts`. Done when: `guest-clips.spec.ts`, `staff-motion.spec.ts` and `ware-round.spec.ts` show the hand and dish together, clear of the table and pass, with the selected dish visible.
   - [ ] [worker] Animate flame, steam, sizzle, sink water and the fridge door with at most four frames each, in `art/`, `src/scene/art.ts` and `BistroScene.ts`. Follow actual heat, washing and pickup, stop off screen, hold a readable frame under pause and reduced motion. Done when: `room-signals.spec.ts` follows both burners, wash and fridge through start and stop and checks a frozen frame. Leave the entrance for T61.
   - [ ] [worker] Keep hints and notices clear of the people and signs they explain. In `first-day.spec.ts` at 844×390, «чай» and «Продукти» hide Mira and the first guest's order, «брудне» covers the coin and «каса» hides Mira. In `tea-mira.png` the news hides patience, and in `tea-counter.png` the name masks the cup. Fit both zones and their marks around the live top line in `BistroScene.ts`, `camera.ts` and the HUD. Done when: these pictures keep the faces, coin, patience and dish clear of the card and each other at both sizes, and `touch.spec.ts`, `figures.spec.ts` and `shift-hud.spec.ts` still meet RL 1 and 5.
@@ -141,10 +141,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- After turn 392, 20 remain to 412. T60 has six slices left, then T61 and T62. `SCHEMA_VERSION` is still 99.
-- New clips `gather` and `pour` (`art/people.py work_pose`, `motion.ts taskWork`). `reach` and `gather` draw only the way out (`swings`). The tilted kettle and pots are `pour-*` in the ware sheet, hung on the hand point as the prop `pour-<id>`.
-- A person at work is drawn on the far corner of their cell, 16 units above its middle: judge new poses against the furniture from there.
-- One person's shadow is 16 units wide in the re-rendered sheets (`lev`, `mira`, `cook`, `waiter`). `helper` and `assistant` get it, and free some sheet, when they are next rendered.
-- Peak texture estimate 94.81/96 MB after build.
-- `npm run check` passed and `one-food.spec.ts` passed in Chromium. Other browser specs were not run; the clean stacks moved to the back of the counter.
+- After turn 393, 19 remain to 412. T60 has five slices left, then T61 and T62. `SCHEMA_VERSION` is still 99.
+- `haul` (Lev, helper) holds the tub: between both hands in front, on the hip walking away; the ware picture is mirrored for it (`BistroScene.syncKitchen`).
+- Mira still hangs the tub on her `carry` hand: the next slice can give her a `haul` the same way (`art/people.py pose_at`, `art/game.py CLIPS`).
+- `app/shownWares.ts` takes the washed piece off the dirty stack and passes stacked ones through the hands; the core is unchanged.
+- Peak texture estimate 95.57/96 MB after build: any new frames must first free some. Cropping or thinning clips is the way.
+- `npm run check`, `ware-round.spec.ts` and `wet-run.spec.ts` passed in Chromium. Other browser specs were not run.
 - Phone checks and renderer choice remain with the owner.

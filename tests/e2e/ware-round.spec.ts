@@ -1,5 +1,6 @@
-// Ware is followed by its sprites alone (T55): from a guest's hand or a table over the rack, the tub in
-// somebody's hands, the sink and the drainer to the stacks, on the small phone and in grey.
+// Ware is followed by its sprites alone (T55, T60): from a guest's hand or a table over the rack, the tub in
+// somebody's hands, the sink and the drainer, and through the hands again to the stacks, on the small phone and
+// in grey. Each piece is in one place only.
 import type { Page } from '@playwright/test';
 import { cameraSettled, expect, seedSave, targetPoint, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -12,6 +13,7 @@ const shown = (page: Page) => page.evaluate(() => window.__bistro!.ware?.().show
 const at = async (page: Page, place: string) => (await shown(page))[place] ?? null;
 /** Every place with something on it but the two clean stacks. */
 const elsewhere = async (page: Page) => Object.keys(await shown(page)).filter(place => !place.startsWith('clean-')).sort();
+const clip = (page: Page, id: string) => page.evaluate(id => window.__bistro!.spriteClip!(id), id);
 /** Runs the game a tick at a time until this is on that place, and tells what else was in the room then. */
 async function follow(page: Page, place: string, frame: string) {
   let room: Record<string, string> = {};
@@ -74,16 +76,31 @@ test('the first grandma’s cup and a plate left on a table go all the way back 
   await page.getByRole('button', { name: /^Лев,/ }).tap();
   await tap(page, 'rack');
   expect((await follow(page, 'load-hero-1', 'tub-1-1')).elsewhere).toEqual(['load-hero-1']);
+  // Both hands are under the tub, not the one that holds a dish.
+  await expect.poll(() => clip(page, 'hero-1')).toContain('lev-haul-');
   await shot(page, 'lev-carries');
 
-  // He puts them down at the sink, washes the plate first and then the cup, each onto the drainer.
-  expect((await follow(page, 'work-hero-1', 'work-wash-plate')).elsewhere).toEqual(['dirty-cup', 'dirty-plate', 'work-hero-1']);
+  // He puts them down at the sink and washes the plate first: it is in the basin and no longer in the stack.
+  expect((await follow(page, 'work-hero-1', 'work-wash-plate')).elsewhere).toEqual(['dirty-cup', 'work-hero-1']);
   await shot(page, 'washing');
-  const { room } = await follow(page, 'drainer-plate-0', 'clean-plates-1');
-  expect([room['dirty-plate'], room['clean-plate']]).toEqual([undefined, 'clean-plates-5']);
+  // Stopped in the middle, he leaves it with the other one, and takes it up again when sent back.
+  await page.getByRole('button', { name: 'Скасувати' }).tap();
+  await expect.poll(() => elsewhere(page)).toEqual(['dirty-cup', 'dirty-plate']);
+  await tap(page, 'sink');
+  expect((await follow(page, 'work-hero-1', 'work-wash-plate')).elsewhere).toEqual(['dirty-cup', 'work-hero-1']);
+  // Then the cup, each onto the drainer.
+  const { elsewhere: between } = await follow(page, 'work-hero-1', 'work-wash-cup');
+  expect(between).toEqual(['drainer-plate-0', 'work-hero-1']);
   await shot(page, 'on-the-drainer');
-  const stacked = await follow(page, 'clean-plate', 'clean-plates-6');
-  expect([stacked.room['clean-cup'], stacked.elsewhere]).toEqual(['clean-cups-2', []]);
+
+  // From the drainer through his hands to the counter, one after the other.
+  const first = await follow(page, 'stack-hero-1', 'clean-plates-1');
+  expect([first.elsewhere, first.room['clean-plate']]).toEqual([['drainer-cup-0', 'stack-hero-1'], 'clean-plates-5']);
+  await shot(page, 'stacking');
+  const second = await follow(page, 'stack-hero-1', 'clean-cups-1');
+  expect([second.elsewhere, second.room['clean-plate'], second.room['clean-cup']]).toEqual([['stack-hero-1'], 'clean-plates-6', 'clean-cups-1']);
+  const stacked = await follow(page, 'clean-cup', 'clean-cups-2');
+  expect([stacked.room['clean-plate'], stacked.elsewhere]).toEqual(['clean-plates-6', []]);
   await shot(page, 'stacked');
 });
 
