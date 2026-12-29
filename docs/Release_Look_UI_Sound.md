@@ -63,13 +63,13 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 
 | Who | Clips (frames) | Total |
 |---|---|---|
-| Hero | idle 2 and walk 8 and carry 8, each in 2 directions; three kinds of work, 6 each; reach 3; Lev also gather 3, pour 2 | 57, Lev 62 |
+| Hero | idle 2 and walk 8 and carry 8, each in 2 directions, and the two-handed tub walk `haul` 4 in 2; Lev's work 6 each, Mira's 4 each; reach 3; Lev also gather 3, pour 2 | Lev 70, Mira 57 |
 | Staff | idle 2, walk 8, carry 4, in 2 directions; two kinds of work, 4 each (reach 3); the cook also gather 3, pour 2 | 35–41 |
 | Guest look | idle 2; walk 8 in 2 directions; sit 2; eat 4; pleased 2 | 26 |
 
-Reach and gather play their frames there and back. Lev's work is chop, stir, wash, reach, gather, pour. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop, stir, gather and pour, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
+Reach and gather play their frames there and back. Lev's work is chop, stir, wash, reach, gather, pour. Mira's is write, clear, reach, talk. Lev, Mira and the helper hold the tub in both hands walking, standing and at a second dirty table. Staff: helper clear and wash, waiter write and reach, cook chop, stir, gather and pour, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
 
-**What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling at the table, pleased, which is a seated clip. In the line only the bubble tells a smile. A guest returning ware has it in the hand they walk with, so guests walk with that forearm raised. Heroes and staff:
+**What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling at the table, pleased, which is a seated clip. In the line only the bubble tells a smile. A guest returning ware has it in the hand they walk with, so guests walk with that forearm raised and keep it so if they stop. A standing picture stores the point of its hanging near hand. Heroes and staff:
 
 | Operation | Clip |
 |---|---|

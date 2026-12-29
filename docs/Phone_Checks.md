@@ -263,3 +263,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 ware in hands: on both phones check that the tub reads as carried, from behind too, and that single pieces can be seen going from the drainer to the stacks. Desktop Chromium only, renderer provisional.
 
 - T60 selected pass dish: check its visibility beside Mira on a real phone; not tested on a device.
+- T60 ware in every hand: on both phones check Mira's two-handed tub at a table and at the rack, and the plate a couple takes back on either side of the ten-type hall. Desktop browsers only, renderer provisional.

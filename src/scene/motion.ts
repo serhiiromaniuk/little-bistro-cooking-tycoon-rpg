@@ -27,16 +27,16 @@ export const clips = {
   /** One hand keeps the load, the other goes into the shelf and comes back to it. */
   gather: { frames: 3, ticks: 2, swings: true },
   pour: { frames: 2, ticks: 4 },
-  write: { frames: 6, ticks: 1 },
-  clear: { frames: 6, ticks: 1 },
-  talk: { frames: 6, ticks: 1 },
+  write: { frames: 4, ticks: 1 },
+  clear: { frames: 4, ticks: 1 },
+  talk: { frames: 4, ticks: 1 },
 } as const satisfies Record<string, Clip>;
 export type ClipId = keyof typeof clips;
 
 /** The clips in each person's sheet, as in art/game.py. Whoever is not here has one standing picture. */
 const guest = ['idle', 'walk', 'sit', 'eat', 'pleased'] as const;
 export const cast: Readonly<Record<string, readonly ClipId[]>> = {
-  mira: ['idle', 'walk', 'carry', 'write', 'clear', 'reach', 'talk'],
+  mira: ['idle', 'walk', 'carry', 'haul', 'write', 'clear', 'reach', 'talk'],
   lev: ['idle', 'walk', 'carry', 'haul', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour'],
   helper: ['idle', 'walk', 'haul', 'clear', 'wash'],
   waiter: ['idle', 'walk', 'carry', 'write', 'reach'],
@@ -109,10 +109,10 @@ export function playClip(person: string, tick: number, { step, work, carrying, l
   const has = (clip: ClipId) => cast[person]?.includes(clip) ?? false;
   const doing = work && workClip(person, work.operationId);
   const handing = !!work && workClips[work.operationId] === 'reach';
-  // The tub takes both hands, so it is not reached out with.
-  const hauling = loaded && has('haul') && (!!step || !doing || handing);
-  // Who has no reach stands as with food in their hands.
-  const held = hauling ? 'haul' : (carrying || loaded || (handing && !doing)) && has('carry') ? 'carry' : null;
+  // The tub takes both hands, so nobody reaches out or wipes with it.
+  const hauling = loaded && has('haul') && (!!step || !doing || handing || doing === 'clear');
+  // Who has no reach stands as with food in their hands. A guest has only their walk for ware.
+  const held = hauling ? 'haul' : (carrying || loaded || (handing && !doing)) && has('carry') ? 'carry' : carrying && !seat ? 'walk' : null;
   const clip = step ? (carrying || loaded) && held || 'walk' : seat ? seat.clip : hauling ? 'haul' : doing ?? held ?? 'idle';
   if (!has(clip)) return { frame: person, flip: false };
   const { ticks, swings }: Clip = clips[clip];

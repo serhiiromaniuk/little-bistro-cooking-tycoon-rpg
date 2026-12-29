@@ -68,6 +68,8 @@ test('the first grandma’s cup and a plate left on a table go all the way back 
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await tap(page, 'table-2');
   expect((await follow(page, 'load-hero-2', 'tub-1-0')).elsewhere).toEqual(['load-hero-2', 'rack-cup-0']);
+  // Both her hands are under the tub.
+  await expect.poll(() => clip(page, 'hero-2')).toContain('mira-haul-');
   await shot(page, 'mira-carries');
   expect((await follow(page, 'rack-plate-0', 'dirty-plates-1')).elsewhere).toEqual(['rack-cup-0', 'rack-plate-0']);
   await shot(page, 'on-the-rack');
@@ -107,12 +109,13 @@ test('the first grandma’s cup and a plate left on a table go all the way back 
 test('the whole supply shows between a full pass, the rack and the drainer, with Mira at the rack', async ({ page }) => {
   const state = awaitEggs(createGameState(1));
   state.pass = [plated(100, 'fried-eggs'), plated(100, 'fried-eggs'), plated(100, 'toast')];
-  state.rack = { plate: 2, cup: 1 };
+  state.rack = { plate: 1, cup: 1 };
   state.drainer = { plate: 1, cup: 1 };
-  // Mira stands on her side of the rack, as close to it as anybody gets.
-  state.characters[1]!.cell = { x: 6, y: 4 };
+  // Mira stands on her side of the rack, as close to it as anybody gets, with a plate still to put down.
+  Object.assign(state.characters[1]!, { cell: { x: 6, y: 4 }, load: ['plate'] });
   await start(page, state);
-  await expect.poll(() => elsewhere(page)).toEqual(['drainer-cup-0', 'drainer-plate-0', 'rack-cup-0', 'rack-plate-0', 'rack-plate-1']);
+  await expect.poll(() => elsewhere(page)).toEqual(['drainer-cup-0', 'drainer-plate-0', 'load-hero-2', 'rack-cup-0', 'rack-plate-0']);
+  await expect.poll(() => clip(page, 'hero-2')).toBe('mira-haul-front-01');
   await page.getByRole('button', { name: /^Міра,/ }).tap();
   await shot(page, 'mira-at-the-rack');
   await page.getByRole('button', { name: /^Лев,/ }).tap();

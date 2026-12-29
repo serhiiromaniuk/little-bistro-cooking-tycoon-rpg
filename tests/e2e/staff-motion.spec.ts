@@ -63,3 +63,36 @@ test('staff work in the larger hall at both phone sizes', async ({ page }, info)
     await page.screenshot({ path: info.outputPath(`staff-at-work-${width}.png`) });
   }
 });
+
+test('Taras holds the tub at a second dirty table, standing picture and clip alike', async ({ page }, info) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const fresh = createGameState(1);
+  fresh.day = 8;
+  const state = awaitEggs(fresh, 1);
+  Object.assign(state, { built: ['larger-hall'], tick: 1000, phase: 'service', phaseStartTick: 1000, skills: ['D03', 'D11'], view: 'overview', story: { learned: [...strips, ...lessons, ...explanations, ...scenes].map(({ id }) => id), opened: [], hints: false } });
+  for (const id of Object.keys(roomOf(state).layout.guestCells.seats)) state.tableWares[id] = null;
+  state.tableWares['table-3'] = 'plate';
+  state.wares.plate.clean -= 2;
+  const person = staff.find(({ id }) => id === 'helper-1')!;
+  state.staff = [{ id: person.id, works: true, xp: 0, level: 1, jobs: [...person.jobs], cell: { x: 6, y: 8 }, walk: null, carrying: null, load: ['plate'], task: { operationId: 'clear', targetId: 'table-3', stage: 'working', progress: 0 } }];
+  expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  const tub = () => page.evaluate(() => window.__bistro?.ware?.().shown['load-helper-1'] ?? null);
+  // His look is not here yet: the standing picture has the tub in its hanging hand.
+  await expect.poll(tub).toBe('tub-1-0');
+  expect(await page.evaluate(() => window.__bistro!.spriteClip!('helper-1'))).toMatch(/^standing-helper-(front|back)$/);
+  const dialog = page.getByRole('dialog', { name: 'Пауза' });
+  // The room behind the pause dialog, for the picture.
+  // A hidden dialog has no role, so it is held by its element.
+  const shown = (await dialog.elementHandle())!;
+  await shown.evaluate(element => (element as HTMLElement).style.visibility = 'hidden');
+  await page.screenshot({ path: info.outputPath('standing-with-tub.png') });
+  await shown.evaluate(element => (element as HTMLElement).style.visibility = '');
+  await dialog.getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro!.spriteClip!('helper-1'))).toMatch(/^helper-haul-/);
+  await cameraSettled(page);
+  await page.screenshot({ path: info.outputPath('clearing-with-tub.png') });
+});

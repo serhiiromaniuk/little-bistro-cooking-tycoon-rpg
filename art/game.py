@@ -19,7 +19,7 @@ ONE_SIDED = ('sit', 'eat', 'pleased', 'chop', 'stir', 'wash', 'reach', 'gather',
 HANDED = ('carry', 'haul', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour')
 # The way back of a `reach` and a `gather` is their way out in reverse, so only that is drawn; motion.ts plays it both ways.
 CLIPS = {
-    'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 3, 'talk': 6},
+    'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'haul': 4, 'write': 4, 'clear': 4, 'reach': 3, 'talk': 4},
     'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'haul': 4, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 3, 'gather': 3, 'pour': 2},
     'helper': {'idle': 2, 'walk': 8, 'haul': 4, 'clear': 4, 'wash': 4},
     'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 3},
@@ -42,9 +42,12 @@ def clip_of(frame):
 
 
 def handed(person, frame):
-    """Whether this frame stores the point of the hand. A guest may walk to the hatch with their ware."""
+    """
+    Whether this frame stores the point of the hand. A guest may walk to the hatch with their ware, and a
+    standing picture stands in for any of these.
+    """
     clip = clip_of(frame)
-    return clip in HANDED or (clip == 'walk' and person in GUESTS)
+    return person == 'standing' or clip in HANDED or (clip == 'walk' and person in GUESTS)
 
 
 def frames_of(person):
@@ -144,12 +147,20 @@ def couple(name, clip=None, direction='front', phase=0.0, apart=None):
         # The hand with the ware is the pair's.
         if 'hand' in pivot:
             pair['hand'] = pivot.matrix_basis @ Vector(pivot['hand'])
+    # A pair that only stands has the ware in the hanging outer hand.
+    if 'hand' not in pair:
+        pair['hand'] = pivot.matrix_basis @ Vector(pivot[near_hand(direction)])
     # The other landmarks follow the person on the right.
     for point in ('chin', 'crown'):
         pair[point] = pivot.matrix_basis @ Vector(pivot[point])
     if seated:
         cut_table()
     return pair
+
+
+def near_hand(direction):
+    """The hand nearer the camera, by which of a figure's hands it is (art/people.py `pose_at`)."""
+    return 'left' if direction == 'back' else 'right'
 
 
 def figure(name, frame=None):
@@ -188,6 +199,7 @@ def standing(frame):
     if kind == 'couple':
         return couple(STANDING[kind], 'idle', direction)
     pivot = figure(STANDING[kind])
+    pivot['hand'] = pivot[near_hand(direction)]
     if direction == 'back':
         pivot.rotation_euler.z = math.radians(174)
     return pivot

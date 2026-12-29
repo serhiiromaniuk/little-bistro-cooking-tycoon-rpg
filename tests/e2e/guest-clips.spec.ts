@@ -2,6 +2,7 @@ import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
 import { createGameState } from '../../src/core/state';
 import { wholeRoom } from '../../src/core/room';
 import { guestTypes } from '../../src/content/guests';
+import { mealTicks } from '../../src/core/guests';
 import { awaitEggs } from '../unit/waiting';
 import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 
@@ -38,7 +39,8 @@ test('new guests sit at both phone sizes', async ({ page }, info) => {
   }
 });
 
-test('all ten types in one hall at both phone sizes', async ({ page }, info) => {
+/** All ten guest types at once: a couple on each side of a table, the first of them eating, and three in line. */
+function tenTypes() {
   // The weather of this seed leaves the terrace open.
   const fresh = createGameState(3);
   fresh.day = 8;
@@ -60,6 +62,12 @@ test('all ten types in one hall at both phone sizes', async ({ page }, info) => 
   state.orders = state.guests.filter(guest => guest.tableId).map(({ id }) => ({ id, guestId: id, dishId: 'fried-eggs', priceMinor: 7000 }));
   state.wares.plate.clean -= 1;
   Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', story: { learned: ['larger-hall'], opened: [], hints: false } });
+  return state;
+}
+
+test('all ten types in one hall at both phone sizes', async ({ page }, info) => {
+  const state = tenTypes();
+  const seated = state.guests.filter(guest => guest.tableId).map(guest => guest.type);
   expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
   await page.setViewportSize({ width: 844, height: 390 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -79,4 +87,36 @@ test('all ten types in one hall at both phone sizes', async ({ page }, info) => 
     await cameraSettled(page);
     await page.screenshot({ path: info.outputPath(`all-types-${width}.png`) });
   }
+});
+
+test('the couples on both sides carry their plates back in their hands', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const state = tenTypes();
+  // Both couples are all but done: the one right of its table and the one left of it, mirrored.
+  const pairs = state.guests.filter(guest => guest.type === 'couple');
+  for (const pair of pairs) Object.assign(pair, { phase: 'eating', quality: 80, ware: 'plate', sinceTick: state.tick - mealTicks('couple') + 30 });
+  state.wares.plate.clean -= 1;
+  expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await resumeWithLooks(page, 8);
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  const returned = () => page.evaluate(() => Object.keys(window.__bistro!.ware!().shown).filter(key => key.startsWith('return-')));
+  const seen = new Set<string>();
+  // They get up one after the other, as the desk has room for them.
+  for (let i = 0; i < 600 && seen.size < pairs.length; i++) {
+    for (const key of await returned()) {
+      const id = key.slice('return-'.length);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      expect(await page.evaluate(id => window.__bistro!.spriteClip!(id), id)).toMatch(/^couple-\d-walk-(front|back)-0\d$/);
+      await cameraSettled(page);
+      await page.screenshot({ path: info.outputPath(`returning-${id}.png`) });
+    }
+    await page.evaluate(() => window.__bistro!.advanceFrames!(2));
+  }
+  expect([...seen].sort()).toEqual(pairs.map(pair => pair.id).sort());
 });

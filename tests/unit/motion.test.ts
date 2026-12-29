@@ -62,7 +62,7 @@ describe('clips', () => {
     expect(hers.sort()).toEqual(['board', 'clear', 'warn']);
     for (const [operationId, clip] of Object.entries({ board: 'write', order: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', pass: 'reach', payment: 'reach' })) {
       expect(workClip('mira', operationId)).toBe(clip);
-      for (const left of [false, true]) for (let tick = 0; tick < 6; tick++) {
+      for (const left of [false, true]) for (let tick = 0; tick < (clip === 'reach' ? 6 : 4); tick++) {
         const pose = playClip('mira', tick, { work: { operationId, left } });
         expect(pose).toEqual({ frame: `mira-${clip}-front-0${clip === 'reach' ? [1, 2, 3, 3, 2, 1][tick] : tick + 1}`, flip: left });
         if (clip === 'reach') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
@@ -72,15 +72,24 @@ describe('clips', () => {
   });
 
   it('holds the tub in both hands for dirty ware, walking or standing', () => {
-    for (const person of ['lev', 'helper']) {
+    for (const person of ['lev', 'mira', 'helper']) {
       expect(playClip(person, 0, { step: { dx: 1, dy: 0, distance: 0.25 }, loaded: true })).toEqual({ frame: `${person}-haul-front-03`, flip: false });
       expect(playClip(person, 0, { step: { dx: -1, dy: 0, distance: 0 }, loaded: true })).toEqual({ frame: `${person}-haul-back-01`, flip: true });
       // Taking off the rack is not a reach with one hand while the tub is held.
       for (const operationId of ['take', 'put']) expect(playClip(person, 7, { loaded: true, work: { operationId, left: true } })).toEqual({ frame: `${person}-haul-front-01`, flip: true });
       for (const frame of ['front-01', 'back-01']) expect(artPlace(`${person}-haul-${frame}`)!.frame.hand).toBeDefined();
+      // Both hands are on the tub at a second dirty table too.
+      if (person !== 'lev') expect(playClip(person, 2, { loaded: true, work: { operationId: 'clear', left: false } }).frame).toBe(`${person}-haul-front-01`);
     }
     expect(playClip('lev', 0, { carrying: true }).frame).toBe('lev-carry-front-01');
-    expect(playClip('mira', 0, { loaded: true }).frame).toBe('mira-carry-front-01');
+  });
+
+  it('keeps a standing guest’s own ware in the raised hand', () => {
+    for (const person of ['grandma-1', 'couple-3']) {
+      expect(playClip(person, 9, { carrying: true })).toEqual({ frame: `${person}-walk-front-01`, flip: false });
+      expect(playClip(person, 9, { carrying: true, previous: { frame: `${person}-walk-back-05`, flip: true } })).toEqual({ frame: `${person}-walk-back-01`, flip: true });
+      expect(artPlace(`${person}-walk-front-01`)!.frame.hand).toBeDefined();
+    }
   });
 
   it('turns Lev to the station he stands at', () => {
@@ -183,6 +192,15 @@ describe('clips', () => {
       }
       // The tray stays level while the other hand goes for the products.
       if (operationId === 'gather') expect(Math.max(...seen[0]!.map(({ up }) => up)) - Math.min(...seen[0]!.map(({ up }) => up))).toBeLessThan(3);
+    }
+  });
+
+  it('stores the hand of every standing figure, on the side nearer the camera in each direction', () => {
+    const standing = Object.entries(sheets.get('standing')!.frames);
+    expect(standing).toHaveLength(28);
+    for (const [name, { hand, foot, chin }] of standing) {
+      expect(hand![0], name).toBeGreaterThan(foot[0]);
+      expect(hand![1], name).toBeGreaterThan(chin![1]);
     }
   });
 

@@ -83,6 +83,8 @@ const SLOTS = {
 const slotted = { rack: { state: 'dirty', from: 'rack', x: 0, y: -40 }, drainer: { state: 'clean', from: 'drainer', x: 0, y: -44 } } as const;
 /** A piece in a slot and the tub in somebody's hands, beside their frames. */
 const SLOT_SIZE = 0.75, TUB_SIZE = 0.85;
+/** A guest's own piece on the way to the rack, small enough to leave the pair and the table beside them in sight. */
+const RETURNED_SIZE = 0.7;
 /** The basin of the sink and the top of a table, from the station's foot. */
 const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
@@ -903,8 +905,10 @@ export class BistroScene extends Phaser.Scene {
     return task?.stage === 'working' ? { operationId: taskWork(task.operationId, food ?? null), targetId: task.targetId } : null;
   }
   /** Shows what a person is doing. The food in their hands follows the picture (`syncKitchen`). */
-  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, carrying, loaded, ahead = 0, ...state }: {
+  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, carrying, loaded, returning, ahead = 0, ...state }: {
     step: ReturnType<Session['heroes']>[number]['step']; cell?: Cell; carrying?: Load; loaded?: boolean; seat?: SeatPose | null;
+    /** A guest with their own ware for the rack. */
+    returning?: boolean;
     /** Ticks ahead of the clock, so that a full room does not move as one. */
     ahead?: number;
     task?: Work | null;
@@ -930,7 +934,7 @@ export class BistroScene extends Phaser.Scene {
     // Taking products lasts one clip, which goes with the work from its first touch.
     const tick = cue ? cue.age : doing?.operationId === 'gather' ? task!.progress : this.session.snapshot().tick + ahead;
     const { frame, flip } = playClip(person, tick, {
-      ...state, carrying: !!carrying, loaded, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
+      ...state, carrying: !!carrying || returning, loaded, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
       reduced: graphics.reducedMotion(), previous,
     });
     if (frame !== previous.frame) image.setFrame(frame);
@@ -986,7 +990,7 @@ export class BistroScene extends Phaser.Scene {
         else this.seated.delete(guest.id);
         moved = true;
       }
-      this.pose(sprite.image, look, { step: guest.step, seat: clip && seat && { clip, left: seat.left }, ahead: 5 * Number(guest.id.split('-')[1]) });
+      this.pose(sprite.image, look, { step: guest.step, returning: !!guest.returning, seat: clip && seat && { clip, left: seat.left }, ahead: 5 * Number(guest.id.split('-')[1]) });
       // The height of the pose, not of each frame, or the marks would bob with every step.
       sprite.head = headroom(clip && sits ? `${look}-sit-front-01` : look);
       sprite.barred = this.showPatience(sprite.patience, guest.phase === 'leaving' ? null : guest.patience, !SEATED.has(guest.phase));
@@ -1094,7 +1098,7 @@ export class BistroScene extends Phaser.Scene {
     };
     for (const { id, returning } of this.session.guests()) {
       const image = this.guests.get(id)?.image;
-      if (returning && image) wanted.set(`return-${id}`, { ...inHand(id, image), frame: `dirty-${returning}`, size: FOOD.held });
+      if (returning && image) wanted.set(`return-${id}`, { ...inHand(id, image), frame: `dirty-${returning}`, size: RETURNED_SIZE });
     }
     const wares = this.session.wares();
     // Each food has one picture: in the hands, or on the station where it is worked on.
