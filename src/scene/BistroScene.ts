@@ -16,6 +16,7 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
+import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
@@ -246,6 +247,9 @@ export class BistroScene extends Phaser.Scene {
   /** The table each seated guest is drawn over. */
   private seated = new Map<string, string>();
   private readonly passing = new Passing();
+  /** The figures of the harness's stress scene, as last drawn; none in any other. */
+  private staged: StressFigure[] = [];
+  private stressed = false;
   /** Hired staff on the shift. They are no tap targets. */
   private staff = new Map<string, { id: string; image: Phaser.GameObjects.Image }>();
   /** Small pictures that follow the state: food in hands and on the pass, dishes on tables, work at stations. */
@@ -369,20 +373,23 @@ export class BistroScene extends Phaser.Scene {
     this.aimCamera(true, false);
     this.applyCamera();
     this.cameraSize = this.viewKey();
-    // Decorative NPCs only load the harness's stress scene and timed runs.
-    const stress = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
-    const count = stress ? 22 : __HARNESS__ && runMinutes(location.search) !== null ? 12 : 2;
+    // Figures beside the heroes only load the harness: the stress scene's animated cast, and standing ones in timed runs.
+    this.stressed = __HARNESS__ && new URLSearchParams(location.search).get('scene') === 'stress';
+    this.staged = [];
     const heroes = this.session.heroes();
-    for (let i = 0; i < count; i++) {
-      const hero = heroes[i];
-      const id = hero?.id ?? `npc-${i - 1}`;
-      const baseX = hero?.foot.x ?? 6.4 + (i % 5) * 0.85;
-      const baseY = hero?.foot.y ?? 0.8 + Math.floor((i - 2) / 5) * 1.5;
-      const p = project({ x: baseX, y: baseY }, view);
-      this.feet.set(id, { x: baseX, y: baseY });
-      const frame = hero ? heroRoles[hero.id].frame : standing(['student', 'grandma', 'office', 'couple', 'gourmet'][i % 5]!);
+    const extra = this.stressed ? stressCast(this.session.walkTime()).map(({ id, person, foot }) => ({ id, person, foot }))
+      : Array.from({ length: __HARNESS__ && runMinutes(location.search) !== null ? 10 : 0 }, (_, i) => ({
+        id: `npc-${i + 1}`, person: ['student', 'grandma', 'office', 'couple', 'gourmet'][(i + 2) % 5]!,
+        foot: { x: 6.4 + ((i + 2) % 5) * 0.85, y: 0.8 + Math.floor(i / 5) * 1.5 },
+      }));
+    for (const { id, foot, frame, hero } of [
+      ...heroes.map(hero => ({ id: hero.id as string, foot: hero.foot, frame: heroRoles[hero.id].frame as string, hero: true })),
+      ...extra.map(({ id, foot, person }) => ({ id, foot, frame: standing(person), hero: false })),
+    ]) {
+      const p = project(foot, view);
+      this.feet.set(id, { x: foot.x, y: foot.y });
       const image = addArt(this, p.x, p.y, frame);
-      const actor = { id, image, moving: true, baseX, baseY };
+      const actor = { id, image, moving: true, baseX: foot.x, baseY: foot.y };
       this.actors.push(actor);
       if (hero) this.targets.push(actor);
     }
@@ -467,6 +474,8 @@ export class BistroScene extends Phaser.Scene {
         image.destroy();
         return right - left;
       };
+      window.__bistro.spriteFlip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.flipX ?? null;
+      window.__bistro.stress = () => this.staged.map(({ id, person, live, foot }) => ({ id, person, live, at: project(foot, view) }));
       window.__bistro.spriteClip = (id) => (this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id))?.image.frame.name ?? null;
       window.__bistro.spriteFrame = (id) => {
         const clip = window.__bistro?.spriteClip?.(id);
@@ -565,7 +574,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -929,6 +938,8 @@ export class BistroScene extends Phaser.Scene {
     cue?: Cue | null;
   }) {
     if (person.startsWith('standing-')) {
+      // Only the stress scene takes a look away from somebody who stays.
+      if (!image.frame.name.startsWith('standing-')) setArt(image, person);
       const back = step ? step.dx + step.dy < 0 : image.frame.name.endsWith('-back');
       const frame = back ? person.replace('-front', '-back') : person;
       if (image.frame.name !== frame) image.setFrame(frame);
@@ -961,8 +972,35 @@ export class BistroScene extends Phaser.Scene {
     const feet = this.passing.feet([...heroes, ...workers, ...guests], this.session.walkTime());
     const moved = this.syncGuests(guests, feet);
     const staffMoved = this.syncStaff(workers, feet);
-    this.people.sync(workers.map(({ id }) => findWorker(id)!.frame), guests.map(look), this.session.arrivals().map(look));
-    return { moved: moved || staffMoved, feet };
+    // Posed before the sheets are asked for, so that nobody holds one that is dropped.
+    const stageMoved = this.stressed && this.syncStress();
+    const staged = this.staged.filter(figure => figure.live);
+    this.people.sync(
+      [...workers.map(({ id }) => findWorker(id)!.frame), ...staged.filter(figure => figure.staff).map(({ person }) => person)],
+      [...guests.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
+      this.session.arrivals().map(look));
+    return { moved: moved || staffMoved || stageMoved, feet };
+  }
+  /** Plays the stress scene's cast through the same poses as the game's people. Returns whether depths may have changed. */
+  private syncStress() {
+    let moved = false;
+    this.staged = stressCast(this.session.walkTime());
+    for (const { id, person, live, foot, step, seat, work, left, carrying, load, returning } of this.staged) {
+      const image = this.actors.find(actor => actor.id === id)!.image;
+      const previous = this.feet.get(id)!;
+      if (previous.x !== foot.x || previous.y !== foot.y) {
+        const p = project(foot, view);
+        this.feet.set(id, foot);
+        image.setPosition(p.x, p.y);
+        moved = true;
+      }
+      // A cell far to one side or the other of the stove turns their work that way.
+      this.pose(image, live ? this.people.picture(person) : standing(person), {
+        step, seat, carrying, loaded: load.length > 0, returning: !!returning,
+        cell: left ? { x: 99, y: 0 } : { x: 0, y: 99 }, cue: work && { ...work, targetId: 'stove' },
+      });
+    }
+    return moved;
   }
   /** Makes, moves and destroys guest sprites to match the state. Returns whether depths may have changed. */
   private syncGuests(guests: ReturnType<Session['guests']>, feet: Map<string, Cell>) {
@@ -1114,13 +1152,13 @@ export class BistroScene extends Phaser.Scene {
       const dy = hand ? (hand[1] - foot[1]) * image.scaleY : -22;
       return { x: image.x + (image.flipX ? -dx : dx), y: image.y + dy, depth: this.handDepth(id, image) };
     };
-    for (const { id, returning } of this.session.guests()) {
-      const image = this.guests.get(id)?.image;
+    for (const { id, returning } of [...this.session.guests(), ...this.staged]) {
+      const image = this.guests.get(id)?.image ?? this.actors.find(actor => actor.id === id)?.image;
       if (returning && image) wanted.set(`return-${id}`, { ...inHand(id, image), frame: `dirty-${returning}`, size: RETURNED_SIZE });
     }
     const wares = this.session.wares();
     // Each food has one picture: in the hands, or on the station where it is worked on.
-    for (const { id, task, carrying, load } of [...this.session.heroes(), ...this.session.workers()]) {
+    for (const { id, task, carrying, load } of [...this.session.heroes(), ...this.session.workers(), ...this.staged]) {
       const image = this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image;
       const working = task?.stage === 'working' ? task : null;
       const laid = !!carrying && !!working && LAID.has(working.operationId);
@@ -1530,6 +1568,8 @@ export class BistroScene extends Phaser.Scene {
     let moved = people.moved;
     for (const actor of this.actors) {
       const hero = heroes.find(item => item.id === actor.id);
+      // The stress scene has moved its own.
+      if (!hero && this.stressed) continue;
       const { x, y } = people.feet.get(actor.id) ?? { x: actor.baseX, y: actor.baseY };
       const p = project({ x, y }, view);
       const previous = this.feet.get(actor.id)!;

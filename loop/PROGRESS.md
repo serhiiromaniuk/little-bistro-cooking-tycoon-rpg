@@ -102,7 +102,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey.
   - [x] [worker] Check 30 days of planned guest clips and every guest look's phases.
   - [x] [worker] Check returning couples' plate positions against their hand points and run the look and guest clip browser checks.
-  - [ ] [worker] Prove RL 4 with real clips for two heroes, four staff and over 12 looks in the stress harness; check failed loads, pause and reduced motion, feet and mirrored hands.
+  - [x] [worker] Prove RL 4 with real clips for two heroes, four staff and over 12 looks in the stress harness; check failed loads, pause and reduced motion, feet and mirrored hands.
   - [ ] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
 
 - [ ] T61 The lane outside, 10 turns
@@ -148,7 +148,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Chromium look and guest-clip specs passed; returning couples' plates match stored hand points on both sides.
-- `art/budget.py`: start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB and repaint peak 95.69 MB.
-- The stress scene still uses decorative figures; full-cast motion, timing and resource evidence remain open.
-- `npm run check` passed typecheck but was stopped after several minutes without a Vitest summary.
+- `?scene=stress` plays 4 staff and 16 looks (`src/scene/stress.ts`) by game time, so only a shift moves them; 8 looks are live at once. `stress-cast.spec.ts` passes in Chromium and WebKit.
+- The next slice measures this scene: `window.__bistro.stress()` lists its figures; the 20 scene changes and growth are still open.
+- `art/budget.py` (not rerun, no art change): start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB, repaint peak 95.69 MB.
