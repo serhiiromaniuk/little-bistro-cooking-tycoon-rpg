@@ -210,7 +210,7 @@ def counter():
     wall_cabinet()
     crock(-0.3, 0.34, 0.645)
     jar(-0.31, 0.06, 0.645, '#C94532', 0.065, 0.14)
-    # The clean ware stands at the near end (art/ware.py), and the dish being made on the cloth.
+    # The clean ware stands at the back (art/ware.py), and the dish being made at the near corner.
     cloth(0.02, 0.14, 0.638, 0.44, 0.34, 0.05)
 
 

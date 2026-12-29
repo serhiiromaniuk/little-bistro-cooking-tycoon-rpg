@@ -174,6 +174,12 @@ export function panFrame(dishId: string, stepsDone: number, stage: StoveSign) {
 export const inIron = (dishId: string, stepsDone: number) =>
   dishId === 'tea' ? stepsDone < 3 : findDish(dishId)!.steps[stepsDone - 1] === 'heat';
 
+/** What runs out of the kettle or pot at the counter while this food is poured; null for all that is laid out. */
+export function pourFrame(dishId: string, stepsDone: number) {
+  const { steps, words } = findDish(dishId)!;
+  return steps[stepsDone] === 'plate' && words?.plate ? `pour-${dishId}` : null;
+}
+
 /** A food picture, centred on this point of the world, this large beside its 36×27 frame. */
 export function setFood(image: Phaser.GameObjects.Image, frame: string, size: number) {
   return image.setTexture(sheetKey('food'), frame).setOrigin(0.5).setScale(size / SCALE);

@@ -14,7 +14,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { HANDS_LOAD, WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, headroom, inIron, loadArt, panFrame, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, foodFrame, headroom, inIron, loadArt, panFrame, patienceMark, pourFrame, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -268,6 +268,10 @@ describe('rendered art', () => {
     const loads = Array.from({ length: HANDS_LOAD }, (_, i) => i + 1).flatMap(size => Array.from({ length: Math.min(size, WARE_SUPPLY.cup) + 1 },
       (_, cups): ('plate' | 'cup')[] => [...Array(size - cups).fill('plate'), ...Array(cups).fill('cup')]));
     wanted.push(...loads.map(load => tubFrame(load)!));
+    // And the vessel of every dish that is poured, once it is only to be plated.
+    const poured = allDishes.flatMap(({ id, steps }) => steps.flatMap((_, done) => pourFrame(id, done) ?? []));
+    expect(poured).toEqual(['tea', 'soup', 'soup-water-milk'].map(id => `pour-${id}`));
+    wanted.push(...poured);
     expect(wanted.sort()).toEqual(Object.keys(sheets.get('ware')!.frames).sort());
     for (const kind of kinds) for (const state of states) expect(stackFrame(state, kind, 0)).toBeNull();
     expect(tubFrame(['cup', 'plate'])).toBe('tub-1-1');

@@ -13,7 +13,7 @@ import type { TaskStage } from '../core/state';
 import { PREP_PLACES } from '../core/stock';
 import { ASSEMBLE_ID, CHOP_ID, MIX_ID } from '../core/recipes';
 import { compareDepth, depthKey, project, view } from './iso';
-import { cast, facesLeft, playClip, seatClip, workClip, type SeatPose } from './motion';
+import { cast, facesLeft, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
 import type { Session } from '../app/session';
@@ -23,7 +23,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -49,6 +49,8 @@ const HOME = { dx: 0, dy: 0 };
 /** A dark track and as much of its filling as is left or done (art/signals.py). */
 type Bar = { track: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image };
 type GuestSprite = { id: string; /** The one they have, or have just got up from. */ seat: Seat | null; /** How high their head is above the foot. */ head: number; /** How far over the head their bar is, while there is one. */ barred: number | null; image: Phaser.GameObjects.Image; bubble: Phaser.GameObjects.Image; patience: Bar };
+type Work = { operationId: string; targetId: string; stage: TaskStage; progress: number };
+type Load = { dishId: string; stepsDone: number } | null;
 type Tag = { key: string; box: Box; panel: ReturnType<typeof addPanel>; image: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text };
 
 /** Phaser's own empty picture, for an image that gets its texture later. */
@@ -64,7 +66,7 @@ const PATIENCE_DEPTH = 100010;
 
 /** Where the stacks stand on the furniture of art/stations.py, from the station's foot. */
 const wareSpots = {
-  counter: { state: 'clean', plate: { x: -5, y: -37 }, cup: { x: -15, y: -42 } },
+  counter: { state: 'clean', plate: { x: -19, y: -49 }, cup: { x: -5, y: -57 } },
   sink: { state: 'dirty', plate: { x: 18, y: -44 }, cup: { x: 4, y: -36 } },
 } as const satisfies Record<string, { state: WareState } & Record<WareKind, { x: number; y: number }>>;
 const wareKinds = ['plate', 'cup'] as const;
@@ -119,12 +121,17 @@ const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
 
 /**
  * How large a dish is drawn beside its 36×27 frame: held by a figure, lying on a table, on the narrow pass,
- * being worked on, inside a tag and in a line of the containers. Pans, pots and kettles have one size on
+ * being worked on, on the counter, inside a tag and in a line of the containers. Pans, pots and kettles have one size on
  * the burner and in hands, which art/food.py counts on (`IRON_SIZE`).
  */
-const FOOD = { held: 0.85, lying: 0.9, passed: 0.7, work: 1.2, iron: 1.1, tag: 0.75, box: 0.65 } as const;
+const FOOD = { held: 0.85, lying: 0.9, passed: 0.7, work: 1.2, counter: 1, iron: 1.1, tag: 0.75, box: 0.65 } as const;
 /** Work during which the food lies on its station and is not in the hands. */
 const LAID: ReadonlySet<string> = new Set([CHOP_ID, MIX_ID, ASSEMBLE_ID]);
+/**
+ * Where the middle of a dish being made is, from the foot of its station. On the counter it lies at the near
+ * corner, before the clean stacks and short of the head of whoever leans over it.
+ */
+const COUNTER_FOOD = { x: -4, y: -39 }, BOARD_FOOD = { x: 0, y: -51 };
 /** Where the middle of a food frame is over a burner, from the stove's foot, for its iron to stand on the ring. */
 const PAN = { x: 0, y: -48.5 };
 
@@ -738,7 +745,7 @@ export class BistroScene extends Phaser.Scene {
       return [[`face-${id}`, { left: x - half, right: x + half, top, bottom }]];
     });
     const people = new Set<string>(figures.map(([id]) => id));
-    const held = [...this.props].filter(([key]) => people.has(key) || /^(return|load|work|pan|pass)-/.test(key))
+    const held = [...this.props].filter(([key]) => people.has(key) || /^(return|load|work|pour|pan|pass)-/.test(key))
       .map(([key, image]): [string, Box] => [`held-${key}`, bounds(silhouette(image))]);
     return [...faces, ...held];
   }
@@ -884,12 +891,16 @@ export class BistroScene extends Phaser.Scene {
     const { dx, dy } = clearShift(this.screenBox({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 }), width, height, [...this.hud, ...this.panels, ...taken]);
     this.placeName.setPosition(x + dx / onScreen, y + dy / onScreen);
   }
+  /** The work of a task as it looks, while it is worked on. */
+  private taskShown(task: Work | null | undefined, food: Load | undefined) {
+    return task?.stage === 'working' ? { operationId: taskWork(task.operationId, food ?? null), targetId: task.targetId } : null;
+  }
   /** Shows what a person is doing. The food in their hands follows the picture (`syncKitchen`). */
-  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, ahead = 0, ...state }: {
-    step: ReturnType<Session['heroes']>[number]['step']; cell?: Cell; carrying?: boolean; seat?: SeatPose | null;
+  private pose(image: Phaser.GameObjects.Image, person: string, { step, task, cell, cue, carrying, loaded, ahead = 0, ...state }: {
+    step: ReturnType<Session['heroes']>[number]['step']; cell?: Cell; carrying?: Load; loaded?: boolean; seat?: SeatPose | null;
     /** Ticks ahead of the clock, so that a full room does not move as one. */
     ahead?: number;
-    task?: { operationId: string; targetId: string; stage: TaskStage } | null;
+    task?: Work | null;
     /** Work that ended at once, played from its first frame in place of the task's. */
     cue?: Cue | null;
   }) {
@@ -907,10 +918,12 @@ export class BistroScene extends Phaser.Scene {
     if (Math.abs(image.x - x) > halfWidth + FIGURE.w / 2 ||
         image.y < y - halfHeight - 5 || image.y > y + halfHeight + FIGURE.h) return;
     const previous = { frame: image.frame.name, flip: image.flipX };
-    const doing = cue ?? (task?.stage === 'working' ? task : null);
+    const doing = cue ?? this.taskShown(task, carrying);
     const station = doing && wholeRoom.entries.find(({ id }) => id === doing.targetId);
-    const { frame, flip } = playClip(person, cue ? cue.age : this.session.snapshot().tick + ahead, {
-      ...state, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
+    // Taking products lasts one clip, which goes with the work from its first touch.
+    const tick = cue ? cue.age : doing?.operationId === 'gather' ? task!.progress : this.session.snapshot().tick + ahead;
+    const { frame, flip } = playClip(person, tick, {
+      ...state, carrying: !!carrying || !!loaded, step, work: doing && cell ? { operationId: doing.operationId, left: station ? facesLeft(cell, station) : previous.flip } : null,
       reduced: graphics.reducedMotion(), previous,
     });
     if (frame !== previous.frame) image.setFrame(frame);
@@ -1000,8 +1013,8 @@ export class BistroScene extends Phaser.Scene {
         sprite.image.setPosition(p.x, p.y);
         moved = true;
       }
-      this.pose(sprite.image, person, { step, cell, task, cue, carrying: !!carrying || load.length > 0 });
-      const doing = cue ?? (task?.stage === 'working' ? task : null);
+      this.pose(sprite.image, person, { step, cell, task, cue, carrying, loaded: load.length > 0 });
+      const doing = cue ?? this.taskShown(task, carrying);
       const at = doing && workClip(person, doing.operationId) ? doing.targetId : undefined;
       if (at !== this.atWork.get(id)) {
         if (at) this.atWork.set(id, at);
@@ -1065,7 +1078,7 @@ export class BistroScene extends Phaser.Scene {
   /** Draws the food and ware in hands, on the pass, the rack and the drainer, what lies on the tables, the work at stations and the equipment. */
   private syncKitchen() {
     /** Without a `size` a picture is as large as it was drawn. */
-    const wanted = new Map<string, { x: number; y: number; frame: string; depth: number; size?: number }>();
+    const wanted = new Map<string, { x: number; y: number; frame: string; depth: number; size?: number; flip?: boolean }>();
     const inHand = (id: string, image: Phaser.GameObjects.Image) => {
       const { hand, foot } = artPlace(image.frame.name)!.frame;
       const dx = hand ? (hand[0] - foot[0]) * image.scaleX : 18;
@@ -1088,10 +1101,12 @@ export class BistroScene extends Phaser.Scene {
       // For whoever has no clip for the work yet, the work itself moves as it advances.
       const beat = this.atWork.has(id) || graphics.reducedMotion() ? 0 : Math.floor(working.progress / 12) % 2;
       if (laid) {
-        // A dish is shown as this work will leave it: chopped, assembled, mixed or on its plate. At the
-        // counter it sits to the right of the clean ware.
-        const atCounter = working.targetId === 'counter';
-        wanted.set(key, { x: station.x + (atCounter ? 17 : 0), y: station.y - 51 - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
+        // A dish is shown as this work will leave it: chopped, assembled, mixed or on its plate. What is
+        // poured is no larger than in the hands a moment later, or the vessel over it would look like a toy.
+        const atCounter = working.targetId === 'counter', pour = pourFrame(carrying.dishId, carrying.stepsDone);
+        const at = atCounter ? COUNTER_FOOD : BOARD_FOOD;
+        wanted.set(key, { x: station.x + at.x, y: station.y + at.y - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + 0.7, size: pour ? FOOD.held : atCounter ? FOOD.counter : FOOD.work });
+        if (pour && image && this.atWork.get(id) === working.targetId) wanted.set(`pour-${id}`, { ...inHand(id, image), frame: pour, flip: image.flipX });
       } else {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });
@@ -1187,12 +1202,12 @@ export class BistroScene extends Phaser.Scene {
       prop.destroy();
       this.props.delete(key);
     }
-    for (const [key, { x, y, frame, depth, size }] of wanted) {
+    for (const [key, { x, y, frame, depth, size, flip = false }] of wanted) {
       let prop = this.props.get(key);
       if (!prop) this.props.set(key, prop = this.add.image(x, y, BLANK));
       if (size && artPlace(frame)?.sheet === 'food') setFood(prop, frame, size);
       else setArt(prop, frame).setScale((size ?? 1) / SCALE);
-      prop.setPosition(x, y).setDepth(depth);
+      prop.setPosition(x, y).setDepth(depth).setFlipX(flip);
     }
     this.syncContainers();
   }
@@ -1468,9 +1483,9 @@ export class BistroScene extends Phaser.Scene {
       }
       if (!hero) continue;
       const { step, cell, task, carrying, cue } = hero;
-      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, cue, carrying: !!carrying || hero.load.length > 0 });
+      this.pose(actor.image, heroRoles[hero.id].frame, { step, cell, task, cue, carrying, loaded: hero.load.length > 0 });
       // Whoever plays their work leans over the station, so it is drawn behind them until they stop.
-      const doing = cue ?? (task?.stage === 'working' ? task : null);
+      const doing = cue ?? this.taskShown(task, carrying);
       const at = doing?.targetId && workClip(heroRoles[hero.id].frame, doing.operationId) ? doing.targetId : undefined;
       if (at === this.atWork.get(hero.id)) continue;
       if (at) this.atWork.set(hero.id, at);

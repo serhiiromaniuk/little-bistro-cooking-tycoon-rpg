@@ -1,7 +1,7 @@
 // Work the core ends at once, shown on one person for a moment (RL (c)). Never saved; nothing waits for it.
 import { isTimedPhase, type StepEvent } from '../core/clock';
 import type { DomainEvent } from '../core/commands';
-import { ASSEMBLE_ID, CHOP_ID, MIX_ID } from '../core/recipes';
+import { ASSEMBLE_ID, CHOP_ID, MIX_ID, TAKE_ID } from '../core/recipes';
 import type { GameState } from '../core/state';
 
 /** Work whose end leaves the food in empty hands, which hands nothing over. */
@@ -29,6 +29,8 @@ export function createCues(state: GameState) {
     // The helper has no events for his ware, so his hands tell of it. A hero's ware has its own.
     holds: !!person.carrying || ('xp' in person && !!person.load),
     makes: person.task?.stage === 'working' && MAKING.includes(person.task.operationId),
+    /** Taking products has a clip of its own, from the first touch. */
+    gathers: person.task?.stage === 'working' && person.task.operationId === TAKE_ID,
     /** A pan he has put on and watches. */
     watches: person.task?.operationId === 'heat' && person.task.stage === 'working',
     /** Where they are going or working, else where they last were. */
@@ -48,10 +50,10 @@ export function createCues(state: GameState) {
         if (person) cues.set(id, { operationId, targetId: person.at, task: person.task, from: state.tick });
       };
       // A handoff is told by the hands; a cook may put a new dish straight into the pan.
-      for (const [id, { holds, watches }] of now) {
+      for (const [id, { holds, watches, gathers }] of now) {
         const before = seen.get(id);
         if (!before) continue;
-        if (holds !== before.holds) { if (!before.makes) show(id, holds ? 'take' : 'put'); }
+        if (holds !== before.holds) { if (!before.makes && !gathers) show(id, holds ? 'take' : 'put'); }
         else if (watches && !before.watches) show(id, 'put');
       }
       for (const event of events) {

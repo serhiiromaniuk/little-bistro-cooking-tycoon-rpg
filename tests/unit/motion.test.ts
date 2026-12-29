@@ -3,9 +3,10 @@ import { heroRoles } from '../../src/content/heroes';
 import { startLayout } from '../../src/content/layout';
 import { operations } from '../../src/content/operations';
 import { worksAt } from '../../src/core/state';
-import { artPlace, sheets } from '../../src/scene/art';
+import { findDish } from '../../src/content/dishes';
+import { artPlace, SCALE, sheets } from '../../src/scene/art';
 import { project, view } from '../../src/scene/iso';
-import { cast, clipFrames, clips, facesLeft, guestClips, hasBack, playClip, seatClip, workClip, type ClipId } from '../../src/scene/motion';
+import { cast, clipFrames, clips, facesLeft, guestClips, hasBack, playClip, seatClip, taskWork, workClip, type ClipId } from '../../src/scene/motion';
 
 const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
 
@@ -42,13 +43,14 @@ describe('clips', () => {
 
   it('gives Lev the clip of each of his operations', () => {
     const his = operations.filter(({ stationIds }) => stationIds.some(id => worksAt('hero-1', id))).map(({ id }) => id);
-    const wanted: Record<string, ClipId> = { chop: 'chop', wash: 'wash', stack: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach' };
+    const wanted: Record<string, ClipId> = { chop: 'chop', wash: 'wash', stack: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach', gather: 'gather', pour: 'pour' };
     expect(his.sort()).toEqual(['assemble', 'chop', 'mix', 'stack', 'take', 'wash']);
     for (const [operationId, clip] of Object.entries(wanted)) {
       expect(workClip('lev', operationId)).toBe(clip);
-      const { ticks, frames } = { ticks: 1, ...clips[clip] };
-      const shown = Array.from({ length: frames }, (_, i) => playClip('lev', i * ticks, { work: { operationId, left: false } }).frame);
-      expect(shown).toEqual(Array.from({ length: 6 }, (_, i) => `lev-${clip}-front-0${i + 1}`));
+      const { ticks } = { ticks: 1, ...clips[clip] };
+      const played = clip === 'pour' ? [1, 2, 1, 2] : clip === 'reach' || clip === 'gather' ? [1, 2, 3, 3, 2, 1] : [1, 2, 3, 4, 5, 6];
+      const shown = played.map((_, i) => playClip('lev', i * ticks, { work: { operationId, left: false } }).frame);
+      expect(shown).toEqual(played.map(n => `lev-${clip}-front-0${n}`));
       for (const frame of shown) expect(artPlace(frame)?.frame.hand).toBeDefined();
       expect(playClip('lev', 3 * ticks, { work: { operationId, left: true }, reduced: true })).toEqual({ frame: `lev-${clip}-front-01`, flip: true });
     }
@@ -62,7 +64,7 @@ describe('clips', () => {
       expect(workClip('mira', operationId)).toBe(clip);
       for (const left of [false, true]) for (let tick = 0; tick < 6; tick++) {
         const pose = playClip('mira', tick, { work: { operationId, left } });
-        expect(pose).toEqual({ frame: `mira-${clip}-front-0${tick + 1}`, flip: left });
+        expect(pose).toEqual({ frame: `mira-${clip}-front-0${clip === 'reach' ? [1, 2, 3, 3, 2, 1][tick] : tick + 1}`, flip: left });
         if (clip === 'reach') expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
       }
     }
@@ -117,15 +119,16 @@ describe('clips', () => {
     const jobs = {
       helper: { clear: 'clear', wash: 'wash' },
       waiter: { order: 'write', pickup: 'reach', deliver: 'reach', return: 'reach' },
-      cook: { chop: 'chop', mix: 'stir', assemble: 'stir', heat: 'stir', pass: 'carry' },
-      assistant: { chop: 'chop', wash: 'wash' },
+      cook: { chop: 'chop', mix: 'stir', assemble: 'stir', heat: 'stir', gather: 'gather', pour: 'pour', pass: 'carry' },
+      assistant: { chop: 'chop', wash: 'wash', gather: 'carry' },
     } as const;
     for (const [person, errands] of Object.entries(jobs)) {
       for (const [operationId, clip] of Object.entries(errands)) {
         for (const left of [false, true]) for (let i = 0; i < 4; i++) {
-          const tick = clip === 'stir' ? i * 2 : i;
-          const pose = playClip(person, tick, { work: { operationId, left } });
-          expect(pose).toEqual({ frame: `${person}-${clip}-front-0${clip === 'carry' ? 1 : i + 1}`, flip: left });
+          const { ticks } = { ticks: 1, ...clips[clip] };
+          const pose = playClip(person, i * ticks, { work: { operationId, left }, carrying: operationId === 'gather' });
+          const n = clip === 'carry' ? 1 : clip === 'pour' ? 1 + i % 2 : clip === 'reach' || clip === 'gather' ? [1, 2, 3, 3][i] : i + 1;
+          expect(pose).toEqual({ frame: `${person}-${clip}-front-0${n}`, flip: left });
         }
       }
       for (const [dx, dy, direction, flip] of [[1, 0, 'front', false], [0, 1, 'front', true], [0, -1, 'back', false], [-1, 0, 'back', true]] as const) {
@@ -135,6 +138,37 @@ describe('clips', () => {
           expect(artPlace(pose.frame)!.frame.hand).toBeDefined();
         }
       }
+    }
+  });
+
+  it('gathers products at every source and pours tea and soup, but lays the rest out', () => {
+    for (const source of ['fridge', 'dry-shelf', 'tea-corner']) expect(operations.find(({ id }) => id === 'take')!.stationIds).toContain(source);
+    expect(taskWork('take', { dishId: 'pasta', stepsDone: 1 })).toBe('gather');
+    const plating = (dishId: string) => taskWork('assemble', { dishId, stepsDone: findDish(dishId)!.steps.length - 1 });
+    expect(['tea', 'soup', 'soup-water-milk', 'fried-eggs', 'pasta', 'hot-sandwich'].map(plating)).toEqual(['pour', 'pour', 'pour', 'assemble', 'assemble', 'assemble']);
+    // The sandwich is put together two steps before it is on its plate.
+    expect(taskWork('assemble', { dishId: 'hot-sandwich', stepsDone: 2 })).toBe('assemble');
+    expect(taskWork('chop', { dishId: 'soup', stepsDone: 1 })).toBe('chop');
+    expect(taskWork('wash', null)).toBe('wash');
+  });
+
+  it('holds the load on the hand of each facing, before the body, and pours over the counter', () => {
+    /** The hand from the foot, in units of the world. */
+    const hand = ({ frame, flip }: { frame: string; flip: boolean }) => {
+      const { hand, foot } = artPlace(frame)!.frame;
+      return { x: (hand![0] - foot[0]) / SCALE * (flip ? -1 : 1), up: (foot[1] - hand![1]) / SCALE };
+    };
+    for (const person of ['lev', 'cook']) for (const operationId of ['gather', 'pour']) {
+      const seen = [false, true].map(left => Array.from({ length: 12 }, (_, tick) => hand(playClip(person, tick, { work: { operationId, left } }))));
+      expect(seen[1]!.map(({ x, up }) => ({ x: -x, up }))).toEqual(seen[0]);
+      for (const { x, up } of seen[0]!) {
+        expect(x).toBeGreaterThan(8);
+        // The vessel is over the cup on the top, the tray at the waist.
+        if (operationId === 'pour') expect(up).toBeGreaterThan(26);
+        else expect(up).toBeLessThan(24);
+      }
+      // The tray stays level while the other hand goes for the products.
+      if (operationId === 'gather') expect(Math.max(...seen[0]!.map(({ up }) => up)) - Math.min(...seen[0]!.map(({ up }) => up))).toBeLessThan(3);
     }
   });
 

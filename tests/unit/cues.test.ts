@@ -197,7 +197,7 @@ describe('cues of the staff', () => {
 
 describe('a cue on someone without its clip', () => {
   it('stands in the first carry frame for a reach', () => {
-    expect(playClip('mira', 3, { work: { operationId: 'put', left: false } }).frame).toBe('mira-reach-front-04');
+    expect(playClip('mira', 3, { work: { operationId: 'put', left: false } }).frame).toBe('mira-reach-front-03');
     expect(playClip('student-1', 3, { work: { operationId: 'put', left: false } }).frame).toBe('student-1');
   });
 });

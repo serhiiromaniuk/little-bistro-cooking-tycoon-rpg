@@ -7,12 +7,18 @@ import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
 import { findDish } from '../../src/content/dishes';
 import { ingredients } from '../../src/content/ingredients';
+import { pickupStops } from '../../src/core/recipes';
 import { expiryOf } from '../../src/core/stock';
 import { createPauseController } from '../../src/core/pause';
 import { awaitEggs, raw } from '../unit/waiting';
 
 type Picture = { at: string; frame: string };
-type Sample = { tick: number; food: Picture[] };
+type Box = { left: number; top: number; right: number; bottom: number };
+/** One drawn frame: the food, the vessel poured from, the kettles at home, the frame of the cook and, at work, how he and the dish lie. */
+type Sample = {
+  tick: number; food: Picture[]; clip: string | null; at: string | null; pours: Record<string, string>; kettles: number;
+  dish: Box | null; face: Box | null; ware: Box[]; laid: Box | null;
+};
 
 /** Two guests wait: eggs for table 1, tea for table 2. */
 function waiting(): GameState {
@@ -27,8 +33,8 @@ function serving(state: GameState): GameState {
   return Object.assign(state, { phase: 'service', tick: 1000, phaseStartTick: 1000 });
 }
 
-/** Loads the game and records the pictures of food at every frame drawn from then on. */
-async function load(page: Page, state: GameState) {
+/** Loads the game and records the pictures of food, and this cook, at every frame drawn from then on. */
+async function load(page: Page, state: GameState, cook = 'hero-1') {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
@@ -38,15 +44,26 @@ async function load(page: Page, state: GameState) {
   if (await note.isVisible()) await note.tap();
   await page.addStyleTag({ content: '.dev-panel { display: none; }' });
   await page.waitForFunction(() => window.__bistro?.food);
-  await page.evaluate(() => {
+  await page.evaluate(cook => {
     const samples: unknown[] = [];
     Object.assign(window, { samples });
     const look = () => {
-      samples.push({ tick: window.__bistro!.session!().tick, food: window.__bistro!.food!() });
+      const game = window.__bistro!, state = game.state!(), { shown } = game.ware!();
+      const { task } = [...state.characters, ...state.staff].find(({ id }) => id === cook)!;
+      // Only at the counter, or measuring slows every frame.
+      const counter = game.decorProp!(`work-${cook}`) && task?.targetId === 'counter' ? game.roomSignals!().clear : null;
+      samples.push({
+        tick: game.session!().tick, food: game.food!(), clip: game.spriteClip!(cook), at: task?.stage === 'working' ? task.targetId : null,
+        pours: Object.fromEntries(Object.entries(shown).filter(([key]) => key.startsWith('pour-'))),
+        kettles: ['kettle-0', 'kettle-1'].filter(id => game.decorProp!(id)).length,
+        dish: counter?.[`held-work-${cook}`] ?? null, face: counter?.[`face-${cook}`] ?? null,
+        laid: counter ? game.decorProp!(`work-${cook}`)!.box : null,
+        ware: counter ? ['clean-plate', 'clean-cup'].flatMap(id => game.decorProp!(id)?.box ?? []) : [],
+      });
       requestAnimationFrame(look);
     };
     look();
-  });
+  }, cook);
 }
 
 const tap = async (page: Page, id: string) => {
@@ -97,6 +114,41 @@ async function followed(page: Page, dishId: string, path: string[]) {
   }
   expect(moves).toEqual(path);
   expect(samples.length - first).toBeGreaterThan(path.length);
+}
+
+/** The products are gathered at these places in turn, the load in one hand all the while. */
+async function gathered(page: Page, person: string, cook: string, dishId: string, sources: string[]) {
+  const samples = await page.evaluate(() => (window as unknown as { samples: Sample[] }).samples);
+  const gathering = samples.filter(({ clip }) => clip?.startsWith(`${person}-gather-`));
+  const at = gathering.filter(({ food }) => pictures(food, dishId).some(({ at }) => at === cook)).flatMap(({ at }) => at ?? []);
+  expect(at.filter((id, i) => id !== at[i - 1]), dishId).toEqual(sources);
+}
+
+/**
+ * Whatever is made at the counter is clear of the cook's head and of the clean stacks, and he pours from
+ * the one vessel there is, or from none.
+ */
+async function atCounter(page: Page, person: string, cook: string, dishId: string, vessel: string | null) {
+  const samples = await page.evaluate(() => (window as unknown as { samples: Sample[] }).samples);
+  const made = samples.filter(({ dish, food }) => dish && pictures(food, dishId).some(({ at }) => at === `work-${cook}`));
+  expect(made.length).toBeGreaterThan(0);
+  const share = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+    / ((a.right - a.left) * (a.bottom - a.top));
+  for (const { tick, dish, face, ware, laid } of made) {
+    expect(apart(dish!, face!), `${dishId} and his face at tick ${tick}`).toBe(true);
+    // The boxes of round things may meet at a corner where the pictures do not.
+    for (const stack of ware) expect(share(laid!, stack), `${dishId} and the stacks at tick ${tick}`).toBeLessThan(0.05);
+  }
+  const poured = samples.filter(({ pours }) => Object.keys(pours).length);
+  if (!vessel) return;
+  expect(poured.length).toBeGreaterThan(0);
+  for (const { tick, clip, pours, food, kettles } of poured) {
+    expect(pours, `tick ${tick}`).toEqual({ [`pour-${cook}`]: vessel });
+    expect(clip).toMatch(new RegExp(`^${person}-pour-`));
+    expect(pictures(food, dishId).map(({ at }) => at)).toEqual([`work-${cook}`]);
+    // The kettle in his hand has left the tea corner.
+    expect(kettles).toBe(vessel === 'pour-tea' ? 0 : 1);
+  }
 }
 
 const passPlace = /^pass-\d/;
@@ -152,6 +204,10 @@ test('Lev takes eggs and tea through every step, and each is drawn once', async 
   }
 
   await followed(page, 'fried-eggs', ['hero-1 -0', 'aside -0', 'hero-1 -0', 'pan-stove -heating', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-0', 'hero-2', 'meal-table-1']);
+  await gathered(page, 'lev', 'hero-1', 'fried-eggs', ['fridge']);
+  await gathered(page, 'lev', 'hero-1', 'tea', ['tea-corner']);
+  await atCounter(page, 'lev', 'hero-1', 'fried-eggs', null);
+  await atCounter(page, 'lev', 'hero-1', 'tea', 'pour-tea');
   // Tea moves up the pass when the eggs leave it.
   await followed(page, 'tea', ['hero-1 -0', 'pan-stove -0', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-1', 'pass-0', 'hero-2', 'meal-table-2']);
 });
@@ -161,7 +217,7 @@ test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ pa
   const state = waiting();
   Object.assign(state, { skills: ['F01', 'F07', 'F09', 'F10'], wroteOff: true, phase: 'night' });
   expect(dispatch(state, createPauseController(), { type: 'HIRE_WORKER', workerId: 'cook-1' }).accepted).toBe(true);
-  await load(page, serving(state));
+  await load(page, serving(state), 'cook-1');
 
   for (const [dishId, heating] of [['fried-eggs', '-heating'], ['tea', '-0']] as const) {
     await seen(page, dishId, 'cook-1 -0', `ostap-${dishId}-taken`);
@@ -174,6 +230,10 @@ test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ pa
   // He stands by and lifts it on the tick it is ready.
   await followed(page, 'fried-eggs', ['cook-1 -0', 'pan-stove -heating', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-0']);
   await followed(page, 'tea', ['cook-1 -0', 'pan-stove -0', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-1']);
+  await gathered(page, 'cook', 'cook-1', 'fried-eggs', ['fridge']);
+  await gathered(page, 'cook', 'cook-1', 'tea', ['tea-corner']);
+  await atCounter(page, 'cook', 'cook-1', 'fried-eggs', null);
+  await atCounter(page, 'cook', 'cook-1', 'tea', 'pour-tea');
 });
 
 function waitingForDish(dishId: string, day: number): GameState {
@@ -242,6 +302,8 @@ for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 
     await tap(page, 'table-1');
     await seen(page, dishId, 'meal-table-1', `${dishId}-table`);
     await followed(page, dishId, [...path, 'pass-0', 'hero-2', 'meal-table-1']);
+    await gathered(page, 'lev', 'hero-1', dishId, pickupStops(dishId, findDish(dishId)!.ingredients));
+    await atCounter(page, 'lev', 'hero-1', dishId, dishId === 'soup' ? 'pour-soup' : null);
   });
 }
 

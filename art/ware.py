@@ -7,9 +7,9 @@ the ware stands on, and the game puts it on the furniture (BistroScene)."""
 import math
 import random
 
-from food import FACING, U, at, blob, block, curls, disc, hoop, rod
+from food import FACING, IRON_SIZE, U, arranged, at, blob, block, curls, disc, hoop, pot, rod
 from render import ball, cylinder
-from stations import PORCELAIN
+from stations import PORCELAIN, kettle
 
 BLUE, SAUCE, CRUST, TEA = '#5B7F9C', '#7A4319', '#4E2A10', '#6B3410'
 FOAM, SUDS, CURL, LINEN = '#F4FBFF', '#CFE6F0', '#55702B', '#3E7F9E'
@@ -194,3 +194,42 @@ for p in range(HANDS + 1):
             WARE[f'tub-{p}-{c}'] = (lambda p=p, c=c: tub(p, c), *TUB_FRAME)
 for kind in MOST:
     WARE[f'work-wash-{kind}'] = (lambda kind=kind: washing(kind), *WASH)
+
+
+# The vessel a hand pours from, tilted, with what runs out of it. Its foot is the point of the fist; it faces
+# the right of the screen, like the people (art/people.py `pour`).
+
+def poured(build, grip, tilt, lip, fall, color, thick):
+    """`grip` and `lip` are points of the upright vessel as (ahead, up) in units, `fall` how far it runs down."""
+    import bpy
+    from mathutils import Matrix, Vector
+
+    build()
+    bpy.context.view_layer.update()
+    # Upright it faces grid x. Tip it about the fist, then turn it to the right of the screen.
+    whole = Matrix.Rotation(FACING, 4, 'Z') @ Matrix.Rotation(tilt, 4, 'Y') @ Matrix.Translation((-grip[0], 0, -grip[1]))
+    for obj in bpy.data.objects:
+        obj.matrix_world = whole @ obj.matrix_world
+    start = whole @ Vector((lip[0], 0, lip[1]))
+    ahead = Matrix.Rotation(FACING, 3, 'Z') @ Vector((1, 0, 0))
+    steps = 22
+    for i in range(steps + 1):
+        t = i / steps
+        # Out in a short arc, then straight down, thinner as it falls.
+        ball(tuple(start + ahead * 0.05 * math.sin(t * math.pi / 2) - Vector((0, 0, fall * t * t))), thick * (1.15 - 0.4 * t), color, roughness=0.3)
+
+
+def soup_pot(liquid):
+    def build():
+        # Its handles lie along the way it faces.
+        arranged(lambda: pot(liquid), -FACING, IRON_SIZE * 0.7)
+    return build
+
+
+POURS = {
+    'tea': lambda: poured(kettle, (-0.16, 0.14), 0.16, (0.24, 0.22), 0.07, '#A8622A', 0.018),
+    'soup': lambda: poured(soup_pot('#D9661A'), (-0.17, -0.09), 0.8, (0.2, 0.2), 0.13, '#E8792A', 0.03),
+    'soup-water-milk': lambda: poured(soup_pot('#FFF3D6'), (-0.17, -0.09), 0.8, (0.2, 0.2), 0.13, '#FFE9BC', 0.03),
+}
+for dish, model in POURS.items():
+    WARE[f'pour-{dish}'] = (model, (60, 60), (24, 28), None)

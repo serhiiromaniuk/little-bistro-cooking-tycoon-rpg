@@ -14,15 +14,16 @@ LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple
 PEOPLE = (*LOOKS, 'lev', 'mira', 'regular', 'critic', 'oksana', 'taras', 'cook', 'waiter', 'assistant', 'helper')
 STANDING = {name.removesuffix('-1'): name for name in PEOPLE if name not in ('lev', 'mira') and (name not in LOOKS or name.endswith('-1'))}
 # Everyone sits to the front and works turned to the right; src/scene/motion.ts has the same table.
-ONE_SIDED = ('sit', 'eat', 'pleased', 'chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
+ONE_SIDED = ('sit', 'eat', 'pleased', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour', 'write', 'clear', 'talk')
 # Food can lie in the hands of these, so each frame stores the point.
-HANDED = ('carry', 'chop', 'stir', 'wash', 'reach')
+HANDED = ('carry', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour')
+# The way back of a `reach` and a `gather` is their way out in reverse, so only that is drawn; motion.ts plays it both ways.
 CLIPS = {
-    'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 6, 'talk': 6},
-    'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 6},
+    'mira': {'idle': 2, 'walk': 8, 'carry': 8, 'write': 6, 'clear': 6, 'reach': 3, 'talk': 6},
+    'lev': {'idle': 2, 'walk': 8, 'carry': 8, 'chop': 6, 'stir': 6, 'wash': 6, 'reach': 3, 'gather': 3, 'pour': 2},
     'helper': {'idle': 2, 'walk': 8, 'carry': 4, 'clear': 4, 'wash': 4},
-    'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 4},
-    'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4},
+    'waiter': {'idle': 2, 'walk': 8, 'carry': 4, 'write': 4, 'reach': 3},
+    'cook': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'stir': 4, 'gather': 3, 'pour': 2},
     'assistant': {'idle': 2, 'walk': 8, 'carry': 4, 'chop': 4, 'wash': 4},
 }
 GUESTS = (*LOOKS, 'regular', 'oksana', 'critic', 'taras')
@@ -65,6 +66,8 @@ STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup':
 # The dishes with a picture of their own while they heat.
 HEATING = ('toast', 'fried-eggs', 'pasta', 'soup', 'pancakes', 'hot-sandwich', 'bruschetta',
            'mushroom-pasta', 'pizza', 'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
+# Dishes that run out of their kettle or pot at the counter: those with their own words for plating (src/content/dishes.ts).
+POURED = ('tea', 'soup', 'soup-water-milk')
 INGREDIENTS = ('tea', 'water', 'bread', 'cheese', 'eggs', 'butter', 'tomato', 'cucumber', 'oil', 'pasta', 'carrot',
                'potato', 'broth', 'flour', 'milk', 'mozzarella', 'basil', 'mushrooms', 'cream')
 ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus',
@@ -84,11 +87,13 @@ SHEETS = {
              *(f'food-{dish}-0' for dish in STAGES),
              *(f'food-{dish}-heating' for dish in HEATING),
              *(f'food-{dish}-burnt' for dish in STAGES if dish not in ('tea', 'salad', 'caprese', 'salad-cucumber-basil'))),
-    # Stacks of 1 to 6 plates and 1 to 2 cups, dirty ware on a table, the washing up and the tub with up to 3 pieces (art/ware.py).
+    # Stacks of 1 to 6 plates and 1 to 2 cups, dirty ware on a table, the washing up, the tub with up to 3 pieces and the
+    # vessels a hand pours from (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
                   for name in (*(f'plates-{n + 1}' for n in range(6)), 'cups-1', 'cups-2'))
             + ('dirty-plate', 'dirty-cup', 'work-wash-plate', 'work-wash-cup')
-            + tuple(f'tub-{p}-{c}' for p in range(4) for c in range(3) if 1 <= p + c <= 3),
+            + tuple(f'tub-{p}-{c}' for p in range(4) for c in range(3) if 1 <= p + c <= 3)
+            + tuple(f'pour-{dish}' for dish in POURED),
     # Every mark over the furniture and the people. The game cuts tags and frames to size (art/signals.py).
     'signals': ('bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
                 'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
@@ -401,8 +406,8 @@ def main():
                 frames[name] = render_icon(name)
             elif sheet in PEOPLE or sheet == 'standing':
                 model = (lambda: standing(name)) if sheet == 'standing' else (lambda: figure(sheet, name))
-                # The chair has the shadow of whoever sits on it. A guest's is narrow, or it alone widens every frame.
-                wide = 21 if 'couple' in name else 16 if sheet in GUESTS else 18
+                # The chair has the shadow of whoever sits on it. One person's is narrow, or it alone widens every frame.
+                wide = 21 if 'couple' in name else 18 if sheet == 'standing' else 16
                 shadow = None if sheet in PEOPLE and clip_of(name) in SEATED else ((32, 67.5), (wide, 4))
                 frames[name] = render(name, model, (64, 72), (32, 67), shadow)
             else:

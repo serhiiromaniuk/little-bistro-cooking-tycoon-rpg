@@ -90,7 +90,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   Playtest2 §7 «T60», RL (a), (c), acceptance 4 and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390, check `art/budget.py` after build and run `touch.spec.ts` for station changes.
 
-  - [ ] [hard] Lev and Ostap take products, carry a tray and pour tea or soup. Match poses to the real take and plate steps, including two sources, in `art/people.py`, `art/game.py`, `src/scene/motion.ts` and `BistroScene.ts`. Keep one load on its mirrored hand, then on the counter, clear of clean stacks. In `hot-sandwich-assemble.png` Lev blocks the bread, and in `soup-plate.png` his head cuts into the bowl. Reuse frames within the budget. Done when: motion and art unit tests cover both directions and `one-food.spec.ts` shows the tray, kettle and plate once each through the handoff.
+  - [x] [hard] Lev and Ostap take products, carry a tray and pour tea or soup.
   - [ ] [worker] Carry the tub and stack each washed piece. Animate Lev and the kitchen help from rack to sink, drainer and counter. In `11-wash.png` the tub hangs outside Lev’s arm. Follow interrupted washing and the clean dishwasher batch. Files: people sheets, `motion.ts`, `BistroScene.ts`, `session.ts`. Done when: `ware-round.spec.ts` and `wet-run.spec.ts` follow the same pieces through the hands and stacks, with no extra tub or lost ware in either direction.
   - [ ] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack. In `full-pass.png` Mira hides the selected eggs. Use the drawn hand point for each direction and standing fallback. Check the bench, faces, dish and neighbouring guests on both sides in the ten-type hall. Files: `art/people.py`, `art/game.py`, `motion.ts`, `BistroScene.ts`, `seats.ts`. Done when: `guest-clips.spec.ts`, `staff-motion.spec.ts` and `ware-round.spec.ts` show the hand and dish together, clear of the table and pass, with the selected dish visible.
   - [ ] [worker] Animate flame, steam, sizzle, sink water and the fridge door with at most four frames each, in `art/`, `src/scene/art.ts` and `BistroScene.ts`. Follow actual heat, washing and pickup, stop off screen, hold a readable frame under pause and reduced motion. Done when: `room-signals.spec.ts` follows both burners, wash and fridge through start and stop and checks a frozen frame. Leave the entrance for T61.
@@ -141,9 +141,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- 391 main turns before this review. After turn 392, 20 remain to 412. T60 has seven slices left, then T61 and T62.
-- `SCHEMA_VERSION` is 99. Floor props in `src/content/props.json` block paths. Peak texture estimate 95.79/96 MB after build.
-- `npm run check` passed. The 19m40s browser run had 21 failures and one skip. All failed cases passed on targeted reruns after fixture and timing fixes.
-- Day 1 served eight guests without wrong taps. First payment took 77.8 s in Chromium and 78.8 s in WebKit at 667×320.
-- Zone minima were 39 and 32 px. HUD coverage was 17.51% and 25.82% at 844×390 and 667×320 respectively.
+- After turn 392, 20 remain to 412. T60 has six slices left, then T61 and T62. `SCHEMA_VERSION` is still 99.
+- New clips `gather` and `pour` (`art/people.py work_pose`, `motion.ts taskWork`). `reach` and `gather` draw only the way out (`swings`). The tilted kettle and pots are `pour-*` in the ware sheet, hung on the hand point as the prop `pour-<id>`.
+- A person at work is drawn on the far corner of their cell, 16 units above its middle: judge new poses against the furniture from there.
+- One person's shadow is 16 units wide in the re-rendered sheets (`lev`, `mira`, `cook`, `waiter`). `helper` and `assistant` get it, and free some sheet, when they are next rendered.
+- Peak texture estimate 94.81/96 MB after build.
+- `npm run check` passed and `one-food.spec.ts` passed in Chromium. Other browser specs were not run; the clean stacks moved to the back of the counter.
 - Phone checks and renderer choice remain with the owner.

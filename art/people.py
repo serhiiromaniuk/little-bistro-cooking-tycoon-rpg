@@ -452,7 +452,7 @@ def hat(kind, color, band):
         lathe([(0.143, 0.146, 0.149), (0.205, 0.144, 0.147)], woven(band), steps=48, thickness=0.006)
 
 
-WORK = ('chop', 'stir', 'wash', 'reach', 'write', 'clear', 'talk')
+WORK = ('chop', 'stir', 'wash', 'reach', 'gather', 'pour', 'write', 'clear', 'talk')
 SEATED = ('sit', 'eat', 'pleased')
 
 
@@ -465,6 +465,7 @@ def work_pose(clip, phase):
     angle = math.tau * phase
     turn, nod, look, tool = 120, 0.14, -0.42, None
     hips, height = (0.0, 0.0), -0.008
+    holds, grip = None, {}
     if clip == 'chop':
         # Up slowly, down fast. The first frame is the cut.
         up = (0, 0.4, 0.85, 1, 0.8, 0.3)[round(phase * 6)]
@@ -474,11 +475,12 @@ def work_pose(clip, phase):
         arms = {-1: (1.02 + 0.2 * up, 0.62 + 0.55 * up, 0, 0.35), 1: (0.8, 0.72, 0, 0.55)}
         tool = 'knife', 0.12 - 0.7 * up
     elif clip == 'stir':
-        lean = 0.16 + 0.025 * math.cos(angle)
+        # The arms go out over the top, and the head stays back from the food.
+        lean = 0.07 + 0.02 * math.cos(angle)
         look += 0.05 * math.sin(angle)
-        hips = (0.012 * math.sin(angle), 0)
-        arms = {-1: (0.82 + 0.36 * math.cos(angle), 0.8, 0.2 * math.sin(angle), 0.25 - 0.6 * math.sin(angle)),
-                1: (0.75, 0.8, 0, 0.4)}
+        hips = (0.012 * math.sin(angle), 0.015)
+        arms = {-1: (1.3 + 0.14 * math.cos(angle), 0.4 - 0.1 * math.cos(angle), 0.1 * math.sin(angle), 0.1 - 0.35 * math.sin(angle)),
+                1: (1.0, 0.6, 0, 0.5)}
         tool = 'spoon', 0.5 + 0.3 * math.cos(angle)
     elif clip == 'wash':
         rub = math.cos(angle)
@@ -502,9 +504,22 @@ def work_pose(clip, phase):
         lean = 0.04 + 0.03 * math.sin(angle)
         nod = 0.08 * math.cos(angle)
         arms = {-1: (0.55 + 0.25 * math.sin(angle), 1.0, 0.2, 0.1), 1: (0.2, 0.55, 0, 0)}
+    elif clip == 'gather':
+        # The near hand keeps the load at the waist, while the far one goes into the shelf and comes back to it.
+        out = 1 - 1.5 * phase
+        turn, nod, look = 126, 0.04 + 0.12 * (1 - out), -0.5 + 0.3 * out
+        lean = 0.03 + 0.12 * out
+        arms = {-1: (0.6, 1.25, 0.05, 0.15), 1: (0.75 + 1.1 * out, 1.05 - 0.85 * out, 0, 0.6 - 0.5 * out)}
+        holds = -1
+    elif clip == 'pour':
+        # The near fist holds the vessel up over the top, and the far hand steadies it (art/ware.py).
+        turn, look = 138, -0.6
+        lean = 0.1 + 0.015 * math.cos(angle)
+        arms = {-1: (1.95 + 0.05 * math.cos(angle), 0.1, 0.05, 0.05), 1: (1.55, 0.3, 0, 0.4)}
+        holds, grip = -1, {-1: 'fist'}
     else:
-        # Out with both hands and back again.
-        out = math.sin(math.pi * (phase * 6 + 1) / 7)
+        # Out with both hands; the way back is the same.
+        out = math.sin(math.pi * (phase * 3 + 1) / 7)
         turn, nod, look = 108, 0.1 * out, -0.32
         lean = 0.03 + 0.26 * out
         hips = (0, 0.02 * out)
@@ -512,7 +527,7 @@ def work_pose(clip, phase):
     # The near foot stands half a step ahead, and the knees give as the body leans.
     legs = {-1: (0.035, 0.03 + lean * 0.12, 0), 1: (-0.035, 0.012 + lean * 0.08, 0)}
     return dict(turn=turn, height=height, lean=lean, head=look, nod=nod, hips=hips, legs=legs, arms=arms, tool=tool,
-                seated=False, carrying=clip == 'reach')
+                seated=False, carrying=clip == 'reach', holds=holds, grip=grip)
 
 
 def seat_pose(clip, phase):
@@ -772,7 +787,8 @@ def person(*, skin='light', hair_color='#5A3B28', style='short', hat_kind=None, 
         if pose and pose['carrying'] and side == (-1 if pose['turn'] > 90 else 1):
             hold = palm + Vector((0, 0, 0.04))
         elif pose and pose.get('holds') == side:
-            hold = palm + Vector((0, -0.05, 0.03))
+            # A vessel is hung on the point itself, all else lies on the hand.
+            hold = palm if grip else palm + Vector((0, -0.05, 0.03))
         elif pose and pose['tool'] and side == -1:
             held_tool(*pose['tool'], palm)
             hold = palm + Vector((0, 0, 0.04))

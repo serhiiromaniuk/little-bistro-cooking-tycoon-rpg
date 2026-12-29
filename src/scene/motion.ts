@@ -1,6 +1,8 @@
 // Which picture of a person shows what they are doing (RL (c)). No Phaser import.
 import type { Cell, LayoutEntry } from '../content/layout';
 import type { Guest } from '../core/guests';
+import { ASSEMBLE_ID, TAKE_ID } from '../core/recipes';
+import { pourFrame } from './art';
 
 type Step = { dx: number; dy: number; distance: number };
 type Pose = { frame: string; flip: boolean };
@@ -8,7 +10,7 @@ type Pose = { frame: string; flip: boolean };
 export type SeatPose = { clip: ClipId; left: boolean };
 
 /** A clip goes on by the distance walked, or by itself after so many game ticks (10 a second) on each frame. */
-type Clip = { frames: number; ticks?: number; back?: true };
+type Clip = { frames: number; ticks?: number; back?: true; /** Played there and back: the way back is not drawn. */ swings?: true };
 export const clips = {
   idle: { frames: 2, ticks: 4, back: true },
   walk: { frames: 8, back: true },
@@ -19,7 +21,10 @@ export const clips = {
   chop: { frames: 6, ticks: 1 },
   stir: { frames: 6, ticks: 2 },
   wash: { frames: 6, ticks: 1 },
-  reach: { frames: 6, ticks: 1 },
+  reach: { frames: 3, ticks: 1, swings: true },
+  /** One hand keeps the load, the other goes into the shelf and comes back to it. */
+  gather: { frames: 3, ticks: 2, swings: true },
+  pour: { frames: 2, ticks: 4 },
   write: { frames: 6, ticks: 1 },
   clear: { frames: 6, ticks: 1 },
   talk: { frames: 6, ticks: 1 },
@@ -30,10 +35,10 @@ export type ClipId = keyof typeof clips;
 const guest = ['idle', 'walk', 'sit', 'eat', 'pleased'] as const;
 export const cast: Readonly<Record<string, readonly ClipId[]>> = {
   mira: ['idle', 'walk', 'carry', 'write', 'clear', 'reach', 'talk'],
-  lev: ['idle', 'walk', 'carry', 'chop', 'stir', 'wash', 'reach'],
+  lev: ['idle', 'walk', 'carry', 'chop', 'stir', 'wash', 'reach', 'gather', 'pour'],
   helper: ['idle', 'walk', 'carry', 'clear', 'wash'],
   waiter: ['idle', 'walk', 'carry', 'write', 'reach'],
-  cook: ['idle', 'walk', 'carry', 'chop', 'stir'],
+  cook: ['idle', 'walk', 'carry', 'chop', 'stir', 'gather', 'pour'],
   assistant: ['idle', 'walk', 'carry', 'chop', 'wash'],
   'student-1': guest, 'student-2': guest, 'student-3': guest, 'student-4': guest,
   'grandma-1': guest, 'grandma-2': guest, 'grandma-3': guest, 'grandma-4': guest,
@@ -44,9 +49,9 @@ export const cast: Readonly<Record<string, readonly ClipId[]>> = {
   regular: guest, oksana: guest, critic: guest, taras: guest,
 };
 
-/** Staff have four carry and work frames; their walk and idle match the heroes. */
+/** Staff have at most four carry and work frames; all else matches the heroes. */
 export function clipFrames(person: string, clip: ClipId): number {
-  return ['helper', 'waiter', 'cook', 'assistant'].includes(person) && clip !== 'idle' && clip !== 'walk' ? 4 : clips[clip].frames;
+  return ['helper', 'waiter', 'cook', 'assistant'].includes(person) && clip !== 'walk' ? Math.min(4, clips[clip].frames) : clips[clip].frames;
 }
 
 /** Whether the clip is drawn from behind as well. Guests wait and pay facing the room. */
@@ -66,7 +71,17 @@ export function seatClip({ phase, smiling }: { phase: Guest['phase']; smiling: b
 export const workClips: Readonly<Record<string, ClipId>> = {
   order: 'write', board: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', payment: 'reach',
   chop: 'chop', wash: 'wash', stack: 'reach', shelve: 'reach', fetch: 'reach', drop: 'reach', carry: 'reach', mix: 'stir', assemble: 'stir', heat: 'stir', put: 'reach', take: 'reach', pass: 'reach',
+  gather: 'gather', pour: 'pour',
 };
+
+/**
+ * What working on a task looks like. Taking products is not the lift of one dish, which a cue calls `take`, and
+ * tea and soup are poured where other dishes are laid out.
+ */
+export function taskWork(operationId: string, food: { dishId: string; stepsDone: number } | null): string {
+  if (operationId === TAKE_ID) return 'gather';
+  return operationId === ASSEMBLE_ID && food && pourFrame(food.dishId, food.stepsDone) ? 'pour' : operationId;
+}
 
 /** The clip this person has for the operation. */
 export function workClip(person: string, operationId: string): ClipId | null {
@@ -94,13 +109,13 @@ export function playClip(person: string, tick: number, { step, work, carrying, s
   const held = (carrying || reaching) && has('carry') ? 'carry' : null;
   const clip = step ? (carrying && held) || 'walk' : seat ? seat.clip : doing ?? held ?? 'idle';
   if (!has(clip)) return { frame: person, flip: false };
-  const { ticks }: Clip = clips[clip];
+  const { ticks, swings }: Clip = clips[clip];
   const frames = clipFrames(person, clip);
   const flip = step ? step.dx < step.dy : work ? work.left : seat ? seat.left : previous?.flip ?? false;
   const behind = hasBack(person, clip) && (step ? step.dx + step.dy < 0 : previous?.frame.includes('-back-'));
   // Whoever stands with food in their hands holds the first frame of the stride.
   const at = reduced ? 0 : ticks ? Math.floor(tick / ticks) : Math.floor((step?.distance ?? 0) * 2 * frames);
-  const index = at % frames;
+  const beat = at % (swings ? 2 * frames : frames), index = beat < frames ? beat : 2 * frames - 1 - beat;
   // The standing picture doubles as the first idle.
   if (clip === 'idle' && !behind && !index) return { frame: person, flip };
   return { frame: `${person}-${clip}-${behind ? 'back' : 'front'}-0${index + 1}`, flip };

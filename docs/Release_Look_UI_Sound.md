@@ -63,18 +63,19 @@ Ukrainian lettering is never baked into a picture. State shapes from the Style G
 
 | Who | Clips (frames) | Total |
 |---|---|---|
-| Hero | idle 2 and walk 8 and carry 8, each in 2 directions; four kinds of work, 6 each | 60 |
-| Staff | idle 2, walk 8, carry 4, in 2 directions; two kinds of work, 4 each | 36 |
+| Hero | idle 2 and walk 8 and carry 8, each in 2 directions; three kinds of work, 6 each; reach 3; Lev also gather 3, pour 2 | 57, Lev 62 |
+| Staff | idle 2, walk 8, carry 4, in 2 directions; two kinds of work, 4 each (reach 3); the cook also gather 3, pour 2 | 35–41 |
 | Guest look | idle 2; walk 8 in 2 directions; sit 2; eat 4; pleased 2 | 26 |
 
-Lev's work is chop, stir, wash, reach. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop and stir, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
+Reach and gather play their frames there and back. Lev's work is chop, stir, wash, reach, gather, pour. Mira's is write, clear, reach, talk. Staff: helper clear and wash, waiter write and reach, cook chop, stir, gather and pour, assistant chop and wash. About 1,000 frames; keep one slice under 300. Objects add about 60.
 
 **What plays when.** Guest: queue, idle; to the table, to the till and leaving, walk; ordering and waiting for food, sit; eating, eat; paying, idle; smiling at the table, pleased, which is a seated clip. In the line only the bubble tells a smile. A guest returning ware has it in the hand they walk with, so guests walk with that forearm raised. Heroes and staff:
 
 | Operation | Clip |
 |---|---|
 | `chop`, `wash`, `clear` | the same name |
-| `mix`, `assemble`, `heat` | stir, at the counter or the stove |
+| `mix`, `assemble`, `heat` | stir, at the counter or the stove; plating a dish with its own words for it (tea, soup) is pour |
+| `take` at the products and the tea corner | gather: the near hand keeps the load, also at the second source |
 | `order`, `board` | write |
 | `warn`, greeting | talk |
 | `pickup`, `deliver`, `return`, `pass`, putting on and taking off the stove, payment | reach; who has no such clip stands in the first carry frame |
