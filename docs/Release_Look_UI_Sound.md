@@ -158,6 +158,8 @@ Current projection: start 4.37/5 MB, art 6.56/9 MB, offline 13.47/15 MB and text
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 
+Desktop stress measurement (2026-12-29, headless Chromium 161, Canvas, 844×390 viewport, 1948×900 render, 60 cap): 646 rendered intervals over about 11 s, 59.48 FPS, p50 16.7 ms, p95 19.5 ms, 0% over 50 ms. Twenty title/shift scene replacements with 2 heroes, 4 staff and 16 guest looks held 106 textures, 366–367 live objects, one game and 17 window/document listeners at the title; no browser or load errors. Heap and GPU memory were not measured. `art/budget.py`: start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB, repaint peak 95.69 MB (projected).
+
 Phone results stay pending until the owner tests; never claim them.
 
 ## Release acceptance

@@ -278,3 +278,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 cast motion: check feet and carried ware in both facings on real phones; not yet tested.
 - T60 returning couples: verify plate placement on both phones; desktop Chromium only.
 - T60: run «Стрес · 20» in a shift; its 4 staff and 16 guests now move, so see that the frame rate holds and nothing blinks when the guests change pictures.
+
+- T60 stress timing and 20 scene changes: desktop Chromium measured; real-phone pacing and memory remain untested.

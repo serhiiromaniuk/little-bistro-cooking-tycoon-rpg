@@ -103,7 +103,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Check 30 days of planned guest clips and every guest look's phases.
   - [x] [worker] Check returning couples' plate positions against their hand points and run the look and guest clip browser checks.
   - [x] [worker] Prove RL 4 with real clips for two heroes, four staff and over 12 looks in the stress harness; check failed loads, pause and reduced motion, feet and mirrored hands.
-  - [ ] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
+  - [x] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
 
 - [ ] T61 The lane outside, 10 turns
   - [ ] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7). Compare three compositions with `docs/art/style-target.jpg` at 844×390, keep the best in `art/` and pack the picture separately. Reserve space for the taller entrance and its name above the door: the overview now shows the name floating beyond the wall. In the terrace patch keep «Тераса зачинена» whole on screen and clear of table 7 and the HUD. Done when: the chosen picture fits the room at both phone sizes and `art/budget.py` counts it and the moving sheet within RL limits.
@@ -148,6 +148,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `?scene=stress` plays 4 staff and 16 looks (`src/scene/stress.ts`) by game time, so only a shift moves them; 8 looks are live at once. `stress-cast.spec.ts` passes in Chromium and WebKit.
-- The next slice measures this scene: `window.__bistro.stress()` lists its figures; the 20 scene changes and growth are still open.
-- `art/budget.py` (not rerun, no art change): start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB, repaint peak 95.69 MB.
+- T60 stress timing and 20 scene replacements passed in headless Chromium; measurements are in RL. Phone checks remain pending.
+- Repaint peak projection is 95.69/96 MB; T61 must recheck the budget.
+- `npm run check` passed typecheck but was stopped after over six minutes in a CPU-bound Vitest run without a summary; rerun for a complete result.
