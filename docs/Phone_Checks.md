@@ -293,3 +293,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 room combinations: inspect the lane and expansions on real phones; renderer choice remains provisional.
 
 - T61 hall lane patch: real phone checks remain pending; the renderer choice stays provisional.
+
+- T61 terrace lane patch: real phone checks remain pending; the renderer choice stays provisional.

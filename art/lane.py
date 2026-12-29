@@ -162,7 +162,7 @@ def roof(x, y, width, depth, height, color, chimney=False):
             cylinder((u + dx, -y - 0.5, high + 1.41), 0.17, 0.09, '#744436')
 
 
-def lane():
+def lane(terrace=False):
     """The open apron at the door leads to the narrow way round the deck."""
     grout = surface('grout', '#716957', '#9D8F79', 18, 0.9, bump=0.4)
     block(13.2, -6, -0.25, 2.4, 17, 0.12, grout)
@@ -172,7 +172,9 @@ def lane():
         for col in range(5 if y < 2.5 else 9):
             x = 12.23 + (col + 0.5 * (row % 2)) * 0.44
             h = random.uniform(0.105, 0.145)
-            block(x, y, -0.19 + h / 2, 0.426, 0.343, h, random.choice(PAVERS), 0.04)
+            paver = random.choice(PAVERS)
+            if not terrace or not (x < 14.2 and 2.7 < y < 7.4):
+                block(x, y, -0.19 + h / 2, 0.426, 0.343, h, paver, 0.04)
         if y < 2.5:
             continue
         block(16.13, y, -0.104, 0.21, 0.35, 0.2, PAVERS[0], 0.027)
@@ -182,7 +184,15 @@ def lane():
                 box((15.75, -y + (i - 2) * 0.064, -0.035), (0.29, 0.024, 0.02), '#343533', bevel=0.004)
     # A quiet stretch of paving behind the entrance and its sign.
     for i in range(16):
-        block(12.04, i * 0.5 + 0.25, -0.1, 0.17, 0.48, 0.18, PAVERS[1], 0.026)
+        if not terrace or not 2.7 < i * 0.5 + 0.25 < 7.4:
+            block(12.04, i * 0.5 + 0.25, -0.1, 0.17, 0.48, 0.18, PAVERS[1], 0.026)
+    if terrace:
+        # Continue the way along the outside of the deck, joining the existing cobbles.
+        for row in range(13, 22):
+            y = (row + 0.5) * 0.36
+            for col in range(3):
+                x = 16.25 + col * 0.44 + 0.22 * (row % 2)
+                block(x, y, -0.12, 0.426, 0.343, 0.14, PAVERS[(row + col) % 4], 0.04)
 
 
 def stream():
@@ -221,7 +231,7 @@ def stream():
             box((x, -2.22, -0.14), (0.045, 0.05, 0.58), LEAVES[2], bevel=0.01).rotation_euler.y = (j - 1.5) * 0.28
 
 
-def district(hall=False):
+def district(hall=False, terrace=False):
     global PAVERS
     random.seed(23)
     PAVERS = [surface('paving' + a, a, b, 11, 0.9, bump=0.55) for a, b in (
@@ -232,7 +242,7 @@ def district(hall=False):
     block(16.3, 18.25, -0.435, 4.2, 31.5, 0.36, lawn)
     block(16.3, -22, -0.435, 4.2, 16, 0.36, lawn)
     # Leave room at the entrance (12, 3.5) for the raised lintel and lettering.
-    lane()
+    lane(terrace)
     garden(hall)
     stream()
     red = (('#854838', '#C3795D'), ('#8F4938', '#D38465'), ('#7E4338', '#B56850'))
@@ -247,7 +257,11 @@ def district(hall=False):
         tree(x, y, h)
     for x, y in ((-1, 1), (-1, 4.8), (-0.8, 7.9), (0.7, -0.8), (3.2, -1), (8.5, -1.25),
                  (11.4, -0.8), (17, 4), (17, 5), (17.2, 8.5), (17, 9.3), (16.8, 11)):
+        before = set(bpy.context.collection.objects)
         bush(x, y, 0.6, True)
+        if terrace and (x, y) in ((17, 4), (17, 5)):
+            for obj in set(bpy.context.collection.objects) - before:
+                obj.hide_render = True
     # Scattered clover and flowers along the banks, and worn grass by the paths.
     for _ in range(180):
         x, y = random.uniform(-4, 12), random.uniform(8.2, 16)

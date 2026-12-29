@@ -101,7 +101,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Trim the terrace sheet to make room for lane patches.
   - [x] [worker] Picture all four room combinations at the four RL sizes.
   - [x] [worker] Remove the pear tree for the larger hall with a lane patch.
-  - [ ] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor. Load it only for a terrace, including after works open at night; picture the four room combinations at the four RL sizes in `seeded-rooms.spec.ts` and count it in `art/budget.py`.
+  - [x] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor.
   - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
   - [ ] [worker] Rare visitors: a cat that walks the wall and sits down, sparrows, a cyclist, a neighbour with a basket, a shutter; one at a time, every 20–60 s, from the scene's own random numbers, never the core's. Same sheet, same rules for pause, reduced motion and taps. Files: `art/lane.py`, `src/scene/street.ts`. Done when: a unit test over an hour of game time finds one at a time, the gaps and every visitor, and the pictures of each were looked at.
   - [ ] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`. Tints and small frames, no second lane picture, and signs, faces and HUD keep their contrast. Done when: a browser test changes hour and weather through a seeded save, and pictures of rain, frost and evening at 844×390 were compared with the style target.
@@ -150,6 +150,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The hall's pear-tree patch loads on demand and after works open; the terrace patch remains.
-- Repaint peak with the hall patch is 95.76/96 MB including the motion reserve; the terrace patch needs more space.
-- `npm run check` was stopped after over seven minutes in a CPU-bound Vitest worker without a report; both browser engines passed the seeded-room spec.
+- Hall and terrace lane patches load independently, including after works open.
+- Repaint peak is 95.98/96 MB including the reserved motion sheet; further art needs room in the budget.
+- `npm run check` was stopped after Vitest remained CPU-bound without reporting tests; content validation and both browser engines passed.

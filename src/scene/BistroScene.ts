@@ -647,7 +647,7 @@ export class BistroScene extends Phaser.Scene {
   private syncRoomPicture() {
     const colours = this.session.bistro();
     const layout = this.session.room(), room = roomFor(layout);
-    this.laneArt?.sync(room === 'room-large');
+    this.laneArt?.sync(room === 'room-large', !!layout.terrace);
     const paint = `${room},${colours.floor},${colours.wall}`;
     if (paint !== this.paintKey && roomLoaded(this, room)) {
       showRoom(this, this.roomImage, room, ...shadesOf(colours));

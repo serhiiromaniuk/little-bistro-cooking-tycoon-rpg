@@ -129,6 +129,7 @@ SHEETS = {
     'room-large': ('room-large',),
     'lane': ('lane',),
     'lane-hall': ('lane-hall',),
+    'lane-terrace': ('lane-terrace',),
     'terrace': ('terrace', 'terrace-closed'),
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.
@@ -415,8 +416,8 @@ def main():
     for sheet in wanted or SHEETS:
         frames = run[sheet] = {}
         for name in SHEETS[sheet]:
-            if name in ('lane', 'lane-hall'):
-                frames[name] = render(name, lambda: district(hall=name == 'lane-hall'), SIZE, ORIGIN, at_origin=True, exposure=0.32)
+            if name in ('lane', 'lane-hall', 'lane-terrace'):
+                frames[name] = render(name, lambda: district(hall=name == 'lane-hall', terrace=name == 'lane-terrace'), SIZE, ORIGIN, at_origin=True, exposure=0.32)
             elif name in STATIONS:
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, radii and (centre, radii), at_origin=not radii)

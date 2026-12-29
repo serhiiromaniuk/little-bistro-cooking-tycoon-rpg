@@ -46,6 +46,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       if (await note.isVisible()) await note.tap();
       await waitForLane(page);
       expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(flags.includes('larger-hall'));
+      expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(flags.includes('terrace'));
       await cameraSettled(page);
       await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain(flags.includes('larger-hall') ? 'room-large' : 'room');
       await expect.poll(() => page.evaluate(() => window.__bistro!.terrace!())).toBe(flags.includes('terrace') ? 'terrace' : null);
@@ -69,6 +70,23 @@ test('the hall patch loads when works open in the morning', async ({ page }) => 
   await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain('room-large');
   await waitForLane(page);
   expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(true);
+});
+
+test('the terrace patch loads when works open in the morning', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
+  const state = createGameState(1);
+  Object.assign(state, { day: 8, phase: 'night', works: { projectId: 'terrace', daysLeft: 0 }, story: { learned: ['larger-hall'], opened: [], hints: false } });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await resumeWithLooks(page, 0);
+  await waitForLane(page);
+  expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(false);
+  await page.getByRole('button', { name: 'Перейти до ранку' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro!.terrace!())).toBe('terrace');
+  await waitForLane(page);
+  expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(true);
 });
 
 for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {

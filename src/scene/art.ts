@@ -76,32 +76,46 @@ const LANE_DEPTH = -1;
  */
 export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const { textures } = scene, { events } = scene.game;
-  const key = sheetKey('lane'), patchKey = sheetKey('lane-hall');
+  const key = sheetKey('lane');
   const [footX, footY] = sheets.get('lane')!.frames.lane!.foot;
-  const crop = sheets.get('lane-hall')!.frames['lane-hall']!.spriteSourceSize;
-  let base: Phaser.GameObjects.Image | undefined, patch: Phaser.GameObjects.Image | undefined;
-  let baseFile: HTMLImageElement | undefined, patchFile: HTMLImageElement | undefined;
-  let baseRetry: number | undefined, patchRetry: number | undefined;
-  let hall = false, dead = false;
-  const ready = () => shown(!!base && (!hall || !!patch));
-  const loadPatch = () => {
-    if (dead || !hall || patchFile || patch) return;
-    if (textures.exists(patchKey)) {
-      patch = scene.add.image(view.offsetX - footX + crop.x, view.offsetY - footY + crop.y, patchKey).setOrigin(0).setDepth(LANE_DEPTH + 0.01);
-      ready();
-      return;
-    }
-    patchFile = new Image();
-    patchFile.onload = () => {
-      const file = patchFile!;
-      patchFile = undefined;
-      if (dead || !hall) return;
-      textures.addImage(patchKey, file);
-      loadPatch();
+  let base: Phaser.GameObjects.Image | undefined;
+  let baseFile: HTMLImageElement | undefined;
+  let baseRetry: number | undefined;
+  let dead = false;
+  const patches = (['lane-hall', 'lane-terrace'] as const).map((name, index) => {
+    const patchKey = sheetKey(name), crop = sheets.get(name)!.frames[name]!.spriteSourceSize;
+    let wanted = false, image: Phaser.GameObjects.Image | undefined, file: HTMLImageElement | undefined, retry: number | undefined;
+    const load = () => {
+      if (dead || !wanted || file || image) return;
+      if (textures.exists(patchKey)) {
+        image = scene.add.image(view.offsetX - footX + crop.x, view.offsetY - footY + crop.y, patchKey).setOrigin(0).setDepth(LANE_DEPTH + 0.01 + index * 0.01);
+        ready();
+        return;
+      }
+      file = new Image();
+      file.onload = () => {
+        const loaded = file!;
+        file = undefined;
+        if (dead || !wanted) return;
+        textures.addImage(patchKey, loaded);
+        load();
+      };
+      file.onerror = () => { file = undefined; retry = window.setTimeout(load, ROOM_RETRY); };
+      file.src = urls.get(name)!;
     };
-    patchFile.onerror = () => { patchFile = undefined; patchRetry = window.setTimeout(loadPatch, ROOM_RETRY); };
-    patchFile.src = urls.get('lane-hall')!;
-  };
+    const clear = () => {
+      window.clearTimeout(retry);
+      if (file) { file.onload = file.onerror = null; file.removeAttribute('src'); file = undefined; }
+      image?.destroy(); image = undefined;
+      if (textures.exists(patchKey)) textures.remove(patchKey);
+    };
+    return {
+      sync(next: boolean) { if (wanted !== next) { wanted = next; if (wanted) load(); else clear(); } },
+      ready: () => !wanted || !!image,
+      clear,
+    };
+  });
+  const ready = () => shown(!!base && patches.every(patch => patch.ready()));
   const load = () => {
     if (dead) return;
     if (textures.exists(key)) {
@@ -116,25 +130,19 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   };
   events.once('postrender', load);
   return {
-    sync(wantHall: boolean) {
-      if (wantHall === hall) return;
-      hall = wantHall;
-      if (hall) loadPatch();
-      else {
-        window.clearTimeout(patchRetry);
-        if (patchFile) { patchFile.onload = patchFile.onerror = null; patchFile.removeAttribute('src'); patchFile = undefined; }
-        patch?.destroy(); patch = undefined;
-        if (textures.exists(patchKey)) textures.remove(patchKey);
-      }
+    sync(wantHall: boolean, wantTerrace: boolean) {
+      patches[0]!.sync(wantHall);
+      patches[1]!.sync(wantTerrace);
       ready();
     },
     destroy() {
       dead = true;
       events.off('postrender', load);
-      window.clearTimeout(baseRetry); window.clearTimeout(patchRetry);
-      for (const file of [baseFile, patchFile]) if (file) { file.onload = file.onerror = null; file.removeAttribute('src'); }
-      base?.destroy(); patch?.destroy();
-      for (const texture of [key, patchKey]) if (textures.exists(texture)) textures.remove(texture);
+      window.clearTimeout(baseRetry);
+      if (baseFile) { baseFile.onload = baseFile.onerror = null; baseFile.removeAttribute('src'); }
+      base?.destroy();
+      patches.forEach(patch => patch.clear());
+      if (textures.exists(key)) textures.remove(key);
     },
   };
 }
