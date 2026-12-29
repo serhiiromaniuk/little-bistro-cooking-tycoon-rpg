@@ -30,7 +30,7 @@ def project(looks, room_scale):
     rooms = sum(sheet(name)[0] + (DEST / f'{name}-mask.webp').stat().st_size
                 for name in ('room', 'room-large'))
     stations, terrace = sheet('stations'), sheet('terrace')
-    lane = sheet('lane')
+    lane = sheets(('lane', 'lane-hall'))
     # The kitchen sheets are complete. Count their packed dimensions, including padding and gaps.
     props, objects = sheets(('food', 'ware', 'decor', 'signals'))
     interface = sum(sheet(name, PAGE)[0] for name in ('icons', 'portraits', 'hud'))

@@ -26,6 +26,8 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
   ] as const) {
     test(`lane ${name} at ${width}×${height}`, async ({ page }, info) => {
       const flags: readonly string[] = built;
+      const requests: string[] = [];
+      page.on('request', request => requests.push(new URL(request.url()).pathname));
       await page.setViewportSize({ width, height });
       let seed = 1;
       while (weatherOf(seed, 8).id !== 'clear') seed++;
@@ -43,6 +45,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await waitForLane(page);
+      expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(flags.includes('larger-hall'));
       await cameraSettled(page);
       await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain(flags.includes('larger-hall') ? 'room-large' : 'room');
       await expect.poll(() => page.evaluate(() => window.__bistro!.terrace!())).toBe(flags.includes('terrace') ? 'terrace' : null);
@@ -50,6 +53,23 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     });
   }
 }
+
+test('the hall patch loads when works open in the morning', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
+  const state = createGameState(1);
+  Object.assign(state, { day: 8, phase: 'night', works: { projectId: 'larger-hall', daysLeft: 0 }, story: { learned: ['larger-hall'], opened: [], hints: false } });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await resumeWithLooks(page, 0);
+  await waitForLane(page);
+  expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(false);
+  await page.getByRole('button', { name: 'Перейти до ранку' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain('room-large');
+  await waitForLane(page);
+  expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(true);
+});
 
 for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
   for (const room of ['hall', 'terrace'] as const) {

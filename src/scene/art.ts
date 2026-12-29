@@ -72,37 +72,70 @@ const LANE_DEPTH = -1;
 /**
  * The lane is only scenery. It comes by itself after the first drawn frame, past Phaser's loader, so
  * nothing waits for it: the game plays on over the plain ground until it arrives, or without it.
- * `shown` is told once it is in the scene. Call the result to give it up.
+ * `shown` tracks whether the lane and the current room’s patch are both ready.
  */
-export function addLane(scene: Phaser.Scene, shown: () => void) {
-  const key = sheetKey('lane'), { textures } = scene, { events } = scene.game;
-  // Its foot is the grid's origin, at 1 px for a unit of the world.
+export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
+  const { textures } = scene, { events } = scene.game;
+  const key = sheetKey('lane'), patchKey = sheetKey('lane-hall');
   const [footX, footY] = sheets.get('lane')!.frames.lane!.foot;
-  let image: HTMLImageElement | undefined, retry: number | undefined;
-  const show = () => {
-    scene.add.image(view.offsetX - footX, view.offsetY - footY, key).setOrigin(0).setDepth(LANE_DEPTH);
-    shown();
+  const crop = sheets.get('lane-hall')!.frames['lane-hall']!.spriteSourceSize;
+  let base: Phaser.GameObjects.Image | undefined, patch: Phaser.GameObjects.Image | undefined;
+  let baseFile: HTMLImageElement | undefined, patchFile: HTMLImageElement | undefined;
+  let baseRetry: number | undefined, patchRetry: number | undefined;
+  let hall = false, dead = false;
+  const ready = () => shown(!!base && (!hall || !!patch));
+  const loadPatch = () => {
+    if (dead || !hall || patchFile || patch) return;
+    if (textures.exists(patchKey)) {
+      patch = scene.add.image(view.offsetX - footX + crop.x, view.offsetY - footY + crop.y, patchKey).setOrigin(0).setDepth(LANE_DEPTH + 0.01);
+      ready();
+      return;
+    }
+    patchFile = new Image();
+    patchFile.onload = () => {
+      const file = patchFile!;
+      patchFile = undefined;
+      if (dead || !hall) return;
+      textures.addImage(patchKey, file);
+      loadPatch();
+    };
+    patchFile.onerror = () => { patchFile = undefined; patchRetry = window.setTimeout(loadPatch, ROOM_RETRY); };
+    patchFile.src = urls.get('lane-hall')!;
   };
   const load = () => {
-    // A restarted scene can find it still there.
-    if (textures.exists(key)) return show();
-    image = new Image();
-    image.onload = () => {
-      textures.addImage(key, image!);
-      show();
-    };
-    image.onerror = () => { retry = window.setTimeout(load, ROOM_RETRY); };
-    image.src = urls.get('lane')!;
+    if (dead) return;
+    if (textures.exists(key)) {
+      base = scene.add.image(view.offsetX - footX, view.offsetY - footY, key).setOrigin(0).setDepth(LANE_DEPTH);
+      ready();
+      return;
+    }
+    baseFile = new Image();
+    baseFile.onload = () => { textures.addImage(key, baseFile!); baseFile = undefined; load(); };
+    baseFile.onerror = () => { baseFile = undefined; baseRetry = window.setTimeout(load, ROOM_RETRY); };
+    baseFile.src = urls.get('lane')!;
   };
   events.once('postrender', load);
-  return () => {
-    events.off('postrender', load);
-    window.clearTimeout(retry);
-    if (image) {
-      image.onload = image.onerror = null;
-      image.removeAttribute('src');
-    }
-    if (textures.exists(key)) textures.remove(key);
+  return {
+    sync(wantHall: boolean) {
+      if (wantHall === hall) return;
+      hall = wantHall;
+      if (hall) loadPatch();
+      else {
+        window.clearTimeout(patchRetry);
+        if (patchFile) { patchFile.onload = patchFile.onerror = null; patchFile.removeAttribute('src'); patchFile = undefined; }
+        patch?.destroy(); patch = undefined;
+        if (textures.exists(patchKey)) textures.remove(patchKey);
+      }
+      ready();
+    },
+    destroy() {
+      dead = true;
+      events.off('postrender', load);
+      window.clearTimeout(baseRetry); window.clearTimeout(patchRetry);
+      for (const file of [baseFile, patchFile]) if (file) { file.onload = file.onerror = null; file.removeAttribute('src'); }
+      base?.destroy(); patch?.destroy();
+      for (const texture of [key, patchKey]) if (textures.exists(texture)) textures.remove(texture);
+    },
   };
 }
 

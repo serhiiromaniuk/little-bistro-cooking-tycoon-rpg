@@ -283,6 +283,7 @@ export class BistroScene extends Phaser.Scene {
   private retryRoomAt = 0;
   /** Whether the lane behind the room has arrived. */
   private laneShown = false;
+  private laneArt?: ReturnType<typeof addLane>;
   /** The leaf of the door to the lane, which opens and shuts apart from its frame. */
   private doorLeaf!: Phaser.GameObjects.Image;
   /** The bistro's name over the door, and the wood it is written on. */
@@ -357,14 +358,15 @@ export class BistroScene extends Phaser.Scene {
     this.events.once('shutdown', cleanupResize);
     this.events.once('destroy', cleanupResize);
     this.laneShown = false;
-    const dropLane = addLane(this, () => {
-      this.laneShown = true;
+    const laneArt = this.laneArt = addLane(this, ready => {
+      this.laneShown = ready;
       this.drawStill();
     });
     const cleanupLane = () => {
       this.events.off('shutdown', cleanupLane);
       this.events.off('destroy', cleanupLane);
-      dropLane();
+      laneArt.destroy();
+      this.laneArt = undefined;
     };
     this.events.once('shutdown', cleanupLane);
     this.events.once('destroy', cleanupLane);
@@ -645,6 +647,7 @@ export class BistroScene extends Phaser.Scene {
   private syncRoomPicture() {
     const colours = this.session.bistro();
     const layout = this.session.room(), room = roomFor(layout);
+    this.laneArt?.sync(room === 'room-large');
     const paint = `${room},${colours.floor},${colours.wall}`;
     if (paint !== this.paintKey && roomLoaded(this, room)) {
       showRoom(this, this.roomImage, room, ...shadesOf(colours));

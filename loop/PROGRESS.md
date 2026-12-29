@@ -100,7 +100,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Give the building visible ground, outer walls and guests a real door (review A6, A12).
   - [x] [worker] Trim the terrace sheet to make room for lane patches.
   - [x] [worker] Picture all four room combinations at the four RL sizes.
-  - [ ] [worker] Lane versions for the larger hall and the terrace, as patches over the same picture: the hall takes the pear tree and the lawn below it, the lane goes round the terrace, and no tree, bed or bush shows through a floor. Load only the patches a room needs, also after works are finished at night. Files: `art/lane.py`, `art/pack.py`, `art.ts`, `BistroScene.ts`. Done when: `seeded-rooms.spec.ts` pictures the four combinations at the four RL sizes without a seam or a stray object, and `art/budget.py` counts the patches.
+  - [x] [worker] Remove the pear tree for the larger hall with a lane patch.
+  - [ ] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor. Load it only for a terrace, including after works open at night; picture the four room combinations at the four RL sizes in `seeded-rooms.spec.ts` and count it in `art/budget.py`.
   - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
   - [ ] [worker] Rare visitors: a cat that walks the wall and sits down, sparrows, a cyclist, a neighbour with a basket, a shutter; one at a time, every 20–60 s, from the scene's own random numbers, never the core's. Same sheet, same rules for pause, reduced motion and taps. Files: `art/lane.py`, `src/scene/street.ts`. Done when: a unit test over an hour of game time finds one at a time, the gaps and every visitor, and the pictures of each were looked at.
   - [ ] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`. Tints and small frames, no second lane picture, and signs, faces and HUD keep their contrast. Done when: a browser test changes hour and weather through a seeded save, and pictures of rain, frost and evening at 844×390 were compared with the style target.
@@ -149,7 +150,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Seeded room pictures now cover both expansions independently and together, at all four RL sizes.
-- `npm run check` was stopped in Vitest without results; typecheck, content, packing, build and seeded-room browser spec passed.
-- Lane patches remain undone; peak repaint is 95.66/96 MB including the motion reserve, leaving about 0.34 MB.
-- The door is at (12, 5), `DOOR` in `BistroScene.ts`.
+- The hall's pear-tree patch loads on demand and after works open; the terrace patch remains.
+- Repaint peak with the hall patch is 95.76/96 MB including the motion reserve; the terrace patch needs more space.
+- `npm run check` was stopped after over seven minutes in a CPU-bound Vitest worker without a report; both browser engines passed the seeded-room spec.

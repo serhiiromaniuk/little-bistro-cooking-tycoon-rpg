@@ -62,6 +62,11 @@ def sprite(source, name, spec, animated=False, figure=False):
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
+    if name == 'lane-hall':
+        # A feathered crop of the same district, with the pear tree removed.
+        alpha = Image.new('L', render.size)
+        ImageDraw.Draw(alpha).rectangle((475, 410, 630, 530), fill=255)
+        render.putalpha(alpha.filter(ImageFilter.GaussianBlur(4)))
     if figure:
         padded = Image.new('RGBA', (render.width, render.height + FOOT_ROOM * SCALE))
         padded.paste(render, (0, 0))
@@ -121,7 +126,7 @@ def atlas(source, sheet, specs):
         width, height = image.size
         # A wide, airy piece like the garland is mostly empty, and the game cuts panels from edge to edge.
         # The game reads the top of a figure's trim to hang its marks just above it.
-        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations', 'food', 'ware', 'terrace') or figure
+        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations', 'food', 'ware', 'terrace') or figure or sheet == 'lane-hall'
         left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2
@@ -179,13 +184,13 @@ def pack(source, dest):
         staging = Path(tmp)
         for sheet, specs in run.items():
             page, data = atlas(source, sheet, specs)
-            if sheet == 'lane':
-                if page.size != (1400, 800) or page.getchannel('A').getextrema() != (255, 255):
+            if sheet in ('lane', 'lane-hall'):
+                if sheet == 'lane' and (page.size != (1400, 800) or page.getchannel('A').getextrema() != (255, 255)):
                     raise ValueError('Expected a full 1400×800 lane')
                 # A little haze keeps the wall and the sprites in front of the street.
-                page = ImageEnhance.Color(page.convert('RGB')).enhance(0.78)
+                page = ImageEnhance.Color(page.convert('RGB') if sheet == 'lane' else page).enhance(0.78)
                 page = page.filter(ImageFilter.GaussianBlur(0.55))
-            page.save(staging / f'{sheet}.webp', quality=92 if sheet == 'lane' else 85, method=6)
+            page.save(staging / f'{sheet}.webp', quality=92 if sheet in ('lane', 'lane-hall') else 85, method=6)
             if sheet in ROOMS:
                 tint_mask(source, sheet, data).save(staging / f'{sheet}-mask.webp', quality=50, alpha_quality=70, method=6)
             (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))

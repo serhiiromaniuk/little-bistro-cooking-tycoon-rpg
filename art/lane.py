@@ -61,7 +61,7 @@ def tree(x, y, height, pear=False):
     foliage(x, y, height * 0.82 - 0.24, height * 0.25, LEAVES[3])
 
 
-def garden():
+def garden(hall=False):
     earth = surface('loam', '#473A2E', '#7D5E42', 18, 0.95, bump=0.7)
     for row, (x, y, length) in enumerate(((1.5, 9.05, 2.25), (4.1, 9.05, 2.25), (2.8, 10.4, 3.6))):
         block(x, y, -0.12, length, 0.94, 0.24, earth)
@@ -81,7 +81,11 @@ def garden():
                 if row == 1:
                     for j in range(3):
                         ball((px + j * 0.055, -py, 0.21 + j * 0.05), 0.045, '#9E86AC')
+    before = set(bpy.context.collection.objects)
     tree(6.7, 9.6, 2.1, pear=True)
+    if hall:
+        for obj in set(bpy.context.collection.objects) - before:
+            obj.hide_render = True
     for x, y in ((0, 9), (5.55, 9.7), (6.4, 10.6), (9.4, 9.5), (10.25, 9.6), (11.2, 10.1)):
         bush(x, y, 0.42, True)
     for i in range(9):
@@ -217,7 +221,7 @@ def stream():
             box((x, -2.22, -0.14), (0.045, 0.05, 0.58), LEAVES[2], bevel=0.01).rotation_euler.y = (j - 1.5) * 0.28
 
 
-def district():
+def district(hall=False):
     global PAVERS
     random.seed(23)
     PAVERS = [surface('paving' + a, a, b, 11, 0.9, bump=0.55) for a, b in (
@@ -229,7 +233,7 @@ def district():
     block(16.3, -22, -0.435, 4.2, 16, 0.36, lawn)
     # Leave room at the entrance (12, 3.5) for the raised lintel and lettering.
     lane()
-    garden()
+    garden(hall)
     stream()
     red = (('#854838', '#C3795D'), ('#8F4938', '#D38465'), ('#7E4338', '#B56850'))
     slate = (('#465459', '#7D9295'), ('#52636F', '#839698'), ('#3F505F', '#728089'))

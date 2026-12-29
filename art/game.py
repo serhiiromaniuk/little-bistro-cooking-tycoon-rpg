@@ -12,7 +12,7 @@ LOOK_LIMIT = 6
 
 
 def scale_of(name):
-    if name == 'lane':
+    if name.startswith('lane'):
         return 1
     return ROOM_SCALE if name in ('room', 'room-large') else SCALE
 
@@ -128,6 +128,7 @@ SHEETS = {
     'room': ('room',),
     'room-large': ('room-large',),
     'lane': ('lane',),
+    'lane-hall': ('lane-hall',),
     'terrace': ('terrace', 'terrace-closed'),
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.
@@ -414,8 +415,8 @@ def main():
     for sheet in wanted or SHEETS:
         frames = run[sheet] = {}
         for name in SHEETS[sheet]:
-            if name == 'lane':
-                frames[name] = render(name, district, SIZE, ORIGIN, at_origin=True, exposure=0.32)
+            if name in ('lane', 'lane-hall'):
+                frames[name] = render(name, lambda: district(hall=name == 'lane-hall'), SIZE, ORIGIN, at_origin=True, exposure=0.32)
             elif name in STATIONS:
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, radii and (centre, radii), at_origin=not radii)
