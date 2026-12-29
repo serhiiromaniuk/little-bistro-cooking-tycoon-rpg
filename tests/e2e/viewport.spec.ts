@@ -3,45 +3,83 @@ import { awaitEggs, awaitToast, cooked, plated, takeWares } from '../unit/waitin
 import { advanceUntil, collect, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, skipComic } from './fixtures';
 import type { Page } from '@playwright/test';
 
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
-  for (const side of ['left', 'right'] as const) {
-    test(`${size.width}x${size.height}, inset ${side}: controls fit`, async ({ page }) => {
-      await page.setViewportSize(size);
-      // The tightest phone also has the worst case around the task panel: an alert and the fullscreen note.
-      const tight = size.width === 667;
-      await page.goto(tight ? '/?renderer=canvas&notice-fixture' : '/?renderer=canvas');
-      if (tight) await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-      await playMorning(page);
-      await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
-      await page.locator('.game-screen').evaluate((el, side) => {
-        (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-        (el as HTMLElement).style.setProperty('--safe-top', '12px');
-        (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-      }, side);
-      const boxes = await page.locator('.hud button:not(.hint-card button), .back-button, .dev-panel > button').evaluateAll(elements => elements.map(element => {
-        const r = element.getBoundingClientRect();
-        return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
-      }));
-      // Two portraits, «Огляд», «Відкрити», «Бістро», «Пауза», the clock and the diagnostics.
-      await expect(page.getByRole('button', { name: 'Бістро', exact: true })).toBeVisible();
-      expect(boxes).toHaveLength(8);
-      for (const box of boxes) {
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
-        expect(box.right).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
-        expect(box.y).toBeGreaterThanOrEqual(12);
-        expect(box.bottom).toBeLessThanOrEqual(size.height - 12);
-      }
-      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i], b = boxes[j];
-        expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y).toBe(true);
-      }
-      expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
-      if (tight) await assembleByTaps(page, side, size);
-    });
-  }
+const SIZES = [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }];
+const SIDES = ['left', 'right'] as const;
+type Side = typeof SIDES[number];
+
+/** A phone's safe area with the notch on one side. One loaded page is resized and re-edged for each case. */
+async function safeArea(page: Page, side: Side) {
+  await page.locator('.game-screen').evaluate((el, side) => {
+    const { style } = el as HTMLElement;
+    style.removeProperty(`--safe-${side === 'left' ? 'right' : 'left'}`);
+    style.setProperty(`--safe-${side}`, '44px');
+    style.setProperty('--safe-top', '12px');
+    style.setProperty('--safe-bottom', '12px');
+    window.dispatchEvent(new Event('resize'));
+  }, side);
 }
+
+/** A fullscreen window cannot be resized. A request that never settles changes nothing else (fullscreen.spec). */
+async function staysWindowed(page: Page, browserName: string) {
+  if (browserName === 'chromium') await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: () => new Promise(() => {}) }));
+}
+
+/** The eight controls of an empty morning are 44 px, inside the safe area and apart. */
+async function expectMorningControls(page: Page, side: Side, size: { width: number; height: number }) {
+  const at = `${size.width}x${size.height} ${side}`;
+  const boxes = await page.locator('.hud button:not(.hint-card button), .back-button, .dev-panel > button').evaluateAll(elements => elements.map(element => {
+    const r = element.getBoundingClientRect();
+    return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+  }));
+  // Two portraits, «Огляд», «Відкрити», «Бістро», «Пауза», the clock and the diagnostics.
+  await expect(page.getByRole('button', { name: 'Бістро', exact: true })).toBeVisible();
+  expect(boxes, at).toHaveLength(8);
+  for (const box of boxes) {
+    expect(box.width, at).toBeGreaterThanOrEqual(44);
+    expect(box.height, at).toBeGreaterThanOrEqual(44);
+    expect(box.x, at).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+    expect(box.right, at).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+    expect(box.y, at).toBeGreaterThanOrEqual(12);
+    expect(box.bottom, at).toBeLessThanOrEqual(size.height - 12);
+  }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i]!, b = boxes[j]!;
+    expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y, at).toBe(true);
+  }
+  expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })), at).toEqual(size);
+}
+
+test('controls fit at the three wider sizes with either inset', async ({ page, browserName }) => {
+  await page.setViewportSize(SIZES[1]!);
+  await page.goto('/?renderer=canvas');
+  await staysWindowed(page, browserName);
+  await playMorning(page);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+  for (const size of SIZES.slice(1)) {
+    await page.setViewportSize(size);
+    for (const side of SIDES) {
+      await safeArea(page, side);
+      await expectMorningControls(page, side, size);
+    }
+  }
+});
+
+test('667x320: controls and the task panel fit with either inset, and the toast is assembled by taps', async ({ page }) => {
+  const size = SIZES[0]!;
+  await page.setViewportSize(size);
+  // The tightest phone also has the worst case around the task panel: an alert and the fullscreen note.
+  await page.goto('/?renderer=canvas&notice-fixture');
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await playMorning(page);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+  for (const side of SIDES) {
+    await safeArea(page, side);
+    await expectMorningControls(page, side, size);
+  }
+  // The work itself does not depend on the side, so only the left one goes through all of it.
+  await assembleByTaps(page, 'left', size);
+  await openPanel(page, 'right', size);
+});
 
 /** Every panel control is large and, with the panel itself, clear of everything else on screen. */
 async function expectPanelClear(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
@@ -89,27 +127,34 @@ async function continueSeeded(page: Page, state: GameState, side: 'left' | 'righ
   await page.getByRole('button', { name: 'Продовжити' }).tap();
 }
 
-async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width: number; height: number }) {
+const tapCounter = async (page: Page) => {
+  const counter = await targetPoint(page, 'counter');
+  await page.touchscreen.tap(counter.x, counter.y);
+};
+
+/** A toast to assemble: the panel is clear of everything, with the fullscreen note and after it. */
+async function openPanel(page: Page, side: Side, size: { width: number; height: number }) {
   const panel = page.locator('.task-panel');
-  const pad = panel.getByRole('button', { name: 'Торкайся, щоб збирати: Тост із сиром' });
-  const task = async () => (await heroes(page))[0]!.task;
-  const tapCounter = async () => {
-    const counter = await targetPoint(page, 'counter');
-    await page.touchscreen.tap(counter.x, counter.y);
-  };
   await continueSeeded(page, awaitToast(createGameState(1)), side);
   await expect(panel).toHaveCount(0);
   await page.locator('.hud-info').tap();
   await expect(page.locator('.shift-panel')).toContainText('Перша причина');
   await page.getByRole('button', { name: 'Закрити' }).tap();
   await collect(page);
-  await tapCounter();
+  await tapCounter(page);
   await expect(panel).toBeVisible();
   await expectPanelClear(page, side, size);
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await expect(page.locator('.fullscreen-note')).toHaveCount(0);
   await expectPanelClear(page, side, size);
-  if (side === 'left') await page.screenshot({ path: test.info().outputPath('task-panel.png') });
+}
+
+async function assembleByTaps(page: Page, side: Side, size: { width: number; height: number }) {
+  const panel = page.locator('.task-panel');
+  const pad = panel.getByRole('button', { name: 'Торкайся, щоб збирати: Тост із сиром' });
+  const task = async () => (await heroes(page))[0]!.task;
+  await openPanel(page, side, size);
+  await page.screenshot({ path: test.info().outputPath('task-panel.png') });
 
   let strokes = 0;
   await page.evaluate(() => { window.__bistro!.tapped = undefined; });
@@ -134,11 +179,11 @@ async function assembleByTaps(page: Page, side: 'left' | 'right', size: { width:
   // He takes it to the bin first.
   await expect.poll(async () => (await heroes(page))[0]!.carrying).toBeNull();
   await collect(page);
-  await tapCounter();
+  await tapCounter(page);
   await panel.getByRole('button', { name: 'Хай робить сам' }).tap();
   await expect(panel).toHaveCount(0);
   expect(await task()).toMatchObject({ stage: 'working', mode: 'passive' });
-  await tapCounter();
+  await tapCounter(page);
   await panel.getByRole('button', { name: 'Скасувати' }).tap();
   await expect(panel).toHaveCount(0);
   expect(await task()).toBeNull();
@@ -238,26 +283,23 @@ for (const side of ['left', 'right'] as const) {
   });
 }
 
-for (const side of ['left', 'right'] as const) {
-  test(`667x320, inset ${side}: the hint card covers no control`, async ({ page }) => {
-    await page.setViewportSize({ width: 667, height: 320 });
-    await page.goto('/?renderer=canvas');
-    await playMorning(page);
-    await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
-    await page.locator('.game-screen').evaluate((el, side) => {
-      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-      (el as HTMLElement).style.setProperty('--safe-top', '12px');
-      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-    }, side);
-    // The card waits for the fullscreen note to be closed, where a browser brings one up.
-    const note = page.getByRole('note').getByRole('button');
-    if (await note.isVisible()) await note.tap();
-    await expect(page.locator('.hint-card')).toBeVisible();
+test('667x320: the hint card covers no control with either inset', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.goto('/?renderer=canvas');
+  await playMorning(page);
+  await expect.poll(() => page.evaluate(() => window.__bistro?.actorCount)).toBe(2);
+  await safeArea(page, 'left');
+  // The card waits for the fullscreen note to be closed, where a browser brings one up.
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  await expect(page.locator('.hint-card')).toBeVisible();
+  for (const side of SIDES) {
+    await safeArea(page, side);
     // The eight of an empty morning and «Зрозуміло».
     await expectHudClear(page, side, 9);
-    await page.screenshot({ path: test.info().outputPath('hint.png') });
-  });
-}
+    await page.screenshot({ path: test.info().outputPath(`hint-${side}.png`) });
+  }
+});
 
 test('starting in portrait stops draws until the first landscape resize', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -307,102 +349,92 @@ test('portrait blocks taps and stops draws, then the same game handles a station
   await expect.poll(() => page.evaluate(() => window.__bistro!.selected)).toBe('fridge');
 });
 
-for (const side of ['left', 'right'] as const) {
-  test(`critical notices fit and reveal all reasons with ${side} inset`, async ({ page }) => {
-    await page.setViewportSize({ width: 667, height: 320 });
-    await page.goto('/?renderer=canvas&notice-fixture');
-    await playMorning(page);
-    await page.locator('.game-screen').evaluate((el, side) => {
-      (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-      (el as HTMLElement).style.setProperty('--safe-top', '12px');
-      (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-    }, side);
-    await expect(page.locator('.hero-signal-critical')).toHaveCount(1);
+test('667x320: critical notices fit and reveal all reasons with either inset', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.goto('/?renderer=canvas&notice-fixture');
+  await playMorning(page);
+  await expect(page.locator('.hero-signal-critical')).toHaveCount(1);
+  const notice = page.locator('.shift-panel');
+  for (const side of SIDES) {
+    await safeArea(page, side);
     await page.locator('.hud-info').tap();
-    const notice = page.locator('.shift-panel');
     await expect(notice.locator('.day-notices li')).toHaveCount(2);
     await expect(notice.getByText('Перша причина')).toBeVisible();
     await expect(notice.getByText('Друга причина')).toBeVisible();
     const box = (await notice.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
-    expect(box.x + box.width).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
-    expect(box.y + box.height).toBeLessThanOrEqual(320 - 12);
-    if (side === 'left') await page.screenshot({ path: test.info().outputPath('notices.png') });
+    expect(box.x, side).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+    expect(box.x + box.width, side).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
+    expect(box.y + box.height, side).toBeLessThanOrEqual(320 - 12);
+    await page.screenshot({ path: test.info().outputPath(`notices-${side}.png`) });
+    await page.getByRole('button', { name: 'Закрити' }).tap();
+    await expect(notice).toHaveCount(0);
+  }
+});
+
+test('pause with four comics scrolls at every size with either inset', async ({ page, browserName }) => {
+  const state = createGameState(1);
+  state.story.learned = ['intro', 'first-evening', 'first-helper', 'first-week'];
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await staysWindowed(page, browserName);
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Пауза' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.comic-list button')).toHaveCount(4);
+  for (const size of SIZES) for (const side of SIDES) await test.step(`${size.width} ${side}`, async () => {
+    const at = `${size.width}x${size.height} ${side}`;
+    await page.setViewportSize(size);
+    await safeArea(page, side);
+    await dialog.evaluate(el => { el.scrollTop = 0; });
+    for (const control of await dialog.locator('button').all()) {
+      await control.scrollIntoViewIfNeeded();
+      const box = (await control.boundingBox())!;
+      expect(box.width, at).toBeGreaterThanOrEqual(44);
+      expect(box.height, at).toBeGreaterThanOrEqual(44);
+      expect(box.x, at).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+      expect(box.x + box.width, at).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+    }
+    await dialog.locator('.hint-list').scrollIntoViewIfNeeded();
+    await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await dialog.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1), at).toBe(true);
+    expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })), at).toEqual(size);
+    if (size.width === 667 && side === 'left') await page.screenshot({ path: test.info().outputPath('pause-four-comics.png') });
   });
-}
+});
 
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
-  for (const side of ['left', 'right'] as const) {
-    test(`pause with four comics scrolls at ${size.width} with ${side} inset`, async ({ page }) => {
-      await page.setViewportSize(size);
-      const state = createGameState(1);
-      state.story.learned = ['intro', 'first-evening', 'first-helper', 'first-week'];
-      await page.goto('/?renderer=canvas');
-      await seedSave(page, state);
-      await page.reload();
-      await page.getByRole('button', { name: 'Продовжити' }).tap();
-      const dialog = page.getByRole('dialog', { name: 'Пауза' });
-      await expect(dialog).toBeVisible();
-      await page.locator('.game-screen').evaluate((el, side) => {
-        (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-        (el as HTMLElement).style.setProperty('--safe-top', '12px');
-        (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-      }, side);
-      await expect(dialog.locator('.comic-list button')).toHaveCount(4);
-      for (const control of await dialog.locator('button').all()) {
-        await control.scrollIntoViewIfNeeded();
-        const box = (await control.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
-        expect(box.x + box.width).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
-      }
-      const list = dialog.locator('.hint-list');
-      await list.scrollIntoViewIfNeeded();
-      await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
-      expect(await dialog.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
-      expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
-      if (size.width === 667 && side === 'left') await page.screenshot({ path: test.info().outputPath('pause-four-comics.png') });
-    });
-  }
-}
-
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
-  for (const side of ['left', 'right'] as const) {
-    test(`night loan and hint remain reachable at ${size.width} with ${side} inset`, async ({ page, browserName }) => {
-      await page.setViewportSize(size);
-      const state = createGameState(1);
-      Object.assign(state, { phase: 'night', cashMinor: 10000, batches: [] });
-      state.ledger.openingMinor = state.cashMinor;
-      await page.goto('/?renderer=canvas');
-      await seedSave(page, state);
-      await page.reload();
-      await page.getByRole('button', { name: 'Продовжити' }).tap();
-      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-      // WebKit has no fullscreen; its note hides the hint until dismissed.
-      if (browserName === 'webkit') await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
-      await page.locator('.game-screen').evaluate((el, side) => {
-        (el as HTMLElement).style.setProperty(`--safe-${side}`, '44px');
-        (el as HTMLElement).style.setProperty('--safe-top', '12px');
-        (el as HTMLElement).style.setProperty('--safe-bottom', '12px');
-      }, side);
-      const loan = page.getByRole('region', { name: 'Нічна позика' });
-      const hint = page.locator('.night-content .hint-card');
-      await expect(loan).toBeVisible();
-      await expect(hint).toBeVisible();
-      for (const section of [loan, hint]) {
-        const text = section.locator('p').first();
-        expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-      }
-      for (const control of await page.locator('.night-head button, .night-loan button, .night-content .hint-card button').all()) {
-        await control.scrollIntoViewIfNeeded();
-        const box = (await control.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
-        expect(box.x + box.width).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
-      }
-      expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual(size);
-    });
-  }
-}
+test('night loan and hint remain reachable at every size with either inset', async ({ page, browserName }) => {
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night', cashMinor: 10000, batches: [] });
+  state.ledger.openingMinor = state.cashMinor;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await staysWindowed(page, browserName);
+  await page.getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  // WebKit has no fullscreen; its note hides the hint until dismissed.
+  if (browserName === 'webkit') await page.getByRole('note').getByRole('button', { name: 'Зрозуміло' }).tap();
+  const loan = page.getByRole('region', { name: 'Нічна позика' });
+  const hint = page.locator('.night-content .hint-card');
+  for (const size of SIZES) for (const side of SIDES) await test.step(`${size.width} ${side}`, async () => {
+    const at = `${size.width}x${size.height} ${side}`;
+    await page.setViewportSize(size);
+    await safeArea(page, side);
+    await expect(loan).toBeVisible();
+    await expect(hint).toBeVisible();
+    for (const section of [loan, hint]) {
+      const text = section.locator('p').first();
+      expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), at).toBe(true);
+    }
+    for (const control of await page.locator('.night-head button, .night-loan button, .night-content .hint-card button').all()) {
+      await control.scrollIntoViewIfNeeded();
+      const box = (await control.boundingBox())!;
+      expect(box.width, at).toBeGreaterThanOrEqual(44);
+      expect(box.height, at).toBeGreaterThanOrEqual(44);
+      expect(box.x, at).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
+      expect(box.x + box.width, at).toBeLessThanOrEqual(size.width - (side === 'right' ? 44 : 0));
+    }
+    expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })), at).toEqual(size);
+  });
+});

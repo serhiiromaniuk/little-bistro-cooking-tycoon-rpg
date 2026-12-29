@@ -1,7 +1,7 @@
 // The order of work, shown in the room with hints off: «Першим» changes what the sources show, and a
 // dish is followed from the pass to either table that ordered it. Only the waiting is hurried.
 import type { Page } from '@playwright/test';
-import { leaveShift, collect, advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, placesClearOfTickets, targetPoint, test } from './fixtures';
+import { leaveShift, collect, advanceUntil, apart, cameraSettled, expect, heroes, seedSave, signals, placesClearOfTickets, targetPoint, test, oneEngine } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
 
@@ -19,7 +19,7 @@ async function tap(page: Page, id: string) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-test('the third order goes first, and its dish is followed from the pass to a table', async ({ page }) => {
+test('the third order goes first, and its dish is followed from the pass to a table', oneEngine, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   // The larger hall gives a third table; it can stand only from Day 7.

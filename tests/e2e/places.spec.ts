@@ -1,7 +1,7 @@
 import { createGameState, type GameState } from '../../src/core/state';
 import type { Locator, Page } from '@playwright/test';
 import { awaitEggs } from '../unit/waiting';
-import { expect, resumeWithLooks, seedSave, test } from './fixtures';
+import { advanceUntil, expect, resumeWithLooks, seedSave, test } from './fixtures';
 
 /** A running shift from that state, past the loading screens and notes. */
 async function load(page: Page, state: GameState) {
@@ -53,10 +53,11 @@ test('one order is cooked and served by keyboard through the list', async ({ pag
     await expect(button).toBeFocused();
     await page.keyboard.press('Enter');
   }
-  /** Waits until the row offers this action, takes it, and keeps the focus there. */
+  /** Waits until the row offers this action, takes it, and keeps the focus there. Only the waiting is hurried. */
   async function act(id: string, action: string) {
     const row = panel.locator(`[data-place="${id}"]`);
-    await expect(row).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+    await advanceUntil(page, async () => await row.getAttribute('data-ready') === 'true' && (await row.textContent())!.includes(action)).toBe(true);
+    await expect(row).toHaveAttribute('data-ready', 'true');
     await expect(row).toContainText(action);
     await choose(row);
     await expect(row).toBeFocused();
@@ -71,11 +72,11 @@ test('one order is cooked and served by keyboard through the list', async ({ pag
   await act('stove', 'Зняти з плити');
   await act('counter', 'Викласти');
   await act('pass', 'Поставити на видачу');
-  await expect(said).toContainText('на видачі', { timeout: 30_000 });
+  await advanceUntil(page, () => said.textContent()).toContain('на видачі');
   await choose(panel.getByRole('button', { name: /^Міра/ }));
   await act('pass', 'Взяти з видачі');
   await act('table-1', 'Подати');
-  await expect(said).toContainText('Страву подано', { timeout: 30_000 });
+  await advanceUntil(page, () => said.textContent()).toContain('Страву подано');
   for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await page.setViewportSize({ width, height });
     const sizes = await panel.locator('.places-list button').evaluateAll(rows => rows.map(row => row.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)));

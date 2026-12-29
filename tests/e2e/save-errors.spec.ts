@@ -76,6 +76,8 @@ test('a failed final write offers no new game, and retry from the title keeps th
   await expect.poll(() => tick(page)).toBeGreaterThan(22);
 
   await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  const paused = await tick(page);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(paused);
   // The fault and the tap happen together, so the write on leaving is the first to fail.
   const left = await page.evaluate(() => {
     sessionStorage.setItem('quota', 'yes');

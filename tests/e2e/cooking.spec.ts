@@ -1,6 +1,6 @@
 // The real stove behind the HUD alert: offscreen notices, a hidden page and a reload (TR §3.3 «T12 heat», Q11).
 import type { Page } from '@playwright/test';
-import { collect, expect, signals, savedSlots, seedSave, setHidden, targetPoint, test, startSeeded } from './fixtures';
+import { advanceUntil, collect, expect, signals, savedSlots, seedSave, setHidden, targetPoint, test, startSeeded } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, pan } from '../unit/waiting';
 
@@ -136,10 +136,10 @@ test('two burners survive reload, save one dish and discard the other once', asy
   await page.reload();
   await button(page, 'Продовжити').tap();
   await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect.poll(async () => (await session(page)).tick - saved.stations.stove!.startTick, { timeout: 20_000 }).toBeGreaterThanOrEqual(120);
+  await advanceUntil(page, async () => (await session(page)).tick - saved.stations.stove!.startTick).toBeGreaterThanOrEqual(120);
   await tap('stove');
   await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.carrying?.dishId).toBe('fried-eggs');
-  await expect.poll(async () => (await session(page)).tick - saved.stations.stove2!.startTick, { timeout: 25_000 }).toBeGreaterThanOrEqual(280);
+  await advanceUntil(page, async () => (await session(page)).tick - saved.stations.stove2!.startTick).toBeGreaterThanOrEqual(280);
   await tap('stove2');
   await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.cell).toEqual({ x: 4, y: 1 });
   await hideAndReturn(page);

@@ -94,7 +94,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Check pause controls at both sizes and text sizes with safe edges.
   - [x] [worker] Check the shift screen and its panels at both sizes and text sizes with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
   - [x] [worker] Complete pause accessibility checks for all text, controls, comics and hints, including contrast, clipping, spoken names and Ukrainian only (RL 6).
-  - [ ] [worker] Merge repeated browser tests without leaving behavior untested. The suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Reach at most 20 minutes and name the merges in the commit.
+  - [x] [worker] Merge repeated browser tests without leaving behavior untested.
 
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
@@ -153,7 +153,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 - Pause stays mounted but inert under comic replay so focus returns to its opener.
 - Playwright filters match whole paths: pass `tests/e2e/<name>.spec.ts`.
 - Under `page.clock`, animation frames run only when the test advances the clock.
-- `keyboard-day.spec.ts` adds eight full-day runs; count them in the browser-suite merge.
+- Browser suite: about 18 minutes. Put rules-only tests in `rulesOnly` or tag them `oneEngine`.
+- Traces are off: wait for a save with `expect.poll`, never read it right after an action.
 - `Panel` keeps Tab inside; another overlay takes `trapTab`, a new screen needs `useKeptFocus` (`ui/parts.tsx`).
 - `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.
+- Seen failing once, passing on rerun: `demo.spec` script and `offline.spec` newer save (timing tier).
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.

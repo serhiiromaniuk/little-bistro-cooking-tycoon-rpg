@@ -1,5 +1,7 @@
 // Day 1 of a new game, from the title to the night, by keys alone: Tab, Shift+Tab and Enter. The room is
-// worked through «Місця й дії» and the clock is the only thing driven from outside.
+// worked through «Місця й дії» and the clock is the only thing driven from outside. It starts on the smallest
+// phone with «Великий текст» and after the first payment goes on at 844×390 with the usual text, so one day
+// covers both sizes and both text sizes. shift-access.spec takes each panel through all four pairs.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import type { GameState } from '../../src/core/state';
@@ -52,115 +54,124 @@ async function readComic(page: Page, title: string) {
   await expect(comic).toHaveCount(0);
 }
 
-for (const [width, height, largeText] of [[844, 390, false], [844, 390, true], [667, 320, false], [667, 320, true]] as const) {
-  test(`${width}×${height}${largeText ? ', large text' : ''}: day 1 is played from the title to the night by keyboard`, async ({ page }) => {
-    test.setTimeout(360_000);
-    page.setDefaultTimeout(10_000);
-    await page.setViewportSize({ width, height });
-    await page.clock.install({ time: 0 });
-    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    await page.goto('/?renderer=canvas&fps=30');
-    await page.clock.pauseAt(10_000);
-    await press(page, button(page, 'Грати'));
-    await readComic(page, 'Як усе почалося');
-    // What closes by a key leaves the focus on the way on, so the next Tab stays in the game.
+test('day 1 is played from the title to the night by keyboard, at both sizes and text sizes', async ({ page }) => {
+  test.setTimeout(360_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.clock.install({ time: 0 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas&fps=30');
+  await page.clock.pauseAt(10_000);
+  await press(page, button(page, 'Грати'));
+  await readComic(page, 'Як усе почалося');
+  // What closes by a key leaves the focus on the way on, so the next Tab stays in the game.
+  await expect(page.locator('.hud-info')).toBeFocused();
+  await press(page, page.locator('.fullscreen-note button'));
+  await expect(page.locator('.hud-info')).toBeFocused();
+  // «Відкрити» is deaf for a moment after it comes up.
+  await page.clock.runFor(500);
+
+  const pause = page.getByRole('dialog', { name: 'Пауза' });
+  async function setText(large: boolean) {
+    await press(page, button(page, 'Пауза'));
+    await press(page, pause.getByRole('button', { name: 'Великий текст' }));
+    await press(page, pause.getByRole('button', { name: 'Продовжити' }));
+    await expect(page.locator('.game-screen[data-large-text="true"]')).toHaveCount(large ? 1 : 0);
+  }
+  await setText(true);
+
+  const list = page.getByRole('dialog', { name: 'Місця й дії' });
+  /** The list is left open from step to step, as it is meant to be. */
+  async function openList() {
+    if (await list.count()) return;
+    await press(page, page.locator('.hud-info'));
+    await press(page, button(page, 'Місця й дії'));
+    await expect(list).toBeVisible();
+  }
+  async function closeList() {
+    if (!await list.count()) return;
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
     await expect(page.locator('.hud-info')).toBeFocused();
-    await press(page, page.locator('.fullscreen-note button'));
-    await expect(page.locator('.hud-info')).toBeFocused();
-    // «Відкрити» is deaf for a moment after it comes up.
-    await page.clock.runFor(500);
+  }
 
-    const pause = page.getByRole('dialog', { name: 'Пауза' });
-    if (largeText) {
-      await press(page, button(page, 'Пауза'));
-      await press(page, pause.getByRole('button', { name: 'Великий текст' }));
-      await press(page, pause.getByRole('button', { name: 'Продовжити' }));
-      await expect(page.locator('.game-screen')).toHaveAttribute('data-large-text', 'true');
-    }
-
-    const list = page.getByRole('dialog', { name: 'Місця й дії' });
-    /** The list is left open from step to step, as it is meant to be. */
-    async function openList() {
-      if (await list.count()) return;
-      await press(page, page.locator('.hud-info'));
-      await press(page, button(page, 'Місця й дії'));
-      await expect(list).toBeVisible();
-    }
-    async function closeList() {
-      if (!await list.count()) return;
-      await page.keyboard.press('Escape');
-      await expect(list).toHaveCount(0);
-      await expect(page.locator('.hud-info')).toBeFocused();
-    }
-
-    let pending = '';
-    const presses: string[] = [];
-    let shot = false;
-    for (let turn = 0; ; turn += 1) {
-      expect(turn, `the day does not end: ${presses.slice(-12).join(', ')}`).toBeLessThan(3000);
-      const { state: game, stalled } = await state(page);
-      if (game.phase === 'evening') break;
-      expect(stalled).toBe(false);
-      // What the cards would say to a player who had learned nothing.
-      const move = hintOf({ ...game as GameState, story: { learned: [], opened: [], hints: true } });
-      if (!move || (move.lessonId === 'wash' && !move.targetId)) {
-        await wait(page, 5);
-        pending = '';
-        continue;
-      }
-      const key = `${move.characterId} ${move.targetId} ${move.operationId}`;
-      if (key !== pending) {
-        pending = key;
-        await wait(page, REACTION);
-        continue;
-      }
-      pending = '';
-      const { characterId, targetId } = move;
-      presses.push(`${move.lessonId} ${targetId}`);
-      if (!characterId) {
-        await closeList();
-        await press(page, button(page, 'Відкрити'));
-        // The button goes once the opening is saved, and the focus goes on to the way to the list.
-        await expect(page.locator('.hud-info')).toBeFocused();
-      } else if (!targetId) {
-        // Throwing away is an action of the room's own bar.
-        await closeList();
-        if (characterId !== game.activeCharacterId) await press(page, button(page, characterId === 'hero-1' ? /^Лев,/ : /^Міра,/));
-        await press(page, page.getByRole('button', { name: /^Викинути з рук/ }));
-      } else {
-        await openList();
-        if (characterId !== game.activeCharacterId) {
-          const hero = list.getByRole('button', { name: characterId === 'hero-1' ? /^Лев ·/ : /^Міра ·/ });
-          await press(page, hero);
-          await expect(hero).toHaveAttribute('aria-pressed', 'true');
-        }
-        // One place with two pictures has one row for each, and either takes the order.
-        const row = list.locator(`[data-place="${targetId}"]`);
-        // A row can say it is not ready a moment before the hint moves on: look again rather than press it.
-        if (await row.getAttribute('data-ready') !== 'true') {
-          await wait(page, 5);
-          continue;
-        }
-        await press(page, row);
-        await expect(row, 'the focus left the row that was pressed').toBeFocused();
-        if (!shot) {
-          shot = true;
-          await page.screenshot({ path: test.info().outputPath('list.png') });
-        }
-      }
+  let pending = '';
+  const presses: string[] = [];
+  let shot = false, wide = false;
+  for (let turn = 0; ; turn += 1) {
+    expect(turn, `the day does not end: ${presses.slice(-12).join(', ')}`).toBeLessThan(3000);
+    const { state: game, stalled } = await state(page);
+    if (game.phase === 'evening') break;
+    expect(stalled).toBe(false);
+    if (!wide && game.tally.paid) {
+      wide = true;
+      await closeList();
+      await setText(false);
+      await page.setViewportSize({ width: 844, height: 390 });
       await page.clock.runFor(100);
+      shot = false;
+      continue;
     }
+    // What the cards would say to a player who had learned nothing.
+    const move = hintOf({ ...game as GameState, story: { learned: [], opened: [], hints: true } });
+    if (!move || (move.lessonId === 'wash' && !move.targetId)) {
+      await wait(page, 5);
+      pending = '';
+      continue;
+    }
+    const key = `${move.characterId} ${move.targetId} ${move.operationId}`;
+    if (key !== pending) {
+      pending = key;
+      await wait(page, REACTION);
+      continue;
+    }
+    pending = '';
+    const { characterId, targetId } = move;
+    presses.push(`${move.lessonId} ${targetId}`);
+    if (!characterId) {
+      await closeList();
+      await press(page, button(page, 'Відкрити'));
+      // The button goes once the opening is saved, and the focus goes on to the way to the list.
+      await expect(page.locator('.hud-info')).toBeFocused();
+    } else if (!targetId) {
+      // Throwing away is an action of the room's own bar.
+      await closeList();
+      if (characterId !== game.activeCharacterId) await press(page, button(page, characterId === 'hero-1' ? /^Лев,/ : /^Міра,/));
+      await press(page, page.getByRole('button', { name: /^Викинути з рук/ }));
+    } else {
+      await openList();
+      if (characterId !== game.activeCharacterId) {
+        const hero = list.getByRole('button', { name: characterId === 'hero-1' ? /^Лев ·/ : /^Міра ·/ });
+        await press(page, hero);
+        await expect(hero).toHaveAttribute('aria-pressed', 'true');
+      }
+      // One place with two pictures has one row for each, and either takes the order.
+      const row = list.locator(`[data-place="${targetId}"]`);
+      // A row can say it is not ready a moment before the hint moves on: look again rather than press it.
+      if (await row.getAttribute('data-ready') !== 'true') {
+        await wait(page, 5);
+        continue;
+      }
+      await press(page, row);
+      await expect(row, 'the focus left the row that was pressed').toBeFocused();
+      if (!shot) {
+        shot = true;
+        await page.screenshot({ path: test.info().outputPath(`list-${wide ? 844 : 667}.png`) });
+      }
+    }
+    await page.clock.runFor(100);
+  }
 
-    await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
-    await readComic(page, 'Перший вечір');
-    await expect(page.locator('#day-title')).toBeFocused();
-    const evening = (await state(page)).state;
-    expect(evening.tally.served.tea).toBeGreaterThan(0);
-    expect(evening.tally.served.toast).toBeGreaterThan(0);
-    expect(evening.tally.served['fried-eggs']).toBeGreaterThan(0);
-    await press(page, button(page, 'До ночі'));
-    await expect(page.getByRole('heading', { name: /^Ніч · День 1/ })).toBeVisible();
-    await expect.poll(async () => (await state(page)).state.phase).toBe('night');
-    await page.screenshot({ path: test.info().outputPath('night.png') });
-  });
-}
+  await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await readComic(page, 'Перший вечір');
+  await expect(page.locator('#day-title')).toBeFocused();
+  expect(wide, 'the day ended before the change of size').toBe(true);
+  const evening = (await state(page)).state;
+  expect(evening.tally.served.tea).toBeGreaterThan(0);
+  expect(evening.tally.served.toast).toBeGreaterThan(0);
+  expect(evening.tally.served['fried-eggs']).toBeGreaterThan(0);
+  await press(page, button(page, 'До ночі'));
+  await expect(page.getByRole('heading', { name: /^Ніч · День 1/ })).toBeVisible();
+  await expect.poll(async () => (await state(page)).state.phase).toBe('night');
+  await page.screenshot({ path: test.info().outputPath('night.png') });
+});

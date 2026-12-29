@@ -1,6 +1,6 @@
 import { fullNight } from "./late-game-fixture";
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, seedSave, test, skipComic } from './fixtures';
+import { expect, savedSlots, seedSave, test, skipComic, oneEngine } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, takeWares } from '../unit/waiting';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -130,7 +130,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   await expect(page.getByRole('heading', { name: 'Вечір · День 2' })).toBeVisible();
 });
 
-test('20 late-game days keep scene resources bounded across day and night', async ({ page }) => {
+test('20 late-game days keep scene resources bounded across day and night', oneEngine, async ({ page }) => {
   test.setTimeout(240_000);
   const state = fullNight();
   state.cashMinor = 100_000_000;

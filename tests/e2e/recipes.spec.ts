@@ -1,7 +1,7 @@
 // Recipes of several stations (T22): a night's shopping and a new recipe on the menu, then a salad and
 // a pasta cooked and served by real taps. Only the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { bothSizes, collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
+import { bothSizes, collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test, ticketOf, oneEngine } from './fixtures';
 import { paintedIcons } from './icons';
 import { ingredients } from '../../src/content/ingredients';
 import { heroRoles } from '../../src/content/heroes';
@@ -195,7 +195,7 @@ test('a new recipe is stocked and added at night, then salad and pasta are serve
   expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([2600, 3500]);
 });
 
-test('the breakfast book unlocks pancakes for shopping and service', async ({ page }) => {
+test('the breakfast book unlocks pancakes for shopping and service', oneEngine, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
@@ -248,7 +248,7 @@ test('the breakfast book unlocks pancakes for shopping and service', async ({ pa
   expect((await saved(page)).ledger.entries.filter(({ kind }) => kind === 'cogs').map(({ amountMinor }) => amountMinor)).toEqual([3200]);
 });
 
-test('the Italian book is bought and its salad is cooked, served and learned', async ({ page }) => {
+test('the Italian book is bought and its salad is cooked, served and learned', oneEngine, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');

@@ -99,34 +99,45 @@ const rects = (page: Page, selector: string) => page.locator(selector).evaluateA
   return { left, top, right, bottom };
 }));
 
-for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
-  for (const inset of [0, 44]) {
-    test(`${size.width}x${size.height}, side insets ${inset}: the note covers no control, station or table`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await start(page, 'missing', 'missing');
+test('the note covers no control, station or table at any size, with or without side insets', async ({ page }) => {
+  test.setTimeout(90_000);
+  // The camera jumps between the framings instead of gliding; where it ends up is the same.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 667, height: 320 });
+  await start(page, 'missing', 'missing');
+  // One loaded page walks every case: the size changes, then the insets, then the three framings.
+  for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
+    await page.setViewportSize(size);
+    for (const inset of [0, 44]) await test.step(`${size.width}x${size.height}, side insets ${inset}`, async () => {
+      const at = `${size.width}x${size.height} inset ${inset}`;
+      await page.getByRole('button', { name: /^Лев,/ }).tap();
       await page.locator('.game-screen').evaluate((element, inset) => {
         for (const side of ['left', 'right']) (element as HTMLElement).style.setProperty(`--safe-${side}`, `${inset}px`);
+        window.dispatchEvent(new Event('resize'));
       }, inset);
+      // The room is framed anew on a frame after the change.
+      await page.waitForTimeout(300);
       const [note] = await rects(page, '.fullscreen-note');
-      expect(note.left).toBeGreaterThanOrEqual(inset);
-      expect(note.right).toBeLessThanOrEqual(size.width - inset);
+      expect(note.left, at).toBeGreaterThanOrEqual(inset);
+      expect(note.right, at).toBeLessThanOrEqual(size.width - inset);
       const [close] = await rects(page, '.fullscreen-note button');
-      expect(Math.min(close.right - close.left, close.bottom - close.top)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(close.right - close.left, close.bottom - close.top), at).toBeGreaterThanOrEqual(44);
       for (const control of await rects(page, '.hud button, .hud-info, .back-button, .dev-panel > button')) {
-        expect(apart(note, control)).toBe(true);
+        expect(apart(note, control), at).toBe(true);
       }
       // Each framing answers for what it shows: a focused zone and the shared pass, or the whole room.
-      for (const [button, zone] of [[null, 'kitchen'], ['Міра, готова', 'dining'], ['Огляд', null]] as const) {
+      for (const [button, zone] of [[null, 'kitchen'], [/^Міра,/, 'dining'], ['Огляд', null]] as const) {
         if (button) await page.getByRole('button', { name: button }).tap();
         await cameraSettled(page);
+        await expect.poll(() => page.evaluate(() => window.__bistro!.camera!().framing)).toBe(zone ?? 'overview');
         for (const { id } of startLayout.entries.filter((entry) => !entry.item && (!zone || entry.zone === zone || entry.id === 'pass'))) {
           const target = await page.evaluate(id => window.__bistro!.targetRect!(id), id);
-          expect(apart(note, target!), `${zone ?? 'overview'} ${id}`).toBe(true);
+          expect(apart(note, target!), `${at} ${zone ?? 'overview'} ${id}`).toBe(true);
         }
       }
     });
   }
-}
+});
 
 test('entering fullscreen is part of starting; leaving it pauses until «Продовжити»', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright mobile WebKit has no Fullscreen API, like iPhone');

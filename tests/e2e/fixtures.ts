@@ -41,6 +41,9 @@ export const test = base.extend<{ cleanBrowser: void }>({
 /** WebGL runs in software here and takes over four cores: beside other tests its frames come so late that the game pauses. */
 export const alone = (renderer: 'webgl' | 'canvas') => ({ tag: renderer === 'webgl' ? '@timing' : [] });
 
+/** A test of game rules alone, which WebKit would only repeat (playwright.config.ts). */
+export const oneEngine = { tag: '@chromium' };
+
 /** Change what the page reports, as switching apps or locking the phone does. */
 export function setHidden(page: Page, hidden: boolean) {
   return page.evaluate((value) => {

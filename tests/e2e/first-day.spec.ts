@@ -2,7 +2,7 @@
 // in 1.5 s, aims at the middle of what is drawn and lets work run alone. A lesson card is followed when it
 // is up; otherwise the next move is what the cards would say to a player who had learned nothing.
 import type { Page } from '@playwright/test';
-import { expect, savedSlots, targetPoint, test } from './fixtures';
+import { expect, oneEngine, savedSlots, targetPoint, test } from './fixtures';
 import { findDish } from '../../src/content/dishes';
 import { explanations, lessons } from '../../src/content/story';
 import type { GameState } from '../../src/core/state';
@@ -77,7 +77,9 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-for (const [width, height] of [[844, 390], [667, 320]] as const) test(`${width}×${height}: day 1 is played to the evening by taps, each lesson coming when the story first needs it`, async ({ page }) => {
+// WebKit plays it on the smallest phone only, where a card is cut and a tap goes astray first; touch.spec and
+// shift-hud.spec tap its 844×390.
+for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] as const) test(`${width}×${height}: day 1 is played to the evening by taps, each lesson coming when the story first needs it`, engines, async ({ page }) => {
   test.setTimeout(360_000);
   page.setDefaultTimeout(10_000);
   await page.setViewportSize({ width, height });

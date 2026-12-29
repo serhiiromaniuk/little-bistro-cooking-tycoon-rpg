@@ -4,7 +4,7 @@ import { explanations, lessons } from '../../src/content/story';
 import { awaitEggs } from '../unit/waiting';
 import { dispatch } from '../../src/core/commands';
 import { createPauseController } from '../../src/core/pause';
-import { expect, savedSlots, seedSave, test } from './fixtures';
+import { expect, savedSlots, seedSave, test, oneEngine } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const saved = async (page: Page): Promise<GameState | undefined> => (await savedSlots(page)).primary?.state;
@@ -62,7 +62,7 @@ test('an eight-hour shift is chosen at night, spends Lev’s budget and ends at 
   await page.screenshot({ path: test.info().outputPath('shift-closing.png') });
 });
 
-test('a trained cook covers midnight through reload, wages and report, then closes early the next day', async ({ page }) => {
+test('a trained cook covers midnight through reload, wages and report, then closes early the next day', oneEngine, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(1);

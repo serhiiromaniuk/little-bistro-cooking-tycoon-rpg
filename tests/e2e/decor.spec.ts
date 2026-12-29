@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { cameraSettled, expect, savedSlots, seedSave, test } from './fixtures';
+import { cameraSettled, expect, savedSlots, seedSave, test, oneEngine } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { allDishes } from '../../src/content/dishes';
 import { startNextDay } from '../../src/core/day';
@@ -15,7 +15,7 @@ async function resume(page: Page) {
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
-test('the hall keeps its name, colours and purchases and the next guest judges it', async ({ page }) => {
+test('the hall keeps its name, colours and purchases and the next guest judges it', oneEngine, async ({ page }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');

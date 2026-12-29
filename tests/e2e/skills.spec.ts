@@ -1,7 +1,7 @@
 // The first night, led by its hints, then what the guest book, the report and the skill map keep (T19,
 // T20, Q25). The test clock hurries the waiting.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, skipComic, ticketOf } from './fixtures';
+import { collect, advanceUntil, cameraSettled, expect, savedSlots, seedSave, targetPoint, test, skipComic, ticketOf, oneEngine } from './fixtures';
 import { startLayout } from '../../src/content/layout';
 import { guestTypes } from '../../src/content/guests';
 import type { Guest } from '../../src/core/guests';
@@ -25,7 +25,7 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-test('the first night leads by its hints to a purchase and the guest book, which keeps the next day’s guest', async ({ page }) => {
+test('the first night leads by its hints to a purchase and the guest book, which keeps the next day’s guest', oneEngine, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   // The day itself is played in first-day.spec; here its service ends with nobody left to serve.
@@ -176,7 +176,7 @@ test('the first night leads by its hints to a purchase and the guest book, which
 
 });
 
-test('the Day 2 guest types come into the room and the book keeps what the office guest did', async ({ page }) => {
+test('the Day 2 guest types come into the room and the book keeps what the office guest did', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
   Object.assign(state, { day: 2, phase: 'service', skills: ['D01', 'D02'], menu: ['tea'], activeCharacterId: 'hero-2' });
@@ -221,7 +221,7 @@ test('the Day 2 guest types come into the room and the book keeps what the offic
   await expect(section).toContainText('День 2: Чай');
 });
 
-test('Mira warns a waiting guest once, and the warning stays spent after a reload', async ({ page }) => {
+test('Mira warns a waiting guest once, and the warning stays spent after a reload', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = awaitEggs(createGameState(0));
   Object.assign(state, { phase: 'service', skills: ['D03', 'D04'] });
@@ -256,7 +256,7 @@ test('Mira warns a waiting guest once, and the warning stays spent after a reloa
   await expect(warn).toHaveCount(0);
 });
 
-test('the week report survives a reload, its choice opens the shop and the game goes on into Day 8', async ({ page }) => {
+test('the week report survives a reload, its choice opens the shop and the game goes on into Day 8', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
   // Six finished days, and the seventh with nobody left to serve.

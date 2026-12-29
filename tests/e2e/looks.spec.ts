@@ -47,30 +47,42 @@ async function looks(page: Page, ids: readonly string[]) {
   return Object.fromEntries((await read()).map((look, i) => [ids[i], look]));
 }
 
-for (const [width, height] of [[844, 390], [667, 320]] as const) {
-  test(`new seated guests in the larger hall at ${width}×${height}`, async ({ page }, info) => {
-    test.setTimeout(120_000);
+/** A picture at each size. What is drawn comes from the save, not from the size, so one loaded room serves them all. */
+async function pictures(page: Page, sizes: readonly (readonly [number, number])[], shoot: (width: number) => Promise<unknown>) {
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    for (const kind of ['office', 'freelancer'] as const) {
-      await page.goto('/?renderer=canvas');
-      const state = fullHall([kind, kind, kind, kind, 'regular', 'oksana', ...TYPES.slice(6)]);
-      state.activeCharacterId = 'hero-2';
-      expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
-      await seedSave(page, state);
-      await page.reload();
-      await resumeWithLooks(page, 8);
-      for (const guest of state.guests.filter(guest => guest.tableId)) {
-        const look = lookOf(guest.type, guest.id);
-        await expect.poll(() => page.evaluate(id => window.__bistro?.spriteClip?.(id), guest.id)).toMatch(new RegExp(`^${look}-sit-front-0[12]$`));
-      }
-      await cameraSettled(page);
-      await page.screenshot({ path: info.outputPath(`${kind}-${width}.png`) });
-      await page.locator('canvas').evaluateAll(canvases => canvases.forEach(canvas => { canvas.style.filter = 'grayscale(1)'; }));
-      await page.screenshot({ path: info.outputPath(`${kind}-${width}-grey.png`) });
-    }
-  });
+    // The room is framed anew on a frame after the change.
+    await page.waitForTimeout(300);
+    await cameraSettled(page);
+    await shoot(width);
+  }
 }
+const PHONES = [[844, 390], [667, 320]] as const;
+
+test('new seated guests in the larger hall at both phone sizes', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  for (const kind of ['office', 'freelancer'] as const) {
+    await page.goto('/?renderer=canvas');
+    const state = fullHall([kind, kind, kind, kind, 'regular', 'oksana', ...TYPES.slice(6)]);
+    state.activeCharacterId = 'hero-2';
+    expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
+    await seedSave(page, state);
+    await page.reload();
+    await resumeWithLooks(page, 8);
+    for (const guest of state.guests.filter(guest => guest.tableId)) {
+      const look = lookOf(guest.type, guest.id);
+      await expect.poll(() => page.evaluate(id => window.__bistro?.spriteClip?.(id), guest.id)).toMatch(new RegExp(`^${look}-sit-front-0[12]$`));
+    }
+    await pictures(page, PHONES, async width => {
+      await page.screenshot({ path: info.outputPath(`${kind}-${width}.png`) });
+      const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+      await page.screenshot({ path: info.outputPath(`${kind}-${width}-grey.png`) });
+      await grey.evaluate(element => element.parentNode?.removeChild(element));
+    });
+  }
+});
 
 test('a first visit asks only for the starting room, heroes, objects and standing figures', async ({ page }) => {
   const sheets: string[] = [];
@@ -208,50 +220,46 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   await page.screenshot({ path: info.outputPath('full-hall.png') });
 });
 
-for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
-  test(`mixed guests in the seeded rooms at ${width}×${height}`, async ({ page }, info) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width, height });
-    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    await page.goto('/?renderer=canvas');
-    const state = fullHall();
-    state.works = { projectId: 'terrace', daysLeft: 0 };
-    openRooms(state);
-    state.activeCharacterId = 'hero-2';
-    for (const guest of state.guests.filter(guest => guest.tableId).slice(0, 3)) {
-      guest.phase = 'waiting-food';
-      state.orders.push({ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 });
-    }
-    await seedSave(page, state);
-    await page.reload();
-    await resumeWithLooks(page, 8);
-    const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
-    const first = new Set(chosen.slice(0, 8));
-    const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
-    await expect.poll(() => looks(page, state.guests.map(guest => guest.id))).toEqual(expected);
-    const note = page.getByRole('button', { name: 'Зрозуміло' });
-    if (await note.isVisible()) await note.tap();
-    await cameraSettled(page);
-    await page.screenshot({ path: info.outputPath(`large-hall-${width}.png`) });
-    await page.getByRole('button', { name: /^Лев,/ }).tap();
-    await cameraSettled(page);
-    await page.screenshot({ path: info.outputPath(`kitchen-${width}.png`) });
-    await page.getByRole('button', { name: 'Огляд' }).tap();
-    await cameraSettled(page);
-    await page.screenshot({ path: info.outputPath(`overview-${width}.png`) });
+const SIZES = [[667, 320], [844, 390], [926, 428], [915, 412]] as const;
 
-    const start = awaitEggs(createGameState(1), 2);
-    Object.assign(start, { phase: 'service', activeCharacterId: 'hero-2', story: state.story });
-    start.guests[1]!.type = 'grandma';
-    start.characters[1]!.cell = { x: 7, y: 4 };
-    await leaveShift(page);
-    await seedSave(page, start);
-    await page.reload();
-    await resumeWithLooks(page, 2);
-    await expect.poll(() => looks(page, start.guests.map(guest => guest.id))).toEqual(
-      Object.fromEntries(start.guests.map(guest => [guest.id, lookOf(guest.type, guest.id)])));
-    if (await note.isVisible()) await note.tap();
-    await cameraSettled(page);
-    await page.screenshot({ path: info.outputPath(`starting-hall-${width}.png`) });
-  });
-}
+test('mixed guests in the seeded rooms, pictured at the four sizes', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = fullHall();
+  state.works = { projectId: 'terrace', daysLeft: 0 };
+  openRooms(state);
+  state.activeCharacterId = 'hero-2';
+  for (const guest of state.guests.filter(guest => guest.tableId).slice(0, 3)) {
+    guest.phase = 'waiting-food';
+    state.orders.push({ id: guest.id, guestId: guest.id, dishId: 'fried-eggs', priceMinor: 7000 });
+  }
+  await seedSave(page, state);
+  await page.reload();
+  await resumeWithLooks(page, 8);
+  const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
+  const first = new Set(chosen.slice(0, 8));
+  const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
+  await expect.poll(() => looks(page, state.guests.map(guest => guest.id))).toEqual(expected);
+  const note = page.getByRole('button', { name: 'Зрозуміло' });
+  if (await note.isVisible()) await note.tap();
+  await pictures(page, SIZES, width => page.screenshot({ path: info.outputPath(`large-hall-${width}.png`) }));
+  await page.getByRole('button', { name: /^Лев,/ }).tap();
+  await pictures(page, SIZES, width => page.screenshot({ path: info.outputPath(`kitchen-${width}.png`) }));
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  await pictures(page, SIZES, width => page.screenshot({ path: info.outputPath(`overview-${width}.png`) }));
+
+  const start = awaitEggs(createGameState(1), 2);
+  Object.assign(start, { phase: 'service', activeCharacterId: 'hero-2', story: state.story });
+  start.guests[1]!.type = 'grandma';
+  start.characters[1]!.cell = { x: 7, y: 4 };
+  await leaveShift(page);
+  await seedSave(page, start);
+  await page.reload();
+  await resumeWithLooks(page, 2);
+  await expect.poll(() => looks(page, start.guests.map(guest => guest.id))).toEqual(
+    Object.fromEntries(start.guests.map(guest => [guest.id, lookOf(guest.type, guest.id)])));
+  if (await note.isVisible()) await note.tap();
+  await pictures(page, SIZES, width => page.screenshot({ path: info.outputPath(`starting-hall-${width}.png`) }));
+});

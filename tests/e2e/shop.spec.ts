@@ -2,7 +2,7 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, expect, heroes, leaveShift, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
+import { collect, advanceUntil, expect, heroes, leaveShift, savedSlots, seedSave, targetPoint, test, ticketOf, oneEngine } from './fixtures';
 import { paintedIcons } from './icons';
 import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
@@ -121,7 +121,7 @@ async function writeBoard(page: Page, crossed: string[]) {
   await expect.poll(async () => (await saved(page)).stopList, { timeout: 20_000 }).toEqual(crossed);
 }
 
-test('the demo from the evening: shop short, run out, write the board and serve what is left', async ({ page }) => {
+test('the demo from the evening: shop short, run out, write the board and serve what is left', oneEngine, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
@@ -244,7 +244,7 @@ test('every row of the shop and the decorations has its item\'s own picture at 6
   }
 });
 
-test('ten units of one product come 5% cheaper once D07 is learned', async ({ page }) => {
+test('ten units of one product come 5% cheaper once D07 is learned', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
@@ -283,7 +283,7 @@ test('ten units of one product come 5% cheaper once D07 is learned', async ({ pa
   expect((await saved(page)).batches.slice(-3).map(({ count, unitCostMinor }) => [count, unitCostMinor])).toEqual([[9, 700], [10, 1710], [10, 95]]);
 });
 
-test('the electronic queue takes the order of a guest who sits down, with no table tap', async ({ page }) => {
+test('the electronic queue takes the order of a guest who sits down, with no table tap', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
@@ -309,11 +309,11 @@ test('the electronic queue takes the order of a guest who sits down, with no tab
   const [first] = (await saved(page)).arrivals;
   await skipTo(page, first!.tick + 60);
   await expect(ticket(page)).toHaveCount(1);
-  expect(await saved(page)).toMatchObject({ orders: [{ guestId: first!.id }], guests: [{ id: first!.id, phase: 'waiting-food', greeted: false }] });
+  await expect.poll(() => saved(page)).toMatchObject({ orders: [{ guestId: first!.id }], guests: [{ id: first!.id, phase: 'waiting-food', greeted: false }] });
   await page.screenshot({ path: test.info().outputPath('queue-ticket.png') });
 });
 
-test('a decoration sold back pays half, once, and the till keeps it after a reload', async ({ page }) => {
+test('a decoration sold back pays half, once, and the till keeps it after a reload', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
@@ -362,7 +362,7 @@ function findTeaSeed(): number {
   throw new Error('No seed has such a first guest');
 }
 
-test('after a loan is spent the emergency menu feeds the next day', async ({ page }) => {
+test('after a loan is spent the emergency menu feeds the next day', oneEngine, async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
