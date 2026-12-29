@@ -288,3 +288,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 ground footing: check both room sizes on a real phone; renderer choice remains provisional.
 - T61 stone facing: inspect both room sizes on real phones; renderer choice remains provisional.
 - T61 door and name: on both phones, look that the name reads with a full line and the leaf's swing is noticed; desktop engines only.
+- Terrace sheet packing: real-phone rendering remains unchecked; the renderer choice is provisional.

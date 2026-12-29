@@ -369,7 +369,13 @@ else:
       expect(foot[1], id).toBeGreaterThanOrEqual(76 * 3);
       expect(sourceSize.w, id).toBe(wide * 3);
     }
-    expect(artPlace('terrace')!.frame.foot).toEqual(artPlace('terrace-closed')!.frame.foot);
+    const open = artPlace('terrace')!.frame, closed = artPlace('terrace-closed')!.frame;
+    expect(open.foot).toEqual(closed.foot);
+    for (const frame of [open, closed]) {
+      expect(frame.sourceSize).toEqual({ w: 792, h: 492 });
+      expect(frame.foot).toEqual([12, 12]);
+      expect(frame.spriteSourceSize.h).toBeLessThan(frame.sourceSize.h);
+    }
   });
 
   it('keeps the cast on a shared baseline with room for hats and shadows', () => {
