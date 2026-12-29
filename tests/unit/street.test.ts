@@ -112,7 +112,7 @@ describe('the clocks of the lane', () => {
     const held = run(street, 0, 50, seen);
     for (const { id, area } of parts) {
       if (overlap(area, seen)) expect(held[id], id).toBeGreaterThan(start);
-      else expect(held[id], id).toBe(id === 'cloud' ? 0 : start);
+      else expect(held[id], id).toBe(id === 'cloud' || id === 'cat' ? 0 : start);
     }
     expect(run(street, 50, 10)['crown-1']).toBe(start + 10 + (overlap(part('crown-1').area, seen) ? 50 : 0));
   });
@@ -144,5 +144,31 @@ describe('the clocks of the lane', () => {
       if (oval) expect(touches(oval, mark)).toBe(false);
     }
     expect(street.parts.find(({ id }) => id === 'cloud')!.age).toBeGreaterThan(100);
+  });
+});
+
+
+describe('the cat on the wall', () => {
+  it('visits with gaps of 20–60 seconds, walks, sits and leaves over an hour', () => {
+    let seed = 17;
+    const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const street = createStreet(laneBox, random), cat = street.parts.find(part => part.id === 'cat')!;
+    const starts: number[] = [], ends: number[] = [], frames = new Set<string>();
+    let active = false;
+    for (let tick = 0; tick <= 36000; tick++) {
+      street.step(tick, everywhere, []);
+      const pose = cat.poses(cat.age)[0]!;
+      const visible = pose.alpha > 0;
+      if (visible && !active) starts.push(tick);
+      if (!visible && active) ends.push(tick);
+      if (visible) frames.add(pose.frame);
+      active = visible;
+    }
+    expect(starts.length).toBeGreaterThan(50);
+    expect(frames).toEqual(new Set(['cat-walk', 'cat-sit']));
+    for (let i = 1; i < starts.length; i++) {
+      expect(starts[i]! - ends[i - 1]!).toBeGreaterThanOrEqual(200);
+      expect(starts[i]! - ends[i - 1]!).toBeLessThanOrEqual(601);
+    }
   });
 });

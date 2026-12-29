@@ -352,6 +352,23 @@ def screen(point):
     return ORIGIN[0] + 32 * (point.x + point.y), ORIGIN[1] + 16 * (point.x - point.y) - UP * point.z
 
 
+def cat(sitting=False):
+    """A small ginger cat on the coping, walking or settled with its tail curled."""
+    before = set(bpy.context.collection.objects)
+    x, y, z = 14.6, 2.0, 0.05
+    body = ball((x, -y, z + (0.29 if sitting else 0.23)), 0.25, '#BD7950', scale=(0.72, 0.85 if sitting else 1.35, 1.1 if sitting else 0.72))
+    ball((x, -y - 0.23, z + 0.40), 0.15, '#D59A6A')
+    for dx in (-0.10, 0.10):
+        ball((x + dx, -y - 0.25, z + 0.54), 0.075, '#BD7950', scale=(0.7, 0.65, 1.4))
+        ball((x + dx * 0.55, -y - 0.365, z + 0.42), 0.023, '#3F332C')
+    for dx in (-0.12, 0.12):
+        for dy in (-0.13, 0.13):
+            ball((x + dx, -y + dy, z + 0.08), 0.085, '#C78B5F', scale=(0.7, 0.8, 1))
+    for i in range(5):
+        ball((x + 0.12 + i * 0.035, -y + 0.24 + i * 0.05, z + 0.15 + i * 0.055), 0.055 - i * 0.004, '#A86746')
+    return list(set(bpy.context.collection.objects) - before)
+
+
 def moving_parts(waves):
     """
     Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
@@ -368,3 +385,5 @@ def moving_parts(waves):
     yield from ((f'smoke-{i + 1}', puff(i), False, []) for i in range(3))
     yield 'glint', glint(), False, []
     yield 'cloud', cloud(), False, []
+    yield 'cat-walk', cat(), False, []
+    yield 'cat-sit', cat(True), False, []

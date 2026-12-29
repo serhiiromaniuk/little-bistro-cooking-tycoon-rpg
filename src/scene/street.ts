@@ -103,6 +103,36 @@ export const streetParts = (boxOf: FrameBox): Part[] => [
   ...glints, ...Array.from({ length: CROWNS }, (_, i) => crown(i, boxOf(`crown-${i + 1}`))), laundry(boxOf), smoke, cloud(boxOf),
 ];
 
+/** One cat visits the stone coping at a time. Gaps are 20–60 seconds of the street clock. */
+function cat(boxOf: FrameBox, random: () => number): Part {
+  const from = spot(14.6, -1.5, 0.05), to = spot(14.6, 2.5, 0.05);
+  const origin = middle(boxOf('cat-walk'));
+  const dx = origin.x - spot(14.6, 2, 0.05).x, dy = origin.y - spot(14.6, 2, 0.05).y;
+  const box = boxOf('cat-walk'), sit = boxOf('cat-sit');
+  const radius = Math.max(box.right - box.left, box.bottom - box.top, sit.right - sit.left, sit.bottom - sit.top);
+  const visits: number[] = [];
+  const duration = 160;
+  const extend = (age: number) => {
+    while (!visits.length || visits[visits.length - 1]! + duration < age) {
+      visits.push((visits.length ? visits[visits.length - 1]! + duration : 0) + 200 + 400 * random());
+    }
+  };
+  return {
+    id: 'cat',
+    area: { left: Math.min(from.x, to.x) + dx - radius, right: Math.max(from.x, to.x) + dx + radius,
+      top: Math.min(from.y, to.y) + dy - radius, bottom: Math.max(from.y, to.y) + dy + radius },
+    poses: age => {
+      extend(age);
+      const start = visits.find(t => age >= t && age < t + duration);
+      const elapsed = start === undefined ? 0 : age - start;
+      const share = elapsed < 50 ? elapsed / 50 : elapsed < 110 ? 1 : (160 - elapsed) / 50;
+      return [{ frame: elapsed >= 50 && elapsed < 110 ? 'cat-sit' : 'cat-walk',
+        x: from.x + dx + (to.x - from.x) * share, y: from.y + dy + (to.y - from.y) * share,
+        angle: 0, scale: 1, alpha: start === undefined ? 0 : Math.max(0, fade(elapsed / duration, 0.05)) }];
+    },
+  };
+}
+
 /** Something nothing may move under: a convex shape, and how near it still counts, in units of the world. */
 export type Cover = { points: Point[]; near: number };
 /** An oval round all that is drawn of a frame, beside half its sides, as measured on the sheet. The laundry has corners. */
@@ -129,8 +159,8 @@ const START = 40;
  * Each part has a clock of its own, in ticks of the game. It stands while nobody sees the part or something lies over
  * it, and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole street still.
  */
-export function createStreet(boxOf: FrameBox) {
-  const parts = streetParts(boxOf).map(part => ({ ...part, age: part.id === 'cloud' ? 0 : START }));
+export function createStreet(boxOf: FrameBox, random: () => number = Math.random) {
+  const parts = [...streetParts(boxOf), cat(boxOf, random)].map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'cat' ? 0 : START }));
   let last: number | undefined;
   return {
     parts,
