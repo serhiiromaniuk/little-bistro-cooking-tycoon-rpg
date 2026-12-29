@@ -1,7 +1,7 @@
 // One food, one picture (Playtest2 §3): dishes are followed by their sprites from the source to
 // the pass or the table. Every drawn frame is sampled and holds exactly one picture of each food.
 import type { Page } from '@playwright/test';
-import { advanceUntil, apart, cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, apart, cameraSettled, expect, resumeAfterGap, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
 import { lookOf } from '../../src/content/looks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
@@ -50,6 +50,7 @@ async function load(page: Page, state: GameState) {
 }
 
 const tap = async (page: Page, id: string) => {
+  await resumeAfterGap(page);
   const point = await targetPoint(page, id);
   await page.touchscreen.tap(point.x, point.y);
 };
@@ -69,6 +70,7 @@ const now = async (page: Page, dishId: string) =>
  */
 async function seen(page: Page, dishId: string, place: string | RegExp, shot?: string) {
   const there = expect.poll(async () => {
+    await resumeAfterGap(page);
     const value = await now(page, dishId);
     if (typeof place === 'string' ? value !== place : !place.test(value)) await page.evaluate(() => window.__bistro!.advanceFrames!(2));
     return value;

@@ -206,7 +206,7 @@ test('the daughter clears a table, then writes the board she lined up, across a 
   await expect.poll(async () => (await savedSlots(page)).primary?.state.characters[1]?.queued).toEqual({ operationId: 'board', targetId: 'entrance' });
   await page.reload();
   await resume();
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.stopList.length, { timeout: 25_000 }).toBeGreaterThan(0);
+  await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.stopList.length).toBeGreaterThan(0);
   const daughter = (await heroes(page))[1]!;
   expect(daughter.task).toBeNull();
   expect(daughter).not.toHaveProperty('queued');

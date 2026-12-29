@@ -1,13 +1,14 @@
 import { createGameState } from '../../src/core/state';
-import { wholeRoom } from '../../src/core/room';
-import { cameraSettled, expect, seedSave, test } from './fixtures';
+import { roomOf, wholeRoom } from '../../src/core/room';
+import { awaitEggs } from '../unit/waiting';
+import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
 
 for (const [width, height, hero, head, largeHero, largeHead] of [
   [844, 390, 56, 18, 48, 16],
   [667, 320, 40, 13, 34, 11],
 ] as const) {
   for (const room of ['kitchen', 'dining', 'larger hall'] as const) {
-    test(`${room} at ${width}×${height}: sole to crown and chin to crown before orders`, async ({ page }, info) => {
+    test(`${room} at ${width}×${height}: sole to crown and chin to crown before and with three orders`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.goto('/?renderer=canvas');
       const state = createGameState(1);
@@ -26,19 +27,44 @@ for (const [width, height, hero, head, largeHero, largeHead] of [
       if (await note.isVisible()) await note.tap();
       await cameraSettled(page);
       await expect(page.locator('.tickets')).toHaveCount(0);
-      const result = await page.evaluate(id => {
-        const game = window.__bistro!;
-        return { ...game.figureSize!(id)!, framing: game.camera!().framing };
-      }, state.activeCharacterId);
-      await page.screenshot({ path: info.outputPath('morning.png') });
-      expect(result.framing).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
-      expect(result.height).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHero : hero);
-      expect(result.head).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHead : head);
+      const measure = async (name: string) => {
+        await cameraSettled(page);
+        const result = await page.evaluate(id => {
+          const game = window.__bistro!;
+          return { ...game.figureSize!(id)!, framing: game.camera!().framing };
+        }, state.activeCharacterId);
+        await page.screenshot({ path: info.outputPath(`${name}.png`) });
+        expect(result.framing).toBe(room === 'kitchen' ? 'kitchen' : 'dining');
+        expect(result.height, name).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHero : hero);
+        expect(result.head, name).toBeGreaterThanOrEqual(room === 'larger hall' ? largeHead : head);
+      };
+      await measure('morning');
       // The hero in front has no tap area (TR §3.3): a finger on them reaches what is behind, if anything.
       const point = (await page.evaluate(id => window.__bistro!.picturePoint!(id), state.activeCharacterId))!;
       await page.touchscreen.tap(point.x, point.y);
       await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
       expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe(state.activeCharacterId);
+
+      // With two tables the third open order belongs to the guest at the till.
+      Object.assign(state, { day: 8, tick: 1000, phase: 'service', phaseStartTick: 1000, arrivals: [],
+        story: { learned: ['larger-hall'], opened: [], hints: false } });
+      awaitEggs(state, 2);
+      state.guests.push({ ...state.guests[0]!, id: 'g8-3', phase: 'paying', tableId: null, quality: 80,
+        sinceTick: 1000, cell: roomOf(state).layout.guestCells.desk });
+      state.orders.push({ ...state.orders[0]!, id: 'g8-3', guestId: 'g8-3' });
+      await page.reload();
+      await seedSave(page, state);
+      await page.reload();
+      await page.addStyleTag({ content: '.game-screen { --safe-top: 12px; --safe-bottom: 12px; --safe-left: 44px; --safe-right: 0px } .dev-panel { display: none }' });
+      await resumeWithLooks(page, 3);
+      if (await note.isVisible()) await note.tap();
+      await expect(page.locator('.ticket')).toHaveCount(3);
+      await measure('orders');
+      await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+      await page.getByRole('button', { name: 'Великий текст' }).tap();
+      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+      await expect(page.locator('.hud')).toHaveAttribute('data-compact', 'true');
+      await measure('large-text');
     });
   }
 }

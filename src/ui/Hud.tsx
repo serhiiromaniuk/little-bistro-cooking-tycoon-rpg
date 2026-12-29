@@ -220,6 +220,6 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} shown={shownTickets} open={(orderId, button) => open({ orderId }, button)} showAll={button => open('orders', button)} />}
       {story && storyInColumn && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
     </div>
-    <div className="talk"><div className="toast-story">{story}</div></div>
+    <div className="talk"><div className="toast-story">{(storyInColumn || !kitchen.tickets.length) && story}</div></div>
   </div>;
 }

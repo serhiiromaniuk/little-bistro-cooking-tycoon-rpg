@@ -258,3 +258,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T60 food stages: desktop screenshots only; phone and renderer checks remain with the owner.
 - T60 kitchen floor and pass: check that three dishes on the pass read apart and the floor props do not look like places to tap. Desktop Chromium only, renderer provisional.
+- T59 review: on both phones check the three-order view with large text and the first payment hints over Mira. Desktop browsers only, renderer provisional.

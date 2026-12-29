@@ -84,30 +84,22 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T56 Tea, eggs and toast, step by step (§3), 9 turns
 - [x] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
 - [x] T58 Staff, breakdowns, closing, balance, 11 turns
-- [ ] T59 Touch, words and the calm shift screen (with T49), 8 turns, two left
-
-  Playtest2 §5, §7 «T59» and RL (d). Check pictures at 844×390 and 667×320 against the style target.
-
-  - [x] [worker] Nothing on the shift screen is cut or lost.
-  - [x] [worker] Keep keyboard focus inside pause and return it to the opener.
-  - [x] [worker] A whole day by keyboard.
-  - [x] [worker] Check pause controls at both sizes and text sizes with safe edges.
-  - [x] [worker] Check the shift screen and its panels at both sizes and text sizes with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
-  - [x] [worker] Complete pause accessibility checks for all text, controls, comics and hints, including contrast, clipping, spoken names and Ukrainian only (RL 6).
-  - [x] [worker] Merge repeated browser tests without leaving behavior untested.
-
+- [x] T59 Touch, words and the calm shift screen (with T49), 8 turns
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
 
-  Playtest2 §7 «T60», RL (a) and `docs/art/Style_Guide.md`. Render only what changes and compare at game size. Outlines of new models change taps: run `touch.spec.ts` after every change of a station.
+  Playtest2 §7 «T60», RL (a), (c), acceptance 4 and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390, check `art/budget.py` after build and run `touch.spec.ts` for station changes.
 
-  - [x] [hard] The wet run in final art, and room for it in memory.
-  - [x] [hard] Food stages for tea, eggs and toast, which set the quality for the rest.
-  - [x] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before.
-  - [x] [worker] A fuller kitchen and a clear pass (A7, A10).
-  - Later: hero and cook clips (take, tray, pour, tub, stack), staff and guests with ware in hands; flame, steam, sizzle, water and fridge door in at most 4 frames; then contact sheets, the tap squares again with final art, 30 days of clips, the stress scene and 20 scene changes (RL 4).
+  - [ ] [hard] Lev and Ostap take products, carry a tray and pour tea or soup. Match poses to the real take and plate steps, including two sources, in `art/people.py`, `art/game.py`, `src/scene/motion.ts` and `BistroScene.ts`. Keep one load on its mirrored hand, then on the counter, clear of clean stacks. In `hot-sandwich-assemble.png` Lev blocks the bread, and in `soup-plate.png` his head cuts into the bowl. Reuse frames within the budget. Done when: motion and art unit tests cover both directions and `one-food.spec.ts` shows the tray, kettle and plate once each through the handoff.
+  - [ ] [worker] Carry the tub and stack each washed piece. Animate Lev and the kitchen help from rack to sink, drainer and counter. In `11-wash.png` the tub hangs outside Lev’s arm. Follow interrupted washing and the clean dishwasher batch. Files: people sheets, `motion.ts`, `BistroScene.ts`, `session.ts`. Done when: `ware-round.spec.ts` and `wet-run.spec.ts` follow the same pieces through the hands and stacks, with no extra tub or lost ware in either direction.
+  - [ ] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack. In `full-pass.png` Mira hides the selected eggs. Use the drawn hand point for each direction and standing fallback. Check the bench, faces, dish and neighbouring guests on both sides in the ten-type hall. Files: `art/people.py`, `art/game.py`, `motion.ts`, `BistroScene.ts`, `seats.ts`. Done when: `guest-clips.spec.ts`, `staff-motion.spec.ts` and `ware-round.spec.ts` show the hand and dish together, clear of the table and pass, with the selected dish visible.
+  - [ ] [worker] Animate flame, steam, sizzle, sink water and the fridge door with at most four frames each, in `art/`, `src/scene/art.ts` and `BistroScene.ts`. Follow actual heat, washing and pickup, stop off screen, hold a readable frame under pause and reduced motion. Done when: `room-signals.spec.ts` follows both burners, wash and fridge through start and stop and checks a frozen frame. Leave the entrance for T61.
+  - [ ] [worker] Keep hints and notices clear of the people and signs they explain. In `first-day.spec.ts` at 844×390, «чай» and «Продукти» hide Mira and the first guest's order, «брудне» covers the coin and «каса» hides Mira. In `tea-mira.png` the news hides patience, and in `tea-counter.png` the name masks the cup. Fit both zones and their marks around the live top line in `BistroScene.ts`, `camera.ts` and the HUD. Done when: these pictures keep the faces, coin, patience and dish clear of the card and each other at both sizes, and `touch.spec.ts`, `figures.spec.ts` and `shift-hud.spec.ts` still meet RL 1 and 5.
+  - [ ] [worker] Finish the colour and grey contact sheets at game size, check every stage and place including lab variants, rerun the winning squares in all rooms with final art. Files: `art/preview.py`, `tests/unit/art.test.ts`, `touch.spec.ts`, `one-food.spec.ts`. Done when: RL 2 passes for the kitchen, the drainer still wins 30 px with Lev at (1,4) and every zone meets Playtest2 §5. Fix any misses and record the actual minima.
+  - [ ] [worker] Prove RL 4 with the whole cast. Use `tests/unit/`, `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness. Check clips over 30 days, two heroes, four staff and over 12 looks, failed loads, 20 scene changes, frame times, feet and mirrored hands. Done when: pauses hold, the stress scene plays real clips, repeated changes leave no errors or growth and `art/budget.py` passes. Record measurements and leave phone checks to the owner.
 
 - [ ] T61 The lane outside, 10 turns
+  - [ ] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7). Compare three compositions with `docs/art/style-target.jpg` at 844×390, keep the best in `art/` and pack the picture separately. Reserve space for the taller entrance and its name above the door: the overview now shows the name floating beyond the wall. In the terrace patch keep «Тераса зачинена» whole on screen and clear of table 7 and the HUD. Done when: the chosen picture fits the room at both phone sizes and `art/budget.py` counts it and the moving sheet within RL limits.
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
@@ -149,7 +141,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Floor props live in `src/content/props.json` (nobody walks there); `SCHEMA_VERSION` is 99.
-- Texture peak is 95.79/96 MB after build (`python3 art/budget.py`): new art must pay for itself; `pack.py` now packs stations tallest first.
-- The full unit suite takes about 7 minutes. `touch.spec.ts` passes with the longer pass in Chromium and WebKit.
-- Phone and renderer checks remain with the owner.
+- 391 main turns before this review. After turn 392, 20 remain to 412. T60 has seven slices left, then T61 and T62.
+- `SCHEMA_VERSION` is 99. Floor props in `src/content/props.json` block paths. Peak texture estimate 95.79/96 MB after build.
+- `npm run check` passed. The 19m40s browser run had 21 failures and one skip. All failed cases passed on targeted reruns after fixture and timing fixes.
+- Day 1 served eight guests without wrong taps. First payment took 77.8 s in Chromium and 78.8 s in WebKit at 667×320.
+- Zone minima were 39 and 32 px. HUD coverage was 17.51% and 25.82% at 844×390 and 667×320 respectively.
+- Phone checks and renderer choice remain with the owner.

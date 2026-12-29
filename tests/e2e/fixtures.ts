@@ -229,8 +229,9 @@ export { expect };
 
 /** Back to the title. The night and a game that is paused already, also by a gap on a loaded machine, show «Назад». */
 export async function leaveShift(page: Page) {
-  if (!await page.locator('.back-button').isVisible()) await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
-  await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+  // The next frame can pause the game while Playwright waits for the button to settle.
+  await page.locator('.game-screen:not(:has(.back-button)) .pause-button, .back-button').tap();
+  if (await page.locator('.game-screen').isVisible()) await page.getByRole('button', { name: 'Назад', exact: true }).tap();
 }
 
 /** Continue a seeded save through the same title and pause controls used by a player. */
@@ -253,12 +254,16 @@ export async function startSeeded(page: Page, acceptedOrder: boolean | 'toast' =
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
+/** A slow renderer can pause a shift between two actions. Go on as a player would. */
+export async function resumeAfterGap(page: Page) {
+  if (await page.evaluate(() => window.__bistro!.session!().reasons.join() === 'unexpected-gap'))
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+}
+
 /** Advance the real game clock in small steps while waiting for an observed value. */
 export function advanceUntil<T>(page: Page, read: () => Promise<T>) {
   return expect.poll(async () => {
-    // On a loaded machine a gap between frames pauses the game by itself; go on as a player would.
-    if (await page.evaluate(() => window.__bistro!.session!().reasons.join() === 'unexpected-gap'))
-      await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await resumeAfterGap(page);
     const value = await read();
     await page.evaluate(() => window.__bistro!.advanceFrames!(10));
     return value;

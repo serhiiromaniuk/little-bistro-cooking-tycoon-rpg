@@ -129,12 +129,14 @@ test('two burners survive reload, save one dish and discard the other once', asy
   await tap('stove2');
   await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.walk).toBeNull();
   await page.screenshot({ path: test.info().outputPath('two-burners.png') });
-  await hideAndReturn(page);
+  const frozen = await hideAndReturn(page);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(frozen);
   const saved = (await savedSlots(page)).primary!.state;
   expect(saved.stations.stove).not.toBeNull();
   expect(saved.stations.stove2).not.toBeNull();
   await page.reload();
   await button(page, 'Продовжити').tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.session?.().tick)).toBe(frozen);
   await pauseDialog(page).getByRole('button', { name: 'Продовжити' }).tap();
   await advanceUntil(page, async () => (await session(page)).tick - saved.stations.stove!.startTick).toBeGreaterThanOrEqual(120);
   await tap('stove');
@@ -142,7 +144,8 @@ test('two burners survive reload, save one dish and discard the other once', asy
   await advanceUntil(page, async () => (await session(page)).tick - saved.stations.stove2!.startTick).toBeGreaterThanOrEqual(280);
   await tap('stove2');
   await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.cell).toEqual({ x: 4, y: 1 });
-  await hideAndReturn(page);
+  const finished = await hideAndReturn(page);
+  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBe(finished);
   const after = (await savedSlots(page)).primary!.state;
   expect(after.stations.stove).toBeNull();
   expect(after.stations.stove2).toBeNull();

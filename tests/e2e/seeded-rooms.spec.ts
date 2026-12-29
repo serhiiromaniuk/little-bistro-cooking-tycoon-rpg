@@ -75,8 +75,11 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
           });
         });
         expect(covered).toEqual([]);
-        // Three tickets fill the column, so the talk is behind the top line.
+      }
+      if (room === 'terrace') {
+        // Three tickets fill the column, so the talk is behind the top line at either size.
         await expect(page.locator('.compact-story')).toHaveCount(0);
+        await expect(page.locator('.talk .story-lines')).toHaveCount(0);
         await page.locator('.hud-info').tap();
         await expect(page.locator('.shift-panel .story-lines')).toContainText('Тераса готова');
         await page.getByRole('button', { name: 'Закрити', exact: true }).tap();
