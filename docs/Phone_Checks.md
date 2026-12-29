@@ -257,3 +257,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 food stages: tell raw, ready and burnt eggs, toast and a still from a steaming kettle on both phones. Desktop Chromium only, renderer provisional.
 
 - T60 food stages: desktop screenshots only; phone and renderer checks remain with the owner.
+- T60 kitchen floor and pass: check that three dishes on the pass read apart and the floor props do not look like places to tap. Desktop Chromium only, renderer provisional.

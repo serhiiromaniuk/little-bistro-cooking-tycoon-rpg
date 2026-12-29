@@ -1,5 +1,6 @@
 // Start layout (GDD §4) on a square grid: x grows to screen right-down, y to left-down.
-// Node runs this file directly for validate:content, so keep it free of runtime imports.
+// Node runs this file directly for validate:content, so keep it free of runtime imports but JSON.
+import kitchenProps from './props.json' with { type: 'json' };
 
 export type ZoneId = 'kitchen' | 'dining';
 
@@ -43,6 +44,8 @@ export interface Layout {
   /** Open floor outside, beyond the hall's own rectangle. It belongs to the hall. */
   terrace?: Cell & Size;
   entries: readonly LayoutEntry[];
+  /** Crates, sacks and the like baked into the room's picture (art/rooms.py). Nobody sets foot on their cells. */
+  props: readonly (Cell & { kind: string })[];
   guestCells: { door: Cell; queue: readonly Cell[]; /** The chair of each table: furniture, so only its own guest sets foot there. */ seats: Readonly<Record<string, Cell>>; chairSides: Readonly<Record<string, ChairSide>>; desk: Cell; /** Where the next payers stand, in order, while the desk is taken. */ deskNext: readonly Cell[]; /** The way from the door up beside the line: nobody is left to rest on it. */ aisle: readonly Cell[] };
 }
 
@@ -56,6 +59,7 @@ const one: Size = { w: 1, h: 1 };
 
 export const startLayout: Layout = {
   size: { w: 12, h: 8 },
+  props: kitchenProps,
   zones: {
     kitchen: { x: 0, y: 0, w: 6, h: 8 },
     dining: { x: 6, y: 0, w: 6, h: 8 },

@@ -2,13 +2,20 @@
 
 The kitchen keeps the plaster and brick of the style target. The hall's boards and plaster (`TINTED`) are left pale
 and the game multiplies the player's colours into them, and into nothing else."""
+import json
 import math
 import random
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
 
 from corner import (BEAM, GREEN, GREEN_DARK, IRON, PLASTER, STONES, bottle, glow, jar, lamp_glass, paint, photo, plant, slab,
                     stones, surface)
 from render import ball, box, cylinder, linear, ring
 
+# What stands on the kitchen's floor, one to a cell. The game keeps everybody off these cells (core/paths.ts).
+PROPS = json.loads((Path(__file__).resolve().parents[1] / 'src' / 'content' / 'props.json').read_text())
 WALL = 1.58  # 62 px
 RAIL = 0.52  # the dado rail between the two shades of the hall's wall; `paintRoom` splits its colours here
 TINTED = ('hall-plaster', 'hall-board')  # material names, for the mask
@@ -196,13 +203,10 @@ def crate(x, y, z, colors, w=0.42, d=0.34):
 
 
 def kitchen_dressing():
-    """Fixed things on the kitchen's walls and in cells nobody has to walk through: (0,0), (0,3), (0,6), (0,7)."""
-    # The corner: cupboards on both walls, a basket and a sack below.
+    """Fixed things on the kitchen's walls. What stands on the floor is in `props`."""
+    # The corner: cupboards on both walls.
     shelves(BACK, 0.2, 0.98, 0.82, 2)
     pans(LEFT, 0.95, 1.36)
-    basket(0.34, -0.36, 0.21)
-    sack(0.3, -0.9, 0.17)
-    ball((0.62, -0.52, 0.09), 0.1, '#D9822B', scale=(1, 1, 0.8))
     # Over the board.
     shelves(BACK, 2.05, 2.9, 0.82, 2)
     # The hearth wall: a stone breast on brick, a timber mantel with copper, warm light under it.
@@ -226,12 +230,75 @@ def kitchen_dressing():
         jar(0.1, -5.1 - i * 0.17, 1.04, JARS[i], 0.06, 0.15)
     herbs(6.08)
     lamp(LEFT, 6.35, 1.12)
-    # The front corner: a stone plinth with a plant, crates and firewood against the wall.
-    stones((0.02, -7.72, 0.0), (0.42, -7.32, 0.5), 0.16)
-    slab((0.22, -7.52, 0.525), (0.48, 0.48, 0.05), BEAM(), 0.014)
-    plant(0.22, -7.52, 0.55, '#E2533B')
-    crate(0.3, -7.05, 0.0, ('#C94532', '#D9622B'))
-    crate(0.27, -7.02, 0.2, ('#7FA746', '#5E8C38'), 0.36, 0.3)
+
+
+TOMATOES, GREENS = ('#C94532', '#D9622B'), ('#7FA746', '#5E8C38')
+
+
+def planter(x, y):
+    """The front corner: a stone plinth with a plant and two crates of vegetables against the wall."""
+    stones((x - 0.48, y - 0.38, 0.0), (x - 0.08, y + 0.02, 0.5), 0.16)
+    slab((x - 0.26, y - 0.18, 0.525), (0.46, 0.46, 0.05), BEAM(), 0.014)
+    plant(x - 0.26, y - 0.18, 0.55, '#E2533B')
+    crate(x - 0.2, y + 0.26, 0.0, TOMATOES)
+    crate(x - 0.23, y + 0.29, 0.2, GREENS, 0.36, 0.3)
+
+
+def greens(x, y):
+    crate(x - 0.08, y + 0.06, 0.0, GREENS, 0.5, 0.36)
+    for dx, dy in ((0.28, -0.2), (0.16, -0.31)):
+        ball((x + dx, y + dy, 0.08), 0.085, '#7FA746', scale=(1, 1, 0.85))
+
+
+def broom(x, y):
+    """A broom against the back wall and the dustpan's pail beside it."""
+    lean, top = 0.3, (x + 0.12, y + 0.43, 0.98)
+    stick = (top[0], top[1] - math.sin(lean) * 0.46, top[2] - math.cos(lean) * 0.46)
+    cylinder(stick, 0.022, 0.92, '#B98A4A', rotation=(-lean, 0, 0))
+    head = (x + 0.12, top[1] - math.sin(lean) * 0.9, 0.1)
+    box((head[0], head[1] + 0.02, head[2] + 0.06), (0.26, 0.08, 0.055), '#8A2F22', bevel=0.012)
+    for i in range(34):
+        dx = random.uniform(-0.13, 0.13)
+        box((head[0] + dx, head[1] + random.uniform(-0.03, 0.03), 0.07), (0.016, 0.016, 0.15), random.choice(('#D9A441', '#C9933A', '#E0B862')),
+            bevel=0.003)
+    cylinder((x - 0.22, y + 0.2, 0.13), 0.14, 0.26, '#8C979B', bevel=0.02, metallic=0.7, roughness=0.4)
+    ring((x - 0.22, y + 0.2, 0.262), 0.14, 0.012, '#5C6A6C')
+
+
+def sacks(x, y):
+    sack(x - 0.1, y + 0.12, 0.2)
+    sack(x + 0.2, y - 0.1, 0.16)
+    for dx, dy, r in ((-0.14, -0.22, 0.065), (0.0, -0.3, 0.055)):
+        ball((x + dx, y + dy, r * 0.8), r, '#D9A441', scale=(1, 1, 0.85))
+
+
+def crates(x, y):
+    crate(x, y + 0.04, 0.0, TOMATOES, 0.54, 0.44)
+    crate(x - 0.06, y + 0.08, 0.21, ('#E0A03C', '#D9822B'), 0.4, 0.32)
+
+
+def potatoes(x, y):
+    basket(x + 0.04, y + 0.06, 0.2)
+    sack(x - 0.24, y - 0.16, 0.12)
+
+
+PROP_KINDS = {build.__name__: build for build in (planter, greens, broom, sacks, crates, potatoes)}
+
+
+def props():
+    for prop in PROPS:
+        before = set(bpy.data.objects)
+        x, y = prop['x'] + 0.5, -prop['y'] - 0.5
+        PROP_KINDS[prop['kind']](x, y)
+        # Nothing may reach over into a cell somebody stands on.
+        bpy.context.view_layer.update()
+        for obj in set(bpy.data.objects) - before:
+            if obj.type != 'MESH':
+                continue
+            for corner in obj.bound_box:
+                point = obj.matrix_world @ Vector(corner)
+                if abs(point.x - x) > 0.52 or abs(point.y - y) > 0.52:
+                    raise ValueError(f"{prop['kind']} leaves its cell at {point.x:.2f}, {point.y:.2f}")
 
 
 def herbs(u):
@@ -250,25 +317,57 @@ def hall_dressing():
     glow(11.4, -0.4, 1.1, 20)
 
 
-def rug():
+def runner(x, y, length, along_x):
+    """A red woven runner with pale stripes along it and a fringe at both ends."""
     weave = surface('rug', '#7E2A20', '#B04A34', 40, 0.95, bump=0.6)
     line = surface('rug-line', '#C79A55', '#E8C27E', 40, 0.95)
-    slab((3.5, -1.5, 0.004), (1.9, 0.72, 0.012), weave, 0.004)
-    for y in (-0.27, -0.19, 0.19, 0.27):
-        slab((3.5, -1.5 + y, 0.011), (1.9, 0.04, 0.006), line, 0.002)
+    place = lambda along, across, z: (x + along, y + across, z) if along_x else (x + across, y + along, z)
+    size = lambda along, across, high: (along, across, high) if along_x else (across, along, high)
+    slab(place(0, 0, 0.004), size(length, 0.72, 0.012), weave, 0.004)
+    for across in (-0.27, -0.19, 0.19, 0.27):
+        slab(place(0, across, 0.011), size(length, 0.04, 0.006), line, 0.002)
     for i in range(12):
-        for x in (2.5, 4.5):
-            box((x, -1.84 + i * 0.062, 0.005), (0.1, 0.018, 0.008), '#E6D4B9', bevel=0.003)
+        for end in (-1, 1):
+            box(place(end * (length / 2 + 0.05), -0.34 + i * 0.062, 0.005), size(0.1, 0.018, 0.008), '#E6D4B9', bevel=0.003)
+
+
+def drain(x, y):
+    """An iron grate set into the tiles, in a stone rim."""
+    slab((x, y, 0.001), (0.46, 0.46, 0.006), surface('drain-rim', '#8E897A', '#ABA593', 18, 0.8), 0.003)
+    slab((x, y, 0.004), (0.34, 0.34, 0.006), IRON(), 0.003)
+    for i in range(5):
+        box((x, y - 0.12 + i * 0.06, 0.008), (0.27, 0.022, 0.003), '#14181A', bevel=0.001)
+
+
+def wear(cells):
+    """Hairline cracks across some tiles and chips knocked off their corners."""
+    for x, y in cells:
+        px, py, turn = x + random.uniform(0.15, 0.4), -y - random.uniform(0.2, 0.8), random.uniform(-0.7, 0.7)
+        for _ in range(5):
+            length = random.uniform(0.08, 0.15)
+            box((px + math.cos(turn) * length / 2, py + math.sin(turn) * length / 2, 0.0004), (length, 0.009, 0.001), '#8F8B7C',
+                bevel=0, turn=turn)
+            px, py = px + math.cos(turn) * length, py + math.sin(turn) * length
+            turn += random.uniform(-0.8, 0.8)
+        for _ in range(2):
+            corner = (x + random.choice((0.05, 0.95)), -y - random.choice((0.05, 0.95)), 0.0004)
+            box(corner, (0.065, 0.045, 0.001), '#A5A091', bevel=0, turn=random.uniform(0, 3))
 
 
 def floor(depth):
     random.seed(11)
-    marble = photo('floor', 'marble_01', '#F2F6E8', 2.55, 0.3, 0.22, 0.10, True)
-    slab((3.0, -4.0, -0.14), (6.0, 8.0, 0.24), photo('kitchen-grout', 'painted_plaster_wall', '#B9B8A8', 1.3, 0.8, 1.0, 0.1, True), 0.008)
+    marble = lambda name, tint, gain: mottled(photo(name, 'marble_01', tint, gain, 0.3, 0.22, 0.10, True), '#FFFFFF', '#DCD4C2')
+    slab((3.0, -4.0, -0.14), (6.0, 8.0, 0.24), photo('kitchen-grout', 'painted_plaster_wall', '#ABA997', 1.3, 0.8, 1.0, 0.1, True), 0.008)
+    # A checker of two shades, each tile a little its own, with a few warmer ones laid in as repairs.
+    pale = [marble(f'floor-{i}', tint, 2.55) for i, tint in enumerate(('#F2F6E8', '#F4F1E2', '#E9F0E4'))]
+    shade = [marble(f'floor-shade-{i}', tint, 2.35) for i, tint in enumerate(('#E4EBDC', '#E7E4D3', '#D9E3D6'))]
+    repair = marble('floor-repair', '#E8D9BC', 2.3)
     for x in range(6):
         for y in range(8):
-            shade = photo('floor-shade', 'marble_01', '#E4EBDC', 2.4, 0.3, 0.22, 0.10, True)
-            slab((x + 0.5, -y - 0.5, -0.02), (0.975, 0.975, 0.04), marble if (x + y) % 2 else shade, 0.008)
+            made = repair if (x, y) in ((1, 6), (4, 2), (2, 3)) else random.choice(pale if (x + y) % 2 else shade)
+            slab((x + 0.5, -y - 0.5, -0.02), (0.972, 0.972, 0.04), made, 0.01)
+    wear(((1, 3), (3, 5), (4, 6), (2, 1), (1, 7), (5, 3), (3, 2)))
+    drain(3.5, -4.5)
     # The hall: boards along grid x, pale until the game tints them, on the same stone base.
     slab((9.0, -depth / 2, -0.15), (6.0, depth, 0.22), photo('floor-base', 'marble_01', '#DDE0D2', 2.3, 0.3, 0.3, 0.1, True), 0.01)
     slab((9.0, -depth / 2, -0.035), (5.98, depth - 0.02, 0.03), photo('gap', 'wood_table_001', '#7A6248', 5.0, 0.7, 1.0, 0.1, True), 0.004)
@@ -288,8 +387,11 @@ def floor(depth):
 def room(depth):
     floor(depth)
     walls(8)
-    rug()
+    # Before the cookers, and along the run of the left wall, where the cook stands.
+    runner(3.5, -1.5, 1.9, True)
+    runner(1.5, -4.5, 2.6, False)
     kitchen_dressing()
+    props()
     hall_dressing()
     if depth > 8:
         # The new part of the hall stands beside the kitchen's front edge: a low kerb closes it.

@@ -8,6 +8,9 @@ import { dishes, type Dish } from '../../src/content/dishes';
 import { startLayout, type Layout, type LayoutEntry } from '../../src/content/layout';
 import { layoutWith, projects } from '../../src/content/projects';
 import { operations, type Operation } from '../../src/content/operations';
+import { staff } from '../../src/content/staff';
+import { cellKey, createPaths } from '../../src/core/paths';
+import { heroStartCells } from '../../src/core/state';
 
 function withStove(change: Partial<LayoutEntry>): Layout {
   return { ...startLayout, entries: startLayout.entries.map((entry) => (entry.id === 'stove' ? { ...entry, ...change } : entry)) };
@@ -72,6 +75,39 @@ describe('layout validator', () => {
     ['an anchor on its own station', { anchors: [{ x: 3, y: 0 }] }, 'anchor 3,0 is on stove'],
   ])('rejects %s', (_rule, change, message) => {
     expect(validateLayout(withStove(change))).toEqual([expect.stringContaining(message)]);
+  });
+});
+
+describe('props on the floor', () => {
+  it.each([[], [projects[0]!], [projects[1]!], [...projects]])('stand on no used cell, room %#', (...finished) => {
+    const layout = layoutWith(finished);
+    const { door, queue, seats, desk, deskNext, aisle } = layout.guestCells;
+    const anchors = layout.entries.flatMap(entry => entry.anchors);
+    const starts = [...Object.values(heroStartCells), ...staff.map(({ startCell }) => startCell)];
+    const used = new Set([
+      ...layout.entries.flatMap(({ position, footprint }) => Array.from({ length: footprint.w * footprint.h },
+        (_, i) => ({ x: position.x + i % footprint.w, y: position.y + Math.floor(i / footprint.w) }))),
+      ...anchors, ...starts, door, ...queue, ...Object.values(seats), desk, ...deskNext, ...aisle,
+    ].map(cellKey));
+    const props = layout.props.map(cellKey);
+    expect(props.length).toBeGreaterThan(0);
+    expect(props.filter(cell => used.has(cell))).toEqual([]);
+
+    // With the floor bare, no shortest way between two places of one room would cross a prop either.
+    const bare = createPaths({ ...layout, props: [] }), furnished = createPaths(layout);
+    for (const zone of ['kitchen', 'dining'] as const) {
+      const places = [...anchors, ...starts].filter(cell => bare.findPath(cell, cell, zone));
+      const crossed = places.flatMap(from => places.flatMap(to => bare.findPath(from, to, zone)?.map(cellKey).filter(cell => props.includes(cell)) ?? []));
+      expect(crossed).toEqual([]);
+    }
+    // And nobody can be sent there.
+    for (const prop of layout.props) expect(furnished.isFree(prop)).toBe(false);
+  });
+
+  it('are refused by the validator on a used cell', () => {
+    const on = (x: number, y: number) => validateLayout({ ...startLayout, props: [{ kind: 'sacks', x, y }] });
+    expect(on(3, 0)).toEqual(['sacks: footprint overlaps stove at 3,0']);
+    expect(on(3, 1)).toContain('stove: anchor 3,1 is on sacks');
   });
 });
 

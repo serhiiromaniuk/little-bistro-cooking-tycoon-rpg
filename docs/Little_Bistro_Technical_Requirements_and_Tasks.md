@@ -165,7 +165,7 @@ This is a baseline to verify against, not a second loop on top of Phaser.
 Logical world coordinates are an orthogonal grid or simple points; the isometric projection is `screenX=(x-y)*tileW/2`, `screenY=(x+y)*tileH/2`, plus the camera offset and zoom.
 
 - **Depth sort** by `x+y`/foot position, with a stable tie ID.
-- **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor.
+- **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor. What stands on the floor in the room picture is listed in `src/content/props.json`: paths and the content check treat those cells as taken, and `art/rooms.py` keeps each prop inside its own.
 - **Sorting.** Do not sort everything every frame, only moving objects and changes.
 - **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
 Hit areas are the silhouettes of the models, as polygons from the art data; priority: modal/HUD → frontmost silhouette → nearest silhouette within 8 CSS px. The active hero is no target, and a tap on a guest means their table (Playtest2 §5).

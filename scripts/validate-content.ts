@@ -54,6 +54,13 @@ export function validateLayout(layout: Layout): string[] {
     }
   }
 
+  for (const { kind, x, y } of layout.props) {
+    const other = occupied.get(`${x},${y}`);
+    if (!onFloor({ x, y })) errors.push(`${kind}: ${x},${y} is off the floor`);
+    else if (other !== undefined) errors.push(`${kind}: footprint overlaps ${other} at ${x},${y}`);
+    else occupied.set(`${x},${y}`, kind);
+  }
+
   // Anchors are checked after every footprint is placed.
   for (const { id, anchors } of layout.entries) {
     if (anchors.length === 0) errors.push(`${id}: no anchor`);

@@ -183,18 +183,18 @@ def sink():
 
 
 def long_run():
-    """The 1x2 piece runs along grid y."""
-    for y in (-0.54, 0.54):
+    """The 1x2 piece runs along grid y. Its top is wide and long enough for three dishes apart."""
+    for y in (-0.72, 0.72):
         stones((-0.3, y - 0.11, 0.0), (0.3, y + 0.11, 0.56), 0.17)
     for z in (0.1, 0.33):
-        slab((0, 0, z), (0.54, 0.96, 0.045), GREEN(), 0.012)
+        slab((0, 0, z), (0.54, 1.32, 0.045), GREEN(), 0.012)
     # Bread and folded linen. No plates here: every plate the player sees is one that is counted.
-    for y in (-0.27, 0.27):
+    for y in (-0.38, 0.38):
         basket(0, y, 0.123)
     for y, color in ((-0.3, 'green'), (0.02, 'red'), (0.32, 'green')):
         for i in range(3):
             cloth(0.05, y, 0.353 + i * 0.022, 0.3, 0.24, color=color)
-    top(-0.33, 0.33, -0.65, 0.65, 0.62)
+    top(-0.4, 0.4, -0.88, 0.88, 0.62)
 
 
 def wall_cabinet():
@@ -299,15 +299,15 @@ def shelf():
 
 def serving_pass():
     long_run()
-    for y in (-0.6, 0.6):
-        cylinder((-0.26, y, 0.83), 0.022, 0.4, BRASS, metallic=0.9)
-    cylinder((-0.26, 0, 1.03), 0.022, 1.22, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
+    for y in (-0.62, 0.62):
+        cylinder((-0.36, y, 0.83), 0.022, 0.4, BRASS, metallic=0.9)
+    cylinder((-0.36, 0, 1.03), 0.022, 1.26, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
     for y, color in ((-0.35, '#F1ECD8'), (0.05, '#D9A441')):
-        box((-0.26, y, 0.94), (0.012, 0.16, 0.18), color, bevel=0.004)
-    # A runner under the plates and the bell at the end.
-    cloth(0.03, 0, 0.638, 1.02, 0.34, math.pi / 2, 'red')
-    ball((0.2, 0.57, 0.655), 0.055, BRASS, scale=(1, 1, 0.8))
-    ball((0.2, 0.57, 0.705), 0.014, '#3B2E28')
+        box((-0.36, y, 0.94), (0.012, 0.16, 0.18), color, bevel=0.004)
+    # A runner under the plates, and the bell at the edge between two of them.
+    cloth(0.02, 0, 0.638, 1.5, 0.34, math.pi / 2, 'red')
+    ball((0.3, -0.35, 0.655), 0.055, BRASS, scale=(1, 1, 0.8))
+    ball((0.3, -0.35, 0.705), 0.014, '#3B2E28')
 
 
 def table():
@@ -393,7 +393,7 @@ def rack():
 
 
 # id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels)
-ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (63, 56), (27, 13))
+ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (63, 56), (32, 15))
 STATIONS = {
     'fridge': (fridge, *ONE), 'cutting-board': (cutting_board, *ONE), 'stove': (stove, *ONE), 'stove2': (stove2, *ONE),
     'sink': (sink, *ONE), 'counter': (counter, *ONE), 'pass': (serving_pass, *TWO), 'table-1': (table, *ONE),

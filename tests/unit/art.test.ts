@@ -291,9 +291,11 @@ describe('rendered art', () => {
   it('stands each picture on the foot the game was laid out for', () => {
     for (const id of stations) {
       const { frame: { foot, sourceSize } } = artPlace(id)!;
-      expect(foot[0], id).toBe(48 * 3);
+      // The pass has a wider frame for its long top; every foot stands in the middle of its frame.
+      const wide = id === 'pass' ? 116 : 96;
+      expect(foot[0], id).toBe(wide / 2 * 3);
       expect(foot[1], id).toBeGreaterThanOrEqual(76 * 3);
-      expect(sourceSize.w, id).toBe(96 * 3);
+      expect(sourceSize.w, id).toBe(wide * 3);
     }
     expect(artPlace('terrace')!.frame.foot).toEqual(artPlace('terrace-closed')!.frame.foot);
   });

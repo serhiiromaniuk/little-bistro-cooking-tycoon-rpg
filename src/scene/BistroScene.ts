@@ -110,19 +110,19 @@ function terraceBox() {
 
 /**
  * Where each dish on the pass lies, along its top from the far end; the foot of the pass is its near corner.
- * The step keeps a plate clear of its neighbour's food, and the row clear of the rack in front.
+ * The middle one stands over the middle of the top, and the step leaves a gap between any two dishes.
  */
-const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 11 - (place - 1) * 21, y: y - 47 + (place - 1) * 8 });
+const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 16 - (place - 1) * 24, y: y - 51.5 + (place - 1) * 8 });
 
 const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
   [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;
 
 /**
- * How large a dish is drawn beside its 36×27 frame: held by a figure, lying on the pass or a table,
+ * How large a dish is drawn beside its 36×27 frame: held by a figure, lying on a table, on the narrow pass,
  * being worked on, inside a tag and in a line of the containers. Pans, pots and kettles have one size on
  * the burner and in hands, which art/food.py counts on (`IRON_SIZE`).
  */
-const FOOD = { held: 0.85, lying: 0.9, work: 1.2, iron: 1.1, tag: 0.75, box: 0.65 } as const;
+const FOOD = { held: 0.85, lying: 0.9, passed: 0.7, work: 1.2, iron: 1.1, tag: 0.75, box: 0.65 } as const;
 /** Work during which the food lies on its station and is not in the hands. */
 const LAID: ReadonlySet<string> = new Set([CHOP_ID, MIX_ID, ASSEMBLE_ID]);
 /** Where the middle of a food frame is over a burner, from the stove's foot, for its iron to stand on the ring. */
@@ -375,7 +375,8 @@ export class BistroScene extends Phaser.Scene {
     this.syncPeople();
     this.sortDepth();
     this.syncKitchen();
-    this.pick = addArt(this, 0, 0, 'frame-pick').setVisible(false);
+    // Drawn for a dish on a table, so smaller round one on the pass.
+    this.pick = addArt(this, 0, 0, 'frame-pick').setScale(FOOD.passed / FOOD.lying / SCALE).setVisible(false);
     this.hintArrow = addArt(this, 0, 0, 'hint-arrow').setDepth(99997).setVisible(false);
     // A Phaser text owns a texture. Reuse these by position in the draw, never by guest ID.
     // Start with room for the stress scene's 20 guests and the station and pass signs.
@@ -436,6 +437,13 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.spritePosition = (id) => {
         const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
+      };
+      // What is opaque of a dish lying in this place of the pass, in world units.
+      window.__bistro.passOutline = (dishId, place) => {
+        const { x, y } = passSpot(this.station('pass'), place);
+        const image = setFood(this.add.image(x, y, BLANK), foodFrame(dishId), FOOD.passed), outline = silhouette(image);
+        image.destroy();
+        return outline;
       };
       // The drawn width of a figure's picture without its shadow, in world units.
       window.__bistro.bodyWidth = (frame) => {
@@ -530,7 +538,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -1124,7 +1132,7 @@ export class BistroScene extends Phaser.Scene {
     }
     const pass = this.station('pass');
     this.session.passFood().forEach((dishId, place) => {
-      wanted.set(`pass-${place}`, { ...passSpot(pass, place), frame: foodFrame(dishId), depth: pass.depth + 0.5 + place / 10, size: FOOD.lying });
+      wanted.set(`pass-${place}`, { ...passSpot(pass, place), frame: foodFrame(dishId), depth: pass.depth + 0.5 + place / 10, size: FOOD.passed });
     });
     for (const { id, dirty, eating } of this.session.tables()) {
       const table = this.station(id);

@@ -133,8 +133,11 @@ def atlas(source, sheet, specs):
             if 'hand' in spec:
                 frame['hand'] = spec['hand']
 
-    width, height, points = layout([im.size for im in images.values()], animated)
-    for (name, image), (x, y) in zip(images.items(), points):
+    # Stations differ in height, and tallest first leaves the least air in their rows.
+    order = sorted(images, key=lambda name: -images[name].height) if sheet == 'stations' else list(images)
+    width, height, points = layout([images[name].size for name in order], animated)
+    for name, (x, y) in zip(order, points):
+        image = images[name]
         frames[name]['frame'] = rect(x, y, *image.size)
     if height > LIMIT or (width > LIMIT and sheet not in ROOMS):
         raise ValueError(f'{sheet} exceeds the texture limit: {width}×{height}')

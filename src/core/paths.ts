@@ -11,7 +11,7 @@ export function createPaths(layout: Layout = startLayout) {
   const floor = structuredClone({ zones: layout.zones, terrace: layout.terrace });
   const zoneIds = Object.keys(floor.zones) as ZoneId[];
   const entries = layout.entries.map((entry) => ({ ...entry, anchors: copy(entry.anchors) }));
-  const blocked = new Set<string>();
+  const blocked = new Set<string>(layout.props.map(key));
   for (const { position, footprint } of layout.entries) {
     for (let y = position.y; y < position.y + footprint.h; y++) {
       for (let x = position.x; x < position.x + footprint.w; x++) blocked.add(key({ x, y }));

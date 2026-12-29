@@ -1,3 +1,4 @@
+import { allDishes } from '../../src/content/dishes';
 import { createGameState } from '../../src/core/state';
 import { lookOf } from '../../src/content/looks';
 import { wholeRoom } from '../../src/core/room';
@@ -100,3 +101,25 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
     });
   }
 }
+
+test('any three dishes on the pass lie apart', async ({ page }) => {
+  await page.goto('/?renderer=canvas');
+  const state = awaitEggs(createGameState(1), 1);
+  state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
+  takeWares(state);
+  await seedSave(page, state);
+  await page.reload();
+  await resumeWithLooks(page, state.guests.length);
+  const overlapping = await page.evaluate(ids => {
+    const places = [0, 1, 2].map(place => ids.map(id => ({ id, outline: window.__bistro!.passOutline!(id, place) })));
+    // Two convex outlines are apart when a side of one of them has the whole other one beyond it.
+    type Outline = { x: number; y: number }[];
+    const apart = (a: Outline, b: Outline) => [a, b].some(one => one.some((from, i) => {
+      const to = one[(i + 1) % one.length]!, side = (p: { x: number; y: number }) => (to.y - from.y) * p.x - (to.x - from.x) * p.y;
+      return Math.max(...a.map(side)) < Math.min(...b.map(side)) || Math.max(...b.map(side)) < Math.min(...a.map(side));
+    }));
+    return [[0, 1], [0, 2], [1, 2]].flatMap(([i, j]) => places[i!]!.flatMap(a => places[j!]!
+      .filter(b => !apart(a.outline, b.outline)).map(b => `${a.id} in place ${i} and ${b.id} in place ${j}`)));
+  }, allDishes.map(({ id }) => id));
+  expect(overlapping).toEqual([]);
+});

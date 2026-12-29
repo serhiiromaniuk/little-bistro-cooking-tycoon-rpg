@@ -104,7 +104,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [hard] The wet run in final art, and room for it in memory.
   - [x] [hard] Food stages for tea, eggs and toast, which set the quality for the rest.
   - [x] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before.
-  - [ ] [worker] A fuller kitchen and a clear pass (A7, A10). About twenty bare tiles fill the middle of the kitchen: bake a second runner by the counter, a floor drain and worn, slightly varied tiles into both room pictures, and put crates, sacks or a broom only on cells no route, standing place or container uses. On the pass three dishes touch and hang over the edge: draw them at about 0.7, spread `passSpot`, keep the pick frame on its dish. In the ten-type hall check the couple's bench, dish and both faces. Done when: a test proves the props stand on no used cell in all four rooms, three passed dishes do not overlap by their silhouettes, and the seeded rooms were compared with the style target.
+  - [x] [worker] A fuller kitchen and a clear pass (A7, A10).
   - Later: hero and cook clips (take, tray, pour, tub, stack), staff and guests with ware in hands; flame, steam, sizzle, water and fridge door in at most 4 frames; then contact sheets, the tap squares again with final art, 30 days of clips, the stress scene and 20 scene changes (RL 4).
 
 - [ ] T61 The lane outside, 10 turns
@@ -149,6 +149,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All 85 food frames are packed; `python3 art/preview.py stages` compares the stages at game size in colour and grey.
-- Food budget projection: 95.89/96 MB peak; little room remains for new art.
+- Floor props live in `src/content/props.json` (nobody walks there); `SCHEMA_VERSION` is 99.
+- Texture peak is 95.79/96 MB after build (`python3 art/budget.py`): new art must pay for itself; `pack.py` now packs stations tallest first.
+- The full unit suite takes about 7 minutes. `touch.spec.ts` passes with the longer pass in Chromium and WebKit.
 - Phone and renderer checks remain with the owner.
