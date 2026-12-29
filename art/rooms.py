@@ -384,7 +384,15 @@ def floor(depth):
     slab((6.0, -4.0, -0.012), (0.09, 8.0, 0.034), BEAM(), 0.006)
 
 
+def ground(depth):
+    """A narrow earthen footing beneath the cutaway, following both hall sizes."""
+    soil = photo('ground', 'marble_01', '#8C8061', 1.35, 0.5, 0.5, 0.3, True)
+    slab((2.99, -4.0, -0.22), (6.02, 8.02, 0.08), soil, 0.005)
+    slab((9.01, -depth / 2, -0.22), (6.02, depth + 0.02, 0.08), soil, 0.005)
+
+
 def room(depth):
+    ground(depth)
     floor(depth)
     walls(8)
     # Before the cookers, and along the run of the left wall, where the cook stands.

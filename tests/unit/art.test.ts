@@ -212,8 +212,8 @@ describe('rendered art', () => {
     ]);
   });
 
-  it.each([['room', 1085], ['room-large', 1205]] as const)(
-    'keeps the %s foundation below the front floor edge in its frame', (id, bottom) => {
+  it.each([['room', 1088], ['room-large', 1205]] as const)(
+    'keeps the %s foundation and footing within its frame', (id, bottom) => {
       const { sourceSize, spriteSourceSize: trim } = artPlace(id)!.frame;
       expect(sourceSize).toEqual({ w: 2400, h: 1350 });
       expect(trim.y + trim.h).toBeGreaterThan(bottom);
