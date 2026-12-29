@@ -63,7 +63,8 @@ STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup':
           'hot-sandwich': 3, 'caprese': 1, 'bruschetta': 3, 'mushroom-pasta': 2, 'pizza': 2,
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
 # The dishes with a picture of their own while they heat.
-HEATING = ('toast', 'fried-eggs')
+HEATING = ('toast', 'fried-eggs', 'pasta', 'soup', 'pancakes', 'hot-sandwich', 'bruschetta',
+           'mushroom-pasta', 'pizza', 'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
 INGREDIENTS = ('tea', 'water', 'bread', 'cheese', 'eggs', 'butter', 'tomato', 'cucumber', 'oil', 'pasta', 'carrot',
                'potato', 'broth', 'flour', 'milk', 'mozzarella', 'basil', 'mushrooms', 'cream')
 ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus',

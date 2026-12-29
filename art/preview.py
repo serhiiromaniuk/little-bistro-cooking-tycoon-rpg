@@ -120,7 +120,7 @@ def food():
 
 
 def stages():
-    """One row a dish: the tray, each step, served and burnt, three times the size on screen, and again in grey."""
+    """One row a dish: the tray, each step, served and burnt, at game size, and again in grey."""
     from PIL import Image, ImageDraw, ImageFont, ImageOps
     from game import STAGES
 
@@ -137,7 +137,7 @@ def stages():
         shown = [f'food-{dish}{end}' for end in (*(f'-{n}' for n in range(count)), '-heating', f'-{count}', '-burnt', '')]
         shown = [name for name in shown if name in frames]
         for column, name in enumerate(shown):
-            sprite = restore(art, frames[name], on_screen('food') * 3)[0]
+            sprite = restore(art, frames[name], on_screen('food'))[0]
             x = label + column * wide + wide // 2
             sheet.paste(sprite, (x - sprite.width // 2, y + (high - 10 - sprite.height) // 2), sprite)
             draw.text((x, y + high - 2), name.removeprefix(f'food-{dish}') or 'served', font=font, fill='#1F1712', anchor='mb')

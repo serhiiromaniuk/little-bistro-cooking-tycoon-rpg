@@ -241,6 +241,10 @@ describe('rendered art', () => {
     const shown = (dishId: string, stepsDone: number) => stages.map(stage => panFrame(dishId, stepsDone, stage).replace(`food-${dishId}-`, ''));
     expect(shown('fried-eggs', 1)).toEqual(['heating', 'heating', '1', '1', 'burnt']);
     expect(shown('toast', 2)).toEqual(['heating', 'heating', '2', '2', 'burnt']);
+    for (const dish of allDishes.filter(dish => dish.id !== 'tea' && dish.steps.includes('heat'))) {
+      const heat = dish.steps.indexOf('heat');
+      expect(shown(dish.id, heat), dish.id).toEqual(['heating', 'heating', String(heat), String(heat), 'burnt']);
+    }
     // The kettle goes on as it was carried, comes off steaming and never burns.
     expect(shown('tea', 1).slice(0, 4)).toEqual(['0', '0', '1', '1']);
     expect([1, 2].map(done => foodFrame('tea', done))).toEqual(['food-tea-0', 'food-tea-1']);

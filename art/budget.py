@@ -31,8 +31,8 @@ def project(looks, room_scale):
                 for name in ('room', 'room-large'))
     stations, terrace = sheet('stations'), sheet('terrace')
     # Four extra frames for each of two doors, the rest small overlays (steam, water, etc.).
-    # 16 dishes with two stages each, ware, decor and signals.
-    objects = 8 * 288 * 228 + 52 * 108 * 81 + 48 * 108 * 81 + 12 * 108 * 96 + 16 * 144 * 180 + 24 * 108 * 108
+    # All 85 food frames, ware, decor and signals.
+    objects = 8 * 288 * 228 + 85 * 108 * 81 + 48 * 108 * 81 + 12 * 108 * 96 + 16 * 144 * 180 + 24 * 108 * 108
     # Project from the station WebP density. Allow 10% for padding and gaps.
     objects *= 1.1
     props = objects * stations[0] / stations[1]

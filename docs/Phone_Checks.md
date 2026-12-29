@@ -255,3 +255,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 pause, hints and comic replay: browser emulation only; check reading, scrolling and spoken names on both phones, renderer provisional.
 - T60 wet run: check the three dishwasher states in grey and repaint the hall on both phones. Desktop browsers only, renderer provisional.
 - T60 food stages: tell raw, ready and burnt eggs, toast and a still from a steaming kettle on both phones. Desktop Chromium only, renderer provisional.
+
+- T60 food stages: desktop screenshots only; phone and renderer checks remain with the owner.

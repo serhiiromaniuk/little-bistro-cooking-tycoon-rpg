@@ -167,9 +167,7 @@ export function panFrame(dishId: string, stepsDone: number, stage: StoveSign) {
   if (stage === 'burnt') return `food-${dishId}-burnt`;
   if (stage === 'ready' || stage === 'overcooking') return foodFrame(dishId, stepsDone + 1);
   if (dishId === 'tea') return foodFrame(dishId, stepsDone);
-  const heating = `food-${dishId}-heating`;
-  // The other dishes get theirs with the next slice of T60.
-  return places.has(heating) ? heating : foodFrame(dishId, stepsDone + 1);
+  return `food-${dishId}-heating`;
 }
 
 /** Whether food after so many steps is in its pan, pot or kettle, which is as large in hands as on the burner. */

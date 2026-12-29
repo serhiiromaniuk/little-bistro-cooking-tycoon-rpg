@@ -196,7 +196,7 @@ const work: Record<string, [place: string, pad: RegExp]> = {
 for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5]] as const) {
   test(`Lev carries ${dishId} from products to the table`, async ({ page }) => {
     test.setTimeout(120_000);
-    const { steps, heatingTicks, words } = findDish(dishId)!;
+    const { steps, words } = findDish(dishId)!;
     /** The end of its frame's name after so many steps; none once it is plated. */
     const after = (done: number) => done < steps.length ? ` -${done - 1}` : '';
     await load(page, waitingForDish(dishId, day));
@@ -208,13 +208,9 @@ for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 
       const step = steps[i]!, frame = after(i + 1);
       if (step === 'heat') {
         await tap(page, 'stove');
-        // The other dishes show one picture until T60 draws their stages.
-        if (dishId === 'toast') {
-          await seen(page, dishId, 'pan-stove -heating', `${dishId}-raw`);
-          path.push('pan-stove -heating');
-        }
+        await seen(page, dishId, 'pan-stove -heating', `${dishId}-raw`);
+        path.push('pan-stove -heating');
         await seen(page, dishId, `pan-stove${frame}`, `${dishId}-pan`);
-        await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), dishId === 'toast' ? 0 : heatingTicks);
         await tap(page, 'stove');
         await seen(page, dishId, `hero-1${frame}`, `${dishId}-off`);
         path.push(`pan-stove${frame}`, `hero-1${frame}`);
@@ -306,9 +302,9 @@ for (const [dishId, day] of [['pasta', 3], ['soup', 4]] as const) {
     await page.getByRole('button', { name: 'Хай робить сам' }).tap();
     await seen(page, dishId, 'hero-1 -1');
     await tap(page, 'stove');
-    await seen(page, dishId, 'pan-stove -2');
+    await seen(page, dishId, 'pan-stove -heating');
     await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks), dish.heatingTicks + dish.readyTicks + dish.overcookingTicks + 5);
     await seen(page, dishId, 'pan-stove -burnt', `${dishId}-burnt`);
-    await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'pan-stove -2', 'pan-stove -burnt']);
+    await followed(page, dishId, ['hero-1 -0', 'work-hero-1 -1', 'hero-1 -1', 'pan-stove -heating', 'pan-stove -burnt']);
   });
 }

@@ -680,10 +680,10 @@ def heated_bruschetta():
 
 def lid():
     """A glass lid on the pan: its steel rim, two ribs and a knob, with the food seen through."""
-    hoop(0, 0, 9.5, 11.4, 0.9, '#C3CCD0', metallic=0.85)
+    hoop(0, 0, 10.5, 11.4, 1.5, '#E6ECEA', metallic=0.85)
     for end in (-11.4, 11.4):
-        rod((end, 0, 9.5), (0, 0, 14), 0.7, '#C3CCD0', metallic=0.85)
-    blob(0, 0, 15.5, 2.6, '#23282B', high=0.8)
+        rod((end, 0, 10.5), (0, 0, 16), 1.3, '#E6ECEA', metallic=0.85)
+    blob(0, 0, 17, 3.2, '#23282B', high=0.8)
 
 
 def baked_pizza():
@@ -691,6 +691,56 @@ def baked_pizza():
     frying_pan()
     round_pizza(4.6, '#C07C30', '#B82C14', WHITE, 0, 10.2)
     lid()
+
+
+# Pale, uncooked food in the same iron before it is ready.
+def heating_pasta(mushrooms=False):
+    pot('#E4D7B4')
+    dry_pasta(0, 0, 14)
+    if mushrooms:
+        mushroom_slice(-5, 3, 14)
+        mushroom_slice(5, -2, 14)
+    else:
+        cubes([(-5, 3), (5, -2)], 14, TOMATO, 3.2)
+
+
+def heating_soup(milk=False):
+    pot('#F5E9D1' if milk else '#E8C58D')
+    rounds([(-5, -1), (4, 2)], 13.8, CARROT, '#E07414', 3)
+    cubes([(1, -3), (-2, 3)], 13.8, POTATO, 3)
+    if milk:
+        heart()
+
+
+def heating_pancakes(cream=False):
+    frying_pan()
+    disc(0, 0, 5.8, 9.8, 1.2, '#F6E6BD', bevel=0.4)
+    if cream:
+        heart()
+
+
+def heating_sandwich():
+    frying_pan()
+    sandwich_half([(-10.4, -3), (-0.4, -3), (-2.4, 7)], 5.4, toasted=False, thick=0.7)
+    sandwich_half([(0.6, -5), (10.6, -1), (2.6, 6)], 5.4, toasted=False, thick=0.7)
+
+
+def heating_bruschetta():
+    frying_pan()
+    bruschetta_slices(4.2, '#F6E2B4', places=((-4.8, 0.5), (4.8, -0.5)))
+
+
+def heating_pizza():
+    frying_pan()
+    round_pizza(4.6, '#F5DFAE', '#D8492C', WHITE, 0, 10.2)
+    lid()
+
+
+def heating_mozzarella_toast():
+    frying_pan()
+    top = bread_slice(0, 0, 7.4, 14, face='#FBEFCF', crust='#DDBB80')
+    disc(0, 0, top + 1, 5.8, 2, WHITE)
+    heart()
 
 
 # Just taken: everything of the recipe, raw, on one tray, which is turned onto the grid with its load
@@ -870,7 +920,7 @@ def raw_mozzarella_toast_tray():
 # Burnt in the iron: the food goes black and smokes, the iron stays as it was.
 
 def burnt(model, smoke):
-    """`smoke` is how high over the table it starts, or None for a stand-in without it (T60)."""
+    """`smoke` is how high over the table it starts."""
     def build():
         import bpy
 
@@ -899,18 +949,18 @@ DISHES = {
     'tea': (tea, steaming_kettle),
     'toast': (toast, on_grid(raw_toast), heated_toast),
     'fried-eggs': (fried_eggs, heated_eggs),
-    'salad': (salad, chopped_salad),
-    'pasta': (pasta, chopped_pasta, heated_pasta),
-    'soup': (soup, chopped_soup, heated_soup),
+    'salad': (salad, on_grid(chopped_salad)),
+    'pasta': (pasta, on_grid(chopped_pasta), heated_pasta),
+    'soup': (soup, on_grid(chopped_soup), heated_soup),
     'pancakes': (pancakes, pancake_batter, heated_pancakes),
-    'hot-sandwich': (hot_sandwich, chopped_sandwich, raw_sandwich, heated_sandwich),
-    'caprese': (caprese, sliced_caprese),
-    'bruschetta': (bruschetta, chopped_bruschetta, raw_bruschetta, heated_bruschetta),
-    'mushroom-pasta': (mushroom_pasta, sliced_mushrooms, heated_mushroom_pasta),
-    'pizza': (pizza, raw_pizza, baked_pizza),
-    'salad-cucumber-basil': (salad_cucumber_basil, chopped_salad_basil),
-    'soup-water-milk': (soup_water_milk, chopped_milk_soup, heated_milk_soup),
-    'toast-cheese-mozzarella': (toast_cheese_mozzarella, raw_mozzarella_toast, heated_mozzarella_toast),
+    'hot-sandwich': (hot_sandwich, on_grid(chopped_sandwich), on_grid(raw_sandwich), heated_sandwich),
+    'caprese': (caprese, on_grid(sliced_caprese)),
+    'bruschetta': (bruschetta, on_grid(chopped_bruschetta), on_grid(raw_bruschetta), heated_bruschetta),
+    'mushroom-pasta': (mushroom_pasta, on_grid(sliced_mushrooms), heated_mushroom_pasta),
+    'pizza': (pizza, on_grid(raw_pizza), baked_pizza),
+    'salad-cucumber-basil': (salad_cucumber_basil, on_grid(chopped_salad_basil)),
+    'soup-water-milk': (soup_water_milk, on_grid(chopped_milk_soup), heated_milk_soup),
+    'toast-cheese-mozzarella': (toast_cheese_mozzarella, on_grid(raw_mozzarella_toast), heated_mozzarella_toast),
     'pancakes-milk-cream': (pancakes_milk_cream, cream_batter, heated_cream_pancakes),
 }
 # What each dish is when it is taken: its raw tray, for tea the filled kettle.
@@ -920,11 +970,16 @@ RAW = {'toast': raw_toast_tray, 'fried-eggs': raw_eggs, 'salad': raw_salad, 'pas
        'soup-water-milk': raw_milk_soup, 'toast-cheese-mozzarella': raw_mozzarella_toast_tray,
        'pancakes-milk-cream': raw_cream_batter}
 FAMILY = ('salad-cucumber-basil', 'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
-# In the iron and not ready. A dish without one shows the ready picture (T60 draws the rest); a kettle needs none.
-HEATING = {'toast': heating_toast, 'fried-eggs': heating_eggs}
+# In the iron and not ready; the kettle needs no separate model.
+HEATING = {'toast': heating_toast, 'fried-eggs': heating_eggs, 'pasta': heating_pasta,
+           'soup': heating_soup, 'pancakes': heating_pancakes, 'hot-sandwich': heating_sandwich,
+           'bruschetta': heating_bruschetta, 'mushroom-pasta': lambda: heating_pasta(True),
+           'pizza': heating_pizza, 'soup-water-milk': lambda: heating_soup(True),
+           'toast-cheese-mozzarella': heating_mozzarella_toast,
+           'pancakes-milk-cream': lambda: heating_pancakes(True)}
 # Each dish that burns (as in content/dishes.ts) and where its smoke starts.
-BURNT = {'toast': 9, 'fried-eggs': 6, 'pasta': None, 'soup': None, 'pancakes': None, 'hot-sandwich': None, 'bruschetta': None,
-         'mushroom-pasta': None, 'pizza': None, 'soup-water-milk': None, 'toast-cheese-mozzarella': None, 'pancakes-milk-cream': None}
+BURNT = {'toast': 9, 'fried-eggs': 6, 'pasta': 8, 'soup': 8, 'pancakes': 8, 'hot-sandwich': 8, 'bruschetta': 8,
+         'mushroom-pasta': 8, 'pizza': 8, 'soup-water-milk': 8, 'toast-cheese-mozzarella': 8, 'pancakes-milk-cream': 8}
 
 
 def taken(dish):

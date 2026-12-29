@@ -1081,9 +1081,9 @@ export class BistroScene extends Phaser.Scene {
       const beat = this.atWork.has(id) || graphics.reducedMotion() ? 0 : Math.floor(working.progress / 12) % 2;
       if (laid) {
         // A dish is shown as this work will leave it: chopped, assembled, mixed or on its plate. At the
-        // counter it lies on the cloth, behind the clean ware.
+        // counter it sits to the right of the clean ware.
         const atCounter = working.targetId === 'counter';
-        wanted.set(key, { x: station.x + (atCounter ? 8 : 0), y: station.y - 48 - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
+        wanted.set(key, { x: station.x + (atCounter ? 17 : 0), y: station.y - 51 - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + (atCounter ? 0.2 : 0.7), size: FOOD.work });
       } else {
         const kind = this.session.washing();
         if (kind) wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${kind}`, depth: station.depth + 0.2 });

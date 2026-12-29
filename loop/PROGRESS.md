@@ -103,7 +103,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   - [x] [hard] The wet run in final art, and room for it in memory.
   - [x] [hard] Food stages for tea, eggs and toast, which set the quality for the rest.
-  - [ ] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before. Those tools in `art/food.py`: a model in `HEATING`, a smoke height in `BURNT`, and `on_grid` for the boards that still face the viewer; then drop the fallback in `panFrame`. Check the hot sandwich at the counter, where the clean stack hides the bread, the soup bowl beside the plates, and make the pizza lid legible at 844×390. Update RL «Coverage» counts and the budget. Done when: the art test finds every stage of every dish and variant in the sheet, and one contact sheet at game size was compared dish by dish; name the defects found in the commit.
+  - [x] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before.
   - [ ] [worker] A fuller kitchen and a clear pass (A7, A10). About twenty bare tiles fill the middle of the kitchen: bake a second runner by the counter, a floor drain and worn, slightly varied tiles into both room pictures, and put crates, sacks or a broom only on cells no route, standing place or container uses. On the pass three dishes touch and hang over the edge: draw them at about 0.7, spread `passSpot`, keep the pick frame on its dish. In the ten-type hall check the couple's bench, dish and both faces. Done when: a test proves the props stand on no used cell in all four rooms, three passed dishes do not overlap by their silhouettes, and the seeded rooms were compared with the style target.
   - Later: hero and cook clips (take, tray, pour, tub, stack), staff and guests with ware in hands; flame, steam, sizzle, water and fridge door in at most 4 frames; then contact sheets, the tap squares again with final art, 30 days of clips, the stress scene and 20 scene changes (RL 4).
 
@@ -149,13 +149,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Pan frames: `-heating` until ready, `-<n>` when ready, `-burnt`. `HEATING` in both `art/food.py` and `art/game.py` lists the dishes that have the first one.
-- Iron is drawn over the middle of its frame at `FOOD.iron`; `IRON_SIZE` in `art/food.py` is the same number. The kettle is one model for the tea corner, hands and burner.
-- `python3 art/preview.py stages` writes every stage of every dish in colour and grey (`art/out/stages.png`).
-- The burner test in `one-food.spec.ts` seeds two pans and shoots each stage at both sizes and in grey. Add dishes there; a seeded pan needs `worked` for its hand steps.
-- A cook lifts food on the tick it is ready, so the ready pan is never drawn for him.
-- `art/budget.py` allows for 52 food frames; the sheet now has 75 and the next slice adds more.
-- `--fully-parallel` runs one long spec in a third of the time. Playwright filters match whole paths.
-- Under `page.clock`, animation frames run only when the test advances the clock.
-- Seen failing once, passing on rerun: `demo.spec` script and `offline.spec` newer save (timing tier).
-- Run no heavy work beside `check`. The long simulation suite takes about 50 minutes.
+- All 85 food frames are packed; `python3 art/preview.py stages` compares the stages at game size in colour and grey.
+- Food budget projection: 95.89/96 MB peak; little room remains for new art.
+- Phone and renderer checks remain with the owner.

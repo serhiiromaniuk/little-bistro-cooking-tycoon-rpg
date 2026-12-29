@@ -40,7 +40,7 @@ Measured on 2026-12-27 at 844×390, density 3:
 | Where | What |
 |---|---|
 | Room | Brick, window, wall lamps with baked warm light, shelves, plinths, both sizes, both terrace states |
-| Food | 16 dishes in a 36×27 frame; each recognisable on the pass, in hands and on a table; raw and half-made food where it is carried |
+| Food | 16 dishes and variants, 85 frames at 36×27: raw, each step, served, and heating and burnt where applicable |
 | Ware | Clean and dirty plates and cups; the pieces on the rack, drainer and counter follow the counts |
 | Signals | Bubbles, heat stages, progress, patience, order tags, the next dish and the hint arrow in one set of shapes |
 | Bought things | Every decor piece, containers, chalkboard, name sign, and any other item the player buys for the room |
