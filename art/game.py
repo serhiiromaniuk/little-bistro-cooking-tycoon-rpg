@@ -8,6 +8,15 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent / 'out'
 SCALE = 3
 ROOM_SCALE = 2.5
+LOOK_LIMIT = 6
+
+
+def scale_of(name):
+    if name == 'lane':
+        return 1
+    return ROOM_SCALE if name in ('room', 'room-large') else SCALE
+
+
 # The packer checks this catalogue independently of the run manifest, without importing Blender.
 # The four looks of every ordinary guest type, then the named people, who have one each.
 LOOKS = tuple(f'{kind}-{n}' for kind in ('student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer') for n in range(1, 5))
@@ -116,6 +125,7 @@ SHEETS = {
               *(f'status-{name}' for name in STATUSES), *(f'section-{name}' for name in SECTIONS)),
     'room': ('room',),
     'room-large': ('room-large',),
+    'lane': ('lane',),
     'terrace': ('terrace', 'terrace-closed'),
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.
@@ -337,7 +347,7 @@ def render(name, model, size, origin, shadow=None, at_origin=False, **light):
     left, top, right, bottom = PADDING.get(name, (0, 0, 0, 0))
     width, height = size[0] + left + right, size[1] + top + bottom
     ox, oy = origin[0] + left, origin[1] + top
-    scale = ROOM_SCALE if name in ('room', 'room-large') else SCALE
+    scale = scale_of(name)
     pixels = (int(width * scale), int(height * scale))
     # The origin of the grid lands on pixel (ox, oy) of the logical frame.
     path = OUT / f'{name}@{scale}x.png'
@@ -378,6 +388,7 @@ def main():
     from decor import DECOR, VIVID
     from food import FOOD
     from icons import ICONS
+    from lane import district, SIZE, ORIGIN
     from people import CAST, COUPLES
     from rooms import ROOMS
     from signals import SIGNALS
@@ -397,7 +408,9 @@ def main():
     for sheet in wanted or SHEETS:
         frames = run[sheet] = {}
         for name in SHEETS[sheet]:
-            if name in STATIONS:
+            if name == 'lane':
+                frames[name] = render(name, district, SIZE, ORIGIN, at_origin=True, exposure=0.32)
+            elif name in STATIONS:
                 model, size, origin, centre, radii = STATIONS[name]
                 frames[name] = render(name, model, size, origin, (centre, radii))
             elif sheet == 'decor':

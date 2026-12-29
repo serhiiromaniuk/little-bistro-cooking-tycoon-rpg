@@ -1,0 +1,257 @@
+"""The district seen through the bistro's cutaway. Coordinates here are the game grid, y towards the viewer."""
+import math
+import random
+
+import bpy
+
+from corner import BEAM, GREEN, IRON, paint, photo, slab, stones, surface
+from render import ball, box, cylinder, finish, shape
+
+SIZE = (1400, 800)
+# Centred on (480, 270) in the room's 960 x 540 frame.
+ORIGIN = (620, 235)
+LEAVES = ('#456544', '#59794A', '#70904E', '#83A057', '#9DB46B')
+FLOWERS = ('#E8D7AD', '#D5886F', '#B59ABB', '#E6B363')
+
+
+def block(x, y, z, w, d, h, made, bevel=0.02):
+    return slab((x, -y, z), (w, d, h), made, bevel)
+
+
+def foliage(x, y, z, r, color, scale=(1, 1, 1)):
+    """The larger clumps have uneven, rounded edges. Give their smaller leaves a stroke of light."""
+    obj = shape('crown', lambda: bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3), (r,) * 3)
+    obj.location, obj.scale = (x, -y, z), scale
+    obj.rotation_euler.z = random.random() * 6
+    for vertex in obj.data.vertices:
+        vertex.co *= random.uniform(0.92, 1.08)
+    return finish(obj, color, 0.9, 0, 0)
+
+
+def bush(x, y, r, flowers=False):
+    for i in range(7):
+        a = i * math.pi / 3
+        dx, dy = math.cos(a) * r * 0.52, math.sin(a) * r * 0.52
+        z = -0.12 if i < 6 else r * 0.36
+        foliage(x + dx, y + dy, z, r * 0.64, random.choice(LEAVES[1:]), (1, 0.9, 1.1))
+        if flowers:
+            ball((x + dx, -y - dy, z + r * 0.68), r * 0.16, random.choice(FLOWERS))
+
+
+def tree(x, y, height, pear=False):
+    trunk = surface('bark', '#4E4031', '#997459', 12, 0.9, (1, 1, 0.18), 0.7)
+    paint(cylinder((x, -y, height * 0.25 - 0.24), height * 0.054, height * 0.55, '#725036'), trunk)
+    for i in range(5):
+        a = i * math.tau / 5
+        dx, dy = math.cos(a), math.sin(a)
+        branch = cylinder((x + dx * height * 0.085, -y + dy * height * 0.085, height * 0.47 - 0.24),
+                          height * 0.03, height * 0.35, '#725036', rotation=(0, 0.57, a))
+        paint(branch, trunk)
+        cx, cy = x + dx * height * 0.18, y - dy * height * 0.18
+        cz = height * random.uniform(0.6, 0.73) - 0.24
+        foliage(cx, cy, cz, height * 0.24, LEAVES[i % 3 + 1], (1, 1, 1.15))
+        for j in range(6):
+            t = j * math.tau / 6
+            ox, oy = math.cos(t) * height * 0.17, math.sin(t) * height * 0.17
+            foliage(cx + ox, cy + oy, cz + height * 0.11, height * 0.105, random.choice(LEAVES[2:]))
+            if pear and j in (1, 4):
+                px, py, pz = cx + ox * 1.35, -cy - oy * 1.35, cz - 0.08
+                ball((px, py, pz), 0.09, '#DBAC46')
+                ball((px, py, pz + 0.08), 0.06, '#E0B74F', scale=(1, 1, 1.5))
+    foliage(x, y, height * 0.82 - 0.24, height * 0.25, LEAVES[3])
+
+
+def garden():
+    earth = surface('loam', '#473A2E', '#7D5E42', 18, 0.95, bump=0.7)
+    for row, (x, y, length) in enumerate(((1.5, 9.05, 2.25), (4.1, 9.05, 2.25), (2.8, 10.4, 3.6))):
+        block(x, y, -0.12, length, 0.94, 0.24, earth)
+        for side in (-1, 1):
+            block(x, y + side * 0.48, -0.1, length + 0.12, 0.08, 0.3, BEAM())
+            block(x + side * length / 2, y, -0.1, 0.08, 0.94, 0.3, BEAM())
+            for end in (-1, 1):
+                block(x + side * length / 2, y + end * 0.46, -0.08, 0.13, 0.13, 0.38, BEAM())
+        for i in range(round(length / 0.34)):
+            for side in (-1, 1):
+                px = x - length / 2 + 0.2 + i * 0.34
+                py = y + side * 0.21
+                for leaf in range(9):
+                    a = leaf * math.tau / 9
+                    ball((px + 0.085 * math.cos(a), -py + 0.085 * math.sin(a), 0.07), 0.076,
+                         random.choice(LEAVES[row:row + 3]), scale=(0.72, 1, 2.1), rotation=(0, 0.76, a))
+                if row == 1:
+                    for j in range(3):
+                        ball((px + j * 0.055, -py, 0.21 + j * 0.05), 0.045, '#9E86AC')
+    tree(6.7, 9.6, 2.1, pear=True)
+    for x, y in ((0, 9), (5.55, 9.7), (6.4, 10.6), (9.4, 9.5), (10.25, 9.6), (11.2, 10.1)):
+        bush(x, y, 0.42, True)
+    for i in range(9):
+        block(0.65 + i * 0.54, 11.25, -0.03, 0.43, 0.12, 0.44, BEAM(), 0.025)
+    block(2.8, 11.15, 0.1, 4.85, 0.09, 0.09, BEAM())
+    for i in range(8):
+        block(10.6 + 0.4 * math.sin(i), 8.5 + i * 0.58, -0.22, 0.72, 0.48, 0.1, random.choice(PAVERS), 0.05)
+
+
+def roof(x, y, width, depth, height, color, chimney=False):
+    """A pair of tiled pitches, with the front row projecting over the gutter."""
+    plaster = surface('street-plaster', '#B39773', '#DEC7A7', 5, 1, bump=0.35)
+    pitch = 0.53
+    length = (depth / 2 + 0.25) / math.cos(pitch)
+    high = height + length * math.sin(pitch)
+    # Close both gables right up to the undersides of the roof.
+    half = depth / 2
+    profile = [(-half, -0.25), (half, -0.25), (half, height), (0, high), (-half, height)]
+    mesh = bpy.data.meshes.new('gable')
+    mesh.from_pydata([(x + end * width / 2, -y + dy, z) for end in (-1, 1) for dy, z in profile],
+                     [], [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)] +
+                     [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)])
+    mesh.materials.append(plaster)
+    bpy.context.collection.objects.link(bpy.data.objects.new('house', mesh))
+    # Timber boarding below the little attic window.
+    for i in range(12):
+        block(x + width / 2, y + ((i + 0.5) / 12 - 0.5) * depth, height / 2 - 0.12,
+              0.09, depth / 12 - 0.012, height + 0.24, GREEN(), 0.012)
+    block(x + width / 2, y, height - 0.05, 0.1, depth, 0.12, BEAM())
+    block(x + width / 2, y, height / 2, 0.1, 0.14, height + 0.4, BEAM())
+    block(x + width / 2, y, height + 0.45, 0.1, 0.74, 0.7, BEAM())
+    box((x + width / 2 + 0.06, -y, height + 0.45), (0.03, 0.6, 0.55), '#455A59')
+    block(x + width / 2, y, height + 0.45, 0.21, 0.05, 0.7, BEAM())
+    for side in (-1, 1):
+        block(x + side * (width / 2 - 0.09), y, height / 2 - 0.2, 0.18, depth + 0.08, height + 0.1, BEAM())
+    for u in (x - width / 4, x + width / 4):
+        front = y + depth / 2
+        block(u, front, height - 0.87, 0.9, 0.1, 1.12, BEAM())
+        box((u, -front - 0.07, height - 0.87), (0.76, 0.03, 0.98), '#38545B')
+        for side in (-1, 1):
+            block(u + side * 0.64, front, height - 0.87, 0.36, 0.12, 1.08, GREEN())
+        block(u, front + 0.1, height - 0.87, 0.05, 0.04, 1, BEAM())
+        block(u, front + 0.1, height - 0.76, 0.8, 0.04, 0.05, BEAM())
+        block(u, front + 0.12, height - 1.43, 1.16, 0.3, 0.11, BEAM())
+        if chimney:
+            for i in range(7):
+                foliage(u - 0.43 + i * 0.14, front + 0.12, height - 1.34, 0.12, random.choice(LEAVES))
+                ball((u - 0.43 + i * 0.14, -front - 0.15, height - 1.22), 0.055, random.choice(FLOWERS))
+    block(x, y + half + 0.22, height - 0.09, width + 0.36, 0.14, 0.15, IRON(), 0.04)
+    block(x - width / 2 + 0.15, y + half + 0.14, height / 2, 0.11, 0.13, height, IRON(), 0.04)
+    tiles = [surface('tile' + a, a, b, 9, 0.88, bump=0.6) for a, b in color]
+    for side in (-1, 1):
+        under = block(x, y + side * length * math.cos(pitch) / 2, (height + high) / 2,
+                      width + 0.34, length, 0.15, BEAM())
+        under.rotation_euler.x = pitch * side
+        rows, cols = round(length / 0.32), round(width / 0.38)
+        for row in range(rows):
+            for col in range(cols):
+                u = x + (col + 0.5 - cols / 2) * (width + 0.34) / cols
+                t = (row + 0.5) * length / rows
+                tile = block(u, y + side * t * math.cos(pitch), high - t * math.sin(pitch) + 0.1,
+                             (width + 0.34) / cols - 0.01, length / rows + 0.035, 0.11, random.choice(tiles), 0.045)
+                tile.rotation_euler.x = side * (pitch + 0.09)
+    for i in range(cols):
+        block(x + (i + 0.5 - cols / 2) * (width + 0.34) / cols, y, high + 0.15,
+              (width + 0.34) / cols - 0.01, 0.39, 0.23, tiles[0], 0.09)
+    if chimney:
+        u = x + width * 0.22
+        brick = photo('bakery-brick', 'red_brick_03', '#FFE6D0', 1.5, 0.62, 1.0, 0.8)
+        block(u, y + 0.5, high + 0.25, 0.75, 0.85, 1.35, brick)
+        block(u, y + 0.5, high + 0.94, 0.97, 1.02, 0.14, PAVERS[0])
+        for dx in (-0.18, 0.18):
+            cylinder((u + dx, -y - 0.5, high + 1.19), 0.14, 0.42, '#9C5E41')
+            cylinder((u + dx, -y - 0.5, high + 1.41), 0.17, 0.09, '#744436')
+
+
+def lane():
+    """The open apron at the door leads to the narrow way round the deck."""
+    grout = surface('grout', '#716957', '#9D8F79', 18, 0.9, bump=0.4)
+    block(13.2, -6, -0.25, 2.4, 17, 0.12, grout)
+    block(14, 12.5, -0.25, 4.1, 20, 0.12, grout)
+    for row in range(-45, 65):
+        y = (row + 0.5) * 0.36
+        for col in range(5 if y < 2.5 else 9):
+            x = 12.23 + (col + 0.5 * (row % 2)) * 0.44
+            h = random.uniform(0.105, 0.145)
+            block(x, y, -0.19 + h / 2, 0.426, 0.343, h, random.choice(PAVERS), 0.04)
+        if y < 2.5:
+            continue
+        block(16.13, y, -0.104, 0.21, 0.35, 0.2, PAVERS[0], 0.027)
+        if row % 8 == 0:
+            block(15.75, y, -0.052, 0.32, 0.35, 0.02, IRON())
+            for i in range(5):
+                box((15.75, -y + (i - 2) * 0.064, -0.035), (0.29, 0.024, 0.02), '#343533', bevel=0.004)
+    # A quiet stretch of paving behind the entrance and its sign.
+    for i in range(16):
+        block(12.04, i * 0.5 + 0.25, -0.1, 0.17, 0.48, 0.18, PAVERS[1], 0.026)
+
+
+def stream():
+    crossing = 0.9
+    water = surface('water', '#407679', '#83B9AF', 1.8, 0.48, (1, 0.42, 1), 0.45)
+    block(16.35, -5.75, -0.46, 3.8, 16.5, 0.12, water)
+    for _ in range(85):
+        x, y = random.uniform(14.8, 17.9), random.uniform(-14, 2.35)
+        ball((x, -y, -0.4), random.uniform(0.03, 0.11), '#ADD2BC', scale=(1, 0.24, 0.09))
+    stones((14.45, -2.5, -0.58), (14.78, 14, 0.02), 0.38)
+    stones((17.95, -2.5, -0.58), (18.3, 14, 0.02), 0.38)
+    for i in range(31):
+        y = i * 0.54 - 13.73
+        for x in (14.62, 18.12):
+            block(x, y, 0.06, 0.45, 0.52, 0.12, random.choice(PAVERS), 0.028)
+        if abs(y - crossing) > 1.3:
+            bush(18.63, y, 0.43, i % 3 == 0)
+    for i in range(14):
+        x = 14.42 + i * 0.29
+        z = 0.13 + 0.39 * math.sin(math.pi * (i + 0.5) / 14)
+        plank = block(x, crossing, z, 0.28, 1.9, 0.14, BEAM())
+        plank.rotation_euler.y = -0.33 * math.cos(math.pi * (i + 0.5) / 14)
+        for side in (-1, 1):
+            if i in (0, 4, 9, 13):
+                block(x, crossing + side * 0.87, z + 0.3, 0.12, 0.12, 0.75, BEAM())
+            rail = block(x, crossing + side * 0.87, z + 0.6, 0.31, 0.11, 0.09, GREEN())
+            rail.rotation_euler.y = plank.rotation_euler.y
+    for i in range(8):
+        x = 14.8 + i * 0.45
+        block(x, 2.5, -0.12, 0.44, 0.36, 0.34, PAVERS[0])
+        if i > 3:
+            bush(x, 2.9, 0.4, True)
+    for i in range(10):
+        x = 14.8 + i * 0.31
+        for j in range(4):
+            box((x, -2.22, -0.14), (0.045, 0.05, 0.58), LEAVES[2], bevel=0.01).rotation_euler.y = (j - 1.5) * 0.28
+
+
+def district():
+    global PAVERS
+    random.seed(23)
+    PAVERS = [surface('paving' + a, a, b, 11, 0.9, bump=0.55) for a, b in (
+        ('#90816E', '#CABCA6'), ('#A2947C', '#DAC9AE'), ('#8E857A', '#B6AE9D'), ('#9C896D', '#CEB296'))]
+    lawn = surface('lawn', '#74874C', '#A7B875', 2.2, 1, bump=0.6)
+    block(-5.3, 4, -0.42, 39.6, 61, 0.36, lawn)
+    block(27, 4, -0.42, 18, 61, 0.36, lawn)
+    block(16.3, 18.25, -0.435, 4.2, 31.5, 0.36, lawn)
+    block(16.3, -22, -0.435, 4.2, 16, 0.36, lawn)
+    # Leave room at the entrance (12, 3.5) for the raised lintel and lettering.
+    lane()
+    garden()
+    stream()
+    red = (('#854838', '#C3795D'), ('#8F4938', '#D38465'), ('#7E4338', '#B56850'))
+    slate = (('#465459', '#7D9295'), ('#52636F', '#839698'), ('#3F505F', '#728089'))
+    for x, y, w, h, color, bakery in (
+            (2.7, -4.4, 4.6, 1.5, slate, False), (8.1, -4.4, 5.4, 1.65, red, True),
+            (12.5, -5.6, 3.1, 1.5, slate, False), (-5, 1.6, 5, 2.1, red, False),
+            (-6, 8.5, 6.5, 1.8, slate, False), (24, -2, 6, 2.5, red, False)):
+        roof(x, y, w, 4.5, h, color, bakery)
+    for x, y, h in ((-1.4, 3.2, 2.6), (-1.8, 6, 3.2), (5.1, -1.8, 2.5), (10.7, -2.4, 2.1),
+                    (15.5, -6, 3.3), (20.8, -5, 3.5), (21, 0.9, 3.8), (19.7, 7.2, 2.5)):
+        tree(x, y, h)
+    for x, y in ((-1, 1), (-1, 4.8), (-0.8, 7.9), (0.7, -0.8), (3.2, -1), (8.5, -1.25),
+                 (11.4, -0.8), (17, 4), (17, 5), (17.2, 8.5), (17, 9.3), (16.8, 11)):
+        bush(x, y, 0.6, True)
+    # Scattered clover and flowers along the banks, and worn grass by the paths.
+    for _ in range(180):
+        x, y = random.uniform(-4, 12), random.uniform(8.2, 16)
+        for j in range(4):
+            ball((x + random.uniform(-0.12, 0.12), -y + random.uniform(-0.12, 0.12), -0.22), 0.065,
+                 random.choice(LEAVES[2:]), scale=(1, 0.65, 1.25))
+        if random.random() < 0.4:
+            ball((x, -y, -0.14), 0.048, random.choice(FLOWERS))
+    for x, y, h in ((-3, 12, 2.7), (0, 14, 2.4), (4, 15, 3.4), (11, 13, 2.8), (20, 10, 3.1),
+                    (5, -9, 3.2), (0, -7, 3.5), (22, 6, 3.8), (-5, -4, 3.6)):
+        tree(x, y, h)

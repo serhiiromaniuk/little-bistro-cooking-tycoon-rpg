@@ -380,13 +380,13 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
       const figures = await page.evaluate(ids => ids.map(id => ({ id, position: window.__bistro!.spritePosition!(id), frame: window.__bistro!.spriteFrame!(id) })), ids);
       expect(figures.every(figure => figure.position && figure.frame)).toBe(true);
       expect(new Set(figures.map(({ position }) => `${position!.x},${position!.y}`)).size).toBe(ids.length);
-      await expect.poll(() => page.evaluate(() => window.__bistro!.perf!().guestTextures)).toBe(8);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.perf!().guestTextures)).toBe(6);
       await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
       const note = page.getByRole('note').getByRole('button');
       if (await note.isVisible()) await note.tap();
       await cameraSettled(page);
       await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.map(g => g.id)))
-        .toEqual(state.guests.map(({ type, id }) => expect.stringMatching(`^${lookOf(type, id)}(?:-idle-front-02)?$`)));
+        .toEqual(state.guests.map(({ type, id }, i) => i >= 6 ? `standing-${type}-front` : expect.stringMatching(`^${lookOf(type, id)}(?:-idle-front-02)?$`)));
       // Staff can start clearing. The line and till must still be full after the art loads.
       const guests = figures.slice(0, state.guests.length);
       expect(await page.evaluate(ids => ids.map(id => window.__bistro!.spritePosition!(id)), guests.map(g => g.id)))

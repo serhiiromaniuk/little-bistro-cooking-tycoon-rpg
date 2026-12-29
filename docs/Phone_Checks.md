@@ -280,3 +280,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60: run «Стрес · 20» in a shift; its 4 staff and 16 guests now move, so see that the frame rate holds and nothing blinks when the guests change pictures.
 
 - T60 stress timing and 20 scene changes: desktop Chromium measured; real-phone pacing and memory remain untested.
+- T61: check the name above the door and «Тераса зачинена» beside table 7 on both phones. Desktop Chromium only, renderer provisional.

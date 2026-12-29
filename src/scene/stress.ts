@@ -1,18 +1,19 @@
 // The harness's stress scene (RL acceptance 4): four staff and sixteen guest looks play every clip they have
 // beside the two real heroes. It is driven by game time, so it pauses with the game. No Phaser import.
 import type { Cell } from '../content/layout';
+import { LOOK_LIMIT } from '../content/looks';
 import { findDish, type WareKind } from '../content/dishes';
 import type { SeatPose } from './motion';
 
 /** Ticks on each part of a script. */
 export const BEAT = 20;
-/** Ticks for which one half of the guests wears its looks. The game holds eight looks, so sixteen take turns. */
+/** Ticks for which one group of guests wears its looks. */
 export const WAVE = 8 * BEAT;
 /** The side of the square that a walk goes round, in cells. */
 const SIDE = 0.8;
 
 const STAFF = ['helper', 'waiter', 'cook', 'assistant'] as const;
-/** One half and then the other. */
+/** Each wave takes the next six, wrapping around for the last two places. */
 const LOOKS = [
   'student-1', 'grandma-1', 'office-1', 'couple-1', 'gourmet-1', 'freelancer-1', 'regular', 'oksana',
   'student-2', 'grandma-2', 'office-2', 'couple-2', 'gourmet-2', 'freelancer-2', 'critic', 'taras',
@@ -58,7 +59,8 @@ const home = (index: number): Cell => ({ x: 6.2 + (index % 5) * 1.1, y: 0.5 + Ma
 
 /** Everybody at this game time, in ticks and their fraction. */
 export function stressCast(time: number): StressFigure[] {
-  const wave = Math.floor(time / WAVE) % 2;
+  const wave = Math.floor(time / WAVE) % Math.ceil(LOOKS.length / LOOK_LIMIT);
+  const first = wave * LOOK_LIMIT;
   const salad = { dishId: 'salad', stepsDone: findDish('salad')!.steps.length };
   return [...STAFF, ...LOOKS].map((person, index) => {
     const staff = index < STAFF.length;
@@ -78,7 +80,7 @@ export function stressCast(time: number): StressFigure[] {
     }
     return {
       id: `stress-${index}`, person, staff,
-      live: staff || Math.floor((index - STAFF.length) / 8) === wave,
+      live: staff || (index - STAFF.length - first + LOOKS.length) % LOOKS.length < LOOK_LIMIT,
       foot, step, left,
       seat: part === 'sit' || part === 'eat' || part === 'pleased' ? { clip: part, left } : null,
       work: typeof part === 'object' ? { operationId: part.operationId, age } : null,

@@ -26,7 +26,7 @@ test('new guests sit at both phone sizes', async ({ page }, info) => {
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await resumeWithLooks(page, Math.min(8, state.guests.length));
+  await resumeWithLooks(page, state.guests.length);
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
   await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.map(g => g.id)))
@@ -75,12 +75,12 @@ test('all ten types in one hall at both phone sizes', async ({ page }, info) => 
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await resumeWithLooks(page, 8);
+  await resumeWithLooks(page, 6);
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
-  // Eight looks are held at once, so the last in line may stand in the standing picture.
+  // The first six sit in their own clips. The other two stand beside their chairs.
   await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.slice(0, 8).map(g => g.id)))
-    .toEqual(seated.map((type, i) => expect.stringMatching(`^${type}(-\\d)?-${i === 0 ? 'eat' : 'sit'}-front-0\\d$`)));
+    .toEqual(seated.map((type, i) => i >= 6 ? `standing-${type}-front` : expect.stringMatching(`^${type}(-\\d)?-${i === 0 ? 'eat' : 'sit'}-front-0\\d$`)));
   for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await page.setViewportSize({ width, height });
     // The room is framed anew on a frame after the change.
@@ -102,7 +102,7 @@ test('the couples on both sides carry their plates back in their hands', async (
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await resumeWithLooks(page, 8);
+  await resumeWithLooks(page, 6);
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
   const returned = () => page.evaluate(() => Object.keys(window.__bistro!.ware!().shown).filter(key => key.startsWith('return-')));

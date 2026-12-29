@@ -1,5 +1,8 @@
 import type { GuestTypeId } from './guests';
 
+/** Resident guest atlases. The largest six plus two loads leave room for the lane and its moving sheet. */
+export const LOOK_LIMIT = 6;
+
 // The ordinary types have four looks each; a named person has one face. The position offsets the first visit of each type.
 const varied: readonly GuestTypeId[] = ['student', 'grandma', 'office', 'couple', 'gourmet', 'freelancer'];
 

@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { findDish, type WareKind } from '../content/dishes';
 import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
+import { LOOK_LIMIT } from '../content/looks';
 import { staff } from '../content/staff';
 import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
@@ -97,7 +98,7 @@ export class PeopleArt {
     for (const [name, time] of this.failed) if (performance.now() >= time) this.failed.delete(name);
     this.guests = new Set(guests);
     const looks = [...new Set([...guests, ...arrivals])].filter(name => !this.failed.has(name));
-    this.wanted = new Set([...workers, ...looks.slice(0, 8)]);
+    this.wanted = new Set([...workers, ...looks.slice(0, LOOK_LIMIT)]);
     this.fill();
   }
 
@@ -121,7 +122,7 @@ export class PeopleArt {
   /** Reserve a place before starting the request. Never drop a sheet under a sprite. */
   private makeRoom() {
     const looks = [...this.held, ...this.pending.keys()].filter(isLook);
-    if (looks.length < 8) return true;
+    if (looks.length < LOOK_LIMIT) return true;
     const spare = [...this.held].find(name => isLook(name) && !this.guests.has(name) && !this.wanted.has(name));
     if (!spare) return false;
     this.held.delete(spare);

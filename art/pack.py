@@ -6,9 +6,9 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
-from game import LOOKS, OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS, handed
+from game import LOOK_LIMIT, LOOKS, OUT, PEOPLE, ROOM_SCALE, SCALE, SHEETS, handed, scale_of
 
 DEST = OUT.parents[1] / 'src' / 'scene' / 'art'
 # The title and the icons are pictures of the page, so the game's scene never loads them.
@@ -24,6 +24,8 @@ SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2
 ROOMS = ('room', 'room-large')
+# Reserve the whole moving sheet until the street animation is drawn.
+LANE_MOTION_PIXELS = 512 * 512
 # Units of the frame added under a figure's, or the soft edge of its shadow is cut in a straight line.
 FOOT_ROOM = 5
 
@@ -37,7 +39,7 @@ def rect(x, y, w, h):
 
 
 def sprite(source, name, spec, animated=False, figure=False):
-    scale = ROOM_SCALE if name in ROOMS else SCALE
+    scale = scale_of(name)
     path = source / f'{name}@{scale}x.png'
     if not path.is_file():
         raise ValueError(f'Missing render: {path.name}')
@@ -177,7 +179,13 @@ def pack(source, dest):
         staging = Path(tmp)
         for sheet, specs in run.items():
             page, data = atlas(source, sheet, specs)
-            page.save(staging / f'{sheet}.webp', quality=85, method=6)
+            if sheet == 'lane':
+                if page.size != (1400, 800) or page.getchannel('A').getextrema() != (255, 255):
+                    raise ValueError('Expected a full 1400×800 lane')
+                # A little haze keeps the wall and the sprites in front of the street.
+                page = ImageEnhance.Color(page.convert('RGB')).enhance(0.78)
+                page = page.filter(ImageFilter.GaussianBlur(0.55))
+            page.save(staging / f'{sheet}.webp', quality=92 if sheet == 'lane' else 85, method=6)
             if sheet in ROOMS:
                 tint_mask(source, sheet, data).save(staging / f'{sheet}-mask.webp', quality=50, alpha_quality=70, method=6)
             (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))
@@ -358,12 +366,13 @@ def check_sheets():
                 if handed(sheet, name):
                     hx, hy = frame['hand']
                     assert 0 < hx < frame['sourceSize']['w'] and 0 < hy < frame['sourceSize']['h'], name
-    # Eight resident guest looks and two loads in flight, plus the shift HUD and text.
+    # Guest looks and two loads in flight, plus the shift HUD and text.
     # The remaining guest atlases cannot all be resident at once (PeopleArt's cache).
     with Image.open(PAGE / 'hud.webp') as hud:
         textures += hud.width * hud.height
     text = 16 * 240 * 16 + 80 * 160 * 24
-    memory = 4 * (textures + sum(sorted(guest_areas, reverse=True)[:10]) + room + text)
+    # The lane is counted above. Allow the whole sheet for its moving parts.
+    memory = 4 * (textures + LANE_MOTION_PIXELS + sum(sorted(guest_areas, reverse=True)[:LOOK_LIMIT + 2]) + room + text)
     peak = memory + 4 * (room + masks)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
     print(f'Textures (resident sprites and painted room): {memory / 1e6:.2f} MB, repaint peak: {peak / 1e6:.2f} / 96 MB')

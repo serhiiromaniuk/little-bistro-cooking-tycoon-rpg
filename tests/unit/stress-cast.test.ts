@@ -12,16 +12,16 @@ function clipOf({ person, step, seat, work, left, carrying, load, returning }: S
   return frame === person ? 'idle' : frame.slice(person.length + 1).split('-')[0]!;
 }
 
-/** Every tick of four waves: both halves of the guests twice, so with empty and with full hands. */
-const times = Array.from({ length: 4 * WAVE }, (_, tick) => tick);
+/** Every tick of six waves: each group twice, so with empty and with full hands. */
+const times = Array.from({ length: 6 * WAVE }, (_, tick) => tick);
 
 describe('the stress scene', () => {
-  it('has four staff and sixteen looks playing all their clips, eight looks at a time', () => {
+  it('has four staff and sixteen looks playing all their clips, six looks at a time', () => {
     const seen = new Map<string, Set<string>>();
     for (const time of times) {
       const figures = stressCast(time);
       expect(figures.filter(figure => figure.staff && figure.live)).toHaveLength(4);
-      expect(figures.filter(figure => !figure.staff && figure.live)).toHaveLength(8);
+      expect(figures.filter(figure => !figure.staff && figure.live)).toHaveLength(6);
       for (const figure of figures) {
         if (figure.live) seen.set(figure.person, (seen.get(figure.person) ?? new Set()).add(clipOf(figure, time)));
       }

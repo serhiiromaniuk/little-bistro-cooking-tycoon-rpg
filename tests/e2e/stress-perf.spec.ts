@@ -14,7 +14,7 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
   const enter = async () => {
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-    await expect.poll(() => page.evaluate(() => window.__bistro?.perf?.().guestTextures)).toBe(8);
+    await expect.poll(() => page.evaluate(() => window.__bistro?.perf?.().guestTextures)).toBe(6);
     await expect.poll(() => page.evaluate(() => window.__bistro?.stress?.().length)).toBe(20);
   };
   await enter();
@@ -49,7 +49,7 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
     await enter();
     const sample = await page.evaluate(() => ({ games: window.__bistro!.games, ...window.__bistro!.perf!() }));
     expect(sample.games).toBe(1);
-    expect(sample.guestTextures).toBe(8);
+    expect(sample.guestTextures).toBe(6);
     await expect(page.locator('canvas')).toHaveCount(1);
     samples.push({ objects: sample.liveObjects, textures: sample.textures });
   }

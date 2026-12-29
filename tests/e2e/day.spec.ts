@@ -146,10 +146,10 @@ test('20 late-game days keep scene resources bounded across day and night', oneE
   const objects: number[] = [baseline.liveObjects];
   expect(baseline.liveObjects).toBeGreaterThan(0);
   expect(baseline.textures).toBeGreaterThan(0);
-  // The first service fills the eight-look cache. Count the actual sheets separately so a leak
+  // The first service fills the six-look cache. Count the actual sheets separately so a leak
   // elsewhere cannot hide in the difference between a cold and a warm cache.
   const checkTextures = (sample: typeof baseline) => {
-    expect(sample.guestTextures).toBeLessThanOrEqual(8);
+    expect(sample.guestTextures).toBeLessThanOrEqual(6);
     expect(sample.textures - sample.guestTextures).toBe(baseline.textures - baseline.guestTextures);
   };
   let peakLooks = 0;
@@ -175,6 +175,6 @@ test('20 late-game days keep scene resources bounded across day and night', oneE
     expect(await page.evaluate(() => window.__bistro!.games)).toBe(1);
     await expect(page.locator('canvas')).toHaveCount(1);
   }
-  expect(peakLooks).toBe(8);
+  expect(peakLooks).toBe(6);
   expect(Math.max(...objects) - Math.min(...objects)).toBeLessThanOrEqual(8);
 });

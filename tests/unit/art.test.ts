@@ -6,7 +6,9 @@ import type Phaser from 'phaser';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes, findDish } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
-import { firstLook, lookOf } from '../../src/content/looks';
+import { firstLook, lookOf, LOOK_LIMIT } from '../../src/content/looks';
+import { view } from '../../src/scene/iso';
+import { worldSize } from '../../src/scene/profile';
 import { HERO_STATES, heroRoles } from '../../src/content/heroes';
 import { ingredients } from '../../src/content/ingredients';
 import { items } from '../../src/content/items';
@@ -132,24 +134,29 @@ describe('pictures by need', () => {
     vi.restoreAllMocks();
   });
 
-  it('reserves eight places, protects shared looks and replaces only a departed look', () => {
+  it('reserves six places, protects shared looks and replaces only a departed look', () => {
     const { art, held, requests, order } = loader();
-    const here = [...looks.slice(0, 8), looks[0]!];
-    art.sync(['helper'], here, looks.slice(8));
+    const here = [...looks.slice(0, 6), looks[0]!];
+    art.sync(['helper'], here, looks.slice(6));
     for (const image of requests) image.onload!();
-    expect(order()).toEqual(['helper', ...looks.slice(0, 8)]);
+    expect(order()).toEqual(['helper', ...looks.slice(0, 6)]);
     expect(art.picture('office-1')).toBe('standing-office-front');
     art.sync(['helper'], here.slice(1), ['office-1']);
-    expect(requests).toHaveLength(9);
+    expect(requests).toHaveLength(7);
     art.sync(['helper'], here.slice(2), ['office-1']);
     expect(held.has('art-student-1')).toBe(true);
     expect(held.has('art-student-2')).toBe(false);
-    expect(held.size).toBe(8);
-    requests[9]!.onload!();
-    expect(held.size).toBe(9);
+    expect(held.size).toBe(6);
+    requests[7]!.onload!();
+    expect(held.size).toBe(7);
     expect(art.picture('office-1')).toBe('office-1');
     art.destroy();
     expect(held.size).toBe(0);
+  });
+
+  it('projects the budget with the same look limit as the loader', async () => {
+    const { stdout } = await runFile('python3', ['-c', 'from art.game import LOOK_LIMIT; print(LOOK_LIMIT)']);
+    expect(Number(stdout)).toBe(LOOK_LIMIT);
   });
 });
 
@@ -194,6 +201,16 @@ describe('rendered art', () => {
       expect(artPlace(id)).toEqual(artPlace('table-1'));
     }
   });
+  it('centres the separate lane on the room and shares the grid origin at 1×', () => {
+    const { sheet, frame } = artPlace('lane')!;
+    expect(sheet).toBe('lane');
+    expect(frame.sourceSize).toEqual({ w: 1400, h: 800 });
+    expect(frame.foot).toEqual([
+      view.offsetX + (frame.sourceSize.w - worldSize.width) / 2,
+      view.offsetY + (frame.sourceSize.h - worldSize.height) / 2,
+    ]);
+  });
+
   it('has a picture for everyone, every station, both rooms and both states of the terrace', () => {
     const wanted = [...people, ...stations, 'room', 'room-large', 'terrace', 'terrace-closed'];
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);

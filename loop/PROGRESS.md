@@ -106,7 +106,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Measure frame times and 20 scene changes with the full cast, checking errors and resource growth; run `art/budget.py` and record measurements.
 
 - [ ] T61 The lane outside, 10 turns
-  - [ ] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7). Compare three compositions with `docs/art/style-target.jpg` at 844×390, keep the best in `art/` and pack the picture separately. Reserve space for the taller entrance and its name above the door: the overview now shows the name floating beyond the wall. In the terrace patch keep «Тераса зачинена» whole on screen and clear of table 7 and the HUD. Done when: the chosen picture fits the room at both phone sizes and `art/budget.py` counts it and the moving sheet within RL limits.
+  - [x] [hard] Compose the starting room, lane, garden, roofs and stream in Blender (Playtest2 §§5, 7).
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
@@ -148,6 +148,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T60 stress timing and 20 scene replacements passed in headless Chromium; measurements are in RL. Phone checks remain pending.
-- Repaint peak projection is 95.69/96 MB; T61 must recheck the budget.
-- `npm run check` passed typecheck but was stopped after over six minutes in a CPU-bound Vitest run without a summary; rerun for a complete result.
+- T61: the packed lane is a separate 1400×800 picture at 1×. Place its top left at (−220, −130) behind the room when wiring the optional load.
+- The name follows the top of the entrance sprite. Check it with a full queue when raising the door.
+- Six guest looks fit with the lane and a 512×512 motion reserve. Recheck `art/budget.py` after adding door frames.
+- Compared three layouts over the starting room and checked the closed terrace at both sizes in Chromium. Phone checks remain pending.

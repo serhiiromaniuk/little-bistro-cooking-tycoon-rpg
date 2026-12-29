@@ -70,7 +70,7 @@ test('new seated guests in the larger hall at both phone sizes', async ({ page }
     expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
     await seedSave(page, state);
     await page.reload();
-    await resumeWithLooks(page, 8);
+    await resumeWithLooks(page, 6);
     for (const guest of state.guests.filter(guest => guest.tableId)) {
       const look = lookOf(guest.type, guest.id);
       await expect.poll(() => page.evaluate(id => window.__bistro?.spriteClip?.(id), guest.id)).toMatch(new RegExp(`^${look}-sit-front-0[12]$`));
@@ -115,7 +115,7 @@ test('a shift prepares its worker and planned looks while the restored room stan
   hireWorker(state, 'helper-1');
   state.phase = 'morning';
   expect(dispatch(state, createPauseController(), { type: 'OPEN_BISTRO' })).toMatchObject({ accepted: true });
-  const planned = [...new Set(state.arrivals.map(({ type, id }) => lookOf(type, id)))];
+  const planned = [...new Set(state.arrivals.map(({ type, id }) => lookOf(type, id)))].slice(0, 6);
   const requests: string[] = [];
   page.on('request', request => {
     const person = new URL(request.url()).pathname.match(/\/(helper|student-[1-4]|grandma-[1-4])-[\w-]{8}\.webp$/)?.[1];
@@ -184,13 +184,13 @@ for (const leaves of [false, true]) {
   });
 }
 
-test('a full larger hall keeps its eight looks and standing figures through a reload, also after a guest left without a review', async ({ page }, info) => {
+test('a full larger hall keeps its six looks and standing figures through a reload, also after a guest left without a review', async ({ page }, info) => {
   const state = fullHall();
   expect(readSnapshot(createSnapshot(state, 1)).ok).toBe(true);
   const ids = state.guests.map(guest => guest.id);
   const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
-  const first = new Set(chosen.slice(0, 8));
-  expect(first.size).toBe(8);
+  const first = new Set(chosen.slice(0, 6));
+  expect(first.size).toBe(6);
   const expected = Object.fromEntries(ids.map((id, i) => [id, first.has(chosen[i]!) ? chosen[i] : `standing-${state.guests[i]!.type}-front`]));
   const saved = async () => (await savedSlots(page)).primary!.state;
 
@@ -198,7 +198,7 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
-  await resumeWithLooks(page, 8);
+  await resumeWithLooks(page, 6);
   await expect.poll(() => looks(page, ids)).toEqual(expected);
 
   // The door is full, so the next guest turns back with nothing to judge.
@@ -212,7 +212,7 @@ test('a full larger hall keeps its eight looks and standing figures through a re
   expect(left.guests.map(guest => guest.id)).toEqual(ids);
 
   await page.reload();
-  await resumeWithLooks(page, 8);
+  await resumeWithLooks(page, 6);
   await expect.poll(() => looks(page, ids)).toEqual(expected);
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();
@@ -237,9 +237,9 @@ test('mixed guests in the seeded rooms, pictured at the four sizes', async ({ pa
   }
   await seedSave(page, state);
   await page.reload();
-  await resumeWithLooks(page, 8);
+  await resumeWithLooks(page, 6);
   const chosen = state.guests.map(guest => lookOf(guest.type, guest.id));
-  const first = new Set(chosen.slice(0, 8));
+  const first = new Set(chosen.slice(0, 6));
   const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
   await expect.poll(() => looks(page, state.guests.map(guest => guest.id))).toEqual(expected);
   const note = page.getByRole('button', { name: 'Зрозуміло' });

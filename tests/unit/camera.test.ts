@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clearShift, frameSilhouettes, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
+import { cameraTransition, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
@@ -98,6 +98,17 @@ describe('camera framing', () => {
     expect(clearShift({ left: 100, top: 100, right: 160, bottom: 120 }, 667, 320, [button])).toEqual({ dx: 0, dy: 0 });
     expect(clearShift({ left: 640, top: 100, right: 690, bottom: 120 }, 667, 320, [button])).toEqual({ dx: -25, dy: 0 });
     expect(clearShift({ left: 510, top: 40, right: 570, bottom: 52 }, 667, 320, [button])).toEqual({ dx: 0, dy: 10 });
+  });
+
+  it.each([[667, 320], [844, 390]])('fits the closed terrace label between table 7 and the HUD at %ix%i', (width, height) => {
+    const table = { left: width - 150, right: width - 100, top: height - 85, bottom: height - 35 };
+    const control = { left: width - 55, right: width - 8, top: height - 52, bottom: height - 8 };
+    const label = { left: width - 85, right: width + 3, top: height - 64, bottom: height - 20 };
+    const { dx, dy } = clearShift(label, width, height, [table, control]);
+    const moved = { left: label.left + dx, right: label.right + dx, top: label.top + dy, bottom: label.bottom + dy };
+    expect(overlap(moved, table)).toBe(0);
+    expect(overlap(moved, control)).toBe(0);
+    expect(overlap(moved, { left: 0, right: width, top: 0, bottom: height })).toBe(88 * 44);
   });
 
   it('retargets an interrupted transition from its current transform and snaps', () => {

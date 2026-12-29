@@ -106,7 +106,7 @@ const DECOR_ROW = 0.35;
 const ROOM_RETRY = 5000;
 
 /** Where on the deck, in cells from its far left corner, the sign of a closed terrace stands. */
-const CLOSED_SIGN = { x: 2.2, y: 1 };
+const CLOSED_SIGN = project({ x: wholeRoom.terrace!.x + 2.2, y: wholeRoom.terrace!.y + 0.5 }, view);
 
 /** Where the terrace's picture lies in the world, with room for its plants above and its edge below. */
 function terraceBox() {
@@ -183,10 +183,10 @@ const WORDS_FONT = 28;
 const TABLE_NUMBER = { x: 17, y: -33 };
 /**
  * The top left corner of the menu board: past the right end of the hall's back wall, beside the entrance,
- * where neither hall has floor. The bistro's name hangs over it.
+ * where neither hall has floor.
  */
 const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x + 12, y: y - 120 }; })();
-/** The name takes another line past this width, so that the longest one stays beside the room. */
+/** The name takes another line past this width to fit above the door. */
 const NAME_WIDTH = 140;
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
@@ -306,7 +306,6 @@ export class BistroScene extends Phaser.Scene {
     this.namePanel = addPanel(this, 'name-sign', SIGN_DEPTH);
     this.nameSign = this.add.text(0, 0, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff3d0', align: 'center', resolution: 2, wordWrap: { width: NAME_WIDTH, useAdvancedWrap: true } })
       .setOrigin(0.5).setDepth(SIGN_DEPTH + 0.01);
-    this.syncBoard();
     this.addContainers();
     this.syncContainers();
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
@@ -348,8 +347,7 @@ export class BistroScene extends Phaser.Scene {
     // Above the room's picture and under everything that stands on a floor.
     this.terraceImage = this.add.image(deck.left, deck.top, BLANK).setDepth(0.1);
     // In the free far corner of the deck, clear of its tables and their names.
-    const corner = project({ x: wholeRoom.terrace!.x + CLOSED_SIGN.x, y: wholeRoom.terrace!.y + CLOSED_SIGN.y }, view);
-    this.terraceSign = this.add.text(corner.x, corner.y, 'Тераса\nзачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', align: 'center', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
+    this.terraceSign = this.add.text(CLOSED_SIGN.x, CLOSED_SIGN.y, 'Тераса\nзачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', align: 'center', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
     for (const entry of wholeRoom.entries) {
@@ -368,6 +366,7 @@ export class BistroScene extends Phaser.Scene {
       this.chairs.set(entry.id, { id, image: addArt(this, at.x, at.y, 'chair').setFlipX(seat.left) });
     }
     this.placeName = this.words('').setBackgroundColor('#29343a').setPadding(12, 4).setDepth(100004).setVisible(false);
+    this.syncBoard();
     this.syncRoom();
     // The view fits the models, and a restored game is drawn only once.
     this.aimCamera(true, false);
@@ -822,10 +821,21 @@ export class BistroScene extends Phaser.Scene {
       this.pick.setPosition(x, y).setDepth(this.passPickDepth(marks.pass.place) + 0.01);
       this.placed.push(['pick', bounds(silhouette(this.pick))]);
     }
-    const signs = [...this.tableNumbers.values(), this.nameSign, this.fullSign, this.terraceSign, this.worksSign]
+    const signs = [...this.tableNumbers.values(), this.nameSign, this.fullSign, this.worksSign]
       .filter(text => text.visible).map(text => text.getBounds() as Box);
     this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
       ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
+    if (this.terraceSign.visible) {
+      // Start at the rail on every draw. A camera move can put the sign under a control or over a table.
+      const sign = this.terraceSign.setPosition(CLOSED_SIGN.x, CLOSED_SIGN.y).setScale(Math.max(1, 12 / (13 * onScreen)));
+      const { width, height } = this.canvasBox();
+      const deck = this.screenBox(this.terraceImage.getBounds());
+      if (overlap(deck, { left: 0, top: 0, right: width, bottom: height })) {
+        const avoid = ['entrance', 'table-7', 'table-8'].map(id => bounds(silhouette(this.station(id))));
+        this.keepOnScreen(sign, [...this.taken, ...avoid]);
+        this.taken.push(sign.getBounds());
+      }
+    }
     this.layBars();
     this.layHint();
     this.layHeat(marks.pans);
@@ -914,13 +924,17 @@ export class BistroScene extends Phaser.Scene {
     const entry = wholeRoom.entries.find(({ id }) => id === place.targetId)!, target = this.targets.find(({ id }) => id === entry.id)!;
     if (this.placeName.text !== entry.name) this.placeName.setText(entry.name);
     this.placeName.setScale(NAME_SIZE / WORDS_FONT / onScreen).setAlpha(graphics.reducedMotion() ? 1 : place.strength);
-    const { left, right, top } = this.bounds(target), { displayWidth: w, displayHeight: h } = this.placeName;
-    const x = (left + right) / 2, y = top - 4 - h / 2;
-    // Off the edge of the screen, the HUD and all that no mark may lie on: every face and the marks there.
-    const taken = this.taken.map(box => this.screenBox(box));
+    const { left, right, top } = this.bounds(target);
+    this.placeName.setPosition((left + right) / 2, top - 4 - this.placeName.displayHeight / 2);
+    this.keepOnScreen(this.placeName, this.taken);
+  }
+  /** Move a label the shortest way off the HUD and its neighbours, in CSS pixels. */
+  private keepOnScreen(label: Phaser.GameObjects.Text, taken: Box[]) {
     const { width, height } = this.canvasBox();
-    const { dx, dy } = clearShift(this.screenBox({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 }), width, height, [...this.hud, ...this.panels, ...taken]);
-    this.placeName.setPosition(x + dx / onScreen, y + dy / onScreen);
+    const blocked = [...this.hud, ...this.panels, ...taken.map(box => this.screenBox(box))];
+    const { dx, dy } = clearShift(this.screenBox(label.getBounds()), width, height, blocked);
+    const scale = this.onScreen();
+    label.setPosition(label.x + dx / scale, label.y + dy / scale);
   }
   /** The work of a task as it looks, while it is worked on. */
   private taskShown(task: Work | null | undefined, food: Load | undefined) {
@@ -1418,7 +1432,7 @@ export class BistroScene extends Phaser.Scene {
       text.setVisible(false);
     }
   }
-  /** The name on its wooden sign and, once a board is bought, the menu with its prices under it. */
+  /** The name over the entrance and, once a board is bought, the menu with its prices. */
   private syncBoard() {
     const { name } = this.session.bistro();
     if (this.nameSign.text !== name) this.nameSign.setText(name);
@@ -1429,13 +1443,16 @@ export class BistroScene extends Phaser.Scene {
       if (label.text !== line) label.setText(line);
       label.setVisible(!!line);
     });
-    // As wide as the longest line, and the name is centred over it.
+    // The sign follows the lintel when the entrance picture grows.
     const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
-    const plate = { width: Math.max(width, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
-    const top = BOARD.y - 4 - plate.height;
-    this.namePanel({ left: BOARD.x, top, ...plate });
-    this.nameSign.setPosition(BOARD.x + plate.width / 2, top + plate.height / 2);
-    this.fullSign.setY(top - 4);
+    const plate = { width: Math.max(90, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
+    const door = this.station('entrance'), { foot, spriteSourceSize } = artPlace('entrance')!.frame;
+    const bottom = door.y - (foot[1] - spriteSourceSize.y) / SCALE;
+    // The left end sits over the near jamb. A longer name grows towards the lane, clear of the first chair.
+    const left = door.x - 32, top = bottom - plate.height;
+    this.namePanel({ left, top, ...plate });
+    this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
+    this.fullSign.setY(BOARD.y - 4);
     const height = 18 + BOARD_LINE * board.menu.length;
     this.boardPanel(board.owned ? { left: BOARD.x, top: BOARD.y, width, height } : null);
     this.boardInk.clear().lineStyle(2, 0xff7768);
@@ -1444,7 +1461,7 @@ export class BistroScene extends Phaser.Scene {
       if (board.stopList.includes(id)) this.boardInk.lineBetween(label.x - 1, y, label.x + label.width + 1, y);
     });
     this.signBoxes = {
-      name: { left: BOARD.x, top, right: BOARD.x + plate.width, bottom: top + plate.height },
+      name: { left, top, right: left + plate.width, bottom },
       // The availability display hangs beside the board.
       board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
     };

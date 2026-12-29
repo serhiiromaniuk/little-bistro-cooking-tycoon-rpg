@@ -10,7 +10,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from game import ICON_SIDE, PEOPLE, OUT, ROOM_SCALE, SCALE, figure
+from game import ICON_SIDE, PEOPLE, OUT, SCALE, figure, scale_of
 
 # CSS px for one unit of the world in the smallest focused view of the enlarged hall, at 667×320.
 ZOOM = 0.78 * 0.86
@@ -37,11 +37,11 @@ def packed(sheet):
 
 def on_screen(sheet):
     """CSS px for one pixel of this sheet."""
-    from pack import PAGE_SHEETS, ROOMS
+    from pack import PAGE_SHEETS
 
     if sheet in PAGE_SHEETS:
         return ICON / (ICON_SIDE * SCALE) if sheet == 'icons' else PORTRAIT / (64 * SCALE)
-    return ZOOM * (LYING if sheet == 'food' else 1) / (ROOM_SCALE if sheet in ROOMS else SCALE)
+    return ZOOM * (LYING if sheet == 'food' else 1) / scale_of(sheet)
 
 
 def restore(art, frame, scale, mirrored=False):
@@ -362,7 +362,16 @@ def contact_sheets():
         cells = []
         for name, mirrored in entries:
             label = f'{name} (mirrored)' if mirrored else name
-            cells.append((*restore(art, frames[name], on_screen(sheet), mirrored), label))
+            picture, left, top = restore(art, frames[name], on_screen(sheet), mirrored)
+            if sheet == 'lane':
+                # The street fills the screen. Show the centre at game scale with the room over it.
+                room, floor = packed('room')
+                cutaway, dx, dy = restore(floor, room['room'], on_screen('room'))
+                picture.alpha_composite(cutaway, (round(220 * ZOOM) + dx, round(130 * ZOOM) + dy))
+                x, y = (picture.width - SCREEN[0] + 8) // 2, (picture.height - SCREEN[1]) // 2
+                picture = picture.crop((x, y, x + SCREEN[0] - 8, y + SCREEN[1]))
+                left, top = left + x, top + y
+            cells.append((picture, left, top, label))
         keys = iter(entries)
         for number, (page, height) in enumerate(paginate(cells, font), 1):
             image = Image.new('RGB', (SCREEN[0], height), FLOORS[0])
