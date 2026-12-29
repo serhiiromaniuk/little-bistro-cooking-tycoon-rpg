@@ -99,6 +99,54 @@ test('both burners animate only while heating, and hold under pause and reduced 
   await advanceUntil(page, () => frame('stove2')).toBeNull();
 });
 
+test('the fridge door swings only during a pickup, and holds under pause and reduced motion', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = awaitEggs(createGameState(1), 2);
+  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  const door = () => page.evaluate(() => window.__bistro?.decorProp?.('fridge-door')?.frame ?? null);
+  /** One frame at a time, as a pickup lasts only a second. */
+  const until = (wanted: string | null) => expect.poll(async () => {
+    const frame = await door();
+    if (frame !== wanted) await page.evaluate(() => window.__bistro!.advanceFrames!(1));
+    return frame;
+  }, { intervals: [10] }).toBe(wanted);
+  expect(await door()).toBeNull();
+  await tap(page, 'fridge');
+  // Closed on the way there.
+  expect(await door()).toBeNull();
+  await until('fridge-door-1');
+  await until('fridge-door-3');
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  const frozen = await door();
+  await page.evaluate(() => window.__bistro!.advanceFrames!(20));
+  expect(await door()).toBe(frozen);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await until(null);
+  expect((await heroes(page))[0]!.carrying).not.toBeNull();
+
+  // The second order, from the start with reduced motion: one open picture all the way through.
+  await page.reload();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  if (await note.isVisible()) await note.tap();
+  await tap(page, 'fridge');
+  await until('fridge-door-3');
+  await page.evaluate(() => window.__bistro!.advanceFrames!(3));
+  expect(await door()).toBe('fridge-door-3');
+  await page.screenshot({ path: test.info().outputPath('fridge-open.png') });
+  await until(null);
+});
+
 test('every state has a mark of its own in grey on the small phone', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 667, height: 320 });

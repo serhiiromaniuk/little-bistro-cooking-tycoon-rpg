@@ -23,7 +23,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -90,6 +90,8 @@ const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
 /** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
 const FLOOR_MIDDLE = { x: 0, y: -16 };
+/** How high above the middle of its floor the fridge's moving door hangs, in units of the world. */
+const FRIDGE_DOOR_UP = 30;
 /**
  * Where each kettle of the tea corner stands on its top, beside the floor middle: apart from each other and
  * from the clean ware on the counter. The second comes with the second burner.
@@ -1110,6 +1112,15 @@ export class BistroScene extends Phaser.Scene {
       // With the tub in both hands or on the hip it lies the other way than in its picture, or as that when they turn.
       if (load.length && image) wanted.set(`load-${id}`, { ...inHand(id, image), frame: tubFrame(load), size: TUB_SIZE, flip: image.frame.name.includes('-haul-') && !image.flipX });
       if (image && wares.held?.id === id) wanted.set(`stack-${id}`, { ...inHand(id, image), frame: stackFrame('clean', wares.held.kind, 1)!, size: SLOT_SIZE });
+      // Only the fridge has a door: the dry shelf and the tea corner share the work of taking.
+      if (working?.operationId === 'take' && working.targetId === 'fridge') {
+        const { x, y, depth } = this.station('fridge'), at = { x: x + FLOOR_MIDDLE.x, y: y + FLOOR_MIDDLE.y };
+        const moving = !graphics.reducedMotion(), visible = this.cameras.main.worldView.contains(at.x, at.y - FRIDGE_DOOR_UP);
+        const frame = moving && !visible ? this.props.get('fridge-door')?.frame.name ?? 'fridge-door-1'
+          : fridgeDoorFrame(working.progress / findOperation('take')!.work, moving);
+        // Over the books beside it, under whoever stands before it.
+        wanted.set('fridge-door', { ...at, frame, depth: depth + 0.2 });
+      }
       if (!working || (!laid && working.operationId !== 'wash')) continue;
       const station = this.station(working.targetId), key = `work-${id}`;
       // For whoever has no clip for the work yet, the work itself moves as it advances.

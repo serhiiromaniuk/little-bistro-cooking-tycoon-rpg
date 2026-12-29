@@ -374,3 +374,12 @@ export function showRoom(scene: Phaser.Scene, image: Phaser.GameObjects.Image, r
 export function sinkWaterFrame(progress: number, moving: boolean) {
   return `sink-water-${moving ? Math.floor(progress / 6) % 2 : 0}`;
 }
+
+/**
+ * The fridge door at this share of a pickup: ajar, half open, wide open and on its way shut. Under reduced
+ * motion it stands wide open, where the inside reads best. The closed door is the fridge's own picture.
+ */
+export function fridgeDoorFrame(share: number, moving: boolean) {
+  const swing = [1, 2, 3, 3, 2];
+  return `fridge-door-${moving ? swing[Math.min(swing.length - 1, Math.floor(share * swing.length))] : 3}`;
+}

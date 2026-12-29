@@ -289,6 +289,45 @@ def flame_spreader():
     bar((0.36, -0.36, 0.797), (0.52, -0.52, 0.82), 0.05, '#8A4A2C')
 
 
+def fridge_door(swing):
+    """
+    The upper right door of the fridge of art/stations.py, swung `swing` degrees out on its right hinge, over a lit
+    inside that covers the closed door and its handle. The fridge stands round the origin.
+    """
+    import bpy
+
+    front, hinge = -0.47, (0.355, -0.485)
+    slab((0.185, front, 0.76), (0.34, 0.01, 0.62), lit('#FFF1C4', 0.35, 0.8), 0.002)
+    # The reveal: dark along the top and the hinge, as deep inside as the lamp is bright.
+    box((0.185, front - 0.008, 1.05), (0.34, 0.008, 0.04), '#2E4A40', bevel=0.002)
+    box((0.337, front - 0.008, 0.76), (0.036, 0.008, 0.62), '#2E4A40', bevel=0.002)
+    for z in (0.46, 0.66, 0.86):
+        box((0.17, front - 0.02, z), (0.3, 0.04, 0.022), '#8FA3AA', bevel=0.004)
+    cylinder((0.09, front - 0.03, 0.73), 0.036, 0.12, '#FBFBF6', bevel=0.012)
+    cylinder((0.09, front - 0.03, 0.8), 0.018, 0.03, '#D8433B', bevel=0.005)
+    ball((0.21, front - 0.03, 0.71), 0.042, '#C94532', roughness=0.35)
+    box((0.13, front - 0.03, 0.9), (0.13, 0.04, 0.065), '#E8AE33', bevel=0.012)
+    for x in (0.1, 0.17, 0.24):
+        ball((x, front - 0.03, 0.51), 0.032, '#D99A62', scale=(1, 1, 1.25))
+
+    before = set(bpy.data.objects)
+    door('y', (0.185, hinge[1]), 0.76, 0.34, 0.62, brace=False)
+    cylinder((0.035, hinge[1] - 0.045, 0.72), 0.014, 0.3, '#C3CCD0', metallic=0.9)
+    # Its inner face, seen once it has swung past the side of the fridge.
+    slab((0.185, hinge[1] + 0.02, 0.76), (0.3, 0.01, 0.57), lit('#FBF8EE', 0.15, 0.8), 0.002)
+    box((0.185, hinge[1] + 0.04, 0.62), (0.28, 0.035, 0.05), '#8FA3AA', bevel=0.006)
+    cylinder((0.13, hinge[1] + 0.04, 0.69), 0.026, 0.13, '#6E8F4A', bevel=0.01)
+    parts = set(bpy.data.objects) - before
+    pivot = bpy.data.objects.new('hinge', None)
+    bpy.context.collection.objects.link(pivot)
+    pivot.location = (*hinge, 0)
+    bpy.context.view_layer.update()
+    for part in parts:
+        part.parent = pivot
+        part.matrix_parent_inverse = pivot.matrix_world.inverted()
+    pivot.rotation_euler.z = math.radians(swing)
+
+
 def pendulum_knife():
     """A frame at the back of the board with a crescent blade swinging from it."""
     for y in (-0.3, 0.3):
@@ -523,6 +562,8 @@ def name_sign(px):
 # name: builder, frame size, pixel of the origin in the frame (1x), floor shadow (centre, radii) or None
 DECOR = {
     'container': (container, (44, 40), (22, 28), None),
+    **{f'fridge-door-{i + 1}': (lambda swing=swing: fridge_door(swing), (96, 76), (48, 60), None)
+       for i, swing in enumerate((45, 115, 150))},
     'chalkboard': (facing(chalkboard), (68, 68), (34, 34), None),
     'name-sign': (facing(name_sign), (68, 44), (34, 22), None),
     'italian-book': (italian_book, (36, 36), (18, 27), None),

@@ -84,7 +84,8 @@ SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills
 ICON_SIDE = 48
 SHEETS = {
     'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'kettle', 'dishwasher', 'dishwasher-running', 'dishwasher-clean',
-              'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
+              'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack',
+              'fridge-door-1', 'fridge-door-2', 'fridge-door-3'),
     'food': (*(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
              # Just taken (tea in its kettle), in the iron and not ready, and burnt there. Tea does not burn.
              *(f'food-{dish}-0' for dish in STAGES),
