@@ -98,7 +98,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Animate flame, steam and sizzle on both burners with at most four frames, following actual heat, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
   - [x] [worker] Animate the fridge door with at most four frames, following pickup, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
   - [x] [worker] Keep hints and notices clear of the people and signs they explain.
-  - [ ] [worker] Finish the colour and grey contact sheets at game size, check every stage and place including lab variants, rerun the winning squares in all rooms with final art. Files: `art/preview.py`, `tests/unit/art.test.ts`, `touch.spec.ts`, `one-food.spec.ts`. Done when: RL 2 passes for the kitchen, the drainer still wins 30 px with Lev at (1,4) and every zone meets Playtest2 §5. Fix any misses and record the actual minima.
+  - [x] [worker] Validate the colour and grey food-stage contact sheet inventory and measure touch squares in all rooms.
+  - [ ] [worker] Check every food stage and place in the final kitchen, including lab variants, in colour and grey. Extend `one-food.spec.ts` to cover the missing dishes and places, fix any misses, and finish RL 2 for the kitchen.
   - [ ] [worker] Prove RL 4 with the whole cast. Use `tests/unit/`, `tests/e2e/looks.spec.ts`, `guest-clips.spec.ts` and the stress harness. Check clips over 30 days, two heroes, four staff and over 12 looks, failed loads, 20 scene changes, frame times, feet and mirrored hands. Done when: pauses hold, the stress scene plays real clips, repeated changes leave no errors or growth and `art/budget.py` passes. Record measurements and leave phone checks to the owner.
 
 - [ ] T61 The lane outside, 10 turns
@@ -144,5 +145,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Zone fits reserve the top line and the heroes’ faces at a view change; room marks avoid live panels and food.
+- Stage contact sheets validate all 85 packed food frames, including four lab variants.
+- Chromium touch sweeps: zone minima 39/32 px at 844×390/667×320; drainer with Lev at (1,4) at least 41/33 px.
 - Phone checks and the renderer choice remain with the owner.

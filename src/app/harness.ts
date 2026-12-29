@@ -13,6 +13,7 @@ declare global {
   interface BistroHarness {
     touch?: (cell?: import('../content/layout').Cell) => {
       pick: (x: number, y: number) => string | undefined;
+      rawPick: (x: number, y: number) => string | undefined;
       hud: ScreenRect[];
       places: { id: string; box: ScreenRect }[];
     };

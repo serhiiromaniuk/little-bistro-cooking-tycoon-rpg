@@ -150,7 +150,7 @@ There are 6 plates and 2 cups. Each one is always in exactly one place: clean st
 | 844×390 | None | Board, counter | Board, stove 1, counter, tea corner, pass |
 | 667×320 | Board, stove 1, counter | Board, stove 1, counter, tea corner, pass | Board, stove 1, counter, tea corner, pass |
 
-With the T60 kitchen floor and three tickets, the smallest square in a zone is 39 px at 844×390 and 32 at 667×320. In the overview at 844×390 the counter is below 28 in every room, also the board and stove 1 with either expansion. At 667×320 all three and the tea corner are below 28, also the pass with either expansion.
+With the T60 kitchen floor and three tickets, the smallest square in a zone is 39 px at 844×390 and 32 at 667×320. The drainer itself wins at least 41 and 33 px respectively with Lev at (1,4). In the overview at 844×390 the counter is below 28 in every room, also the board and stove 1 with either expansion. At 667×320 all three, the tea corner and the pass are below 28 in every room; the cash desk is also below 28 with both expansions.
 
 Decision: buttons, portraits and every row of the list «Місця й дії» are 44×44 always. In a zone view, places in the room get at least 36 px square at 844×390 and 30 at 667×320, measured with heroes, guests and panels on the final art. The overview aims at 28; where a place gets less, a tap there opens its zone and starts nothing. All of this is above the 24 px minimum of WCAG 2.2 (AA). «Місця й дії» is a plain list of places, actions and reasons for touch, keyboard and screen readers; it is the full-size way to do everything.
 

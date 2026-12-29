@@ -56,6 +56,11 @@ for (const [width, height, minimum] of [[844, 390, 36], [667, 320, 30]]) {
         const ids = entries.filter(e => frame === 'overview' || e.zone === frame || isShared(e.id))
           .map(e => e.id).filter(id => id !== 'dry-shelf' && id !== 'drainer');
         const results = await touchSquares(page, ids, frame === 'kitchen' ? stands : []);
+        if (frame === 'kitchen') {
+          const drainer = await touchSquares(page, ['drainer'], [{ name: 'Lev 1,4', cell: { x: 1, y: 4 } }], true);
+          console.log('drainer with Lev at 1,4', drainer['Lev 1,4'].drainer);
+          expect(drainer['Lev 1,4'].drainer).toBeGreaterThanOrEqual(minimum);
+        }
         const smallest = ids.map(id => [id, Math.min(...Object.values(results).map(r => r[id]))] as const);
         console.log(frame, smallest.map(([id, px]) => `${id}=${px}`).join(' '));
         if (frame === 'overview') {

@@ -119,23 +119,41 @@ def food():
     sheet.save(OUT / 'food.png')
 
 
+def stage_rows(frames):
+    """All food frames once, in recipe order, including the family variants."""
+    from game import HEATING, STAGES
+
+    rows = {}
+    for dish, count in STAGES.items():
+        ends = [*(f'-{n}' for n in range(count))]
+        if dish in HEATING:
+            ends.append('-heating')
+        ends.append(f'-{count}')
+        if dish not in ('tea', 'salad', 'caprese', 'salad-cucumber-basil'):
+            ends.append('-burnt')
+        ends.append('')
+        rows[dish] = [f'food-{dish}{end}' for end in ends]
+    wanted = Counter(name for row in rows.values() for name in row)
+    packed_frames = Counter(frames.keys())
+    if wanted != packed_frames:
+        raise ValueError(f'Stage sheet differs from packed food: missing {list(wanted - packed_frames)}, '
+                         f'unshown {list(packed_frames - wanted)}')
+    return rows
+
+
 def stages():
     """One row a dish: the tray, each step, served and burnt, at game size, and again in grey."""
     from PIL import Image, ImageDraw, ImageFont, ImageOps
-    from game import STAGES
-
     frames, art = packed('food')
+    rows = stage_rows(frames)
     font = ImageFont.load_default(size=11)
     wide, high, label = 112, 84, 130
-    sheet = Image.new('RGB', (label + wide * 7, high * len(STAGES)), FLOORS[0])
+    sheet = Image.new('RGB', (label + wide * max(map(len, rows.values())), high * len(rows)), FLOORS[0])
     draw = ImageDraw.Draw(sheet)
-    for row, (dish, count) in enumerate(STAGES.items()):
+    for row, (dish, shown) in enumerate(rows.items()):
         y = row * high
         draw.rectangle((0, y, sheet.width, y + high - 1), fill=FLOORS[row % 2])
         draw.text((6, y + high // 2), dish, font=font, fill='#1F1712', anchor='lm')
-        # The last step before serving is the one in the iron.
-        shown = [f'food-{dish}{end}' for end in (*(f'-{n}' for n in range(count)), '-heating', f'-{count}', '-burnt', '')]
-        shown = [name for name in shown if name in frames]
         for column, name in enumerate(shown):
             sprite = restore(art, frames[name], on_screen('food'))[0]
             x = label + column * wide + wide // 2

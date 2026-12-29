@@ -311,13 +311,15 @@ export async function bothSizes(page: Page, shown: Locator, name: string): Promi
 }
 
 /** The largest square won by each place, using the actual tap rule and HUD for this frame. */
-export async function touchSquares(page: Page, ids: string[], stands: { name: string; cell: { x: number; y: number } }[] = []) {
-  return page.evaluate(async ({ ids, stands }) => {
+export async function touchSquares(page: Page, ids: string[], stands: { name: string; cell: { x: number; y: number } }[] = [], raw = false) {
+  return page.evaluate(async ({ ids, stands, raw }) => {
     const game = window.__bistro!;
     // Each cell stores the largest square ending here. It grows by one only
     // when the left, upper and diagonal neighbours all win for the same place.
     async function measure(cell?: { x: number; y: number }) {
-      const { hud, pick } = game.touch!(cell);
+      const view = game.touch!(cell);
+      const { hud } = view;
+      const pick = raw ? view.rawPick : view.pick;
       const sizes = Object.fromEntries(ids.map(id => [id, 0]));
       const winners: (string | undefined)[] = [];
       const sides = new Uint16Array(innerWidth);
@@ -346,5 +348,5 @@ export async function touchSquares(page: Page, ids: string[], stands: { name: st
       results[name] = await measure(cell);
     }
     return results;
-  }, { ids, stands });
+  }, { ids, stands, raw });
 }

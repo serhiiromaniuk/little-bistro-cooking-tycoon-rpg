@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import type Phaser from 'phaser';
 import { decorSpots } from '../../src/content/decor';
 import { allDishes, findDish } from '../../src/content/dishes';
@@ -234,6 +235,24 @@ describe('rendered art', () => {
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
     expect([...new Set(wanted)].sort()).toEqual(Object.keys(sheets.get('food')!.frames).sort());
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
+  });
+
+  it('includes every packed food frame in the stage review and rejects omissions', () => {
+    const script = `import sys
+sys.path.insert(0, 'art')
+from preview import packed, stage_rows
+frames, _ = packed('food')
+rows = stage_rows(frames)
+assert len(rows) == 16
+assert sum(map(len, rows.values())) == len(frames)
+frames.pop('food-soup-water-milk-heating')
+try:
+    stage_rows(frames)
+except ValueError as error:
+    assert 'food-soup-water-milk-heating' in str(error)
+else:
+    raise AssertionError('missing lab frame accepted')`;
+    expect(() => execFileSync('python3', ['-c', script])).not.toThrow();
   });
 
   it('shows by the stage of a pan whether eggs, toast and tea are raw, ready or burnt', () => {

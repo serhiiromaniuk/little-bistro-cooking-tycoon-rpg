@@ -1457,7 +1457,7 @@ export class BistroScene extends Phaser.Scene {
     const shapes = this.tapShapes();
     const pick = picker(shapes.map(shape => ({ ...shape, id: placeOf(shape.id) })));
     if (cell) stand(foot);
-    return { pick, hud: this.coveredBoxes(), places: shapes.map(({ id, points }) => ({ id, box: bounds(points) })) };
+    return { pick, rawPick: picker(shapes), hud: this.coveredBoxes(), places: shapes.map(({ id, points }) => ({ id, box: bounds(points) })) };
   }
   /** All that lies over the room now, without a margin. */
   private coveredBoxes() {
