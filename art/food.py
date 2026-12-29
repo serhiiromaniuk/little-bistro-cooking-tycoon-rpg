@@ -3,7 +3,9 @@
 Plated food is in crockery, food that is not cooked yet lies on a wooden board or in a mixing bowl, and
 cooked food that is not plated is still in its iron. `food-<dish>` is the served dish and
 `food-<dish>-<n>` the same after n steps of its recipe, not counting the taking: `-0` is the raw tray
-and `-burnt` what is left in the iron. A family dish carries a heart.
+`-heating` the iron while it is not ready and `-burnt` what is left there. A family dish carries a heart.
+Trays, pans and kettles lie along the grid of the room, each over the middle of the frame, so that the
+iron stands on the middle of its burner.
 
 Everything is measured in px of the 36×27 frame. `at(right, front, up)` places a point as the camera
 sees it: to the right of the screen, towards the viewer and up from the table."""
@@ -11,11 +13,12 @@ import math
 import random
 
 from corner import IRON, surface
-from render import PX, ball, box, cylinder, finish, ring
-from stations import PORCELAIN
+from render import PX, ball, box, cylinder, finish, material, ring
+from stations import PORCELAIN, kettle
 
 U = 0.94 / PX  # a little inside the frame, so tall food and handles fit
 FACING = math.pi / 4  # the turn that lines a shape up with the screen
+IRON_SIZE = 1.1  # how large the game draws iron beside its frame; FOOD.iron in BistroScene.ts is the same number
 
 BOARD = lambda: surface('board', '#B07C44', '#D6A866', 9, 0.8, (1, 8, 8))
 CRUST, CRUMB, TOASTED = '#9A5A22', '#F3D9A0', '#D08A38'
@@ -76,6 +79,42 @@ def prism(points, up, height, color):
     return finish(obj, color, 0.6, 0, 0.45 * U)
 
 
+def arranged(build, turn=0.0, size=1.0):
+    """Builds something, then turns and scales the whole of it about the middle of the frame."""
+    import bpy
+    from mathutils import Matrix
+
+    before = set(bpy.data.objects)
+    build()
+    bpy.context.view_layer.update()
+    whole = Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(size, 4)
+    for obj in set(bpy.data.objects) - before:
+        obj.matrix_world = whole @ obj.matrix_world
+
+
+def on_grid(build):
+    """What was laid out facing the viewer, turned onto the grid of the room and cut down to its frame."""
+    return lambda: arranged(build, -FACING, 0.86)
+
+
+def curls(up, spread, color, tall=(12, 15, 12), thick=1.15):
+    """Wavy lines rising off something, larger than life to be seen across the room."""
+    import bpy
+
+    for i, high in enumerate(tall):
+        line = bpy.data.curves.new('curl', 'CURVE')
+        line.dimensions, line.bevel_depth, line.bevel_resolution, line.use_fill_caps = '3D', thick * U, 3, True
+        path = line.splines.new('POLY')
+        steps, dx = 24, (i - (len(tall) - 1) / 2) * spread
+        path.points.add(steps)
+        for n in range(steps + 1):
+            t = n / steps
+            path.points[n].co = (*at(dx + math.sin(t * math.tau) * 2.1, 0, up + t * high), 1)
+        obj = bpy.data.objects.new('curl', line)
+        obj.data.materials.append(material(color))
+        bpy.context.collection.objects.link(obj)
+
+
 # Crockery and kitchen things.
 
 def plate(color=PORCELAIN, rim='#6F8FA6', radius=16.5):
@@ -109,11 +148,12 @@ def mixing_bowl(batter):
 
 
 def frying_pan():
+    """Over the middle of the frame, its handle along the room's grid to the lower right."""
     iron = IRON()
-    disc(-3, 0, 2.6, 13.6, 5.2, '#808080', bevel=1.6).data.materials[0] = iron
-    hoop(-3, 0, 5.2, 12.6, 1.1, '#3A4246', metallic=0.6)
-    disc(-3, 0, 5.1, 11.6, 0.6, '#59656B', bevel=0.2)
-    rod((8, 0, 4.5), (16, 2, 7.5), 1.7, '#23282B', metallic=0.4)
+    disc(0, 0, 2.6, 12.6, 5.2, '#808080', bevel=1.6).data.materials[0] = iron
+    hoop(0, 0, 5.2, 11.6, 1.1, '#3A4246', metallic=0.6)
+    disc(0, 0, 5.1, 10.6, 0.6, '#59656B', bevel=0.2)
+    rod((8, 8, 4.5), (15, 15, 7.5), 1.7, '#23282B', metallic=0.4)
 
 
 def pot(liquid):
@@ -191,8 +231,8 @@ def mushroom_slice(right, front, up):
     block(right, front + 2.6, up + 0.5, 2.2, 3.4, 1.4, '#F1E3C8')
 
 
-def bread_slice(right, front, up, side=17.0, turn=0.25, face=CRUMB, thick=4.0):
-    block(right, front, up, side, side, thick, CRUST, turn=turn, bevel=2)
+def bread_slice(right, front, up, side=17.0, turn=0.25, face=CRUMB, thick=4.0, crust=CRUST):
+    block(right, front, up, side, side, thick, crust, turn=turn, bevel=2)
     block(right, front, up + thick / 2, side - 2.6, side - 2.6, 0.8, face, turn=turn, bevel=1.4)
     return up + thick / 2 + 0.4
 
@@ -412,11 +452,15 @@ def pancakes_milk_cream():
 
 # Before they are served. On the board or in the mixing bowl they are raw.
 
+def pale_toast(up, side):
+    """Bread not toasted yet, under a slice of cheese that still has its corners."""
+    top = bread_slice(0, 0, up, side, face='#FBEFCF', crust='#DDBB80')
+    block(0, 0, top + 0.6, side * 0.58, side * 0.58, 1.6, '#FFDD78', turn=0.25 + FACING, bevel=0.3)
+
+
 def raw_toast():
     board()
-    top = bread_slice(0, 0, 4.6, 18)
-    block(-2.6, -0.5, top + 1.4, 8, 13, 2.8, '#FFD866', turn=0.1)
-    block(5, 0.8, top + 1.4, 6, 12, 2.8, '#FFD866', turn=0.45)
+    pale_toast(4.6, 17)
 
 
 def raw_mozzarella_toast():
@@ -531,35 +575,55 @@ def raw_pizza():
 
 # Cooked, and still in the iron.
 
-def heated_tea():
-    # The tea corner's kettle (art/stations.py): teal, a brass lid and a dark handle.
-    disc(0, 0, 1, 10, 2, '#23282B')
-    blob(-1.5, 0, 7.5, 10, '#3E8E98', high=0.8)
-    disc(-1.5, 0, 14.8, 4.5, 1.4, '#C79A45', bevel=0.4)
-    blob(-1.5, 0, 16.4, 1.5, '#3B2E28')
-    hoop(-1.5, 0, 14, 5.5, 1.1, '#3B2E28', standing=True)
-    rod((6, 0, 7), (15, 0, 13.5), 1.8, '#3E8E98')
+def still_kettle():
+    arranged(kettle, size=1 / IRON_SIZE)
+
+
+def steaming_kettle():
+    arranged(lambda: kettle(steam=True), size=1 / IRON_SIZE)
+
+
+EGGS_IN_PAN = ((-4.6, 2.2), (4.6, -1.8))
+
+
+def heating_eggs():
+    """The white is still clear: the iron shows through it, and only the yolks stand out."""
+    frying_pan()
+    for right, front in EGGS_IN_PAN:
+        blob(right, front, 5.5, 5.4, '#7F8E91', wide=1.1, high=0.12)
+        blob(right - 1.6, front - 2.4, 6, 1.5, '#C5D0D0', wide=1.5, high=0.25)
+        blob(right, front, 6.8, 2.7, '#FFB02E', high=0.75)
 
 
 def heated_eggs():
     frying_pan()
-    for right, front in ((-7.5, 2), (1.5, -2)):
-        blob(right, front, 5.8, 6, WHITE, wide=1.1, high=0.22)
-        blob(right, front, 7.2, 3.1, '#FF9E12', high=0.75)
+    for right, front in EGGS_IN_PAN:
+        # Browned lace round a thick white.
+        blob(right, front, 5.5, 6.1, '#C98A45', wide=1.1, high=0.14)
+        blob(right, front, 5.9, 5.6, WHITE, wide=1.1, high=0.26)
+        blob(right, front, 7.4, 3.0, '#FF9E12', high=0.75)
+
+
+def heating_toast():
+    frying_pan()
+    pale_toast(7.2, 13.6)
 
 
 def heated_toast():
     frying_pan()
-    top = bread_slice(-3, 0, 7.4, 14)
-    block(-3, 0, top + 0.6, 10.5, 10.5, 1.4, CHEESE, turn=0.25)
-    grill_marks(-3, 0, top + 1.5, 9.5)
+    top = bread_slice(0, 0, 7.2, 13.6, face=TOASTED)
+    block(0, 0, top + 0.4, 13, 13, 1.4, CHEESE, turn=0.25, bevel=0.6)
+    # The cheese has run over the front edge.
+    for right, front, high in ((-2.6, 7.6, 3), (4.8, 5.7, 2.2)):
+        block(right, front, top + 0.6 - high / 2, 3, 1, high, CHEESE, turn=0.25, bevel=0.45)
+    grill_marks(0, 0, top + 1.3, 11)
 
 
 def heated_mozzarella_toast():
     frying_pan()
-    top = bread_slice(-3, 0, 7.4, 14)
-    blob(-3, 0, top + 0.5, 6.4, WHITE, high=0.34)
-    disc(-2, 0, top + 2.7, 1.5, 0.4, '#D99A45', bevel=0.1)
+    top = bread_slice(0, 0, 7.4, 14)
+    blob(0, 0, top + 0.5, 6.4, WHITE, high=0.34)
+    disc(1, 0, top + 2.7, 1.5, 0.4, '#D99A45', bevel=0.1)
     heart()
 
 
@@ -594,8 +658,8 @@ def heated_milk_soup():
 def heated_pancakes():
     frying_pan()
     for i in range(3):
-        disc(-3 + (0.6, -0.5, 0.2)[i], 0, 6.6 + i * 2.6, 9.6, 2.2, '#B06A24', bevel=1)
-        disc(-3 + (0.6, -0.5, 0.2)[i], 0, 7.4 + i * 2.6, 8.2, 1.1, '#EDBB62', bevel=0.4)
+        disc((0.6, -0.5, 0.2)[i], 0, 6.6 + i * 2.6, 9.6, 2.2, '#B06A24', bevel=1)
+        disc((0.6, -0.5, 0.2)[i], 0, 7.4 + i * 2.6, 8.2, 1.1, '#EDBB62', bevel=0.4)
 
 
 def heated_cream_pancakes():
@@ -605,40 +669,40 @@ def heated_cream_pancakes():
 
 def heated_sandwich():
     frying_pan()
-    sandwich_half([(-13, -3), (-3, -3), (-5, 7)], 5.4, thick=0.7)
-    sandwich_half([(-2, -5), (8, -1), (0, 6)], 5.4, thick=0.7)
+    sandwich_half([(-10.4, -3), (-0.4, -3), (-2.4, 7)], 5.4, thick=0.7)
+    sandwich_half([(0.6, -5), (10.6, -1), (2.6, 6)], 5.4, thick=0.7)
 
 
 def heated_bruschetta():
     frying_pan()
-    bruschetta_slices(4.2, places=((-8, 0.5), (2, -0.5)))
+    bruschetta_slices(4.2, places=((-4.8, 0.5), (4.8, -0.5)))
 
 
 def lid():
     """A glass lid on the pan: its steel rim, two ribs and a knob, with the food seen through."""
-    hoop(-3, 0, 9.5, 12.4, 0.9, '#C3CCD0', metallic=0.85)
-    for end in (-15.4, 9.4):
-        rod((end, 0, 9.5), (-3, 0, 14), 0.7, '#C3CCD0', metallic=0.85)
-    blob(-3, 0, 15.5, 2.6, '#23282B', high=0.8)
+    hoop(0, 0, 9.5, 11.4, 0.9, '#C3CCD0', metallic=0.85)
+    for end in (-11.4, 11.4):
+        rod((end, 0, 9.5), (0, 0, 14), 0.7, '#C3CCD0', metallic=0.85)
+    blob(0, 0, 15.5, 2.6, '#23282B', high=0.8)
 
 
 def baked_pizza():
     """Baked in the covered pan."""
     frying_pan()
-    round_pizza(4.6, '#C07C30', '#B82C14', WHITE, -3, 11)
+    round_pizza(4.6, '#C07C30', '#B82C14', WHITE, 0, 10.2)
     lid()
 
 
-# Just taken: everything of the recipe, raw, on one tray. Tea's load is its kettle from the start.
-# Stand-ins until T60.
+# Just taken: everything of the recipe, raw, on one tray, which is turned onto the grid with its load
+# (`RAW` below). Tea's load is its kettle from the start.
 
 def serving_tray():
     """A light wooden tray with a raised rim: not the board of cut food or the dark tray of the oven."""
-    block(0, 0, 0.8, 32, 21, 1.6, '#808080', bevel=0.8).data.materials[0] = BOARD()
-    for front in (-10, 10):
-        block(0, front, 2.4, 32, 1.8, 2.6, '#8A5A34', bevel=0.7)
-    for right in (-15.4, 15.4):
-        block(right, 0, 2.4, 1.8, 21, 2.6, '#8A5A34', bevel=0.7)
+    block(0, 0, 0.8, 30, 19, 1.6, '#808080', bevel=0.8).data.materials[0] = BOARD()
+    for front in (-9, 9):
+        block(0, front, 2.4, 30, 1.8, 2.6, '#8A5A34', bevel=0.7)
+    for right in (-14.4, 14.4):
+        block(right, 0, 2.4, 1.8, 19, 2.6, '#8A5A34', bevel=0.7)
 
 
 def egg(right, front, color='#F4E2C4'):
@@ -727,9 +791,7 @@ def raw_soup(milk=False):
     carrot(-5, -4)
     blob(-7, 3, 5, 4, POTATO, wide=1.2, high=0.8)
     jug(9, 3, 1.6)
-    if milk:
-        heart()
-    else:
+    if not milk:
         disc(3, -1, 6, 3.4, 8.6, '#C98A38', bevel=1.2, roughness=0.2)
 
 
@@ -744,7 +806,6 @@ def raw_batter(cream=False):
     jug(8, 3, 1.6)
     if cream:
         blob(3, -4, 4.4, 3.4, WHITE, high=0.7)
-        heart()
     else:
         butter_pat(5, -4)
 
@@ -797,7 +858,6 @@ def raw_cucumber_basil():
     tomato(-9, -1)
     basil_bunch(1, -3)
     basil_bunch(3, 3)
-    heart()
 
 
 def raw_mozzarella_toast_tray():
@@ -805,15 +865,14 @@ def raw_mozzarella_toast_tray():
     loaf(-6, 2.5)
     butter_pat(7, 4)
     mozzarella_ball(5, -3)
-    heart()
 
 
-# Burnt in the iron: the food of the pan goes black, the iron stays as it was. Stand-ins until T60.
+# Burnt in the iron: the food goes black and smokes, the iron stays as it was.
 
-def burnt(model):
+def burnt(model, smoke):
+    """`smoke` is how high over the table it starts, or None for a stand-in without it (T60)."""
     def build():
         import bpy
-        from render import material
 
         before = set(bpy.context.collection.objects)
         model()
@@ -830,13 +889,15 @@ def burnt(model):
                 r, g, b = color.default_value[:3]
                 light = 0.3 * r + 0.6 * g + 0.1 * b
                 obj.data.materials[i] = material('#5A4232' if light > 0.45 else '#1B100A', 0.9, 0) if light > 0.05 else char
+        if smoke is not None:
+            curls(smoke, 8, '#A8A29E', tall=(10, 12), thick=1.3)
     return build
 
 
 # Each dish: what it looks like served, then after each earlier step of its recipe.
 DISHES = {
-    'tea': (tea, heated_tea),
-    'toast': (toast, raw_toast, heated_toast),
+    'tea': (tea, steaming_kettle),
+    'toast': (toast, on_grid(raw_toast), heated_toast),
     'fried-eggs': (fried_eggs, heated_eggs),
     'salad': (salad, chopped_salad),
     'pasta': (pasta, chopped_pasta, heated_pasta),
@@ -852,16 +913,31 @@ DISHES = {
     'toast-cheese-mozzarella': (toast_cheese_mozzarella, raw_mozzarella_toast, heated_mozzarella_toast),
     'pancakes-milk-cream': (pancakes_milk_cream, cream_batter, heated_cream_pancakes),
 }
-# The raw tray of each dish but tea, and what is left of each dish that burns (as in content/dishes.ts).
+# What each dish is when it is taken: its raw tray, for tea the filled kettle.
 RAW = {'toast': raw_toast_tray, 'fried-eggs': raw_eggs, 'salad': raw_salad, 'pasta': raw_pasta, 'soup': raw_soup,
        'pancakes': raw_batter, 'hot-sandwich': raw_hot_sandwich, 'caprese': raw_caprese, 'bruschetta': raw_bruschetta_tray,
        'mushroom-pasta': raw_mushroom_pasta, 'pizza': raw_pizza_tray, 'salad-cucumber-basil': raw_cucumber_basil,
        'soup-water-milk': raw_milk_soup, 'toast-cheese-mozzarella': raw_mozzarella_toast_tray,
        'pancakes-milk-cream': raw_cream_batter}
-BURNT = ('toast', 'fried-eggs', 'pasta', 'soup', 'pancakes', 'hot-sandwich', 'bruschetta', 'mushroom-pasta', 'pizza',
-         'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
+FAMILY = ('salad-cucumber-basil', 'soup-water-milk', 'toast-cheese-mozzarella', 'pancakes-milk-cream')
+# In the iron and not ready. A dish without one shows the ready picture (T60 draws the rest); a kettle needs none.
+HEATING = {'toast': heating_toast, 'fried-eggs': heating_eggs}
+# Each dish that burns (as in content/dishes.ts) and where its smoke starts.
+BURNT = {'toast': 9, 'fried-eggs': 6, 'pasta': None, 'soup': None, 'pancakes': None, 'hot-sandwich': None, 'bruschetta': None,
+         'mushroom-pasta': None, 'pizza': None, 'soup-water-milk': None, 'toast-cheese-mozzarella': None, 'pancakes-milk-cream': None}
+
+
+def taken(dish):
+    def build():
+        on_grid(RAW[dish])()
+        if dish in FAMILY:
+            heart()
+    return build
+
+
 FOOD = {f'food-{dish}{f"-{step}" if step else ""}': model
         for dish, models in DISHES.items() for step, model in enumerate(models)}
-FOOD |= {f'food-{dish}-0': model for dish, model in RAW.items()}
+FOOD |= {'food-tea-0': still_kettle} | {f'food-{dish}-0': taken(dish) for dish in RAW}
+FOOD |= {f'food-{dish}-heating': model for dish, model in HEATING.items()}
 # The last picture before the served one is the one in the iron.
-FOOD |= {f'food-{dish}-burnt': burnt(DISHES[dish][-1]) for dish in BURNT}
+FOOD |= {f'food-{dish}-burnt': burnt(DISHES[dish][-1], smoke) for dish, smoke in BURNT.items()}

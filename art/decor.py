@@ -545,7 +545,7 @@ DECOR = {
     'dishwasher-running': (lambda: dishwasher('running'), (64, 56), (32, 40), None),
     'dishwasher-clean': (lambda: dishwasher('clean'), (64, 56), (32, 40), None),
     'pro-knife': (pro_knife, (38, 24), (19, 12), None),
-    'kettle': (kettle, (48, 56), (24, 48), None),
+    'kettle': (kettle, (36, 36), (16, 24), None),
     'turbo-burner': (turbo_burner, (64, 60), (32, 48), None),
     'flame-spreader': (flame_spreader, (64, 56), (32, 46), None),
     'pendulum-knife': (pendulum_knife, (44, 72), (28, 68), None),
@@ -554,4 +554,4 @@ DECOR = {
     'double-rack': (double_rack, (52, 68), (26, 60), None),
 }
 # These are lit like the food, or the room's view washes them out. Furniture is lit like the stations.
-VIVID = ('garland', 'painting', 'family-photos', 'pro-knife', 'container', 'chalkboard', 'name-sign')
+VIVID = ('kettle', 'garland', 'painting', 'family-photos', 'pro-knife', 'container', 'chalkboard', 'name-sign')

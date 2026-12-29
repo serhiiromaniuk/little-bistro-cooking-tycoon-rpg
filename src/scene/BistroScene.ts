@@ -23,7 +23,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -86,8 +86,11 @@ const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
 /** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
 const FLOOR_MIDDLE = { x: 0, y: -16 };
-/** Where each kettle of the tea corner stands beside the floor middle; the second comes with the second burner. */
-const KETTLES = [{ x: 0, y: 0 }, { x: 14, y: 3 }];
+/**
+ * Where each kettle of the tea corner stands on its top, beside the floor middle: apart from each other and
+ * from the clean ware on the counter. The second comes with the second burner.
+ */
+const KETTLES = [{ x: 8, y: -24.5 }, { x: -9, y: -17.5 }];
 
 /** How far in front of the back wall a decoration on the floor stands. */
 const DECOR_ROW = 0.35;
@@ -116,13 +119,14 @@ const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
 
 /**
  * How large a dish is drawn beside its 36×27 frame: held by a figure, lying on the pass or a table,
- * being worked on, inside a tag and in a line of the containers.
+ * being worked on, inside a tag and in a line of the containers. Pans, pots and kettles have one size on
+ * the burner and in hands, which art/food.py counts on (`IRON_SIZE`).
  */
-const FOOD = { held: 0.85, lying: 0.9, work: 1.2, tag: 0.75, box: 0.65 } as const;
+const FOOD = { held: 0.85, lying: 0.9, work: 1.2, iron: 1.1, tag: 0.75, box: 0.65 } as const;
 /** Work during which the food lies on its station and is not in the hands. */
 const LAID: ReadonlySet<string> = new Set([CHOP_ID, MIX_ID, ASSEMBLE_ID]);
-/** The iron on a burner, from the stove's foot: the frames of food have its middle left of theirs. */
-const PAN = { x: 4, y: -48 };
+/** Where the middle of a food frame is over a burner, from the stove's foot, for its iron to stand on the ring. */
+const PAN = { x: 0, y: -48.5 };
 
 /** The height of a prep in the list: its box beside two lines of words. */
 const CONTAINER_ROW = 27;
@@ -498,7 +502,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.nameSign = () => this.nameSign.text;
       window.__bistro.decorProp = id => {
         const prop = this.props.get(id);
-        return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', frame: prop.frame.name, x: prop.x, y: prop.y } : null;
+        return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', frame: prop.frame.name, x: prop.x, y: prop.y, box: bounds(silhouette(prop)) } : null;
       };
       window.__bistro.hallDecor = () => {
         const [, floor, wall] = this.paintKey.split(',') as [string, string, string];
@@ -1069,7 +1073,7 @@ export class BistroScene extends Phaser.Scene {
       const image = this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image;
       const working = task?.stage === 'working' ? task : null;
       const laid = !!carrying && !!working && LAID.has(working.operationId);
-      if (carrying && image && !laid) wanted.set(id, { ...inHand(id, image), frame: foodFrame(carrying.dishId, carrying.stepsDone), size: FOOD.held });
+      if (carrying && image && !laid) wanted.set(id, { ...inHand(id, image), frame: foodFrame(carrying.dishId, carrying.stepsDone), size: inIron(carrying.dishId, carrying.stepsDone) ? FOOD.iron : FOOD.held });
       if (load.length && image) wanted.set(`load-${id}`, { ...inHand(id, image), frame: tubFrame(load), size: TUB_SIZE });
       if (!working || (!laid && working.operationId !== 'wash')) continue;
       const station = this.station(working.targetId), key = `work-${id}`;
@@ -1088,7 +1092,7 @@ export class BistroScene extends Phaser.Scene {
     // Under whoever leans over the stove.
     for (const { slot, dishId, stepsDone } of this.session.roomMarks().pans) {
       const stove = this.station(slot);
-      wanted.set(`pan-${slot}`, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame: panFrame(dishId, stepsDone, this.session.stoveStage(slot) === 'burnt'), depth: stove.depth + 0.7, size: FOOD.work });
+      wanted.set(`pan-${slot}`, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame: panFrame(dishId, stepsDone, this.session.stoveStage(slot)!), depth: stove.depth + 0.7, size: FOOD.iron });
     }
     const wares = this.session.wares();
     for (const [id, spot] of Object.entries(wareSpots)) {

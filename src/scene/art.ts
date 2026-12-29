@@ -4,6 +4,7 @@ import { findDish, type WareKind } from '../content/dishes';
 import type { Layout } from '../content/layout';
 import { startLayout } from '../content/layout';
 import { staff } from '../content/staff';
+import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
 import { project, view, type Point } from './iso';
 import { worldSize } from './profile';
@@ -151,16 +152,29 @@ export class PeopleArt {
 
 /**
  * The frame of a dish: served, or as it is after `stepsDone` steps of its recipe (art/food.py). Just
- * taken it is raw on its tray, or for tea already in the kettle.
+ * taken it is raw on its tray, or for tea in the still kettle.
  */
 export function foodFrame(dishId: string, stepsDone?: number) {
   const steps = findDish(dishId)!.steps.length;
-  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(dishId === 'tea' ? 1 : 0, stepsDone - 1)}`;
+  return stepsDone === undefined || stepsDone >= steps ? `food-${dishId}` : `food-${dishId}-${Math.max(0, stepsDone - 1)}`;
 }
 
-/** The food on a burner: in its iron, as it will be taken off, or black once it is lost. */
-export const panFrame = (dishId: string, stepsDone: number, burnt: boolean) =>
-  burnt ? `food-${dishId}-burnt` : foodFrame(dishId, stepsDone + 1);
+/**
+ * The food on a burner, by its stage: not ready yet, as it will be taken off, or black once it is lost.
+ * A kettle goes on as it was carried.
+ */
+export function panFrame(dishId: string, stepsDone: number, stage: StoveSign) {
+  if (stage === 'burnt') return `food-${dishId}-burnt`;
+  if (stage === 'ready' || stage === 'overcooking') return foodFrame(dishId, stepsDone + 1);
+  if (dishId === 'tea') return foodFrame(dishId, stepsDone);
+  const heating = `food-${dishId}-heating`;
+  // The other dishes get theirs with the next slice of T60.
+  return places.has(heating) ? heating : foodFrame(dishId, stepsDone + 1);
+}
+
+/** Whether food after so many steps is in its pan, pot or kettle, which is as large in hands as on the burner. */
+export const inIron = (dishId: string, stepsDone: number) =>
+  dishId === 'tea' ? stepsDone < 3 : findDish(dishId)!.steps[stepsDone - 1] === 'heat';
 
 /** A food picture, centred on this point of the world, this large beside its 36×27 frame. */
 export function setFood(image: Phaser.GameObjects.Image, frame: string, size: number) {

@@ -7,7 +7,7 @@ the ware stands on, and the game puts it on the furniture (BistroScene)."""
 import math
 import random
 
-from food import FACING, U, at, blob, block, disc, hoop, rod
+from food import FACING, U, at, blob, block, curls, disc, hoop, rod
 from render import ball, cylinder
 from stations import PORCELAIN
 
@@ -91,33 +91,13 @@ def cups(count, dirty):
         cup(0, 0, 0, True)
 
 
-def curls(up, spread):
-    """Three wavy lines rising off something left standing, larger than life to be seen across the room."""
-    import bpy
-
-    from render import material
-
-    for i, dx in enumerate((-spread, 0, spread)):
-        line = bpy.data.curves.new('curl', 'CURVE')
-        line.dimensions, line.bevel_depth, line.bevel_resolution, line.use_fill_caps = '3D', 1.15 * U, 3, True
-        path = line.splines.new('POLY')
-        steps, tall = 24, 15 if i == 1 else 12
-        path.points.add(steps)
-        for n in range(steps + 1):
-            t = n / steps
-            path.points[n].co = (*at(dx + math.sin(t * math.tau) * 2.1, 0, up + t * tall), 1)
-        obj = bpy.data.objects.new('curl', line)
-        obj.data.materials.append(material(CURL))
-        bpy.context.collection.objects.link(obj)
-
-
 def left_plate():
     one_plate(0, 14.5)
     hoop(0, 0, 2.5, 12.2, 0.5, BLUE)
     leftovers(2.6, 13)
     for right, front in ((-9, 3), (3, -8), (8, 6), (-3, 9)):
         blob(right, front, 3, 0.8, '#C98F45')
-    curls(6, 7.5)
+    curls(6, 7.5, CURL)
 
 
 def left_cup():
@@ -126,7 +106,7 @@ def left_cup():
     hoop(0, 0, 2.5, 10.4, 0.5, BLUE)
     smear(-5, 5, 2.5, 5, 3, TEA)
     lying_cup(2, -0.5, 6, 9.5, 2)
-    curls(15, 6)
+    curls(15, 6, CURL)
 
 
 def foam(seed):

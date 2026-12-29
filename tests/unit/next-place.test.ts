@@ -176,8 +176,8 @@ describe('every step of every dish', () => {
         expect(line(state)).toBe(`${words} · стіл 1`);
         expect(kitchenMove(state, 'stove')?.kind).toBe(kind);
       }
-      frames.push(panFrame(dishId, heated, false));
-      if (findDish(dishId)!.burns) frames.push(panFrame(dishId, heated, true));
+      frames.push(panFrame(dishId, heated, 'heating'), panFrame(dishId, heated, 'ready'));
+      if (findDish(dishId)!.burns) frames.push(panFrame(dishId, heated, 'burnt'));
     }
     expect(frames.filter(frame => !artPlace(frame))).toEqual([]);
   });

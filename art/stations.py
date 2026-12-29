@@ -214,14 +214,26 @@ def counter():
     cloth(0.02, 0.14, 0.638, 0.44, 0.34, 0.05)
 
 
-def kettle():
-    """The tea corner's kettle, its spout to the room: a picture of its own (art/decor.py), gone while Lev has it."""
-    z = 0.645
-    ball((0.0, 0.06, z + 0.13), 0.17, '#3E8E98', scale=(1, 1, 0.85), roughness=0.2)
-    cylinder((0.0, 0.06, z + 0.275), 0.075, 0.03, BRASS, metallic=0.9)
-    ball((0.0, 0.06, z + 0.31), 0.025, '#3B2E28')
-    ring((0.0, 0.06, z + 0.27), 0.14, 0.018, '#3B2E28', metallic=0).rotation_euler.x = math.pi / 2
-    cylinder((0.19, 0.06, z + 0.17), 0.028, 0.18, '#3E8E98', rotation=(0, math.pi / 3.2, 0))
+def kettle(steam=False):
+    """
+    The kettle of tea over its own middle, its spout along grid x: in the tea corner (art/decor.py), and in
+    hands and on a burner (art/food.py). Boiling, it steams from the spout and under its lid.
+    """
+    teal, dark = '#3E8E98', '#3B2E28'
+    cylinder((0, 0, 0.012), 0.105, 0.024, IRON_DARK)
+    ball((0, 0, 0.125), 0.155, teal, scale=(1, 1, 0.8), roughness=0.2)
+    lift = 0.03 if steam else 0
+    cylinder((0, 0, 0.25 + lift), 0.07, 0.024, BRASS, metallic=0.9)
+    ball((0, 0, 0.275 + lift), 0.022, dark)
+    ring((0, 0, 0.235), 0.115, 0.016, dark, metallic=0).rotation_euler.x = math.pi / 2
+    cylinder((0.175, 0, 0.16), 0.026, 0.17, teal, rotation=(0, math.pi / 4, 0))
+    if steam:
+        # A plume out of the spout and a smaller one from under the lid, each a winding row of puffs.
+        for x, z, high, wide in ((0.27, 0.27, 0.24, 0.043), (-0.1, 0.28, 0.13, 0.03)):
+            for i in range(24):
+                t = i / 23
+                ball((x + 0.032 * math.sin(t * 7), 0, z + t * high), wide * (0.55 + 0.75 * math.sin(math.pi * (0.1 + 0.75 * t))),
+                     '#FFFFFF', roughness=0.95)
 
 
 def tea_corner():

@@ -1,6 +1,6 @@
 """Review the full cast in Blender, or look at the packed sprites at the size a phone shows them:
 -- phone for the cast, -- food for the dishes, -- sheets for every frame of every sheet (art/out/contact/),
--- stages for every dish on its way, one row a dish (art/out/stages.png),
+-- stages for every dish on its way, one row a dish, in colour and grey (art/out/stages.png),
 -- page for the title, the app icons and the comics (art/out/contact/page-*.png)."""
 import json
 import math
@@ -103,7 +103,7 @@ def food():
     # Every dish served and after each step, on both floor colours, in colour above and in grey below.
     width, height = SCREEN
     frames, art = packed('food')
-    columns = 15
+    columns = 25
     if len(frames) > 3 * columns:
         raise ValueError(f'No room for {len(frames)} dishes in the food view')
     sheet = Image.new('RGB', SCREEN, FLOORS[0])
@@ -120,29 +120,31 @@ def food():
 
 
 def stages():
-    """One row a dish: the tray, each step, served and burnt, three times the size on screen."""
-    from PIL import Image, ImageDraw, ImageFont
+    """One row a dish: the tray, each step, served and burnt, three times the size on screen, and again in grey."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
     from game import STAGES
 
     frames, art = packed('food')
     font = ImageFont.load_default(size=11)
-    names = ('', *(f'-{n}' for n in range(1, 4)), '-burnt')
     wide, high, label = 112, 84, 130
-    sheet = Image.new('RGB', (label + wide * 6, high * len(STAGES)), FLOORS[0])
+    sheet = Image.new('RGB', (label + wide * 7, high * len(STAGES)), FLOORS[0])
     draw = ImageDraw.Draw(sheet)
     for row, (dish, count) in enumerate(STAGES.items()):
         y = row * high
         draw.rectangle((0, y, sheet.width, y + high - 1), fill=FLOORS[row % 2])
         draw.text((6, y + high // 2), dish, font=font, fill='#1F1712', anchor='lm')
-        burnt = f'food-{dish}-burnt'
-        shown = [f'food-{dish}-0'] if dish != 'tea' else []
-        shown += [f'food-{dish}{names[n]}' for n in range(1, count + 1)] + [f'food-{dish}'] + [burnt] * (burnt in frames)
+        # The last step before serving is the one in the iron.
+        shown = [f'food-{dish}{end}' for end in (*(f'-{n}' for n in range(count)), '-heating', f'-{count}', '-burnt', '')]
+        shown = [name for name in shown if name in frames]
         for column, name in enumerate(shown):
             sprite = restore(art, frames[name], on_screen('food') * 3)[0]
             x = label + column * wide + wide // 2
             sheet.paste(sprite, (x - sprite.width // 2, y + (high - 10 - sprite.height) // 2), sprite)
             draw.text((x, y + high - 2), name.removeprefix(f'food-{dish}') or 'served', font=font, fill='#1F1712', anchor='mb')
-    sheet.save(OUT / 'stages.png')
+    both = Image.new('RGB', (sheet.width * 2, sheet.height))
+    both.paste(sheet, (0, 0))
+    both.paste(ImageOps.grayscale(sheet), (sheet.width, 0))
+    both.save(OUT / 'stages.png')
 
 
 def served():

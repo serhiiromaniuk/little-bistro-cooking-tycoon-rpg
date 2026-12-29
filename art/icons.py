@@ -293,6 +293,6 @@ ROOM_LIT = tuple(f'item-{name}' for name, build in ITEMS.items()
 ICONS = {
     **{f'ingredient-{name}': build for name, build in INGREDIENTS.items()},
     **{f'item-{name}': build for name, build in ITEMS.items()},
-    **{f'dish-{name.removeprefix("food-")}': build for name, build in FOOD.items() if not name[-1].isdigit() and not name.endswith('-burnt')},
+    **{f'dish-{name.removeprefix("food-")}': build for name, build in FOOD.items() if not name[-1].isdigit() and not name.endswith(('-burnt', '-heating'))},
     **MARKS,
 }

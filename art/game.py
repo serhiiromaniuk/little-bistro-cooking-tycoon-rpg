@@ -62,6 +62,8 @@ def frames_of(person):
 STAGES = {'tea': 1, 'toast': 2, 'fried-eggs': 1, 'salad': 1, 'pasta': 2, 'soup': 2, 'pancakes': 2,
           'hot-sandwich': 3, 'caprese': 1, 'bruschetta': 3, 'mushroom-pasta': 2, 'pizza': 2,
           'salad-cucumber-basil': 1, 'soup-water-milk': 2, 'toast-cheese-mozzarella': 2, 'pancakes-milk-cream': 2}
+# The dishes with a picture of their own while they heat.
+HEATING = ('toast', 'fried-eggs')
 INGREDIENTS = ('tea', 'water', 'bread', 'cheese', 'eggs', 'butter', 'tomato', 'cucumber', 'oil', 'pasta', 'carrot',
                'potato', 'broth', 'flour', 'milk', 'mozzarella', 'basil', 'mushrooms', 'cream')
 ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-stop-list', 'comfy-chairs', 'plant', 'ficus',
@@ -77,8 +79,9 @@ SHEETS = {
     'decor': ('container', 'chalkboard', 'name-sign', 'italian-book', 'breakfast-book', 'auto-stop-list', 'e-queue', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'plant', 'ficus', 'lamp', 'sideboard', 'record-player', 'garland', 'painting', 'family-photos', 'pro-knife', 'kettle', 'dishwasher', 'dishwasher-running', 'dishwasher-clean',
               'turbo-burner', 'flame-spreader', 'pendulum-knife', 'pedal-belt', 'drill-brush', 'double-rack'),
     'food': (*(f'food-{dish}{f"-{step}" if step else ""}' for dish, stages in STAGES.items() for step in range(stages + 1)),
-             # Just taken, on its tray, and burnt in the iron. Tea's load is its kettle, and tea does not burn.
-             *(f'food-{dish}-0' for dish in STAGES if dish != 'tea'),
+             # Just taken (tea in its kettle), in the iron and not ready, and burnt there. Tea does not burn.
+             *(f'food-{dish}-0' for dish in STAGES),
+             *(f'food-{dish}-heating' for dish in HEATING),
              *(f'food-{dish}-burnt' for dish in STAGES if dish not in ('tea', 'salad', 'caprese', 'salad-cucumber-basil'))),
     # Stacks of 1 to 6 plates and 1 to 2 cups, dirty ware on a table, the washing up and the tub with up to 3 pieces (art/ware.py).
     'ware': tuple(f'{state}-{name}' for state in ('clean', 'dirty')
@@ -383,7 +386,9 @@ def main():
                 frames[name] = render(name, *DECOR[name], at_origin=True, **light)
             elif sheet == 'food':
                 # Food is the strongest accent in the room, and the room's AgX view washes it out.
-                frames[name] = render(name, FOOD[name], (36, 27), (18, 18.5), ((18, 19.5), (15, 6.5)), view='Standard', exposure=-0.2)
+                # A kettle is small beside a plate.
+                shadow = ((18, 19), (8.5, 4)) if name in ('food-tea-0', 'food-tea-1') else ((18, 19.5), (15, 6.5))
+                frames[name] = render(name, FOOD[name], (36, 27), (18, 18.5), shadow, view='Standard', exposure=-0.2)
             elif sheet == 'ware':
                 model, size, foot, radii = WARE[name]
                 frames[name] = render(name, model, size, foot, radii and (foot, radii), at_origin=True, view='Standard', exposure=-0.2)

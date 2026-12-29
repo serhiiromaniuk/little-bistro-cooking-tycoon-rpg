@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { decorSpots } from '../../src/content/decor';
-import { allDishes } from '../../src/content/dishes';
+import { allDishes, findDish } from '../../src/content/dishes';
 import { guestTypes } from '../../src/content/guests';
 import { firstLook, lookOf } from '../../src/content/looks';
 import { HERO_STATES, heroRoles } from '../../src/content/heroes';
@@ -14,7 +14,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { HANDS_LOAD, WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, headroom, loadArt, panFrame, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, foodFrame, headroom, inIron, loadArt, panFrame, patienceMark, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -226,18 +226,32 @@ describe('rendered art', () => {
   it('has a picture of every dish as it is taken, after each step, served and burnt', () => {
     const wanted = allDishes.flatMap(({ id, steps, burns }) => [
       ...steps.map((_, done) => foodFrame(id, done + 1)),
-      // In the pan, and black once it is lost there.
-      ...steps.includes('heat') ? [panFrame(id, steps.indexOf('heat'), false)] : [],
-      ...burns ? [panFrame(id, steps.indexOf('heat'), true)] : [],
+      // In the pan, not ready and ready, and black once it is lost there.
+      ...steps.includes('heat') ? (['heating', 'ready'] as const).map(stage => panFrame(id, steps.indexOf('heat'), stage)) : [],
+      ...burns ? [panFrame(id, steps.indexOf('heat'), 'burnt')] : [],
     ]);
-    // A raw tray, but for tea, whose load is its kettle.
     expect(foodFrame('fried-eggs', 1)).toBe('food-fried-eggs-0');
-    expect(foodFrame('tea', 1)).toBe('food-tea-1');
-    expect(panFrame('fried-eggs', 1, false)).toBe('food-fried-eggs-1');
-    expect(panFrame('toast', 2, false)).toBe('food-toast-2');
     expect(wanted.filter(id => !artPlace(id))).toEqual([]);
     expect([...new Set(wanted)].sort()).toEqual(Object.keys(sheets.get('food')!.frames).sort());
     for (const id of wanted) expect(artPlace(id)!.frame.sourceSize, id).toEqual({ w: 36 * 3, h: 27 * 3 });
+  });
+
+  it('shows by the stage of a pan whether eggs, toast and tea are raw, ready or burnt', () => {
+    const stages = ['heating', 'soon', 'ready', 'overcooking', 'burnt'] as const;
+    const shown = (dishId: string, stepsDone: number) => stages.map(stage => panFrame(dishId, stepsDone, stage).replace(`food-${dishId}-`, ''));
+    expect(shown('fried-eggs', 1)).toEqual(['heating', 'heating', '1', '1', 'burnt']);
+    expect(shown('toast', 2)).toEqual(['heating', 'heating', '2', '2', 'burnt']);
+    // The kettle goes on as it was carried, comes off steaming and never burns.
+    expect(shown('tea', 1).slice(0, 4)).toEqual(['0', '0', '1', '1']);
+    expect([1, 2].map(done => foodFrame('tea', done))).toEqual(['food-tea-0', 'food-tea-1']);
+  });
+
+  it('knows which food is in its iron, to draw it as large in hands as on the burner', () => {
+    const states = (dishId: string) => findDish(dishId)!.steps.map((_, i) => inIron(dishId, i + 1));
+    expect(states('tea')).toEqual([true, true, false]);
+    expect(states('fried-eggs')).toEqual([false, true, false]);
+    expect(states('toast')).toEqual([false, false, true, false]);
+    expect(states('salad')).toEqual([false, false, false]);
   });
 
   it('has clean and dirty ware for every count, on a table and while it is washed or cleared', () => {

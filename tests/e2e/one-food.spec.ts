@@ -1,7 +1,7 @@
 // One food, one picture (Playtest2 §3): dishes are followed by their sprites from the source to
 // the pass or the table. Every drawn frame is sampled and holds exactly one picture of each food.
 import type { Page } from '@playwright/test';
-import { advanceUntil, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, apart, cameraSettled, expect, resumeWithLooks, seedSave, targetPoint, test } from './fixtures';
 import { lookOf } from '../../src/content/looks';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dispatch } from '../../src/core/commands';
@@ -9,7 +9,7 @@ import { findDish } from '../../src/content/dishes';
 import { ingredients } from '../../src/content/ingredients';
 import { expiryOf } from '../../src/core/stock';
 import { createPauseController } from '../../src/core/pause';
-import { awaitEggs } from '../unit/waiting';
+import { awaitEggs, raw } from '../unit/waiting';
 
 type Picture = { at: string; frame: string };
 type Sample = { tick: number; food: Picture[] };
@@ -115,8 +115,8 @@ test('Lev takes eggs and tea through every step, and each is drawn once', async 
   await tap(page, 'shelf');
   await seen(page, 'fried-eggs', 'hero-1 -0');
   await tap(page, 'stove');
-  await seen(page, 'fried-eggs', 'pan-stove -1', 'eggs-pan');
-  await page.evaluate(() => window.__bistro!.advanceFrames!(125));
+  await seen(page, 'fried-eggs', 'pan-stove -heating', 'eggs-raw');
+  await seen(page, 'fried-eggs', 'pan-stove -1', 'eggs-ready');
   await tap(page, 'stove');
   await seen(page, 'fried-eggs', 'hero-1 -1', 'eggs-iron');
   await tap(page, 'counter');
@@ -127,11 +127,11 @@ test('Lev takes eggs and tea through every step, and each is drawn once', async 
   await seen(page, 'fried-eggs', 'pass-0', 'eggs-pass');
 
   await tap(page, 'tea-corner');
-  await seen(page, 'tea', 'hero-1 -1', 'tea-kettle');
+  await seen(page, 'tea', 'hero-1 -0', 'tea-kettle');
   await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.task)).toBeNull();
   await tap(page, 'stove');
-  await seen(page, 'tea', 'pan-stove -1', 'tea-pan');
-  await page.evaluate(() => window.__bistro!.advanceFrames!(85));
+  await seen(page, 'tea', 'pan-stove -0', 'tea-still');
+  await seen(page, 'tea', 'pan-stove -1', 'tea-steaming');
   await tap(page, 'stove');
   await seen(page, 'tea', 'hero-1 -1');
   await tap(page, 'counter');
@@ -149,9 +149,9 @@ test('Lev takes eggs and tea through every step, and each is drawn once', async 
     await seen(page, dishId, `meal-${table}`, `${dishId}-table`);
   }
 
-  await followed(page, 'fried-eggs', ['hero-1 -0', 'aside -0', 'hero-1 -0', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-0', 'hero-2', 'meal-table-1']);
+  await followed(page, 'fried-eggs', ['hero-1 -0', 'aside -0', 'hero-1 -0', 'pan-stove -heating', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-0', 'hero-2', 'meal-table-1']);
   // Tea moves up the pass when the eggs leave it.
-  await followed(page, 'tea', ['hero-1 -1', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-1', 'pass-0', 'hero-2', 'meal-table-2']);
+  await followed(page, 'tea', ['hero-1 -0', 'pan-stove -0', 'pan-stove -1', 'hero-1 -1', 'work-hero-1', 'hero-1', 'pass-1', 'pass-0', 'hero-2', 'meal-table-2']);
 });
 
 test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ page }) => {
@@ -161,16 +161,17 @@ test('Ostap takes eggs and tea to the pass, and each is drawn once', async ({ pa
   expect(dispatch(state, createPauseController(), { type: 'HIRE_WORKER', workerId: 'cook-1' }).accepted).toBe(true);
   await load(page, serving(state));
 
-  for (const [dishId, raw] of [['fried-eggs', '-0'], ['tea', '-1']] as const) {
-    await seen(page, dishId, `cook-1 ${raw}`, `ostap-${dishId}-taken`);
-    await seen(page, dishId, 'pan-stove -1', `ostap-${dishId}-pan`);
+  for (const [dishId, heating] of [['fried-eggs', '-heating'], ['tea', '-0']] as const) {
+    await seen(page, dishId, 'cook-1 -0', `ostap-${dishId}-taken`);
+    await seen(page, dishId, `pan-stove ${heating}`, `ostap-${dishId}-pan`);
     await seen(page, dishId, 'cook-1 -1');
     await seen(page, dishId, 'work-cook-1', `ostap-${dishId}-counter`);
     await seen(page, dishId, passPlace, `ostap-${dishId}-pass`);
   }
 
-  await followed(page, 'fried-eggs', ['cook-1 -0', 'pan-stove -1', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-0']);
-  await followed(page, 'tea', ['cook-1 -1', 'pan-stove -1', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-1']);
+  // He stands by and lifts it on the tick it is ready.
+  await followed(page, 'fried-eggs', ['cook-1 -0', 'pan-stove -heating', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-0']);
+  await followed(page, 'tea', ['cook-1 -0', 'pan-stove -0', 'cook-1 -1', 'work-cook-1', 'cook-1', 'pass-1']);
 });
 
 function waitingForDish(dishId: string, day: number): GameState {
@@ -192,7 +193,7 @@ const work: Record<string, [place: string, pad: RegExp]> = {
   chop: ['cutting-board', /щоб різати/], mix: ['counter', /щоб перемішувати/], assemble: ['counter', /щоб збирати/], plate: ['counter', /щоб викласти/],
 };
 
-for (const [dishId, day] of [['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5]] as const) {
+for (const [dishId, day] of [['toast', 1], ['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sandwich', 5], ['pizza', 5]] as const) {
   test(`Lev carries ${dishId} from products to the table`, async ({ page }) => {
     test.setTimeout(120_000);
     const { steps, heatingTicks, words } = findDish(dishId)!;
@@ -207,8 +208,13 @@ for (const [dishId, day] of [['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sand
       const step = steps[i]!, frame = after(i + 1);
       if (step === 'heat') {
         await tap(page, 'stove');
+        // The other dishes show one picture until T60 draws their stages.
+        if (dishId === 'toast') {
+          await seen(page, dishId, 'pan-stove -heating', `${dishId}-raw`);
+          path.push('pan-stove -heating');
+        }
         await seen(page, dishId, `pan-stove${frame}`, `${dishId}-pan`);
-        await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), heatingTicks);
+        await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks + 5), dishId === 'toast' ? 0 : heatingTicks);
         await tap(page, 'stove');
         await seen(page, dishId, `hero-1${frame}`, `${dishId}-off`);
         path.push(`pan-stove${frame}`, `hero-1${frame}`);
@@ -238,6 +244,52 @@ for (const [dishId, day] of [['salad', 2], ['pasta', 3], ['soup', 4], ['hot-sand
     await tap(page, 'table-1');
     await seen(page, dishId, 'meal-table-1', `${dishId}-table`);
     await followed(page, dishId, [...path, 'pass-0', 'hero-2', 'meal-table-1']);
+  });
+}
+
+/** Screenshots at both sizes, in colour and in grey. */
+async function shoot(page: Page, name: string) {
+  for (const [width, height] of [[667, 320], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    // Resizing clears the canvas until the next draw.
+    const before = await page.evaluate(() => window.__bistro!.loopCounts!().draws);
+    await page.waitForFunction(before => window.__bistro!.loopCounts!().draws >= before + 2, before);
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
+    const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+    await page.screenshot({ path: test.info().outputPath(`${name}-${width}-grey.png`) });
+    await grey.evaluate(style => style.parentNode!.removeChild(style));
+  }
+}
+
+for (const [left, right] of [['fried-eggs', 'toast'], ['tea', 'tea']] as const) {
+  test(`${left} and ${right} show their stages on two burners`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const state = serving(waiting());
+    state.items.push('second-burner');
+    const pan = (dishId: string) => {
+      const stepsDone = findDish(dishId)!.steps.indexOf('heat');
+      // All steps between taking and heating are work of the hands.
+      return { food: { ...raw(dishId), stepsDone, worked: 180 * (stepsDone - 1) }, startTick: state.tick };
+    };
+    state.stations = { stove: pan(left), stove2: pan(right) };
+    await load(page, state);
+    const pans = () => page.evaluate(() => ['pan-stove', 'pan-stove2'].map(id => window.__bistro!.decorProp!(id)!.frame));
+    const tea = left === 'tea';
+    expect(await pans()).toEqual(tea ? ['food-tea-0', 'food-tea-0'] : ['food-fried-eggs-heating', 'food-toast-heating']);
+    await shoot(page, `${left}-raw`);
+    await advanceUntil(page, pans).toEqual(tea ? ['food-tea-1', 'food-tea-1'] : ['food-fried-eggs-1', 'food-toast-2']);
+    await shoot(page, `${left}-ready`);
+    if (tea) return;
+    await advanceUntil(page, pans).toEqual(['food-fried-eggs-burnt', 'food-toast-burnt']);
+    await shoot(page, `${left}-burnt`);
+    // Neither kettle is in use: both stand clear of each other and of all the clean ware.
+    const ware = await page.evaluate(ids => ids.map(id => window.__bistro!.decorProp!(id)!), ['kettle-0', 'kettle-1', 'clean-plate', 'clean-cup']);
+    expect(ware.map(({ frame }) => frame)).toEqual(['kettle', 'kettle', 'clean-plates-6', 'clean-cups-2']);
+    const [far, near, plates, cups] = ware.map(({ box }) => box);
+    for (const [a, b] of [[far, near], [far, plates], [far, cups], [near, plates], [near, cups]] as const) {
+      expect(apart(a!, b!), JSON.stringify([a, b])).toBe(true);
+    }
   });
 }
 
