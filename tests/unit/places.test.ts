@@ -112,6 +112,18 @@ describe('the list of places and actions', () => {
     expect(why(guestIn('eating'), 'hero-2', 'cash-desk')).toBe('Ніхто не чекає на оплату');
   });
 
+  it('offers to wait at the till for a payer still on the way, and then says that Mira waits', () => {
+    const state = change(guestIn('eating'), s => { Object.assign(s.guests[0]!, { phase: 'to-desk', tableId: null }); });
+    const session = open(state, 'hero-2');
+    const till = () => rowsOf(session).find(({ id }) => id === 'cash-desk');
+    expect(till()).toMatchObject({ text: 'Зачекати на оплату', ready: true });
+    session.frame(0);
+    session.walkTo('cash-desk');
+    for (let frame = 1; frame <= 60; frame++) session.frame(frame * 100);
+    expect(till()).toMatchObject({ text: 'Чекає на гостя', ready: false });
+    expect(session.walking()).toBe('');
+  });
+
   it('offers prep at the board when nothing is ordered', () => {
     const state = change(waiting('fried-eggs'), s => { s.orders = []; s.guests = []; s.menu = ['salad']; });
     expect(rowsOf(open(state, 'hero-1')).find(({ id }) => id === 'cutting-board')).toMatchObject({ text: 'Заготувати порції', ready: true });

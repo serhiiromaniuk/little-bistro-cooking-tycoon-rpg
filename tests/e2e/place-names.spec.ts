@@ -80,7 +80,7 @@ test('with reduced motion the name goes without a fade', async ({ page }) => {
 });
 
 for (const [width, height] of [[844, 390], [667, 320]] as const) {
-  test(`every place is named whole and clear of the HUD at ${width}×${height}, in the overview too`, async ({ page }) => {
+  test(`every place is named whole and clear of the HUD and of faces at ${width}×${height}, in the overview too`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     const visit = async (id: string, name: string, picture = false) => {
@@ -93,7 +93,8 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         if (at?.id !== id || window.__bistro!.words!().filter(word => names.includes(word)).join() !== name) return false;
         const { left, top, right, bottom } = at.box;
         const hud = Array.from(document.querySelectorAll('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > *, .toasts > [role="status"]'), element => element.getBoundingClientRect());
-        return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && !hud.some(box => left < box.right - 1 && box.left < right - 1 && top < box.bottom - 1 && box.top < bottom - 1);
+        const faces = Object.entries(window.__bistro!.roomSignals!().clear).filter(([key]) => key.startsWith('face-')).map(([, box]) => box);
+        return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && ![...hud, ...faces].some(box => left < box.right - 1 && box.left < right - 1 && top < box.bottom - 1 && box.top < bottom - 1);
       }, { id, name, names }, { timeout: 10_000 });
       if (picture) await page.screenshot({ path: test.info().outputPath(`${id}.png`) });
     };

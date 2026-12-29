@@ -864,10 +864,8 @@ export class BistroScene extends Phaser.Scene {
     this.placeName.setScale(NAME_SIZE / WORDS_FONT / onScreen).setAlpha(graphics.reducedMotion() ? 1 : place.strength);
     const { left, right, top } = this.bounds(target), { displayWidth: w, displayHeight: h } = this.placeName;
     const x = (left + right) / 2, y = top - 4 - h / 2;
-    // Off the edge of the screen, the HUD, the marks there and the face of whoever has come.
-    const hero = project(this.session.heroes().find(({ id }) => id === this.session.activeHero())!.foot, view);
-    const face = { left: hero.x - 12, right: hero.x + 12, top: hero.y - FIGURE.h, bottom: hero.y - 42 };
-    const taken = [face, ...this.placed.map(([, box]) => box)].map(box => this.screenBox(box));
+    // Off the edge of the screen, the HUD and all that no mark may lie on: every face and the marks there.
+    const taken = this.taken.map(box => this.screenBox(box));
     const { width, height } = this.canvasBox();
     const { dx, dy } = clearShift(this.screenBox({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 }), width, height, [...this.hud, ...this.panels, ...taken]);
     this.placeName.setPosition(x + dx / onScreen, y + dy / onScreen);

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { agree } from '../content/dishes';
+import { callCue, IDLE_CUES } from '../content/cues';
+import { agree, findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
@@ -47,12 +48,6 @@ const strengthText = ({ left, resting }: CookState) => {
   if (left === null) return null;
   const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return { short: `⏳ ${time}`, full: left ? `сил лишилося на ${time}` : 'відпрацював своє' };
-};
-
-// Keep the whole explanation in the accessible label; the narrow portrait gets a short cue.
-const portraitWords = (words: string) => {
-  const parts = words.trim().split(/\s+/);
-  return parts.length > 3 ? `${parts.slice(0, 3).join(' ')}…` : words;
 };
 
 /** The morning brings it up under the finger that tapped «Перейти до ранку», so a double tap must not open the day. */
@@ -157,6 +152,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const ware = kitchen.wareHands?.[index] ?? false;
       // Lev says his step with its dish, Mira where the ware in her hands goes.
       const step = id === 'hero-1' ? kitchen.step : kitchen.miraStep;
+      const cue = step && ((id === 'hero-1' && kitchen.stepCue) || callCue(step));
       const description = step ?? (waits ? 'чекає місця' : moving ? 'у дорозі' : verb?.toLowerCase() ?? (ware ? 'з посудом' : ready));
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
       const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;
@@ -165,8 +161,11 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const needed = id !== activeHero && (called === id || !!signal);
       const state = held || ware ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : null;
       const doing = needed ? 'ready' : id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
-      const words = shortSignal ?? (id === 'hero-1' && cook?.resting ? 'Перерва' : null) ?? verb ?? (ware && step === 'Віднеси посуд на стійку' ? 'Посуд на стійку' : step) ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ware ? 'З посудом' : ready);
-      const text = id === activeHero && !signal && !verb && step !== null && step === onTicket ? '' : portraitWords(words[0]!.toUpperCase() + words.slice(1));
+      // A family recipe has the player's own name, of any length: the portrait names its base.
+      const food = kitchen.hands[index] ? findDish(kitchen.hands[index]!)! : null;
+      const heldCue = food && findDish(food.base ?? food.id)!.name;
+      const words = shortSignal ?? (id === 'hero-1' && cook?.resting ? IDLE_CUES.break : null) ?? verb ?? cue ?? heldCue ?? (waits ? IDLE_CUES.place : moving ? IDLE_CUES.walking : ware ? IDLE_CUES.ware : ready);
+      const text = id === activeHero && !signal && !verb && step !== null && step === onTicket ? '' : words[0]!.toUpperCase() + words.slice(1);
       const statusClass = signal ? `hero-signal hero-signal-${signal.urgency}` : moving ? 'hero-moving' : 'hero-idle';
       return <div className="hero" key={id}>
         <Button data-called={called === id || undefined} onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ware ? ', у руках: посуд' : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>

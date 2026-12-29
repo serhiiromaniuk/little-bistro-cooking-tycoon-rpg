@@ -31,7 +31,8 @@ export interface Walk {
   targetId: string | null;
   /**
    * Cells still to reach, in order. The first is next to the hero's cell. The last is where they will
-   * stand, and is theirs from the moment they set out. Empty only for somebody who stands and waits.
+   * stand, and is theirs from the moment they set out. Empty only for somebody who stands and waits:
+   * for a cell, with `since`, or at the till for a payer.
    */
   path: Cell[];
   /** Ticks already spent on the step to the first of them. */

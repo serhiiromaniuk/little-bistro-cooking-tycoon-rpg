@@ -14,11 +14,14 @@ export function aggregateNotices(notices: readonly Notice[]) {
 }
 
 /** Heating needs nobody yet, so it has no notice until F04 warns of its end. */
+/** What a portrait says of each notice (content/cues.ts). */
+export const NOTICE_CUES = { soon: 'Скоро готово', ready: 'Зніми з плити', overcooking: 'Зніми зараз', burnt: 'Згоріло', order: 'Прийми замовлення', pay: 'Прийми оплату', patience: 'Мало терпіння' } as const;
+
 const stove: Partial<Record<StoveSign, { urgency: Notice['urgency']; short: string; reason: (dish: Dish) => string }>> = {
-  soon: { short: 'Скоро готово', urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ось-ось буде ${agree(dish, 'готова', 'готовий')}` },
-  ready: { short: 'Зніми з плити', urgency: 'warning', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'готова', 'готовий')}: зніми з плити` },
-  overcooking: { short: 'Зніми зараз', urgency: 'critical', reason: (dish) => `${dishPhrase(dish)} перестоює: зніми зараз` },
-  burnt: { short: 'Згоріло', urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
+  soon: { short: NOTICE_CUES.soon, urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ось-ось буде ${agree(dish, 'готова', 'готовий')}` },
+  ready: { short: NOTICE_CUES.ready, urgency: 'warning', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'готова', 'готовий')}: зніми з плити` },
+  overcooking: { short: NOTICE_CUES.overcooking, urgency: 'critical', reason: (dish) => `${dishPhrase(dish)} перестоює: зніми зараз` },
+  burnt: { short: NOTICE_CUES.burnt, urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
 };
 
 /** The stove is offscreen only while the dining room is framed: the kitchen and the overview show it. */
@@ -34,10 +37,10 @@ export function guestNotices(guests: readonly { id: string; phase: string; patie
   if (framing !== 'kitchen') return [];
   return guests.flatMap(({ id, phase, patience }) => {
     const notices: Notice[] = [];
-    if (phase === 'ordering') notices.push({ id: `${id}-order`, urgency: 'warning', short: 'Прийми замовлення', reason: 'Гість хоче замовити' });
-    if (phase === 'paying') notices.push({ id: `${id}-pay`, urgency: 'warning', short: 'Прийми оплату', reason: 'Гість хоче заплатити' });
+    if (phase === 'ordering') notices.push({ id: `${id}-order`, urgency: 'warning', short: NOTICE_CUES.order, reason: 'Гість хоче замовити' });
+    if (phase === 'paying') notices.push({ id: `${id}-pay`, urgency: 'warning', short: NOTICE_CUES.pay, reason: 'Гість хоче заплатити' });
     if (['queue', 'ordering', 'waiting-food', 'paying'].includes(phase) && patience < 0.25) {
-      notices.push({ id: `${id}-patience`, urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' });
+      notices.push({ id: `${id}-patience`, urgency: 'critical', short: NOTICE_CUES.patience, reason: 'У гостя закінчується терпіння' });
     }
     return notices;
   });

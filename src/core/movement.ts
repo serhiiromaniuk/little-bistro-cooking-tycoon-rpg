@@ -6,7 +6,7 @@ import { inArea, startLayout, type Cell, type ZoneId } from '../content/layout.t
 import { findWorker } from '../content/staff.ts';
 import { cellKey } from './paths.ts';
 import { isTable, roomOf } from './room.ts';
-import { isInstalled, worksAt, type CharacterState, type GameState, type WorkerState } from './state.ts';
+import { isInstalled, worksAt, type CharacterState, type GameState, type Walk, type WorkerState } from './state.ts';
 
 /** TUNE: one cell in 0.3 s. */
 export const TICKS_PER_CELL = 3;
@@ -36,6 +36,8 @@ const placeOf = ({ cell, walk }: Person): Cell => spotOf({ cell, path: walk?.pat
 export const zoneOf = (person: Person): ZoneId | undefined => 'xp' in person ? findWorker(person.id)!.zone : heroRoles[person.id].zone;
 
 const isWaiting = ({ walk }: Person) => walk?.since !== undefined;
+/** Standing at the target for what has not come yet: the walk stays, and holds the place (TR §3.3). */
+export const isAwaiting = ({ path, since }: Walk) => !path.length && since === undefined;
 /** Somebody with nothing to do here, or who is only waiting for another place, makes room. */
 const makesRoom = (person: Person) => isWaiting(person) || (!person.task && !person.walk?.targetId);
 
@@ -221,7 +223,8 @@ export function orderWalk(state: GameState, character: CharacterState, targetId:
   if (!worksAt(character.id, targetId)) return 'other-hero';
   const owner = ownerOf(state, targetId);
   if (owner && owner !== character && !isTable(targetId)) return 'target-reserved';
-  if (character.walk?.targetId === targetId) return 'already-walking';
+  // Another tap on what is being awaited changes nothing.
+  if (character.walk?.targetId === targetId) return isAwaiting(character.walk) ? false : 'already-walking';
   // A hero who has the target for a task without walking there is already at work on it.
   if (character.task?.targetId === targetId) return false;
   const walked = character.walk !== null;

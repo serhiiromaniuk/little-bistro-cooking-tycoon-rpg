@@ -4,7 +4,7 @@ import { dispatch } from '../../src/core/commands';
 import { fullPatience, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { createGameState, type GameState, type HeroId } from '../../src/core/state';
-import { orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
+import { miraCall, orderTickets, uncoveredOrders, useTarget } from '../../src/core/orders';
 import { raw, awaitEggs, cooked, pan, plated, wantDish, takeWares, binLoad } from './waiting';
 import { findDish } from '../../src/content/dishes';
 import { createSnapshot, readSnapshot } from '../../src/platform/snapshot';
@@ -236,6 +236,45 @@ describe('from the door to the money', () => {
     expect(send(state, 'hero-2', 'cash-desk')).toEqual({ accepted: true, changed: false, events: [] });
     expect(send(state, 'hero-1', 'cash-desk')).toMatchObject({ accepted: false, reason: 'other-hero' });
     expect(state.cashMinor).toBe(97_000);
+  });
+
+  /** Eggs served at table 1, and the guest on the way to the desk with the money. */
+  function payerWalking() {
+    const state = service();
+    state.characters[1]!.carrying = { ...egg };
+    takeWares(state);
+    go(state, 'hero-2', 'table-1');
+    until(state, () => state.guests[0]!.phase === 'to-desk');
+    return state;
+  }
+  const mira = (state: GameState) => state.characters[1]!;
+
+  it.each([[false], [true]])('has Mira wait at the till for a payer still walking there, reloaded on the way: %s', (reloaded) => {
+    let state = payerWalking();
+    const events: StepEvent[] = [...send(state, 'hero-2', 'cash-desk').events as StepEvent[]];
+    until(state, () => !mira(state).walk?.path.length);
+    expect(state.guests[0]!.phase).toBe('to-desk');
+    expect(mira(state).walk).toEqual({ targetId: 'cash-desk', path: [], stepTicks: 0 });
+    expect(miraCall(state)).toBe('Чекає на гостя');
+    if (reloaded) state = reload(state);
+    // A second tap changes nothing.
+    expect(send(state, 'hero-2', 'cash-desk')).toEqual({ accepted: true, changed: false, events: [] });
+    while (mira(state).walk) step(state, pause, events);
+    expect(events.filter(({ type }) => type === 'ORDER_PAID')).toEqual([expect.objectContaining({ characterId: 'hero-2', guestId: 'g1-1' })]);
+    expect(state.cashMinor).toBe(97_000);
+    expect(state.orders).toEqual([]);
+    expect(miraCall(state)).toBeNull();
+  });
+
+  it('waits also from a tap at the till itself, and an order elsewhere ends the wait', () => {
+    const state = payerWalking();
+    mira(state).cell = { x: 10, y: 5 };
+    expect(send(state, 'hero-2', 'cash-desk')).toEqual({ accepted: true, changed: true, events: [{ type: 'PAYMENT_AWAITED', characterId: 'hero-2' }] });
+    expect(mira(state).walk).toEqual({ targetId: 'cash-desk', path: [], stepTicks: 0 });
+    go(state, 'hero-2', 'table-2');
+    until(state, () => state.guests[0]?.phase === 'paying');
+    expect(state.cashMinor).toBeLessThan(97_000);
+    expect(mira(state).walk).toBeNull();
   });
 
   it('takes the money of the guest who has waited longest, and no guest leaves unpaid', () => {

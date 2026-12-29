@@ -19,12 +19,13 @@ import { BREAK_ID, breakLeftTicks, budgetLeftTicks, cookLimitTicks, isSpent, ser
 import { swipePx } from '../content/skills';
 import { cookVerb, kitchenMove, levCall, miraCall, NO_WARE_WORDS, offersShelf, openOrders, orderTickets, passPreview, tablesFor, ticketFor, waitingLine, ASIDE_ID, PASS_ID, RACK_ID, type KitchenMove } from '../core/orders';
 import { findExplanation } from '../content/story';
+import { IDLE_CUES, WALK_CUES } from '../content/cues';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
 import { activeBreakdown, patchActive, isOut, isSlow, keptLoad, SLOW_PERCENT, stationOf } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
-import { spotOf, TICKS_PER_CELL } from '../core/movement';
+import { isAwaiting, spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
 import type { SupplierId } from '../content/suppliers';
 import { CONTAINERS_ID, MAX_LINE_COUNT, PREP_PLACES, type BasketLine } from '../core/stock';
@@ -133,6 +134,8 @@ export interface Kitchen {
   pass: string[];
   /** What Lev is doing to which dish, or where he takes it; null when that needs no words. */
   step: string | null;
+  /** How Lev's portrait says it, where `callCue` of `step` would not do (content/cues.ts). */
+  stepCue?: string;
   /** What Mira has to do with dirty ware left in her hands. */
   miraStep: string | null;
   /** The pan «Відкласти й зняти» is offered for, after a tap on it with full hands. */
@@ -342,28 +345,37 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const phrase = dishPhrase(dishNamed(dishId), true);
     return phrase.charAt(0).toLowerCase() + phrase.slice(1);
   };
-  const levStep = (): string | null => {
+  /** What Lev is doing, in full, and as his portrait says it where that differs from `callCue`. */
+  const levStep = (): { words: string; cue?: string } | null => {
     const { walk, task, carrying, load } = cook();
     const target = walk?.targetId;
+    const on = (words: string, cue: string) => ({ words, cue });
     // Fetched by the same word as the ticket asks for it.
-    if (task?.operationId === TAKE_ID) return walk && carrying ? `несе ${thing(task.dishId!)}` : `${walk ? 'іде по' : 'бере'} ${dishNamed(task.dishId!).take}`;
+    if (task?.operationId === TAKE_ID) {
+      if (walk && carrying) return on(`несе ${thing(task.dishId!)}`, WALK_CUES.food);
+      const words = `${walk ? 'іде по' : 'бере'} ${dishNamed(task.dishId!).take}`;
+      return on(words, words);
+    }
     if (target) {
-      if (target === PASS_ID && carrying) return `несе ${thing(carrying.dishId)} на видачу`;
-      if (target === 'sink') return load ? 'несе посуд до мийки' : 'іде мити посуд';
-      if (target === 'drainer' && task?.operationId === 'stack') return 'іде складати посуд';
-      if (target === RACK_ID) return takesFromRack(state, cook()) ? 'іде по брудний посуд' : load ? 'несе посуд до стійки' : null;
-      if (walk.bin && carrying) return `несе ${thing(carrying.dishId)} у смітник`;
+      if (target === PASS_ID && carrying) return on(`несе ${thing(carrying.dishId)} на видачу`, WALK_CUES.pass);
+      if (target === 'sink') return load ? on('несе посуд до мийки', WALK_CUES.sink) : on('іде мити посуд', WALK_CUES.wash);
+      if (target === 'drainer' && task?.operationId === 'stack') return on('іде складати посуд', WALK_CUES.stack);
+      if (target === RACK_ID) return takesFromRack(state, cook()) ? on('іде по брудний посуд', WALK_CUES.dirty) : load ? on('несе посуд до стійки', WALK_CUES.rack) : null;
+      if (walk.bin && carrying) return on(`несе ${thing(carrying.dishId)} у смітник`, WALK_CUES.bin);
       const move = kitchenMove(state, target);
       if (!move) return null;
-      if (target === ASIDE_ID) return move.kind === 'put' ? `несе ${thing(move.dishId!)} на полицю` : `іде забрати ${thing(move.dishId!)}`;
+      if (target === ASIDE_ID) return move.kind === 'put' ? on(`несе ${thing(move.dishId!)} на полицю`, WALK_CUES.putAside) : on(`іде забрати ${thing(move.dishId!)}`, WALK_CUES.takeAside);
       const stove = (STOVE_SLOTS as readonly string[]).includes(target), board = target === BOARD_ID;
-      if (move.kind === 'put') return `несе ${thing(move.dishId!)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`;
-      return `іде знімати ${thing(move.dishId!)}`;
+      if (move.kind === 'put') return on(`несе ${thing(move.dishId!)} ${stove ? 'до плити' : board ? 'до дошки' : 'до стільниці'}`, stove ? WALK_CUES.stove : board ? WALK_CUES.board : WALK_CUES.counter);
+      return on(`іде знімати ${thing(move.dishId!)}`, WALK_CUES.offStove);
     }
-    if (task?.stage !== 'working') return levCall(state) ?? (load ? 'тримає брудний посуд' : null);
-    if (task.operationId === 'wash') return 'миє посуд';
-    if (task.operationId === 'stack') return 'складає посуд';
-    return task.dishId ? `${cookVerb(state)} ${thing(task.dishId)}` : null;
+    if (task?.stage !== 'working') {
+      const call = levCall(state);
+      return call ? { words: call } : load ? on('тримає брудний посуд', IDLE_CUES.ware) : null;
+    }
+    if (task.operationId === 'wash') return { words: 'миє посуд' };
+    if (task.operationId === 'stack') return { words: 'складає посуд' };
+    return task.dishId ? on(`${cookVerb(state)} ${thing(task.dishId)}`, cookVerb(state)) : null;
   };
   const marksNow = (): RoomMarks => {
     const mira = state.characters.find(({ id }) => id === 'hero-2')!;
@@ -401,7 +413,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     wareHands: state.characters.map(({ load }) => !!load?.length),
     noDiscard: state.characters.filter(({ task, walk }) => task?.operationId === TAKE_ID || walk?.bin).map(({ id }) => id),
     pass: state.pass.map(({ dishId }) => dishId),
-    step: levStep(),
+    ...((lev) => ({ step: lev?.words ?? null, ...(lev?.cue && { stepCue: lev.cue }) }))(levStep()),
     miraStep: miraCall(state),
     shelve: shelving && state.tick < shelving.until && isTimedPhase(state.phase) && !breakLeftTicks(state) && offersShelf(state, cook(), shelving.slot) ? shelving.slot : null,
   } satisfies Kitchen);
@@ -686,7 +698,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** Tells subscribers if anything they show has changed. */
   const publish = () => { if (takeChanges()) for (const listener of listeners) listener(); publishClock(); };
-  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk ? walk.since === undefined ? 'walking' : 'waiting' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
+  const status = () => state.characters.map(({ id, walk, task }) => `${id}:${walk && !isAwaiting(walk) ? walk.since === undefined ? 'walking' : 'waiting' : task?.stage === 'working' ? task.operationId : 'idle'}`).join(',');
   let announcedStatus = status();
   /** The share done of the one task worked by hand, or null: the panel is open exactly while it is a number. */
   const manualProgress = () => {
@@ -718,7 +730,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedQueue = queueSnapshot();
   const dayTally = () => `${Object.values(state.tally.served).reduce((sum, n) => sum + n, 0)},${Object.values(state.tally.lost).reduce((sum, n) => sum + n, 0)}`;
   let announcedDayTally = dayTally();
-  const walking = () => state.characters.filter(({ walk }) => walk !== null).map(({ id }) => id).join(',');
+  /** Who is on the way; whoever waits at the till has arrived. */
+  const walking = () => state.characters.filter(({ walk }) => walk && !isAwaiting(walk)).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
     const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();

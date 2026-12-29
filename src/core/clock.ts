@@ -11,7 +11,7 @@ import { withRoutes } from './crowd.ts';
 import { advanceWalks } from './movement.ts';
 import { advanceStaff, type StaffEvent } from './staff.ts';
 import type { RecipeEvent } from './recipes.ts';
-import { discardFood, shelveAndReturn, takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
+import { discardFood, serveDesk, shelveAndReturn, takeSeatedOrders, useTarget, type OrderEvent } from './orders.ts';
 import { isPaused, type PauseController } from './pause.ts';
 import { advanceTasks, startQueued, type TaskEvent } from './tasks.ts';
 import type { GameState, Phase } from './state.ts';
@@ -93,6 +93,7 @@ function tick(state: GameState, events: StepEvent[]): void {
   if (state.phase === 'service' || state.phase === 'closing') {
     events.push(...advanceGuests(state));
     events.push(...takeSeatedOrders(state));
+    events.push(...serveDesk(state));
   }
   // Last, so that a task finished or called off on this tick passes its place on at once.
   events.push(...startQueued(state));

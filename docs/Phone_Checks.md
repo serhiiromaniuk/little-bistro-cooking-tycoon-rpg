@@ -244,3 +244,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 hints: on both phones check the hint and refusal line at the top is readable, «✓» is easy to tap and the ringed portrait is noticed. Desktop Chromium only, renderer provisional.
 
 - T59 portrait cues and bell: phone check postponed to the owner.
+- T59 wider portraits and two-line cues: on both phones check that no cue under a name is cut with «Великий текст» and that the portraits do not crowd the actions. Desktop Chromium and WebKit only.

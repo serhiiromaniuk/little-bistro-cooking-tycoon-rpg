@@ -69,12 +69,14 @@ button:disabled { opacity: .6; cursor: default; }
 .night-content .portrait-head p { margin: .2rem 0; }
 .hud-bottom .hero > button {
   display: flex; align-items: center; gap: var(--space-1); text-align: left;
-  width: 120px; min-height: 48px; padding: var(--space-1); --portrait: 36px;
+  /* The longest word of any cue fits beside the face (content/cues.ts, portrait-cues.spec). */
+  width: 130px; min-height: 48px; padding: var(--space-1); --portrait: 36px;
 }
 /* Lev's hours, or his break, stand beside his name. */
 .hud-bottom .hero > button:has(.hero-strength) { width: 140px; }
-.hero-text { min-width: 0; }
-.hero-text small { display: block; font-size: var(--type-small); font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-text { flex: 1; min-width: 0; }
+/* Two lines, always kept: a whole cue fits them (content/cues.ts), and the portrait, so the room, never moves. */
+.hero-text small { display: block; height: calc(2.4em + 1px); font-size: var(--type-small); font-weight: 400; line-height: 1.2; overflow: hidden; }
 .hero-strength { font: 400 var(--type-small)/1 var(--heading); color: #d6f3c8; white-space: nowrap; }
 .hero-strength[data-spent], .hero-signal-critical { color: #ffb4a8; }
 .hero-signal-warning { color: var(--gold); }
@@ -143,8 +145,10 @@ button:disabled { opacity: .6; cursor: default; }
 /* The top line is wider with large text, so messages go under it. */
 .game-screen[data-large-text] .hud .talk { top: calc(var(--safe-top) + 4rem); }
 /* Larger words on a portrait of the same width: less of it goes to the face and the edges, and the column starts higher. */
-.game-screen[data-large-text] .hud-bottom .hero > button { padding: 2px; --portrait: 28px; line-height: 1.15; }
-.game-screen[data-large-text] .side-column { top: calc(var(--safe-top) + 54px); }
+.game-screen[data-large-text] .hud-bottom .hero > button { width: 136px; padding: 1px 2px; --portrait: 28px; line-height: 1.1; }
+.game-screen[data-large-text] .hero-text small { height: calc(2.4em + 2px); }
+.game-screen[data-large-text] .hud-bottom .hero > button:has(.hero-strength) { width: 140px; }
+.game-screen[data-large-text] .side-column { top: calc(var(--safe-top) + 52px); }
 /* One line at a time between the day and the buttons at the top: an answer to a tap, the news or a hint. */
 .hud-top { align-items: flex-start; }
 .hud-top > .hud-info, .hud-top > .hud-buttons { flex: none; }
@@ -217,7 +221,7 @@ p.prep-count { justify-content: center; }
   .hud:has(.open-bistro) .hud-top > .toasts, .game-screen[data-large-text] .hud-top > .toasts { position: absolute; top: 52px; right: 0; width: 17rem; }
   /* The diagnostics stand left of «Бістро» in the harness. */
   .game-screen:has(.dev-panel) .hud:not(:has(.open-bistro)) .toasts { margin-right: 48px; }
-  .hud-bottom .hero > button { width: 110px; --portrait: 32px; }
+  .hud-bottom .hero > button { width: 126px; padding: 2px; --portrait: 32px; }
   .hud-actions .ui-button { max-width: 92px; }
   .hud-actions:has(.more-actions) .ui-button { max-width: 72px; font-weight: 500; }
   .hud-actions:has(.more-actions) .ui-button:not(.more-actions) { padding-inline: 1px; }

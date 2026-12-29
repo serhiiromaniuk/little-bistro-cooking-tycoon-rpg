@@ -37,7 +37,7 @@ import { standApart, TICKS_PER_CELL } from '../core/movement.ts';
 import { cellKey } from '../core/paths.ts';
 import { breakLeftTicks, DEV_SHIFT_HOURS, serviceTicks, SHIFT_HOURS } from '../core/shift.ts';
 import { ASSEMBLE_ID, MIX_ID, CHOP_ID, TAKE_ID, paidStops, isPlated, nextStep, prepRoom } from '../core/recipes.ts';
-import { ASIDE_ID } from '../core/orders.ts';
+import { ASIDE_ID, DESK_ID } from '../core/orders.ts';
 import { knownDishes, validPrice } from '../core/items.ts';
 import { WARE_KINDS, wareOf, waresWhole, roundSize } from '../core/wares.ts';
 import { HALL_WORK, HANDLESS_WORK, KITCHEN_WORK, queueRules, WARN_ID, workOf } from '../core/tasks.ts';
@@ -127,7 +127,8 @@ function readWalk(value: unknown, from: Cell, tick: number, room: Room): Walk | 
   if (returns && (!back || value.targetId !== ASIDE_ID)) return null;
   const { targetId, stepTicks } = value;
   if (!isInteger(stepTicks, 0, TICKS_PER_CELL - 1)) return null;
-  if (!Array.isArray(value.path) || value.path.length < (waits ? 0 : 1) || value.path.length > maxPathLength(room)) return null;
+  // At the till a walk may be over and still held: the payer is not there yet.
+  if (!Array.isArray(value.path) || value.path.length < (waits || targetId === DESK_ID ? 0 : 1) || value.path.length > maxPathLength(room)) return null;
   if (!value.path.length && stepTicks) return null;
   const path: Cell[] = [];
   for (const item of value.path) {

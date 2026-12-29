@@ -1,4 +1,7 @@
 import { expect, test, vi } from 'vitest';
+import { allDishes } from '../../src/content/dishes';
+import { CALL_CUES } from '../../src/content/cues';
+import { portraitCues } from '../../src/ui/portraitCues';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Hud } from '../../src/ui/Hud';
@@ -1395,9 +1398,9 @@ test('portrait cues stay short for food, ware, queue and breaks, and the bell ca
     expect(words.trim().split(/\s+/).length).toBeLessThanOrEqual(3);
     return { button, words };
   };
-  const food = cue(render({ activeHero: 'hero-2', kitchen: { ...quiet, step: 'Віднеси яєчню на плиту' } }), 'Лев');
-  expect(food.words).toBe('Віднеси яєчню на…');
-  expect(food.button).toContain('Віднеси яєчню на плиту');
+  const food = cue(render({ activeHero: 'hero-2', kitchen: { ...quiet, step: 'несе яєчню до плити', stepCue: 'Несе на плиту' } }), 'Лев');
+  expect(food.words).toBe('Несе на плиту');
+  expect(food.button).toContain('несе яєчню до плити');
   expect(food.button).not.toContain('status-ready');
   const ware = cue(render({ kitchen: { ...quiet, wareHands: [false, true], miraStep: 'Віднеси посуд на стійку' } }), 'Міра');
   expect(ware.words).toBe('Посуд на стійку');
@@ -1411,4 +1414,12 @@ test('portrait cues stay short for food, ware, queue and breaks, and the bell ca
   const called = cue(render({ switchPrompt: 'hero-2' }), 'Міра');
   expect(called.button).toContain('status-ready');
   expect(cue(render({ switchPrompt: 'hero-1' }), 'Лев').button).not.toContain('status-ready');
+});
+
+test('every cue the content can give is a whole phrase of at most three words', () => {
+  for (const words of portraitCues()) expect(words.split(' ').length, words).toBeLessThanOrEqual(3);
+  // What Lev is told at the counter in a dish's own words has a short form too.
+  for (const { words } of allDishes) {
+    for (const [now] of Object.values(words ?? {})) expect(Object.keys(CALL_CUES)).toContain(now);
+  }
 });

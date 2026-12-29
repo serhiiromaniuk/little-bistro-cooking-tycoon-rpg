@@ -5,7 +5,7 @@ import { findDish, type Dish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { dispatch, type Command, type CommandResult, type DomainEvent } from '../core/commands';
-import { spotOf } from '../core/movement';
+import { isAwaiting, spotOf } from '../core/movement';
 import { kitchenMove, offersShelf, useTarget, DESK_ID, ENTRANCE_ID } from '../core/orders';
 import { createPauseController } from '../core/pause';
 import { nextStep, TAKE_ID } from '../core/recipes';
@@ -90,15 +90,16 @@ function answer(state: GameState, targetId: string, judge: Judge): Pick<PlaceRow
   if (idle) return no(idle);
   const hero = trial.characters.find(({ id }) => id === active.id)!;
   let events = result.events;
+  if (active.walk?.targetId === targetId && isAwaiting(active.walk)) return no('Чекає на гостя');
   // What a walk does, it does on arrival.
-  if (tap.type === 'WALK' && hero.walk?.targetId === targetId) {
+  if (tap.type === 'WALK' && hero.walk?.targetId === targetId && !isAwaiting(hero.walk)) {
     hero.cell = spotOf({ cell: hero.cell, path: hero.walk.path });
     hero.walk = null;
     events = [...events, ...useTarget(trial, hero, targetId)];
   }
   const skipped = events.find(event => event.type === 'ACTION_SKIPPED');
   if (skipped) return no(judge.reason(skipped.reason, targetId) ?? findEntry(targetId)!.idle ?? 'Тут зараз нічого робити');
-  const action = actionWords(targetId, hero, events, judge);
+  const action = hero.walk?.targetId === targetId && isAwaiting(hero.walk) ? 'Зачекати на оплату' : actionWords(targetId, hero, events, judge);
   if (action) {
     const number = kitchenMove(state, targetId)?.number;
     return { text: number && active.id === 'hero-1' ? `${action} · замовлення ${number}` : action, ready: true };

@@ -88,7 +88,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   Playtest2 §5, §7 «T59» and RL (d). Check pictures at 844×390 and 667×320 against the style target.
 
-  - [ ] [worker] Nothing on the shift screen is cut or lost. (1) `portraitWords` cuts a cue at three words and CSS cuts it again: at 844×390 «Зніми з п…», «Немає ч…», «Мало тер…», «Віднеси посу…». Shorten the wording at its source (`notices.ts`, `miraCall`, `levCall`) or allow two lines, at both sizes and with «Великий текст», within RL 5. (2) A tap on the till while the payer is still walking there is lost once Mira arrives: she waits for them and takes the money, in the core with a unit test. (3) The 2 s name «Стіл 1» covers the guest's face at 667×320: keep `syncPlaceName` off all faces (`keepClear`). Done when: a browser test lists every cue the content can give and finds none cut in Chromium and WebKit, and the pictures of both sizes were looked at.
+  - [x] [worker] Nothing on the shift screen is cut or lost.
   - [ ] [worker] A whole day by keyboard, and access checks (RL 5, RL 6). A browser test plays Day 1 from the title to the night with keys only, through «Місця й дії», without harness commands except the clock, as `first-day.spec.ts` does by taps; fix what blocks it. Check the shift screen, its panels and the pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names, Ukrainian only. Then merge browser tests that repeat each other: the suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Done when: the day passes in both browsers and the suite takes at most 20 minutes with no behavior left untested; name in the commit what was merged.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
@@ -143,8 +143,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The T59 slices left 30 browser specs behind the new screen; all are repaired. After a change of the HUD, hints or wording, run every spec that reads them, not only your own: `npx playwright test /name.spec --no-deps` (a bare `cook` matches the repository path).
-- Found and fixed: leaving a shift could hang the page for good (the area measured 0×0, the canvas NaN); the hint card covered «Продукти»; Lev's hours spilled out of his portrait; the room moved when the work panel opened or the clock changed its digits.
-- `seedSave` removes the backup too, so a refused seed now fails loudly instead of loading an earlier game.
-- `test:e2e` runs the timing tests even when others fail. In a test, give guests fixed arrivals instead of searching a seed for them.
-- Run no heavy work beside `check` (7 minutes); `test:sim` takes about 50 minutes.
+- Portrait words come from `content/cues.ts`: a new sentence a hero is called by needs its short form there (the types demand it), and `portrait-cues.spec` must stay green.
+- The portraits are wider (126–140 px) and taller. RL 5 at 667×320 stands at 25.8 % of 26 %, and with «Великий текст» the third ticket ends 1–2 px above Lev: any HUD growth breaks `shift-hud` or `tickets`.
+- After a change of the HUD, hints or wording, run every spec that reads them: `npx playwright test /name.spec --no-deps` (a bare `cook` matches the repository path).
+- `seedSave` of an invalid state shows the harness menu, so a new spec that times out on «Продовжити» has a refused seed; call `awaitEggs` after setting the day.
+- Run no heavy work beside `check`; `test:sim` takes about 50 minutes.

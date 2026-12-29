@@ -5,13 +5,14 @@ import { keepUsual, observe, recordOrder, recordDelivery } from './book.ts';
 import { AUTO_STOP_LIST, stopListOf } from './board.ts';
 import { guestTypes } from '../content/guests.ts';
 import { isOut } from './breakdowns.ts';
-import { orderWalk, ownerOf, zoneOf, type WalkRejection } from './movement.ts';
+import { isAwaiting, orderWalk, ownerOf, zoneOf, type WalkRejection } from './movement.ts';
 import { findOperation } from '../content/operations.ts';
 import { PREP_TIP } from '../content/items.ts';
 import { FUTURE_TIP, REGULAR_PLACE, TRADITION_TIP } from '../content/skills.ts';
 import { gainXp, PAID_XP, servedXp, type GrowthEvent } from './growth.ts';
 import { post } from './ledger.ts';
 import { allDishes, findDish, masteryOf, type Dish, type Step } from '../content/dishes.ts';
+import type { CallWords } from '../content/cues.ts';
 import { STOVE_SLOTS, type StoveSlot } from '../content/layout.ts';
 import { isTable } from './room.ts';
 import { firstGuest } from '../content/story.ts';
@@ -53,6 +54,8 @@ export type OrderEvent =
   | { type: 'ORDER_PAID'; orderId: string; guestId: string; characterId: HeroId | null; priceMinor: number; tipMinor?: number }
   | { type: 'FOOD_PASSED' | 'FOOD_PICKED' | 'FOOD_SET_ASIDE' | 'FOOD_TAKEN_BACK'; characterId: HeroId; dishId: string }
   | { type: 'FOOD_DISCARDED'; characterId: HeroId; dishId: string; costMinor: number }
+  /** At the desk before the payer is. */
+  | { type: 'PAYMENT_AWAITED'; characterId: HeroId }
   | { type: 'ACTION_SKIPPED'; characterId: HeroId; targetId: string; reason: 'nothing-to-serve' | 'wrong-dish' | 'needs-heat' | NoWare | UseRejection | PrepRejection | WalkRejection };
 
 const isStove = (targetId: string): targetId is StoveSlot => (STOVE_SLOTS as readonly string[]).includes(targetId);
@@ -73,7 +76,7 @@ type Covered = { at: Cover; next: string; swapped?: IngredientId[];
   by?: string };
 
 /** What is said of a dish that has no clean ware, on a ticket and to a tap. */
-export const NO_WARE_WORDS: Readonly<Record<NoWare, string>> = { 'no-cup': 'Немає чистих чашок', 'no-plate': 'Немає чистих тарілок' };
+export const NO_WARE_WORDS = { 'no-cup': 'Немає чистих чашок', 'no-plate': 'Немає чистих тарілок' } as const satisfies Record<NoWare, CallWords>;
 
 /** Where an order goes next, by that step of its recipe. */
 const startAt: Record<Step, string> = { take: 'Взяти продукти', chop: 'Нарізати на дошці', mix: 'Перемішати на стільниці', assemble: 'Зібрати на стільниці', heat: 'Поставити на плиту', plate: 'Викласти на стільниці' };
@@ -243,11 +246,11 @@ export function kitchenMove(state: GameState, stationId: string): KitchenMove | 
 
 /** A step in words, or the reason it cannot be done (Playtest2 §3 rule 3). */
 interface Call { words: string; blocked?: true }
-const say = (words: string): Call => ({ words });
-const no = (words: string): Call => ({ words, blocked: true });
+const say = (words: CallWords): Call => ({ words });
+const no = (words: CallWords): Call => ({ words, blocked: true });
 
-const stepCalls: Record<Step, string> = { take: 'Візьми продукти', chop: 'Наріж на дошці', mix: 'Перемішай на стільниці', assemble: 'Збери на стільниці', heat: 'Постав на плиту', plate: 'Виклади на стільниці' };
-const takeCall = (dishId: string) => `Візьми ${findDish(dishId)!.take}`;
+const stepCalls: Record<Step, CallWords> = { take: 'Візьми продукти', chop: 'Наріж на дошці', mix: 'Перемішай на стільниці', assemble: 'Збери на стільниці', heat: 'Постав на плиту', plate: 'Виклади на стільниці' };
+const takeCall = (dishId: string): CallWords => `Візьми ${findDish(dishId)!.take}`;
 
 /** Where the dish or the dirty ware in Lev's hands goes next. Call only with full hands. */
 function loadCall(state: GameState, lev: CharacterState): Call {
@@ -263,7 +266,8 @@ function loadCall(state: GameState, lev: CharacterState): Call {
     return no(STOVE_SLOTS.every(slot => !isInstalled(state, slot) || (isOut(state, slot) && !state.stations[slot])) ? 'Плита зламана' : 'Плита зайнята');
   }
   if (step === 'chop') return goes('cutting-board') ? say(stepCalls.chop) : no('Дошка зайнята');
-  if (goes('counter')) return say(findDish(food.dishId)!.words?.[step]?.[0] ?? stepCalls[step]);
+  // A dish's own words are sentences of `CALL_CUES` too (session.test).
+  if (goes('counter')) return say(findDish(food.dishId)!.words?.[step]?.[0] as CallWords | undefined ?? stepCalls[step]);
   return no(step === 'plate' && !state.wares[wareOf(food.dishId)].clean ? NO_WARE_WORDS[noWare(food.dishId)] : 'Стільниця зайнята');
 }
 
@@ -420,10 +424,13 @@ function washWaits(state: GameState, lev: CharacterState): string | null {
   return ownerOf(state, job === 'stack' ? 'drainer' : 'sink') ? 'Мийка зайнята' : null;
 }
 
-/** What Mira's portrait says of dirty ware left in her hands, or null. */
+/** What Mira's portrait says of a payer she waits for, or of dirty ware left in her hands, or null. */
 export function miraCall(state: GameState): string | null {
+  if (state.phase !== 'service' && state.phase !== 'closing') return null;
   const mira = state.characters.find(({ id }) => id === 'hero-2')!;
-  return (state.phase === 'service' || state.phase === 'closing') && mira.load && !mira.task && !mira.walk?.targetId ? 'Віднеси посуд на стійку' : null;
+  const call: CallWords | null = mira.walk && isAwaiting(mira.walk) ? 'Чекає на гостя'
+    : mira.load && !mira.task && !mira.walk?.targetId ? 'Віднеси посуд на стійку' : null;
+  return call;
 }
 
 /** One ticket per order, in priority order. Its state is derived and never stored. */
@@ -458,7 +465,7 @@ export function orderTickets(state: GameState): Ticket[] {
         if (place === 1 && !isSpent(state)) call = { lev: true, ...breakLeftTicks(state) ? no('У Лева перерва') : lev.carrying || lev.load ? no('Руки зайняті') : say(takeCall(order.dishId)) };
       }
       // Why it cannot be begun is his to read too.
-      if (place === 1) call ??= { lev: true, ...no(next) };
+      if (place === 1) call ??= { lev: true, ...no(next as CallWords) };
     } else if (ticketState === 'eating') next = 'Гість їсть';
     else if (ticketState === 'paying') next = 'Прийняти оплату';
     else {
@@ -670,13 +677,30 @@ export function collectPayment(state: GameState, guest: Guest, order: Order, cha
   return events;
 }
 
-/** Takes the money of the guest who has waited at the desk longest. */
+/** Who has waited at the desk longest. */
+const nextPayer = (state: GameState) => state.guests.reduce<Guest | undefined>((first, g) =>
+  g.phase === 'paying' && (!first || g.sinceTick < first.sinceTick) ? g : first, undefined);
+/** Whether somebody is still on the way to the desk with money. */
+const payerComing = (state: GameState) => state.guests.some(({ phase }) => phase === 'to-desk');
+
+/** Takes the money of the guest who has waited longest, or waits there for one who is still walking over. */
 function useDesk(state: GameState, hero: CharacterState): (OrderEvent | GuestEvent | GrowthEvent)[] {
-  const guest = state.guests.reduce<Guest | undefined>((first, g) =>
-    g.phase === 'paying' && (!first || g.sinceTick < first.sinceTick) ? g : first, undefined);
-  if (!guest) return [];
+  const guest = nextPayer(state);
+  if (!guest) {
+    if (!payerComing(state)) return [];
+    hero.walk = { targetId: DESK_ID, path: [], stepTicks: 0 };
+    return [{ type: 'PAYMENT_AWAITED', characterId: hero.id }];
+  }
   const order = state.orders.find(o => o.guestId === guest.id)!;
   return collectPayment(state, guest, order, hero.id);
+}
+
+/** Whoever waits at the desk takes the money as the guest gets there, or leaves off when nobody is coming. */
+export function serveDesk(state: GameState): (OrderEvent | GuestEvent | GrowthEvent)[] {
+  const hero = state.characters.find(({ walk }) => walk?.targetId === DESK_ID && isAwaiting(walk));
+  if (!hero || (!nextPayer(state) && payerComing(state))) return [];
+  hero.walk = null;
+  return useDesk(state, hero);
 }
 
 /** The load is binned: one write-off, and a plated dish leaves its dirty ware in the hands. */
