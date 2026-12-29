@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { agree } from '../content/dishes';
-import { HERO_STATES, heroRoles } from '../content/heroes';
+import { heroRoles } from '../content/heroes';
 import { findOperation } from '../content/operations';
 import { starsText } from '../content/reviews';
 import { START_REPUTATION } from '../core/reviews';
@@ -44,6 +44,12 @@ const strengthText = ({ left, resting }: CookState) => {
   if (left === null) return null;
   const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return { short: `⏳ ${time}`, full: left ? `сил лишилося на ${time}` : 'відпрацював своє' };
+};
+
+// Keep the whole explanation in the accessible label; the narrow portrait gets a short cue.
+const portraitWords = (words: string) => {
+  const parts = words.trim().split(/\s+/);
+  return parts.length > 3 ? `${parts.slice(0, 3).join(' ')}…` : words;
 };
 
 /** The morning brings it up under the finger that tapped «Перейти до ранку», so a double tap must not open the day. */
@@ -153,14 +159,15 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;
       const shortSignal = signal?.short ?? signal?.reason;
       // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
-      const state: (typeof HERO_STATES)[number] = held || ware ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : 'ready';
-      const doing = id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
-      const words = shortSignal ?? verb ?? step ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ware ? 'З посудом' : ready);
-      const text = !signal && !verb && step !== null && step === onTicket ? '' : words[0]!.toUpperCase() + words.slice(1);
+      const needed = id !== activeHero && (called === id || !!signal);
+      const state = held || ware ? 'carrying' : moving ? 'moving' : id === 'hero-1' && cook?.left === 0 ? 'spent' : null;
+      const doing = needed ? 'ready' : id === 'hero-1' && cook?.resting ? 'resting' : operation?.icon ?? operation?.id ?? state;
+      const words = shortSignal ?? (id === 'hero-1' && cook?.resting ? 'Перерва' : null) ?? verb ?? (ware && step === 'Віднеси посуд на стійку' ? 'Посуд на стійку' : step) ?? held ?? (waits ? 'Чекає місця' : moving ? 'У дорозі' : ware ? 'З посудом' : ready);
+      const text = id === activeHero && !signal && !verb && step !== null && step === onTicket ? '' : portraitWords(words[0]!.toUpperCase() + words.slice(1));
       const statusClass = signal ? `hero-signal hero-signal-${signal.urgency}` : moving ? 'hero-moving' : 'hero-idle';
       return <div className="hero" key={id}>
         <Button data-called={called === id || undefined} onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ware ? ', у руках: посуд' : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
-          <span className="hero-face"><HudPortrait who={hero.frame} /><HudIcon of="status" id={doing} /></span>
+          <span className="hero-face"><HudPortrait who={hero.frame} />{doing && <HudIcon of="status" id={doing} />}</span>
           <span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}
             <small className={statusClass}>{step && !signal ? <span className="hero-step">{text}</span> : text}</small>
           </span>

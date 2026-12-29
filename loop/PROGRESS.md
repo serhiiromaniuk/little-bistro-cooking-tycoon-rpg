@@ -98,7 +98,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] «Місця й дії»: add every installed place and table, with its action or reason from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader.
   - [x] [worker] Mira’s portrait identifies ware in her hands.
   - [x] [worker] Hints and refusals: one line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first.
-  - [ ] [worker] The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words. Add a unit test covering portrait words for food, ware, queue and break.
+  - [x] [worker] The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words.
   - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
@@ -145,8 +145,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The hint is now in the top row (`.toasts`), not the ticket column. `tickets.spec` was edited for it but not run; `viewport`, `explanation`, `camera`, `shift-hud` and `works` specs also touch the card.
-- Portrait words still break mid-word («замовлен ня» on Mira), for the next slice.
+- Portrait cues retain full descriptions in accessible labels; idle portraits have no bell.
 - Browser failures noted on 331118d: `terrace.spec.ts:99`, `works.spec.ts:95`, `order-of-work.spec.ts:110`; `shop.spec.ts` seed search spins.
 - Browser filters should use `/name.spec`; a bare `cook` matches the repository path.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.

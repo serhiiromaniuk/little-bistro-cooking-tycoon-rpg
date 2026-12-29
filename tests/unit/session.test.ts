@@ -1386,3 +1386,29 @@ test('every lesson’s card is short enough for two lines of a phone', () => {
   }
   for (const { id, text, short } of explanations as readonly Lesson[]) expect((short ?? text).length, id).toBeLessThanOrEqual(50);
 });
+
+test('portrait cues stay short for food, ware, queue and breaks, and the bell calls only the other hero', () => {
+  const render = (props: Partial<Parameters<typeof Hud>[0]>) => renderToStaticMarkup(createElement(Hud, { ...hudProps, kitchen: quiet, ...props }));
+  const cue = (html: string, hero: string) => {
+    const button = html.match(new RegExp(`<button[^>]*aria-label="${hero},[^>]*>.*?</button>`))![0];
+    const words = button.match(/<small[^>]*>(?:<span[^>]*>)?([^<]*)/)![1]!;
+    expect(words.trim().split(/\s+/).length).toBeLessThanOrEqual(3);
+    return { button, words };
+  };
+  const food = cue(render({ activeHero: 'hero-2', kitchen: { ...quiet, step: 'Віднеси яєчню на плиту' } }), 'Лев');
+  expect(food.words).toBe('Віднеси яєчню на…');
+  expect(food.button).toContain('Віднеси яєчню на плиту');
+  expect(food.button).not.toContain('status-ready');
+  const ware = cue(render({ kitchen: { ...quiet, wareHands: [false, true], miraStep: 'Віднеси посуд на стійку' } }), 'Міра');
+  expect(ware.words).toBe('Посуд на стійку');
+  expect(ware.button).toContain('у руках: посуд');
+  const queue = cue(render({ notices: [{ id: 'queue', urgency: 'critical', reason: 'У гостя закінчується терпіння', short: 'Мало терпіння' }] }), 'Міра');
+  expect(queue.words).toBe('Мало терпіння');
+  expect(queue.button).toContain('status-ready');
+  const rest = cue(render({ activeHero: 'hero-2', cook: { left: 0, resting: 5, offer: false, busy: false } }), 'Лев');
+  expect(rest.words).toBe('Перерва');
+  expect(rest.button).toContain('status-resting');
+  const called = cue(render({ switchPrompt: 'hero-2' }), 'Міра');
+  expect(called.button).toContain('status-ready');
+  expect(cue(render({ switchPrompt: 'hero-1' }), 'Лев').button).not.toContain('status-ready');
+});

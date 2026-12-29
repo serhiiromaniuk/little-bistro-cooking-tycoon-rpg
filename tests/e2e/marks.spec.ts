@@ -99,7 +99,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
       const lev = hud.getByRole('button', { name: /^Лев,/ }), mira = hud.getByRole('button', { name: /^Міра,/ });
       await expect(lev).toHaveAccessibleName(/у руках: Яєчня/);
       expect(await paintedIcons(lev, 'hud')).toEqual(['status-carrying']);
-      expect(await paintedIcons(mira, 'hud')).toEqual(['status-ready']);
+      expect(await paintedIcons(mira, 'hud')).toEqual([]);
       await page.screenshot({ path: test.info().outputPath(`hud-held-${viewport.width}.png`) });
       await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
 
@@ -110,7 +110,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
       await expect.poll(() => paintedIcons(lev, 'hud'), { timeout: 15_000 }).toEqual(['status-wash']);
       await expect(page.locator('.hud-actions').getByRole('button', { name: /^Потім:/ }).first()).toBeVisible();
       for (const button of await page.locator('.hud-bottom button, .hud-actions button').all()) await expect(button).toBeInViewport({ ratio: 1 });
-      for (const hero of [lev, mira]) await expect(hero.locator('.icon')).toBeInViewport({ ratio: 1 });
+      await expect(lev.locator('.icon')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: test.info().outputPath(`hud-busy-${viewport.width}.png`) });
     });
   });

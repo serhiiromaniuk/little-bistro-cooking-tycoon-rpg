@@ -242,3 +242,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 places panel: on both phones cook and serve one order from the list by thumb and with VoiceOver/TalkBack; check row reach, scrolling and that focus stays on the row. Desktop Chromium only, renderer provisional.
 - T59 ware portrait: check Mira’s status with dirty ware on both phones; unit tests only, renderer provisional.
 - T59 hints: on both phones check the hint and refusal line at the top is readable, «✓» is easy to tap and the ringed portrait is noticed. Desktop Chromium only, renderer provisional.
+
+- T59 portrait cues and bell: phone check postponed to the owner.

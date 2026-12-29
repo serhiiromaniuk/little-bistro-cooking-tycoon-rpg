@@ -71,7 +71,7 @@ button:disabled { opacity: .6; cursor: default; }
   width: 120px; min-height: 48px; padding: var(--space-1); --portrait: 36px;
 }
 .hero-text { min-width: 0; }
-.hero-text small { display: block; font-size: var(--type-small); font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+.hero-text small { display: block; font-size: var(--type-small); font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-strength { font: 400 var(--type-small)/1 var(--heading); color: #d6f3c8; white-space: nowrap; }
 .hero-strength[data-spent], .hero-signal-critical { color: #ffb4a8; }
 .hero-signal-warning { color: var(--gold); }
