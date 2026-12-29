@@ -56,7 +56,7 @@ def handed(person, frame):
     standing picture stands in for any of these.
     """
     clip = clip_of(frame)
-    return person == 'standing' or clip in HANDED or (clip == 'walk' and person in GUESTS)
+    return (person == 'standing' and '-sit-' not in frame) or clip in HANDED or (clip == 'walk' and person in GUESTS)
 
 
 def frames_of(person):
@@ -114,7 +114,8 @@ SHEETS = {
                 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack'),
-    'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back')),
+    'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back'))
+                + tuple(f'standing-{kind}-sit-front' for kind, person in STANDING.items() if person in GUESTS),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
     # The faces of the cast, for the interface: pack.py keeps this sheet away from the room's textures.
     'portraits': tuple(f'portrait-{name}' for name in PEOPLE),
@@ -206,7 +207,11 @@ def cut_table():
 
 
 def standing(frame):
-    _, kind, direction = frame.split('-')
+    parts = frame.split('-')
+    kind, direction = parts[1], parts[-1]
+    if len(parts) == 4:
+        person = STANDING[kind]
+        return figure(person, f'{person}-sit-front-01')
     if kind == 'couple':
         return couple(STANDING[kind], 'idle', direction)
     pivot = figure(STANDING[kind])
@@ -434,7 +439,7 @@ def main():
                 model = (lambda: standing(name)) if sheet == 'standing' else (lambda: figure(sheet, name))
                 # The chair has the shadow of whoever sits on it. One person's is narrow, or it alone widens every frame.
                 wide = 21 if 'couple' in name else 18 if sheet == 'standing' else 16
-                shadow = None if sheet in PEOPLE and clip_of(name) in SEATED else ((32, 67.5), (wide, 4))
+                shadow = None if (sheet in PEOPLE and clip_of(name) in SEATED) or (sheet == 'standing' and '-sit-' in name) else ((32, 67.5), (wide, 4))
                 frames[name] = render(name, model, (64, 72), (32, 67), shadow)
             else:
                 frames[name] = render(name, *ROOMS[name])

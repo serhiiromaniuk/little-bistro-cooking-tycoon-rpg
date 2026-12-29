@@ -69,6 +69,13 @@ export function seatClip({ phase, smiling }: { phase: Guest['phase']; smiling: b
   return clip === 'idle' || clip === 'walk' ? null : smiling ? 'pleased' : clip;
 }
 
+/** The shared fallback keeps seated guests on their chairs until their look is loaded. */
+export function fallbackPose(person: string, seat: SeatPose | null | undefined, step: Step | null | undefined, previous: Pose): Pose {
+  if (seat && !step) return { frame: person.replace('-front', '-sit-front'), flip: seat.left };
+  const back = step ? step.dx + step.dy < 0 : previous.frame.endsWith('-back');
+  return { frame: back ? person.replace('-front', '-back') : person, flip: step ? step.dx < step.dy : previous.flip };
+}
+
 /** What a person plays at each operation. `put` and `take` are at the stove and the counter, `pass` at the pass. */
 export const workClips: Readonly<Record<string, ClipId>> = {
   order: 'write', board: 'write', clear: 'clear', warn: 'talk', greeting: 'talk', pickup: 'reach', deliver: 'reach', return: 'reach', payment: 'reach',

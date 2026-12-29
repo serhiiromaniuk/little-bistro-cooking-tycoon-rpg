@@ -42,7 +42,7 @@ function fullHall(types: readonly GuestTypeId[] = TYPES): GameState {
 
 /** The pictures the room draws these guests with, without the pose they are in. */
 async function looks(page: Page, ids: readonly string[]) {
-  const read = () => page.evaluate(ids => ids.map(id => window.__bistro?.spriteClip?.(id)?.replace(/-(walk|idle|sit|eat|pleased)-.*$/, '') ?? null), ids);
+  const read = () => page.evaluate(ids => ids.map(id => window.__bistro?.spriteClip?.(id)?.replace(/^(standing-[^-]+)-sit-front$/, '$1-front').replace(/-(walk|idle|sit|eat|pleased)-.*$/, '') ?? null), ids);
   await expect.poll(read).not.toContain(null);
   return Object.fromEntries((await read()).map((look, i) => [ids[i], look]));
 }
@@ -145,7 +145,7 @@ test('a failed look leaves a playable room and is retried', async ({ page }) => 
   const clip = await restoreGuest(page);
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(2);
-  expect(await clip()).toBe('standing-student-front');
+  expect(await clip()).toBe('standing-student-sit-front');
   expect(attempts).toBe(1);
   await expect.poll(clip, { timeout: 10_000 }).toMatch(/^student-1-sit-front-0[12]$/);
   expect(attempts).toBe(2);
@@ -162,7 +162,7 @@ for (const leaves of [false, true]) {
     const requested = page.waitForRequest('**/student-1-*.webp');
     const clip = await restoreGuest(page, leaves ? 1 : 2700);
     await requested;
-    expect(await clip()).toBe('standing-student-front');
+    expect(await clip()).toBe('standing-student-sit-front');
     await waitForLane(page);
     const textures = () => page.evaluate(() => window.__bistro!.perf!().textures);
     const before = await textures();
@@ -246,6 +246,10 @@ test('mixed guests in the seeded rooms, pictured at the four sizes', async ({ pa
   const first = new Set(chosen.slice(0, 6));
   const expected = Object.fromEntries(state.guests.map((guest, i) => [guest.id, first.has(chosen[i]!) ? chosen[i] : `standing-${guest.type}-front`]));
   await expect.poll(() => looks(page, state.guests.map(guest => guest.id))).toEqual(expected);
+  for (const guest of state.guests.filter(guest => guest.tableId)) {
+    await expect.poll(() => page.evaluate(id => window.__bistro!.spriteClip!(id), guest.id))
+      .toMatch(/-(sit|eat|pleased)-front/);
+  }
   const note = page.getByRole('button', { name: 'Зрозуміло' });
   if (await note.isVisible()) await note.tap();
   await pictures(page, SIZES, width => page.screenshot({ path: info.outputPath(`large-hall-${width}.png`) }));

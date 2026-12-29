@@ -78,9 +78,9 @@ test('all ten types in one hall at both phone sizes', async ({ page }, info) => 
   await resumeWithLooks(page, 6);
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
-  // The first six sit in their own clips. The other two stand beside their chairs.
+  // The first six use their own clips; the rest use the seated fallback.
   await expect.poll(() => page.evaluate(ids => ids.map(id => window.__bistro!.spriteClip!(id)), state.guests.slice(0, 8).map(g => g.id)))
-    .toEqual(seated.map((type, i) => i >= 6 ? `standing-${type}-front` : expect.stringMatching(`^${type}(-\\d)?-${i === 0 ? 'eat' : 'sit'}-front-0\\d$`)));
+    .toEqual(seated.map((type, i) => i >= 6 ? `standing-${type}-sit-front` : expect.stringMatching(`^${type}(-\\d)?-${i === 0 ? 'eat' : 'sit'}-front-0\\d$`)));
   for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await page.setViewportSize({ width, height });
     // The room is framed anew on a frame after the change.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { guestTypes } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
 import { planDay } from '../../src/core/guests';
 import { createGameState } from '../../src/core/state';
@@ -9,7 +10,7 @@ import { worksAt } from '../../src/core/state';
 import { findDish } from '../../src/content/dishes';
 import { artPlace, SCALE, sheets } from '../../src/scene/art';
 import { project, view } from '../../src/scene/iso';
-import { cast, clipFrames, clips, facesLeft, guestClips, hasBack, playClip, seatClip, taskWork, workClip, type ClipId } from '../../src/scene/motion';
+import { cast, clipFrames, clips, facesLeft, fallbackPose, guestClips, hasBack, playClip, seatClip, taskWork, workClip, type ClipId } from '../../src/scene/motion';
 
 const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
 
@@ -223,11 +224,23 @@ describe('clips', () => {
   });
 
   it('stores the hand of every standing figure, on the side nearer the camera in each direction', () => {
-    const standing = Object.entries(sheets.get('standing')!.frames);
+    const standing = Object.entries(sheets.get('standing')!.frames).filter(([name]) => !name.includes('-sit-'));
     expect(standing).toHaveLength(28);
     for (const [name, { hand, foot, chin }] of standing) {
       expect(hand![0], name).toBeGreaterThan(foot[0]);
       expect(hand![1], name).toBeGreaterThan(chin![1]);
+    }
+  });
+
+  it('seats every fallback type in all seated poses and mirrors it on either side', () => {
+    for (const { id } of guestTypes) for (const clip of ['sit', 'eat', 'pleased'] as const) for (const left of [false, true]) {
+      const person = `standing-${id}-front`;
+      const pose = fallbackPose(person, { clip, left }, null, { frame: person, flip: false });
+      expect(pose).toEqual({ frame: `standing-${id}-sit-front`, flip: left });
+      expect(artPlace(pose.frame)?.sheet).toBe('standing');
+      expect(artPlace(pose.frame)?.frame.foot).toEqual([96, 201]);
+      expect(fallbackPose(person, { clip, left }, { dx: -1, dy: 0, distance: 0 }, pose))
+        .toEqual({ frame: `standing-${id}-back`, flip: true });
     }
   });
 

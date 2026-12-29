@@ -24,7 +24,7 @@ def project(looks, room_scale):
     heroes, staff = sheets(('lev', 'mira')), sheets(('helper', 'waiter', 'cook', 'assistant'))
     guests = {name: sheet(name)[:2] for name in GUESTS}
     people = heroes[0] + staff[0] + sum(size for size, _ in guests.values())
-    # A standing figure in each direction for every guest type and worker.
+    # Standing figures in both directions, and a seated frame for each guest type.
     fallback = sheet('standing')
     people += fallback[0]
     rooms = sum(sheet(name)[0] + (DEST / f'{name}-mask.webp').stat().st_size

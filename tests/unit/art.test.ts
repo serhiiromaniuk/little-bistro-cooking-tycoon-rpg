@@ -80,6 +80,7 @@ describe('pictures by need', () => {
   it('has both directions for each guest type and worker, shared between looks', () => {
     const frames = [...guestTypes.map(g => g.id), ...staff.map(w => w.frame)]
       .flatMap(type => [standing(type), standing(type, true)]);
+    frames.push(...guestTypes.map(({ id }) => `standing-${id}-sit-front`));
     expect(Object.keys(sheets.get('standing')!.frames).sort()).toEqual(frames.sort());
     for (const look of guests) {
       expect(standing(look)).toBe(standing(look.replace(/-[1-4]$/, '')));

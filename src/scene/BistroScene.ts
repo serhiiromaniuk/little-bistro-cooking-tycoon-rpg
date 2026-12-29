@@ -13,7 +13,7 @@ import type { TaskStage } from '../core/state';
 import { PREP_PLACES } from '../core/stock';
 import { ASSEMBLE_ID, CHOP_ID, MIX_ID } from '../core/recipes';
 import { compareDepth, depthKey, project, view } from './iso';
-import { cast, facesLeft, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
+import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
 import { stressCast, type StressFigure } from './stress';
@@ -971,11 +971,9 @@ export class BistroScene extends Phaser.Scene {
     if (person.startsWith('standing-')) {
       // Only the stress scene takes a look away from somebody who stays.
       if (!image.frame.name.startsWith('standing-')) setArt(image, person);
-      const back = step ? step.dx + step.dy < 0 : image.frame.name.endsWith('-back');
-      const frame = back ? person.replace('-front', '-back') : person;
+      const { frame, flip } = fallbackPose(person, state.seat, step, { frame: image.frame.name, flip: image.flipX });
       if (image.frame.name !== frame) image.setFrame(frame);
-      if (step) image.setFlipX(step.dx < step.dy);
-      else if (state.seat) image.setFlipX(state.seat.left);
+      image.setFlipX(flip);
       return;
     }
     if (image.frame.name.startsWith('standing-')) setArt(image, person);
@@ -1048,7 +1046,7 @@ export class BistroScene extends Phaser.Scene {
       const look = this.people.picture(lookOf(guest.type, guest.id));
       let sprite = this.guests.get(guest.id);
       const seat = (guest.tableId ? seats.get(guest.tableId) : sprite?.seat) ?? null;
-      const sits = !!cast[look]?.includes('sit');
+      const sits = !!cast[look]?.includes('sit') || look.startsWith('standing-');
       const base = guestFoot(guest, seat, seat && (sits ? seat.chair : seat.stand));
       const offset = feet.get(guest.id)!;
       const foot = { x: base.x + (offset.x - guest.foot.x), y: base.y + (offset.y - guest.foot.y) };
@@ -1074,7 +1072,7 @@ export class BistroScene extends Phaser.Scene {
       }
       this.pose(sprite.image, look, { step: guest.step, returning: !!guest.returning, seat: clip && seat && { clip, left: seat.left }, ahead: 5 * Number(guest.id.split('-')[1]) });
       // The height of the pose, not of each frame, or the marks would bob with every step.
-      sprite.head = headroom(clip && sits ? `${look}-sit-front-01` : look);
+      sprite.head = headroom(clip && sits ? look.startsWith('standing-') ? look.replace('-front', '-sit-front') : `${look}-sit-front-01` : look);
       sprite.barred = this.showPatience(sprite.patience, guest.phase === 'leaving' ? null : guest.patience, !SEATED.has(guest.phase));
       setArt(sprite.bubble, guest.smiling ? 'bubble-smile' : 'bubble-order').setVisible(guest.smiling || guest.phase === 'ordering');
     }
