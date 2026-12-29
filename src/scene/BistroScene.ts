@@ -592,13 +592,13 @@ export class BistroScene extends Phaser.Scene {
     const boxes = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.getBoundingClientRect())
       .filter(box => box.width && box.height)
       .map(box => ({ left: Math.round(box.left - origin.left) - padding, top: Math.round(box.top - origin.top) - padding, right: Math.round(box.right - origin.left) + padding, bottom: Math.round(box.bottom - origin.top) + padding }));
-    const hard = boxes('.hud-top button, .hud-bottom button, .hud-actions button, .side-column > :not(details, .tickets), .ticket, .ticket-more, .side-column > details > summary, .hud > .hint-card, .fullscreen-note, .dev-panel > button');
+    const hard = boxes('.hud-info, .hud-buttons button, .hud-bottom button, .hud-actions button, .side-column > :not(details, .tickets), .ticket, .ticket-more, .side-column > details > summary, .fullscreen-note, .dev-panel > button');
     const work = boxes('.task-panel');
     if (work.length) hard.push(...work);
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
     const line = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
     const soft = work.length ? line : [...line, ...boxes('.panel-spot')];
-    return { hard, talk: boxes('.toast-story > .story-lines'), soft, panels: boxes('.prep-panel, .ui-panel, .toasts > [role="status"], .side-column > details') };
+    return { hard, talk: boxes('.toast-story > .story-lines'), soft, panels: boxes('.prep-panel, .ui-panel, .toasts > *, .side-column > details') };
   }
   /**
    * Every place where a guest sits or pays, taken or not, so that the room stands still while they come and

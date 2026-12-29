@@ -18,7 +18,7 @@ import { raw, awaitEggs, awaitToast, pan, plated, takeWares } from './waiting';
 import { heatNotices } from '../../src/ui/notices';
 import { HintCard } from '../../src/ui/HintCard';
 import { PauseOverlay } from '../../src/ui/PauseOverlay';
-import { lessons } from '../../src/content/story';
+import { explanations, lessons, type Lesson } from '../../src/content/story';
 import type { Hint } from '../../src/core/story';
 import { expiryOf } from '../../src/core/stock';
 
@@ -1136,7 +1136,10 @@ test('the card names the hero and the station, asks for the portrait, and the pa
   const hint: Hint = { lessonId: 'serve', characterId: 'hero-2', targetId: 'pass', operationId: null };
   const card = (activeHero: string, shown = hint) => renderToStaticMarkup(createElement(HintCard, { hint: shown, activeHero, skip: () => {} }));
   expect(card('hero-1')).toContain('Міра → видача');
-  expect(card('hero-1')).toContain('Забери страву з видачі. Спершу обери Міру.');
+  // The other hero's portrait comes first, so the card asks for nothing else.
+  expect(card('hero-1')).toContain('Спершу обери Міру.');
+  expect(card('hero-1')).not.toContain('Забери страву з видачі');
+  expect(card('hero-2')).toContain('Забери страву з видачі.');
   expect(card('hero-2')).not.toContain('Спершу обери');
   expect(card('hero-2', { ...hint, targetId: 'table-1' })).toContain('Віднеси страву гостю');
   expect(card('hero-1', { lessonId: 'open', characterId: null, targetId: null, operationId: null })).toContain('Відкриття');
@@ -1329,4 +1332,57 @@ test('lab trials and names are committed before the night screen shows them', as
   session.nameVariant(1, 'Тепла мрія');
   await settle();
   expect(durable.at(-1)!.state.lab.book).toEqual([{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }]);
+});
+
+const hudProps = { minute: 0, clock: { day: 1, phase: 'service', minute: 540 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero: 'hero-1', toggleOverview: () => {}, overview: false, switchPrompt: null, walking: '' } as const;
+const quiet: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null };
+
+test('one line at a time: an open panel, then a refusal, then the news, then the hint', () => {
+  const card = createElement('section', { className: 'hint-card' });
+  const hud = (props: Partial<Parameters<typeof Hud>[0]>) => renderToStaticMarkup(createElement(Hud, { ...hudProps, hintCard: card, kitchen: quiet, ...props }));
+  const lines = (html: string) => ['order-rejection', 'switch-prompt', 'order-message', 'hint-card'].filter(name => html.includes(name));
+  expect(lines(hud({}))).toEqual(['hint-card']);
+  expect(lines(hud({ message: 'Гість пішов' }))).toEqual(['order-message']);
+  expect(lines(hud({ message: 'Гість пішов', rejection: 'Станція зайнята' }))).toEqual(['order-rejection']);
+  expect(lines(hud({ message: 'Гість пішов', switchPrompt: 'hero-2' }))).toEqual(['switch-prompt']);
+  // News of what the room already shows lets a due hint through, and only a hint.
+  expect(lines(hud({ message: 'Чай в руках', kitchen: { ...quiet, newsYields: true } }))).toEqual(['hint-card']);
+  expect(lines(hud({ message: 'Чай в руках', hintCard: null, kitchen: { ...quiet, newsYields: true } }))).toEqual(['order-message']);
+  // The board's chooser is a panel.
+  const prep = { offer: { dishes: ['salad'], dishId: 'salad', portions: 1, freePlaces: null, costMinor: 0, lastDay: 2, swapped: [], more: false, seconds: 1, handSeconds: 1, refusal: null }, choose: () => {}, change: () => {}, confirm: () => {}, close: () => {} };
+  expect(lines(hud({ rejection: 'Станція зайнята', prep }))).toEqual([]);
+});
+
+test('the hint points at the other hero’s portrait before anything in the room', () => {
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', phaseStartTick: state.tick, activeCharacterId: 'hero-2' });
+  state.story.learned = ['intro'];
+  const session = createSession(() => {}, { state });
+  const kitchen = () => JSON.parse(session.kitchenSnapshot()) as Kitchen;
+  expect((JSON.parse(session.hint()) as Hint).characterId).toBe('hero-1');
+  expect([kitchen().called, session.hintTarget()]).toEqual(['hero-1', null]);
+  const portraits = renderToStaticMarkup(createElement(Hud, { ...hudProps, activeHero: 'hero-2', kitchen: kitchen() }));
+  expect(portraits.match(/data-called="true"[^>]*aria-label="Лев,/g)).toHaveLength(1);
+  session.selectHero('hero-1');
+  expect(kitchen().called).toBeNull();
+  expect(session.hintTarget()).not.toBeNull();
+});
+
+test('«Викинути» is not offered while Lev is still collecting, where it is always refused', () => {
+  const state = awaitEggs(createGameState(1));
+  const lev = state.characters[0]!;
+  lev.carrying = raw('toast');
+  lev.task = { operationId: 'take', targetId: 'dry-shelf', stage: 'walking', mode: 'passive', progress: 0, boostTicks: 0, boosted: 0, dishId: 'toast' };
+  const session = createSession(() => {}, { state });
+  const kitchen = JSON.parse(session.kitchenSnapshot()) as Kitchen;
+  expect(renderToStaticMarkup(createElement(Hud, { ...hudProps, kitchen }))).not.toContain('Викинути');
+  session.discardFood('hero-1');
+  expect(session.rejection()).toBe('Спершу хай дороблять почате');
+});
+
+test('every lesson’s card is short enough for two lines of a phone', () => {
+  for (const { id, text, at } of lessons as readonly Lesson[]) {
+    for (const words of [text, ...Object.values(at ?? {})]) expect(words.length, id).toBeLessThanOrEqual(50);
+  }
+  for (const { id, text, short } of explanations as readonly Lesson[]) expect((short ?? text).length, id).toBeLessThanOrEqual(50);
 });

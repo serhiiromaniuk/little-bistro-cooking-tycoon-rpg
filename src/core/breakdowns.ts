@@ -115,9 +115,6 @@ export function keptLoad(state: Today & Pick<GameState, 'stations' | 'dishwasher
   return id === 'sink' && state.wares.plate.dirty + state.wares.cup.dirty ? 'Посуд у мийці лишається: його можна мити, тільки довше.' : null;
 }
 
-/** What the player is told of a fault, with what still works. */
-export const faultText = ({ fault, stillWorks }: Breakdown): string => `${fault.headline}. ${stillWorks}`;
-
 /**
  * Whole progress gained this tick, preserving fractional speed over time without saving it. The
  * station's fitting (D09) depends on whether a stroke's boost lasts, and adds to a breakdown's slowing

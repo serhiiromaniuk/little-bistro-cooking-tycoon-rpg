@@ -264,13 +264,14 @@ describe('REPAIR', () => {
 });
 
 describe('the session at a breakdown', () => {
-  it('refuses with what still works, offers the repair and shows it paid', () => {
+  it('names the fault to a tap, offers the repair with what still works and shows it paid', () => {
     const { state, fault } = broken('stove', 'out', ['second-burner']);
     const session = createSession(() => {}, { state });
     expect(session.broken()).toEqual({ targetId: 'stove', out: true });
     expect(JSON.parse(session.repairSnapshot())).toEqual({ headline: fault.fault.headline, stillWorks: fault.stillWorks, costMinor: fault.repairMinor, affordable: true });
     session.walkTo('stove');
-    expect(session.rejection()).toBe(`${fault.fault.headline}. ${fault.stillWorks}`);
+    // One short line says why; what still works is in the repair panel, checked above.
+    expect(session.rejection()).toBe(fault.fault.headline);
     session.repair();
     expect(session.broken()).toBeNull();
     expect(session.repairSnapshot()).toBe('null');

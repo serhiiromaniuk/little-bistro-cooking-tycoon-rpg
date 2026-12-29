@@ -74,7 +74,7 @@ async function clear(page: Page) {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { name: element.getAttribute('aria-label') ?? element.textContent, left, top, right, bottom };
   }).filter(box => box.right > box.left));
-  const column = await read('.ticket, .ticket-more, .side-column > .hint-card, .compact-story > summary');
+  const column = await read('.ticket, .ticket-more, .toasts > .hint-card, .compact-story > summary');
   const others = await read('.hud-top button, .hud-bottom button, .hud-actions button, .dev-panel > button');
   for (const [i, a] of column.entries()) for (const b of [...others, ...column.slice(i + 1)]) expect(apart(a, b), `${a.name} / ${b.name}`).toBe(true);
 }
@@ -87,7 +87,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
       test(`${count} orders at ${width}×${height}, ${largeText ? 'large' : 'normal'} text`, async ({ page }, info) => {
         await page.setViewportSize({ width, height });
         if (largeText) await page.addInitScript(() => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: true })));
-        // One order leaves the column to a hint as well.
+        // One order, with a hint due at the top of the screen.
         await start(page, orders(count, count === 1));
         const tickets = page.locator('.ticket');
         await expect(tickets).toHaveCount(Math.min(count, 3));
@@ -103,7 +103,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         }
         await expect(tickets.first().locator('.ticket-next')).toHaveText('Немає чистих тарілок');
         await expect(tickets.first().locator('.ticket-alert')).toHaveText('⚠');
-        if (count === 1) await expect(page.locator('.side-column > .hint-card')).toBeVisible();
+        if (count === 1) await expect(page.locator('.toasts > .hint-card')).toBeVisible();
         await whole(page, '.tickets');
         await clear(page);
         await page.screenshot({ path: info.outputPath('tickets.png') });

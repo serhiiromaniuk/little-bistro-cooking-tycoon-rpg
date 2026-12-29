@@ -105,8 +105,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
   const first = kitchen.tickets[0];
   const onTicket = compact && first ? first.call?.words ?? first.next : null;
   // A full column sends the talk behind the top line: three tickets fill it, two with large text, where a hint counts as one.
-  const rows = kitchen.tickets.length + (largeText && kitchen.tickets.length === 1 && hintCard ? 1 : 0);
-  const storyInColumn = kitchen.tickets.length > 0 && rows < (largeText ? 2 : TICKETS_SHOWN);
+  const storyInColumn = kitchen.tickets.length > 0 && kitchen.tickets.length < (largeText ? 2 : TICKETS_SHOWN);
   const rating = starsText(reputation);
   const day = `День ${gameClock.day}`;
   // The board's chooser is no part of the list, so the list makes way for it.
@@ -114,6 +113,15 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
   // What the list says of the last tap, or else what the hero in front is on the way to do.
   const inFront = activeHero === 'hero-1' ? kitchen.step : kitchen.miraStep;
   const said = rejection || message || (inFront ? `${heroRoles[activeHero as HeroId].name}: ${inFront}` : '');
+  const placesOpen = panel === 'places' && !paused;
+  // One line at a time (RL (d)): an open panel first, then what a tap was answered, then the news, then the hint.
+  const line = shiftOpen || actionsOpen || ordersOpen || repairOpen || placesOpen || (ticket && !paused) || (prep && !paused) ? null
+    : rejection ? <Toast className="order-rejection">{rejection}</Toast>
+    : switchPrompt ? <Toast className="switch-prompt">Це робота {heroRoles[switchPrompt].genitive}.<Button onClick={() => selectHero(switchPrompt)}>Перемкнути</Button></Toast>
+    : message && !(kitchen.newsYields && hintCard && !task) ? <Toast className="order-message">{message}</Toast>
+    : !task && hintCard;
+  // The portrait to tap before anything in the room.
+  const called = switchPrompt ?? kitchen.called;
   return <div className="hud" data-compact={compact || undefined} aria-label="Ігрова панель">
     <div className="hud-top">
       <Button className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={event => open('day', event.currentTarget)}
@@ -121,7 +129,8 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
         <Chip>{day}{clock && ` · ${clock}`}</Chip>
         <Chip>{money(cash)}</Chip><Chip>{rating}</Chip><span aria-hidden="true">▾</span>
       </Button>
-      <div>
+      <div className="toasts">{line}</div>
+      <div className="hud-buttons">
         {gameClock.phase === 'morning' && <OpenButton open={openBistro} paused={paused} />}
         <Button className="view-bistro" disabled={paused} onClick={viewBistro}>Бістро</Button>
         <IconButton label="Пауза" className="pause-button" onClick={pause}><i /></IconButton>
@@ -150,7 +159,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const text = !signal && !verb && step !== null && step === onTicket ? '' : words[0]!.toUpperCase() + words.slice(1);
       const statusClass = signal ? `hero-signal hero-signal-${signal.urgency}` : moving ? 'hero-moving' : 'hero-idle';
       return <div className="hero" key={id}>
-        <Button onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ware ? ', у руках: посуд' : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
+        <Button data-called={called === id || undefined} onClick={() => selectHero(id)} aria-pressed={activeHero === id} aria-label={`${hero.name}, ${description}${held ? `, у руках: ${held}` : ware ? ', у руках: посуд' : ''}${strength ? `, ${strength.full}` : ''}${signal ? `, ${signal.reason}` : ''}`}>
           <span className="hero-face"><HudPortrait who={hero.frame} /><HudIcon of="status" id={doing} /></span>
           <span className="hero-text">{hero.name}{strength && <span className="hero-strength" data-spent={cook!.left === 0 || undefined}> {strength.short}</span>}
             <small className={statusClass}>{step && !signal ? <span className="hero-step">{text}</span> : text}</small>
@@ -169,23 +178,15 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     {/* The chooser takes the place of the hand work; a pause covers both. */}
     {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
     {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} story={storyInColumn ? null : story} close={close} places={() => setPanel('places')} />}
-    {panel === 'places' && !paused && <PlacesPanel places={places} activeHero={activeHero} selectHero={selectHero} said={said} switchPrompt={switchPrompt} shelve={kitchen.shelve ? shelveAndTake : null}
+    {placesOpen && <PlacesPanel places={places} activeHero={activeHero} selectHero={selectHero} said={said} switchPrompt={switchPrompt} shelve={kitchen.shelve ? shelveAndTake : null}
       close={() => { close(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.hud-info')?.focus()); }} />}
     {ticket && !paused && <TicketPanel key={ticket.id} ticket={ticket} refuse={refuseOrder} prioritize={prioritizeOrder} warn={warnGuest} close={close} />}
     {ordersOpen && <OrdersPanel tickets={kitchen.tickets} open={orderId => open({ orderId })} close={close} />}
     {repairOpen && <RepairPanel {...repair} close={close} />}
     <div className="side-column">
       {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} open={(orderId, button) => open({ orderId }, button)} showAll={button => open('orders', button)} />}
-      {/* With tickets the camera frames the room beside this column; without them the room leaves the right edge free.
-          Two orders fill the column by themselves, so then the hint waits. */}
-      {kitchen.tickets.length === 1 && hintCard}
       {story && storyInColumn && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
     </div>
-    {kitchen.tickets.length === 0 && hintCard}
-    <div className="toasts">
-      {(rejection || message) && <Toast className={rejection ? "order-rejection" : "order-message"}>{rejection || message}</Toast>}
-      {switchPrompt && <Toast className="switch-prompt">Це робота {heroRoles[switchPrompt].genitive}.<Button onClick={() => selectHero(switchPrompt)}>Перемкнути</Button></Toast>}
-      <div className="toast-story">{story}</div>
-    </div>
+    <div className="talk"><div className="toast-story">{story}</div></div>
   </div>;
 }

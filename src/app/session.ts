@@ -22,7 +22,7 @@ import { findExplanation } from '../content/story';
 import { adviceOf, comicOf, explanationOf, hintOf, sceneOf, wareHint, type NightTab } from '../core/story';
 import { findStrip, type Strip } from '../content/comics';
 import { temporaryFixOf } from '../core/modifications';
-import { activeBreakdown, patchActive, faultText, isOut, isSlow, keptLoad, SLOW_PERCENT, stationOf } from '../core/breakdowns';
+import { activeBreakdown, patchActive, isOut, isSlow, keptLoad, SLOW_PERCENT, stationOf } from '../core/breakdowns';
 import type { SceneId } from '../content/story';
 import { spotOf, TICKS_PER_CELL } from '../core/movement';
 import { cellKey } from '../core/paths';
@@ -137,6 +137,10 @@ export interface Kitchen {
   miraStep: string | null;
   /** The pan «Відкласти й зняти» is offered for, after a tap on it with full hands. */
   shelve: StoveSlot | null;
+  /** The hero whose portrait the hint asks for first. */
+  called?: HeroId | null;
+  /** Whether the news is only routine while a move hint is due, so the hint takes its line. */
+  newsYields?: boolean;
 }
 /** What the room shows of the order of work. Nothing here is saved, and hints do not hide it. */
 export interface RoomMarks {
@@ -212,7 +216,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const cooking = STOVE_SLOTS.flatMap((slot, i) => stages[i] === previousStages[i] || state.stations[slot]?.food.byStaff ? []
       : stages[i] === 'soon' ? [soonText(stoveDish(slot)!)]
       : stages[i] === 'ready' ? [`${readyText(stoveDish(slot)!)} до зняття`] : []);
-    if (cooking.length) setMessage(cooking.join(' · '));
+    if (cooking.length) setMessage(cooking.join(' · '), true);
     const spent = isSpent(state);
     if (spent && !wasSpent) setMessage('Лев відпрацював своє: доготує тільки почате');
     wasSpent = spent;
@@ -239,6 +243,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let rejectionUntil = 0;
   let message: string | null = null;
   let messageUntil = 0;
+  /** Whether the news only confirms what the room already shows, so a due hint may take its line. */
+  let messageRoutine = false;
   /** The scene on screen. The state keeps that it was seen; only its time on screen lives here. */
   let played: { id: SceneId; screen: 'evening' | 'night' | null; until: number } | null = null;
   const screenOf = ({ phase }: GameState) => phase === 'evening' || phase === 'night' ? phase : null;
@@ -375,10 +381,21 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       aside: state.aside && { dishId: state.aside.dishId, stepsDone: state.aside.stepsDone, number: ticketFor(state, state.aside) },
     };
   };
+  /** Where the hint points: at the model, or first at the portrait of the hero it asks for. */
+  const pointing = (): { hero: HeroId | null; station: string | null } => {
+    const move = hintOf(state);
+    // «Викинути» stands under no station; a wanted cup or plate is Lev's to fetch.
+    const station = move?.characterId && !move.targetId ? null : move?.targetId ?? wareHint(state);
+    const hero = move?.characterId ?? (station && !move?.targetId ? 'hero-1' : null);
+    return hero && hero !== state.activeCharacterId ? { hero, station: null } : { hero: null, station };
+  };
   /** Worked out once for all the frames between two changes. */
   let marks: RoomMarks | null = null;
   /** The tickets, what each hero holds and the food on the pass, as one string that changes with them. */
   const kitchenSnapshot = () => JSON.stringify({
+    called: pointing().hero,
+    // Why a hired hand waits is routine as well: it stands for as long as they do.
+    newsYields: (message === null || messageRoutine) && !!hintOf(state),
     tickets: orderTickets(state),
     hands: state.characters.map(({ carrying }) => carrying?.dishId ?? null),
     wareHands: state.characters.map(({ load }) => !!load?.length),
@@ -432,7 +449,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let announcedHint = hint();
   let announcedHintsOn = hintsOn();
   // News replaces an old refusal: «ще готується» must not hide that the eggs are ready.
-  const setMessage = (text: string) => { message = text; messageUntil = state.tick + 40; rejection = null; };
+  const setMessage = (text: string, routine = false) => { message = text; messageRoutine = routine; messageUntil = state.tick + 40; rejection = null; };
   const refusals: Record<string, string> = {
     'other-hero': 'Це чужа робота', 'no-board': 'Немає дошки меню',
     'nothing-to-warn': 'Попереджати вже нема кого', 'nothing-to-wash': 'Візьми посуд зі стійки', 'nothing-to-clear': 'Стіл уже чистий', ...NO_WARE_WORDS,
@@ -441,13 +458,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     'take-first': 'Спершу візьми продукти', 'not-plated': 'Спершу виклади страву на стільниці', 'needs-heat': 'Спершу приготуй на плиті',
     'nothing-to-set-aside': 'Це не відкласти', 'aside-taken': 'Полиця зайнята',
     'spent': 'Лев відпрацював своє', 'on-break': 'У Лева перерва', 'hero-busy': 'Спершу хай дороблять почате',
+    'duplicate-task': 'Це вже робиться', 'queue-full': 'Черга справ повна',
     'containers-full': 'Контейнери повні', 'no-containers': 'Немає контейнерів', 'unknown-dish': 'Цієї страви не заготувати', 'bad-count': 'Стільки порцій не нарізати',
   };
   /** Why nothing can be done, or undefined for a reason that has no words of its own. */
   const refusal = (reason: string, targetId?: string): string | undefined =>
     reason === 'not-ready' ? `${nameOf(stoveDish(targetId as StoveSlot)!)} ще готується · ще ${Math.ceil(ticksToActiveMs(heatingLeftTicks(state.stations[targetId as StoveSlot]!, state.tick, burnerOf(state, targetId as StoveSlot))) / 1000)} с${isOut(state, targetId as StoveSlot) || isSlow(state, targetId as StoveSlot) ? ' · через поломку довше' : ''}`
-      // A broken thing is refused with what still works.
-      : reason === 'broken' ? faultText(activeBreakdown(state)!)
+      // What still works is in the repair panel; a tap gets the reason alone.
+      : reason === 'broken' ? activeBreakdown(state)!.fault.headline
       : (reason === 'wrong-dish' || reason === 'nothing-to-serve') && unwanted() ? 'Цю страву вже ніхто не чекає' : refusals[reason];
   /** Mira carries a dish whose guest has gone. */
   const unwanted = () => {
@@ -579,7 +597,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       else if (event.type === 'GUEST_LEFT' && event.reason === 'priced-out') setMessage('Гостю не вистачило на страву');
       else if (isStockout(event)) setMessage(missing?.type === 'DISH_UNAVAILABLE' ? `${nameOf(missing.dishId)} · немає продуктів, гість пішов` : 'Немає продуктів · гість пішов');
       else if (event.type === 'DISH_PREPPED') setMessage(`${nameOf(event.dishId)} · у контейнерах +${event.portions}`);
-      else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`);
+      else if (event.type === 'DISH_TAKEN') setMessage(`${readyText(event.dishId)} · ${event.doneness}`, true);
       else if (event.type === 'FOOD_DISCARDED' || event.type === 'DISH_DISCARDED') {
         const object = dishPhrase(dishNamed(event.dishId), true);
         setMessage(`${object} викинуто · −${String(event.costMinor / 100).replace('.', ',')} ₴`);
@@ -587,8 +605,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       // Yesterday's news is not this morning's.
       else if (event.type === 'DAY_STARTED') { message = null; rejection = null; departed = []; }
       else if (event.type === 'WORKER_DONE') { if (event.dishId) setMessage(`${findWorker(event.workerId)!.name}: ${nameOf(event.dishId)} на видачі`); }
-      else if (news[event.type]) setMessage(news[event.type]!);
-      else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId));
+      else if (news[event.type]) setMessage(news[event.type]!, event.type !== 'CLOSING_STARTED' && event.type !== 'ORDER_DROPPED');
+      else if (dishNews[event.type] && 'dishId' in event) setMessage(dishNews[event.type]!(event.dishId), true);
     }
     // Said after the loop, so that nothing else of the order speaks over it.
     for (const event of events) {
@@ -616,7 +634,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     // payment is said with it, or this message would hide it.
     if (money.cashMinor > savedMoney.cashMinor) {
       payment = { amount: money.cashMinor - savedMoney.cashMinor, until: state.tick + 50 };
-      setMessage([`Оплачено · +${payment.amount / 100} ₴`, news].filter(Boolean).join(' · '));
+      setMessage([`Оплачено · +${payment.amount / 100} ₴`, news].filter(Boolean).join(' · '), !news);
     }
     savedMoney = money;
   };
@@ -903,8 +921,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       for (const listener of listeners) listener();
       announce();
     },
-    /** The station of the hint, for the scene to point at. */
-    hintTarget: () => hintOf(state)?.targetId ?? wareHint(state),
+    /** The station of the hint, for the scene to point at; none while the other hero is wanted first. */
+    hintTarget: () => pointing().station,
     skipHint: (lessonId: string) => send({ type: 'SKIP_HINT', lessonId }),
     setHints: (on: boolean) => send({ type: 'SET_HINTS', on }),
     selectHero: (characterId: string) => { setPrompt(null); closePrep(); send({ type: 'SELECT_CHARACTER', characterId }); },
