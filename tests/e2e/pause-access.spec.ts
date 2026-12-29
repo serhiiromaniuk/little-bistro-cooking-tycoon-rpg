@@ -57,3 +57,60 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
     await expect(opener).toBeFocused();
   });
 }
+
+import { createGameState } from '../../src/core/state';
+import { strips } from '../../src/content/comics';
+import { explanations } from '../../src/content/story';
+import { seedSave } from './fixtures';
+import { faults } from './access-audit';
+
+for (const [width, height] of [[844, 390], [667, 320]] as const) {
+  for (const large of [false, true]) {
+    test(`pause text, hints and comics at ${width}×${height}, large text ${large}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(largeText => {
+        Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+        localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText, motion: 'reduce' }));
+      }, large);
+      await page.goto('/?renderer=canvas');
+      const state = createGameState(1);
+      state.story.learned = [...strips.map(strip => strip.id), ...explanations.map(item => item.id)];
+      await seedSave(page, state);
+      await page.reload();
+      await page.addStyleTag({ content: '.game-screen { --safe-top: 20px !important; --safe-right: 20px !important; --safe-bottom: 20px !important; --safe-left: 20px !important } .dev-panel { display: none }' });
+      await page.getByRole('button', { name: 'Продовжити', exact: true }).click();
+      const pause = page.getByRole('dialog', { name: 'Пауза' });
+      await expect(pause).toBeVisible();
+      expect.soft(await faults(pause), 'pause and all hints').toEqual([]);
+      await pause.getByRole('button', { name: 'Графіка' }).click();
+      expect.soft(await faults(pause), 'graphics').toEqual([]);
+      await pause.getByRole('button', { name: 'Графіка' }).click();
+      for (const strip of strips) {
+        const opener = pause.getByRole('button', { name: strip.title });
+        await opener.focus();
+        await page.keyboard.press('Enter');
+        const comic = page.getByRole('dialog', { name: strip.title });
+        for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab']) {
+          await page.keyboard.press(key);
+          expect(await comic.evaluate(el => el.contains(document.activeElement))).toBe(true);
+        }
+        for (const [index, panel] of strip.panels.entries()) {
+          await expect(comic.locator('.comic-text')).toHaveText(panel.text);
+          expect.soft(await faults(comic), `${strip.title}, panel ${index + 1}`).toEqual([]);
+          const letteringFits = await comic.evaluate(el => {
+            const picture = el.querySelector('img')!.getBoundingClientRect();
+            const labels = [...el.querySelectorAll('.comic-panel span')].map(label => label.getBoundingClientRect());
+            return labels.every((a, i) => a.left >= picture.left && a.right <= picture.right && a.top >= picture.top && a.bottom <= picture.bottom && labels.slice(i + 1).every(b => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+          });
+          expect.soft(letteringFits, `${strip.title}, panel ${index + 1}: lettering`).toBe(true);
+          if (strip.id === 'intro' && index === 1) await page.screenshot({ path: test.info().outputPath('comic-audit.png') });
+          await comic.getByRole('button', { name: index === strip.panels.length - 1 ? 'Зрозуміло' : 'Далі' }).click();
+        }
+        await expect(opener).toBeFocused();
+      }
+      await pause.evaluate(el => { el.scrollTop = 0; });
+      await page.screenshot({ path: test.info().outputPath('pause-audit.png') });
+    });
+  }
+}

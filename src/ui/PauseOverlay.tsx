@@ -6,7 +6,7 @@ import { strips } from '../content/comics';
 import { explanations, lessons, type Lesson } from '../content/story';
 
 /** Covers the world and the HUD; «Назад» and the diagnostics stay above it. */
-export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, setHints, seenComics = [], readComic = () => {}, seenExplanations = [], leave }: { settings: GraphicsSettings; setSettings: (update: Partial<GraphicsSettings>) => void; resume: () => void; keepCopy: () => void; hints: boolean; setHints: (on: boolean) => void; seenComics?: readonly string[]; readComic?: (id: string) => void; seenExplanations?: readonly string[]; leave: () => void }) {
+export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, setHints, seenComics = [], readComic = () => {}, seenExplanations = [], leave, obscured = false }: { obscured?: boolean; settings: GraphicsSettings; setSettings: (update: Partial<GraphicsSettings>) => void; resume: () => void; keepCopy: () => void; hints: boolean; setHints: (on: boolean) => void; seenComics?: readonly string[]; readComic?: (id: string) => void; seenExplanations?: readonly string[]; leave: () => void }) {
   const [showSettings, setShowSettings] = useState(false);
   const overlay = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -18,7 +18,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
       });
     };
   }, []);
-  return <div ref={overlay} className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" onKeyDown={trapTab}>
+  return <div ref={overlay} className="pause-overlay" inert={obscured} aria-hidden={obscured || undefined} role="dialog" aria-modal="true" aria-labelledby="pause-title" onKeyDown={trapTab}>
     <button className="back-button" type="button" onClick={leave}>Назад</button>
     <h2 id="pause-title">Пауза</h2>
     <div className="pause-actions">
