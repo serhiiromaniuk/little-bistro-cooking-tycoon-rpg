@@ -360,10 +360,11 @@ def check_sheets():
     with Image.open(PAGE / 'hud.webp') as hud:
         textures += hud.width * hud.height
     text = 16 * 240 * 16 + 80 * 160 * 24
-    memory = 4 * (textures + sum(sorted(guest_areas, reverse=True)[:10]) + 2 * room + masks + text)
+    memory = 4 * (textures + sum(sorted(guest_areas, reverse=True)[:10]) + room + text)
+    peak = memory + 4 * (room + masks)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')
-    print(f'Textures (resident sprites, larger room, its mask and repaint): {memory / 1e6:.2f} / 96 MB')
-    if art > 9e6 or memory > 96e6:
+    print(f'Textures (resident sprites and painted room): {memory / 1e6:.2f} MB, repaint peak: {peak / 1e6:.2f} / 96 MB')
+    if art > 9e6 or peak > 96e6:
         raise ValueError('Art budget exceeded')
 
 

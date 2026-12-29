@@ -23,7 +23,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, stackFrame, tubFrame, standing, loadArt, loadRoom, roomFor, roomLoaded, roomsHeld, showRoom, headroom, patienceMark, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, setArt, setFill, setFood, panFrame, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -88,8 +88,6 @@ const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 const FLOOR_MIDDLE = { x: 0, y: -16 };
 /** Where each kettle of the tea corner stands beside the floor middle; the second comes with the second burner. */
 const KETTLES = [{ x: 0, y: 0 }, { x: 14, y: 3 }];
-/** The dishwasher stands under the drainer, drawn this much smaller so that it fits below the top. */
-const DISHWASHER_SIZE = 0.75;
 
 /** How far in front of the back wall a decoration on the floor stands. */
 const DECOR_ROW = 0.35;
@@ -539,7 +537,7 @@ export class BistroScene extends Phaser.Scene {
   private syncRoom() {
     const layout = this.session.room();
     const closed = this.session.closedTables();
-    const terrace = !!layout.terrace && roomLoaded(this, layout);
+    const terrace = !!layout.terrace && terraceLoaded(this);
     const key = `${layout.entries.map(entry => entry.id).join(',')};${closed.join(',')};${terrace}`;
     if (key !== this.roomKey) {
       this.roomKey = key;
@@ -566,19 +564,23 @@ export class BistroScene extends Phaser.Scene {
     const colours = this.session.bistro();
     const layout = this.session.room(), room = roomFor(layout);
     const paint = `${room},${colours.floor},${colours.wall}`;
-    if (!this.fetchRoom(layout) || paint === this.paintKey) return;
-    this.paintKey = paint;
-    showRoom(this, this.roomImage, room, ...shadesOf(colours));
-  }
-  /** Whether the room's picture is here. If not, downloads it; the room before it stays on the screen meanwhile. */
-  private fetchRoom(layout: ReturnType<Session['room']>) {
-    if (roomLoaded(this, layout)) return true;
-    if (!this.load.isLoading() && performance.now() >= this.retryRoomAt) {
-      this.retryRoomAt = performance.now() + ROOM_RETRY;
-      loadRoom(this, layout);
-      this.load.start();
+    if (paint !== this.paintKey && roomLoaded(this, room)) {
+      showRoom(this, this.roomImage, room, ...shadesOf(colours));
+      this.paintKey = paint;
     }
-    return false;
+    const repaint = paint !== this.paintKey;
+    if (!repaint && (!layout.terrace || terraceLoaded(this))) return;
+    if (this.load.isLoading() || performance.now() < this.retryRoomAt) return;
+    this.retryRoomAt = performance.now() + ROOM_RETRY;
+    if (repaint) {
+      // Detach the image before freeing its canvas. The ground shows through while the files arrive.
+      this.roomImage.setTexture(BLANK);
+      dropPainting(this);
+      this.paintKey = '';
+      loadRoom(this, room);
+    }
+    if (layout.terrace) loadTerrace(this);
+    this.load.start();
   }
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();
@@ -1152,14 +1154,16 @@ export class BistroScene extends Phaser.Scene {
     for (const [table, { image }] of this.chairs) setArt(image, benched.has(table) ? bench! : chair!);
     if (owned.includes('dishwasher')) {
       const drainer = this.station('drainer');
-      wanted.set('dishwasher', { x: drainer.x + FLOOR_MIDDLE.x, y: drainer.y + FLOOR_MIDDLE.y, frame: 'dishwasher', depth: drainer.depth + 0.1, size: DISHWASHER_SIZE });
+      const state = this.session.dishwasherState();
+      const frame = state === 'empty' ? 'dishwasher' : `dishwasher-${state}`;
+      wanted.set('dishwasher', { x: drainer.x + FLOOR_MIDDLE.x, y: drainer.y + FLOOR_MIDDLE.y, frame, depth: drainer.depth + 0.1 });
     }
     // Over its station or machine, and under the ware, the dish and the washing up there.
     for (const [id, fitting] of Object.entries(this.session.fitted())) {
       const machine = id === 'dishwasher';
       const station = this.station(machine ? 'drainer' : id);
       if (!station.visible) continue;
-      wanted.set(`fitting-${id}`, { x: station.x + FLOOR_MIDDLE.x, y: station.y + FLOOR_MIDDLE.y, frame: fitting, depth: station.depth + 0.15, ...machine && { size: DISHWASHER_SIZE } });
+      wanted.set(`fitting-${id}`, { x: station.x + FLOOR_MIDDLE.x, y: station.y + FLOOR_MIDDLE.y, frame: fitting, depth: station.depth + 0.15 });
     }
     if (owned.includes('pro-knife')) {
       // On the right of the top: the food of the work hides the middle and a fitted blade swings on the left.

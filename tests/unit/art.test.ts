@@ -316,7 +316,7 @@ describe('rendered art', () => {
   });
 
   it('has a picture for every bought piece of the hall, the knife, kettle, dishwasher, signs and fitting', () => {
-    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'kettle', 'dishwasher', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
+    const wanted = [...items.filter(item => item.category).map(item => item.id), 'pro-knife', 'kettle', 'dishwasher', 'dishwasher-running', 'dishwasher-clean', 'italian-book', 'breakfast-book', 'auto-stop-list', 'chair', 'comfy-chairs', 'bench', 'comfy-bench', 'e-queue', 'container', 'chalkboard', 'name-sign', ...modifications.map(({ id }) => id)];
     expect(Object.keys(sheets.get('decor')!.frames).sort()).toEqual(wanted.sort());
   });
 
@@ -331,8 +331,9 @@ describe('rendered art', () => {
     }
   });
 
-  it('keeps the dishwasher render inside its frame and on its stored foot', () => {
-    const { sheet, frame: { foot, sourceSize, spriteSourceSize: bounds } } = artPlace('dishwasher')!;
+  it.each(['dishwasher', 'dishwasher-running', 'dishwasher-clean'])('keeps %s in its frame at the drainer’s floor centre', id => {
+    const { sheet, frame: { foot, sourceSize, spriteSourceSize: bounds } } = artPlace(id)!;
+    expect(foot).toEqual(artPlace('dishwasher')!.frame.foot);
     expect(sheet).toBe('decor');
     expect(bounds.x).toBeGreaterThan(0);
     expect(bounds.y).toBeGreaterThan(0);

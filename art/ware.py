@@ -164,6 +164,9 @@ def washing(kind):
 
 def tub(plates_held, cups_held):
     """What a hero carries dirty ware in: an open box low enough to count what is inside."""
+    import bpy
+    from mathutils import Matrix
+
     block(0, 0, 1.2, 34, 19, 2.4, TUB_DARK)
     block(0, -9, 5, 34, 2, 8, TUB)
     for right in (-16, 16):
@@ -181,6 +184,14 @@ def tub(plates_held, cups_held):
         block(right, front, 4, 10, 10, 4, TUB_DARK)
         cup(right, front, 6, True, 4.8, 7.5)
     block(0, 9, 3.6, 34, 2, 5.2, TUB)
+    for side in (-1, 1):
+        block(side * 16, 0, 9, 3, 19, 1.6, '#80ACAC')
+        block(side * 18, 0, 7.5, 3, 8, 2, TUB_DARK)
+    # Food coordinates face the viewer. Turn the whole load back onto the room grid.
+    bpy.context.view_layer.update()
+    turn = Matrix.Rotation(-FACING, 4, 'Z')
+    for obj in bpy.data.objects:
+        obj.matrix_world = turn @ obj.matrix_world
 
 
 # The most of each there can be at one place (WARE_SUPPLY in src/core/state.ts).

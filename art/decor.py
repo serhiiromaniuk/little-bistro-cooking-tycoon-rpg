@@ -6,7 +6,7 @@ Grid x is Blender +X. Never model a plate or a cup here: every one the player se
 import math
 import random
 
-from corner import BEAM, GREEN, IRON, RED, jar, paint, slab, surface, top
+from corner import BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, door, jar, paint, slab, surface, top
 from food import block, prism
 from render import PX, ball, box, cylinder, finish, material, ring, shape
 from stations import kettle
@@ -208,16 +208,31 @@ def pro_knife():
         obj.matrix_world = turn @ obj.matrix_world
 
 
-def dishwasher():
-    """A compact under-counter machine, with a broad handle and visible control lights."""
-    box((0, 0, 0.34), (0.70, 0.58, 0.68), '#9AA9A5', bevel=0.025)
-    box((0, -0.301, 0.32), (0.62, 0.025, 0.46), '#D5DEDA', bevel=0.015)
-    box((0, -0.321, 0.58), (0.62, 0.03, 0.11), '#47595B', bevel=0.01)
-    box((-0.08, -0.343, 0.58), (0.34, 0.025, 0.035), '#E3E8DF', bevel=0.01)
-    for x, color in ((0.16, '#A0CE85'), (0.25, '#E3BC73')):
-        ball((x, -0.35, 0.58), 0.022, color)
-    box((0, -0.33, 0.49), (0.45, 0.05, 0.035), '#687A7A', bevel=0.01)
-    box((0, 0, 0.70), (0.75, 0.63, 0.055), '#E3E8DF', bevel=0.015)
+def dishwasher(state):
+    """The drainer supplies the top. The steel door faces into the kitchen, along +X."""
+    slab((0, -0.35, 0.05), (0.66, 0.05, 0.1), GREEN_DARK(), 0.01)
+    slab((0.305, 0, 0.05), (0.05, 0.72, 0.1), GREEN_DARK(), 0.01)
+    # Leave the top open so the drainer's own slats show through the sprite.
+    slab((0, -0.38, 0.35), (0.76, 0.05, 0.5), GREEN(), 0.014)
+    slab((0.355, 0, 0.35), (0.05, 0.81, 0.5), GREEN(), 0.014)
+    door('y', (0, -0.405), 0.34, 0.65, 0.38, brace=False)
+    slab((0.385, 0, 0.35), (0.035, 0.71, 0.47), IRON(), 0.012)
+    slab((0.407, 0, 0.35), (0.025, 0.665, 0.43), STEEL(), 0.01)
+    # An inset brass pull above the dark glass.
+    box((0.425, 0, 0.49), (0.018, 0.5, 0.064), '#35454B', bevel=0.008)
+    box((0.44, 0, 0.51), (0.035, 0.42, 0.035), BRASS, bevel=0.008, metallic=0.7)
+    box((0.427, 0, 0.304), (0.022, 0.52, 0.25), '#263E46', bevel=0.01)
+    if state == 'running':
+        # Two ripples across the window.
+        for z in (0.26, 0.35):
+            wave = [(0.45, y, z + 0.032 * math.sin(y * math.pi * 10)) for y in (-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2)]
+            for a, b in zip(wave, wave[1:]):
+                bar(a, b, 0.026, '#D2F5FF')
+    elif state == 'clean':
+        # The clean batch waits behind a bright check.
+        points = [(0.45, 0.17, 0.31), (0.45, 0.06, 0.23), (0.45, -0.17, 0.39)]
+        for a, b in zip(points, points[1:]):
+            bar(a, b, 0.037, '#FFF5B1')
 
 
 # The fittings (D09). Each is built in the coordinates of its station (art/stations.py), or of the machine
@@ -526,7 +541,9 @@ DECOR = {
     'garland': (garland, (196, 120), (98, 114), None),
     'painting': (painting, (40, 48), (20, 64), None),
     'family-photos': (family_photos, (36, 48), (18, 64), None),
-    'dishwasher': (dishwasher, (56, 60), (28, 42), ((28, 42), (20, 8))),
+    'dishwasher': (lambda: dishwasher('empty'), (64, 56), (32, 40), None),
+    'dishwasher-running': (lambda: dishwasher('running'), (64, 56), (32, 40), None),
+    'dishwasher-clean': (lambda: dishwasher('clean'), (64, 56), (32, 40), None),
     'pro-knife': (pro_knife, (38, 24), (19, 12), None),
     'kettle': (kettle, (48, 56), (24, 48), None),
     'turbo-burner': (turbo_burner, (64, 60), (32, 48), None),

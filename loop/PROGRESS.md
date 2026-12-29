@@ -101,7 +101,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   Playtest2 §7 «T60», RL (a) and `docs/art/Style_Guide.md`. Render only what changes and compare at game size. Outlines of new models change taps: run `touch.spec.ts` after every change of a station.
 
-  - [ ] [hard] The wet run in final art, and room for it in memory. First free the room's source and mask after `paintRoom` (`src/scene/art.ts`) and load them again only for a change of style, dropping the painted copy before that; `art/budget.py` counts this and the peak of a style change. Then A15: the dishwasher is a plain grey box. Build it as a green cabinet with a steel door that stands flush under the drainer (`DISHWASHER_SIZE` goes), with three states told apart in grey at 667×320: empty, running, clean but not unstacked. Give the sink a thin crisp rim with inner depth and draw the carried tub in the room's projection, not from the front. Done when: `budget.py` shows the memory won, a browser test sees the three states and a style change without errors, and the kitchen was compared with the style target.
+  - [x] [hard] The wet run in final art, and room for it in memory.
   - [ ] [hard] Food stages for tea, eggs and toast, which set the quality for the rest. The tray of raw products is drawn from the front: turn it to the room's projection. In the pan, raw, ready and burnt look different (now raw and ready share one picture): clear egg white turning white, pale bread turning golden, a still and a steaming kettle. Keep the frame IDs' order of steps and let the scene choose by `stoveStage`. Pans, pots and kettles sit on the ring and match on the burner and in hands; at the tea corner two kettles and the clean stacks stay apart at 844×390. Done when: `one-food.spec.ts` follows each stage by its frame, a contact sheet in colour and grey was looked at, and stages are told apart at 667×320.
   - [ ] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before. Check the hot sandwich at the counter, where the clean stack hides the bread, the soup bowl beside the plates, and make the pizza lid legible at 844×390. Update RL «Coverage» counts and the budget. Done when: the art test finds every stage of every dish and variant in the sheet, and one contact sheet at game size was compared dish by dish; name the defects found in the commit.
   - [ ] [worker] A fuller kitchen and a clear pass (A7, A10). About twenty bare tiles fill the middle of the kitchen: bake a second runner by the counter, a floor drain and worn, slightly varied tiles into both room pictures, and put crates, sacks or a broom only on cells no route, standing place or container uses. On the pass three dishes touch and hang over the edge: draw them at about 0.7, spread `passSpot`, keep the pick frame on its dish. In the ten-type hall check the couple's bench, dish and both faces. Done when: a test proves the props stand on no used cell in all four rooms, three passed dishes do not overlap by their silhouettes, and the seeded rooms were compared with the style target.
@@ -149,13 +149,13 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `access-audit.ts` checks scrollable UI; `pause-access.spec.ts` covers pause, hints and all comic panels.
-- Pause stays mounted but inert under comic replay so focus returns to its opener.
-- Playwright filters match whole paths: pass `tests/e2e/<name>.spec.ts`.
+- The drainer owns the worktop. The dishwasher is an open-topped overlay at the same floor centre.
+- The room keeps only its painted canvas. Style changes take effect on the first morning frame.
+- Run `python3 art/budget.py` after a production build. The repaint peak includes the source and mask.
+- For the raw tray, see the rotation of the whole load in `art/ware.py` and the grey shots in `wet-run.spec.ts`.
+- Playwright filters match whole paths. Pass `tests/e2e/<name>.spec.ts`.
 - Under `page.clock`, animation frames run only when the test advances the clock.
-- Browser suite: about 18 minutes. Put rules-only tests in `rulesOnly` or tag them `oneEngine`.
-- Traces are off: wait for a save with `expect.poll`, never read it right after an action.
-- `Panel` keeps Tab inside; another overlay takes `trapTab`, a new screen needs `useKeptFocus` (`ui/parts.tsx`).
-- `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.
+- Traces are off. Wait for a save with `expect.poll`.
+- A bad seed opens the harness menu. Call `awaitEggs` after setting the day.
 - Seen failing once, passing on rerun: `demo.spec` script and `offline.spec` newer save (timing tier).
-- Run no heavy work beside `check`; `test:sim` takes about 50 minutes.
+- Run no heavy work beside `check`. The long simulation suite takes about 50 minutes.

@@ -253,3 +253,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 shift screen and panels: large text and safe edges were checked with 20 px insets set by hand in desktop Chromium and WebKit; on both phones check that tickets, portraits and actions do not overlap and every panel scrolls to its end.
 
 - T59 pause, hints and comic replay: browser emulation only; check reading, scrolling and spoken names on both phones, renderer provisional.
+- T60 wet run: check the three dishwasher states in grey and repaint the hall on both phones. Desktop browsers only, renderer provisional.

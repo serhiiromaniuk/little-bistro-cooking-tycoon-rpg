@@ -975,6 +975,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     switchPrompt: () => foreignHero,
     manualProgress,
     dishwasherAvailable: () => state.items.includes('dishwasher') && !state.dishwasher,
+    dishwasherState: () => !state.dishwasher ? 'empty' : state.dishwasher.remaining ? 'running' : 'clean',
     startDishwasher: () => send({ type: 'START_DISHWASHER' }),
     /** The panel's controls. Only the active hero can be at work by hand. */
     stroke: () => send({ type: 'GESTURE_PROGRESS', characterId: state.activeCharacterId }),

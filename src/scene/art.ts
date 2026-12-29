@@ -48,22 +48,30 @@ function loadSheet(scene: Phaser.Scene, sheet: string) {
 export function loadArt(scene: Phaser.Scene, layout: Layout) {
   scene.load.maxParallelDownloads = 2;
   for (const sheet of essentials) loadSheet(scene, sheet);
-  loadRoom(scene, layout);
+  // A scene restart can inherit the previous scene's textures.
+  dropPainting(scene);
+  loadRoom(scene, roomFor(layout));
+  if (layout.terrace) loadTerrace(scene);
 }
-export function loadRoom(scene: Phaser.Scene, layout: Layout) {
-  const room = roomFor(layout);
+export function loadRoom(scene: Phaser.Scene, room: RoomId) {
   for (const file of [room, maskOf(room)]) if (!scene.textures.exists(sheetKey(file))) scene.load.image(sheetKey(file), urls.get(file)!);
-  if (layout.terrace) loadSheet(scene, 'terrace');
 }
-export const roomLoaded = (scene: Phaser.Scene, layout: Layout) => {
-  const room = roomFor(layout);
-  return scene.textures.exists(sheetKey(room)) && scene.textures.exists(sheetKey(maskOf(room)))
-    && (!layout.terrace || scene.textures.exists(sheetKey('terrace')));
-};
-/** The painted rooms in memory. */
-export const roomsHeld = (scene: Phaser.Scene) => (['room', 'room-large'] as const).filter(room => scene.textures.exists(paintedKey(room)));
+export const loadTerrace = (scene: Phaser.Scene) => loadSheet(scene, 'terrace');
+export const terraceLoaded = (scene: Phaser.Scene) => scene.textures.exists(sheetKey('terrace'));
+export const roomLoaded = (scene: Phaser.Scene, room: RoomId) =>
+  scene.textures.exists(sheetKey(room)) && scene.textures.exists(sheetKey(maskOf(room)));
+const rooms = ['room', 'room-large'] as const;
+/** The harness counts each painted room and any source files still held. */
+export const roomsHeld = (scene: Phaser.Scene) => rooms.flatMap(room => [
+  ...(scene.textures.exists(paintedKey(room)) ? [room] : []),
+  ...[room, maskOf(room)].filter(file => scene.textures.exists(sheetKey(file))).map(file => sheetKey(file)),
+]);
+export function dropPainting(scene: Phaser.Scene) {
+  for (const room of rooms) if (scene.textures.exists(paintedKey(room))) scene.textures.remove(paintedKey(room));
+}
 export const artLoaded = (scene: Phaser.Scene, layout: Layout) =>
-  roomLoaded(scene, layout) && essentials.every(sheet => scene.textures.exists(sheetKey(sheet)));
+  roomLoaded(scene, roomFor(layout)) && (!layout.terrace || terraceLoaded(scene))
+  && essentials.every(sheet => scene.textures.exists(sheetKey(sheet)));
 
 /** A standing figure faces the same way as the walk it replaces. */
 export function standing(person: string, back = false) {
@@ -300,7 +308,7 @@ function warmHall(ctx: CanvasRenderingContext2D, hall: Point[], scale: number, l
 /**
  * Paints the room in the chosen colours on a canvas of its own. The render leaves the hall's floor and
  * wall pale, and the colours are multiplied in where the mask is opaque, so that windows, lamps, timber
- * and the whole kitchen keep their own. Paints over the earlier copy of the same room.
+ * and the whole kitchen keep their own.
  */
 function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shades) {
   const picture = (file: string) => scene.textures.get(sheetKey(file)).getSourceImage() as HTMLImageElement;
@@ -308,7 +316,7 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   const { x: left, y: top } = sheets.get(room)!.frames[room]!.spriteSourceSize;
   const scale = roomScale(room);
   const key = paintedKey(room);
-  const texture = scene.textures.exists(key) ? scene.textures.get(key) as Phaser.Textures.CanvasTexture : scene.textures.createCanvas(key, art.width, art.height)!;
+  const texture = scene.textures.createCanvas(key, art.width, art.height)!;
   const ctx = texture.context;
   ctx.save();
   ctx.globalCompositeOperation = 'copy';
@@ -335,12 +343,11 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   texture.refresh();
 }
 
-/** Shows this room in these colours and frees the other one. Its sheet has to be loaded. */
+/** Only the painted canvas stays resident. */
 export function showRoom(scene: Phaser.Scene, image: Phaser.GameObjects.Image, room: RoomId, floor: Shades, wall: Shades) {
   paintRoom(scene, room, floor, wall);
   const { x, y } = sheets.get(room)!.frames[room]!.spriteSourceSize;
   const scale = roomScale(room);
   image.setTexture(paintedKey(room)).setOrigin(0).setPosition(x / scale, y / scale).setScale(1 / scale);
-  const other = room === 'room' ? 'room-large' : 'room';
-  for (const key of [paintedKey(other), sheetKey(other), sheetKey(maskOf(other))]) if (scene.textures.exists(key)) scene.textures.remove(key);
+  for (const file of [room, maskOf(room)]) scene.textures.remove(sheetKey(file));
 }

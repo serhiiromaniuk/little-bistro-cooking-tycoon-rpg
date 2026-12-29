@@ -31,7 +31,7 @@ Measured on 2026-12-27 at 844×390, density 3:
 
 **Sprites.** Render sprites directly at 3× of the logical frame. Tap areas are the silhouettes of the models plus a margin of 8 CSS px that never enters another silhouette; the active hero has none (Playtest2 §5).
 
-**Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food, ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 2.5×, cropped to its bounds (1,670 px wide); only the current one is loaded and in memory, the other comes when the hall grows, and the hall's wall and floor colours are multiplied in where its half-size mask (`room-mask.webp`) is opaque. The kitchen always keeps the plaster and brick of the style target.
+**Files.** Blender → `art/out/` → `art/pack.py` → `src/scene/art/`: lossy WebP sheets of at most 2048×2048 with a Phaser JSON hash, 2 px between frames, trimming allowed because the JSON keeps the full size and the foot. Sheets: stations, food, ware, decor, signals, and one per person. The sheet is the smallest unit: `art/game.py -- lev` renders all frames of that sheet and lists them for this run; `pack.py` packs only listed sheets, refuses unknown names and incomplete sheets, and leaves the others alone, so stale or missing files in `art/out/` do no harm. The room is its own picture at 2.5×, cropped to its bounds (1,670 px wide); only the current one is loaded and in memory, the other comes when the hall grows, and the hall's wall and floor colours are multiplied in where its half-size mask (`room-mask.webp`) is opaque. After painting, only the canvas stays. A change of room or colours drops it before loading the source and mask again. The kitchen always keeps the plaster and brick of the style target.
 
 **Figures.** Scale 1.05 instead of 0.9 and a head 1.2 times larger, in a 64×72 frame with room for swinging arms. Keep the feet at the core position and use (32, 67) in the frame. The bare crown is 52.3 units above the foot and the head measures 17.5 units.
 
@@ -139,9 +139,9 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 |---|---|
 | Download before the title and first shift can start | 5 MB |
 | Offline cache of one version | 15 MB: art 9, sound 3, the rest code and fonts. The kept previous version is reported separately. |
-| Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, with the room's source and repaint surface, two loads in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. `art/budget.py` reads the real sheet of every look. |
+| Textures in memory | 96 MB in the fullest late-game room, by real sheet sizes, including the repaint peak with the new canvas, source and mask, two looks in flight and Phaser's text textures. Over it, cut in this order: looks in memory from 12 to 8, room at 2.5×, staff frames. `art/budget.py` reads the real sheet of every look. |
 | Outside picture and its moving parts (T61) | One picture of 1400×800 world units, from 1 px per unit: 4.5 MB in memory, up to 7 at 1.25, 150–250 KB to download; one 512×512 sheet, 1 MB. Inside the limits above. |
-| Room source (T60) | Freed after repainting: that leaves 9.8 MB for this release, 4 MB of it reserved for the new kitchen art |
+| Room source (T60) | The larger room frees 9.44 MB after painting. Reserve 4 MB for new kitchen art. |
 | Decoded sound | 32 MB: effects 8, ambience 4, one piece of music 20, which is at most 50 s in stereo or 100 s in mono |
 | Draws | 60 FPS and frame limits of TR §6.1, with 2 heroes and 20 people |
 
@@ -153,7 +153,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
-Current projection: start 4.37/5 MB, art 6.55/9 MB, offline 13.46/15 MB and textures 94.61/96 MB.
+Current projection: start 4.37/5 MB, art 6.56/9 MB, offline 13.47/15 MB and textures 85.18/96 MB, peaking at 94.61 MB during repaint.
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 

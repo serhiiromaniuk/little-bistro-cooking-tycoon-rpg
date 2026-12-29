@@ -54,9 +54,12 @@ def project(looks, room_scale):
     due = sum(guests[f'{kind}-{n}'][0] for kind in ('student', 'grandma') for n in range(1, 5))
     start = (code + heroes[0] + due + fallback[0] + sheet('room')[0]
              + (DEST / 'room-mask.webp').stat().st_size + stations[0] + props + interface + first_pictures)
-    # A full room keeps the source, repaint, quarter-area mask and two additional looks.
+    # Only the painting stays. For a style change the old canvas goes before loading
+    # the source and quarter-area mask, which coexist with the new canvas during paint.
     _, area, frames = sheet('room-large')
-    room = 2.25 * area * (room_scale * 960 / frames[0]['sourceSize']['w']) ** 2
+    room = area * (room_scale * 960 / frames[0]['sourceSize']['w']) ** 2
+    sources = 4 * (room + room / 4)
+    # Eight looks and two more in flight.
     largest = sum(sorted((area for _, area in guests.values()), reverse=True)[:looks + 2])
     actors = heroes[1] + staff[1] + largest + fallback[1]
     # 16 menu lines and 40 tags at 2×, plus station, staff, ware and container signs.
@@ -64,13 +67,16 @@ def project(looks, room_scale):
     # Only the shift HUD's two portraits and its icon strip are present in play.
     hud = sheet('hud', PAGE)[1]
     textures = 4 * (room + actors + stations[1] + terrace[1] + objects + hud + text)
+    peak = textures + sources
     sound = 3 * MB
     offline = cached_code + art + sound
     print(f'{looks} looks, {room_scale}× room')
     print(f'  Start {start/MB:.2f}/5 MB, art {art/MB:.2f}/9 MB, offline {offline/MB:.2f}/15 MB'
           f' (+{offline/MB:.2f} MB for an equally sized previous version)')
-    print(f'  Textures {textures/MB:.2f}/96 MB, sound allowance 3/3 MB, decoded 8 + 4 + 20 = 32/32 MB')
-    return start <= 5 * MB and art <= 9 * MB and offline <= 15 * MB and textures <= 96 * MB
+    print(f'  Textures {textures/MB:.2f}/96 MB, peak on style change {peak/MB:.2f}/96 MB')
+    print(f'  Freed after paint: {sources/MB:.2f} MB (source and mask)')
+    print('  Sound allowance 3/3 MB, decoded 8 + 4 + 20 = 32/32 MB')
+    return start <= 5 * MB and art <= 9 * MB and offline <= 15 * MB and peak <= 96 * MB
 
 
 if __name__ == '__main__':

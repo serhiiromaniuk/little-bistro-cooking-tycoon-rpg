@@ -11,15 +11,23 @@ from render import ball, box, cylinder, ring
 PORCELAIN, BRASS, IRON_DARK = '#F4F1E8', '#C79A45', '#3B4448'
 
 
-def cabinet(half_x=0.44, half_y=0.42, height=0.62, side_door=True):
+def cabinet(half_x=0.44, half_y=0.42, height=0.62, side_door=True, worktop=True):
     """A green panelled cabinet on a dark plinth under a red hardwood top."""
     slab((0, 0, 0.05), (half_x * 2 - 0.08, half_y * 2 - 0.08, 0.1), GREEN_DARK(), 0.01)
-    slab((0, 0, (height + 0.1) / 2), (half_x * 2, half_y * 2, height - 0.1), GREEN(), 0.02)
+    if worktop:
+        slab((0, 0, (height + 0.1) / 2), (half_x * 2, half_y * 2, height - 0.1), GREEN(), 0.02)
+    else:
+        # Leave the top of the cabinet hollow for the basin.
+        slab((0, 0, 0.25), (half_x * 2, half_y * 2, 0.3), GREEN(), 0.02)
+        for side in (-1, 1):
+            slab((side * (half_x - 0.04), 0, 0.51), (0.08, half_y * 2, 0.22), GREEN(), 0.01)
+            slab((0, side * (half_y - 0.04), 0.51), (half_x * 2 - 0.16, 0.08, 0.22), GREEN(), 0.01)
     middle = (height + 0.1) / 2
     door('y', (0, -half_y - 0.005), middle, half_x * 1.7, height - 0.2)
     if side_door:
         door('x', (half_x + 0.005, 0), middle, half_y * 1.7, height - 0.2)
-    top(-half_x - 0.03, half_x + 0.03, -half_y - 0.03, half_y + 0.03, height + 0.05)
+    if worktop:
+        top(-half_x - 0.03, half_x + 0.03, -half_y - 0.03, half_y + 0.03, height + 0.05)
     return height + 0.075
 
 
@@ -124,13 +132,43 @@ def stove2():
     jar(0.39, 0.38, 0.65, '#6E8F4A', 0.055, 0.13)
 
 
+def basin(x, y, z):
+    """A continuous porcelain lip, sloping sides and a pool below the worktop."""
+    import bpy
+    from render import finish
+
+    # Rounded corners on each horizontal section of the bowl.
+    vertices, faces = [], []
+    for w, d, h in ((0.29, 0.275, -0.025), (0.29, 0.275, 0.018), (0.245, 0.23, 0.018),
+                    (0.205, 0.19, -0.16)):
+        for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for j in range(5):
+                angle = (i + j / 4) * math.pi / 2
+                vertices.append((x + sx * (w - 0.05) + 0.05 * math.cos(angle),
+                                 y + sy * (d - 0.05) + 0.05 * math.sin(angle), z + h))
+    for row in range(3):
+        for i in range(20):
+            a, b = 20 * row + i, 20 * row + (i + 1) % 20
+            faces.append((a, b, b + 20, a + 20))
+    mesh = bpy.data.meshes.new('basin')
+    mesh.from_pydata(vertices, [], faces)
+    bowl = bpy.data.objects.new('basin', mesh)
+    bpy.context.collection.objects.link(bowl)
+    finish(bowl, PORCELAIN, 0.38, 0, 0.005)
+    box((x, y, z - 0.117), (0.46, 0.43, 0.01), '#79ACB3', bevel=0.004, roughness=0.3)
+    cylinder((x, y, z - 0.11), 0.052, 0.008, '#41626B', bevel=0.003)
+
+
 def sink():
     """The basin takes the left of the top. The right edge is for the dirty ware (art/ware.py)."""
-    z = cabinet(side_door=True)
-    x, y = -0.13, -0.09
-    for dx, dy, w, d in ((0, -0.245, 0.58, 0.08), (0, 0.245, 0.58, 0.08), (-0.25, 0, 0.08, 0.41), (0.25, 0, 0.08, 0.41)):
-        box((x + dx, y + dy, z + 0.05), (w, d, 0.13), PORCELAIN, bevel=0.03, roughness=0.15)
-    box((x, y, z + 0.035), (0.44, 0.43, 0.012), '#8FB0B4', roughness=0.1)
+    z = cabinet(worktop=False)
+    x, y = -0.1, -0.055
+    # Cut the opening into the boards. The enamel flares out over the cut edges.
+    top(-0.47, -0.36, -0.45, 0.45, z - 0.025)
+    top(0.16, 0.47, -0.45, 0.45, z - 0.025)
+    for start, end in ((-0.45, -0.30), (0.19, 0.45)):
+        slab((x, (start + end) / 2, z - 0.035), (0.52, end - start, 0.07), RED(), 0.008)
+    basin(x, y, z)
     cylinder((x, 0.27, z + 0.17), 0.028, 0.34, BRASS, metallic=0.9)
     cylinder((x, 0.16, z + 0.33), 0.022, 0.23, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
     for dx, color in ((-0.1, '#FFF8EB'), (-0.02, '#B0392F'), (0.06, '#FFF8EB')):
@@ -165,7 +203,7 @@ def wall_cabinet():
     slab((0, 0, 0.335), (0.84, 0.96, 0.47), GREEN(), 0.02)
     door('x', (0.425, 0), 0.335, 0.76, 0.37)
     door('y', (0, -0.485), 0.335, 0.68, 0.37, brace=False)
-    top(-0.45, 0.45, -0.5, 0.5, 0.62)
+    top(-0.47, 0.47, -0.5, 0.5, 0.67)
 
 
 def counter():
@@ -200,17 +238,17 @@ def tea_corner():
 
 def drainer():
     """A slatted shelf on two stone piers; the bought dishwasher stands between them."""
-    for y in (-0.43, 0.43):
-        stones((-0.38, y - 0.07, 0.0), (0.38, y + 0.07, 0.56), 0.17)
+    for y in (-0.455, 0.455):
+        stones((-0.41, y - 0.045, 0.0), (0.41, y + 0.045, 0.61), 0.17)
     slab((-0.4, 0, 0.3), (0.05, 0.86, 0.56), GREEN_DARK(), 0.01)
-    top(-0.45, 0.45, -0.5, 0.5, 0.62)
+    top(-0.47, 0.47, -0.5, 0.5, 0.67)
     # Two rails, the slats between them and a row of pegs for the washed plates.
     for x in (-0.28, 0.3):
-        cylinder((x, 0, 0.69), 0.022, 0.86, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
+        cylinder((x, 0, 0.72), 0.022, 0.86, BRASS, metallic=0.9, rotation=(math.pi / 2, 0, 0))
     for i in range(7):
-        box((0.01, -0.36 + i * 0.12, 0.68), (0.58, 0.045, 0.03), '#C99B66', bevel=0.01)
+        box((0.01, -0.36 + i * 0.12, 0.71), (0.58, 0.045, 0.03), '#C99B66', bevel=0.01)
     for i in range(6):
-        cylinder((-0.2, -0.3 + i * 0.12, 0.78), 0.018, 0.17, '#B98552')
+        cylinder((-0.2, -0.3 + i * 0.12, 0.81), 0.018, 0.17, '#B98552')
 
 
 def dry_shelf():
