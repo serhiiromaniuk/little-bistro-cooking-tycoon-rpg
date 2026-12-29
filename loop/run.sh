@@ -2,7 +2,7 @@
 # Agent loop: one fresh headless agent per turn. State lives in loop/PROGRESS.md and git.
 # The first open slice in PROGRESS.md picks the tier; with no open slice a planner
 # reviews finished work and plans more.
-# 50/50 rule: the agents take turns. Each finished turn is recorded in git notes
+# Share rule: 50/50 by taking turns, unless loop/SHARE sets another share. Each finished turn is recorded in git notes
 # (refs/notes/loop), and the next one goes to the other agent. A failed agent retries.
 # While one agent is at its usage limit the other takes over; nobody catches up afterwards.
 # Extra turns: in the last hours before an agent's limit resets, quota left over (loop/usage.sh)
@@ -38,7 +38,14 @@ split() {
   echo ">> finished turns, claude/codex: $(count ' claude( extra)?$')/$(count ' codex( extra)?$')$(for t in plan hard worker simple; do printf ', %s %s/%s' "$t" "$(count "^$t claude( extra)?$")" "$(count "^$t codex( extra)?$")"; done), extra $(count ' extra$')"
 }
 other() { [[ $1 == claude ]] && echo codex || echo claude; }
-next_agent() { # whoever did not finish the last recorded main turn; Claude starts
+next_agent() { # loop/SHARE "<Claude %> <commit>": hold that share of main turns since the commit
+  local share since
+  if [[ -f loop/SHARE ]]; then
+    read -r share since <loop/SHARE
+    git log --notes=loop --format=%N "$since..HEAD" | awk -v s="$share" 'NF == 2 {n++; c += $2 == "claude"} END {print c * 100 < s * (n + 1) ? "claude" : "codex"}'
+    return
+  fi
+  # without the file: whoever did not finish the last recorded main turn; Claude starts
   [[ $(git log --notes=loop --format=%N | awk 'NF == 2 {print $2; exit}') == claude ]] && echo codex || echo claude
 }
 

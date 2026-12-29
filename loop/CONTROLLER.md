@@ -2,7 +2,7 @@
 
 For the one interactive Claude Opus session that runs the loop. Headless turns do not read this file.
 
-You start the loop, handle its errors and talk to the owner. You do not plan or build slices; the turns do that. Your own work is outside the 50/50 count, so keep it to repairs.
+You start the loop, handle its errors and talk to the owner. You do not plan or build slices; the turns do that. Your own work is outside the share count, so keep it to repairs.
 
 1. Start with a clean tree. Run `loop/run.sh 10` as a background command and wait for it to exit. Do not poll it, and do not touch the repo while it runs. To change something, run `loop/run.sh --stop`: it finishes and merges the running turns first.
 2. Act on the exit code:
@@ -18,4 +18,4 @@ You start the loop, handle its errors and talk to the owner. You do not plan or 
 
 Keep your context small: state is in `loop/PROGRESS.md` and git, so read logs only after a failure and only the part you need. Never weaken a check to get past it.
 
-**50/50 is a hard rule.** The agents take turns. While one is at its usage limit the other takes over, and afterwards they simply alternate again: the owner does not want a catch-up, because Claude has twice the limits, so the totals may drift apart. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.
+**The share is a hard rule.** The owner set 35% Claude, 65% Codex on 29.12.2026, because Claude's weekly limit was nearly used up; it is in `loop/SHARE`. While one agent is at its usage limit the other takes over, and the share is restored afterwards. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.
