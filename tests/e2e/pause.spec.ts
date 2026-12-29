@@ -221,3 +221,47 @@ test('rotating a paused game keeps it paused', async ({ page }) => {
   await test.info().attach('paused-after-rotation', { body: await page.screenshot(), contentType: 'image/png' });
   await resumeWithoutCatchUp(page, frozen);
 });
+
+test('pause keeps keyboard focus inside and returns it to its opener', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await play(page);
+  await page.locator('.fullscreen-note button').click();
+  const opener = pauseButton(page);
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Пауза' });
+  await expect(resumeButton(page)).toBeFocused();
+  await expect(panel).toHaveAttribute('aria-modal', 'true');
+  for (const [width, height] of [[844, 390], [667, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const large of [false, true]) {
+      const toggle = panel.getByRole('button', { name: 'Великий текст' });
+      if ((await toggle.getAttribute('aria-pressed')) !== String(large)) await toggle.click();
+      const graphics = panel.getByRole('button', { name: 'Графіка' });
+      if (await graphics.getAttribute('aria-expanded') !== 'true') await graphics.click();
+      const controls = panel.locator('button, select, input');
+      for (const control of await controls.all()) {
+        const box = await control.boundingBox();
+        expect(box).not.toBeNull();
+        // Checkboxes have a 44 px labelled hit area instead of a large visible box.
+        if (await control.evaluate(el => el instanceof HTMLInputElement && el.type === 'checkbox')) continue;
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+      }
+      await resumeButton(page).focus();
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press('Tab');
+        expect(await panel.evaluate(el => el.contains(document.activeElement))).toBe(true);
+      }
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press('Shift+Tab');
+        expect(await panel.evaluate(el => el.contains(document.activeElement))).toBe(true);
+      }
+    }
+  }
+  await page.screenshot({ path: test.info().outputPath('pause-keyboard.png') });
+  await resumeButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

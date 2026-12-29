@@ -1,16 +1,33 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { OfflineNote } from './StartButtons';
 import type { GraphicsSettings } from '../platform/settings';
 import { strips } from '../content/comics';
 import { explanations, lessons, type Lesson } from '../content/story';
 
 /** Covers the world and the HUD; «Назад» and the diagnostics stay above it. */
-export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, setHints, seenComics = [], readComic = () => {}, seenExplanations = [] }: { settings: GraphicsSettings; setSettings: (update: Partial<GraphicsSettings>) => void; resume: () => void; keepCopy: () => void; hints: boolean; setHints: (on: boolean) => void; seenComics?: readonly string[]; readComic?: (id: string) => void; seenExplanations?: readonly string[] }) {
+export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, setHints, seenComics = [], readComic = () => {}, seenExplanations = [], leave }: { settings: GraphicsSettings; setSettings: (update: Partial<GraphicsSettings>) => void; resume: () => void; keepCopy: () => void; hints: boolean; setHints: (on: boolean) => void; seenComics?: readonly string[]; readComic?: (id: string) => void; seenExplanations?: readonly string[]; leave: () => void }) {
   const [showSettings, setShowSettings] = useState(false);
-  return <div className="pause-overlay" role="dialog" aria-labelledby="pause-title">
+  const overlay = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    overlay.current?.querySelector<HTMLButtonElement>('.pause-actions button')?.focus();
+    return () => {
+      requestAnimationFrame(() => {
+        if (previous?.isConnected && !document.querySelector('[role="dialog"], dialog[open]')) previous.focus();
+      });
+    };
+  }, []);
+  return <div ref={overlay} className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" onKeyDown={event => {
+    if (event.key !== 'Tab') return;
+    const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }}>
+    <button className="back-button" type="button" onClick={leave}>Назад</button>
     <h2 id="pause-title">Пауза</h2>
     <div className="pause-actions">
-      <button type="button" autoFocus onClick={resume}>Продовжити</button>
+      <button type="button" onClick={resume}>Продовжити</button>
       <button type="button" onClick={keepCopy}>Зберегти копію</button>
       <button type="button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>Графіка</button>
       <button type="button" onClick={() => setHints(!hints)}>Підказки: {hints ? 'увімкнено' : 'вимкнено'}</button>

@@ -89,7 +89,11 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   Playtest2 §5, §7 «T59» and RL (d). Check pictures at 844×390 and 667×320 against the style target.
 
   - [x] [worker] Nothing on the shift screen is cut or lost.
-  - [ ] [worker] A whole day by keyboard, and access checks (RL 5, RL 6). A browser test plays Day 1 from the title to the night with keys only, through «Місця й дії», without harness commands except the clock, as `first-day.spec.ts` does by taps; fix what blocks it. Check the shift screen, its panels and the pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names, Ukrainian only. Then merge browser tests that repeat each other: the suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Done when: the day passes in both browsers and the suite takes at most 20 minutes with no behavior left untested; name in the commit what was merged.
+  - [x] [worker] Keep keyboard focus inside pause and return it to the opener.
+  - [ ] [worker] A whole day by keyboard. A browser test plays Day 1 from title to night with keys only through «Місця й дії», without harness commands except the clock, as `first-day.spec.ts` does by taps; fix blockers and pass in both browsers at both sizes and text sizes.
+  - [ ] [worker] Check the shift screen, its panels and pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
+  - [ ] [worker] Merge repeated browser tests without leaving behavior untested. The suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Reach at most 20 minutes and name the merges in the commit.
+
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
 
@@ -143,8 +147,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Portrait words come from `content/cues.ts`: a new sentence a hero is called by needs its short form there (the types demand it), and `portrait-cues.spec` must stay green.
-- The portraits are wider (126–140 px) and taller. RL 5 at 667×320 stands at 25.8 % of 26 %, and with «Великий текст» the third ticket ends 1–2 px above Lev: any HUD growth breaks `shift-hud` or `tickets`.
-- After a change of the HUD, hints or wording, run every spec that reads them: `npx playwright test /name.spec --no-deps` (a bare `cook` matches the repository path).
-- `seedSave` of an invalid state shows the harness menu, so a new spec that times out on «Продовжити» has a refused seed; call `awaitEggs` after setting the day.
+- Pause traps keyboard focus, includes «Назад» and returns focus on resume; its targeted test covers both phone sizes and text sizes in both browsers.
+- The full keyboard day, remaining access audit and browser suite consolidation are separate slices above.
+- Portrait cues live in `content/cues.ts`; HUD growth can break `shift-hud` or `tickets` at 667×320.
+- `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.
 - Run no heavy work beside `check`; `test:sim` takes about 50 minutes.
