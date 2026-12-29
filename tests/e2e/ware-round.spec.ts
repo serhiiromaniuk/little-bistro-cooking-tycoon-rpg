@@ -118,3 +118,16 @@ test('the whole supply shows between a full pass, the rack and the drainer, with
   await page.getByRole('button', { name: /^Лев,/ }).tap();
   await shot(page, 'kitchen');
 });
+
+test('the chosen eggs stay visible when Mira stands at the full pass', async ({ page }) => {
+  const state = awaitEggs(createGameState(1), 2);
+  state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
+  state.characters[0]!.cell = { x: 4, y: 3 };
+  state.characters[1]!.cell = { x: 6, y: 3 };
+  await start(page, state);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.passLayers?.() ?? null)).not.toBeNull();
+  const layers = await page.evaluate(() => window.__bistro!.passLayers!());
+  expect(layers!.dish).toBeGreaterThan(layers!.mira);
+  expect(layers!.pick).toBeGreaterThan(layers!.dish);
+  await shot(page, 'selected-eggs');
+});

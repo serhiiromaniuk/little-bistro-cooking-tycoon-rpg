@@ -115,6 +115,8 @@ function terraceBox() {
  * The middle one stands over the middle of the top, and the step leaves a gap between any two dishes.
  */
 const passSpot = ({ x, y }: { x: number; y: number }, place: number) => ({ x: x + 16 - (place - 1) * 24, y: y - 51.5 + (place - 1) * 8 });
+/** The next dish sits at the kitchen end, clear of Mira on the hall side. */
+const passPlace = (place: number, selected: number | undefined) => selected === undefined ? place : place === selected ? 2 : place === 2 ? selected : place;
 
 const shadesOf = ({ floor, wall }: { floor: string; wall: string }) =>
   [floorColours.find(({ id }) => id === floor)!.shades, wallColours.find(({ id }) => id === wall)!.shades] as const;
@@ -510,6 +512,12 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.ware = () => ({
         shown: Object.fromEntries([...this.props].filter(([, { frame }]) => artPlace(frame.name)?.sheet === 'ware').map(([key, { frame }]) => [key, frame.name])),
       });
+      window.__bistro.passLayers = () => {
+        const place = this.session.roomMarks().pass?.place;
+        const dish = place === undefined ? undefined : this.props.get(`pass-${place}`);
+        const mira = this.actors.find(actor => actor.id === 'hero-2');
+        return dish && mira && this.pick.visible ? { dish: dish.depth, pick: this.pick.depth, mira: mira.image.depth } : null;
+      };
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.rooms = () => roomsHeld(this);
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
@@ -545,7 +553,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -786,9 +794,8 @@ export class BistroScene extends Phaser.Scene {
     // The dish that goes next is marked where it lies.
     this.pick.setVisible(!!marks.pass);
     if (marks.pass) {
-      const shelf = this.station('pass'), { x, y } = passSpot(shelf, marks.pass.place);
-      // At its dish's depth, so that whoever stands before the pass hides both.
-      this.pick.setPosition(x, y).setDepth(shelf.depth + 0.75);
+      const shelf = this.station('pass'), { x, y } = passSpot(shelf, passPlace(marks.pass.place, marks.pass.place));
+      this.pick.setPosition(x, y).setDepth(this.passPickDepth(marks.pass.place) + 0.01);
       this.placed.push(['pick', bounds(silhouette(this.pick))]);
     }
     const signs = [...this.tableNumbers.values(), this.nameSign, this.fullSign, this.terraceSign, this.worksSign]
@@ -1147,8 +1154,10 @@ export class BistroScene extends Phaser.Scene {
       wanted.set('aside', { x: shelf.x + SHELF_FOOD.x, y: shelf.y + SHELF_FOOD.y, frame: foodFrame(aside.dishId, aside.stepsDone), depth: shelf.depth + 0.18, size: FOOD.box + 0.1 });
     }
     const pass = this.station('pass');
+    const picked = this.session.roomMarks().pass?.place;
     this.session.passFood().forEach((dishId, place) => {
-      wanted.set(`pass-${place}`, { ...passSpot(pass, place), frame: foodFrame(dishId), depth: pass.depth + 0.5 + place / 10, size: FOOD.passed });
+      const drawn = passPlace(place, picked);
+      wanted.set(`pass-${place}`, { ...passSpot(pass, drawn), frame: foodFrame(dishId), depth: place === picked ? this.passPickDepth(place) : pass.depth + 0.5 + drawn / 10, size: FOOD.passed });
     });
     for (const { id, dirty, eating } of this.session.tables()) {
       const table = this.station(id);
@@ -1211,6 +1220,13 @@ export class BistroScene extends Phaser.Scene {
       prop.setPosition(x, y).setDepth(depth).setFlipX(flip);
     }
     this.syncContainers();
+  }
+  /** Keep the selected dish and its frame visible when a person stands in front of the pass. */
+  private passPickDepth(place: number) {
+    const pass = this.station('pass'), point = passSpot(pass, passPlace(place, place));
+    const box = { left: point.x - 18, right: point.x + 18, top: point.y - 14, bottom: point.y + 14 };
+    const people = [...this.actors, ...this.staff.values(), ...this.guests.values()];
+    return Math.max(pass.depth + 0.9, ...people.filter(({ image }) => overlap(box, bounds(silhouette(image))) > 0).map(({ image }) => image.depth + 0.1));
   }
   /**
    * What is held is in front of its holder. A station they stand before is still sorted over them, by

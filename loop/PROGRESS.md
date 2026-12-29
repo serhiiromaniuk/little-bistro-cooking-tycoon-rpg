@@ -92,7 +92,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 
   - [x] [hard] Lev and Ostap take products, carry a tray and pour tea or soup.
   - [x] [worker] Carry the tub and stack each washed piece.
-  - [ ] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack. In `full-pass.png` Mira hides the selected eggs. Use the drawn hand point for each direction and standing fallback. Check the bench, faces, dish and neighbouring guests on both sides in the ten-type hall. Files: `art/people.py`, `art/game.py`, `motion.ts`, `BistroScene.ts`, `seats.ts`. Done when: `guest-clips.spec.ts`, `staff-motion.spec.ts` and `ware-round.spec.ts` show the hand and dish together, clear of the table and pass, with the selected dish visible.
+  - [x] [worker] Keep the selected dish visible at the full pass when Mira stands in front of it.
+  - [ ] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack. Use the drawn hand point for each direction and standing fallback. Check the bench, faces, dish and neighbouring guests on both sides in the ten-type hall. Files: `art/people.py`, `art/game.py`, `motion.ts`, `BistroScene.ts`, `seats.ts`. Done when: `guest-clips.spec.ts`, `staff-motion.spec.ts` and `ware-round.spec.ts` show the hand and dish together, clear of the table and pass.
   - [ ] [worker] Animate flame, steam, sizzle, sink water and the fridge door with at most four frames each, in `art/`, `src/scene/art.ts` and `BistroScene.ts`. Follow actual heat, washing and pickup, stop off screen, hold a readable frame under pause and reduced motion. Done when: `room-signals.spec.ts` follows both burners, wash and fridge through start and stop and checks a frozen frame. Leave the entrance for T61.
   - [ ] [worker] Keep hints and notices clear of the people and signs they explain. In `first-day.spec.ts` at 844×390, «чай» and «Продукти» hide Mira and the first guest's order, «брудне» covers the coin and «каса» hides Mira. In `tea-mira.png` the news hides patience, and in `tea-counter.png` the name masks the cup. Fit both zones and their marks around the live top line in `BistroScene.ts`, `camera.ts` and the HUD. Done when: these pictures keep the faces, coin, patience and dish clear of the card and each other at both sizes, and `touch.spec.ts`, `figures.spec.ts` and `shift-hud.spec.ts` still meet RL 1 and 5.
   - [ ] [worker] Finish the colour and grey contact sheets at game size, check every stage and place including lab variants, rerun the winning squares in all rooms with final art. Files: `art/preview.py`, `tests/unit/art.test.ts`, `touch.spec.ts`, `one-food.spec.ts`. Done when: RL 2 passes for the kitchen, the drainer still wins 30 px with Lev at (1,4) and every zone meets Playtest2 §5. Fix any misses and record the actual minima.
@@ -141,10 +142,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- After turn 393, 19 remain to 412. T60 has five slices left, then T61 and T62. `SCHEMA_VERSION` is still 99.
-- `haul` (Lev, helper) holds the tub: between both hands in front, on the hip walking away; the ware picture is mirrored for it (`BistroScene.syncKitchen`).
-- Mira still hangs the tub on her `carry` hand: the next slice can give her a `haul` the same way (`art/people.py pose_at`, `art/game.py CLIPS`).
-- `app/shownWares.ts` takes the washed piece off the dirty stack and passes stacked ones through the hands; the core is unchanged.
-- Peak texture estimate 95.57/96 MB after build: any new frames must first free some. Cropping or thinning clips is the way.
-- `npm run check`, `ware-round.spec.ts` and `wet-run.spec.ts` passed in Chromium. Other browser specs were not run.
+- The selected pass dish moves to the kitchen end and draws over overlapping people; the remaining hand and ware work is the next slice.
+- Peak texture estimate was 95.57/96 MB after the preceding build; free space before adding frames.
+- `ware-round.spec.ts` passed in Chromium; `npm run check` stalled in a CPU-bound Vitest worker and was stopped.
 - Phone checks and renderer choice remain with the owner.
