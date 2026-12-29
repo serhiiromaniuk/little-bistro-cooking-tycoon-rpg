@@ -121,7 +121,7 @@ def atlas(source, sheet, specs):
         width, height = image.size
         # A wide, airy piece like the garland is mostly empty, and the game cuts panels from edge to edge.
         # The game reads the top of a figure's trim to hang its marks just above it.
-        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations') or figure
+        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations', 'food', 'ware') or figure
         left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2

@@ -1042,7 +1042,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;
       /** Next to pay: at the desk or on the way to it. The others at the till only wait behind. */
       const atTill = (phase === 'paying' || phase === 'to-desk') && cellKey(spotOf(guest)) === cellKey(roomOf(state).layout.guestCells.desk);
-      return { id, type, phase, tableId, atTill, wantsToPay: phase === 'eating' && state.tick - sinceTick >= mealTicks(type), dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
+      return { id, type, phase, tableId, atTill, wantsToPay: phase === 'eating' && state.tick - sinceTick >= mealTicks(type), dishId: phase === 'waiting-food' ? state.orders.find(order => order.guestId === id)?.dishId ?? null : null, cell: { ...cell }, ...motionOf(cell, path, stepTicks), comesIn: state.tick - guest.tick < TICKS_PER_CELL, walking: path.length > 0, lastStep: path.length === 1, patience: Math.min(1, patience / fullPatience(type, state.day)),
         returning: phase === 'to-desk' ? ware : null, smiling: (smiles.get(id) ?? 0) > state.tick };
     }),
     prioritizeOrder: (orderId: string) => send({ type: 'PRIORITIZE_ORDER', orderId }),

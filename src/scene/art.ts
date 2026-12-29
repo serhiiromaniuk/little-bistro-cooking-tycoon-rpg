@@ -421,6 +421,15 @@ export function sinkWaterFrame(progress: number, moving: boolean) {
 }
 
 /**
+ * The leaf of the door to the lane, with the nearest guest who comes or goes this far from the door's cell,
+ * in cells: closed, then wider as they near. Under reduced motion it is only shut or open.
+ */
+export function doorFrame(distance: number, moving: boolean) {
+  const open = Math.min(1, Math.max(0, (0.9 - distance) / 0.6));
+  return `entrance-leaf-${moving ? 1 + Math.round(3 * open) : open ? 4 : 1}`;
+}
+
+/**
  * The fridge door at this share of a pickup: ajar, half open, wide open and on its way shut. Under reduced
  * motion it stands wide open, where the inside reads best. The closed door is the fridge's own picture.
  */

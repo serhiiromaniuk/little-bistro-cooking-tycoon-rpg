@@ -4,6 +4,9 @@ A grid cell is one unit; grid x is Blender +X, grid y is Blender -Y. The camera 
 import math
 import random
 
+import bpy
+from mathutils import Vector
+
 from corner import (BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, bottle, door, flame, glow, jar, lamp_glass, paint, plant, slab, stones,
                     surface, top, turned_leg)
 from render import ball, box, cylinder, ring
@@ -330,35 +333,67 @@ def table():
         ball((side, along - length / 2, 0.642), 0.024, '#DCE4E3', scale=(1, 1.5, 0.25))
 
 
+# The doorway is built round the middle of its threshold, on the hall's open side: +X leads out, +Y to the far post.
+# `DOOR` in src/scene/BistroScene.ts stands it on the room.
+POST, OPENING = 0.55, 1.65
+
+
 def entrance():
-    """The way out in the room's open side: stone jambs, a green door folded in, an awning and a lantern outside."""
-    slab((0.02, 0, 0.012), (0.62, 0.7, 0.022), GREEN_DARK(), 0.008)
-    slab((0.02, 0, 0.026), (0.5, 0.58, 0.012), surface('mat', '#8A6A44', '#B99462', 40, 1.0, bump=0.6), 0.004)
-    for y in (-0.16, 0.16):
-        slab((0.02, y, 0.033), (0.5, 0.03, 0.004), GREEN(), 0.001)
-    for y in (-0.44, 0.44):
-        stones((0.27, y - 0.09, 0.0), (0.46, y + 0.09, 1.1), 0.16)
-        slab((0.365, y, 1.115), (0.23, 0.22, 0.045), BEAM(), 0.01)
-    # The leaf stands open against the far jamb.
-    slab((0.0, 0.37, 0.52), (0.48, 0.045, 1.0), GREEN(), 0.012)
-    box((0.0, 0.344, 0.72), (0.34, 0.012, 0.46), '#37636A', bevel=0.003)
-    slab((0.0, 0.338, 0.72), (0.025, 0.012, 0.46), GREEN(), 0.004)
-    slab((0.0, 0.338, 0.72), (0.34, 0.012, 0.025), GREEN(), 0.004)
-    slab((0.0, 0.342, 0.25), (0.32, 0.014, 0.26), GREEN_DARK(), 0.006)
-    ball((-0.19, 0.32, 0.5), 0.026, BRASS)
-    slab((0.365, 0, 1.19), (0.2, 1.12, 0.12), BEAM(), 0.016)
-    slab((0.365, 0, 1.27), (0.28, 1.2, 0.05), GREEN(), 0.014)
-    # Striped awning on the street side.
-    for i in range(9):
-        strip = box((0.575, -0.49 + (i + 0.5) * 0.109, 1.13), (0.27, 0.107, 0.022), '#B8483A' if i % 2 == 0 else '#F2E8D5', bevel=0.005)
-        strip.rotation_euler.y = 0.6
-        box((0.685, -0.49 + (i + 0.5) * 0.109, 1.025), (0.018, 0.105, 0.07), '#B8483A' if i % 2 == 0 else '#F2E8D5', bevel=0.006)
-    # A lantern on the near jamb and a pot by the far one.
-    slab((0.53, -0.44, 0.86), (0.12, 0.025, 0.025), IRON(), 0.005)
-    paint(box((0.57, -0.44, 0.76), (0.08, 0.08, 0.13), '#FFE59A', bevel=0.012), lamp_glass())
-    glow(0.72, -0.3, 0.78, 1.5)
-    slab((0.57, -0.44, 0.84), (0.12, 0.12, 0.03), IRON(), 0.01)
-    small_plant(-0.36, 0.36, 0.0, '#E9D0E8', 0.1)
+    """Stone jambs, a timber lintel and a striped canopy, high enough for a guest with a hat."""
+    for y in (-POST, POST):
+        stones((-0.08, y - 0.07, 0.0), (0.08, y + 0.07, OPENING), 0.15)
+    slab((0, 0, OPENING + 0.06), (0.2, POST * 2 + 0.24, 0.12), BEAM(), 0.016)
+    slab((0, 0, OPENING + 0.145), (0.26, POST * 2 + 0.3, 0.05), GREEN(), 0.014)
+    for i in range(10):
+        y = -0.6 + (i + 0.5) * 0.12
+        color = '#B8483A' if i % 2 == 0 else '#F2E8D5'
+        box((0.2, y, OPENING + 0.09), (0.22, 0.118, 0.022), color, bevel=0.005).rotation_euler.y = 0.45
+        box((0.31, y, OPENING + 0.005), (0.018, 0.116, 0.075), color, bevel=0.006)
+    # A lantern on the far jamb, where the leaf, a picture of its own on top, is never in front of it wrongly.
+    slab((0.14, POST, 1.24), (0.13, 0.025, 0.025), IRON(), 0.005)
+    paint(box((0.18, POST, 1.14), (0.085, 0.085, 0.13), '#FFE59A', bevel=0.012), lamp_glass())
+    glow(0.34, POST - 0.1, 1.16, 1.5)
+    slab((0.18, POST, 1.22), (0.125, 0.125, 0.03), IRON(), 0.01)
+
+
+def door_leaf(angle):
+    """The glazed door hung on the far jamb, swung out by this many degrees. Its glass is left out, so the room shows."""
+    hinge = bpy.data.objects.new('hinge', None)
+    bpy.context.collection.objects.link(hinge)
+    hinge.location = (0, POST - 0.07, 0)
+    hinge.rotation_euler.z = math.radians(angle)
+    wide, high = 0.95, OPENING - 0.04
+
+    def part(u, z, du, dz, made, depth=0.05, out=0.0):
+        slab((out, -u, z), (depth, du, dz), made, 0.008).parent = hinge
+
+    for u in (0.05, wide - 0.05):
+        part(u, high / 2 + 0.02, 0.1, high, GREEN())
+    for z, dz in ((0.11, 0.17), (0.76, 0.11), (high - 0.04, 0.12)):
+        part(wide / 2, z, wide - 0.1, dz, GREEN())
+    part(wide / 2, 0.45, wide - 0.18, 0.54, GREEN_DARK(), 0.035)
+    part(wide / 2, 0.45, wide - 0.34, 0.38, GREEN(), 0.022, 0.028)
+    for u in (wide / 3, wide * 2 / 3):
+        part(u, (0.8 + high) / 2, 0.035, high - 0.86, GREEN(), 0.035)
+    part(wide / 2, (0.8 + high) / 2, wide - 0.16, 0.035, GREEN(), 0.035)
+    for side in (-1, 1):
+        ball((side * 0.05, -(wide - 0.09), 0.82), 0.035, BRASS, roughness=0.25).parent = hinge
+
+
+def sign_arm():
+    """The iron arm off the far jamb, level on the screen, with the two chains the bistro's name hangs on."""
+    start = Vector((0, POST, 1.76))
+    along = Vector((1, 1, 0)).normalized()
+    paint(cylinder(tuple(start + along * 1.22), 0.028, 2.45, '#23282B', rotation=(0, math.pi / 2, math.pi / 4)), IRON())
+    ball(tuple(start + along * 2.47), 0.05, BRASS, roughness=0.3)
+    # A curved stay from the jamb up to the arm.
+    for i in range(17):
+        t = i / 16
+        paint(ball(tuple(start + along * 0.62 * t + Vector((0, 0, -0.34 * (1 - t) ** 1.6))), 0.024, '#23282B'), IRON())
+    for far in (1.05, 2.26):
+        for i in range(7):
+            link = ring(tuple(start + along * far + Vector((0, 0, -0.04 - i * 0.045))), 0.026, 0.009, '#3B4448')
+            link.rotation_euler = (math.pi / 2, 0, math.pi / 4 + (i % 2) * math.pi / 2)
 
 
 def cash_desk():
@@ -392,12 +427,17 @@ def rack():
     cloth(0.24, -0.16, 0.585, 0.2, 0.28, 0.25, 'red')
 
 
-# id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels)
+# id: model, frame size, floor origin in the frame, shadow centre and radii (1x pixels). Without radii there is no
+# shadow and the game places the picture by the floor origin itself, as it does the parts of the doorway.
 ONE, TWO = ((96, 76), (48, 60), (51, 62), (33, 11)), ((96, 76), (64, 52), (63, 56), (32, 15))
 STATIONS = {
     'fridge': (fridge, *ONE), 'cutting-board': (cutting_board, *ONE), 'stove': (stove, *ONE), 'stove2': (stove2, *ONE),
     'sink': (sink, *ONE), 'counter': (counter, *ONE), 'pass': (serving_pass, *TWO), 'table-1': (table, *ONE),
-    'entrance': (entrance, *ONE), 'cash-desk': (cash_desk, *ONE), 'dry-shelf': (dry_shelf, *ONE), 'drainer': (drainer, *ONE),
+    'cash-desk': (cash_desk, *ONE), 'dry-shelf': (dry_shelf, *ONE), 'drainer': (drainer, *ONE),
     'tea-corner': (tea_corner, *ONE), 'shelf': (shelf, *ONE), 'rack': (rack, *ONE),
+    'entrance': (entrance, (96, 128), (48, 100), None, None),
+    **{f'entrance-leaf-{i + 1}': (lambda angle=angle: door_leaf(angle), (128, 128), (64, 100), None, None)
+       for i, angle in enumerate((0, 32, 62, 90))},
+    'entrance-arm': (sign_arm, (320, 128), (160, 100), None, None),
 }
 random.seed(3)

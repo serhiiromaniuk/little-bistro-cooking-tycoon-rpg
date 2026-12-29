@@ -90,14 +90,14 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [ ] T61 The lane outside, 10 turns
 
-  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390 with `docs/art/style-target.jpg`, run `art/budget.py` after the build: the repaint peak is 94.86 of 96 MB, with 1.05 MB of that kept for the moving sheet. A change of framing or of a station runs `camera.spec.ts`, `touch.spec.ts`, `figures.spec.ts` and `first-day.spec.ts`. After these slices a last one looks at every room, weather and size for ten minutes and measures peak memory, offline reload and start (Playtest2 §7).
+  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390 with `docs/art/style-target.jpg`, run `art/budget.py` after the build: the repaint peak is 95.77 of 96 MB, with 1.05 MB of that kept for the moving sheet. A change of framing or of a station runs `camera.spec.ts`, `touch.spec.ts`, `figures.spec.ts` and `first-day.spec.ts`. After these slices a last one looks at every room, weather and size for ten minutes and measures peak memory, offline reload and start (Playtest2 §7).
 
   - [x] [worker] Draw the lane behind the room.
   - [x] [worker] Seat every guest.
   - [x] [worker] Give both existing floor bases a stone finish.
   - [x] [worker] Add a thin ground layer beneath both room foundations.
   - [x] [worker] Give the exposed building foundation stone facing.
-  - [ ] [worker] Give the building visible ground, outer walls and guests a real door (review A6, A12). The opening is at least 1.6 units, with a short low wall on each side and a leaf of at most four frames that opens for whoever comes or goes and stops off screen, under pause and reduced motion. The name hangs above it: now it floats beside table 1, and a full queue hides its letters. Files: `art/rooms.py`, `art/stations.py`, `art/game.py`, `BistroScene.ts`. Done when: the name is whole with five in the queue in all four rooms at both sizes, the queue, table 1 and Mira at (9,3) stay clear, and `touch.spec.ts` keeps its squares.
+  - [x] [worker] Give the building visible ground, outer walls and guests a real door (review A6, A12).
   - [ ] [worker] Lane versions for the larger hall and the terrace, as patches over the same picture: the hall takes the pear tree and the lawn below it, the lane goes round the terrace, and no tree, bed or bush shows through a floor. Load only the patches a room needs, also after works are finished at night. Files: `art/lane.py`, `art/pack.py`, `art.ts`, `BistroScene.ts`. Done when: `seeded-rooms.spec.ts` pictures the four combinations at the four RL sizes without a seam or a stray object, and `art/budget.py` counts the patches.
   - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
   - [ ] [worker] Rare visitors: a cat that walks the wall and sits down, sparrows, a cyclist, a neighbour with a basket, a shutter; one at a time, every 20–60 s, from the scene's own random numbers, never the core's. Same sheet, same rules for pause, reduced motion and taps. Files: `art/lane.py`, `src/scene/street.ts`. Done when: a unit test over an hour of game time finds one at a time, the gaps and every visitor, and the pictures of each were looked at.
@@ -147,5 +147,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61 still needs visible ground, exterior walls, the animated entrance and its name.
-- Final check was interrupted after the late-restore simulation timed out; it passed alone with the art tests (41 tests).
+- The door is at (12, 5), `DOOR` in `BistroScene.ts`, not in the entrance's cell (11,3). `tests/e2e/entrance.spec.ts` guards the name, the line and the leaf.
+- The leaf swings only while a newcomer (`comesIn`) or a leaver is within a cell of (10,3), about 0.3 s. The lane-guest slice should walk them through `DOOR`.
+- With the terrace built, the door opens onto the deck; the lane-patch slice has to make sense of that.
+- Memory is almost full: 0.23 MB left, so the patches need a saving first. `food` and `ware` are now trimmed; `terrace` and `standing` can pack tighter.

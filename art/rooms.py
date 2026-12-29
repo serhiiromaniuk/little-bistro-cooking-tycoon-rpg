@@ -401,6 +401,24 @@ def exterior_foundation(depth):
     random.setstate(state)
 
 
+def doorway():
+    """The threshold of the door to the lane and the short low walls beside it. The door itself stands on the room
+    as a picture of its own (art/stations.py)."""
+    state = random.getstate()
+    random.seed(12)
+    middle, post = 5.0, 0.55
+    slab((11.93, -middle, 0.006), (0.2, post * 2 - 0.14, 0.014), STONES[3](), 0.004)
+    weave = surface('mat', '#8A6A44', '#B99462', 40, 1.0, bump=0.6)
+    slab((11.58, -middle, 0.006), (0.44, 0.72, 0.012), weave, 0.004)
+    for x in (11.47, 11.69):
+        slab((x, -middle, 0.013), (0.03, 0.72, 0.003), GREEN(), 0.001)
+    for side in (-1, 1):
+        a, b = sorted((middle + side * (post + 0.07), middle + side * (post + 0.62)))
+        stones((11.84, -b, -0.02), (12.04, -a, 0.34), 0.16)
+        slab((11.94, -(a + b) / 2, 0.365), (0.26, b - a + 0.04, 0.05), BEAM(), 0.012)
+    random.setstate(state)
+
+
 def room(depth):
     ground(depth)
     floor(depth)
@@ -416,6 +434,7 @@ def room(depth):
         # The new part of the hall stands beside the kitchen's front edge: a low kerb closes it.
         stones((5.86, -depth, -0.2), (6.0, -8.02, 0.13), 0.16)
         slab((5.93, -(depth + 8) / 2, 0.15), (0.2, depth - 8, 0.05), BEAM(), 0.012)
+    doorway()
 
 
 def flowers(x, y, z, length, along_x):

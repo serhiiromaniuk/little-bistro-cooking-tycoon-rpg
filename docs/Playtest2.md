@@ -168,7 +168,7 @@ An old-town lane, our own picture in the game's materials, a little softer and q
 - right of the building a cobbled lane; guests come up it and go away down it; it goes round the terrace (12–14, 3–7);
 - below the kitchen a small herb garden; below the hall a lawn with a pear tree, which the larger hall later takes;
 - behind the walls roofs of neighbours, a bakery chimney, trees; at the far edge a low stone wall, a stream and a footbridge;
-- the building gets outer walls and ground under it, the name sign hangs on the door.
+- the building gets outer walls and ground under it, the name sign hangs on the door, from an arm off its far jamb. The door stands on the hall's open edge at y 4.5–5.5, below the entrance's own cell: higher up that edge, a door as tall as a guest crosses the line on screen.
 
 **Always moving, barely noticed:** tree tops sway, smoke rises, water glints, laundry moves, a cloud shadow drifts over the street (never over the room), windows and lamps light up at 17:00. **Rare, one at a time, every 20–60 s at random:** a cat walks the wall and sits down, sparrows land and fly away, a cyclist or a neighbour with a basket passes, a shutter opens. Rain gives ripples, frost pale edges. Nothing moves under a tap area or a signal; pause stops everything, reduced motion holds a still picture. No seasons.
 

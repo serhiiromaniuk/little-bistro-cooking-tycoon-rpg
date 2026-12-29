@@ -113,7 +113,8 @@ SHEETS = {
                 'tag-plain', 'tag-paid', 'tag-lost',
                 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
-                 'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack'),
+                 'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack',
+                 *(f'entrance-leaf-{i}' for i in range(1, 5)), 'entrance-arm'),
     'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back'))
                 + tuple(f'standing-{kind}-sit-front' for kind, person in STANDING.items() if person in GUESTS),
     **{name: tuple(frames_of(name)) for name in PEOPLE},
@@ -417,7 +418,7 @@ def main():
                 frames[name] = render(name, district, SIZE, ORIGIN, at_origin=True, exposure=0.32)
             elif name in STATIONS:
                 model, size, origin, centre, radii = STATIONS[name]
-                frames[name] = render(name, model, size, origin, (centre, radii))
+                frames[name] = render(name, model, size, origin, radii and (centre, radii), at_origin=not radii)
             elif sheet == 'decor':
                 light = dict(view='Standard', exposure=-0.2) if name in VIVID else {}
                 frames[name] = render(name, *DECOR[name], at_origin=True, **light)

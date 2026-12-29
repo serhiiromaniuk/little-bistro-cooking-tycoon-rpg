@@ -10,6 +10,7 @@ import { startLayout, STOVE_SLOTS, type Cell, type StoveSlot } from '../content/
 import { decorSpots, floorColours, wallColours } from '../content/decor';
 import { wholeRoom } from '../core/room';
 import type { TaskStage } from '../core/state';
+import { ENTRANCE_ID } from '../core/orders';
 import { PREP_PLACES } from '../core/stock';
 import { ASSEMBLE_ID, CHOP_ID, MIX_ID } from '../core/recipes';
 import { compareDepth, depthKey, project, view } from './iso';
@@ -24,7 +25,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, addLane, ROOM_RETRY, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, doorFrame, addLane, ROOM_RETRY, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -178,12 +179,26 @@ const WORDS_FONT = 28;
 /** Where a table's number is, from its foot: on the near rim of the top, on the side away from the chair. */
 const TABLE_NUMBER = { x: 17, y: -33 };
 /**
- * The top left corner of the menu board: past the right end of the hall's back wall, beside the entrance,
- * where neither hall has floor.
+ * The top left corner of the menu board: past the right end of the hall's back wall, where neither hall has floor.
  */
 const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x + 12, y: y - 120 }; })();
-/** The name takes another line past this width to fit above the door. */
-const NAME_WIDTH = 140;
+/**
+ * The middle of the threshold of the door to the lane, on the hall's open side. It is straight down the screen
+ * from the guests' door cell and below the line, so that a door high enough for them covers nobody who waits.
+ * art/rooms.py `doorway` lays the step and the low walls here.
+ */
+const DOOR: Cell = { x: startLayout.size.w, y: 5 };
+/** Where the door sorts: over the floor behind it, under whoever sits before it on the terrace. */
+const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
+/**
+ * The top left corner of the bistro's name, from the threshold: under the iron arm off the far jamb
+ * (art/stations.py `sign_arm`), out over the lane, clear of the door's open leaf and below the line.
+ */
+const NAME_AT = { x: 54, y: -63 };
+/** How high above the threshold the middle of the door is. */
+const DOOR_UP = 32;
+/** The name takes another line past this width, so that it ends before the menu board. */
+const NAME_WIDTH = 84;
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
 
@@ -231,7 +246,7 @@ export class BistroScene extends Phaser.Scene {
   /** The boxes of `extras` that the view aimed at makes room for, and what `extras` were then. */
   private extrasShown: Box[] = [];
   private extrasAimed = '';
-  /** «Повна посадка» by the entrance, above the bistro's name, while nobody new is let in. */
+  /** «Повна посадка» above the menu board, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
   private containerTitle!: Phaser.GameObjects.Text;
   private containerHead!: ReturnType<typeof addPanel>;
@@ -268,6 +283,8 @@ export class BistroScene extends Phaser.Scene {
   private retryRoomAt = 0;
   /** Whether the lane behind the room has arrived. */
   private laneShown = false;
+  /** The leaf of the door to the lane, which opens and shuts apart from its frame. */
+  private doorLeaf!: Phaser.GameObjects.Image;
   /** The bistro's name over the door, and the wood it is written on. */
   private nameSign!: Phaser.GameObjects.Text;
   private namePanel!: ReturnType<typeof addPanel>;
@@ -360,10 +377,15 @@ export class BistroScene extends Phaser.Scene {
     this.terraceSign = this.add.text(CLOSED_SIGN.x, CLOSED_SIGN.y, 'Тераса\nзачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', align: 'center', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
+    const step = project(DOOR, view);
+    addArt(this, step.x, step.y, 'entrance-arm').setDepth(SIGN_DEPTH);
+    this.doorLeaf = addArt(this, step.x, step.y, 'entrance-leaf-1');
     for (const entry of wholeRoom.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
-      const p = project({ x, y }, view);
-      this.feet.set(entry.id, { x, y });
+      // The door is not in the middle of its cell, whose floor stays empty.
+      const door = entry.id === ENTRANCE_ID;
+      const p = door ? step : project({ x, y }, view);
+      this.feet.set(entry.id, door ? DOOR_DEPTH : { x, y });
       const image = addArt(this, p.x, p.y, entry.id);
       this.targets.push({ id: entry.id, image, moving: false, baseX: x, baseY: y });
       const seat = seats.get(entry.id);
@@ -460,8 +482,9 @@ export class BistroScene extends Phaser.Scene {
         const { left, top, right, bottom } = bounds(silhouette(target.image));
         return this.screenPoint((left + right) / 2, (top + bottom) / 2);
       };
+      // A place, a hero or a guest.
       window.__bistro.targetRect = (id) => {
-        const target = this.targets.find(item => item.id === id);
+        const target = this.targets.find(item => item.id === id) ?? this.guests.get(id);
         if (!target) return null;
         return this.screenBox(this.bounds(target));
       };
@@ -549,6 +572,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
       window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text.replace('\n', ' ') : null;
       window.__bistro.nameSign = () => this.nameSign.text;
+      window.__bistro.door = () => this.doorLeaf.frame.name;
       window.__bistro.decorProp = id => {
         const prop = this.props.get(id);
         return prop ? { sheet: artPlace(prop.frame.name)?.sheet ?? '', frame: prop.frame.name, x: prop.x, y: prop.y, box: bounds(silhouette(prop)) } : null;
@@ -584,7 +608,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -671,8 +695,8 @@ export class BistroScene extends Phaser.Scene {
     return { hard, talk: boxes('.toast-story > .story-lines'), soft, panels: boxes('.prep-panel, .ui-panel, .toasts > *, .side-column > details') };
   }
   /**
-   * Every place where a guest sits or pays, taken or not, so that the room stands still while they come and
-   * go. The `line` joins a view that has room for it at full size. Never where the heroes are now: a return to a
+   * The bistro's name, and every place where a guest sits or pays, taken or not, so that the room stands still
+   * while they come and go. The `line` joins a view that has room for it at full size. Never where the heroes are now: a return to a
    * zone has to find each place where it was.
    */
   private guestSpots(): { guests: Box[]; line: Box[] } {
@@ -683,17 +707,18 @@ export class BistroScene extends Phaser.Scene {
       return { left: x - GUEST.w / 2, right: x + GUEST.w / 2, top: y - GUEST.h, bottom: y };
     };
     const standing = ({ x, y }: Cell) => box({ x: x + 0.5, y: y + 0.5 });
-    return { guests: [...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
+    const name = this.signBoxes ? [this.signBoxes.name] : [];
+    return { guests: [...name, ...Object.keys(chairs).map(id => box(seats.get(id)!.chair)), ...[desk, ...deskNext].map(standing)], line: queue.map(standing) };
   }
   /** The outlines of everything that stands in the room, for the camera. */
   private outlines() {
     const owned = this.session.equipment();
     return new Map(this.session.room().entries.filter(({ item }) => !item || owned.includes(item)).map(({ id }) => [id, bounds(silhouette(this.station(id)))]));
   }
-  /** What a view should also show if it can: the board and the name sign with the hall, the containers with the kitchen. */
+  /** What a view should also show if it can: the board with the hall, the containers with the kitchen. */
   private extras(): Box[] {
     const { signBoxes, containerBox } = this;
-    const hall = this.framing === 'kitchen' || !signBoxes ? [] : [signBoxes.name, ...signBoxes.board ? [signBoxes.board] : []];
+    const hall = this.framing === 'kitchen' || !signBoxes?.board ? [] : [signBoxes.board];
     return this.framing !== 'dining' && containerBox ? [...hall, containerBox] : hall;
   }
   /** The view in CSS px. */
@@ -752,7 +777,7 @@ export class BistroScene extends Phaser.Scene {
     const { hard, talk, soft, panels } = this.hudBoxes();
     this.hud = [...hard, ...talk];
     this.panels = panels;
-    return JSON.stringify([this.scale.width, this.scale.height, width, height, hard, talk, soft, this.extras()]);
+    return JSON.stringify([this.scale.width, this.scale.height, width, height, hard, talk, soft, this.signBoxes?.name, this.extras()]);
   }
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
@@ -1457,13 +1482,9 @@ export class BistroScene extends Phaser.Scene {
       if (label.text !== line) label.setText(line);
       label.setVisible(!!line);
     });
-    // The sign follows the lintel when the entrance picture grows.
     const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
     const plate = { width: Math.max(90, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
-    const door = this.station('entrance'), { foot, spriteSourceSize } = artPlace('entrance')!.frame;
-    const bottom = door.y - (foot[1] - spriteSourceSize.y) / SCALE;
-    // The left end sits over the near jamb. A longer name grows towards the lane, clear of the first chair.
-    const left = door.x - 32, top = bottom - plate.height;
+    const step = project(DOOR, view), left = step.x + NAME_AT.x, top = step.y + NAME_AT.y;
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
     this.fullSign.setY(BOARD.y - 4);
@@ -1475,7 +1496,7 @@ export class BistroScene extends Phaser.Scene {
       if (board.stopList.includes(id)) this.boardInk.lineBetween(label.x - 1, y, label.x + label.width + 1, y);
     });
     this.signBoxes = {
-      name: { left, top, right: left + plate.width, bottom },
+      name: { left, top, right: left + plate.width, bottom: top + plate.height },
       // The availability display hangs beside the board.
       board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
     };
@@ -1506,12 +1527,14 @@ export class BistroScene extends Phaser.Scene {
       const { x, y } = this.feet.get(id)!, side = pass.position.x + pass.footprint.w;
       if (x >= side && x < side + 1 && y >= pass.position.y && y < pass.position.y + pass.footprint.h) image.setDepth(Math.max(image.depth, this.station('pass').depth + AT_WORK));
     }
+    // The leaf swings out in front of its frame.
+    this.doorLeaf.setDepth(this.station(ENTRANCE_ID).depth + 0.2);
     // Over the dish and the chair, under whoever stands before the table.
     for (const [id, number] of this.tableNumbers) number.setDepth(this.station(id).depth + 0.6);
     for (const [id, table] of this.seated) this.guests.get(id)?.image.setDepth(this.station(table).depth + AT_TABLE);
   }
   /** The box round what is drawn of a target: its frames keep to the model and leave the neighbours alone. */
-  private bounds(target: Target) {
+  private bounds(target: Pick<Target, 'image'>) {
     const box = bounds(silhouette(target.image));
     return { ...box, height: box.bottom - box.top };
   }
@@ -1622,5 +1645,18 @@ export class BistroScene extends Phaser.Scene {
     }
     if (moved) this.sortDepth();
     this.syncKitchen();
+    this.syncDoor();
+  }
+  /** The door opens for whoever comes or goes, not for who walks past on the way to a table. Off screen it stays as it was, and paused nothing calls this. */
+  private syncDoor() {
+    const { door } = this.session.room().guestCells;
+    const away = this.session.guests().filter(({ comesIn, phase }) => comesIn || phase === 'leaving').map(({ id }) => {
+      const foot = this.feet.get(id)!;
+      return Math.hypot(foot.x - door.x, foot.y - door.y);
+    });
+    const moving = !graphics.reducedMotion(), leaf = this.doorLeaf;
+    if (moving && !this.cameras.main.worldView.contains(leaf.x, leaf.y - DOOR_UP)) return;
+    const frame = doorFrame(Math.min(...away), moving);
+    if (leaf.frame.name !== frame) setArt(leaf, frame);
   }
 }

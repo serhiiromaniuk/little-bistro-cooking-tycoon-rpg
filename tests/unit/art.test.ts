@@ -19,7 +19,7 @@ import { staff } from '../../src/content/staff';
 import { wholeRoom } from '../../src/core/room';
 import { sectionRow } from '../../src/core/story';
 import { HANDS_LOAD, WARE_SUPPLY } from '../../src/core/state';
-import { artFrame, artLoaded, artPlace, foodFrame, headroom, inIron, loadArt, panFrame, patienceMark, pourFrame, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
+import { artFrame, artLoaded, artPlace, doorFrame, foodFrame, headroom, inIron, loadArt, panFrame, patienceMark, pourFrame, PeopleArt, SCALE, SIGN_EDGE, sheets, stackFrame, standing, tubFrame } from '../../src/scene/art';
 import { startLayout } from '../../src/content/layout';
 import icons from '../../src/ui/art/icons.json';
 import portraits from '../../src/ui/art/portraits.json';
@@ -449,4 +449,12 @@ else:
       if (!sheet.startsWith('room')) expect(x + w, sheet).toBeLessThanOrEqual(2048);
     }
   });
+});
+
+it('swings the door wider as a guest nears its cell, and only shuts or opens it under reduced motion', () => {
+  const frames = (moving: boolean) => [0, 0.5, 0.7, 1].map(away => doorFrame(away, moving).slice(-1));
+  expect(frames(true)).toEqual(['4', '3', '2', '1']);
+  expect(frames(false)).toEqual(['4', '4', '4', '1']);
+  expect(doorFrame(Infinity, true)).toBe('entrance-leaf-1');
+  for (const away of [0, 0.5, 0.7, 1]) expect(artPlace(doorFrame(away, true))).toBeDefined();
 });

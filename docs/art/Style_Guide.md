@@ -158,7 +158,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | A | `table-1`, `stove` | 96×76 | Round wood top with a clear center. Single dark burner, pale enamel surround and two broad knobs. |
 | B | `fridge`, `cutting-board`, `sink` | 96×76 | Tall cool door, pale board with a notch, deep basin and high tap. |
 | B | `counter`, `pass` | 96×76 | Two-cell surfaces. Closed prep cabinet and open handoff shelf with room for dishes. |
-| B | `entrance`, `cash-desk`, `dish-return` | 96×76 | Open threshold and mat, till with display, hatch with an empty steel tray. |
+| B | `entrance`, `cash-desk`, `dish-return` | 96×76, the doorway 96×128 | Stone jambs, lintel and striped canopy with a glazed leaf of its own, till with display, hatch with an empty steel tray. |
 | B | `table-2` | 96×76 | Reuse the table model. Keep the number legible. |
 | C | `stove2`, `table-3`, `table-4`, `table-5`, `table-6`, `table-7`, `table-8` | 96×76 | Second burner, larger hall and terrace. Reuse geometry, keep distinct names. |
 | A | `lev` | 64×72 | `hero-1` |
