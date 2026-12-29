@@ -7,7 +7,8 @@ export type RenderProfile = { fps: FpsCap; size?: { width: number; height: numbe
 
 export function canvasSize(viewport: { width: number; height: number }, sharpness: Sharpness) {
   const height = sharpness === 'high' ? 900 : 720;
-  const aspect = Math.max(16 / 9, Math.min(20 / 9, viewport.width / viewport.height));
+  // A hidden or removed page area measures 0×0, and no camera can frame a room in NaN pixels.
+  const aspect = Math.max(16 / 9, Math.min(20 / 9, viewport.width / viewport.height || 0));
   return { width: Math.round(aspect * height), height };
 }
 

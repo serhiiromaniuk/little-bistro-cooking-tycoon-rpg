@@ -2,18 +2,19 @@
 // Day 2 on which the chalkboard has to say what ran out (Q08, Q19). Every move is a real tap; only
 // the waiting is hurried by the test clock.
 import type { Page } from '@playwright/test';
-import { collect, advanceUntil, expect, heroes, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
+import { collect, advanceUntil, expect, heroes, leaveShift, savedSlots, seedSave, targetPoint, test, ticketOf } from './fixtures';
 import { paintedIcons } from './icons';
 import { items } from '../../src/content/items';
 import { heroRoles } from '../../src/content/heroes';
 import { findDish } from '../../src/content/dishes';
-import { mealTicks } from '../../src/core/guests';
+import { guestTypes } from '../../src/content/guests';
+import { fullPatience, mealTicks } from '../../src/core/guests';
 import { step } from '../../src/core/clock';
 import { dispatch, type Command } from '../../src/core/commands';
 import { post } from '../../src/core/ledger';
 import { createPauseController } from '../../src/core/pause';
 import { chooseDish } from '../../src/core/recipes';
-import { createGameState } from '../../src/core/state';
+import { createGameState, type GameState } from '../../src/core/state';
 import { consumeIngredients } from '../../src/core/stock';
 import { takeWares } from '../unit/waiting';
 
@@ -39,20 +40,17 @@ function seededEvening(seed: number) {
   return state;
 }
 
-/** A seed whose first guest of Day 2 asks for eggs and hands the plate in, leaving the table clean. */
-function findSeed(): number {
-  for (let seed = 0; ; seed++) {
-    const state = seededEvening(seed);
-    const pause = createPauseController();
-    for (const command of [{ type: 'GO_TO_NIGHT' }, { type: 'SET_PRICE', dishId: 'tea', priceMinor: 3100 }, { type: 'BUY_ITEM', itemId: 'chalkboard' },
-      { type: 'BUY_STOCK', supplierId: 'market', lines: [{ ingredientId: 'eggs', count: 1 }, { ingredientId: 'butter', count: 1 }] },
-      { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
-    const [first, second, third] = state.arrivals;
-    if (first!.type !== 'office' || second!.type !== 'office' || second!.tick - first!.tick < 800 || third!.tick - second!.tick < 800) continue;
-    while (state.guests[0]?.phase !== 'ordering') step(state, pause);
-    const guest = state.guests[0];
-    if (guest.returnsDishes && chooseDish(structuredClone(state), guest)?.id === 'fried-eggs') return seed;
+/** Three office guests of Day 2, the first of whom asks for eggs, far enough apart to serve each by hand whatever the balance is. */
+function threeGuests(state: GameState) {
+  const { budgetMax } = guestTypes.find(({ id }) => id === 'office')!;
+  state.arrivals = [20, 1520, 3020].map((after, i) => ({ id: `g2-${i + 1}`, tick: state.tick + after, type: 'office' as const, budgetMinor: budgetMax, returnsDishes: true, patience: fullPatience('office', state.day) }));
+  for (state.rngState = 0; state.rngState < 500; state.rngState++) {
+    const ahead = structuredClone(state), pause = createPauseController();
+    while (ahead.phase === 'service' && ahead.guests[0]?.phase !== 'ordering') step(ahead, pause);
+    const guest = ahead.guests[0];
+    if (guest && chooseDish(ahead, guest)?.id === 'fried-eggs') return;
   }
+  throw new Error('No draw makes the first guest ask for eggs');
 }
 
 async function tap(page: Page, id: string) {
@@ -95,7 +93,7 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   await tap(page, 'pass');
   await advanceUntil(page, async () => (await heroes(page))[1]!.carrying?.dishId).toBe(dishId);
   await expect.poll(async () => (await heroes(page))[1]!.carrying?.dishId, { timeout: 10_000 }).toBe(dishId);
-  await tap(page, 'table-1');
+  await tap(page, (await saved(page)).guests.find(({ phase }) => phase === 'waiting-food')!.tableId!);
   await advanceUntil(page, () => ticket(page).and(page.getByLabel(/Їсть/)).count()).toBe(1);
   await expect(ticket(page)).toHaveAttribute('aria-label', /Їсть/, { timeout: 10_000 });
   const eating = (await saved(page)).guests.find(guest => guest.phase === 'eating')!;
@@ -108,6 +106,15 @@ async function serveAndCharge(page: Page, dishId: 'tea' | 'fried-eggs') {
   await expect(ticket(page)).toHaveCount(0, { timeout: 10_000 });
 }
 
+/** Mira goes to whoever is ready to order, at either table. */
+async function takeOrder(page: Page, dish: string) {
+  await hero(page, 2);
+  const asking = () => page.evaluate(() => window.__bistro!.state!().guests.find(({ phase }) => phase === 'ordering')?.tableId ?? null);
+  await advanceUntil(page, asking).not.toBeNull();
+  await tap(page, (await asking())!);
+  await advanceUntil(page, () => ticketOf(page, dish).count()).toBe(1);
+}
+
 async function writeBoard(page: Page, crossed: string[]) {
   await tap(page, 'entrance');
   await advanceUntil(page, async () => (await saved(page)).stopList).toEqual(crossed);
@@ -118,7 +125,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
-  await seedSave(page, seededEvening(findSeed()));
+  await seedSave(page, seededEvening(0));
   await page.reload();
   await resume(page);
 
@@ -174,11 +181,17 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await button(page, 'Перейти до ранку').tap();
   await button(page, 'Відкрити').tap();
   await expect.poll(async () => (await saved(page)).phase).toBe('service');
-  const [first, second, third] = (await saved(page)).arrivals;
-  await skipTo(page, first!.tick + 60);
-  await hero(page, 2);
-  await tap(page, 'table-1');
-  await advanceUntil(page, () => ticketOf(page, 'Яєчня').count()).toBe(1);
+  await leaveShift(page);
+  // The last write of the shift is over once the title offers it.
+  await expect(button(page, 'Продовжити')).toBeVisible();
+  const opened = await saved(page);
+  threeGuests(opened);
+  await seedSave(page, opened);
+  await page.reload();
+  await resume(page);
+  const [first, second, third] = opened.arrivals;
+  await skipTo(page, first!.tick);
+  await takeOrder(page, 'Яєчня');
   await expect(ticket(page)).toHaveAttribute('aria-label', /^Яєчня/, { timeout: 10_000 });
   await serveAndCharge(page, 'fried-eggs');
   await expect(page.locator('.hud-info')).toContainText('666 ₴');
@@ -190,10 +203,8 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   expect(await saved(page)).toMatchObject({ prices: { tea: 3100 }, day: 2, phase: 'service', stopList: ['toast', 'fried-eggs'], items: ['chalkboard'] });
 
   // The next guest reads it and orders what is left.
-  await skipTo(page, second!.tick + 60);
-  await hero(page, 2);
-  await tap(page, 'table-1');
-  await advanceUntil(page, () => ticketOf(page, 'Чай').count()).toBe(1);
+  await skipTo(page, second!.tick);
+  await takeOrder(page, 'Чай');
   await expect(ticket(page)).toHaveAttribute('aria-label', /^Чай/, { timeout: 10_000 });
   await expect(ticket(page)).toHaveAttribute('aria-label', /31 ₴/);
   await page.screenshot({ path: test.info().outputPath('board.png') });
@@ -339,15 +350,16 @@ function shortNight(seed: number) {
 
 /** A seed whose first guest of Day 2 asks for tea when only the emergency menu is in stock. */
 function findTeaSeed(): number {
-  for (let seed = 0; ; seed++) {
+  for (let seed = 0; seed < 5000; seed++) {
     const state = shortNight(seed);
     const pause = createPauseController();
     for (const command of [{ type: 'TAKE_LOAN' }, { type: 'BUY_ITEM', itemId: 'record-player' }, { type: 'TAKE_SUPPLIES' },
       { type: 'START_NEXT_DAY' }, { type: 'OPEN_BISTRO' }] satisfies Command[]) dispatch(state, pause, command);
-    while (state.guests[0]?.phase !== 'ordering') step(state, pause);
+    while (state.phase === 'service' && state.guests[0]?.phase !== 'ordering') step(state, pause);
     const guest = state.guests[0];
-    if (chooseDish(structuredClone(state), guest)?.id === 'tea') return seed;
+    if (guest && chooseDish(structuredClone(state), guest)?.id === 'tea') return seed;
   }
+  throw new Error('No seed has such a first guest');
 }
 
 test('after a loan is spent the emergency menu feeds the next day', async ({ page }) => {

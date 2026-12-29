@@ -19,7 +19,7 @@ import { Passing } from './passing';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, viewClear, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
@@ -42,6 +42,8 @@ const BUBBLE = 19, BARE_BUBBLE = 2, GUEST_TAG = 31, BARE_TAG = 14;
 
 /** How far from its own place a mark goes to lie on nothing, in units of the world: nearby first. */
 const REACHES = [{ side: 48, up: 72, down: 24 }, { side: 110, up: 150, down: 60 }];
+/** The one line at the top at its tallest, a hint of two lines, in CSS px. */
+const LINE_HEIGHT = 48;
 const HOME = { dx: 0, dy: 0 };
 
 /** A dark track and as much of its filling as is left or done (art/signals.py). */
@@ -596,7 +598,7 @@ export class BistroScene extends Phaser.Scene {
     const work = boxes('.task-panel');
     if (work.length) hard.push(...work);
     const strip = document.querySelector('.toasts')?.getBoundingClientRect();
-    const line = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + 34 }] : [];
+    const line = strip ? [{ left: strip.left - origin.left, top: strip.top - origin.top, right: strip.right - origin.left, bottom: strip.top - origin.top + LINE_HEIGHT }] : [];
     const soft = work.length ? line : [...line, ...boxes('.panel-spot')];
     return { hard, talk: boxes('.toast-story > .story-lines'), soft, panels: boxes('.prep-panel, .ui-panel, .toasts > *, .side-column > details') };
   }
@@ -631,7 +633,8 @@ export class BistroScene extends Phaser.Scene {
     const layout = this.session.room(), places = this.outlines(), { guests, line } = this.guestSpots();
     const fit = () => {
       const { hard, talk, soft } = this.hudBoxes(), taken = [...hard, ...talk];
-      for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(0, 1)], taken]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
+      // The place of the work panel before the line: the panel would move the room when it opens, the line never does.
+      for (const boxes of [[...taken, ...soft], [...taken, ...soft.slice(1)], [...taken, ...soft.slice(0, 1)], taken]) for (const people of line.length ? [[...guests, ...line], guests] : [guests]) {
         const room = frameSilhouettes(this.framing, width, height, boxes, layout, places, people, 1);
         if (room) return room;
       }
@@ -666,9 +669,11 @@ export class BistroScene extends Phaser.Scene {
     // A sign that has changed or just gone up is framed as at a fresh start.
     const extras = JSON.stringify(this.extras()), same = extras === this.extrasAimed;
     this.extrasAimed = extras;
-    const kept = this.fitted, { hard, talk } = this.hudBoxes();
+    const kept = this.fitted, { hard, talk, soft } = this.hudBoxes();
     const shown = [...this.guestSpots().guests, ...this.extrasShown];
-    if (again && same && kept && kept.zoom === next.zoom && viewClear(kept, this.framing, width, height, [...hard, ...talk], this.session.room(), this.outlines(), shown)) return;
+    const hidden = (view: CameraTransform, boxes: Box[]) => hiddenArea(view, this.framing, width, height, boxes, this.session.room(), this.outlines(), shown);
+    // Nor may the old view give up the place of the work panel that the new one leaves free, or the panel would move it.
+    if (again && same && kept && kept.zoom === next.zoom && hidden(kept, [...hard, ...talk]) < 0.01 && hidden(kept, soft.slice(1)) <= hidden(next, soft.slice(1)) + 0.01) return;
     this.fitted = next;
     this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, snap);
   }

@@ -126,6 +126,8 @@ export async function seedSave(page: Page, state: GameState) {
     open.onsuccess = () => {
       const transaction = open.result.transaction('slots', 'readwrite');
       transaction.objectStore('slots').put({ slot: 'primary', value });
+      // Else a seed the game refuses would quietly fall back to an earlier game.
+      transaction.objectStore('slots').delete('backup');
       transaction.onerror = () => reject(transaction.error);
       transaction.oncomplete = () => { open.result.close(); resolve(); };
     };
@@ -222,8 +224,9 @@ export function watchArrival(page: Page, index = 0) {
 
 export { expect };
 
+/** Back to the title. The night and a game that is paused already, also by a gap on a loaded machine, show «Назад». */
 export async function leaveShift(page: Page) {
-  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  if (!await page.locator('.back-button').isVisible()) await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
   await page.getByRole('button', { name: 'Назад', exact: true }).tap();
 }
 

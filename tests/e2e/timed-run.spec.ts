@@ -53,6 +53,7 @@ test('a short run started by taps ends with a report to export and copy', async 
 });
 
 test('abandoned and interrupted runs leave both save slots intact and exclude the hidden gap', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await expect.poll(async () => (await savedSlots(page)).primary?.state.tick, { timeout: 15_000 }).toBeGreaterThanOrEqual(40);

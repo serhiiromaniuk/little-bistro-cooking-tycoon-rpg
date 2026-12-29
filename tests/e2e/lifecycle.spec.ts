@@ -63,7 +63,8 @@ test('20 staffed visits clean up loaded and pending people sheets', async ({ pag
       expect(resources).toEqual(baseline);
       if (visit === 0) {
         const pictures = await page.locator('.hud .hero-face .portrait, .hud .hero-face .icon, .tickets .icon').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
-        expect(pictures).toHaveLength(5);
+        // Two faces, idle and so without a mark, and the dish of the order.
+        expect(pictures).toHaveLength(3);
         expect(pictures.every(url => /\/hud-[^/]+\.webp/.test(url))).toBe(true);
         await page.screenshot({ path: info.outputPath('hud.png') });
       }

@@ -36,5 +36,5 @@ test('Mira takes Sofiia’s table by taps and Sofiia serves the other', async ({
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   await page.screenshot({ path: test.info().outputPath('handoff.png') });
   await advanceUntil(page, () => says(page)).toBe('Софія');
-  await expect(page.getByText('Гість їсть')).toHaveCount(2);
+  await expect(page.locator('.ticket-eating')).toHaveCount(2);
 });

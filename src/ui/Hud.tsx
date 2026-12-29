@@ -38,6 +38,9 @@ const job = ({ operationId, targetId }: QueuedTask) => {
   return operationId === 'board' ? { short: 'дошка', full: 'оновити дошку' } : kitchenJobs[operationId] ?? { short: table, full: `прибрати ${table}` };
 };
 
+/** The heading font has digits of unequal width, and a top line that breathes with the clock would nudge the room. */
+const Even = ({ children }: { children: string }) => <span>{children.split(/(\d)/).map((part, i) => i % 2 ? <span key={i} className="digit">{part}</span> : part)}</span>;
+
 /** What is left of Lev's budget, or of his break: short beside his name, in full for a screen reader. */
 const strengthText = ({ left, resting }: CookState) => {
   if (resting) return { short: `☕ ${resting} хв`, full: `перерва ще ${resting} хв` };
@@ -107,9 +110,9 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
   // An order that is gone takes its panel with it.
   const gone = (typeof panel === 'object' && !!panel && !ticket) || (panel === 'orders' && kitchen.tickets.length <= TICKETS_SHOWN);
   useEffect(() => { if (gone) close(); }, [gone]);
-  // The compact form says a step once: the first ticket has it, so Lev's portrait does not repeat it.
+  // A step is said once: the first ticket has it in full, so Lev's portrait does not repeat it cut short.
   const first = kitchen.tickets[0];
-  const onTicket = compact && first ? first.call?.words ?? first.next : null;
+  const onTicket = first ? first.call?.words ?? first.next : null;
   // A full column sends the talk behind the top line: three tickets fill it, two with large text, where a hint counts as one.
   const storyInColumn = kitchen.tickets.length > 0 && kitchen.tickets.length < (largeText ? 2 : TICKETS_SHOWN);
   const rating = starsText(reputation);
@@ -132,8 +135,8 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     <div className="hud-top">
       <Button className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={event => open('day', event.currentTarget)}
         aria-label={`${day}${clock ? `, ${clock}` : ''}. Каса: ${money(cash)}. Рейтинг: ${rating}`}>
-        <Chip>{day}{clock && ` · ${clock}`}</Chip>
-        <Chip>{money(cash)}</Chip><Chip>{rating}</Chip><span aria-hidden="true">▾</span>
+        <Chip><Even>{`${day}${clock ? ` · ${clock}` : ''}`}</Even></Chip>
+        <Chip><Even>{money(cash)}</Even></Chip><Chip>{rating}</Chip><span aria-hidden="true">▾</span>
       </Button>
       <div className="toasts">{line}</div>
       <div className="hud-buttons">

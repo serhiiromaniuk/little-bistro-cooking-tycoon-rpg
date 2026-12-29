@@ -108,7 +108,8 @@ test('each of the three places on the pass is marked, with its tables named besi
       const { boxes } = window.__bistro!.roomSignals!();
       return { label: boxes.pass!, pick: boxes.pick!, shelf: window.__bistro!.targetRect!('pass')! };
     });
-    expect(apart(label, shelf)).toBe(true);
+    // The tag goes where there is room, but never over the dish it is about.
+    expect(apart(label, pick)).toBe(true);
     // The frame is on the shelf's model; a dish at its end may hang a little over the edge.
     const x = (pick.left + pick.right) / 2, y = (pick.top + pick.bottom) / 2;
     expect(x > shelf.left && x < shelf.right && y > shelf.top && y < shelf.bottom).toBe(true);

@@ -54,6 +54,8 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await advanceUntil(page, () => carried(page, 1)).toBeNull();
   await advanceUntil(page, async () => (await marks(page)).some(m => m.key === 'guest-g1-1' && m.text.includes('₴'))).toBe(true);
   expect((await page.evaluate(() => window.__bistro!.roomSignals!())).patienceFront).toBe(true);
+  // The coin shows on the way too; Mira can take it only once the guest stands at the till.
+  await advanceUntil(page, () => page.evaluate(() => window.__bistro!.state!().guests[0]?.path.length)).toBe(0);
   await tap(page, 'cash-desk');
   await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.tally.paid).toBe(1);
   await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'payment', text: expect.stringMatching(/^\+\d+ ₴$/) })]));

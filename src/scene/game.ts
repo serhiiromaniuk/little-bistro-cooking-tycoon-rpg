@@ -45,6 +45,8 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
   const override = __HARNESS__ && ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? '');
   const resize = () => {
     slow.reset();
+    // On leaving, the area goes before the game does; it has no size to fit any more.
+    if (!parent.clientWidth || !parent.clientHeight) return;
     const { width, height } = size();
     if (game.scale.width !== width || game.scale.height !== height) game.scale.setGameSize(width, height);
   };

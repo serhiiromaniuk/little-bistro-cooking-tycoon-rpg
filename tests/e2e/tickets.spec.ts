@@ -75,9 +75,12 @@ async function clear(page: Page) {
     return { name: element.getAttribute('aria-label') ?? element.textContent, left, top, right, bottom };
   }).filter(box => box.right > box.left));
   const column = await read('.ticket, .ticket-more, .toasts > .hint-card, .compact-story > summary');
-  const others = await read('.hud-top button, .hud-bottom button, .hud-actions button, .dev-panel > button');
+  const others = await read('.hud-top > .hud-info, .hud-buttons button, .hud-bottom button, .hud-actions button, .dev-panel > button');
   for (const [i, a] of column.entries()) for (const b of [...others, ...column.slice(i + 1)]) expect(apart(a, b), `${a.name} / ${b.name}`).toBe(true);
 }
+
+/** 14 px times 1.2; WebKit reports 16.799999. */
+const LARGE = /^16\.(8|79+\d*)px$/;
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -92,7 +95,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         const tickets = page.locator('.ticket');
         await expect(tickets).toHaveCount(Math.min(count, 3));
         await expect(page.locator('.hud[data-compact]')).toHaveCount(width === 667 || largeText ? 1 : 0);
-        await expect(tickets.first().locator('.ticket-table')).toHaveCSS('font-size', largeText ? '16.8px' : '14px');
+        await expect(tickets.first().locator('.ticket-table')).toHaveCSS('font-size', largeText ? LARGE : '14px');
         // Number, dish picture, table and patience; only the first says more.
         for (const [i, ticket] of (await tickets.all()).entries()) {
           await expect(ticket.locator('.ticket-number')).toHaveText(`${i + 1}`);
@@ -166,7 +169,7 @@ test('«Великий текст» is set in the pause menu and stays', async (
   await toggle.tap();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await expect(table).toHaveCSS('font-size', '16.8px');
+  await expect(table).toHaveCSS('font-size', LARGE);
   await expect(page.locator('.hud[data-compact]')).toHaveCount(1);
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

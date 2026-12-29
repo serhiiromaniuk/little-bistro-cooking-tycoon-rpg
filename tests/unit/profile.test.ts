@@ -25,6 +25,9 @@ describe('renderProfile', () => {
 });
 
 describe('automatic canvas', () => {
+  it('keeps a real size for an area that is not on the page', () => {
+    expect(canvasSize({ width: 0, height: 0 }, 'high')).toEqual({ width: 1600, height: 900 });
+  });
   it.each([[640, 480, 1600, 1280], [844, 390, 1948, 1558], [2400, 900, 2000, 1600]])(
     'fits %i by %i within the aspect and resolution caps', (width, height, high, economy) => {
       expect(canvasSize({ width, height }, 'high')).toEqual({ width: high, height: 900 });

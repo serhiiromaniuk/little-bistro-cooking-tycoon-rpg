@@ -43,6 +43,7 @@ button:disabled { opacity: .6; cursor: default; }
 .hud-top { top: calc(var(--safe-top) + 8px); left: calc(var(--safe-left) + 8px); right: calc(var(--safe-right) + 8px); justify-content: space-between; }
 .hud-top > div { display: flex; gap: var(--space-1); }
 .hud-info { display: flex; gap: var(--space-2); align-items: center; padding: 0 var(--space-2); }
+.hud-info .digit { display: inline-block; width: .64em; text-align: center; }
 .hud-info .ui-chip:nth-last-child(2), .hud-info > span:last-child { color: var(--gold); }
 .hud-info .ui-chip:nth-last-child(3) { padding-left: var(--space-2); border-left: 1px solid var(--line); }
 .pause-button i { display: block; width: 14px; height: 16px; margin: auto; border-inline: 5px solid currentColor; }
@@ -70,6 +71,8 @@ button:disabled { opacity: .6; cursor: default; }
   display: flex; align-items: center; gap: var(--space-1); text-align: left;
   width: 120px; min-height: 48px; padding: var(--space-1); --portrait: 36px;
 }
+/* Lev's hours, or his break, stand beside his name. */
+.hud-bottom .hero > button:has(.hero-strength) { width: 140px; }
 .hero-text { min-width: 0; }
 .hero-text small { display: block; font-size: var(--type-small); font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-strength { font: 400 var(--type-small)/1 var(--heading); color: #d6f3c8; white-space: nowrap; }
@@ -173,7 +176,7 @@ button:disabled { opacity: .6; cursor: default; }
 .task-progress span { display: block; height: 100%; background: var(--gold); }
 .task-pad { flex: 1; border: 2px dashed var(--gold); }
 .task-actions { display: flex; gap: var(--space-1); }
-.task-actions button { flex: 1; padding: var(--space-1); }
+.task-actions button { flex: 1 1 auto; min-width: 0; padding: var(--space-1) 2px; font-size: var(--type-small); }
 /* The board's chooser, over the right of the room, clear of the tickets and of both rows of the HUD. */
 .prep-panel { position: absolute; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem; pointer-events: auto; right: calc(var(--safe-right) + .5rem); top: calc(var(--safe-top) + 3.75rem); bottom: calc(var(--safe-bottom) + 3.75rem); width: 22rem; max-height: 16rem; padding: .4rem; border: 2px solid #ffdf71; border-radius: .6rem; background: #172126; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
 .prep-dishes { display: flex; flex-direction: column; gap: .375rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -383,7 +386,7 @@ p.prep-count { justify-content: center; }
 .basket-controls { display: flex; align-items: center; gap: .6rem; }
 .strategy-content .story-lines { margin-bottom: .5rem; }
 /* The night's hint lies along the top, and outlines what to tap next. */
-.night-content .hint-card { max-width: none; margin-top: .3rem; font-size: .8rem; }
+.night-content .hint-card { max-width: none; margin-top: .3rem; font-size: .8rem; line-height: 1.35; }
 .night-content .hint-card button { flex: none; margin: 0; border: 0; background: transparent; color: #6fe0ff; font-size: 1.3rem; }
 .night-content [data-hinted] { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 

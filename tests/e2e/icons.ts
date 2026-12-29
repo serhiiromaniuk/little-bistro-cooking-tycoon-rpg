@@ -12,7 +12,8 @@ const hud = JSON.parse(readFileSync(new URL('../../src/ui/art/hud.json', import.
 export function paintedIcons(within: Locator, source: 'icons' | 'hud' = 'icons'): Promise<string[]> {
   return within.locator('.icon').evaluateAll((elements, { frames, source }) => Promise.all(elements.map(async element => {
     const { width, height } = element.getBoundingClientRect(), style = getComputedStyle(element);
-    if (width < 24 || Math.abs(width - height) > .5) return `${width}×${height}`;
+    // The mark on a hero's face is a hint beside words, the rest are pictures to tell apart.
+    if (width < (source === 'hud' ? 18 : 24) || Math.abs(width - height) > .5) return `${width}×${height}`;
     const image = new Image();
     image.src = /url\("(.+)"\)/.exec(style.backgroundImage)![1]!;
     if (!new RegExp(`/${source}-[^/]+\\.webp(?:[?#]|$)`).test(image.src)) return `wrong sheet: ${image.src}`;

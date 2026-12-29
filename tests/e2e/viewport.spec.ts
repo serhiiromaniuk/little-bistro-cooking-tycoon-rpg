@@ -171,7 +171,7 @@ async function expectHudClear(page: Page, side: 'left' | 'right', controls: numb
     expect(box.width, box.name!).toBeGreaterThanOrEqual(44);
     expect(box.height, box.name!).toBeGreaterThanOrEqual(44);
   }
-  const blocks = await rects('.hud-top button, .hud-bottom button, .hud-actions button, .dev-panel > button, .tickets, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
+  const blocks = await rects('.hud-info, .hud-buttons button, .hud-bottom button, .hud-actions button, .dev-panel > button, .tickets, .task-panel, .fullscreen-note, .hint-card, .toasts > *');
   for (const box of [...blocks, ...buttons]) {
     expect(box.x, box.name!).toBeGreaterThanOrEqual(side === 'left' ? 44 : 0);
     expect(box.right, box.name!).toBeLessThanOrEqual(667 - (side === 'right' ? 44 : 0));
@@ -202,7 +202,8 @@ for (const side of ['left', 'right'] as const) {
     // The room is framed beside the tickets: nothing covers a kitchen station.
     await page.getByRole('button', { name: 'Зрозуміло' }).tap();
     for (const id of ['fridge', 'cutting-board', 'stove', 'sink', 'counter', 'pass']) await targetPoint(page, id);
-    await expectHudClear(page, side, 11);
+    // The eleven controls and the button of the hint.
+    await expectHudClear(page, side, 12);
     await page.screenshot({ path: test.info().outputPath('tickets.png') });
     const counter = await targetPoint(page, 'counter');
     await page.touchscreen.tap(counter.x, counter.y);

@@ -1,6 +1,6 @@
 // The real stove behind the HUD alert: offscreen notices, a hidden page and a reload (TR §3.3 «T12 heat», Q11).
 import type { Page } from '@playwright/test';
-import { collect, expect, savedSlots, seedSave, setHidden, targetPoint, test, startSeeded } from './fixtures';
+import { collect, expect, signals, savedSlots, seedSave, setHidden, targetPoint, test, startSeeded } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, pan } from '../unit/waiting';
 
@@ -24,7 +24,8 @@ async function loadEggs(page: Page) {
   await startSeeded(page, true);
   await collect(page);
   await tapStove(page);
-  await expect(page.getByText('Яєчня на плиті')).toBeVisible();
+  // The news of it gives way to a due hint, so the sign over the pan tells.
+  await expect.poll(() => signals(page)).toContain('heat-heating');
 }
 
 /** Hides the page, proves no tick passes while it is away, and comes back to the pause screen. */
@@ -122,7 +123,8 @@ test('two burners survive reload, save one dish and discard the other once', asy
   const tap = async (id: string) => { const p = await targetPoint(page, id); await page.touchscreen.tap(p.x, p.y); };
   await collect(page);
   await tap('stove');
-  await expect(page.getByText('Яєчня на плиті')).toBeVisible();
+  // The news of it gives way to a due hint, so the sign over the pan tells.
+  await expect.poll(() => signals(page)).toContain('heat-heating');
   await collect(page);
   await tap('stove2');
   await expect.poll(async () => (await page.evaluate(() => window.__bistro!.heroes!()))[0]!.walk).toBeNull();

@@ -137,7 +137,7 @@ test('Mira writes for a moment after an order, though the order itself is over a
   await page.evaluate(() => new Promise<void>(resolve => {
     const look = () => {
       if (!/^mira-write-front-0[3-6]$/.test(window.__bistro!.spriteClip?.('hero-2') ?? '')) return void requestAnimationFrame(look);
-      [...document.querySelectorAll('button')].find(button => button.textContent === 'Пауза')!.click();
+      document.querySelector<HTMLButtonElement>('.pause-button')!.click();
       resolve();
     };
     look();

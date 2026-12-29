@@ -49,7 +49,7 @@ test('the first night leads by its hints to a purchase and the guest book, which
 
   await button(page, 'До ночі').tap();
   await expect(card(page)).toHaveAttribute('data-lesson', 'shop');
-  await expect(card(page)).toContainText('зручні стільці');
+  await expect(card(page)).toContainText('Купи стільці');
   // The outline is on the tab first, then on what to buy there.
   const outlined = page.locator('.night-content [data-hinted]');
   await expect(outlined).toHaveText('Магазин');

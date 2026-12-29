@@ -91,8 +91,8 @@ test('a failed final write offers no new game, and retry from the title keeps th
   await expect(button(page, 'Грати')).toHaveCount(0);
   await button(page, 'Без запису').tap();
   const kept = await savedSlots(page);
-  // The slot still holds the earlier checkpoint.
-  expect(kept.primary!.state.tick).toBeLessThan(left);
+  // The slot holds what the pause wrote; the write on leaving failed, and only a retry makes the next revision.
+  expect(kept.primary!.state.tick).toBe(left);
   await failure.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('final-save-failed.png') });
   expect(await exportedSave(page)).toMatchObject({ state: { tick: left } });

@@ -153,7 +153,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
-Current projection: start 4.30/5 MB, art 6.55/9 MB, offline 13.35/15 MB and textures 94.61/96 MB.
+Current projection: start 4.37/5 MB, art 6.55/9 MB, offline 13.46/15 MB and textures 94.61/96 MB.
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 

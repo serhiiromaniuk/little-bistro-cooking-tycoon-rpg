@@ -1,6 +1,6 @@
 // The pictures of skills, hero states and sections beside their words (T46), on both phone sizes.
 import type { Page } from '@playwright/test';
-import { expect, seedSave, targetPoint, test } from './fixtures';
+import { expect, heroes, seedSave, targetPoint, test } from './fixtures';
 import { paintedIcons } from './icons';
 import { fullNight } from './late-game-fixture';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -104,7 +104,7 @@ for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }
       await page.getByRole('button', { name: 'Викинути з рук Лева' }).tap();
 
       // At the bin the plate he emptied stays in his hands; a tap on the sink washes it.
-      await expect(page.getByRole('button', { name: 'Викинути з рук Лева' })).toHaveCount(0, { timeout: 15_000 });
+      await expect.poll(async () => (await heroes(page))[0]!.carrying, { timeout: 15_000 }).toBeNull();
       const sink = await targetPoint(page, 'sink');
       await page.touchscreen.tap(sink.x, sink.y);
       await expect.poll(() => paintedIcons(lev, 'hud'), { timeout: 15_000 }).toEqual(['status-wash']);

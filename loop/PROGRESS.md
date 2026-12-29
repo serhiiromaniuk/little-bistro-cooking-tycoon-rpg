@@ -83,31 +83,29 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
 - [x] T55 Ware is carried (`docs/Playtest2.md` §4), 8 turns
 - [x] T56 Tea, eggs and toast, step by step (§3), 9 turns
 - [x] T57 All other recipes, 8 turns (Playtest2 §3 «Full chains» and rule 7)
-- [ ] T58 Staff, breakdowns, closing, balance, 11 turns
-  - [x] [hard] Balance the first week and the late days at the human pace of `tests/unit/player.ts` (GDD §15 «human pace»).
-  - [x] [worker] Stress the finished kitchen in `tests/unit/stress.test.ts`: 20 guests, four staff, both burners, containers and F09, with `PREP`, `QUEUE_TASK` and `SHELVE_AND_TAKE` among the random commands and a save and restore at random ticks.
-- [ ] T59 Touch, words and the calm shift screen (with T49), 8 turns
+- [x] T58 Staff, breakdowns, closing, balance, 11 turns
+- [ ] T59 Touch, words and the calm shift screen (with T49), 8 turns, two left
 
-  Playtest2 §5, §7 «T59» and RL (d). The defects listed in §7 belong to the slice that rebuilds that part. Check pictures at 844×390 and 667×320 against the style target. The tap rule and the frames follow silhouettes since T56.
+  Playtest2 §5, §7 «T59» and RL (d). Check pictures at 844×390 and 667×320 against the style target.
 
-  - [x] [hard] Take the words off the room.
-  - [x] [worker] Calm marks in the room.
-  - [x] [hard] The shift screen of RL (d): the shared parts in `src/ui/` (button, icon button, chip, card, panel, toast), CSS variables, the bundled font of at most 60 KB with its licence, and the corners: one line top left that opens the day so far, «Бістро» and pause top right, portraits and «Огляд» bottom left, at most three possible actions bottom right with «+2» for more.
-  - [x] [worker] Tickets and the compact mode.
-  - [x] [worker] «Місця й дії»: open an accessible panel from the shift screen and select either hero.
-  - [x] [worker] «Місця й дії»: add every installed place and table, with its action or reason from the same core answers as a tap (`kitchenMove`, `useRejection`), rows at least 44×44, by touch, keyboard and screen reader.
-  - [x] [worker] Mira’s portrait identifies ware in her hands.
-  - [x] [worker] Hints and refusals: one line at a time, panel before message before hint, pointing at the model; when the other hero is needed, point at that portrait first.
-  - [x] [worker] The bell on a portrait means only that this hero is needed; the other hero's most urgent need takes at most three words.
-  - Later: a day by taps alone and a day by keyboard at both sizes and text sizes, RL 5 and RL 6 with safe edges, and merging browser tests that repeat each other (the suite takes 24 minutes), 2 turns.
+  - [ ] [worker] Nothing on the shift screen is cut or lost. (1) `portraitWords` cuts a cue at three words and CSS cuts it again: at 844×390 «Зніми з п…», «Немає ч…», «Мало тер…», «Віднеси посу…». Shorten the wording at its source (`notices.ts`, `miraCall`, `levCall`) or allow two lines, at both sizes and with «Великий текст», within RL 5. (2) A tap on the till while the payer is still walking there is lost once Mira arrives: she waits for them and takes the money, in the core with a unit test. (3) The 2 s name «Стіл 1» covers the guest's face at 667×320: keep `syncPlaceName` off all faces (`keepClear`). Done when: a browser test lists every cue the content can give and finds none cut in Chromium and WebKit, and the pictures of both sizes were looked at.
+  - [ ] [worker] A whole day by keyboard, and access checks (RL 5, RL 6). A browser test plays Day 1 from the title to the night with keys only, through «Місця й дії», without harness commands except the clock, as `first-day.spec.ts` does by taps; fix what blocks it. Check the shift screen, its panels and the pause at both sizes and text sizes, with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names, Ukrainian only. Then merge browser tests that repeat each other: the suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Done when: the day passes in both browsers and the suite takes at most 20 minutes with no behavior left untested; name in the commit what was merged.
 
 - [ ] T60 Kitchen art, food stages, hands, moving objects, 12 turns
+
+  Playtest2 §7 «T60», RL (a) and `docs/art/Style_Guide.md`. Render only what changes and compare at game size. Outlines of new models change taps: run `touch.spec.ts` after every change of a station.
+
+  - [ ] [hard] The wet run in final art, and room for it in memory. First free the room's source and mask after `paintRoom` (`src/scene/art.ts`) and load them again only for a change of style, dropping the painted copy before that; `art/budget.py` counts this and the peak of a style change. Then A15: the dishwasher is a plain grey box. Build it as a green cabinet with a steel door that stands flush under the drainer (`DISHWASHER_SIZE` goes), with three states told apart in grey at 667×320: empty, running, clean but not unstacked. Give the sink a thin crisp rim with inner depth and draw the carried tub in the room's projection, not from the front. Done when: `budget.py` shows the memory won, a browser test sees the three states and a style change without errors, and the kitchen was compared with the style target.
+  - [ ] [hard] Food stages for tea, eggs and toast, which set the quality for the rest. The tray of raw products is drawn from the front: turn it to the room's projection. In the pan, raw, ready and burnt look different (now raw and ready share one picture): clear egg white turning white, pale bread turning golden, a still and a steaming kettle. Keep the frame IDs' order of steps and let the scene choose by `stoveStage`. Pans, pots and kettles sit on the ring and match on the burner and in hands; at the tea corner two kettles and the clean stacks stay apart at 844×390. Done when: `one-food.spec.ts` follows each stage by its frame, a contact sheet in colour and grey was looked at, and stages are told apart at 667×320.
+  - [ ] [worker] The same stages for the other nine dishes and the lab variants, with the tools of the slice before. Check the hot sandwich at the counter, where the clean stack hides the bread, the soup bowl beside the plates, and make the pizza lid legible at 844×390. Update RL «Coverage» counts and the budget. Done when: the art test finds every stage of every dish and variant in the sheet, and one contact sheet at game size was compared dish by dish; name the defects found in the commit.
+  - [ ] [worker] A fuller kitchen and a clear pass (A7, A10). About twenty bare tiles fill the middle of the kitchen: bake a second runner by the counter, a floor drain and worn, slightly varied tiles into both room pictures, and put crates, sacks or a broom only on cells no route, standing place or container uses. On the pass three dishes touch and hang over the edge: draw them at about 0.7, spread `passSpot`, keep the pick frame on its dish. In the ten-type hall check the couple's bench, dish and both faces. Done when: a test proves the props stand on no used cell in all four rooms, three passed dishes do not overlap by their silhouettes, and the seeded rooms were compared with the style target.
+  - Later: hero and cook clips (take, tray, pour, tub, stack), staff and guests with ware in hands; flame, steam, sizzle, water and fridge door in at most 4 frames; then contact sheets, the tap squares again with final art, 30 days of clips, the stress scene and 20 scene changes (RL 4).
+
 - [ ] T61 The lane outside, 10 turns
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
-  - Later (playtest 2: T59, T60): A4 of `docs/Review_2026-12-27.md`.
-  - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of the same review. C4 was fixed in T56.
+  - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
   - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
 - [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs. «Великий текст» must reach these screens too; so far it scales the shift screen and the pause menu.
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
@@ -145,7 +143,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Portrait cues retain full descriptions in accessible labels; idle portraits have no bell.
-- Browser failures noted on 331118d: `terrace.spec.ts:99`, `works.spec.ts:95`, `order-of-work.spec.ts:110`; `shop.spec.ts` seed search spins.
-- Browser filters should use `/name.spec`; a bare `cook` matches the repository path.
-- Run no heavy work beside `check`; `test:sim` takes about 50 minutes.
+- The T59 slices left 30 browser specs behind the new screen; all are repaired. After a change of the HUD, hints or wording, run every spec that reads them, not only your own: `npx playwright test /name.spec --no-deps` (a bare `cook` matches the repository path).
+- Found and fixed: leaving a shift could hang the page for good (the area measured 0×0, the canvas NaN); the hint card covered «Продукти»; Lev's hours spilled out of his portrait; the room moved when the work panel opened or the clock changed its digits.
+- `seedSave` removes the backup too, so a refused seed now fails loudly instead of loading an earlier game.
+- `test:e2e` runs the timing tests even when others fail. In a test, give guests fixed arrivals instead of searching a seed for them.
+- Run no heavy work beside `check` (7 minutes); `test:sim` takes about 50 minutes.
