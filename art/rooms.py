@@ -391,9 +391,20 @@ def ground(depth):
     slab((9.01, -depth / 2, -0.22), (6.02, depth + 0.02, 0.08), soil, 0.005)
 
 
+def exterior_foundation(depth):
+    """Stone facing on the exposed front and right edges of the cutaway."""
+    state = random.getstate()
+    random.seed(61)
+    for start, end, y in ((0, 6, -8), (6, 12, -depth)):
+        stones((start, y - 0.12, -0.23), (end, y, -0.035), 0.22)
+    stones((12, -depth, -0.23), (12.12, 0, -0.035), 0.22)
+    random.setstate(state)
+
+
 def room(depth):
     ground(depth)
     floor(depth)
+    exterior_foundation(depth)
     walls(8)
     # Before the cookers, and along the run of the left wall, where the cook stands.
     runner(3.5, -1.5, 1.9, True)

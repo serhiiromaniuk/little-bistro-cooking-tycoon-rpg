@@ -286,3 +286,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 foundation: inspect the building edges on both phones; real-device checks remain pending.
 
 - T61 ground footing: check both room sizes on a real phone; renderer choice remains provisional.
+- T61 stone facing: inspect both room sizes on real phones; renderer choice remains provisional.

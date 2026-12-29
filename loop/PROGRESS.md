@@ -96,6 +96,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Seat every guest.
   - [x] [worker] Give both existing floor bases a stone finish.
   - [x] [worker] Add a thin ground layer beneath both room foundations.
+  - [x] [worker] Give the exposed building foundation stone facing.
   - [ ] [worker] Give the building visible ground, outer walls and guests a real door (review A6, A12). The opening is at least 1.6 units, with a short low wall on each side and a leaf of at most four frames that opens for whoever comes or goes and stops off screen, under pause and reduced motion. The name hangs above it: now it floats beside table 1, and a full queue hides its letters. Files: `art/rooms.py`, `art/stations.py`, `art/game.py`, `BistroScene.ts`. Done when: the name is whole with five in the queue in all four rooms at both sizes, the queue, table 1 and Mira at (9,3) stay clear, and `touch.spec.ts` keeps its squares.
   - [ ] [worker] Lane versions for the larger hall and the terrace, as patches over the same picture: the hall takes the pear tree and the lawn below it, the lane goes round the terrace, and no tree, bed or bush shows through a floor. Load only the patches a room needs, also after works are finished at night. Files: `art/lane.py`, `art/pack.py`, `art.ts`, `BistroScene.ts`. Done when: `seeded-rooms.spec.ts` pictures the four combinations at the four RL sizes without a seam or a stray object, and `art/budget.py` counts the patches.
   - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
@@ -146,5 +147,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61 still needs visible ground, exterior walls and the animated entrance and its name; the ground layer under the foundations is barely visible at phone size.
-- The repaint peak is 95.98/96 MB; broader ground raised it to 96.22 MB. Full check passed before the final art-only adjustment; focused art tests passed after it.
+- T61 still needs visible ground, exterior walls, the animated entrance and its name.
+- Final check was interrupted after the late-restore simulation timed out; it passed alone with the art tests (41 tests).
