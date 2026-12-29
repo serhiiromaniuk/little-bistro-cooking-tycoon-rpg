@@ -160,6 +160,18 @@ def sink_water(phase):
         solid(circle(1.5, x, y), 0, 1.5, '#83C9F4', 0.2)
 
 
+# Flames below the vessel, steam curls and a few sizzling droplets above it.
+def burner_heat(phase):
+    for x in (-9, 0, 9):
+        height = 5 + (phase if x == 0 else 2 - phase)
+        solid([(x - 3, -13), (x + 3, -13), (x + 1, -13 + height), (x - 1, -11 + height)], 0, 1, '#FFBF38', 0.3)
+    for x in (-5, 4):
+        bar(x, 7, x + 2 - phase, 12, 2, 0, 1, '#DCE4E3')
+        bar(x + 2 - phase, 12, x + phase, 16, 2, 0, 1, '#DCE4E3')
+    for x, y in ((-12, 3 + phase), (12, 6 - phase)):
+        solid(circle(1.4, x, y), 0, 1, '#FFBF38', 0.2)
+
+
 # --- bars. The game shows as much of a fill as is left, from the left.
 
 def patience_track():
@@ -206,6 +218,7 @@ def middle(width, height):
 
 
 MODELS = {
+    **{f'burner-heat-{i}': (lambda i=i: burner_heat(i * 2), *middle(32, 36)) for i in range(2)},
     **{f'sink-water-{i}': (lambda i=i: sink_water(i * 2), *middle(18, 24)) for i in range(2)},
     'bubble-order': (bubble_order, (38, 38), (19, 36)),
     'bubble-smile': (bubble_smile, (36, 36), (18, 35)),

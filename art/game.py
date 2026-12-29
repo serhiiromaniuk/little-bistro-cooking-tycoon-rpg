@@ -98,7 +98,7 @@ SHEETS = {
             + tuple(f'tub-{p}-{c}' for p in range(4) for c in range(3) if 1 <= p + c <= 3)
             + tuple(f'pour-{dish}' for dish in POURED),
     # Every mark over the furniture and the people. The game cuts tags and frames to size (art/signals.py).
-    'signals': ('sink-water-0', 'sink-water-1', 'bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
+    'signals': ('burner-heat-0', 'burner-heat-1', 'sink-water-0', 'sink-water-1', 'bubble-order', 'bubble-smile', 'heat-heating', 'heat-soon', 'heat-ready', 'heat-overcooking', 'heat-burnt',
                 'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
                 'tag-plain', 'tag-paid', 'tag-lost',
                 'frame-pick', 'hint-arrow'),

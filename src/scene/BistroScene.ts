@@ -1132,8 +1132,11 @@ export class BistroScene extends Phaser.Scene {
       }
     }
     // Under whoever leans over the stove.
-    for (const { slot, dishId, stepsDone } of this.session.roomMarks().pans) {
+    for (const { slot, dishId, stepsDone, tick } of this.session.roomMarks().pans) {
       const stove = this.station(slot);
+      const key = `burner-${slot}`, visible = this.cameras.main.worldView.contains(stove.x + PAN.x, stove.y + PAN.y);
+      const frame = graphics.reducedMotion() ? 'burner-heat-0' : !visible ? this.props.get(key)?.frame.name ?? 'burner-heat-0' : `burner-heat-${Math.floor(tick / 6) % 2}`;
+      wanted.set(key, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame, depth: stove.depth + 0.71 });
       wanted.set(`pan-${slot}`, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame: panFrame(dishId, stepsDone, this.session.stoveStage(slot)!), depth: stove.depth + 0.7, size: FOOD.iron });
     }
     for (const [id, spot] of Object.entries(wareSpots)) {

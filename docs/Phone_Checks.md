@@ -266,3 +266,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T60 ware in every hand: on both phones check Mira's two-handed tub at a table and at the rack, and the plate a couple takes back on either side of the ten-type hall. Desktop browsers only, renderer provisional.
 
 - T60 sink water: check the stream and droplets while washing on a real phone; not yet checked.
+
+- T60 burner flame, steam and sizzle: check readability and motion on a real phone; not yet tested.

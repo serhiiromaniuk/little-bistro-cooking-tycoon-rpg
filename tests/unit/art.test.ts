@@ -278,7 +278,7 @@ describe('rendered art', () => {
   });
 
   it('has a mark for every state of a pan, of patience, of work and of a tag', () => {
-    const wanted = ['sink-water-0', 'sink-water-1', 'bubble-order', 'bubble-smile', ...['heating', 'soon', 'ready', 'overcooking', 'burnt'].map(stage => `heat-${stage}`),
+    const wanted = ['burner-heat-0', 'burner-heat-1', 'sink-water-0', 'sink-water-1', 'bubble-order', 'bubble-smile', ...['heating', 'soon', 'ready', 'overcooking', 'burnt'].map(stage => `heat-${stage}`),
       'patience-track', 'patience-track-low', 'patience-good', 'patience-fair', 'patience-low', 'progress-track', 'progress-fill',
       'tag-plain', 'tag-paid', 'tag-lost', 'frame-pick', 'hint-arrow'];
     expect(Object.keys(sheets.get('signals')!.frames).sort()).toEqual(wanted.sort());

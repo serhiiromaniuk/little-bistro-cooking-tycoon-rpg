@@ -95,7 +95,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Keep the selected dish visible at the full pass when Mira stands in front of it.
   - [x] [worker] Staff and guests carry ware in their hands, including the pair returning a plate and Mira at the rack.
   - [x] [worker] Animate sink water with at most four frames, following washing, pausing and reduced motion.
-  - [ ] [worker] Animate flame, steam and sizzle on both burners with at most four frames, following actual heat, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
+  - [x] [worker] Animate flame, steam and sizzle on both burners with at most four frames, following actual heat, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`.
   - [ ] [worker] Animate the fridge door with at most four frames, following pickup, stopping off screen and holding a readable frame under pause and reduced motion; cover start and stop in `room-signals.spec.ts`. Leave the entrance for T61.
   - [ ] [worker] Keep hints and notices clear of the people and signs they explain. In `first-day.spec.ts` at 844×390, «чай» and «Продукти» hide Mira and the first guest's order, «брудне» covers the coin and «каса» hides Mira. In `tea-mira.png` the news hides patience, and in `tea-counter.png` the name masks the cup. Fit both zones and their marks around the live top line in `BistroScene.ts`, `camera.ts` and the HUD. Done when: these pictures keep the faces, coin, patience and dish clear of the card and each other at both sizes, and `touch.spec.ts`, `figures.spec.ts` and `shift-hud.spec.ts` still meet RL 1 and 5.
   - [ ] [worker] Finish the colour and grey contact sheets at game size, check every stage and place including lab variants, rerun the winning squares in all rooms with final art. Files: `art/preview.py`, `tests/unit/art.test.ts`, `touch.spec.ts`, `one-food.spec.ts`. Done when: RL 2 passes for the kitchen, the drainer still wins 30 px with Lev at (1,4) and every zone meets Playtest2 §5. Fix any misses and record the actual minima.
@@ -144,6 +144,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Sink water has two frames, tied to active washing; the other kitchen animations remain in the new slices.
-- Peak texture estimate was 95.69/96 MB before this turn; keep checking the budget as frames are added.
+- Burner effects use two frames per occupied stove, including weak heat during a fault; the texture peak remains 95.69/96 MB.
 - Phone checks and renderer choice remain with the owner.

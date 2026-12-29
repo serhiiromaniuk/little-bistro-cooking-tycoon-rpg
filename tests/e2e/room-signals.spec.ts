@@ -37,12 +37,15 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'guest-g1-1', dish: 'tea' }), expect.objectContaining({ key: 'station-tea-corner', dish: 'tea' })]));
   expect((await page.evaluate(() => window.__bistro!.roomSignals!())).patienceFront).toBe(true);
   await page.screenshot({ path: test.info().outputPath('room.png') });
+  expect(await page.evaluate(() => window.__bistro!.decorProp!('burner-stove'))).toBeNull();
   await collect(page, 'tea-corner');
   await tap(page, 'stove');
   await advanceUntil(page, async () => (await marks(page)).some(m => m.key === 'pan-stove')).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.decorProp!('burner-stove')?.frame)).toMatch(/^burner-heat-[01]$/);
   await page.evaluate(() => window.__bistro!.advanceFrames!(120));
   await tap(page, 'stove');
   await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.__bistro!.decorProp!('burner-stove'))).toBeNull();
   await tap(page, 'counter');
   await advanceUntil(page, async () => (await carried(page, 0))?.stepsDone).toBe(3);
   await tap(page, 'pass');
@@ -59,6 +62,41 @@ test('the first cup is visible from order to saved payment with hints off', asyn
   await tap(page, 'cash-desk');
   await advanceUntil(page, async () => (await savedSlots(page)).primary?.state.tally.paid).toBe(1);
   await expect.poll(() => marks(page)).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'payment', text: expect.stringMatching(/^\+\d+ ₴$/) })]));
+});
+
+test('both burners animate only while heating, and hold under pause and reduced motion', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = awaitEggs(createGameState(1), 2);
+  state.items.push('second-burner');
+  Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: [], opened: [], hints: false } });
+  state.stations.stove = pan(0);
+  state.stations.stove2 = pan(0);
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  const frame = (slot: string) => page.evaluate(id => window.__bistro?.decorProp?.(`burner-${id}`)?.frame ?? null, slot);
+  await expect.poll(() => frame('stove')).toMatch(/^burner-heat-[01]$/);
+  await expect.poll(() => frame('stove2')).toMatch(/^burner-heat-[01]$/);
+  const first = await frame('stove');
+  await advanceUntil(page, () => frame('stove')).not.toBe(first);
+  await page.screenshot({ path: test.info().outputPath('burners.png') });
+  await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+  const frozen = await frame('stove');
+  await page.evaluate(() => window.__bistro!.advanceFrames!(20));
+  expect(await frame('stove')).toBe(frozen);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(() => frame('stove')).toBe('burner-heat-0');
+  await expect.poll(() => frame('stove2')).toBe('burner-heat-0');
+  await tap(page, 'stove');
+  await advanceUntil(page, () => frame('stove')).toBeNull();
+  expect(await frame('stove2')).toBe('burner-heat-0');
+  await tap(page, 'stove2');
+  await advanceUntil(page, () => frame('stove2')).toBeNull();
 });
 
 test('every state has a mark of its own in grey on the small phone', async ({ page }) => {
